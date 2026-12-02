@@ -32,6 +32,7 @@ import {
   type SqliteTableSpec,
   step,
 } from './shared';
+import { triggersLostCheck } from './trigger-checks';
 
 type CheckStep = { sql: string; params?: readonly unknown[] };
 
@@ -165,6 +166,8 @@ export interface RecreateTableArgs {
   readonly indexes: readonly SqliteIndexSpec[];
   /** Human-readable summary of the change, built by the planner from issues. */
   readonly summary: string;
+  /** The operation's label, when `Recreate table <name>` does not tell it apart from another rebuild of the table in the plan. */
+  readonly label?: string;
   /**
    * Per-issue postcheck steps appended after the structural postchecks. The
    * planner pre-builds these via `buildRecreatePostchecks` so the call IR
@@ -190,6 +193,11 @@ export interface RecreateTableArgs {
    * for SQLite's type affinity to convert, as a cast.
    */
   readonly retypedColumns?: readonly string[];
+  /**
+   * The column the rebuild drops, when it first checks that the table has no trigger: a rebuild
+   * drops the table's triggers, and a plan made from the contracts cannot see them.
+   */
+  readonly checkTriggers?: { readonly droppedColumn: string };
 }
 
 /** The table a rebuild of `tableName` creates, copies into, and renames to `tableName`. */
@@ -212,6 +220,7 @@ export async function recreateTable(
     copyExpressions = {},
     temporaryValues = {},
     retypedColumns = [],
+    checkTriggers,
   } = args;
   refuseEarlierColumnSpecs('recreateTable', tableName, contractTable.columns);
   const tempName = rebuiltTableName(tableName);
@@ -231,7 +240,7 @@ export async function recreateTable(
 
   const indexStatements = indexes.map((idx) => ({
     description: `recreate index "${idx.name}" on "${tableName}"`,
-    sql: buildCreateIndexSql(tableName, idx.name, idx.columns),
+    sql: buildCreateIndexSql(tableName, idx.name, idx.columns, idx.unique),
   }));
 
   // If the contract retains no columns from the live table, an `INSERT INTO
@@ -268,7 +277,7 @@ export async function recreateTable(
 
   return {
     id: `recreateTable.${tableName}`,
-    label: `Recreate table ${tableName}`,
+    label: args.label ?? `Recreate table ${tableName}`,
     summary,
     operationClass,
     target: { id: 'sqlite', details: buildTargetDetails('table', tableName) },
@@ -286,6 +295,15 @@ export async function recreateTable(
         expectAbsent(`temp table "${tempName}"`),
       ),
       sourceColumnsCheck(tableName, schemaColumnNames),
+      ...(checkTriggers === undefined
+        ? []
+        : [
+            triggersLostCheck({
+              table: tableName,
+              column: checkTriggers.droppedColumn,
+              rebuilt: true,
+            }),
+          ]),
     ],
     execute: [
       step(

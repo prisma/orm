@@ -37,7 +37,7 @@ describe('statement refusals say what to do next', () => {
         contract: user,
         target: fakeTarget(['app.Profile']),
       },
-      why: 'The rename produces a "widening" operation, and this command plans only "additive" operations. Leave out this statement, or make the change with a command that allows "widening" operations, such as migration plan.',
+      why: 'The rename produces a "widening" operation, and this command plans only "additive" operations. Leave out this statement, or make the change with a command that allows "widening" operations, such as `migration plan`.',
     },
     {
       case: 'a model stored in no table',

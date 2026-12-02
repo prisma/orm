@@ -275,41 +275,6 @@ interface EnumComparison {
   readonly text: (value: JsonValue) => string;
 }
 
-function stillStoredRefusal(
-  statement: ResolvedEnumValueRenameStatement,
-  enums: EnumComparison,
-  stored: JsonValue,
-  holder: string,
-): SqlPlannerConflict {
-  const holderText = enumValueStatementText(enums.contract, { ...statement.to, member: holder });
-  const value = enums.text(stored);
-  return {
-    kind: 'statementRefused',
-    summary: `Cannot rename enum value "${enumValueStatementText(enums.fromContract, statement.from)}" to "${enumValueStatementText(enums.contract, statement.to)}": the destination enum still stores ${value}, as enum value "${holderText}"`,
-    why: `A rename changes the stored value in every row that holds it, so the rows that hold ${value} for "${holderText}" would change too. Leave out this statement.`,
-    refusedStatement: statement,
-  };
-}
-
-function mergingRefusal(
-  statement: ResolvedEnumValueRenameStatement,
-  enums: EnumComparison,
-  from: JsonValue,
-  to: JsonValue,
-  holder: string,
-): SqlPlannerConflict {
-  const holderText = enumValueStatementText(enums.fromContract, {
-    ...statement.from,
-    member: holder,
-  });
-  return {
-    kind: 'statementRefused',
-    summary: `Cannot rename enum value "${enumValueStatementText(enums.fromContract, statement.from)}" to "${enumValueStatementText(enums.contract, statement.to)}": the origin enum already stores ${enums.text(to)}, as enum value "${holderText}"`,
-    why: `A rename changes ${enums.text(from)} to ${enums.text(to)} in every row that holds it, which merges its data with the data of "${holderText}". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.`,
-    refusedStatement: statement,
-  };
-}
-
 /** A change of a cycle: every value in a cycle moves to another. */
 type CycleMove = StoredChange & { readonly to: StoredEnumValue };
 
@@ -374,27 +339,6 @@ function cycleRefusal(
   };
 }
 
-/** A member that keeps its name and takes the stored value `to`, which `holder` keeps in the origin enum, so their data would merge. */
-function changeMergingRefusal(
-  change: StoredChange,
-  to: StoredEnumValue,
-  holder: string,
-  enums: EnumComparison,
-): SqlPlannerConflict {
-  const member = enumValueStatementText(enums.fromContract, change.enumValue);
-  const holderText = enumValueStatementText(enums.fromContract, {
-    ...change.enumValue,
-    member: holder,
-  });
-  const fromText = enums.text(change.from);
-  const toText = enums.text(to);
-  return {
-    kind: 'unsupportedOperation',
-    summary: `${changeText(enums, change)}: the origin enum stores ${toText} as enum value "${holderText}"`,
-    why: `A changed stored value is rewritten in every row that holds it, so the rows of "${member}" would hold ${toText} as the rows of "${holderText}" do, and their data would merge. Make the change in two plans: first remove enum value "${holderText}", and plan and apply that; then give "${member}" the stored value ${toText}, and plan again. The first plan asks about the rows that hold ${toText}. If you answer it with --delete ${holderText}, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to ${fromText} there to merge their data with the data of "${member}" on purpose.`,
-  };
-}
-
 /** Members that keep their names and move stored values in a cycle. */
 function changeCycleRefusal(
   cycle: readonly StoredChange[],
@@ -417,9 +361,9 @@ function changeCycleRefusal(
 /**
  * What changes for each member of the origin enum. A rename statement gives a member the stored
  * value of the member it names. A member the destination has under the same name takes that
- * member's stored value, even when another member had it before. A member the destination lacks is
- * kept when the destination still stores its value, under another name; otherwise its value is
- * removed.
+ * member's stored value, even when another member had it before. A member the destination lacks,
+ * with no statement, has its value removed, even when a new member stores the same value: nothing
+ * pairs the two, so the new member starts with no rows.
  */
 function valueChanges(
   enums: EnumComparison,
@@ -439,7 +383,6 @@ function valueChanges(
       continue;
     }
     if (statement !== undefined) continue;
-    if (enums.destinationEnum.members.some(({ value }) => sameValue(value, member.value))) continue;
     changes.push({ enumValue, from: member.value, to: undefined, statement: undefined });
   }
   return changes;
@@ -497,7 +440,7 @@ function temporaryValue(value: StoredEnumValue, taken: readonly JsonValue[]): St
  * whose field the destination enum types: a rename statement, or a member that keeps its name,
  * replaces it, and a removed member's value is removed, which the plan asks about. Changes that
  * shift values along are ordered so none overwrites a value another still has to read. Changes that
- * move values in a cycle, or into a value another member of the origin enum keeps, are refused.
+ * move values in a cycle are refused.
  * With no origin contract, nothing is known to have changed.
  */
 export function planEnumValueRewrites(input: {
@@ -555,22 +498,6 @@ export function planEnumValueRewrites(input: {
           return notOk(unsupportedValue(fromContract, change.enumValue, to));
         checked.push({ ...change, from, to });
       }
-      const changedFrom = (value: JsonValue) => checked.some(({ from }) => sameValue(from, value));
-      const changedTo = (value: JsonValue) =>
-        checked.some(({ to }) => to !== undefined && sameValue(to, value));
-      const merging = (to: JsonValue) =>
-        originEnum.members.find(({ value }) => sameValue(value, to) && !changedFrom(value));
-      for (const { statement, from, to } of checked) {
-        if (statement === undefined || to === undefined) continue;
-        const holder = destinationEnum.members.find(({ value }) => sameValue(value, from));
-        if (holder !== undefined && !changedTo(from)) {
-          return notOk(stillStoredRefusal(statement, enums, from, holder.name));
-        }
-        const merged = merging(to);
-        if (merged !== undefined) {
-          return notOk(mergingRefusal(statement, enums, from, to, merged.name));
-        }
-      }
       if (checked.length === 0) continue;
       const members = membersTypedBy(contract, placesOf, namespaceId, enumName);
       if (!members.ok) return notOk(unlistedRefusal(contract, enums, checked, members.failure));
@@ -585,13 +512,6 @@ export function planEnumValueRewrites(input: {
         ...originEnum.members.map(({ value }) => value),
         ...destinationEnum.members.map(({ value }) => value),
       ];
-      for (const change of checked) {
-        if (change.statement !== undefined || change.to === undefined) continue;
-        const merged = merging(change.to);
-        if (merged !== undefined) {
-          return notOk(changeMergingRefusal(change, change.to, merged.name, enums));
-        }
-      }
       for (const group of orderChanges(checked)) {
         if (group.cycle) {
           const refused = group.changes.find(({ statement }) => statement !== undefined)?.statement;

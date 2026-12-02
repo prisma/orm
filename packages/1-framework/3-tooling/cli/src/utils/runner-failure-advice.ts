@@ -26,6 +26,7 @@ import {
   dbMigrateRerun,
   dbMigrateToEmitted,
   dbUpdateRerun,
+  migrationPlanFlagsAmong,
   type PrintedPlan,
   printedPath,
   printedPlan,
@@ -173,10 +174,11 @@ export function dbUpdateRowsWithoutValueAdvice(
   migrationPlan: MigrationPlanArguments,
   invocation: CliInvocation,
 ): RunnerAdvice {
-  const flags = backfillFlags(reports);
-  const plan = printedWayToTarget(invocation, migrationPlan, flags);
+  const backfills = backfillFlags(reports);
+  const flags = distinct([...(invocation.statementArgs ?? []), ...backfills]);
+  const plan = printedWayToTarget(invocation, migrationPlan, migrationPlanFlagsAmong(flags));
   const planned =
-    flags.length === 0
+    backfills.length === 0
       ? []
       : plan.kind === 'on-disk'
         ? [chooseAction(plan.text)]
@@ -295,6 +297,18 @@ function storedValuesText(reports: readonly RowsHoldingValueReport[]): string {
     : `each of the stored values ${values.join(', ')} to one its enum keeps`;
 }
 
+/**
+ * The renames to the members that already store the removed values, when every removed value is
+ * still stored by another member: renaming to it keeps the rows as they are.
+ */
+function storedByFlags(reports: readonly RowsHoldingValueReport[]): readonly string[] | undefined {
+  const unique = onePerEnumValue(reports);
+  if (!unique.every(({ storedBy }) => storedBy !== undefined)) return undefined;
+  return unique.map(({ enumValue, storedBy }) =>
+    statementFlag({ verb: 'rename', text: `${enumValue}:${storedBy}` }),
+  );
+}
+
 /** The way out when the data of required columns holds stored values `db update` removes. */
 export function dbUpdateRowsHoldingValueAdvice(
   reports: readonly RowsHoldingValueReport[],
@@ -302,11 +316,23 @@ export function dbUpdateRowsHoldingValueAdvice(
   invocation: CliInvocation,
 ): RunnerAdvice {
   const others = otherStatements(invocation, reports);
+  const kept = storedByFlags(reports);
+  if (kept !== undefined) {
+    return [
+      chooseAction(
+        `To keep that data, rename the removed enum value to the new one with the same stored value: run ${quoted(cliCommand(invocation, 'db update', [...others, ...kept]))}`,
+      ),
+    ];
+  }
   const deletes = deleteFlags(reports);
   const rename = chooseAction(
     `${newMember(reports, invocation)}, then run ${quoted(cliCommand(invocation, 'db update', [...others, ...renameFlags(reports)]))}`,
   );
-  const plan = printedWayToTarget(invocation, migrationPlan, [...others, ...deletes]);
+  const plan = printedWayToTarget(
+    invocation,
+    migrationPlan,
+    migrationPlanFlagsAmong([...others, ...deletes]),
+  );
   if (plan.kind === 'on-disk') return [rename, chooseAction(plan.text)];
   if (plan.kind === 'none' || plan.kind === 'at-target') {
     return [
@@ -332,6 +358,20 @@ function migrateRowsHoldingValueAdvice(
   invocation: CliInvocation,
 ): RunnerAdvice {
   const { file, run } = failedMigrationFile(failedMigration);
+  const kept = storedByFlags(reports);
+  if (kept !== undefined && failedMigration !== undefined) {
+    return [
+      replan(
+        'To keep that data, rename the removed enum value to the new one with the same stored value: delete',
+        kept,
+        failedMigration,
+        deleteFlags(reports)
+          .map((flag) => `\`${flag}\``)
+          .join(' or '),
+        `put any code you copied into the migration.ts it writes, ${runWrittenFile(invocation)}`,
+      ),
+    ];
+  }
   const swaps = swapCalls(reports);
   const byHand =
     swaps === undefined
@@ -394,7 +434,11 @@ export function dbUpdateRowsFailingCheckAdvice(
   const { replacedCheck } = report;
   if (replacedCheck === undefined) return [fixRowsFirst(report, update)];
   const cannotKeep = `${quoted(cliCommand(invocation, 'db update'))} cannot keep this data`;
-  const plan = printedWayToTarget(invocation, migrationPlan, invocation.statementArgs ?? []);
+  const plan = printedWayToTarget(
+    invocation,
+    migrationPlan,
+    migrationPlanFlagsAmong(invocation.statementArgs ?? []),
+  );
   if (plan.kind === 'on-disk') return [chooseAction(`${cannotKeep}. ${plan.text}`)];
   if (plan.kind === 'none' || plan.kind === 'at-target') {
     return [

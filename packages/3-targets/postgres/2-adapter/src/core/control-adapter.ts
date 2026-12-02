@@ -126,6 +126,7 @@ import {
   quoteIdentifier,
 } from '@internal/target-postgres/sql-utils';
 import {
+  type PostgresColumnDependent,
   PostgresDatabaseSchemaNode,
   PostgresExtensionSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -850,12 +851,14 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       // control connection, so a parallel walk only serialises behind the wire
       // protocol and trips pg's "already executing a query" deprecation.
       const namespaces: Record<string, PostgresNamespaceSchemaNode> = {};
+      const readSchemas = [...declaredTablesBySchema.keys()];
       for (const [resolved, declaredHere] of declaredTablesBySchema) {
         const namespace = await this.introspectSchema(
           driver,
           resolved,
           declaredHere.tables,
           (table, column) => contractColumnsOf.columnOf(declaredHere.namespaceIds, table, column),
+          readSchemas,
         );
         defineOwn(namespaces, resolved, namespace);
       }
@@ -1006,11 +1009,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     schema: string,
     declaredTables: ReadonlySet<string>,
     contractColumnOf: (table: string, column: string) => ContractColumn | undefined,
+    readSchemas: readonly string[],
   ): Promise<PostgresNamespaceSchemaNode> {
     // Issue the schema-wide queries one at a time. A single control connection
     // serialises queries anyway, so Promise.all buys no parallelism here and
     // makes pg emit a "client is already executing a query" deprecation. One
-    // schema-wide query per relation kind keeps this to 7 round-trips, not 6T+1.
+    // schema-wide query per relation kind keeps the round-trips fixed, not one per table.
     // Query all tables
     const tablesResult = await driver.query<{ table_name: string }>(
       `SELECT table_name
@@ -1273,11 +1277,18 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       table_name: string;
       constraint_name: string;
       check_expression: string;
+      column_names: unknown;
     }>(
       `SELECT
            cl.relname AS table_name,
            c.conname AS constraint_name,
-           pg_get_expr(c.conbin, c.conrelid) AS check_expression
+           pg_get_expr(c.conbin, c.conrelid) AS check_expression,
+           ARRAY(
+             SELECT a.attname::text
+               FROM pg_catalog.pg_attribute a
+              WHERE a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+              ORDER BY a.attnum
+           ) AS column_names
          FROM pg_catalog.pg_constraint c
          JOIN pg_catalog.pg_class cl ON cl.oid = c.conrelid
          JOIN pg_catalog.pg_namespace ns ON ns.oid = cl.relnamespace
@@ -1535,11 +1546,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         (checkRow) => ({
           naming: namingOfLiveName(checkRow.constraint_name),
           expression: checkRow.check_expression,
-          // Every column of the table — the predicate is opaque, so which
-          // columns it constrains is unknowable here. Postgres drops a check
-          // along with any column it covers, so the check must be torn down
-          // first.
-          dependsOn: postgresColumnDependsOn(schema, tableName, Object.keys(columns)),
+          // `conkey`: the columns the predicate names, whose drop drops the check.
+          dependsOn: postgresColumnDependsOn(
+            schema,
+            tableName,
+            parsePgNameArray(checkRow.column_names),
+          ),
         }),
       );
 
@@ -1646,6 +1658,29 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       rlsEnabledResult.rows.map((row) => [row.tablename, row.rls_enabled]),
     );
 
+    const dependentsResult = await driver.query<{
+      table: string;
+      column: string;
+      kind: string;
+      name: string;
+      owner_schema: string | null;
+      owner_table: string | null;
+    }>(COLUMN_DEPENDENTS_SQL, [schema, readSchemas]);
+    const dependentsByTable = new Map<string, PostgresColumnDependent[]>();
+    for (const row of dependentsResult.rows) {
+      const list = dependentsByTable.get(row.table) ?? [];
+      list.push({
+        column: row.column,
+        kind: row.kind,
+        name: row.name,
+        ownerTable:
+          row.owner_schema === null || row.owner_table === null
+            ? undefined
+            : { schemaName: row.owner_schema, table: row.owner_table },
+      });
+      dependentsByTable.set(row.table, list);
+    }
+
     const tables: Record<string, PostgresTableSchemaNode> = {};
     for (const [tableName, input] of Object.entries(tableInputs)) {
       if (OTHER_TOOL_MIGRATION_TABLES.has(tableName) && !declaredTables.has(tableName)) continue;
@@ -1655,6 +1690,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         new PostgresTableSchemaNode({
           ...input,
           policies: policiesByTable.get(tableName) ?? [],
+          columnDependents: dependentsByTable.get(tableName) ?? [],
           rlsEnabled: rlsEnabledByTable.get(tableName) ?? false,
         }),
       );
@@ -1667,6 +1703,50 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     });
   }
 }
+
+/**
+ * The objects that keep `DROP COLUMN` without `CASCADE` from dropping a column of a table in schema `$1`: those that depend on the column normally and not also automatically, as the table's own constraints and indexes do, apart from the policies of tables in the schemas `$2` that the table listing returns, which introspection reads as policies; a policy of a table the connecting role cannot see is kept, since no table node carries it. Each object's dependencies on one column are grouped in a single pass over `pg_depend`, so the cost stays linear in the number of dependents. A view is named, not its `_RETURN` rule; a generated column is named, not its expression; a policy comes with its own name; any other object with the kind and schema-qualified identity `pg_identify_object` gives it. An object that belongs to a table, such as a constraint, trigger, rule or generated column, is named by the last of the names `pg_identify_object_as_address` gives it, with its schema and table as its owner; any other object, such as a view, by its schema-qualified identity.
+ */
+const COLUMN_DEPENDENTS_SQL = `SELECT t.relname AS "table", a.attname AS "column", o.type AS "kind",
+  COALESCE(p.polname, CASE WHEN cardinality(oa.object_names) >= 3
+    THEN oa.object_names[cardinality(oa.object_names)] END, o.identity) AS "name",
+  CASE WHEN cardinality(oa.object_names) >= 3 THEN oa.object_names[1] END AS "owner_schema",
+  CASE WHEN cardinality(oa.object_names) >= 3 THEN oa.object_names[2] END AS "owner_table"
+FROM (
+  SELECT dep.classid, dep.objid, dep.objsubid, dep.refobjid, dep.refobjsubid
+  FROM pg_catalog.pg_depend dep
+  JOIN pg_catalog.pg_class t ON t.oid = dep.refobjid
+  JOIN pg_catalog.pg_namespace tn ON tn.oid = t.relnamespace
+  WHERE dep.refclassid = 'pg_catalog.pg_class'::regclass
+    AND dep.refobjsubid > 0
+    AND t.relkind IN ('r', 'p')
+    AND tn.nspname = $1
+  GROUP BY dep.classid, dep.objid, dep.objsubid, dep.refobjid, dep.refobjsubid
+  HAVING bool_or(dep.deptype = 'n') AND NOT bool_or(dep.deptype IN ('a', 'i'))
+) d
+JOIN pg_catalog.pg_class t ON t.oid = d.refobjid
+JOIN pg_catalog.pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+LEFT JOIN pg_catalog.pg_rewrite v ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND v.oid = d.objid
+  AND v.rulename = '_RETURN'
+LEFT JOIN pg_catalog.pg_attrdef g ON d.classid = 'pg_catalog.pg_attrdef'::regclass AND g.oid = d.objid
+LEFT JOIN pg_catalog.pg_policy p ON d.classid = 'pg_catalog.pg_policy'::regclass AND p.oid = d.objid
+LEFT JOIN pg_catalog.pg_class pc ON pc.oid = p.polrelid
+LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace
+CROSS JOIN LATERAL pg_catalog.pg_identify_object(
+  CASE WHEN v.oid IS NULL AND g.oid IS NULL THEN d.classid ELSE 'pg_catalog.pg_class'::regclass END,
+  COALESCE(v.ev_class, g.adrelid, d.objid),
+  COALESCE(g.adnum, CASE WHEN v.oid IS NULL THEN d.objsubid ELSE 0 END)
+) o
+CROSS JOIN LATERAL pg_catalog.pg_identify_object_as_address(
+  CASE WHEN v.oid IS NULL AND g.oid IS NULL THEN d.classid ELSE 'pg_catalog.pg_class'::regclass END,
+  COALESCE(v.ev_class, g.adrelid, d.objid),
+  COALESCE(g.adnum, CASE WHEN v.oid IS NULL THEN d.objsubid ELSE 0 END)
+) oa
+WHERE NOT (p.oid IS NOT NULL AND pn.nspname = ANY($2::text[]) AND EXISTS (
+  SELECT 1 FROM information_schema.tables it
+  WHERE it.table_schema = pn.nspname AND it.table_name = pc.relname AND it.table_type = 'BASE TABLE'
+))
+ORDER BY 1, 2, 3, 4`;
 
 /**
  * Normalises a `name[]` column value from Postgres catalog views such as

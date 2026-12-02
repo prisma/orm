@@ -67,27 +67,44 @@ describe('planEnumValueRewrites', () => {
     ]);
   });
 
-  it('plans nothing for a member renamed with its stored value kept, with or without a statement', () => {
-    const fromContract = contractWith({ members: { ARCHIVED: 'archived' }, columns: [taskColumn] });
-    const contract = contractWith({ members: { RETIRED: 'archived' }, columns: [taskColumn] });
-    const tables = tablesOf(['app.task.status']);
-
-    expect(
-      rewrites(
-        planEnumValueRewrites({ statements: [], fromContract, contract, tables, codecs: noCodecs }),
-      ),
-    ).toEqual([]);
+  it('plans nothing for a member a statement renames with its stored value kept', () => {
     expect(
       rewrites(
         planEnumValueRewrites({
           statements: [rename('ARCHIVED', 'RETIRED')],
-          fromContract,
-          contract,
-          tables,
+          fromContract: contractWith({ members: { ARCHIVED: 'archived' }, columns: [taskColumn] }),
+          contract: contractWith({ members: { RETIRED: 'archived' }, columns: [taskColumn] }),
+          tables: tablesOf(['app.task.status']),
           codecs: noCodecs,
         }),
       ),
     ).toEqual([]);
+  });
+
+  it('removes the stored value of a member no statement pairs, though a new member stores the same value', () => {
+    expect(
+      rewrites(
+        planEnumValueRewrites({
+          statements: [],
+          fromContract: contractWith({ members: { ARCHIVED: 'archived' }, columns: [taskColumn] }),
+          contract: contractWith({ members: { RETIRED: 'archived' }, columns: [taskColumn] }),
+          tables: tablesOf(['app.task.status']),
+          codecs: noCodecs,
+        }),
+      ),
+    ).toEqual([
+      {
+        enumValue: ARCHIVED,
+        namespaceId: 'app',
+        table: 'task',
+        column: 'status',
+        codecRef,
+        many: false,
+        from: 'archived',
+        to: undefined,
+        statement: undefined,
+      },
+    ]);
   });
 
   it('replaces the stored value when a rename statement changes it', () => {

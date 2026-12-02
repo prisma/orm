@@ -16,8 +16,31 @@ import { blindCast } from '@internal/utils/casts';
 import type { PostgresPolicySchemaNode } from './postgres-policy-schema-node';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
+/**
+ * An object that keeps PostgreSQL from dropping a column of the table without `CASCADE`, as the
+ * database's dependency records show it: a foreign key into the column, a view or materialized view,
+ * a rule, a trigger, a generated column of the table, a policy of a table in a schema that was not
+ * read, or another object. It leaves out the table's own constraints and indexes, which the drop
+ * removes, and the policies of tables in the schemas read, which the tree shows as policies.
+ */
+export interface PostgresColumnDependent {
+  readonly column: string;
+  /** The object's kind, as PostgreSQL's `pg_identify_object` names it, such as `view`. */
+  readonly kind: string;
+  /** The object's name as a user types it to drop or change it: its own name for an object that belongs to a table, such as `users_n_trg`, else its schema-qualified name, such as `ext.user_names`. */
+  readonly name: string;
+  /**
+   * The table the dependent object itself is on, for an object that belongs to a table, such as a
+   * foreign key of `ext.posts` into this column or a policy of it; `undefined` for any other object,
+   * such as a view. Not the table of `column`, which is the table that lists this dependent.
+   */
+  readonly ownerTable: { readonly schemaName: string; readonly table: string } | undefined;
+}
+
 export interface PostgresTableSchemaNodeInput extends SqlTableIRInput {
   readonly policies?: readonly PostgresPolicySchemaNode[];
+  /** Read from the database's dependency records; a tree derived from a contract has none. */
+  readonly columnDependents?: readonly PostgresColumnDependent[];
   /**
    * Whether row-level security is enabled on this table. Expected side:
    * stamped from the contract's `entries.rls` marker (never from the
@@ -58,6 +81,7 @@ export class PostgresTableSchemaNode extends SqlSchemaIRNode implements Diffable
   declare readonly annotations?: SqlAnnotations;
   declare readonly checks?: ReadonlyArray<SqlCheckConstraintIR>;
   readonly policies: readonly PostgresPolicySchemaNode[];
+  readonly columnDependents: readonly PostgresColumnDependent[];
   readonly rlsEnabled: boolean;
 
   constructor(input: PostgresTableSchemaNodeInput) {
@@ -96,6 +120,7 @@ export class PostgresTableSchemaNode extends SqlSchemaIRNode implements Diffable
       );
     }
     this.policies = Object.freeze([...(input.policies ?? [])]);
+    this.columnDependents = Object.freeze([...(input.columnDependents ?? [])]);
     freezeNode(this);
   }
 

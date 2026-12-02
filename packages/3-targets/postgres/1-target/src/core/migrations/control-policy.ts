@@ -19,6 +19,7 @@ import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { PostgresSchemaNodeKind } from '../schema-ir/schema-node-kinds';
 import { issueColumnName } from './issue-planner';
 import { columnNameOfCall, type PostgresOpFactoryCall } from './op-factory-call';
+import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 
 /**
  * Factory calls that create a whole, previously-absent top-level storage
@@ -89,6 +90,20 @@ function resolveNamespaceIdForTable(
     { entityKind: 'table', entityName: tableName },
     ddlSchemaName,
   );
+}
+
+/**
+ * The namespace DDL schema `ddlSchemaName` stands for: the contract's that names it, else the
+ * schema's own name, as another contract space would name it.
+ */
+export function namespaceIdOfDdlSchema(
+  contract: Contract<SqlStorage>,
+  ddlSchemaName: string,
+): string {
+  const namespaceId = resolveNamespaceIdForDdlSchema(contract, ddlSchemaName);
+  return resolveDdlSchemaForNamespaceStorage(contract.storage, namespaceId) === ddlSchemaName
+    ? namespaceId
+    : ddlSchemaName;
 }
 
 export function resolveNamespaceIdForDdlSchema(

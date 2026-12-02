@@ -31,6 +31,14 @@ import {
   SNAPSHOT_CONTRACT_DTS,
   signedSpace,
 } from './db-sign-fixtures';
+import {
+  offlinePlannerSections,
+  seedEarlierSnapshot,
+  targetedContractJson,
+} from './fixtures/snapshot-planner';
+
+const KEPT =
+  'an earlier version of your contract that describes the same database structure, which db update compares your contract with. The comparison raises questions this run did not answer.';
 
 const HASH_B = `55bada2${'0'.repeat(57)}`;
 const SNAPSHOT_B_DTS = 'export type Contract = { b: true };\n';
@@ -387,6 +395,38 @@ describe('db sign', () => {
           snapshotB,
         );
         expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_B_DTS);
+      },
+    );
+
+    it.each([
+      { asks: true, kept: true },
+      { asks: false, kept: false },
+    ])(
+      'keeps a snapshot of another contract of the storage exactly when a plan from it asks: $asks',
+      async ({ asks, kept }) => {
+        const dir = await projectDir();
+        const migrationsDir = join(dir, 'migrations');
+        await writeFile(
+          join(dir, 'output', 'contract.json'),
+          JSON.stringify(targetedContractJson(HASH_A)),
+        );
+        await seedEarlierSnapshot(migrationsDir, HASH_A);
+
+        const run = await harness(ormConfig(offlinePlannerSections(asks))).run(
+          ['db', 'sign', '--json'],
+          { cwd: dir },
+        );
+
+        expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+        expect(await refHashOf(dir, 'db')).toBe(HASH_A);
+        const stored = await readFile(
+          join(contractSnapshotDir(migrationsDir, HASH_A), 'contract.json'),
+          'utf-8',
+        );
+        expect([stored.includes('"Account"'), JSON.stringify(run.events).includes(KEPT)]).toEqual([
+          kept,
+          kept,
+        ]);
       },
     );
 

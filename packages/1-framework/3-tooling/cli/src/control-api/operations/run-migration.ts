@@ -3,10 +3,12 @@
  * Backs no command directly; consumed by db-run and migrate.
  */
 
+import type { ContractWithDomain } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
+  EnumValueCoordinate,
   FailedTypeChange,
   MigrationOperationPolicy,
   MigrationRunner,
@@ -32,7 +34,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
-import { subjectText } from '../statements/plan-questions';
+import { reusedStorageRename, subjectText } from '../statements/plan-questions';
 import { isDiscriminatorField } from '../statements/variants';
 import type {
   FailedPrecheckReport,
@@ -84,6 +86,7 @@ function failedTypeChangeReport(change: FailedTypeChange, field: string): Failed
 function rowsHoldingValueReport(
   fact: RowsHoldingValue,
   contract: OrderedResolution['entry']['destinationContract'],
+  origin: ContractWithDomain | undefined,
 ): RowsHoldingValueReport {
   const enumValue = enumValueCoordinateFromJson(fact.enumValue);
   return {
@@ -95,7 +98,35 @@ function rowsHoldingValueReport(
     value: fact.value,
     rows: fact.rows,
     ...ifDefined('keepDataEdit', fact.keepDataEdit),
+    ...ifDefined(
+      'storedBy',
+      origin === undefined ? undefined : newMemberStoring(origin, contract, enumValue, fact.value),
+    ),
   };
+}
+
+/**
+ * The member of the destination enum that the origin enum does not have and whose stored value is
+ * `value`: renaming the removed member to it keeps the rows. A member the origin has already is
+ * not one, since the resolver refuses a rename to it.
+ */
+function newMemberStoring(
+  origin: ContractWithDomain,
+  contract: OrderedResolution['entry']['destinationContract'],
+  enumValue: EnumValueCoordinate,
+  value: string | number,
+): string | undefined {
+  const originMembers =
+    origin.domain.namespaces[enumValue.namespaceId]?.enum?.[enumValue.enum]?.members ?? [];
+  const member = contract.domain.namespaces[enumValue.namespaceId]?.enum?.[
+    enumValue.enum
+  ]?.members.find(
+    ({ name, value: stored }) =>
+      !originMembers.some((existing) => existing.name === name) && String(stored) === String(value),
+  );
+  return member === undefined
+    ? undefined
+    : enumValueStatementText(contract, { ...enumValue, member: member.name });
 }
 
 function rowsFailingCheckReport(
@@ -110,12 +141,14 @@ function rowsFailingCheckReport(
 function failureReports(
   failure: MigrationRunnerFailure,
   resolutions: readonly OrderedResolution[],
+  origin: ContractWithDomain | undefined,
 ): Pick<
   RunnerFailureFacts,
   | 'failedTypeChange'
   | 'rowsWithoutValue'
   | 'rowsHoldingValue'
   | 'rowsFailingCheck'
+  | 'keepValuesRename'
   | 'failedMigration'
 > {
   const resolution = resolutions.find(({ spaceId }) => spaceId === failure.meta.failingSpace);
@@ -155,15 +188,35 @@ function failureReports(
     ...ifDefined(
       'rowsHoldingValue',
       rowsHoldingValue?.map((fact) =>
-        rowsHoldingValueReport(fact, resolution.entry.destinationContract),
+        rowsHoldingValueReport(fact, resolution.entry.destinationContract, origin),
       ),
     ),
     ...ifDefined('rowsFailingCheck', rowsFailingCheckReport(rowsFailingCheck)),
+    ...ifDefined('keepValuesRename', keepValuesRenameOf(failure, resolution, origin)),
     ...ifDefined(
       'failedMigration',
       edge === undefined ? undefined : { spaceId: resolution.spaceId, edge },
     ),
   };
+}
+
+/** The rename that keeps a removed field's values under the new field stored in its place, when objects in the database blocked their removal. */
+function keepValuesRenameOf(
+  failure: MigrationRunnerFailure,
+  resolution: OrderedResolution,
+  origin: ContractWithDomain | undefined,
+): RunnerFailureFacts['keepValuesRename'] {
+  if (failure.meta.blockingObjects === undefined || origin === undefined) return undefined;
+  const { entry } = resolution;
+  const operationIndex = entry.displayOps.findIndex(({ id }) => id === failure.meta['operationId']);
+  const lost = entry.dataLoss.find((loss) => loss.operationIndex === operationIndex);
+  return lost === undefined
+    ? undefined
+    : reusedStorageRename(lost.subject, {
+        origin,
+        destination: entry.destinationContract,
+        statements: [],
+      });
 }
 
 function failedPrecheckOf(
@@ -186,9 +239,11 @@ function failedPrecheckOf(
 export function runnerFailureFacts(
   failure: MigrationRunnerFailure,
   resolutions: readonly OrderedResolution[],
+  /** The contract the application's plan starts from, when the command knows it: it tells new enum members from members the origin already has. */
+  origin?: ContractWithDomain,
 ): RunnerFailureFacts {
   return {
-    ...failureReports(failure, resolutions),
+    ...failureReports(failure, resolutions, origin),
     ...ifDefined('failedPrecheck', failedPrecheckOf(failure, resolutions)),
   };
 }

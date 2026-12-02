@@ -62,6 +62,16 @@ On MongoDB a root model paired only by the same storage gives questions and refu
 
 A namespace has no stored name apart from its id, so it has no change of stored name alone. The SQL family has no pairing by storage.
 
+## A new object in the storage of a removed one
+
+On PostgreSQL and SQLite, an origin model, field or enum member that nothing pairs is removed, even when a new object of the destination keeps its table, column or stored value. MongoDB follows in a later change; until then it pairs a removed root model or variant with a new one stored the same way. Native PostgreSQL enums are not covered: a native enum is not fully managed ([ADR 286](ADR%20286%20-%20Prisma%208%20does%20not%20fully%20manage%20native%20Postgres%20enums.md)), so enum statements do not resolve against its members and a reused stored value of one is not asked about.
+
+Without a question, the removed object's data would read as the new object's. Nothing in the two contracts says that the user meant one to become the other, so the plan asks about it, as about any removal. `--rename` pairs the two and keeps the data. `--delete` lets the data go, and the new object starts empty.
+
+A removed field's column counts as reused only by a new field of the same model. A field of another model of the same table takes the column with no question, because that is how a field moves between a base model and its variant, and such a move keeps its column; the same move under a new name is not yet asked about ([deferred](../../../projects/migration-statements/deferred.md#a-field-of-another-model-of-one-table-that-takes-a-removed-fields-column-is-not-asked-about)).
+
+A deleted model's table is kept and emptied, not dropped and created again, so that the foreign keys of other tables that reference it still hold, and act on the deleted rows as their `ON DELETE` says. A deleted field's column is dropped and the new field gets a column of its own, so that the new field is planned as any new field is: its default, its temporary value or its backfill fills the existing rows.
+
 ## Storage is renamed only when all of it moves
 
 A table, collection or column can be shared. SQL variants stored in their base's table share it, and may share a column. MongoDB variants share their base's collection, and several MongoDB root models may share one collection. A rename moves everything stored there. So a table, collection, column, document field or key is renamed only when both of these hold:
@@ -114,7 +124,7 @@ A statement and a model that keeps its name can also move into one new table, as
 
 Each refusal is a `MIGRATION.PLANNING_FAILED` conflict of kind `unsupportedOperation`, with no `refusedStatement`, and its text names the contract change, never a statement. It says why the plan would read the rows of one table as rows of another model, and gives a route that works on both commands: make the change in two plans through names nothing uses, such as `prisma_swap_users`, each planned and applied before the next. For a takeover, the first plan removes the model or field that holds the name, which the text names by its contract name (`first remove model "public.Account"`), or keeps it and changes its table or column to a name nothing uses.
 
-Enum members are checked inside the enum. Members that move stored values in a cycle, such as two members that swap values, are refused, with the same two-plan route through a value no member stores (`prisma_swap`, or the next integer for a number). A member that takes a stored value another member of the origin enum holds, when no change in the plan moves that value away, is refused, since their rows would merge. That includes a member the destination removes; then the route is to remove it in one plan and change the other member in the next. The first plan asks about the removed member's rows. Answered with `--delete`, a column that takes no NULL cannot keep them, so the text says to delete them, or set them to the other member's old value to merge their data on purpose, before that plan applies.
+Enum members are checked inside the enum. Members that move stored values in a cycle, such as two members that swap values, are refused, with the same two-plan route through a value no member stores (`prisma_swap`, or the next integer for a number). A member may take the stored value of a member the destination removes: that value is removed first, which the plan asks about, so the rows of the two never merge.
 
 A refusal offers only a route a user can follow to the end on every target that prints it, with only what the text gives. So neither enum refusal offers a hand-written migration that rewrites the values itself: on PostgreSQL an enum stored as text or a number has a check constraint that lists its values, a rewrite through a value no member stores breaks it, and the text cannot give the name of the constraint the destination contract expects. The planned routes drop and add those constraints themselves.
 
@@ -166,7 +176,9 @@ MongoDB takes the same rule: a collection rename for a model, a `$rename` of the
 - A project with an origin snapshot that still has the table names an earlier release gave models with no `@@map` (the first letter lowered) gets its tables renamed to the model names, with no question. To keep the old names, add `@@map` before planning.
 - Swaps, chains and takeovers that used to plan with no question are refused.
 - No target produces a `KeepDataEdit` for an enum member that keeps its name, and the CLI no longer gives its own route for one. `KeepDataEdit.swapsValues` stays in the framework, unset.
-- `migration plan` writes nothing when the origin and destination storage hashes are equal. A swap of two tables, columns, collections or fields of identical shape leaves the storage section unchanged, so `migration plan` reports no change and the rows are read as the other model's, while `db update` refuses it. This is not solved yet.
+- A rename answered once must not be asked again, so the origin snapshot is the contract whose questions were last answered at a storage ([ADR 240](ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)).
+- When the storage does not change, `migration plan` still compares the two contracts: it asks what the plan would lose, and refuses what the plan refuses, such as a swap of identically shaped tables. A delete would be a migration from a storage to itself, which `db migrate` refuses, and a route through two migrations would reach only the database it is applied to, so it is not offered there.
+- A change that removes a model, field or enum member and adds another stored the same way asks about the removed one on SQL, where it used to keep the data with no question.
 - On MongoDB, `--rename` of a model whose collection another model shares is refused, where it used to move the other models' documents with it. Enum stored values that swap or chain, which used to be asked about with advice to use two migrations, are refused with a two-plan route.
 
 ## Alternatives considered

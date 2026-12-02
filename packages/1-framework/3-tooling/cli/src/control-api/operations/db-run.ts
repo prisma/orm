@@ -25,6 +25,7 @@ import {
   hasOperationPreview,
   isPrismaSpace,
   isStorageHashHex,
+  migrationSubjectJson,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
 import {
@@ -36,17 +37,20 @@ import {
 } from '@internal/migration-tools/aggregate';
 import {
   contractSnapshotDir,
-  readContractSnapshotJson,
   type SnapshotContentVerifier,
 } from '@internal/migration-tools/contract-snapshot-store';
-import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
-import { CliStructuredError, errorStatementNeedsMigrationFile } from '../../utils/cli-errors';
+import {
+  CliStructuredError,
+  errorContractSnapshotUnreadable,
+  errorStatementNeedsMigrationFile,
+  type UnreadableSnapshot,
+} from '../../utils/cli-errors';
 import { dbInitRunnerFailureError } from '../../utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../utils/db-update-failure';
 import { dbUpdateKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
@@ -58,6 +62,8 @@ import type { DataProtectionKey } from '../../utils/policy-settings';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type AnswerPlanQuestions,
+  addedFieldOptional,
+  addedText,
   askPlanQuestions,
   type ConsentedSubject,
   givenConsents,
@@ -65,6 +71,7 @@ import {
   refuseUnusedConsents,
   removedNamespaceOf,
   type StatementContracts,
+  storedEnumValue,
   subjectText,
 } from '../statements/plan-questions';
 import {
@@ -77,6 +84,7 @@ import {
   resolveStatements,
   type StatementOrigin,
 } from '../statements/resolve-statements';
+import { statementFlag } from '../statements/statement-flag';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type {
@@ -86,10 +94,10 @@ import type {
   DbInitSuccess,
   DbUpdateResult,
   DbUpdateSuccess,
+  DeletedSubject,
   OnControlProgress,
   PerSpaceExecutionEntry,
   PlannerWarningsListener,
-  UnreadableStoredFile,
   UnrecordedSnapshotListener,
 } from '../types';
 import {
@@ -124,6 +132,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
+import { readStoredContract, SHARED_SNAPSHOT_ANSWER } from './storage-contract';
 import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
@@ -191,7 +200,6 @@ export type ExecuteRunOptions<
         readonly ref?: NamedRef;
         readonly permitPolicyChange: boolean;
         readonly emittedContractHash?: string;
-        readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
       }
   );
 
@@ -301,15 +309,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
         })
       : undefined;
-  if (
-    options.action === 'dbUpdate' &&
-    appOrigin?.origin.kind === 'missing' &&
-    appOrigin.origin.unreadable !== undefined
-  ) {
-    options.onUnreadableOrigin?.({
-      path: join(appOrigin.origin.snapshotDirectory, 'contract.json'),
-      reason: appOrigin.origin.unreadable,
-    });
+  if (appOrigin !== undefined && 'unreadable' in appOrigin) {
+    return notOk(errorContractSnapshotUnreadable(appOrigin.unreadable));
   }
   const fromContract = appOrigin?.contract ?? null;
   const statementTexts = options.action === 'dbUpdate' ? options.statements : [];
@@ -500,6 +501,12 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       origin: fromContract ?? EMPTY_ORIGIN,
       originKnown: fromContract !== null,
       destination: contract,
+      ...ifDefined(
+        'sharedSnapshotAnswer',
+        signatureRows.get(aggregate.app.spaceId)?.storageHash === contract.storage.storageHash
+          ? SHARED_SNAPSHOT_ANSWER
+          : undefined,
+      ),
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
       migrationPlan,
@@ -592,6 +599,21 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     }));
   const databaseStorageHash =
     action === 'dbUpdate' ? recordedDatabaseContract(aggregate, signatureRows) : undefined;
+  const originStorageHash =
+    action === 'dbUpdate' ? signatureRows.get(aggregate.app.spaceId)?.storageHash : undefined;
+  const deletedSubjects: readonly DeletedSubject[] = consented.flatMap(({ verb, subject, text }) =>
+    verb === 'delete'
+      ? [
+          {
+            subject: migrationSubjectJson(subject),
+            text,
+            ...ifDefined('added', addedText(subject, contractsAsked)),
+            ...ifDefined('addedOptional', addedFieldOptional(subject, contractsAsked)),
+            ...ifDefined('enumValue', storedEnumValue(subject, contractsAsked)),
+          },
+        ]
+      : [],
+  );
   const subjects =
     action === 'dbUpdate'
       ? {
@@ -621,6 +643,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       appliedStatements,
       subjects,
       databaseStorageHash,
+      originStorageHash,
       migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
       permitted,
     });
@@ -653,13 +676,18 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     ...ifDefined('onProgress', onProgress),
   });
   if (!applied.ok) {
-    const facts = await withEditsAsWritten(runnerFailureFacts(applied.failure, orderedResolutions));
+    const facts = await withEditsAsWritten(
+      runnerFailureFacts(applied.failure, orderedResolutions, fromContract ?? undefined),
+    );
     return notOk(
       action === 'dbInit'
         ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
         : dbUpdateRunnerFailureError(applied.failure, facts, {
             migrationPlan,
-            invocation: options.invocation,
+            invocation: {
+              ...options.invocation,
+              statementArgs: rerunStatementFlags([...plannedTexts, ...consented]),
+            },
           }),
     );
   }
@@ -696,6 +724,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     appliedStatements,
     subjects,
     databaseStorageHash,
+    originStorageHash,
+    deletedSubjects,
     migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
     changedStorageEntities: signedWithoutOperations
       ? changedStorageEntities(fromContract, contract)
@@ -729,40 +759,39 @@ async function readAppOrigin(input: {
   readonly migrationsDir: string;
   readonly deserializeContract: (json: unknown) => Contract;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
-}): Promise<{ readonly origin: StatementOrigin; readonly contract: Contract | null }> {
+}): Promise<
+  | { readonly origin: StatementOrigin; readonly contract: Contract | null }
+  | { readonly unreadable: UnreadableSnapshot }
+> {
   const snapshotsDir = join(input.migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME);
   if (input.signature === null) {
-    const origin: StatementOrigin = {
-      kind: 'missing',
-      hash: null,
-      snapshotDirectory: snapshotsDir,
-      unreadable: undefined,
-    };
-    return { origin, contract: null };
-  }
-  const hash = input.signature.storageHash;
-  if (!isStorageHashHex(hash)) {
     return {
-      origin: { kind: 'missing', hash, snapshotDirectory: snapshotsDir, unreadable: undefined },
+      origin: { kind: 'missing', hash: null, snapshotDirectory: snapshotsDir },
       contract: null,
     };
   }
-  const snapshotDirectory = contractSnapshotDir(input.migrationsDir, hash);
-  let json: unknown;
-  try {
-    json = await readContractSnapshotJson(input.migrationsDir, hash, input.verifySnapshotContent);
-  } catch (error) {
-    if (!MigrationToolsError.is(error)) throw error;
-    const unreadable = error.code === 'MIGRATION.CONTRACT_SNAPSHOT_MISSING' ? undefined : error.why;
-    return { origin: { kind: 'missing', hash, snapshotDirectory, unreadable }, contract: null };
+  const hash = input.signature.storageHash;
+  if (!isStorageHashHex(hash)) {
+    return { origin: { kind: 'missing', hash, snapshotDirectory: snapshotsDir }, contract: null };
   }
-  try {
-    const contract = input.deserializeContract(json);
-    return { origin: { kind: 'contract', contract }, contract };
-  } catch (error) {
-    const unreadable = error instanceof Error ? error.message : String(error);
-    return { origin: { kind: 'missing', hash, snapshotDirectory, unreadable }, contract: null };
+  const stored = await readStoredContract({
+    migrationsDir: input.migrationsDir,
+    hash,
+    deserializeContract: input.deserializeContract,
+    ...ifDefined('verifySnapshotContent', input.verifySnapshotContent),
+  });
+  if (stored.kind === 'unreadable') return { unreadable: stored };
+  if (stored.kind === 'read') {
+    return { origin: { kind: 'contract', contract: stored.contract }, contract: stored.contract };
   }
+  return {
+    origin: {
+      kind: 'missing',
+      hash,
+      snapshotDirectory: contractSnapshotDir(input.migrationsDir, hash),
+    },
+    contract: null,
+  };
 }
 
 /**
@@ -910,6 +939,8 @@ function wrapPlanResult(args: {
     | undefined;
   /** `undefined` for `db init`, which prints no `migration plan`. */
   readonly databaseStorageHash: string | undefined;
+  /** `undefined` for `db init`, and for a database with no signature. */
+  readonly originStorageHash: string | undefined;
   /** `undefined` for `db init`. */
   readonly migrationPlan: MigrationPlanArguments | undefined;
   readonly permitted: readonly DataProtectionKey[];
@@ -918,6 +949,7 @@ function wrapPlanResult(args: {
     mode: 'plan',
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
+    ...ifDefined('originStorageHash', args.originStorageHash),
     ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('appliedStatements', args.appliedStatements),
     ...args.subjects,
@@ -950,6 +982,9 @@ function wrapApplyResult(args: {
     | undefined;
   /** `undefined` for `db init`, which prints no `migration plan`. */
   readonly databaseStorageHash: string | undefined;
+  /** `undefined` for `db init`, and for a database with no signature. */
+  readonly originStorageHash: string | undefined;
+  readonly deletedSubjects: readonly DeletedSubject[];
   /** `undefined` for `db init`. */
   readonly migrationPlan: MigrationPlanArguments | undefined;
   /** Set when `db update` signed the database with a changed contract and ran no operation. */
@@ -962,6 +997,8 @@ function wrapApplyResult(args: {
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databasePoliciesUpdated', args.databasePoliciesUpdated),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
+    ...ifDefined('originStorageHash', args.originStorageHash),
+    ...(args.deletedSubjects.length > 0 ? { deletedSubjects: args.deletedSubjects } : {}),
     ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('changedStorageEntities', args.changedStorageEntities),
     ...ifDefined('appliedStatements', args.appliedStatements),
@@ -1021,4 +1058,15 @@ function statementsNeedingMigrationFile(
       !(statement.kind === 'convert' && statement.entity === 'model')
     );
   });
+}
+
+/**
+ * The run's statements as the flags a re-run repeats. One `--delete` answers every question about
+ * its subject, so a second would answer none; one `--allow` answers one access change, so each stays.
+ */
+function rerunStatementFlags(statements: readonly StatementText[]): readonly string[] {
+  const flags = statements.map(statementFlag);
+  return flags.filter(
+    (flag, index) => statements[index]?.verb !== 'delete' || flags.indexOf(flag) === index,
+  );
 }

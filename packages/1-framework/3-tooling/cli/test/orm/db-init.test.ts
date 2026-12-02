@@ -13,6 +13,7 @@ import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
+import { contractSnapshotFolder } from '../../src/control-api/operations/storage-contract';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import {
@@ -23,6 +24,11 @@ import { stdoutErrorMeta, stdoutFrames } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
+import {
+  offlinePlannerSections,
+  seedEarlierSnapshot,
+  targetedContractJson,
+} from './fixtures/snapshot-planner';
 
 const PLAN_CONTEXT = { migrationPlanOrigin: reference('@empty'), invocation: undefined };
 
@@ -736,6 +742,90 @@ describe('db init', () => {
       expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
     });
 
+    it('replaces the snapshot when --db leaves the ref alone, since a later db update --db against that database plans from it', async () => {
+      const run = await harness(ormConfig()).run(
+        ['db', 'init', '--db', 'postgres://other/db', '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(run.exitCode).toBe(0);
+      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), SIGNATURE_HASH);
+      expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
+    });
+
+    it('keeps the snapshot of another contract of the storage when a plan from it asks a question, and says so', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      await seedEarlierSnapshot(migrationsDir, SIGNATURE_HASH);
+      writeFileSync(
+        join(projectDir, 'contract.json'),
+        JSON.stringify(targetedContractJson(SIGNATURE_HASH)),
+      );
+
+      const run = await harness(ormConfig(offlinePlannerSections(true))).run(
+        ['db', 'init', '--db', 'postgres://other/db', '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+      const storeDir = contractSnapshotDir(migrationsDir, SIGNATURE_HASH);
+      expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).toContain('"Account"');
+      expect(run.events).toContainEqual({
+        kind: 'message',
+        severity: 'warn',
+        text: `This run kept the contract snapshot in ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, an earlier version of your contract that describes the same database structure, which db update compares your contract with. The comparison raises questions this run did not answer. The next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
+      });
+    });
+
+    it('keeps the snapshot, advances the ref and names the failure when the plan from it throws, since the database has already changed', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      await seedEarlierSnapshot(migrationsDir, SIGNATURE_HASH);
+      writeFileSync(
+        join(projectDir, 'contract.json'),
+        JSON.stringify(targetedContractJson(SIGNATURE_HASH)),
+      );
+      const throwing = offlinePlannerSections(false, {
+        plan: () => {
+          throw new Error('the planner fell over');
+        },
+      });
+
+      const run = await harness(ormConfig(throwing)).run(['db', 'init', '--json'], {
+        cwd: projectDir,
+      });
+
+      expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+      expect(run.presented?.data).toMatchObject({
+        advancedRef: { name: 'db', hash: SIGNATURE_HASH },
+      });
+      const storeDir = contractSnapshotDir(migrationsDir, SIGNATURE_HASH);
+      expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).toContain('"Account"');
+      expect(run.events).toContainEqual({
+        kind: 'message',
+        severity: 'warn',
+        text: `This run kept the contract snapshot in ${contractSnapshotFolder(migrationsDir, SIGNATURE_HASH)}, an earlier version of your contract that describes the same database structure, which db update compares your contract with. This run could not tell whether the comparison raises questions: the planner fell over. If it does, the next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
+      });
+    });
+
+    it('replaces the snapshot of another contract of the storage when a plan from it asks nothing', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      await seedEarlierSnapshot(migrationsDir, SIGNATURE_HASH);
+      writeFileSync(
+        join(projectDir, 'contract.json'),
+        JSON.stringify(targetedContractJson(SIGNATURE_HASH)),
+      );
+
+      const run = await harness(ormConfig(offlinePlannerSections(false))).run(
+        ['db', 'init', '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(run.exitCode, run.stderr).toBe(0);
+      const storeDir = contractSnapshotDir(migrationsDir, SIGNATURE_HASH);
+      expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).not.toContain('"Account"');
+      expect(JSON.stringify(run.events)).not.toContain('Kept the');
+    });
+
     it('refuses before connecting when the contract types cannot be rendered', async () => {
       mocks.renderContractDts.mockResolvedValue(
         notOk({
@@ -756,17 +846,6 @@ describe('db init', () => {
       expect(mocks.connect).not.toHaveBeenCalled();
       expect(mocks.dbInit).not.toHaveBeenCalled();
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
-    });
-
-    it('does not render when --db leaves the ref alone', async () => {
-      const run = await harness(ormConfig()).run(
-        [...['db', 'init', '--json'], '--db', 'postgres://user:secret@localhost:5432/other'],
-        { cwd: projectDir },
-      );
-
-      expect(run.exitCode).toBe(0);
-      expect(mocks.renderContractDts).not.toHaveBeenCalled();
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
     });
   });
 });

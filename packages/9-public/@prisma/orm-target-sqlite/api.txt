@@ -688,6 +688,7 @@
 (not exported) interface SqliteForeignKeySpec, readonly required property columns: readonly string[]
 (not exported) interface SqliteForeignKeySpec, readonly required property references: { readonly table: string; readonly columns: readonly string[]; }
 (not exported) interface SqliteIndexSpec
+(not exported) interface SqliteIndexSpec, readonly optional property unique?: boolean
 (not exported) interface SqliteIndexSpec, readonly required property columns: readonly string[]
 (not exported) interface SqliteIndexSpec, readonly required property name: string
 (not exported) interface SqlitePrimaryKeySpec
@@ -1118,6 +1119,7 @@
 ./target/contract-free: function createTable(options: { readonly table: string; readonly schema?: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): SqliteCreateTable
 ./target/contract-free: function indexExistsAst(indexName: string): IndexExistsCheckBuilder
 ./target/contract-free: function prismaTablesMissingSummary(missing: readonly PrismaTableName[]): string
+./target/contract-free: function sqliteDependentsAnnotations(tableName: string, columnNames: readonly string[], objects: readonly SqliteSchemaObjectRow[]): SqlAnnotations | undefined
 ./target/contract-free: function sqliteTable<Schema extends ColumnSchema>(name: string, columns: Schema): TableHandle<Schema>
 ./target/contract-free: function tableExistsAst(tableName: string): TableExistsCheckBuilder
 ./target/contract-free: interface ColumnExistsCheckBuilder
@@ -1126,6 +1128,11 @@
 ./target/contract-free: interface IndexExistsCheckBuilder
 ./target/contract-free: interface IndexExistsCheckBuilder, required method indexAbsent(): SelectAst
 ./target/contract-free: interface IndexExistsCheckBuilder, required method indexPresent(): SelectAst
+./target/contract-free: interface SqliteSchemaObjectRow
+./target/contract-free: interface SqliteSchemaObjectRow, readonly required property name: string
+./target/contract-free: interface SqliteSchemaObjectRow, readonly required property sql: string
+./target/contract-free: interface SqliteSchemaObjectRow, readonly required property tbl_name: string
+./target/contract-free: interface SqliteSchemaObjectRow, readonly required property type: 'trigger' | 'view'
 ./target/contract-free: interface TableExistsCheckBuilder
 ./target/contract-free: interface TableExistsCheckBuilder, required method tableAbsent(): SelectAst
 ./target/contract-free: interface TableExistsCheckBuilder, required method tablePresent(): SelectAst
@@ -1182,14 +1189,15 @@
 ./target/migration: class Migration, protected readonly required property controlAdapter: SqlControlAdapter<'sqlite'> | undefined
 ./target/migration: class Migration, protected required method addColumn(options: { readonly table: string; readonly column: SqliteColumnSpecInput; }): Promise<Op>
 ./target/migration: class Migration, protected required method beginOperationsRead(): void
-./target/migration: class Migration, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; }): Promise<Op>
+./target/migration: class Migration, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; readonly unique?: boolean; }): Promise<Op>
 ./target/migration: class Migration, protected required method createTable(options: { readonly table: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): Promise<Op>
+./target/migration: class Migration, protected required method deleteEveryRow(options: { readonly table: string; }): Promise<Op>
 ./target/migration: class Migration, protected required method deleteRows(options: { readonly table: string; readonly column: string; readonly value: number | string; readonly codecRef?: CodecRef; readonly cascade?: readonly CascadingForeignKey[]; }): Promise<Op>
-./target/migration: class Migration, protected required method dropColumn(options: { readonly table: string; readonly column: string; }): Promise<Op>
+./target/migration: class Migration, protected required method dropColumn(options: { readonly table: string; readonly column: string; readonly checkTriggers?: boolean; }): Promise<Op>
 ./target/migration: class Migration, protected required method dropIndex(options: { readonly table: string; readonly index: string; }): Promise<Op>
 ./target/migration: class Migration, protected required method dropTable(options: { readonly table: string; }): Promise<Op>
 ./target/migration: class Migration, protected required method fillStoredKey(options: { readonly table: string; readonly column: string; readonly path: string; readonly value: @prisma/orm-framework.JsonValue; readonly field?: string; }): Promise<Op>
-./target/migration: class Migration, protected required method recreateTable(options: { readonly tableName: string; readonly contractTable: SqliteTableSpecInput; readonly schemaColumnNames: readonly string[]; readonly indexes: readonly SqliteIndexSpec[]; readonly summary: string; readonly postchecks: readonly RecreatePostcheck[]; readonly operationClass: MigrationOperationClass; readonly copyExpressions?: Readonly<Record<string, SqlTextInput>>; readonly temporaryValues?: Readonly<Record<string, SqlTextInput>>; readonly retypedColumns?: readonly string[]; }): Promise<Op>
+./target/migration: class Migration, protected required method recreateTable(options: { readonly tableName: string; readonly contractTable: SqliteTableSpecInput; readonly schemaColumnNames: readonly string[]; readonly indexes: readonly SqliteIndexSpec[]; readonly summary: string; readonly label?: string; readonly postchecks: readonly RecreatePostcheck[]; readonly operationClass: MigrationOperationClass; readonly copyExpressions?: Readonly<Record<string, SqlTextInput>>; readonly temporaryValues?: Readonly<Record<string, SqlTextInput>>; readonly retypedColumns?: readonly string[]; readonly checkTriggers?: { readonly droppedColumn: string; }; }): Promise<Op>
 ./target/migration: class Migration, protected required method removeStoredKey(options: { readonly table: string; readonly column: string; readonly path: string; }): Promise<Op>
 ./target/migration: class Migration, protected required method removeStoredValue(options: { readonly table: string; readonly column: string; readonly value: number | string; readonly codecRef?: CodecRef; readonly enumValue?: EnumValueCoordinateJson; readonly path?: string; readonly nullable?: boolean; }): Promise<Op>
 ./target/migration: class Migration, protected required method renameColumn(options: { readonly table: string; readonly column: string; readonly to: string; }): readonly Promise<Op>[]
@@ -1228,7 +1236,7 @@
 ./target/op-factory-call: class AddColumnCall, required method renderTypeScript(): string
 ./target/op-factory-call: class AddColumnCall, required method toOp(lowerer?: ExecuteRequestLowerer): Promise<Op>
 ./target/op-factory-call: class CreateIndexCall extends SqliteOpFactoryCallNode
-./target/op-factory-call: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[])
+./target/op-factory-call: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[], unique?: boolean)
 ./target/op-factory-call: class CreateIndexCall, readonly required property columns: readonly string[]
 ./target/op-factory-call: class CreateIndexCall, readonly required property factoryName: "createIndex"
 ./target/op-factory-call: class CreateIndexCall, readonly required property get operationId(): string
@@ -1236,6 +1244,7 @@
 ./target/op-factory-call: class CreateIndexCall, readonly required property label: string
 ./target/op-factory-call: class CreateIndexCall, readonly required property operationClass: "additive"
 ./target/op-factory-call: class CreateIndexCall, readonly required property tableName: string
+./target/op-factory-call: class CreateIndexCall, readonly required property unique: boolean
 ./target/op-factory-call: class CreateIndexCall, required method importRequirements(): readonly ImportRequirement[]
 ./target/op-factory-call: class CreateIndexCall, required method renderTypeScript(): string
 ./target/op-factory-call: class CreateIndexCall, required method toOp(lowerer?: ExecuteRequestLowerer): Promise<Op>
@@ -1262,6 +1271,15 @@
 ./target/op-factory-call: class DataTransformCall, required method importRequirements(): readonly ImportRequirement[]
 ./target/op-factory-call: class DataTransformCall, required method renderTypeScript(): string
 ./target/op-factory-call: class DataTransformCall, required method toOp(_lowerer?: Lowerer): Promise<Op>
+./target/op-factory-call: class DeleteEveryRowCall extends SqliteOpFactoryCallNode
+./target/op-factory-call: class DeleteEveryRowCall, constructor(tableName: string)
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property factoryName: "deleteEveryRow"
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property label: string
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property operationClass: "destructive"
+./target/op-factory-call: class DeleteEveryRowCall, readonly required property tableName: string
+./target/op-factory-call: class DeleteEveryRowCall, required method importRequirements(): readonly ImportRequirement[]
+./target/op-factory-call: class DeleteEveryRowCall, required method renderTypeScript(): string
+./target/op-factory-call: class DeleteEveryRowCall, required method toOp(): Op
 ./target/op-factory-call: class DeleteRowsCall extends SqliteOpFactoryCallNode
 ./target/op-factory-call: class DeleteRowsCall, constructor(tableName: string, columnName: string, value: number | string, codec?: StoredValueCodec, cascade?: readonly CascadingForeignKey[])
 ./target/op-factory-call: class DeleteRowsCall, readonly required property cascade: readonly CascadingForeignKey[]
@@ -1276,7 +1294,8 @@
 ./target/op-factory-call: class DeleteRowsCall, required method renderTypeScript(): string
 ./target/op-factory-call: class DeleteRowsCall, required method toOp(): Promise<Op>
 ./target/op-factory-call: class DropColumnCall extends SqliteOpFactoryCallNode
-./target/op-factory-call: class DropColumnCall, constructor(tableName: string, columnName: string)
+./target/op-factory-call: class DropColumnCall, constructor(tableName: string, columnName: string, options?: { readonly checkTriggers?: boolean; })
+./target/op-factory-call: class DropColumnCall, readonly required property checkTriggers: boolean
 ./target/op-factory-call: class DropColumnCall, readonly required property columnName: string
 ./target/op-factory-call: class DropColumnCall, readonly required property factoryName: "dropColumn"
 ./target/op-factory-call: class DropColumnCall, readonly required property label: string
@@ -1327,10 +1346,12 @@
 ./target/op-factory-call: class RawSqlCall, required method renderTypeScript(): string
 ./target/op-factory-call: class RawSqlCall, required method toOp(_lowerer?: Lowerer): Op
 ./target/op-factory-call: class RecreateTableCall extends SqliteOpFactoryCallNode
-./target/op-factory-call: class RecreateTableCall, constructor(args: { tableName: string; contractTable: SqliteTableSpec; schemaColumnNames: readonly string[]; indexes: readonly SqliteIndexSpec[]; summary: string; postchecks: readonly RecreatePostcheck[]; operationClass: MigrationOperationClass; copyExpressions?: Readonly<Record<string, SqlSlot>>; temporaryValues?: Readonly<Record<string, SqlSlot>>; retypedColumns?: readonly string[]; })
+./target/op-factory-call: class RecreateTableCall, constructor(args: { tableName: string; contractTable: SqliteTableSpec; schemaColumnNames: readonly string[]; indexes: readonly SqliteIndexSpec[]; summary: string; label?: string; postchecks: readonly RecreatePostcheck[]; operationClass: MigrationOperationClass; copyExpressions?: Readonly<Record<string, SqlSlot>>; temporaryValues?: Readonly<Record<string, SqlSlot>>; retypedColumns?: readonly string[]; checkTriggers?: { readonly droppedColumn: string; }; })
+./target/op-factory-call: class RecreateTableCall, readonly required property checkTriggers: undefined | { readonly droppedColumn: string; }
 ./target/op-factory-call: class RecreateTableCall, readonly required property contractTable: SqliteTableSpec
 ./target/op-factory-call: class RecreateTableCall, readonly required property copyExpressions: Readonly<Record<string, SqlSlot>>
 ./target/op-factory-call: class RecreateTableCall, readonly required property factoryName: "recreateTable"
+./target/op-factory-call: class RecreateTableCall, readonly required property givenLabel: string | undefined
 ./target/op-factory-call: class RecreateTableCall, readonly required property indexes: readonly SqliteIndexSpec[]
 ./target/op-factory-call: class RecreateTableCall, readonly required property label: string
 ./target/op-factory-call: class RecreateTableCall, readonly required property operationClass: MigrationOperationClass
@@ -1479,7 +1500,7 @@
 ./target: class AddColumnCall, required method renderTypeScript(): string
 ./target: class AddColumnCall, required method toOp(lowerer?: ExecuteRequestLowerer): Promise<Op>
 ./target: class CreateIndexCall extends SqliteOpFactoryCallNode
-./target: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[])
+./target: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[], unique?: boolean)
 ./target: class CreateIndexCall, readonly required property columns: readonly string[]
 ./target: class CreateIndexCall, readonly required property factoryName: "createIndex"
 ./target: class CreateIndexCall, readonly required property get operationId(): string
@@ -1487,6 +1508,7 @@
 ./target: class CreateIndexCall, readonly required property label: string
 ./target: class CreateIndexCall, readonly required property operationClass: "additive"
 ./target: class CreateIndexCall, readonly required property tableName: string
+./target: class CreateIndexCall, readonly required property unique: boolean
 ./target: class CreateIndexCall, required method importRequirements(): readonly ImportRequirement[]
 ./target: class CreateIndexCall, required method renderTypeScript(): string
 ./target: class CreateIndexCall, required method toOp(lowerer?: ExecuteRequestLowerer): Promise<Op>
@@ -1513,6 +1535,15 @@
 ./target: class DataTransformCall, required method importRequirements(): readonly ImportRequirement[]
 ./target: class DataTransformCall, required method renderTypeScript(): string
 ./target: class DataTransformCall, required method toOp(_lowerer?: Lowerer): Promise<Op>
+./target: class DeleteEveryRowCall extends SqliteOpFactoryCallNode
+./target: class DeleteEveryRowCall, constructor(tableName: string)
+./target: class DeleteEveryRowCall, readonly required property factoryName: "deleteEveryRow"
+./target: class DeleteEveryRowCall, readonly required property label: string
+./target: class DeleteEveryRowCall, readonly required property operationClass: "destructive"
+./target: class DeleteEveryRowCall, readonly required property tableName: string
+./target: class DeleteEveryRowCall, required method importRequirements(): readonly ImportRequirement[]
+./target: class DeleteEveryRowCall, required method renderTypeScript(): string
+./target: class DeleteEveryRowCall, required method toOp(): Op
 ./target: class DeleteRowsCall extends SqliteOpFactoryCallNode
 ./target: class DeleteRowsCall, constructor(tableName: string, columnName: string, value: number | string, codec?: StoredValueCodec, cascade?: readonly CascadingForeignKey[])
 ./target: class DeleteRowsCall, readonly required property cascade: readonly CascadingForeignKey[]
@@ -1527,7 +1558,8 @@
 ./target: class DeleteRowsCall, required method renderTypeScript(): string
 ./target: class DeleteRowsCall, required method toOp(): Promise<Op>
 ./target: class DropColumnCall extends SqliteOpFactoryCallNode
-./target: class DropColumnCall, constructor(tableName: string, columnName: string)
+./target: class DropColumnCall, constructor(tableName: string, columnName: string, options?: { readonly checkTriggers?: boolean; })
+./target: class DropColumnCall, readonly required property checkTriggers: boolean
 ./target: class DropColumnCall, readonly required property columnName: string
 ./target: class DropColumnCall, readonly required property factoryName: "dropColumn"
 ./target: class DropColumnCall, readonly required property label: string
@@ -1573,14 +1605,15 @@
 ./target: class Migration, protected readonly required property controlAdapter: SqlControlAdapter<'sqlite'> | undefined
 ./target: class Migration, protected required method addColumn(options: { readonly table: string; readonly column: SqliteColumnSpecInput; }): Promise<Op>
 ./target: class Migration, protected required method beginOperationsRead(): void
-./target: class Migration, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; }): Promise<Op>
+./target: class Migration, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; readonly unique?: boolean; }): Promise<Op>
 ./target: class Migration, protected required method createTable(options: { readonly table: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): Promise<Op>
+./target: class Migration, protected required method deleteEveryRow(options: { readonly table: string; }): Promise<Op>
 ./target: class Migration, protected required method deleteRows(options: { readonly table: string; readonly column: string; readonly value: number | string; readonly codecRef?: CodecRef; readonly cascade?: readonly CascadingForeignKey[]; }): Promise<Op>
-./target: class Migration, protected required method dropColumn(options: { readonly table: string; readonly column: string; }): Promise<Op>
+./target: class Migration, protected required method dropColumn(options: { readonly table: string; readonly column: string; readonly checkTriggers?: boolean; }): Promise<Op>
 ./target: class Migration, protected required method dropIndex(options: { readonly table: string; readonly index: string; }): Promise<Op>
 ./target: class Migration, protected required method dropTable(options: { readonly table: string; }): Promise<Op>
 ./target: class Migration, protected required method fillStoredKey(options: { readonly table: string; readonly column: string; readonly path: string; readonly value: @prisma/orm-framework.JsonValue; readonly field?: string; }): Promise<Op>
-./target: class Migration, protected required method recreateTable(options: { readonly tableName: string; readonly contractTable: SqliteTableSpecInput; readonly schemaColumnNames: readonly string[]; readonly indexes: readonly SqliteIndexSpec[]; readonly summary: string; readonly postchecks: readonly RecreatePostcheck[]; readonly operationClass: MigrationOperationClass; readonly copyExpressions?: Readonly<Record<string, SqlTextInput>>; readonly temporaryValues?: Readonly<Record<string, SqlTextInput>>; readonly retypedColumns?: readonly string[]; }): Promise<Op>
+./target: class Migration, protected required method recreateTable(options: { readonly tableName: string; readonly contractTable: SqliteTableSpecInput; readonly schemaColumnNames: readonly string[]; readonly indexes: readonly SqliteIndexSpec[]; readonly summary: string; readonly label?: string; readonly postchecks: readonly RecreatePostcheck[]; readonly operationClass: MigrationOperationClass; readonly copyExpressions?: Readonly<Record<string, SqlTextInput>>; readonly temporaryValues?: Readonly<Record<string, SqlTextInput>>; readonly retypedColumns?: readonly string[]; readonly checkTriggers?: { readonly droppedColumn: string; }; }): Promise<Op>
 ./target: class Migration, protected required method removeStoredKey(options: { readonly table: string; readonly column: string; readonly path: string; }): Promise<Op>
 ./target: class Migration, protected required method removeStoredValue(options: { readonly table: string; readonly column: string; readonly value: number | string; readonly codecRef?: CodecRef; readonly enumValue?: EnumValueCoordinateJson; readonly path?: string; readonly nullable?: boolean; }): Promise<Op>
 ./target: class Migration, protected required method renameColumn(options: { readonly table: string; readonly column: string; readonly to: string; }): readonly Promise<Op>[]
@@ -1599,10 +1632,12 @@
 ./target: class RawSqlCall, required method renderTypeScript(): string
 ./target: class RawSqlCall, required method toOp(_lowerer?: Lowerer): Op
 ./target: class RecreateTableCall extends SqliteOpFactoryCallNode
-./target: class RecreateTableCall, constructor(args: { tableName: string; contractTable: SqliteTableSpec; schemaColumnNames: readonly string[]; indexes: readonly SqliteIndexSpec[]; summary: string; postchecks: readonly RecreatePostcheck[]; operationClass: MigrationOperationClass; copyExpressions?: Readonly<Record<string, SqlSlot>>; temporaryValues?: Readonly<Record<string, SqlSlot>>; retypedColumns?: readonly string[]; })
+./target: class RecreateTableCall, constructor(args: { tableName: string; contractTable: SqliteTableSpec; schemaColumnNames: readonly string[]; indexes: readonly SqliteIndexSpec[]; summary: string; label?: string; postchecks: readonly RecreatePostcheck[]; operationClass: MigrationOperationClass; copyExpressions?: Readonly<Record<string, SqlSlot>>; temporaryValues?: Readonly<Record<string, SqlSlot>>; retypedColumns?: readonly string[]; checkTriggers?: { readonly droppedColumn: string; }; })
+./target: class RecreateTableCall, readonly required property checkTriggers: undefined | { readonly droppedColumn: string; }
 ./target: class RecreateTableCall, readonly required property contractTable: SqliteTableSpec
 ./target: class RecreateTableCall, readonly required property copyExpressions: Readonly<Record<string, SqlSlot>>
 ./target: class RecreateTableCall, readonly required property factoryName: "recreateTable"
+./target: class RecreateTableCall, readonly required property givenLabel: string | undefined
 ./target: class RecreateTableCall, readonly required property indexes: readonly SqliteIndexSpec[]
 ./target: class RecreateTableCall, readonly required property label: string
 ./target: class RecreateTableCall, readonly required property operationClass: MigrationOperationClass
@@ -1974,6 +2009,7 @@
 ./target: function sqliteDateText(text: string): string
 ./target: function sqliteDatetimeTextAtMilliseconds(text: string): string
 ./target: function sqliteDecimalText(text: string): string
+./target: function sqliteDependentsAnnotations(tableName: string, columnNames: readonly string[], objects: readonly SqliteSchemaObjectRow[]): SqlAnnotations | undefined
 ./target: function sqliteDurationText(text: string): string
 ./target: function sqliteNowExpressionFor(dataTypeId: string | undefined): string | undefined
 ./target: function sqliteResolveDefault(def: ColumnDefault, column: DefaultResolverColumn): ColumnDefault
@@ -2014,6 +2050,11 @@
 ./target: interface SqlitePlanTargetDetails, readonly required property name: string
 ./target: interface SqlitePlanTargetDetails, readonly required property objectType: OperationClass
 ./target: interface SqliteRuntimeTargetInstance extends RuntimeTargetInstance<'sql', 'sqlite'>
+./target: interface SqliteSchemaObjectRow
+./target: interface SqliteSchemaObjectRow, readonly required property name: string
+./target: interface SqliteSchemaObjectRow, readonly required property sql: string
+./target: interface SqliteSchemaObjectRow, readonly required property tbl_name: string
+./target: interface SqliteSchemaObjectRow, readonly required property type: 'trigger' | 'view'
 ./target: interface TableExistsCheckBuilder
 ./target: interface TableExistsCheckBuilder, required method tableAbsent(): SelectAst
 ./target: interface TableExistsCheckBuilder, required method tablePresent(): SelectAst

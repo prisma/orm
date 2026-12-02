@@ -147,6 +147,31 @@ describe('mapNodeIssueToCall — index', () => {
     ]);
   });
 
+  it('creates a declared unique index as unique', () => {
+    const idx = index(['email'], { name: 'idx_email', unique: true });
+    const result = mapNodeIssueToCall(
+      issue({ path: ['database', 'user', 'index:email'], expected: idx }),
+      emptyCtx,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value).toEqual([
+      expect.objectContaining({ factoryName: 'createIndex', indexName: 'idx_email', unique: true }),
+    ]);
+  });
+
+  it('creates the unique index of a new table as unique', () => {
+    const t = table({
+      name: 'user',
+      columns: { email: expectedColumn({ name: 'email', typeText: 'TEXT', nullable: false }) },
+      indexes: [index(['email'], { name: 'user_email_key', unique: true })],
+    });
+    const result = mapNodeIssueToCall(issue({ path: ['database', 'user'], expected: t }), emptyCtx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value[1]).toMatchObject({ factoryName: 'createIndex', unique: true });
+  });
+
   it('uses the node-carried name verbatim, never a table-derived default', () => {
     const idx = index(['userId'], { name: 'custom_userId_idx' });
     const result = mapNodeIssueToCall(

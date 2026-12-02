@@ -1,6 +1,9 @@
-import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
+import {
+  contractSnapshotDir,
+  writeContractSnapshot,
+} from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
@@ -9,8 +12,13 @@ import { ok } from '@internal/utils/result';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ControlClient } from '../../src/control-api/types';
+import type { ControlClient, DbUpdateOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
+import {
+  askingToDelete,
+  askingToDeleteAccount,
+  askingToDeleteNamespace,
+} from '../helpers/asking-to-delete-account';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
@@ -49,6 +57,20 @@ const ADDITIVE_OP: MigrationPlanOperation = {
 };
 
 const tempDirs: string[] = [];
+
+/** Runs the command the settled result's diagnostic with `code` prints, as printed. */
+function runPrintedCommand(cwd: string, json: readonly unknown[], code: string) {
+  const command = JSON.stringify(json.at(-1)).match(
+    new RegExp(`"code":"${escapeRegExp(code)}".*?"command":"([^"]*)"`),
+  )?.[1];
+  if (command === undefined) throw new Error(`no command printed for ${code}`);
+  const [, ...argv] = command.replaceAll("'", '').split(' ');
+  return harness(cwd).run([...argv, '--json'], { cwd });
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
@@ -277,7 +299,7 @@ describe('db update --to bundle resolution', () => {
     { form: 'directory name', to: (dir: string) => dir },
     { form: 'directory path', to: (dir: string) => `migrations/app/${dir}` },
   ])(
-    'hands the snapshot-store contract for the bundle destination named by its $form to the client on --dry-run, and renders no snapshot the store holds',
+    'hands the snapshot-store contract for the bundle destination named by its $form to the client on --dry-run, rendering its declarations once',
     async ({ to }) => {
       const { cwd, dirNext, endContract } = await setupFixture();
       mocks.dbUpdate.mockResolvedValue(
@@ -304,7 +326,7 @@ describe('db update --to bundle resolution', () => {
       expect(run.exitCode).toBe(0);
       const callContract = mocks.dbUpdate.mock.calls[0]![0].contract as Record<string, unknown>;
       expect(callContract).toEqual(endContract);
-      expect(mocks.renderContractDts).not.toHaveBeenCalled();
+      expect(mocks.renderContractDts).toHaveBeenCalledTimes(1);
       expect(run.presented?.data).toEqual({
         ok: true,
         mode: 'plan',
@@ -407,6 +429,17 @@ describe('db update --to bundle resolution', () => {
         ok: true,
         diagnostics: [
           {
+            code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+            why: expect.stringMatching(/^Could not write it: .*EACCES/),
+            nextActions: [
+              {
+                kind: 'run-command',
+                command: 'prisma-test db update --advance-ref staging --db <url>',
+              },
+            ],
+            meta: { hash: HASH_A, causeCode: 'EACCES' },
+          },
+          {
             code: 'MIGRATION.REF_NOT_WRITTEN',
             nextActions: [
               {
@@ -418,8 +451,400 @@ describe('db update --to bundle resolution', () => {
         ],
       },
     });
-    expect(JSON.stringify(envelope)).not.toContain('--rename');
+    expect(JSON.stringify(envelope)).not.toContain('Profile:User');
     expect(JSON.stringify(envelope)).not.toContain('secret');
+  });
+
+  it.each(
+    [0o555, 0o000].flatMap((mode) =>
+      [
+        {
+          statement: ['--rename', 'Account:Person'],
+          applied: {
+            verb: 'rename',
+            statement: {
+              kind: 'rename',
+              subject: { kind: 'model', from: 'Account', to: 'Person' },
+            },
+            operationIndexes: [],
+            description: 'rename model "Account" to "Person"',
+          },
+          answer: 'rename model "Account" to "Person"',
+          repeat: ' The command below gives the same answer.',
+          deleted: [],
+          prompted: false,
+        },
+        ...[false, true].map((prompted) => ({
+          statement: ['--delete', 'Account'],
+          applied: {
+            verb: 'delete',
+            statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
+            operationIndexes: [0],
+            description: 'delete model "Account"',
+          },
+          answer: 'delete the rows of model "Account"',
+          repeat:
+            ' The command below gives the same answer. Its --delete also deletes rows of "Person" the app has written since this run, so run it before the app writes more.',
+          deleted: [
+            { subject: { kind: 'model', model: 'Account' }, text: 'Account', added: 'Person' },
+          ],
+          prompted,
+        })),
+        {
+          statement: ['--delete', 'User.nick'],
+          applied: {
+            verb: 'delete',
+            statement: {
+              kind: 'delete',
+              subject: { kind: 'field', model: 'User', field: 'nick' },
+            },
+            operationIndexes: [0],
+            description: 'delete field "User.nick"',
+          },
+          answer: 'delete the values of field "User.nick"',
+          repeat:
+            ' The command below gives the same answer. Its --delete also deletes values of "User.alias" the app has written since this run, so run it before the app writes more.',
+          deleted: [
+            {
+              subject: { kind: 'field', model: 'User', field: 'nick' },
+              text: 'User.nick',
+              added: 'User.alias',
+              addedOptional: false,
+            },
+          ],
+          prompted: false,
+        },
+        {
+          statement: ['--delete', 'Status.CANCELLED'],
+          applied: {
+            verb: 'delete',
+            statement: {
+              kind: 'delete',
+              subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+            },
+            operationIndexes: [0],
+            description: 'delete enum value "Status.CANCELLED"',
+          },
+          answer: 'delete enum value "Status.CANCELLED"',
+          repeat:
+            ' The command below gives the same answer. Its --delete acts again on every row that holds "cancelled", including rows the app has written since this run, so run it before the app writes more.',
+          deleted: [
+            {
+              subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+              text: 'Status.CANCELLED',
+              added: 'Status.VOIDED',
+              enumValue: {
+                value: '"cancelled"',
+                enumText: 'Status',
+                fields: [{ text: 'Task.status', list: false, optional: false }],
+              },
+            },
+          ],
+          prompted: false,
+        },
+        {
+          statement: ['--delete', 'billing'],
+          applied: {
+            verb: 'delete',
+            statement: {
+              kind: 'delete',
+              subject: { kind: 'model', namespaceId: 'billing', model: 'Invoice' },
+            },
+            operationIndexes: [0],
+            description: 'delete model "billing.Invoice"',
+          },
+          answer: 'delete the rows of model "billing.Invoice"',
+          repeat:
+            ' The command below gives the same answer. Its --delete also deletes anything the app has written since this run where "billing.Invoice" was stored, so run it before the app writes more.',
+          deleted: [
+            {
+              subject: { kind: 'model', namespaceId: 'billing', model: 'Invoice' },
+              text: 'billing.Invoice',
+            },
+          ],
+          prompted: false,
+        },
+      ].map((testCase) => ({ ...testCase, mode })),
+    ),
+  )(
+    'says an answer at an unchanged storage was not recorded, and gives the command that records it, when the snapshot cannot be replaced: $statement, answered at the prompt $prompted, store mode $mode',
+    async ({ statement, applied, answer, repeat, deleted, prompted, mode }) => {
+      const { cwd } = await setupFixture();
+      const stale = {
+        storage: { storageHash: HASH_A },
+        formatVersion: 1,
+        target: 'postgres',
+        targetFamily: 'sql',
+        meta: { contract: 'earlier' },
+      };
+      await writeContractSnapshot(join(cwd, 'migrations'), HASH_A, {
+        contractJson: stale,
+        contractDts: 'export type Contract = unknown;\n',
+      });
+      const result = ok({
+        ...updatedAt(HASH_A).value,
+        originStorageHash: HASH_A,
+        appliedStatements: [applied],
+        ...(deleted.length === 0 ? {} : { deletedSubjects: deleted }),
+      });
+      mocks.dbUpdate.mockImplementation(
+        statement[1] === 'billing'
+          ? askingToDeleteNamespace('billing', 'Invoice', result)
+          : statement[1] === 'Account'
+            ? askingToDeleteAccount(result)
+            : statement[0] === '--delete' && statement[1] !== undefined
+              ? askingToDelete(statement[1], result)
+              : async () => result,
+      );
+      const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+      await chmod(snapshotsDir, mode);
+
+      const run = await harness(cwd)
+        .run(
+          ['db', 'update', '--no-advance-ref', ...(prompted ? [] : statement), '--json'],
+          prompted ? { cwd, isTty: { stdin: true }, answers: ['delete'] } : { cwd },
+        )
+        .finally(() => chmod(snapshotsDir, 0o755));
+
+      expect(run.exitCode).toBe(0);
+      expect(run.json.at(-1)).toMatchObject({
+        kind: 'result',
+        envelope: {
+          ok: true,
+          diagnostics: [
+            {
+              code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+              severity: 'warn',
+              summary: expect.stringMatching(
+                new RegExp(
+                  `^Database updated, but the contract snapshot \\S*migrations/snapshots/${HASH_A}/contract\\.json was not written$`,
+                ),
+              ),
+              why: expect.stringMatching(
+                new RegExp(
+                  `^Could not write it: .*EACCES.*\\. This run's answer \\(${escapeRegExp(answer)}\\) is therefore not recorded, and the next db update against one of the databases whose structure already matches your contract asks again\\.${escapeRegExp(repeat)}$`,
+                ),
+              ),
+              nextActions: [
+                {
+                  kind: 'run-command',
+                  label:
+                    'Once the snapshot store is writable, run db update again with the same statements, which records the answer',
+                  command: `prisma-test db update --no-advance-ref ${statement.join(' ')}`,
+                },
+              ],
+            },
+          ],
+        },
+      });
+      expect(
+        JSON.parse(
+          await readFile(
+            join(contractSnapshotDir(join(cwd, 'migrations'), HASH_A), 'contract.json'),
+            'utf-8',
+          ),
+        ),
+      ).toMatchObject({ meta: { contract: 'earlier' } });
+
+      const recorded = await runPrintedCommand(
+        cwd,
+        run.json,
+        'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+      );
+      expect(recorded.exitCode).toBe(0);
+      if (applied.verb === 'rename') {
+        expect(mocks.dbUpdate.mock.lastCall?.[0].statements).toContainEqual({
+          verb: 'rename',
+          text: 'Account:Person',
+        });
+      }
+      expect(
+        JSON.parse(
+          await readFile(
+            join(contractSnapshotDir(join(cwd, 'migrations'), HASH_A), 'contract.json'),
+            'utf-8',
+          ),
+        ),
+      ).not.toHaveProperty('meta');
+    },
+  );
+
+  it('says that several answers at an unchanged storage were not recorded, and what each --delete of the command that records them also deletes', async () => {
+    const { cwd } = await setupFixture();
+    await writeContractSnapshot(join(cwd, 'migrations'), HASH_A, {
+      contractJson: {
+        storage: { storageHash: HASH_A },
+        formatVersion: 1,
+        target: 'postgres',
+        targetFamily: 'sql',
+        meta: { contract: 'earlier' },
+      },
+      contractDts: 'export type Contract = unknown;\n',
+    });
+    const result = ok({
+      ...updatedAt(HASH_A).value,
+      originStorageHash: HASH_A,
+      appliedStatements: [
+        {
+          verb: 'delete',
+          statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
+          operationIndexes: [0],
+          description: 'delete model "Account"',
+        },
+        {
+          verb: 'delete',
+          statement: { kind: 'delete', subject: { kind: 'field', model: 'User', field: 'nick' } },
+          operationIndexes: [1],
+          description: 'delete field "User.nick"',
+        },
+      ],
+      deletedSubjects: [
+        { subject: { kind: 'model', model: 'Account' }, text: 'Account', added: 'Person' },
+        {
+          subject: { kind: 'field', model: 'User', field: 'nick' },
+          text: 'User.nick',
+          added: 'User.alias',
+          addedOptional: true,
+        },
+      ],
+    });
+    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+      if (options.mode === 'apply') {
+        await options.answerQuestions(
+          ['Account', 'User.nick'].map((subject) => ({
+            question: `Deleting deletes the data of "${subject}".`,
+            subject,
+            verbs: ['delete'],
+            forms: {},
+            validate: (_verb: string, text: string) =>
+              text === subject ? undefined : `Write ${subject}.`,
+          })),
+        );
+      }
+      return result;
+    });
+    const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+    await chmod(snapshotsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(
+        [
+          'db',
+          'update',
+          '--no-advance-ref',
+          '--delete',
+          'Account',
+          '--delete',
+          'User.nick',
+          '--json',
+        ],
+        { cwd },
+      )
+      .finally(() => chmod(snapshotsDir, 0o755));
+
+    expect(run.exitCode).toBe(0);
+    const [diagnostic] = (
+      run.json.at(-1) as unknown as { envelope: { diagnostics: { code: string; why: string }[] } }
+    ).envelope.diagnostics;
+    expect(diagnostic?.code).toBe('MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN');
+    const why = diagnostic?.why ?? '';
+    expect(why).toMatch(/^Could not write it: EACCES/);
+    expect(why.slice(why.indexOf("This run's"))).toBe(
+      'This run\'s answers (delete the rows of model "Account" and delete the values of field "User.nick") are therefore not recorded, and the next db update against one of the databases whose structure already matches your contract asks again. The command below gives the same answers. Its --delete Account also deletes rows of "Person" the app has written since this run. Its --delete User.nick also deletes values of "User.alias" the app has written since this run. So run it before the app writes more.',
+    );
+  });
+
+  it('gives the ref warning the command that records the answer when neither the snapshot nor the ref can be written', async () => {
+    const { cwd } = await setupFixture();
+    await rm(
+      join(
+        cwd,
+        'migrations',
+        'app',
+        formatMigrationDirName(new Date('2026-01-01T10:00:00Z'), 'init'),
+      ),
+      {
+        recursive: true,
+      },
+    );
+    await writeContractSnapshot(join(cwd, 'migrations'), HASH_A, {
+      contractJson: {
+        storage: { storageHash: HASH_A },
+        formatVersion: 1,
+        target: 'postgres',
+        targetFamily: 'sql',
+        meta: { contract: 'earlier' },
+      },
+      contractDts: 'export type Contract = unknown;\n',
+    });
+    const result = ok({
+      ...updatedAt(HASH_A).value,
+      originStorageHash: HASH_A,
+      appliedStatements: [
+        {
+          verb: 'rename',
+          statement: { kind: 'rename', subject: { kind: 'model', from: 'Account', to: 'Person' } },
+          operationIndexes: [],
+          description: 'rename model "Account" to "Person"',
+        },
+      ],
+    });
+    mocks.dbUpdate.mockImplementation(async () => result);
+    const snapshotsDir = join(cwd, 'migrations', 'snapshots');
+    const refsDir = join(cwd, 'migrations', 'app', 'refs');
+    await mkdir(refsDir, { recursive: true });
+    await chmod(snapshotsDir, 0o555);
+    await chmod(refsDir, 0o555);
+
+    const run = await harness(cwd)
+      .run(['db', 'update', '--rename', 'Account:Person', '--json'], { cwd })
+      .finally(() => Promise.all([chmod(snapshotsDir, 0o755), chmod(refsDir, 0o755)]));
+
+    expect(run.exitCode).toBe(0);
+    expect(run.json.at(-1)).toMatchObject({
+      kind: 'result',
+      envelope: {
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN',
+            nextActions: [{ command: 'prisma-test db update --rename Account:Person' }],
+          },
+          {
+            code: 'MIGRATION.REF_NOT_WRITTEN',
+            why: expect.stringMatching(
+              /\. The command below runs db update again with this run's statements, which records the answer the contract snapshot warning names$/,
+            ),
+            nextActions: [
+              {
+                kind: 'run-command',
+                label:
+                  'Once the directories are writable, run db update again with the same statements: it records this run\'s answer and writes ref "db"',
+                command: 'prisma-test db update --advance-ref db --rename Account:Person',
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const recorded = await runPrintedCommand(cwd, run.json, 'MIGRATION.REF_NOT_WRITTEN');
+    expect(recorded.exitCode).toBe(0);
+    expect(mocks.dbUpdate.mock.lastCall?.[0].statements).toContainEqual({
+      verb: 'rename',
+      text: 'Account:Person',
+    });
+    expect(
+      JSON.parse(await readFile(join(cwd, 'migrations', 'app', 'refs', 'db.json'), 'utf-8')),
+    ).toMatchObject({ hash: HASH_A });
+    expect(
+      JSON.parse(
+        await readFile(
+          join(contractSnapshotDir(join(cwd, 'migrations'), HASH_A), 'contract.json'),
+          'utf-8',
+        ),
+      ),
+    ).not.toHaveProperty('meta');
   });
 
   it('prints migration ref set for a ref write it could not finish after --to, since a migration ends there', async () => {

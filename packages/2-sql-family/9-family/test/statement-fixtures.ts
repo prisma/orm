@@ -21,9 +21,10 @@ import type { ColumnRename } from '../src/core/migrations/resolve-column-rename'
 import type { TableRename } from '../src/core/migrations/resolve-table-rename';
 import type { SchemaTables } from '../src/core/migrations/schema-tables';
 import type {
-  CallWithCompanions,
   NamespaceRename,
   planStatements,
+  SchemaColumn,
+  StatementPlanningCall,
   StatementPlanningTarget,
   TableMove,
 } from '../src/core/migrations/statement-planning';
@@ -37,6 +38,16 @@ export interface ModelSpec {
   readonly fields?: Readonly<Record<string, string | null>>;
   /** The model this one is a variant of, in the same namespace. */
   readonly base?: string;
+  /** The columns of its table's primary key. */
+  readonly primaryKey?: readonly string[];
+  /** Foreign keys of its table, each to columns of another table, by default of the same namespace. */
+  readonly foreignKeys?: readonly {
+    readonly columns: readonly string[];
+    readonly namespace?: string;
+    readonly table: string;
+    readonly references: readonly string[];
+    readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
+  }[];
 }
 
 const text = { dataType: 'test/text', codecId: 'test/text@1', nullable: false };
@@ -105,6 +116,9 @@ export function contractOf(models: Record<string, ModelSpec>): Contract<SqlStora
                     .map(([, spec]) => spec)
                     .filter((spec) => spec.table === table);
                   const control = specs.find((spec) => spec.control !== undefined)?.control;
+                  const primaryKey = specs.find(
+                    (spec) => spec.primaryKey !== undefined,
+                  )?.primaryKey;
                   return [
                     table,
                     new StorageTable({
@@ -117,7 +131,24 @@ export function contractOf(models: Record<string, ModelSpec>): Contract<SqlStora
                       ),
                       uniques: [],
                       indexes: [],
-                      foreignKeys: [],
+                      foreignKeys: specs.flatMap((spec) =>
+                        (spec.foreignKeys ?? []).map((foreignKey) => ({
+                          source: {
+                            namespaceId: id,
+                            tableName: table,
+                            columns: foreignKey.columns,
+                          },
+                          target: {
+                            namespaceId: foreignKey.namespace ?? id,
+                            tableName: foreignKey.table,
+                            columns: foreignKey.references,
+                          },
+                          ...(foreignKey.onUpdate === undefined
+                            ? {}
+                            : { onUpdate: foreignKey.onUpdate }),
+                        })),
+                      ),
+                      ...(primaryKey === undefined ? {} : { primaryKey: { columns: primaryKey } }),
                       ...(control === undefined ? {} : { control }),
                     }),
                   ];
@@ -198,7 +229,7 @@ export function backfillField(
 }
 
 /** A fake target's call: its text names the rename or move, and a rename carries one companion. */
-export interface FakeCall extends CallWithCompanions {
+export interface FakeCall extends StatementPlanningCall {
   readonly text: string;
 }
 
@@ -265,8 +296,21 @@ export function fakeTarget(
       call(`table ${rename.namespaceId}.${rename.from} -> ${rename.to}`),
     renameColumnCall: (rename: ColumnRename) =>
       call(`column ${rename.namespaceId}.${rename.table}.${rename.from} -> ${rename.to}`),
+    dropColumnCalls: (dropped: SchemaColumn) => [
+      {
+        text: `drop ${dropped.namespaceId}.${dropped.table}.${dropped.column}`,
+        operationClass: 'destructive',
+      },
+    ],
+    columnDependents: () => ({ objects: [], complete: true }),
+    foreignKeyChecksOffByHand: undefined,
     apply: ({ text }) => {
       const [kind, from, , to] = text.split(' ');
+      if (kind === 'drop' && from !== undefined) {
+        const [namespaceId, table, column] = from.split('.');
+        tables.get(`${namespaceId}.${table}`)?.delete(column ?? '');
+        return;
+      }
       if (kind === 'namespace' && from !== undefined) {
         existingNamespaces?.add(from);
         return;

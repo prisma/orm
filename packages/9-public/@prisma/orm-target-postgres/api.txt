@@ -1186,6 +1186,7 @@
 ./target/migration: class Migration, protected required method createSchema(options: { readonly schema: string; readonly ifNotExists?: boolean; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method createTable(options: { readonly schema: string; readonly table: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method dataTransform<TContract extends Contract<SqlStorage>>(contract: TContract, name: string, options: DataTransformOptions): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
+./target/migration: class Migration, protected required method deleteEveryRow(options: { readonly schema?: string; readonly table: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method deleteRows(options: { readonly schema?: string; readonly table: string; readonly column: string; readonly value: number | string; readonly codecRef?: CodecRef; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method disableRowLevelSecurity(options: { readonly schema: string; readonly table: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
 ./target/migration: class Migration, protected required method dropCheckConstraint(options: { readonly schema: string; readonly table: string; readonly constraint: string; }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>>
@@ -1447,6 +1448,7 @@
 ./target/types: class PostgresTableSchemaNode, readonly optional property annotations?: SqlAnnotations
 ./target/types: class PostgresTableSchemaNode, readonly optional property checks?: ReadonlyArray<SqlCheckConstraintIR>
 ./target/types: class PostgresTableSchemaNode, readonly optional property primaryKey?: PrimaryKey
+./target/types: class PostgresTableSchemaNode, readonly required property columnDependents: readonly PostgresColumnDependent[]
 ./target/types: class PostgresTableSchemaNode, readonly required property columns: Readonly<Record<string, SqlColumnIR>>
 ./target/types: class PostgresTableSchemaNode, readonly required property foreignKeys: ReadonlyArray<SqlForeignKeyIR>
 ./target/types: class PostgresTableSchemaNode, readonly required property get id(): string
@@ -1473,6 +1475,11 @@
 ./target/types: function policyInputFromSerialized(flat: SerializedRlsPolicy): PostgresRlsPolicyInput
 ./target/types: function postgresCreateNamespace(input: SqlNamespaceInput): PostgresSchema
 ./target/types: function postgresRenderCheckExpressions(input: CheckExpressionInput): readonly CheckExpressionCandidate[]
+./target/types: interface PostgresColumnDependent
+./target/types: interface PostgresColumnDependent, readonly required property column: string
+./target/types: interface PostgresColumnDependent, readonly required property kind: string
+./target/types: interface PostgresColumnDependent, readonly required property name: string
+./target/types: interface PostgresColumnDependent, readonly required property ownerTable: undefined | { readonly schemaName: string; readonly table: string; }
 ./target/types: interface PostgresDatabaseSchemaNodeInput
 ./target/types: interface PostgresDatabaseSchemaNodeInput, readonly required property existingSchemas: readonly string[]
 ./target/types: interface PostgresDatabaseSchemaNodeInput, readonly required property extensions: readonly PostgresExtensionSchemaNode[] | undefined
@@ -1529,6 +1536,7 @@
 ./target/types: interface PostgresRoleSchemaNodeInput, readonly required property name: string
 ./target/types: interface PostgresRoleSchemaNodeInput, readonly required property namespaceId: string
 ./target/types: interface PostgresTableSchemaNodeInput extends SqlTableIRInput
+./target/types: interface PostgresTableSchemaNodeInput, readonly optional property columnDependents?: readonly PostgresColumnDependent[]
 ./target/types: interface PostgresTableSchemaNodeInput, readonly optional property policies?: readonly PostgresPolicySchemaNode[]
 ./target/types: interface PostgresTableSchemaNodeInput, readonly required property rlsEnabled: boolean
 ./target/types: type PostgresColumnDefault = ColumnDefault | { readonly kind: 'sequence'; readonly name: string; }

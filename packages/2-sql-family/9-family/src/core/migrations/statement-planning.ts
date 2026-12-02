@@ -16,7 +16,7 @@ import {
   type SchemaOwnership,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ForeignKey, ReferentialAction, SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
@@ -29,7 +29,14 @@ import {
   sqlModelStorage,
   tableControlPolicy,
 } from './model-storage';
-import { capitalized, fieldsText, modelsText } from './plan-text';
+import {
+  APPLIED_DATABASES,
+  COMMANDS_ALLOWING_EVERY_CHANGE,
+  capitalized,
+  fieldsText,
+  joinedList,
+  modelsText,
+} from './plan-text';
 import {
   type ColumnRename,
   type ColumnRenameMismatch,
@@ -48,6 +55,7 @@ import {
   type ConflictLocation,
   columnChangeText,
   plannedStorageRenames,
+  type ReusedColumn,
   renameRefused,
   StorageRenames,
   storageRenameConflict,
@@ -130,17 +138,69 @@ export interface SingleOperationCall {
 }
 
 /**
- * A call that lowers to its own operation, then each companion's, in that order: a table or column
- * rename, whether a statement plans it or a hand-written migration calls it. A table move has none.
+ * A call the statement planner emits: a table or column rename, a table move or a column drop. It
+ * lowers to its own operation, then each companion's, in that order; a rename's companions rename
+ * what the database names after the table or column.
  */
-export interface CallWithCompanions extends SingleOperationCall {
-  readonly companions: readonly SingleOperationCall[];
+export interface StatementPlanningCall extends SingleOperationCall {
+  readonly companions?: readonly SingleOperationCall[];
+}
+
+/** A column of a table of the working schema. */
+export interface SchemaColumn {
+  readonly namespaceId: string;
+  readonly table: string;
+  readonly column: string;
 }
 
 /** A namespace renamed: `from` names it in the origin contract and `to` in the destination. */
 export interface NamespaceRename {
   readonly from: string;
   readonly to: string;
+}
+
+/**
+ * An object that uses a column, or stands in the way of dropping it, by what the drop does to it:
+ * - `dropped`: the drop removes it with the column; the diff creates it again when `table` is managed.
+ * - `lost`: the drop removes it with the column, and no contract can create it again.
+ * - `blocking`: the drop fails while it exists, and the target does not drop it first.
+ * - `broken`: the drop succeeds and leaves it not working.
+ */
+export type ColumnDependent =
+  | {
+      /** The object as the target names it to a user, such as `row-level security policy "posts_read"`. */
+      readonly object: string;
+      readonly effect: 'dropped' | 'lost';
+      /**
+       * The table the object belongs to, which the refusal names. For `dropped`, its control policy
+       * decides whether the diff creates the object again.
+       */
+      readonly table: ModelTable;
+    }
+  | {
+      readonly object: string;
+      /** The object's name as the user types it to drop or change it: `posts_author_n_fkey` of `constraint "posts_author_n_fkey" on table "ext.posts"`, `ext.user_names` of `view "ext.user_names"`. */
+      readonly name: string;
+      readonly effect: 'blocking' | 'broken';
+      /**
+       * What the refusal says after the object's name in place of "uses it", when that does not say
+       * how the object is involved, such as `names table "users", which SQLite rebuilds to drop the
+       * column` or `fires on updates of it`.
+       */
+      readonly reason?: string;
+    };
+
+/** The objects that use a column, as the working schema shows them. */
+export interface ColumnDependents {
+  readonly objects: readonly ColumnDependent[];
+  /**
+   * Whether `objects` lists every object that uses the column. A target knows this from where the
+   * working schema came from: the plan options' `origin` is `null` exactly when the schema was read
+   * from a database, which holds every object; a schema built from the origin contract shows none
+   * that other contract spaces declare. A target whose drop removes only objects of the column's
+   * own table may always return `true`.
+   */
+  readonly complete: boolean;
 }
 
 /** Why a target cannot carry out a statement, in its words. */
@@ -165,7 +225,7 @@ export interface TableRenameByHand {
 }
 
 /** What a target with several namespaces supplies for namespace renames and model moves. */
-export interface NamespaceStatementTarget<TCall extends CallWithCompanions> {
+export interface NamespaceStatementTarget<TCall extends StatementPlanningCall> {
   /**
    * The calls a table moving into `namespaceId` needs first, such as creating the namespace: none
    * when the working schema has it.
@@ -179,8 +239,27 @@ export interface NamespaceStatementTarget<TCall extends CallWithCompanions> {
   renameNamespaceCall(rename: NamespaceRename): TCall;
 }
 
+/**
+ * The statements a user runs to turn a database's foreign key checks off and on again, so that they
+ * can change values a foreign key would stop or act on. While checks are off, no foreign key stops
+ * a change or cascades one. The family writes the sentences around these statements.
+ */
+export interface ForeignKeyChecksOffByHand {
+  /** The statement that turns foreign key checks off, such as `PRAGMA foreign_keys = OFF`. */
+  readonly off: string;
+  /** The statement that turns foreign key checks on again. */
+  readonly on: string;
+  /** The statement that lists every row that refers to no row, or `undefined` if there is none. */
+  readonly check: string | undefined;
+  /**
+   * Whole sentences, each ending with a full stop, that a user needs to run these statements, such
+   * as when the database ignores them; `undefined` if there are none.
+   */
+  readonly caveat: string | undefined;
+}
+
 /** What a target supplies for planning statements against its working schema. */
-export interface StatementPlanningTarget<TCall extends CallWithCompanions> {
+export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
   /** The tables of the working schema as earlier statements have left it. */
   tables(): SchemaTables;
   /** The call that renames a table, with its companions, computed against the working schema. */
@@ -189,12 +268,29 @@ export interface StatementPlanningTarget<TCall extends CallWithCompanions> {
   readonly namespaces?: NamespaceStatementTarget<TCall> | undefined;
   /** The call that renames a column, with its companions, computed against the working schema. */
   renameColumnCall(rename: ColumnRename): TCall;
+  /**
+   * The calls that drop a column, computed against the working schema. A target that cannot tell
+   * which columns an object names drops that object first, so that the diff adds it again.
+   */
+  dropColumnCalls(column: SchemaColumn): readonly TCall[];
+  /**
+   * The objects that use the column, or stand in the way of dropping it, such as policies of other
+   * tables or views: the plan refuses the drop unless each is dropped with the column from a table
+   * it manages, so that the diff creates it again. See {@link ColumnDependents.complete} for when the list may be partial.
+   */
+  columnDependents(column: SchemaColumn): ColumnDependents;
+  /**
+   * How a user turns foreign key checks off and on again, when that is the route the target gives
+   * users to change values a foreign key would stop or act on; `undefined` when the route is to
+   * drop each such foreign key and add it again.
+   */
+  readonly foreignKeyChecksOffByHand: ForeignKeyChecksOffByHand | undefined;
   /** Applies a call to the working schema. */
   apply(call: TCall): void;
 }
 
-function operationsOf(call: CallWithCompanions): readonly SingleOperationCall[] {
-  return [call, ...call.companions];
+function operationsOf(call: StatementPlanningCall): readonly SingleOperationCall[] {
+  return [call, ...(call.companions ?? [])];
 }
 
 /**
@@ -234,7 +330,7 @@ function plannedAt(operationIndexes: readonly number[]): StatementOperations {
   return { kind: 'planned', operationIndexes };
 }
 
-export interface PlannedStatements<TCall extends CallWithCompanions> {
+export interface PlannedStatements<TCall extends StatementPlanningCall> {
   /**
    * The calls, which a target puts first in its plan: each planned statement's `operationIndexes`
    * count from the first operation of the first call.
@@ -275,6 +371,11 @@ function tableKey(table: ModelTable): string {
 export interface StatementOwnership {
   readonly oracle: SchemaOwnership | undefined;
   readonly spaceId: string;
+}
+
+/** A table as a message names it: with its namespace when that is not `namespaceId`. */
+function tableText(table: ModelTable, namespaceId: string): string {
+  return table.namespaceId === namespaceId ? table.table : `${table.namespaceId}.${table.table}`;
 }
 
 /** A contract space other than the one planned that declares the namespace, if any. */
@@ -394,7 +495,7 @@ function planned(
   return operationIndexes.ok ? ok(plannedAt(operationIndexes.value)) : operationIndexes;
 }
 
-class StatementPlanner<TCall extends CallWithCompanions> {
+class StatementPlanner<TCall extends StatementPlanningCall> {
   readonly #fromContract: Contract<SqlStorage>;
   readonly #contract: Contract<SqlStorage>;
   readonly #policy: MigrationOperationPolicy;
@@ -455,6 +556,53 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       change.origin,
       change.from,
       { namespaceId: current.namespaceId, table: current.table, from, to: change.to },
+    );
+  }
+
+  /**
+   * Drops the column of removed fields whose column a new field takes, where the working schema
+   * has it: the plan asks about the removed fields, and the diff adds the new field's column as it
+   * adds any new column.
+   */
+  planReusedColumn(reused: ReusedColumn): Result<readonly number[], SqlPlannerConflict> {
+    const current = this.#current(reused.origin);
+    const column = this.#currentColumn(reused.origin, reused.column);
+    if (!this.#target.tables().hasColumn(current.namespaceId, current.table, column)) {
+      return ok([]);
+    }
+    const location = { namespaceId: current.namespaceId, table: current.table, column };
+    const rename = `\`--rename ${fieldStatementText(this.#fromContract, reused.keptBy.from)}:${fieldStatementText(this.#contract, reused.keptBy.to)}\``;
+    const keyed = keyedColumnRefused(
+      { origin: this.#fromContract, destination: this.#contract },
+      reused,
+      location,
+      rename,
+      {
+        table: (origin) => this.#current(origin),
+        column: (origin, column) => this.#currentColumn(origin, column),
+      },
+      this.#target.foreignKeyChecksOffByHand,
+    );
+    if (keyed !== undefined) return notOk(keyed);
+    const names = reusedColumnNames(this.#fromContract, this.#contract, reused);
+    const lead = reusedColumnLead(names, column);
+    const removed = reused.fields.map((field) => fieldStatementText(this.#fromContract, field));
+    const dependentsRefused = this.#dependentsRefusal(
+      location,
+      { lead, names },
+      rename,
+      removed.map((field) => `--delete ${field}`).join(' '),
+    );
+    if (dependentsRefused !== undefined) return notOk(dependentsRefused);
+    return this.#emit(
+      { statement: undefined, change: lead },
+      `Cannot drop column "${current.table}"."${column}"`,
+      location,
+      this.#target.dropColumnCalls(location),
+      (refused, allowed) => ({
+        summary: `Cannot drop column "${current.table}"."${column}": this command allows only ${allowed} changes`,
+        why: `${lead} Deleting the values of ${names.removed} means dropping the column and adding it again, which is a "${refused}" change. To keep the values of column "${column}" for ${names.added}, pass ${rename}, which needs no "${refused}" change. To let them go, make the change with a command that allows "${refused}" changes, such as ${COMMANDS_ALLOWING_EVERY_CHANGE}.`,
+      }),
     );
   }
 
@@ -570,14 +718,152 @@ class StatementPlanner<TCall extends CallWithCompanions> {
         ),
       );
     }
-    const planned = this.#emit(
-      { statement },
-      label,
-      undefined,
+    const planned = this.#emit({ statement }, label, undefined, [
       namespaces.renameNamespaceCall(rename),
-    );
+    ]);
     if (planned.ok) this.#renamedNamespaces.set(rename.from, rename.to);
     return planned;
+  }
+
+  /**
+   * Refuses to drop a reused column when an object the diff does not create again uses it, or when
+   * the working schema cannot show the objects another contract space declares.
+   */
+  #dependentsRefusal(
+    location: SchemaColumn,
+    change: { readonly lead: string; readonly names: ReusedColumnNames },
+    rename: string,
+    deletes: string,
+  ): SqlPlannerConflict | undefined {
+    const label = `Cannot drop column "${location.table}"."${location.column}"`;
+    const column = `column "${location.column}"`;
+    const { lead, names } = change;
+    const routes = `To keep the values of ${column} for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then, ${APPLIED_DATABASES}, change the values of ${column} yourself.`;
+    const dependents = this.#target.columnDependents(location);
+    const notCreatedAgain = dependents.objects.flatMap((dependent) => {
+      if (dependent.effect !== 'dropped' && dependent.effect !== 'lost') return [];
+      const { table } = dependent;
+      const object = `${dependent.object} on table "${tableText(table, location.namespaceId)}"`;
+      if (dependent.effect === 'lost') {
+        return [
+          {
+            object,
+            lost: true,
+            uses: `${object} would be dropped with it, and your contract does not create it again`,
+          },
+        ];
+      }
+      const why = this.#notManagedReason(table, location.namespaceId);
+      return why === undefined
+        ? []
+        : [
+            {
+              object,
+              lost: false,
+              uses: `${object} uses it, and ${why}`,
+            },
+          ];
+    });
+    const notDropped = dependents.objects.flatMap((dependent) =>
+      dependent.effect === 'blocking'
+        ? [
+            {
+              object: dependent.object,
+              name: dependent.name,
+              reason: dependent.reason,
+              uses:
+                dependent.reason === undefined
+                  ? `${dependent.object} uses it and would stop the drop`
+                  : `${dependent.object} ${dependent.reason}, so "${dependent.name}" would stop the drop`,
+            },
+          ]
+        : [],
+    );
+    const broken = dependents.objects.flatMap((dependent) =>
+      dependent.effect === 'broken'
+        ? [
+            {
+              object: dependent.object,
+              uses: `${dependent.object} ${dependent.reason ?? 'uses it'}, and would no longer work after the drop`,
+            },
+          ]
+        : [],
+    );
+    if (notCreatedAgain.length > 0 || notDropped.length > 0 || broken.length > 0) {
+      const consequences = [
+        ...[
+          { lost: true, how: 'also drops' },
+          { lost: false, how: 'means dropping' },
+        ].flatMap(({ lost, how }) => {
+          const objects = notCreatedAgain.filter((each) => each.lost === lost);
+          return objects.length === 0
+            ? []
+            : [
+                `Dropping ${column} ${how} ${joinedList(objects.map(({ object }) => object))}${lost ? '' : ' first'}, and your contract does not create ${objects.length === 1 ? 'it' : 'them'} again.`,
+              ];
+        }),
+        ...notDropped.map(
+          ({ object, name, reason }) =>
+            `${capitalized(object)} ${reason ?? `uses ${column}`}, so dropping the column would fail. Drop or change "${name}" first.`,
+        ),
+        ...(broken.length > 0
+          ? [
+              `Dropping ${column} would succeed and leave ${joinedList(broken.map(({ object }) => object))} not working.`,
+            ]
+          : []),
+      ];
+      return renameRefused(
+        undefined,
+        `${label}: ${[...notCreatedAgain, ...notDropped, ...broken].map(({ uses }) => uses).join('; ')}`,
+        `${lead} Deleting the values of ${names.removed} would drop ${column}. ${consequences.join(' ')} ${routes}`,
+        location,
+      );
+    }
+    const otherSpace = dependents.complete ? undefined : this.#otherSpaceInComposition();
+    if (otherSpace === undefined) return undefined;
+    return renameRefused(
+      undefined,
+      `${label}: extension "${otherSpace}" may add objects that use it`,
+      `${lead} migration plan cannot see the objects extension "${otherSpace}" adds to the database, so it cannot tell whether dropping ${column} breaks them. Run \`db update ${deletes}\` against a database instead, where they can be seen. ${routes}`,
+      location,
+    );
+  }
+
+  /** Why the diff does not create again an object of `table`, or `undefined` when it does. */
+  #notManagedReason(table: ModelTable, columnNamespaceId: string): string | undefined {
+    const named = `table "${tableText(table, columnNamespaceId)}"`;
+    if (
+      this.#contract.storage.namespaces[table.namespaceId]?.entries.table?.[table.table] ===
+      undefined
+    ) {
+      const otherSpace =
+        this.#ownership?.oracle?.declaresEntity({
+          namespaceId: table.namespaceId,
+          entityKind: 'table',
+          entityName: table.table,
+        }) === true;
+      return otherSpace
+        ? `an extension declares ${named}`
+        : `the contract does not declare ${named}`;
+    }
+    const controlPolicy = tableControlPolicy(this.#contract, table);
+    return controlPolicy === 'managed'
+      ? undefined
+      : `${named} is set to @@control(${controlPolicy})`;
+  }
+
+  /** A contract space other than the one planned that the ownership oracle knows, if any. */
+  #otherSpaceInComposition(): string | undefined {
+    const ownership = this.#ownership;
+    if (ownership === undefined) return undefined;
+    const namespaceIds = new Set([
+      UNBOUND_NAMESPACE_ID,
+      ...Object.keys(this.#fromContract.storage.namespaces),
+      ...Object.keys(this.#contract.storage.namespaces),
+    ]);
+    return [...namespaceIds]
+      .map((namespaceId) => otherSpaceDeclaring(ownership, namespaceId))
+      .find((spaceId) => spaceId !== undefined);
   }
 
   #controlPolicyRefusal(
@@ -599,30 +885,43 @@ class StatementPlanner<TCall extends CallWithCompanions> {
     source: RenameSource,
     label: string,
     location: ConflictLocation | undefined,
-    call: TCall,
+    calls: readonly TCall[],
+    refusal?: (
+      refused: MigrationOperationClass,
+      allowed: string,
+    ) => { readonly summary: string; readonly why: string },
   ): Result<readonly number[], SqlPlannerConflict> {
-    const refused = operationsOf(call)
+    const operations = calls.flatMap(operationsOf);
+    const refused = operations
       .map((operation) => operation.operationClass)
       .find((operationClass) => !this.#policy.allowedOperationClasses.includes(operationClass));
     if (refused !== undefined) {
       const allowed = this.#policy.allowedOperationClasses.map((c) => `"${c}"`).join(', ');
+      const own = refusal?.(
+        refused,
+        joinedList(this.#policy.allowedOperationClasses.map((c) => `"${c}"`)),
+      );
       return notOk(
         renameRefused(
           source.statement,
-          `${label}: the plan does not allow "${refused}" operations`,
-          source.statement === undefined
-            ? `${capitalized(source.change)}, and the rename produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as db update or migration plan.`
-            : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as migration plan.`,
+          own?.summary ?? `${label}: the plan does not allow "${refused}" operations`,
+          own !== undefined
+            ? own.why
+            : source.statement === undefined
+              ? `${capitalized(source.change)}, and the rename produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as ${COMMANDS_ALLOWING_EVERY_CHANGE}.`
+              : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as \`migration plan\`.`,
           location,
           refused,
         ),
       );
     }
-    this.#target.apply(call);
-    this.calls.push(call);
+    for (const call of calls) {
+      this.#target.apply(call);
+      this.calls.push(call);
+    }
     const first = this.#operationCount;
-    this.#operationCount += operationsOf(call).length;
-    return ok(operationsOf(call).map((_, offset) => first + offset));
+    this.#operationCount += operations.length;
+    return ok(operations.map((_, offset) => first + offset));
   }
 
   #planModel(
@@ -685,12 +984,9 @@ class StatementPlanner<TCall extends CallWithCompanions> {
     rename: TableRename,
   ): Result<readonly number[], SqlPlannerConflict> {
     const destinationTable = { namespaceId: rename.namespaceId, table: rename.to };
-    const planned = this.#emit(
-      source,
-      label,
-      destinationTable,
+    const planned = this.#emit(source, label, destinationTable, [
       this.#target.renameTableCall(rename),
-    );
+    ]);
     if (planned.ok) {
       this.tableRenames.push(rename);
       this.#renamedTables.set(tableKey(origin), destinationTable);
@@ -796,15 +1092,12 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       );
     }
     for (const call of namespaces.createNamespaceCalls(to.namespaceId)) {
-      const created = this.#emit({ statement }, label, moved, call);
+      const created = this.#emit({ statement }, label, moved, [call]);
       if (!created.ok) return created;
     }
-    const planned = this.#emit(
-      { statement },
-      label,
-      moved,
+    const planned = this.#emit({ statement }, label, moved, [
       namespaces.moveTableCall({ table: from.table, from: from.namespaceId, to: to.namespaceId }),
-    );
+    ]);
     if (!planned.ok) return planned;
     this.#renamedTables.set(tableKey(origin), moved);
     this.#originTables.set(tableKey(origin), origin);
@@ -891,7 +1184,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       source,
       label,
       { namespaceId: rename.namespaceId, table: rename.table, column: rename.from },
-      this.#target.renameColumnCall(rename),
+      [this.#target.renameColumnCall(rename)],
     );
     if (planned.ok) {
       this.columnRenames.push(rename);
@@ -920,6 +1213,234 @@ class StatementPlanner<TCall extends CallWithCompanions> {
   }
 }
 
+/** The removed fields whose column a new field takes, and that new field, as the refusals about that column name them. */
+interface ReusedColumnNames {
+  readonly removed: string;
+  readonly fields: string;
+  readonly added: string;
+}
+
+function reusedColumnNames(
+  fromContract: Contract<SqlStorage>,
+  contract: Contract<SqlStorage>,
+  reused: ReusedColumn,
+): ReusedColumnNames {
+  const removed = joinedList(
+    reused.fields.map((field) => `"${fieldStatementText(fromContract, field)}"`),
+  );
+  return {
+    removed,
+    fields: `${reused.fields.length === 1 ? 'field' : 'fields'} ${removed}`,
+    added: `"${fieldStatementText(contract, reused.keptBy.to)}"`,
+  };
+}
+
+/** What the user changed that frees a column a new field takes, as the refusals about that column open. */
+function reusedColumnLead(names: ReusedColumnNames, column: string): string {
+  return `Your contract removes ${names.fields} and adds field ${names.added}, stored in the same column, "${column}".`;
+}
+
+/**
+ * Refuses to drop a reused column that is its table's primary key, or that a foreign key of another
+ * table references: the new field's column could not be given values that the existing rows, or
+ * the rows that refer to them, can keep.
+ */
+function keyedColumnRefused(
+  contracts: {
+    readonly origin: Contract<SqlStorage>;
+    readonly destination: Contract<SqlStorage>;
+  },
+  reused: ReusedColumn,
+  location: ConflictLocation & { readonly column: string },
+  rename: string,
+  current: CurrentNames,
+  checks: ForeignKeyChecksOffByHand | undefined,
+): SqlPlannerConflict | undefined {
+  const { origin: fromContract, destination: contract } = contracts;
+  const { namespaceId, table } = reused.origin;
+  const primaryKey =
+    fromContract.storage.namespaces[namespaceId]?.entries.table?.[
+      table
+    ]?.primaryKey?.columns.includes(reused.column) === true;
+  const referencing = Object.entries(fromContract.storage.namespaces).flatMap(
+    ([otherNamespaceId, namespace]) =>
+      Object.entries(namespace.entries.table ?? {}).flatMap(([name, other]) =>
+        other.foreignKeys.flatMap((foreignKey) => {
+          const at = foreignKey.target.columns.indexOf(reused.column);
+          const source = foreignKey.source.columns[at];
+          if (
+            foreignKey.target.namespaceId !== namespaceId ||
+            foreignKey.target.tableName !== table ||
+            source === undefined
+          ) {
+            return [];
+          }
+          const origin = { namespaceId: otherNamespaceId, table: name };
+          const renamed = current.table(origin);
+          return [
+            {
+              table: otherNamespaceId === namespaceId ? name : `${otherNamespaceId}.${name}`,
+              column: source,
+              renamed: {
+                table: tableText(renamed, location.namespaceId),
+                column: current.column(origin, source),
+              },
+              applied: appliedForeignKey(contract, origin, foreignKey, current),
+            },
+          ];
+        }),
+      ),
+  );
+  if (!primaryKey && referencing.length === 0) return undefined;
+  const column = `"${reused.column}"`;
+  const referringColumns = joinedList(
+    referencing.map((each) => `column "${each.column}" of table "${each.table}"`),
+  );
+  const refer = referencing.length === 1 ? 'refers' : 'refer';
+  const roles = [
+    ...(primaryKey ? [`it is the primary key of table "${table}"`] : []),
+    ...(referencing.length === 0 ? [] : [`${referringColumns} ${refer} to it`]),
+  ];
+  const keeps = [
+    ...(primaryKey ? [`${column} is the primary key of table "${table}"`] : []),
+    ...(referencing.length === 0
+      ? []
+      : [`${referringColumns} ${refer} to ${primaryKey ? 'it' : `column ${column}`}`]),
+  ];
+  const names = reusedColumnNames(fromContract, contract, reused);
+  const applied = referencing.flatMap(({ applied: foreignKey, renamed }) =>
+    foreignKey === undefined ? [] : [{ ...renamed, onUpdate: foreignKey.onUpdate }],
+  );
+  const renamedColumn = `"${location.column}"`;
+  const change =
+    applied.length === 0
+      ? `change the values in column ${renamedColumn} yourself.`
+      : newKeyValuesRoute(renamedColumn, applied, checks);
+  return renameRefused(
+    undefined,
+    `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
+    `${reusedColumnLead(names, reused.column)} Deleting the values of ${names.removed} would drop the column and add it again empty. ${capitalized(keeps.join(', and '))}, so column ${column} cannot be dropped. To keep the values for ${names.added}, pass ${rename}. To give ${names.added} its own values, pass that rename, then, ${APPLIED_DATABASES}, ${change}`,
+    location,
+  );
+}
+
+/** Where a table or column of the origin is once the plan's renames have run. */
+interface CurrentNames {
+  table(origin: ModelTable): ModelTable;
+  column(origin: ModelTable, column: string): string;
+}
+
+/**
+ * The foreign key of `contract` that `foreignKey`, of the origin table `origin`, becomes once the
+ * plan's renames have run: the key the database has once the change is applied, whose update
+ * action decides how its rows follow new key values. `undefined` when the contract removes it.
+ */
+function appliedForeignKey(
+  contract: Contract<SqlStorage>,
+  origin: ModelTable,
+  foreignKey: ForeignKey,
+  current: CurrentNames,
+): ForeignKey | undefined {
+  const target = { namespaceId: foreignKey.target.namespaceId, table: foreignKey.target.tableName };
+  const at = current.table(origin);
+  const to = current.table(target);
+  const columnsOf = (table: ModelTable, columns: readonly string[]) =>
+    columns.map((column) => current.column(table, column));
+  const sameColumns = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every((column, index) => column === right[index]);
+  return contract.storage.namespaces[at.namespaceId]?.entries.table?.[at.table]?.foreignKeys.find(
+    (candidate) =>
+      sameColumns(candidate.source.columns, columnsOf(origin, foreignKey.source.columns)) &&
+      candidate.target.namespaceId === to.namespaceId &&
+      candidate.target.tableName === to.table &&
+      sameColumns(candidate.target.columns, columnsOf(target, foreignKey.target.columns)),
+  );
+}
+
+/**
+ * How to give a key column new values by hand while foreign keys refer to it, as sentences that end
+ * with a full stop. A foreign key that cascades on update carries the new values to its column. Any
+ * other stops the change, or, set to set null or a default, overwrites the references, so it is
+ * dropped first and added again after; on a target with `checks`, every foreign key's checks are
+ * turned off instead, which stops the cascading ones too, so every referring column is set by hand.
+ */
+function newKeyValuesRoute(
+  column: string,
+  referencing: readonly {
+    readonly table: string;
+    readonly column: string;
+    readonly onUpdate: ReferentialAction | undefined;
+  }[],
+  checks: ForeignKeyChecksOffByHand | undefined,
+): string {
+  const referring = (each: { readonly table: string; readonly column: string }) =>
+    `column "${each.column}" of table "${each.table}"`;
+  const one = (list: readonly unknown[], singular: string, plural: string) =>
+    list.length === 1 ? singular : plural;
+  const keysOf = (list: readonly { readonly table: string; readonly column: string }[]) =>
+    `the foreign ${one(list, 'key', 'keys')} of ${joinedList(list.map(referring))}`;
+  const sentences = (...lines: readonly string[]) =>
+    [
+      ...lines.map((line) => `${line}.`),
+      ...(checks?.caveat === undefined ? [] : [checks.caveat]),
+    ].join(' ');
+  const cascading = referencing.filter(({ onUpdate }) => onUpdate === 'cascade');
+  const blocking = referencing.filter(({ onUpdate }) => onUpdate !== 'cascade');
+  const overwriting = blocking.filter(
+    ({ onUpdate }) => onUpdate === 'setNull' || onUpdate === 'setDefault',
+  );
+  const cascades = `${keysOf(cascading)} ${one(cascading, 'cascades', 'cascade')} the new values to ${one(cascading, 'that column', 'those columns')}`;
+  if (blocking.length === 0) {
+    const give = `give column ${column} its new values yourself; ${cascades}`;
+    return sentences(
+      checks === undefined ? give : `with foreign key checks on (\`${checks.on}\`), ${give}`,
+    );
+  }
+  const set = checks === undefined ? blocking : referencing;
+  const steps = [
+    checks === undefined
+      ? `drop ${keysOf(blocking)}`
+      : `turn foreign key checks off with \`${checks.off}\``,
+    `give column ${column} its new values`,
+    `set ${joinedList(set.map(referring))} to the new value of the row ${one(set, 'it', 'each')} referred to`,
+    ...(checks === undefined
+      ? [`add ${one(blocking, 'that foreign key', 'those foreign keys')} again`]
+      : [
+          `turn them on again with \`${checks.on}\``,
+          ...(checks.check === undefined
+            ? []
+            : [`run \`${checks.check}\`, which lists every row that refers to no row`]),
+        ]),
+  ];
+  const named =
+    checks !== undefined && cascading.length > 0
+      ? keysOf(blocking)
+      : one(blocking, 'that foreign key', 'those foreign keys');
+  const effect =
+    overwriting.length === 0
+      ? `${named} ${one(blocking, 'stops', 'stop')} either value change`
+      : `${named} would ${overwriting.length === blocking.length ? '' : 'stop the changes or '}overwrite the references when column ${column} changes`;
+  const reason =
+    checks === undefined
+      ? overwriting.length === 0
+        ? `While ${one(blocking, 'that foreign key is', 'those foreign keys are')} in place, ${one(blocking, 'it stops', 'they stop')} either value change`
+        : `Left in place, ${effect}`
+      : `With foreign key checks on, ${effect}`;
+  const after =
+    cascading.length === 0
+      ? []
+      : checks === undefined
+        ? [capitalized(cascades)]
+        : [
+            `With foreign key checks off, ${keysOf(cascading)} ${one(cascading, 'cascades', 'cascade')} nothing, so ${one(cascading, 'its column is', 'their columns are')} set too`,
+          ];
+  return sentences(
+    `make these changes yourself, in this order: ${steps.slice(0, -1).join(', ')}, and ${steps.at(-1)}`,
+    reason,
+    ...after,
+  );
+}
+
 /**
  * Plans the renames of a plan against a target's working schema: those its statements ask for, and
  * those of the tables and columns whose models and fields both contracts name alike. Every rename
@@ -930,7 +1451,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
  * The first rename that cannot be planned fails the whole plan; its conflict carries the statement
  * that asks for it, if one does.
  */
-export function planStatements<TCall extends CallWithCompanions>(input: {
+export function planStatements<TCall extends StatementPlanningCall>(input: {
   readonly statements: readonly ResolvedRenameStatement[];
   readonly fromContract: Contract<SqlStorage> | null;
   readonly contract: Contract<SqlStorage>;
@@ -1004,6 +1525,7 @@ export function planStatements<TCall extends CallWithCompanions>(input: {
           planner.recordColumnFound(change, name),
     ),
     ...planned.columns.filter(unstated).map((change) => () => planner.planColumnChange(change)),
+    ...storageRenames.reusedColumns().map((reused) => () => planner.planReusedColumn(reused)),
   ];
   for (const step of steps) {
     const result = step();

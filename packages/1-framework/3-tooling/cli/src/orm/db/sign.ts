@@ -26,9 +26,12 @@ import {
 } from '../../control-api/operations/db-sign';
 import {
   advanceRefSafely,
-  type ContractIR,
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
+import {
+  type ContractIR,
+  recordStorageContract,
+} from '../../control-api/operations/storage-contract';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
 import {
   type CliStructuredError,
@@ -664,11 +667,11 @@ export function createDbSignCommand(
       let advancement: { readonly name: string; readonly contractIR: ContractIR } | null = null;
       if (refName !== null) {
         const preflight = await preflightRefAdvancement({
-          name: refName,
           contractJson: signedSource.json,
           contractJsonPath: signedSource.jsonPath,
           config: ctx.config,
           client,
+          name: refName,
         });
         if (!preflight.ok) {
           return notOk(normalizeError(preflight.failure));
@@ -718,9 +721,33 @@ export function createDbSignCommand(
 
         const advanced: (AdvancedRef & { readonly previousHash: string | undefined })[] = [];
         const unwritten: (UnwrittenRef & { readonly cause: unknown })[] = [];
+        const app = spaces.find((outcome) => isSigned(outcome) && outcome.space === APP_SPACE_ID);
+        if (advancement !== null && app !== undefined && isSigned(app)) {
+          const hash = app.contract.storageHash;
+          const recorded = await recordStorageContract({
+            config: ctx.config,
+            migrationsDir,
+            hash,
+            contractIR: advancement.contractIR,
+            answered: false,
+          }).catch((error: unknown) => notOk(error));
+          if (!recorded.ok) {
+            const cause = recorded.failure;
+            unwritten.push({
+              space: APP_SPACE_ID,
+              name: advancement.name,
+              hash,
+              reason: `its contract snapshot was not written: ${cause instanceof Error ? cause.message : String(cause)}`,
+              cause,
+            });
+          } else if (recorded.value.warning !== undefined) {
+            ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
+          }
+        }
         if (advancement !== null) {
           for (const outcome of spaces) {
             if (!isSigned(outcome)) continue;
+            if (unwritten.some(({ space }) => space === outcome.space)) continue;
             const ref = {
               space: outcome.space,
               name: advancement.name,

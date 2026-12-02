@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import {
   migrationRunnerFailure,
@@ -9,7 +9,7 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { notOk, ok } from '@internal/utils/result';
 import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
@@ -17,10 +17,16 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { errorMigrationPlanningFailed } from '../../src/utils/cli-errors';
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
+import { askingToDeleteAccount } from '../helpers/asking-to-delete-account';
 import { stdoutErrorMeta, stdoutFrames } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { NOT_RECORDED, reference, toEmitted } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
+import {
+  offlinePlannerSections,
+  seedEarlierSnapshot,
+  targetedContractJson,
+} from './fixtures/snapshot-planner';
 
 const REFUSAL =
   'Column "at": The contract holds this default in a form its data type does not store: pg/timestamptz needs a UTC offset, but "2024-01-01 00:00:00" has none. Add Z for UTC or an offset such as +02:00, as in "2024-01-01T12:34:56Z". Re-emit the contract, then try again.';
@@ -188,6 +194,38 @@ const PROFILE_TO_USER = {
   description: 'rename model "Profile" to "User"',
 };
 
+const STRUCTURE_UNCHANGED = "Your change needs nothing in the database's structure to change, so";
+const COUNTS_FOR_MATCHING =
+  "the databases whose structure already matches your contract share this run's answer: db update will not ask this question on any of them again.";
+const deletedAccount = {
+  subject: { kind: 'model', model: 'Account' },
+  text: 'Account',
+  added: 'Person',
+};
+const deletedCancelled = {
+  subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+  text: 'Status.CANCELLED',
+  added: 'Status.VOIDED',
+  enumValue: {
+    value: '"cancelled"',
+    enumText: 'Status',
+    fields: [{ text: 'Task.status', list: false, optional: false }],
+  },
+};
+const ENTITY: Readonly<Record<string, string>> = { enumValue: 'enum value' };
+const deletedStatement = ({
+  subject,
+  text,
+}: {
+  readonly subject: Record<string, string>;
+  readonly text: string;
+}) => ({
+  verb: 'delete',
+  statement: { kind: 'delete', subject },
+  operationIndexes: [0],
+  description: `delete ${ENTITY[subject['kind'] ?? ''] ?? subject['kind']} "${text}"`,
+});
+
 describe('db update --rename', () => {
   it('hands every --rename to the control API in the order given', async () => {
     await harness().run(['db', 'update', '--rename', 'Profile:User', '--rename', 'User.a:User.b'], {
@@ -206,6 +244,93 @@ describe('db update --rename', () => {
   it('hands an empty list when no --rename is given', async () => {
     await harness().run(['db', 'update'], { cwd: projectDir });
     expect(mocks.dbUpdate).toHaveBeenCalledWith(expect.objectContaining({ statements: [] }));
+  });
+
+  const nickToAlias = (addedOptional: boolean) => ({
+    subject: { kind: 'field', model: 'User', field: 'nick' },
+    text: 'User.nick',
+    added: 'User.alias',
+    addedOptional,
+  });
+  it.each([
+    {
+      name: 'model',
+      deleted: [deletedAccount],
+      flags: ['--delete', 'Account'],
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases that still holds rows of "Account", delete those rows by hand.`,
+    },
+    {
+      name: 'enum value',
+      deleted: [deletedCancelled],
+      flags: ['--delete', 'Status.CANCELLED'],
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases, change "Task.status" by hand in every row that holds "cancelled". Set it to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled".`,
+    },
+    {
+      name: 'optional field',
+      deleted: [nickToAlias(true)],
+      flags: ['--delete', 'User.nick'],
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases that still holds values of "User.nick", clear them or set them to what "User.alias" should hold.`,
+    },
+    {
+      name: 'required field',
+      deleted: [nickToAlias(false)],
+      flags: ['--delete', 'User.nick'],
+      byHand: `${COUNTS_FOR_MATCHING} In each of those databases that still holds values of "User.nick", set them to what "User.alias" should hold.`,
+    },
+    {
+      name: 'several',
+      deleted: [deletedCancelled, deletedAccount, nickToAlias(false)],
+      flags: ['--delete', 'Status.CANCELLED', '--delete', 'Account', '--delete', 'User.nick'],
+      byHand:
+        'the databases whose structure already matches your contract share this run\'s answers: db update will not ask these questions on any of them again. In each of those databases that still holds data this run deleted, make these changes by hand. Change "Task.status" in every row that holds "cancelled". Set it to another of the stored values of "Status". "Status.VOIDED" will not do, because it also stores "cancelled". Delete the rows of model "Account". Set the values of field "User.nick" to what "User.alias" should hold.',
+    },
+  ])(
+    'says another database at an unchanged storage is not asked again, and what to change in it: $name',
+    async ({ deleted, flags, byHand }) => {
+      mocks.dbUpdate.mockResolvedValue(
+        ok({
+          ...applySuccess(),
+          originStorageHash: SIGNATURE_HASH,
+          appliedStatements: deleted.map(deletedStatement),
+          deletedSubjects: deleted,
+        }),
+      );
+      const run = await harness().run(['db', 'update', ...flags], { cwd: projectDir });
+      expect(run.events).toContainEqual({
+        kind: 'message',
+        severity: 'warn',
+        text: `${STRUCTURE_UNCHANGED} ${byHand} The database this run changed needs nothing more.`,
+      });
+    },
+  );
+
+  it('succeeds with a warning when the ref file cannot be read, and still says what to change in the other databases at an unchanged storage', async () => {
+    mocks.dbUpdate.mockImplementation(
+      askingToDeleteAccount(
+        ok({
+          ...applySuccess(),
+          originStorageHash: SIGNATURE_HASH,
+          appliedStatements: [deletedStatement(deletedAccount)],
+          deletedSubjects: [deletedAccount],
+        }),
+      ),
+    );
+    mkdirSync(join(projectDir, 'migrations', 'app', 'refs'), { recursive: true });
+    writeFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), '{ not json');
+
+    const run = await harness().run(['db', 'update', '--delete', 'Account', '--json'], {
+      cwd: projectDir,
+    });
+
+    expect(run.exitCode).toBe(0);
+    expect(envelopeOf(run.json)).toMatchObject({
+      ok: true,
+      diagnostics: [{ code: 'MIGRATION.REF_NOT_WRITTEN', severity: 'warn', meta: { name: 'db' } }],
+    });
+    expect(readFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), 'utf-8')).toBe(
+      '{ not json',
+    );
+    expect(JSON.stringify(run.events)).toContain(COUNTS_FOR_MATCHING);
   });
 
   it('lists the applied statements after the operations, and in the JSON document', async () => {
@@ -1362,15 +1487,89 @@ describe('db update', () => {
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
     });
 
-    it('does not render when --db leaves the ref alone', async () => {
+    it.each([
+      { from: 'another storage', origin: 'b'.repeat(64), kept: true },
+      { from: 'this storage, answering its questions', origin: SIGNATURE_HASH, kept: false },
+    ])(
+      'keeps a snapshot of another contract of the storage whose plan asks, unless it planned from it: $from',
+      async ({ origin, kept }) => {
+        const migrationsDir = join(projectDir, 'migrations');
+        await seedEarlierSnapshot(migrationsDir, SIGNATURE_HASH);
+        writeFileSync(
+          join(projectDir, 'contract.json'),
+          JSON.stringify(targetedContractJson(SIGNATURE_HASH)),
+        );
+        mocks.dbUpdate.mockResolvedValue(ok({ ...applySuccess(), originStorageHash: origin }));
+
+        const run = await harness(ormConfig(offlinePlannerSections(true))).run(
+          ['db', 'update', '--json'],
+          { cwd: projectDir },
+        );
+
+        expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+        const stored = await readFile(
+          join(contractSnapshotDir(migrationsDir, SIGNATURE_HASH), 'contract.json'),
+          'utf-8',
+        );
+        expect(stored.includes('"Account"')).toBe(kept);
+        const warnings = run.events.filter(
+          (event) => event.kind === 'message' && event.text.startsWith('This run kept'),
+        );
+        expect(warnings).toEqual(
+          kept
+            ? [
+                {
+                  kind: 'message',
+                  severity: 'warn',
+                  text: `This run kept the contract snapshot in ${relative(process.cwd(), contractSnapshotDir(migrationsDir, SIGNATURE_HASH))}/, an earlier version of your contract that describes the same database structure, which db update compares your contract with. The comparison raises questions this run did not answer. The next db update against a database whose structure matches your contract asks them, and its answers count for all such databases, so run it against one that still holds the data the questions are about.`,
+                },
+              ]
+            : [],
+        );
+      },
+    );
+
+    it('keeps a snapshot it cannot read, and does not say an answer was recorded for every database at the storage', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      mkdirSync(contractSnapshotDir(migrationsDir, SIGNATURE_HASH), { recursive: true });
+      writeFileSync(
+        join(contractSnapshotDir(migrationsDir, SIGNATURE_HASH), 'contract.json'),
+        '{ not json',
+      );
+      mocks.dbUpdate.mockResolvedValue(
+        ok({
+          ...applySuccess(),
+          originStorageHash: SIGNATURE_HASH,
+          appliedStatements: [deletedStatement(deletedAccount)],
+          deletedSubjects: [deletedAccount],
+        }),
+      );
+
+      const run = await harness().run(['db', 'update', '--delete', 'Account'], { cwd: projectDir });
+
+      expect(
+        await readFile(
+          join(contractSnapshotDir(migrationsDir, SIGNATURE_HASH), 'contract.json'),
+          'utf-8',
+        ),
+      ).toBe('{ not json');
+      const texts = JSON.stringify(run.events);
+      expect([
+        texts.includes('Kept the contract snapshot'),
+        texts.includes(COUNTS_FOR_MATCHING),
+      ]).toEqual([true, false]);
+    });
+
+    it('replaces the snapshot when --db leaves the ref alone, since the next run against that database plans from it', async () => {
       const run = await harness().run(
         [...['db', 'update', '--json'], '--db', 'postgres://user:secret@localhost:5432/other'],
         { cwd: projectDir },
       );
 
       expect(run.exitCode).toBe(0);
-      expect(mocks.renderContractDts).not.toHaveBeenCalled();
       expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), SIGNATURE_HASH);
+      expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
     });
   });
 });

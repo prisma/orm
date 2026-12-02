@@ -237,12 +237,12 @@ describe('migration plan', () => {
   it('reports no changes without writing a package', async () => {
     const project = await upToDateProject();
 
-    const run = await harness(project).run(['migration', 'plan'], {
+    const run = await harness(project, { script: { operations: [] } }).run(['migration', 'plan'], {
       cwd: project.dir,
       isTty: { stdout: true },
     });
 
-    expect(run.exitCode).toBe(0);
+    expect(run.exitCode, JSON.stringify(run)).toBe(0);
     expect(run.presented?.data).toMatchObject({ noOp: true, from: HASH_TO, to: HASH_TO });
     expect(run.presented?.presentation.human.at(1)).toEqual({
       kind: 'summary',
@@ -481,6 +481,219 @@ describe('migration plan', () => {
       return project;
     }
 
+    /** A project whose database sits at HASH_TO with model Legacy, and whose contract, of the same storage, has model Archive instead. */
+    async function reusedTableProject(): Promise<OfflineProject> {
+      const project = await createOfflineProject({ storageHash: HASH_TO, models: ['Archive'] });
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: '20260101T0000_initial',
+        from: null,
+        to: HASH_TO,
+      });
+      await seedContractSnapshot({
+        migrationsDir: project.migrationsDir,
+        storageHash: HASH_TO,
+        models: ['Legacy'],
+      });
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_TO });
+      return project;
+    }
+
+    const reusedTableScript: FakePlannerScript = {
+      operations: [{ ...DESTRUCTIVE_OP, label: 'Delete every row of "legacy"' }],
+      dataLoss: [{ operationIndex: 0, subject: LEGACY_LOSS.subject }],
+    };
+
+    it('asks about what a plan between contracts of the same storage would lose, offering only the rename it can plan', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, { script: reusedTableScript }).run(
+        ['migration', 'plan', '--json'],
+        { cwd: project.dir },
+      );
+
+      const envelope = envelopeOf(run) as {
+        readonly error: {
+          readonly code: string;
+          readonly why: string;
+          readonly nextActions: readonly unknown[];
+        };
+      };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
+      const actions = JSON.stringify(envelope.error.nextActions);
+      expect(actions).toContain('--rename Legacy:Archive');
+      expect(actions).not.toContain('--delete');
+      expect(envelope.error.why).toContain(
+        'migration plan cannot offer to delete the rows of model "Legacy":',
+      );
+    });
+
+    it('refuses, rather than asks a question with no answer, a loss between contracts of the same storage that no rename can answer', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, {
+        script: {
+          operations: [
+            {
+              ...DESTRUCTIVE_OP,
+              label: 'Delete the rows of "legacy" that hold value "epic" in column "kind"',
+            },
+          ],
+          dataLoss: [
+            {
+              operationIndex: 0,
+              subject: { kind: 'model', namespaceId: 'app', model: 'Archive' },
+            },
+          ],
+        },
+      }).run(['migration', 'plan', '--json'], { cwd: project.dir });
+
+      const envelope = envelopeOf(run) as {
+        readonly error: {
+          readonly code: string;
+          readonly why: string;
+          readonly nextActions: readonly { label: string }[];
+        };
+      };
+      expect([run.exitCode, envelope.error.code, envelope.error.why]).toEqual([
+        2,
+        'MIGRATION.PLANNING_FAILED',
+        'Cannot write a migration to delete the rows of "legacy" that hold value "epic" in column "kind": your change needs nothing in the database\'s structure to change, so db migrate would run no migration on the databases whose structure already matches your contract',
+      ]);
+      expect(envelope.error.nextActions[0]?.label).toBe(
+        'Delete the rows of "legacy" that hold value "epic" in column "kind" by hand instead, in each database whose structure already matches your contract. Then run `prisma-test db update --delete Archive --db <url>` against one of those databases: db update records the deletion for all of them and will not ask about it again.',
+      );
+    });
+
+    it('refuses a plan between contracts of the same storage that changes data with no question, with db update as the route', async () => {
+      const project = await reusedTableProject();
+      const renameKey = 'Rename key "nick" to "alias" in column "profile" of "legacy"';
+
+      const run = await harness(project, {
+        script: { operations: [{ ...ADDITIVE_OP, label: renameKey }] },
+      }).run(['migration', 'plan', '--json'], { cwd: project.dir });
+
+      const envelope = envelopeOf(run) as {
+        readonly error: {
+          readonly code: string;
+          readonly why: string;
+          readonly nextActions: readonly { label: string }[];
+        };
+      };
+      expect([run.exitCode, envelope.error.code, envelope.error.why]).toEqual([
+        2,
+        'MIGRATION.PLANNING_FAILED',
+        'Cannot write a migration to rename key "nick" to "alias" in column "profile" of "legacy": your change needs nothing in the database\'s structure to change, so db migrate would run no migration on the databases whose structure already matches your contract',
+      ]);
+      const route = envelope.error.nextActions[0]?.label ?? '';
+      expect(route).toBe(
+        `${renameKey} by hand instead, in each database whose structure already matches your contract. Then run \`prisma-test db update --db <url>\` against one of those databases: db update records the change for all of them.`,
+      );
+      expect(route).not.toContain('plan again');
+    });
+
+    it('refuses --delete between contracts of the same storage, saying what to do in each database', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, { script: reusedTableScript }).run(
+        ['migration', 'plan', '--delete', 'Legacy', '--json'],
+        { cwd: project.dir },
+      );
+
+      const envelope = envelopeOf(run) as {
+        readonly error: { readonly code: string; readonly why: string };
+      };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
+      expect(envelope.error.why).toContain(
+        [
+          'Renaming keeps them as rows of "Archive". migration plan cannot offer to delete the rows of model "Legacy": your change needs nothing in the database\'s structure to change, so db migrate would run no migration on the databases whose structure already matches your contract. To delete the rows instead:',
+          '1. Delete them by hand in each of those databases.',
+          '2. Answer with `--rename Legacy:Archive`. With the rows gone, the rename has the same result as a delete, and the answer counts for all of those databases.',
+          'Or, in place of step 2, run `prisma-test db update --delete Legacy --db <url>` against one of those databases.',
+        ].join('\n'),
+      );
+      expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
+    });
+
+    it('records a by-hand deletion between contracts of the same storage with the rename, writing no migration', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, {
+        script: {
+          operations: [],
+          dataLoss: [{ operationIndex: 0, subject: LEGACY_LOSS.subject }],
+          statementsResolveDataLoss: true,
+        },
+      }).run(['migration', 'plan', '--rename', 'Legacy:Archive', '--json'], { cwd: project.dir });
+
+      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
+      const stored = await readFile(
+        join(contractSnapshotDir(project.migrationsDir, HASH_TO), 'contract.json'),
+        'utf-8',
+      );
+      expect([stored.includes('"Archive"'), stored.includes('"Legacy"')]).toEqual([true, false]);
+    });
+
+    it('refuses, rather than asks with a route that clears its values, a field of the same storage with no rename to offer', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, {
+        script: {
+          operations: [{ ...DESTRUCTIVE_OP, label: 'Drop column "name" of "legacy"' }],
+          dataLoss: [
+            {
+              operationIndex: 0,
+              subject: { kind: 'field', namespaceId: 'app', model: 'Legacy', field: 'name' },
+            },
+          ],
+        },
+      }).run(['migration', 'plan', '--json'], { cwd: project.dir });
+
+      const envelope = envelopeOf(run) as { readonly error: { readonly code: string } };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
+      expect(JSON.stringify(envelope)).not.toContain('clear the values');
+    });
+
+    it('shows the refusal when the planner refuses a change of the same storage that no statement asks for', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, {
+        script: {
+          conflicts: [
+            {
+              kind: 'unsupportedOperation',
+              summary:
+                'Cannot rename table "accounts" to "users": table "users" is renamed in the same plan',
+            },
+          ],
+        },
+      }).run(['migration', 'plan', '--json'], { cwd: project.dir });
+
+      const envelope = envelopeOf(run) as { readonly error: { readonly code: string } };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
+    });
+
+    it('replaces the snapshot of the storage with the contract when a plan between contracts of the same storage needs no operation', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, { script: { operations: [] } }).run(
+        ['migration', 'plan', '--rename', 'Legacy:Archive'],
+        { cwd: project.dir },
+      );
+
+      expect(run.exitCode, run.stderr).toBe(0);
+      const snapshot = await readFile(
+        join(contractSnapshotDir(project.migrationsDir, HASH_TO), 'contract.json'),
+        'utf-8',
+      );
+      expect([snapshot.includes('"Archive"'), snapshot.includes('"Legacy"')]).toEqual([
+        true,
+        false,
+      ]);
+      expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
+    });
+
     /** An empty graph whose db ref demands a baseline, then a delta that loses data. */
     async function losingBaselineProject(): Promise<OfflineProject> {
       const project = await createOfflineProject({
@@ -657,11 +870,11 @@ describe('migration plan', () => {
       expect(envelope.error.code).toBe('CLI.CONSENT_REQUIRED');
       const actions = JSON.stringify(envelope.error.nextActions);
       expect(actions).toContain('--delete Legacy');
-      expect(actions).toContain("--rename 'Legacy:<new name>'");
+      expect(actions).toContain('--rename Legacy:Archive');
       expect(actions).toContain('--delete audit_log');
       expect(actions).not.toContain('--rename audit_log');
       expect(JSON.stringify(envelope)).toContain(
-        'Drop table \\"legacy\\" would lose the data of model \\"Legacy\\".',
+        'Renaming keeps them as rows of \\"Archive\\". Deleting deletes them, so \\"Archive\\" starts empty.',
       );
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
@@ -866,6 +1079,50 @@ describe('migration plan', () => {
       expect((await plannedDirs(project)).length).toBe(2);
     });
 
+    it('asks about what an auto-baseline between contracts of the same storage would lose, before writing the baseline', async () => {
+      const project = await createOfflineProject({ storageHash: HASH_TO, models: ['Archive'] });
+      await seedContractSnapshot({
+        migrationsDir: project.migrationsDir,
+        storageHash: HASH_TO,
+        models: ['Legacy'],
+      });
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_TO });
+      const script: FakePlannerScript = {
+        operationsByPlan: [[ADDITIVE_OP], reusedTableScript.operations ?? []],
+        dataLossByPlan: [[], reusedTableScript.dataLoss ?? []],
+      };
+
+      const run = await harness(project, { script }).run(['migration', 'plan', '--json'], {
+        cwd: project.dir,
+      });
+
+      const envelope = envelopeOf(run) as {
+        readonly error: { readonly code: string; readonly nextActions: readonly unknown[] };
+      };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
+      expect(JSON.stringify(envelope.error.nextActions)).toContain('--rename Legacy:Archive');
+      expect(await plannedDirs(project)).toEqual([]);
+
+      const renamed = await harness(project, {
+        script: {
+          ...script,
+          statementsResolveDataLoss: true,
+          operationsByPlan: [[ADDITIVE_OP], []],
+        },
+      }).run(['migration', 'plan', '--rename', 'Legacy:Archive'], { cwd: project.dir });
+
+      expect(renamed.exitCode, renamed.stderr).toBe(0);
+      expect((await plannedDirs(project)).length).toBe(1);
+      const snapshot = await readFile(
+        join(contractSnapshotDir(project.migrationsDir, HASH_TO), 'contract.json'),
+        'utf-8',
+      );
+      expect([snapshot.includes('"Archive"'), snapshot.includes('"Legacy"')]).toEqual([
+        true,
+        false,
+      ]);
+    });
+
     it('writes a placeholder plan once its loss is answered, positioning the loss among the listed operations', async () => {
       const project = await losingBaselineProject();
 
@@ -959,13 +1216,15 @@ describe('migration plan', () => {
       const project = await losingProject();
       const refused = await harness(project, {
         script: {
-          operations: [ADDITIVE_OP, DESTRUCTIVE_OP],
+          operations: [ADDITIVE_OP, DESTRUCTIVE_OP, DROP_AUDIT_OP],
           operationsAccessorThrows: errorUnfilledPlaceholder('backfill'),
-          dataLoss: [{ ...LEGACY_LOSS, loss: 'drop', label: 'Drop table "legacy"' }],
+          dataLoss: [{ ...AUDIT_LOSS, loss: 'drop', label: 'Drop table "audit_log"' }],
         },
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
-      expect(JSON.stringify(envelopeOf(refused))).toContain('Drop table \\"legacy\\" would lose');
+      expect(JSON.stringify(envelopeOf(refused))).toContain(
+        'Drop table \\"audit_log\\" would lose the data',
+      );
     });
 
     it('asks a question a re-plan brings up in a second batch', async () => {
@@ -1201,7 +1460,7 @@ describe('migration plan', () => {
 
     const run = await harness(project, {
       script: {
-        operations: [ADDITIVE_OP],
+        operationsByPlan: [[ADDITIVE_OP], []],
         throwOnOperations: errorUnfilledPlaceholder('backfill'),
       },
     }).run(['migration', 'plan'], { cwd: project.dir });

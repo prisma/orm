@@ -352,7 +352,7 @@ describe('planStatements, storage that does not move whole', () => {
       kind: 'unsupportedOperation',
       summary:
         'Cannot rename table "users" to "app_users": the plan does not allow "widening" operations',
-      why: 'The table of model "app.User" changes from "users" to "app_users", and the rename produces a "widening" operation, which this command does not plan: it plans only "additive" operations. Make the change with a command that allows "widening" operations, such as db update or migration plan.',
+      why: 'The table of model "app.User" changes from "users" to "app_users", and the rename produces a "widening" operation, which this command does not plan: it plans only "additive" operations. Make the change with a command that allows "widening" operations, such as `db update` or `migration plan`.',
       refusedOperationClass: 'widening',
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'app_users' },
     });

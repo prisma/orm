@@ -33,6 +33,7 @@ import {
   AddColumnCall,
   CreateIndexCall,
   CreateTableCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropIndexCall,
@@ -305,10 +306,15 @@ export abstract class SqliteMigration<
     ).toOp(this.controlAdapterFor('addColumn'));
   }
 
-  protected dropColumn(options: { readonly table: string; readonly column: string }): Promise<Op> {
-    return new DropColumnCall(options.table, options.column).toOp(
-      this.controlAdapterFor('dropColumn'),
-    );
+  protected dropColumn(options: {
+    readonly table: string;
+    readonly column: string;
+    /** Check first that no trigger names the column, which dropping it would break. */
+    readonly checkTriggers?: boolean;
+  }): Promise<Op> {
+    return new DropColumnCall(options.table, options.column, {
+      ...ifDefined('checkTriggers', options.checkTriggers),
+    }).toOp(this.controlAdapterFor('dropColumn'));
   }
 
   /**
@@ -431,12 +437,20 @@ export abstract class SqliteMigration<
     ).toOp();
   }
 
+  /**
+   * Emit a `DELETE` operation that deletes every row of `table`. The migration runner checks foreign keys after the whole migration, so the apply fails if another table still references a deleted row. The operation is destructive.
+   */
+  protected deleteEveryRow(options: { readonly table: string }): Promise<Op> {
+    return Promise.resolve(new DeleteEveryRowCall(options.table).toOp());
+  }
+
   protected createIndex(options: {
     readonly table: string;
     readonly index: string;
     readonly columns: readonly string[];
+    readonly unique?: boolean;
   }): Promise<Op> {
-    return new CreateIndexCall(options.table, options.index, options.columns).toOp(
+    return new CreateIndexCall(options.table, options.index, options.columns, options.unique).toOp(
       this.controlAdapterFor('createIndex'),
     );
   }
@@ -453,6 +467,8 @@ export abstract class SqliteMigration<
     readonly schemaColumnNames: readonly string[];
     readonly indexes: readonly SqliteIndexSpec[];
     readonly summary: string;
+    /** The operation's label, in place of `Recreate table <name>`. */
+    readonly label?: string;
     readonly postchecks: readonly RecreatePostcheck[];
     readonly operationClass: MigrationOperationClass;
     /** SQL each named column is copied from, such as `CAST("age" AS INTEGER)`. */
@@ -461,6 +477,8 @@ export abstract class SqliteMigration<
     readonly temporaryValues?: Readonly<Record<string, SqlTextInput>>;
     /** The columns whose type changes; the rebuild checks each after its copy, as a conversion when it has a copy expression and as SQLite's cast otherwise. */
     readonly retypedColumns?: readonly string[];
+    /** The column the rebuild drops, to check first that the table has no trigger, which the rebuild would drop. */
+    readonly checkTriggers?: { readonly droppedColumn: string };
   }): Promise<Op> {
     const { copyExpressions, temporaryValues, ...args } = options;
     return new RecreateTableCall({

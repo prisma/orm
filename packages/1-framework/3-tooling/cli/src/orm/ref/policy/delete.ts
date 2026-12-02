@@ -5,10 +5,11 @@ import {
   executeRefPolicyDelete,
   type RefPolicyChange,
 } from '../../../control-api/operations/ref-policies';
+import { andList } from '../../../utils/and-list';
 import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
 import { editPresentations } from './presentation';
-import { andList, NOT_A_REASON_TO_CHANGE, planCheckSentence, refPositional } from './text';
+import { NOT_A_REASON_TO_CHANGE, planCheckSentence, refPositional } from './text';
 
 function closing(ref: string, changes: readonly RefPolicyChange[]): string {
   const removed = andList(changes.map(({ setting }) => setting));

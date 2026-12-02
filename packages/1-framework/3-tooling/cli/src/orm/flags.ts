@@ -25,7 +25,7 @@ export const advanceRefFlag = flag.string({
 
 /** `--no-advance-ref` on the commands that change the database and then advance a ref. */
 export const noAdvanceRefFlag = flag.boolean({
-  brief: 'Advance no ref (no ref file or snapshot is written)',
+  brief: 'Advance no ref (no ref file is written)',
 });
 
 /** How `db init`, `db update` and `db migrate` choose the ref they advance, for their help. */

@@ -12,7 +12,12 @@ import { createTestPostgresControlAdapter } from './helpers/test-control-adapter
  */
 async function checksOf(
   tableName: string,
-  checkRows: ReadonlyArray<{ constraint_name: string; check_expression: string }>,
+  checkRows: ReadonlyArray<{
+    constraint_name: string;
+    check_expression: string;
+    column_names?: readonly string[];
+  }>,
+  columnNames: readonly string[] = ['status'],
 ) {
   const adapter = createTestPostgresControlAdapter(
     createPostgresBuiltinCodecLookup(),
@@ -27,25 +32,27 @@ async function checksOf(
       }
       if (sql.includes('information_schema.columns')) {
         return {
-          rows: [
-            {
-              table_name: tableName,
-              column_name: 'status',
-              data_type: 'text',
-              udt_name: 'text',
-              is_nullable: 'NO',
-              character_maximum_length: null,
-              numeric_precision: null,
-              numeric_scale: null,
-              column_default: null,
-              formatted_type: null,
-            },
-          ] as unknown as Row[],
+          rows: columnNames.map((column_name) => ({
+            table_name: tableName,
+            column_name,
+            data_type: 'text',
+            udt_name: 'text',
+            is_nullable: 'NO',
+            character_maximum_length: null,
+            numeric_precision: null,
+            numeric_scale: null,
+            column_default: null,
+            formatted_type: null,
+          })) as unknown as Row[],
         };
       }
       if (sql.includes('pg_constraint') && sql.includes("contype = 'c'")) {
         return {
-          rows: checkRows.map((row) => ({ table_name: tableName, ...row })) as unknown as Row[],
+          rows: checkRows.map(({ column_names = columnNames, ...row }) => ({
+            table_name: tableName,
+            column_names: `{${column_names.join(',')}}`,
+            ...row,
+          })) as unknown as Row[],
         };
       }
       return { rows: [] as unknown as Row[] };
@@ -133,6 +140,23 @@ describe('PostgresControlAdapter.introspect — check constraints are opaque', (
       },
     ]);
     expect(checks?.map((c) => c.name)).toEqual(['a_free_form', 'b_composite', 'c_elem_not_null']);
+  });
+
+  it('depends on only the columns the check names, as the catalog lists them', async () => {
+    const checks = await checksOf(
+      'order',
+      [
+        {
+          constraint_name: 'order_status_check',
+          check_expression: `(status = 'draft'::text)`,
+          column_names: ['status'],
+        },
+      ],
+      ['status', 'note'],
+    );
+    expect(checks?.[0]?.dependsOn?.map((ref) => ref.map(({ id }) => id).join('/'))).toEqual([
+      'database/public/order/column:status',
+    ]);
   });
 
   it('leaves checks absent when a table has none', async () => {

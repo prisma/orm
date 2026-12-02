@@ -58,6 +58,10 @@ export function sameTable(left: ModelTable, right: ModelTable): boolean {
   return left.namespaceId === right.namespaceId && left.table === right.table;
 }
 
+export function sameModel(left: ModelCoordinate, right: ModelCoordinate): boolean {
+  return left.namespaceId === right.namespaceId && left.model === right.model;
+}
+
 /** Whether a database takes two table or column names for one. */
 export type SameName = (left: string, right: string) => boolean;
 

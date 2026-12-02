@@ -21,7 +21,6 @@ import type {
   DbUpdateResult,
   OnControlProgress,
   PlannerWarningsListener,
-  UnreadableStoredFile,
   UnrecordedSnapshotListener,
 } from '../types';
 import { executeRun } from './db-run';
@@ -76,8 +75,6 @@ export interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId exte
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
   readonly onProgress?: OnControlProgress;
-  /** Called when the contract snapshot the database's signature names cannot be read: the run plans on without the contract the database is at. */
-  readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
 }
 
 /** Execute `db update` against the configured contract. */
@@ -127,7 +124,6 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
-    ...ifDefined('onUnreadableOrigin', options.onUnreadableOrigin),
     ...ifDefined('onProgress', options.onProgress),
   })) as DbUpdateResult;
 }

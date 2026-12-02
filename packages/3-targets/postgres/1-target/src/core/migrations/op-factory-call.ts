@@ -154,6 +154,7 @@ import {
   renameStoredKey,
 } from './operations/stored-keys';
 import {
+  deleteEveryRow,
   deleteRows,
   removeStoredValue,
   removeStoredValueAtPath,
@@ -1103,12 +1104,15 @@ export class DropDefaultCall extends PostgresOpFactoryCallNode {
 // NOT NULL column additions
 // ============================================================================
 
-function columnCallLocation(schemaName: string, tableName: string, columnName: string): string[] {
+function tableCallLocation(schemaName: string, tableName: string): string[] {
   return [
     ...(schemaName === UNBOUND_NAMESPACE_ID ? [] : [`schema: ${jsonToTsSource(schemaName)}`]),
     `table: ${jsonToTsSource(tableName)}`,
-    `column: ${jsonToTsSource(columnName)}`,
   ];
+}
+
+function columnCallLocation(schemaName: string, tableName: string, columnName: string): string[] {
+  return [...tableCallLocation(schemaName, tableName), `column: ${jsonToTsSource(columnName)}`];
 }
 
 /**
@@ -2647,6 +2651,35 @@ export class DeleteRowsCall extends PostgresOpFactoryCallNode {
   }
 }
 
+/** Deletes every row of a table. */
+export class DeleteEveryRowCall extends PostgresOpFactoryCallNode {
+  readonly factoryName = 'deleteEveryRow' as const;
+  readonly operationClass = 'destructive' as const;
+  readonly schemaName: string;
+  readonly tableName: string;
+  readonly label: string;
+
+  constructor(schemaName: string, tableName: string) {
+    super();
+    this.schemaName = schemaName;
+    this.tableName = tableName;
+    this.label = `Delete every row of "${tableName}"`;
+    this.freeze();
+  }
+
+  toOp(): Op {
+    return deleteEveryRow(this.schemaName, this.tableName);
+  }
+
+  renderTypeScript(): string {
+    return `this.deleteEveryRow({ ${tableCallLocation(this.schemaName, this.tableName).join(', ')} })`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return [];
+  }
+}
+
 // ============================================================================
 // Stored keys
 // ============================================================================
@@ -3247,6 +3280,7 @@ export type PostgresOpFactoryCall =
   | RemoveStoredKeyCall
   | FillStoredKeyCall
   | DeleteRowsCall
+  | DeleteEveryRowCall
   | CreatePostgresRlsPolicyCall
   | DropPostgresRlsPolicyCall
   | EnableRowLevelSecurityCall

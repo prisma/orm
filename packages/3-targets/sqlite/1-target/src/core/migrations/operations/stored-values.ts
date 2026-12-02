@@ -161,6 +161,26 @@ export function deleteRows(
   };
 }
 
+/** Deletes every row of `tableName`. The runner turns foreign keys off, so no declared cascade runs. */
+export function deleteEveryRow(tableName: string): Op {
+  const table = quoteIdentifier(tableName);
+  return {
+    id: `deleteEveryRow.${tableName}`,
+    label: `Delete every row of "${tableName}"`,
+    operationClass: 'destructive',
+    target: { id: 'sqlite', details: buildTargetDetails('table', tableName) },
+    precheck: [],
+    execute: [step(`delete every row of "${tableName}"`, `DELETE FROM ${table}`, [])],
+    postcheck: [
+      step(
+        `verify "${tableName}" has no row`,
+        `SELECT NOT EXISTS (SELECT 1 FROM ${table}) AS result`,
+        [],
+      ),
+    ],
+  };
+}
+
 function pathParts(path: JsonPath): {
   readonly reach: readonly JsonPathStep[];
   readonly last: JsonPathStep;

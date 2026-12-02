@@ -9,6 +9,7 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
+import { prepareAppliedSnapshot } from '../../control-api/operations/storage-contract';
 import type { CreateControlClient, DbInitSuccess } from '../../control-api/types';
 import {
   CliStructuredError,
@@ -31,12 +32,12 @@ import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
-import { prepareMigrationRun, storageHashOf } from './prepare';
+import { prepareMigrationRun } from './prepare';
+import { recordAppliedContract } from './record-applied-contract';
 import {
   planOrApplyRefFields,
-  prepareRefAdvancement,
-  type RefAdvancement,
   refAdvancementDecision,
+  refAdvancementOf,
   refAdvancementRefusal,
 } from './ref-advancement';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
@@ -195,26 +196,22 @@ export function createDbInitCommand(
       if (refusal !== undefined) {
         return notOk(normalizeError(refusal));
       }
-      let advancement: RefAdvancement | null = null;
-      if (decision.kind === 'advance') {
-        const ready = await prepareRefAdvancement({
-          name: decision.name,
-          targetHash: storageHashOf(contractJson),
-          migrationsDir,
-          contractJson,
-          contractJsonPath: contractPath,
-          config: ctx.config,
-          client,
-        });
-        if (!ready.ok) {
-          return notOk(normalizeError(ready.failure));
-        }
-        advancement = ready.value;
+      const preflight = await prepareAppliedSnapshot({
+        contractJson,
+        contractJsonPath: contractPath,
+        config: ctx.config,
+        client,
+      });
+      if (!preflight.ok) {
+        return notOk(normalizeError(preflight.failure));
       }
+      const snapshotIR = preflight.value;
+      const advancement = refAdvancementOf(decision, snapshotIR);
 
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
+      let snapshotDiagnostics: readonly Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
 
@@ -234,6 +231,34 @@ export function createDbInitCommand(
           return notOk(normalizeError(result.failure));
         }
 
+        if (result.value.mode === 'apply') {
+          const appliedHash =
+            result.value.signature?.storageHash ?? result.value.destination.storageHash;
+          const recorded = await recordAppliedContract(
+            {
+              config: ctx.config,
+              migrationsDir,
+              hash: appliedHash,
+              contractIR: snapshotIR,
+              answered: false,
+            },
+            {
+              command: 'db init',
+              changed: 'Database initialized',
+              rerun: cliCommand(
+                cliInvocation(ctx, args.flags.db),
+                'db init',
+                rerunFlags({ ...args.flags, to: undefined, permitPolicyChange: undefined }),
+              ),
+              answer: undefined,
+            },
+          );
+          if (recorded.kind === 'not-written') {
+            snapshotDiagnostics = [recorded.diagnostic];
+          } else if (recorded.warning !== undefined) {
+            ctx.report({ kind: 'message', severity: 'warn', text: recorded.warning });
+          }
+        }
         const refs = await planOrApplyRefFields(
           {
             mode,
@@ -252,7 +277,7 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...snapshotDiagnostics, ...refs.diagnostics];
 
         document = initDocument({
           mode,

@@ -16,14 +16,16 @@ import type {
   ValueObjectFieldCoordinate,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ReferentialAction, SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import { accessChangesOfIdentities } from './access-changes';
 import { resolveNamespaceIdForDdlSchema } from './control-policy';
+import type { ReferenceAtDelete } from './foreign-keys-before-purges';
 import {
   AddColumnWithTemporaryDefaultCall,
   AlterColumnTypeCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropTableCall,
@@ -43,8 +45,54 @@ interface Locator {
   readonly storedValues?: ReadonlyMap<OpFactoryCall, StoredValueSubject>;
   /** The key removals and fills the planner made for value object fields, each with its value object field. */
   readonly storedKeys?: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate>;
-  /** The row deletions the planner made for variants, each with its variant as the origin names it. */
-  readonly variantRows?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
+  /** The row deletions the planner made for removed variants and for removed models whose table a new model keeps, each with the model whose rows it deletes, as the origin names it. */
+  readonly rowDeletions?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
+  /** For each delete of rows, the foreign keys into its table that are in place when it runs, as the planner read them from the schema it plans against. */
+  readonly referencesAtDeletes?: ReadonlyMap<OpFactoryCall, readonly ReferenceAtDelete[]>;
+}
+
+function quotedTables(tables: readonly ReferenceAtDelete[]): string {
+  const names = [...new Set(tables.map(({ table }) => `"${table}"`))];
+  return names.length === 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/**
+ * What deleting rows does to the rows of other tables that reference them, which a Postgres
+ * `DELETE` acts on through each foreign key's `ON DELETE`: none when no other table references them.
+ * True of any delete of the rows, by a plan or by hand.
+ */
+function referencedRowsAdvice(
+  deletedFrom: string,
+  tables: readonly ReferenceAtDelete[],
+): string | undefined {
+  const withAction = (actions: readonly (ReferentialAction | undefined)[]) =>
+    tables.filter(({ onDelete }) => actions.includes(onDelete));
+  const cascade = withAction(['cascade']);
+  const setNull = withAction(['setNull']);
+  const setDefault = withAction(['setDefault']);
+  const blocking = withAction(['noAction', 'restrict', undefined]);
+  const effects = [
+    ...(cascade.length === 0
+      ? []
+      : [`deletes the rows of ${quotedTables(cascade)} that reference them`]),
+    ...(setNull.length === 0
+      ? []
+      : [`sets the reference to NULL in the rows of ${quotedTables(setNull)} that reference them`]),
+    ...(setDefault.length === 0
+      ? []
+      : [
+          `sets the reference to its default in the rows of ${quotedTables(setDefault)} that reference them`,
+        ]),
+    ...(blocking.length === 0
+      ? []
+      : [`fails the delete if a row of ${quotedTables(blocking)} references them`]),
+  ];
+  if (effects.length === 0) return undefined;
+  const listed =
+    effects.length === 1 ? effects[0] : `${effects.slice(0, -1).join(', ')} and ${effects.at(-1)}`;
+  return `Deleting rows of "${deletedFrom}" also ${listed}, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at rows of "${deletedFrom}".`;
 }
 
 /**
@@ -90,14 +138,23 @@ function rawSqlTarget(locator: Locator, call: RawSqlCall): SubjectStorage {
   return { storageName: storageNameOfOperation(call.op), table: undefined };
 }
 
-function knownTarget(locator: Locator, call: OpFactoryCall): SubjectStorage | undefined {
+function knownTarget(
+  locator: Locator,
+  call: OpFactoryCall,
+): (SubjectStorage & { readonly keepDataAdvice?: string }) | undefined {
   if (call instanceof DropTableCall) {
     return target(locator, call.schemaName, call.tableName, undefined);
   }
-  if (call instanceof DeleteRowsCall) {
+  if (call instanceof DeleteRowsCall || call instanceof DeleteEveryRowCall) {
+    const deleted = target(locator, call.schemaName, call.tableName, undefined);
+    const model = locator.rowDeletions?.get(call);
     return {
-      ...target(locator, call.schemaName, call.tableName, undefined),
-      ...ifDefined('model', locator.variantRows?.get(call)),
+      ...deleted,
+      ...ifDefined('model', model),
+      ...ifDefined(
+        'keepDataAdvice',
+        referencedRowsAdvice(call.tableName, locator.referencesAtDeletes?.get(call) ?? []),
+      ),
     };
   }
   if (call instanceof DropColumnCall || call instanceof AlterColumnTypeCall) {

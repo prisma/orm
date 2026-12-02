@@ -10,7 +10,9 @@ import {
   migrationPlanFromForStatements,
   noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
-import { shellQuoted } from '../control-api/statements/statement-flag';
+import { shellQuoted, statementFlag } from '../control-api/statements/statement-flag';
+import type { StatementText } from '../control-api/statements/statement-text';
+import { migrationPlanStatementVerbs } from '../orm/statement-verbs';
 import { chooseAction, runCommandAction } from './next-actions';
 
 /**
@@ -112,6 +114,23 @@ export function dbUpdateApplyCommand(
   const given = invocation?.rerunArgs ?? [];
   const target = given.includes('--to') || to.kind === 'none' ? [] : argumentWords('--to', to);
   return cliCommand(invocation, 'db migrate', [...target, ...given]);
+}
+
+/** The flags among `flags`, as printed, that `migration plan` takes: it has no `--allow`. */
+export function migrationPlanFlagsAmong(flags: readonly string[]): readonly string[] {
+  return flags.filter((flag) => {
+    const verb = /^--(\w+)[ =]/.exec(flag)?.[1];
+    return verb === undefined || Object.hasOwn(migrationPlanStatementVerbs, verb);
+  });
+}
+
+/** The flags of `statements` that `migration plan` takes: it has no `--allow`. */
+export function migrationPlanFlagsOfStatements(
+  statements: readonly StatementText[],
+): readonly string[] {
+  return statements
+    .filter(({ verb }) => Object.hasOwn(migrationPlanStatementVerbs, verb))
+    .map(statementFlag);
 }
 
 /** The `db update` the user ran, with the flags they gave and `statements`, by default the run's own. */

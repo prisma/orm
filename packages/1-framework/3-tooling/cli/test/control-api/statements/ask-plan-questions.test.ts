@@ -139,9 +139,8 @@ describe('questions about storage when the origin contract is unknown', () => {
         .map((line) => line.slice(0, 2)),
     ).toEqual(['If', '1.', '2.', '3.']);
     expect(originSnapshotRecovery(undefined)).toContain('--dry-run');
-    expect(originSnapshotRecovery(undefined)).toContain(
-      '`prisma db update --advance-ref db --dry-run`',
-    );
+    expect(originSnapshotRecovery(undefined)).toContain('`prisma db update --dry-run`');
+    expect(originSnapshotRecovery(undefined)).not.toContain('--advance-ref');
     expect(originSnapshotRecovery(undefined)).toContain(
       '2. Replace any `<url>` with the URL of the database, run',
     );
@@ -155,7 +154,7 @@ describe('questions about storage when the origin contract is unknown', () => {
         dbGiven: false,
         configLacksConnection: true,
       }),
-    ).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    ).toContain('`prisma db update --dry-run --db <url>`');
   });
 });
 
@@ -489,5 +488,48 @@ describe('consentAll', () => {
       ok: true,
       calls: [[[], [{ verb: 'delete', subject: 'T.ratio' }]]],
     });
+  });
+});
+
+describe('the note that one answer settles every database at the storage', () => {
+  it('ends only the first question about a model or field, so a round says it once', async () => {
+    const twoFields = contractOf({ app: { models: { T: { fields: ['id', 'a', 'b'] } } } });
+    const field = (name: string): PlannedSubject['subject'] => ({
+      kind: 'field',
+      namespaceId: asNamespaceId('app'),
+      model: 'T',
+      field: name,
+    });
+    const asked: (readonly string[])[] = [];
+    await askPlanQuestions({
+      invocation: undefined,
+      plan: {
+        dataLoss: [
+          { label: 'Drop t.a', operationIndex: 0, loss: 'drop', subject: field('a') },
+          { label: 'Drop t.b', operationIndex: 1, loss: 'drop', subject: field('b') },
+        ],
+        accessChanges: [],
+        temporaryValues: [],
+      },
+      askAccess: false,
+      canConvert: false,
+      sharedSnapshotAnswer: 'One answer settles them all.',
+      statements: [],
+      preAnswers: [],
+      consentAll: { delete: false, allow: false },
+      origin: twoFields,
+      originKnown: true,
+      destination: contractOf({ app: { models: { T: { fields: ['id'] } } } }),
+      answer: async (questions: readonly PlanQuestion[]) => {
+        asked.push(questions.map(({ question }) => question));
+        return questions.map(({ subject }) => ({ verb: 'delete', text: subject }));
+      },
+      replan: async () => ok({ dataLoss: [], accessChanges: [], temporaryValues: [] }),
+    });
+
+    expect(asked[0]).toEqual([
+      'Drop t.a would lose the values of field "T.a". One answer settles them all.',
+      'Drop t.b would lose the values of field "T.b".',
+    ]);
   });
 });

@@ -281,7 +281,6 @@ describe('resolveStatements, origin contract unknown', () => {
         kind: 'missing',
         hash: 'sha256:abc',
         snapshotDirectory: 'migrations/snapshots',
-        unreadable: undefined,
       },
       destination,
     });
@@ -300,7 +299,6 @@ describe('resolveStatements, origin contract unknown', () => {
         kind: 'missing',
         hash: null,
         snapshotDirectory: 'migrations/snapshots',
-        unreadable: undefined,
       },
       destination,
     });
@@ -319,7 +317,6 @@ describe('resolveStatements, origin contract unknown', () => {
         kind: 'missing',
         hash: null,
         snapshotDirectory: 'migrations/snapshots',
-        unreadable: undefined,
       },
       destination,
     });

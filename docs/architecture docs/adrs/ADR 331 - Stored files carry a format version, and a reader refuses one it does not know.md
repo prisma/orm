@@ -173,7 +173,7 @@ Two things are not checked in these runs:
 | Acts on the file | Refuses |
 | Only lists (`migration list`, `graph`, `status`) | Warns, and answers from the rest. `migration status --to` or `--from` refuses when the ref it names cannot be read |
 | `migration check` | Reports the file as a finding, and checks the rest. A `contract.json` that is not JSON it refuses |
-| `db update`, for the snapshot of the contract the database was last at | Warns and plans without it, as it does for a database with no such snapshot |
+| `db update`, for the snapshot of the contract the database was last at | Refuses with `MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE`: without it, it cannot tell when new data takes the storage of earlier data |
 | `db migrate`, `db update`, `db init`, for a migration the run is about to apply whose snapshot is not JSON, is `null`, or does not match its hash | Warn, and record no contract for that migration. Nothing is printed on a dry run or for a migration the database has already applied |
 
 A format version the reader does not read is never handled this way: rule 2 applies, and every command stops.

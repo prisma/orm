@@ -382,6 +382,16 @@ describe('CreateIndexCall', () => {
     expect(op.execute[0]?.sql).toBe('CREATE INDEX "idx_email" ON "user" ("email")');
   });
 
+  it('creates a unique index as unique, checks it is unique and writes the flag in migration.ts', async () => {
+    const call = new CreateIndexCall('user', 'idx_email', ['email'], true);
+    const op = await call.toOp(stubLowerer('CHECK SQL'));
+    expect(op.execute[0]?.sql).toBe('CREATE UNIQUE INDEX "idx_email" ON "user" ("email")');
+    expect(op.postcheck.at(-1)?.sql).toContain('"unique" = 1');
+    expect(call.renderTypeScript()).toBe(
+      'this.createIndex({ table: "user", index: "idx_email", columns: ["email"], unique: true })',
+    );
+  });
+
   it('toOp() throws when no lowerer is provided', async () => {
     const call = new CreateIndexCall('user', 'idx_email', ['email']);
     await expect(call.toOp()).rejects.toThrow('createSqliteMigrationPlanner');
@@ -723,6 +733,69 @@ describe('DataTransformCall', () => {
       { moduleSpecifier: MIGRATION_MODULE, symbol: 'dataTransform' },
       { moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' },
     ]);
+  });
+});
+
+describe('RecreateTableCall unique indexes', () => {
+  it('recreates a unique index as unique and writes the flag in migration.ts', async () => {
+    const call = new RecreateTableCall({
+      tableName: 'user',
+      contractTable: tableSpec(
+        [
+          colSpec({ name: 'id', typeSql: 'INTEGER', nullable: false }),
+          colSpec({ name: 'email', typeSql: 'TEXT', nullable: false }),
+        ],
+        { primaryKey: { columns: ['id'] } },
+      ),
+      schemaColumnNames: ['id', 'email'],
+      indexes: [{ name: 'idx_email', columns: ['email'], unique: true }],
+      summary: 'Recreates table user',
+      postchecks: [],
+      operationClass: 'destructive',
+    });
+    const op = await call.toOp(stubLowerer('CHECK SQL'));
+    expect(op.execute.map(({ sql }) => sql)).toContain(
+      'CREATE UNIQUE INDEX "idx_email" ON "user" ("email")',
+    );
+    expect(call.renderTypeScript()).toContain('unique: true');
+  });
+});
+
+describe('trigger checks of a reused-column drop', () => {
+  it('checks in place that no trigger names the column, and writes the flag in migration.ts', async () => {
+    const call = new DropColumnCall('user', 'old', { checkTriggers: true });
+    const op = await call.toOp(stubLowerer('CHECK SQL'));
+    expect(op.precheck[1]).toMatchObject({
+      description: 'ensure no trigger names column "old" of "user"',
+      params: ['user', 'old'],
+      meta: { triggersLost: { table: 'user', column: 'old', rebuilt: false } },
+    });
+    expect(call.renderTypeScript()).toBe(
+      'this.dropColumn({ table: "user", column: "old", checkTriggers: true })',
+    );
+    expect(new DropColumnCall('user', 'old').renderTypeScript()).not.toContain('checkTriggers');
+  });
+
+  it('checks before a rebuild that the table has no trigger, and writes the flag in migration.ts', async () => {
+    const call = new RecreateTableCall({
+      tableName: 'user',
+      contractTable: tableSpec([colSpec({ name: 'id', typeSql: 'INTEGER', nullable: false })], {
+        primaryKey: { columns: ['id'] },
+      }),
+      schemaColumnNames: ['id', 'old'],
+      indexes: [],
+      summary: 'Recreates table user without column old',
+      postchecks: [],
+      operationClass: 'destructive',
+      checkTriggers: { droppedColumn: 'old' },
+    });
+    const op = await call.toOp(stubLowerer('CHECK SQL'));
+    expect(op.precheck.at(-1)).toMatchObject({
+      description: 'ensure table "user" has no trigger, which the rebuild would drop',
+      params: ['user'],
+      meta: { triggersLost: { table: 'user', column: 'old', rebuilt: true } },
+    });
+    expect(call.renderTypeScript()).toContain('checkTriggers: { droppedColumn: "old" }');
   });
 });
 

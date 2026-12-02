@@ -150,6 +150,38 @@ export function deleteRows(
   };
 }
 
+export function deleteEveryRow(schemaName: string, tableName: string): Op {
+  const table = qualifyTableName(schemaName, tableName);
+  const rowSecurityFiltersNoRow = `NOT COALESCE(pg_catalog.row_security_active(to_regclass(${regclassLiteral(schemaName, tableName)})), false)`;
+  return {
+    id: `deleteEveryRow.${tableName}`,
+    label: `Delete every row of "${tableName}"`,
+    operationClass: 'destructive',
+    target: targetDetails('table', tableName, schemaName),
+    precheck: [
+      step(
+        `ensure row-level security lets the role that runs this migration see every row of "${tableName}"; otherwise the delete removes only the rows that role can see. Run the migration as a superuser or as a role with BYPASSRLS. The owner of "${tableName}" also sees every row, unless the table forces row-level security`,
+        `SELECT ${rowSecurityFiltersNoRow} AS result`,
+        [],
+      ),
+    ],
+    execute: [step(`delete every row of "${tableName}"`, `DELETE FROM ${table}`, [])],
+    postcheck: [
+      step(
+        `verify "${tableName}" has no row, and row-level security does not filter its rows`,
+        `SELECT ${rowSecurityFiltersNoRow} AND NOT EXISTS (SELECT 1 FROM ${table}) AS result`,
+        [],
+      ),
+    ],
+  };
+}
+
+function regclassLiteral(schemaName: string, tableName: string): string {
+  return postgresCreateNamespace({ id: schemaName, entries: { table: {} } }).regclassLiteral(
+    tableName,
+  );
+}
+
 function schemaSqlExpression(schemaName: string): string {
   return postgresCreateNamespace({ id: schemaName, entries: { table: {} } }).schemaSqlExpression();
 }

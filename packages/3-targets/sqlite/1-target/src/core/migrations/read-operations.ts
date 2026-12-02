@@ -6,6 +6,7 @@ import {
   TableNameTakenJson,
 } from './blocking-objects';
 import { ConversionCopyJson } from './operations/tables';
+import { TriggersLostJson } from './operations/trigger-checks';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 
 export const SqliteTargetDetailsJson = type({
@@ -29,5 +30,6 @@ export const readSqliteOperations = createSqlOperationsReader<SqlitePlanTargetDe
     'tableDependents?': TableDependentsJson,
     'tableHoldsOnlyColumns?': TableHoldsOnlyColumnsJson,
     'tableNameTaken?': TableNameTakenJson,
+    'triggersLost?': TriggersLostJson,
   }),
 });

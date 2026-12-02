@@ -31,6 +31,7 @@ import type {
   MigrationPlannerConflict,
   MigrationPlanOperation,
   MigrationPlanSubjects,
+  MigrationSubjectJson,
   OperationPreview,
   RowsFailingCheck,
   VerifyDatabaseResult,
@@ -50,7 +51,7 @@ import type { ExecuteDbSignResult } from './operations/db-sign';
 import type { ExecuteDbVerifyResult } from './operations/db-verify';
 import type { MigrationPlanArguments } from './operations/plan-arguments';
 import type { RenderContractDtsOptions, RenderContractDtsResult } from './render-contract-dts';
-import type { AnswerPlanQuestions } from './statements/plan-questions';
+import type { AnswerPlanQuestions, StoredEnumValue } from './statements/plan-questions';
 import type { AppliedStatementReport } from './statements/report-applied-statements';
 import type { StatementText } from './statements/statement-text';
 import type { TemporaryValueReport } from './statements/temporary-values';
@@ -254,10 +255,20 @@ export interface DbInitOptions
   readonly onProgress?: OnControlProgress;
 }
 
-/** A stored file a run could not read and went on without, and why. */
-export interface UnreadableStoredFile {
-  readonly path: string;
-  readonly reason: string;
+/**
+ * A subject whose data a `db update --delete` deleted: the subject, its name as a statement writes
+ * it, the new object stored in its place and, for a field, whether that new field may hold no
+ * value, and for an enum value, the value it stored, its enum and the fields that use it.
+ */
+export interface DeletedSubject {
+  readonly subject: MigrationSubjectJson;
+  /** The subject as a statement names it, such as `Account` or `User.nick`. */
+  readonly text: string;
+  /** The new model, field or enum value stored where the subject was, as a statement names it. */
+  readonly added?: string;
+  /** For a field: whether the new field stored where it was may hold no value. */
+  readonly addedOptional?: boolean;
+  readonly enumValue?: StoredEnumValue;
 }
 
 /**
@@ -267,8 +278,6 @@ export interface DbUpdateOptions
   extends PlannerWarningsListener,
     PrismaSpaceListener,
     UnrecordedSnapshotListener {
-  /** Called when the contract snapshot the database's signature names cannot be read: the run plans on without the contract the database is at. */
-  readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
   /** Contract or unvalidated JSON - validated at runtime via familyInstance.deserializeContract() */
@@ -571,6 +580,10 @@ export interface DbUpdateSuccess
    * case this field leaves out.
    */
   readonly databaseStorageHash?: string;
+  /** The storage hash the database's signature held before the run; absent when it had no signature. */
+  readonly originStorageHash?: string;
+  /** The subjects whose data the run's `--delete` answers deleted; absent when there are none. */
+  readonly deletedSubjects?: readonly DeletedSubject[];
   /**
    * The `--from` and `--to` of a `migration plan` that takes this database, as it was before the
    * run, where the run went. Each is a contract reference, the default, or why no `migration plan`
@@ -620,6 +633,8 @@ export interface RunnerFailureFacts {
   readonly rowsHoldingValue?: readonly RowsHoldingValueReport[];
   /** The existing rows that a check the failed operation adds refuses. */
   readonly rowsFailingCheck?: RowsFailingCheckReport;
+  /** The rename that keeps the values of a removed field whose storage a new field takes, when objects in the database blocked their removal, and the delete it replaces, as statements name them. */
+  readonly keepValuesRename?: { readonly deleted: string; readonly rename: string };
   /** The written migration of the failed operation, when the runner named the operation, or the last one applied when the schema check after apply failed. */
   readonly failedMigration?: { readonly spaceId: string; readonly edge: AggregateMigrationEdgeRef };
 }
@@ -639,6 +654,8 @@ export interface RowsHoldingValueReport {
   readonly rows: number;
   /** The edit to the migration.ts that keeps the data, when the target gives one. */
   readonly keepDataEdit?: KeepDataEdit;
+  /** The member of the destination enum that stores the same value, as a statement names it, such as `Status.VOIDED`. */
+  readonly storedBy?: string;
 }
 
 /** A field that was to become required while rows had no value for it, as the advice names it. */

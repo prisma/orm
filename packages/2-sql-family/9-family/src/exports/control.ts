@@ -146,20 +146,24 @@ export {
 } from '../core/migrations/sql-text-sources';
 export { sqlTypeLookupsOf } from '../core/migrations/sql-type-lookups';
 export type {
-  CallWithCompanions,
+  ColumnDependent,
+  ColumnDependents,
   ColumnOnOneSide,
   FieldStatementColumns,
   FieldStorageEffect,
+  ForeignKeyChecksOffByHand,
   ModelStorageEffect,
   NamespaceRename,
   NamespaceStatementTarget,
   NoTable,
   PlannedStatement,
   PlannedStatements,
+  SchemaColumn,
   SingleOperationCall,
   StatementColumn,
   StatementOperations,
   StatementOwnership,
+  StatementPlanningCall,
   StatementPlanningTarget,
   TableMove,
   TableRenameByHand,
@@ -176,7 +180,11 @@ export {
   otherSpaceDeclaring,
   planStatements,
 } from '../core/migrations/statement-planning';
-export { StorageRenames } from '../core/migrations/storage-renames';
+export {
+  type ReusedColumn,
+  type ReusedTable,
+  StorageRenames,
+} from '../core/migrations/storage-renames';
 export {
   type PlannedStoredRewrites,
   planStoredRewrites,

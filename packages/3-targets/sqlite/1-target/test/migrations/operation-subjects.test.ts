@@ -223,7 +223,7 @@ describe('stored key operations', () => {
 });
 
 describe('deleteRows', () => {
-  it('names the model whose rows it deletes, and says that rows of a table referencing them fail the apply', () => {
+  it('names the model whose rows it deletes, and says what a delete does to the rows of a table referencing them', () => {
     expect(
       subjectsOf([new DeleteRowsCall('User', 'email', 'x')], [], (table) =>
         table === 'User' ? ['Post'] : [],
@@ -235,7 +235,7 @@ describe('deleteRows', () => {
         loss: 'drop',
         label: 'Delete the rows of "User" that hold value "x" in column "email"',
         keepDataAdvice:
-          'SQLite migrations run with foreign keys off, so deleting these rows does not delete the rows of "Post" that reference them: the apply then fails at PRAGMA foreign_key_check. Delete or change those rows first.',
+          'Rows of "Post" may reference rows of "User". SQLite migrations run with foreign keys off, so the migration would delete the rows of "User", leave the rows of "Post" that reference them, and then fail its foreign key check. Before it runs, delete those rows of "Post" or point them at other rows. If you delete the rows of "User" by hand with foreign keys on, SQLite applies each foreign key\'s ON DELETE to the rows of "Post".',
       },
     ]);
   });

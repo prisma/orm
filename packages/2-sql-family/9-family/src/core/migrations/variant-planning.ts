@@ -15,7 +15,7 @@ import {
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
-import { isSqlModelStorage, tableControlPolicy } from './model-storage';
+import { isSqlModelStorage, sameModel, tableControlPolicy } from './model-storage';
 import type { SchemaTables } from './schema-tables';
 import type { SqlPlannerConflict } from './types';
 
@@ -139,10 +139,6 @@ function cascadingTableOf(
       };
 }
 
-function sameModel(left: ModelCoordinate, right: ModelCoordinate): boolean {
-  return left.namespaceId === right.namespaceId && left.model === right.model;
-}
-
 function originVariants(contract: ContractWithDomain): readonly ModelCoordinate[] {
   return Object.entries(contract.domain.namespaces).flatMap(([namespaceId, namespace]) =>
     Object.entries(namespace.models).flatMap(([model, definition]) =>
@@ -220,6 +216,62 @@ function rewriteOf(
   };
 }
 
+/** Where the origin keeps a variant's rows in its base table: the table, the discriminator column and the variant's value. */
+function originBaseRows(
+  contract: ContractWithDomain,
+  variant: ModelCoordinate,
+): { readonly table: string; readonly column: string; readonly value: string } | undefined {
+  const base = baseOf(contract, variant);
+  const model = base === undefined ? undefined : modelAt(contract, base);
+  const value = variantValue(contract, variant);
+  if (
+    model?.discriminator === undefined ||
+    value === undefined ||
+    !isSqlModelStorage(model.storage)
+  ) {
+    return undefined;
+  }
+  const column = model.storage.fields[model.discriminator.field]?.column;
+  return column === undefined ? undefined : { table: model.storage.table, column, value };
+}
+
+/**
+ * The refusal of a rename of an origin variant to a model the destination has that is not a
+ * variant: the rename would leave the variant's rows in its base table, with a discriminator value
+ * no variant then has.
+ */
+function renamedOutOfBaseRefusal(input: {
+  readonly statements: readonly ResolvedMigrationStatement[];
+  readonly fromContract: Contract<SqlStorage>;
+  readonly contract: Contract<SqlStorage>;
+}): SqlPlannerConflict | undefined {
+  for (const variant of originVariants(input.fromContract)) {
+    const { coordinate, rename } = destinationOf(variant, input.statements);
+    if (rename === undefined) continue;
+    const renamed = modelAt(input.contract, coordinate);
+    const rows = originBaseRows(input.fromContract, variant);
+    if (renamed === undefined || renamed.base !== undefined || rows === undefined) continue;
+    const from = modelStatementText(input.fromContract, variant);
+    const to = modelStatementText(input.contract, coordinate);
+    const table = isSqlModelStorage(renamed.storage) ? renamed.storage : undefined;
+    const taken =
+      table !== undefined &&
+      input.fromContract.storage.namespaces[table.namespaceId]?.entries.table?.[table.table] !==
+        undefined;
+    const copy = `copy the data of "${from}" into it in a dataTransform of that plan's migration.ts. Then remove "${from}" with --delete ${from}.`;
+    const route = taken
+      ? `make the change in three plans with migration plan. First add "${to}" in a table that no model uses, and ${copy} Then give "${to}" table "${table.table}" again with @@map, which is planned as a rename of its table.`
+      : `make the change in two plans with migration plan. First add "${to}", and ${copy}`;
+    return {
+      kind: 'statementRefused',
+      summary: `Cannot rename variant "${from}" to "${to}": "${to}" is not a variant, and the rows of "${from}" in its base table "${rows.table}" would keep value "${rows.value}" in column "${rows.column}", which no variant then has`,
+      why: `A rename keeps the rows where they are, and a model that is not a variant has no rows in "${rows.table}". To let the data of "${from}" go, pass --delete ${from} instead. To keep it, ${route}`,
+      refusedStatement: rename,
+    };
+  }
+  return undefined;
+}
+
 function chainRefusal(
   rewrite: VariantRowRewrite,
   other: VariantRowRewrite,
@@ -238,8 +290,8 @@ function chainRefusal(
  * table's discriminator column; a changed value with no statement, and a variant the destination no
  * longer has, delete the rows that hold the old value, which the plan asks about. Deletions come
  * first, so a value freed by a deleted variant can be taken by another. A rewrite whose new value
- * another variant still moves from is refused. With no origin contract, nothing is known to have
- * changed.
+ * another variant still moves from is refused, and so is a rename of a variant to a model that is
+ * not a variant. With no origin contract, nothing is known to have changed.
  */
 export function planVariantRowRewrites(input: {
   readonly statements: readonly ResolvedMigrationStatement[];
@@ -249,6 +301,8 @@ export function planVariantRowRewrites(input: {
 }): Result<readonly VariantRowRewrite[], SqlPlannerConflict> {
   const { fromContract } = input;
   if (fromContract === null) return ok([]);
+  const refusal = renamedOutOfBaseRefusal({ ...input, fromContract });
+  if (refusal !== undefined) return notOk(refusal);
   const rewrites = originVariants(fromContract).flatMap((model) => {
     const rewrite = rewriteOf(model, { ...input, fromContract });
     return rewrite === undefined ? [] : [rewrite];

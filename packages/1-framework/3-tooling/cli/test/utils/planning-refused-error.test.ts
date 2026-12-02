@@ -28,7 +28,7 @@ const conflict = {
 };
 
 describe('a planning refusal that can be written by hand', () => {
-  it('prints the plan without the statements to leave out, keeping the run statements and --from', () => {
+  it('prints the plan without the statements to leave out and without --allow, keeping the other run statements and --from', () => {
     const error = planningRefusedError([conflict], {
       invocation: PROJECT,
       migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
@@ -36,6 +36,7 @@ describe('a planning refusal that can be written by hand', () => {
         { verb: 'rename', text: 'Status.ACTIVE:Status.X' },
         { verb: 'rename', text: 'Status.DONE:Status.FINISHED' },
         { verb: 'delete', text: 'Legacy' },
+        { verb: 'allow', text: 'User' },
         { verb: 'rename', text: 'Status.OLD:Status.Y' },
       ],
       resolved: [active, other, old],

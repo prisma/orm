@@ -118,6 +118,15 @@ describe('WorkingSchema.apply', () => {
     expect(working.current.tables['userProfile']).toBeUndefined();
   });
 
+  it('drops one index of the table and keeps its other objects', () => {
+    const working = createWorkingSchema(startSchema());
+    working.apply(new DropIndexCall('userProfile', OLD_INDEX));
+
+    const table = tableIn(working.current, 'userProfile');
+    expect(table.indexes).toEqual([]);
+    expect(table.uniques).toEqual(tableIn(startSchema(), 'userProfile').uniques);
+  });
+
   it('replaces current with a new tree and never changes the one it replaced', () => {
     const initial = startSchema();
     const working = createWorkingSchema(initial);

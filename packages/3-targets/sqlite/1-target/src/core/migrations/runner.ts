@@ -71,6 +71,11 @@ import {
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
+import {
+  triggersLostFailure,
+  triggersLostOf,
+  triggersLostQuery,
+} from './operations/trigger-checks';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { readSqliteOperations } from './read-operations';
 import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
@@ -500,6 +505,18 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
           phase === 'precheck' && plan !== undefined
             ? await this.rowsHoldingValue(driver, step, operation, plan)
             : undefined;
+        const triggersLost = phase === 'precheck' ? triggersLostOf(step) : undefined;
+        if (triggersLost !== undefined) {
+          const found = triggersLostQuery(triggersLost);
+          const triggers = (await driver.query<{ name: string }>(found.sql, found.params)).rows.map(
+            ({ name }) => name,
+          );
+          const failure = triggersLostFailure(triggersLost, triggers);
+          return runnerFailure(code, failure.summary, {
+            why: failure.why,
+            meta: { failedCheck, triggers },
+          });
+        }
         if (holding !== undefined) {
           return runnerFailure(code, holding.summary, {
             why: `Operation ${operation.id} failed during ${phase}: ${step.description}`,

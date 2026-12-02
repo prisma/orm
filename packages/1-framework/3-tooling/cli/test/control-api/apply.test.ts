@@ -1,3 +1,4 @@
+import type { ContractWithDomain } from '@internal/contract/types';
 import { asNamespaceId } from '@internal/contract/types';
 import {
   type ControlDriverInstance,
@@ -327,5 +328,125 @@ describe('runnerFailureFacts, rows that hold a removed stored value', () => {
       ],
       failedMigration: { spaceId: 'app', edge: migrationEdges[1] },
     });
+  });
+
+  it('names the rename that keeps the values of a removed field when objects in the database block their removal', () => {
+    const userWith = (field: string) => ({
+      domain: {
+        namespaces: {
+          app: {
+            models: {
+              User: {
+                fields: {
+                  [field]: { nullable: true, type: { kind: 'scalar', codecId: 'pg/int4@1' } },
+                },
+                relations: {},
+                storage: { table: 'users', fields: { [field]: { column: 'n' } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const perSpacePlans = new Map([
+      [
+        'app',
+        {
+          ...makePerSpacePlan(),
+          displayOps: [{ id: 'policy.drop' }, { id: 'column.users.n.drop' }],
+          dataLoss: [
+            {
+              operationIndex: 1,
+              subject: {
+                kind: 'field',
+                namespaceId: asNamespaceId('app'),
+                model: 'User',
+                field: 'nick',
+              },
+              loss: 'drop',
+            },
+          ],
+          destinationContract: userWith('alias'),
+        } as unknown as PerSpacePlan,
+      ],
+    ]);
+    const failure = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'blocked', {
+      meta: {
+        failingSpace: 'app',
+        operationId: 'column.users.n.drop',
+        blockingObjects: [{ kind: 'view', name: 'reporting.user_names' }],
+      },
+    });
+
+    expect(
+      runnerFailureFacts(
+        failure,
+        collectOrdered(['app'], perSpacePlans),
+        userWith('nick') as unknown as ContractWithDomain,
+      ).keepValuesRename,
+    ).toEqual({ deleted: 'User.nick', rename: 'User.nick:User.alias' });
+  });
+
+  function storedByOf(
+    origin: Readonly<Record<string, string>>,
+    destination: Readonly<Record<string, string>>,
+  ) {
+    const enumOf = (members: Readonly<Record<string, string>>) => ({
+      domain: {
+        namespaces: {
+          app: {
+            models: {},
+            enum: {
+              Status: {
+                codecId: 'test/text@1',
+                members: Object.entries(members).map(([name, value]) => ({ name, value })),
+              },
+            },
+          },
+        },
+      },
+    });
+    const perSpacePlans = new Map([
+      [
+        'app',
+        {
+          ...makePerSpacePlan(),
+          destinationContract: enumOf(destination),
+          migrationEdges: [
+            { migrationHash: 'sha256:m', dirName: 'm', from: 'h0', to: 'h1', operationCount: 1 },
+          ],
+        } as unknown as PerSpacePlan,
+      ],
+    ]);
+    const failure = migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'rows hold it', {
+      meta: {
+        failingSpace: 'app',
+        rowsHoldingValue: [
+          {
+            enumValue: { namespaceId: asNamespaceId('app'), enum: 'Status', member: 'DONE' },
+            value: 'done',
+            rows: 1,
+            operationIndex: 0,
+          },
+        ],
+      },
+    });
+    return runnerFailureFacts(
+      failure,
+      collectOrdered(['app'], perSpacePlans),
+      enumOf(origin) as unknown as ContractWithDomain,
+    ).rowsHoldingValue?.[0]?.storedBy;
+  }
+
+  it('names the new member that stores the removed value', () => {
+    expect(storedByOf({ OPEN: 'open', DONE: 'done' }, { OPEN: 'open', CLOSED: 'done' })).toBe(
+      'Status.CLOSED',
+    );
+  });
+
+  it('names no member the origin enum already has, since a rename to it is refused', () => {
+    expect(
+      storedByOf({ ARCHIVED: 'archived', DONE: 'done' }, { ARCHIVED: 'done' }),
+    ).toBeUndefined();
   });
 });

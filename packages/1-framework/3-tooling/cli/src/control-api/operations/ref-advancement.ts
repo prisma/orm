@@ -4,19 +4,14 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefName, MigrationToolsError } from '@internal/migration-tools/errors';
 import { advanceRef, validateRefName } from '@internal/migration-tools/refs';
-import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { CliStructuredError } from '../../utils/cli-errors';
-import { contractTypesModuleOf } from '../../utils/command-helpers';
-import type { ControlClient } from '../types';
-import { renderSnapshotDeclarations, type StoredSnapshotSource } from './snapshot-declarations';
-
-/** A contract snapshot's two halves: the JSON and the declarations rendered from it. */
-export interface ContractIR {
-  readonly contract: unknown;
-  readonly contractDts: string;
-}
+import {
+  type AppliedSnapshotSource,
+  type ContractIR,
+  prepareAppliedSnapshot,
+} from './storage-contract';
 
 /** The ref fields of a run; the CLI commands no longer build them with this module, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`. */
 export interface RefAdvancementFields {
@@ -51,33 +46,13 @@ export function computeRefAdvancementName(options: {
  * is read or rendered after the database is touched, so a contract that cannot
  * be snapshotted refuses the command before it changes anything.
  */
-export async function preflightRefAdvancement(args: {
-  readonly name: string;
-  readonly contractJson: Record<string, unknown>;
-  readonly contractJsonPath: string;
-  readonly config: { readonly contract?: { readonly typesModule?: string } };
-  readonly client: Pick<ControlClient, 'renderContractDts'>;
-  /** Set when the contract is a stored snapshot rather than the emitted contract. */
-  readonly snapshot?: StoredSnapshotSource;
-}): Promise<Result<ContractIR, CliStructuredError>> {
+export async function preflightRefAdvancement(
+  args: AppliedSnapshotSource & { readonly name: string },
+): Promise<Result<ContractIR, CliStructuredError>> {
   if (!validateRefName(args.name)) {
     return notOk(errorInvalidRefName(args.name));
   }
-  const typesModule = contractTypesModuleOf(args.config);
-  if (!typesModule.ok) {
-    return typesModule;
-  }
-  const rendered = await renderSnapshotDeclarations({
-    client: args.client,
-    contractJson: args.contractJson,
-    contractJsonPath: args.contractJsonPath,
-    typesModule: typesModule.value,
-    ...ifDefined('snapshot', args.snapshot),
-  });
-  if (!rendered.ok) {
-    return rendered;
-  }
-  return ok({ contract: args.contractJson, contractDts: rendered.value });
+  return prepareAppliedSnapshot(args);
 }
 
 export async function executeRefAdvancement(
@@ -93,6 +68,9 @@ export async function executeRefAdvancement(
   if (!validateRefName(name)) {
     throw errorInvalidRefName(name);
   }
+  // A ref names a hash whose snapshot is in the store, so this writes one only when none is there,
+  // for a caller of the control API that records no contract itself. `db init`, `db update` and
+  // `db sign` run `recordStorageContract` first, which decides whether this contract replaces one.
   await writeContractSnapshot(migrationsDir, hash, {
     contractJson: contractIR.contract,
     contractDts: contractIR.contractDts,

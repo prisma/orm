@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type {
+  ForeignKeyChecksOffByHand,
   MigrationOperationPolicy,
   PlannedStatements,
   SqlMigrationPlanner,
@@ -39,10 +40,12 @@ import { isRenameStatement, issueOutcome } from '@internal/framework-components/
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   RelationalSchemaNodeKind,
+  type SqlIndexIR,
   type SqlSchemaIR,
   SqlTableIR,
 } from '@internal/sql-schema-ir/types';
 import { ok, type Result } from '@internal/utils/result';
+import { sqliteColumnDependents } from './column-dependents';
 import { buildSqlitePlanDiff, sqliteActualSchema } from './diff-database-schema';
 import { indexNameCaseChange, pairIndexReplacements } from './index-replacements';
 import {
@@ -50,14 +53,18 @@ import {
   conflictForDisallowedCall,
   issueNode,
   planIssues,
+  tableSpecFromNode,
 } from './issue-planner';
-import type {
-  RemoveStoredValueCall,
-  RenameColumnCall,
-  RenameTableCall,
-  SqliteOpFactoryCall,
+import {
+  DeleteEveryRowCall,
+  DropColumnCall,
+  DropIndexCall,
+  RecreateTableCall,
+  type RemoveStoredValueCall,
+  type SqliteOpFactoryCall,
 } from './op-factory-call';
 import { sqliteCallSubjects } from './operation-subjects';
+import { sqliteIndexSpec } from './operations/shared';
 import {
   type SqliteMigrationDestinationInfo,
   TypeScriptRenderableSqliteMigration,
@@ -80,7 +87,12 @@ import {
   sqliteTableRenameByHand,
   sqliteTableRenameCall,
 } from './table-rename-calls';
-import { createWorkingSchema } from './working-schema';
+import {
+  columnIsReferenced,
+  createWorkingSchema,
+  tableWithoutColumn,
+  type WorkingSchemaCall,
+} from './working-schema';
 
 export function createSqliteMigrationPlanner(
   lowerer: ExecuteRequestLowerer,
@@ -98,6 +110,18 @@ export type SqlitePlanResult =
       readonly temporaryValues: readonly MigrationTemporaryValue[];
     }
   | SqlPlannerFailureResult;
+
+/**
+ * SQLite cannot drop a foreign key of a table or add one to it without rebuilding the table, so a
+ * user turns foreign key checks off instead.
+ */
+const SQLITE_FOREIGN_KEY_CHECKS_OFF_BY_HAND: ForeignKeyChecksOffByHand = {
+  off: 'PRAGMA foreign_keys = OFF',
+  on: 'PRAGMA foreign_keys = ON',
+  check: 'PRAGMA foreign_key_check',
+  caveat:
+    'SQLite starts each connection with foreign key checks off, and ignores `PRAGMA foreign_keys` inside a transaction.',
+};
 
 /**
  * SQLite migration planner — a thin wrapper over `planIssues`.
@@ -248,11 +272,13 @@ export class SqliteMigrationPlanner
       tables: sqliteSchemaTables(statements.value.schema),
       types,
       policy: options.policy,
+      storageRenames: statements.value.storageRenames,
       calls: {
         storedKeyCalls: sqliteStoredKeyCalls,
         storedKeyFillCalls: (fills) => sqliteStoredKeyFillCalls(fills),
         storedValueCalls: (rewrites) => sqliteStoredValueCalls(rewrites, codecLookup),
         variantRowCalls: (rewrites) => sqliteVariantRowCalls(rewrites, codecLookup),
+        reusedTableCall: ({ table }) => new DeleteEveryRowCall(table),
         storedValueClasses: sqliteStoredValueCallClasses,
       },
     });
@@ -310,6 +336,7 @@ export class SqliteMigrationPlanner
     // as structural ops, no `RawSqlCall` wrap.
     const calls = [
       ...statements.value.calls,
+      ...storedRewrites.value.reusedTableCalls,
       ...replacedIndexes.calls,
       ...result.value.calls,
       ...storedRewrites.value.calls,
@@ -347,7 +374,7 @@ export class SqliteMigrationPlanner
           new Map(fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent])),
           storedRewrites.value.storedValues,
           storedRewrites.value.storedKeys,
-          storedRewrites.value.variantRows,
+          storedRewrites.value.rowDeletions,
           (table) => tablesReferencing(options.contract, table),
         ),
         {
@@ -370,11 +397,11 @@ export class SqliteMigrationPlanner
   private planStatements(
     options: SqlMigrationPlannerPlanOptions,
   ): Result<
-    PlannedStatements<RenameTableCall | RenameColumnCall> & { readonly schema: SqlSchemaIR },
+    PlannedStatements<WorkingSchemaCall> & { readonly schema: SqlSchemaIR },
     SqlPlannerConflict
   > {
     const working = createWorkingSchema(sqliteActualSchema(options.schema));
-    const planned = planStatements<RenameTableCall | RenameColumnCall>({
+    const planned = planStatements<WorkingSchemaCall>({
       statements: options.statements.filter(isRenameStatement),
       fromContract: options.fromContract,
       contract: options.contract,
@@ -395,6 +422,20 @@ export class SqliteMigrationPlanner
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
+        dropColumnCalls: ({ table, column }) =>
+          sqliteDropColumnCalls(working.current, table, column),
+        columnDependents: ({ table, column }) => {
+          const current = working.current.tables[table];
+          return {
+            objects:
+              current === undefined
+                ? []
+                : sqliteColumnDependents(current, column, columnIsReferenced(current, column)),
+            // A plan with no origin reads the database, whose sqlite_master holds every view and trigger.
+            complete: options.origin === null,
+          };
+        },
+        foreignKeyChecksOffByHand: SQLITE_FOREIGN_KEY_CHECKS_OFF_BY_HAND,
         apply: (call) => working.apply(call),
       },
     });
@@ -515,6 +556,60 @@ function retainUnownedExtras(
       })
     );
   });
+}
+
+/**
+ * The calls that drop `column` of `table` in the working schema: in place when no constraint or
+ * index whose columns introspection reads names it, otherwise a rebuild of the table without it and
+ * without what names it, since SQLite cannot drop such a column in place. Introspection cannot read
+ * the predicate of a partial index or the expression of an expression index, which no SQLite
+ * contract declares, so either way each such index is dropped in its own call first and the plan
+ * lists it. Either then checks the database for a trigger it would break or lose, which a plan made
+ * from the contracts cannot see. The rebuild creates again the indexes it keeps, unique ones as
+ * unique.
+ */
+function sqliteDropColumnCalls(
+  schema: SqlSchemaIR,
+  tableName: string,
+  column: string,
+): readonly (DropIndexCall | DropColumnCall | RecreateTableCall)[] {
+  const table = schema.tables[tableName];
+  if (table === undefined) {
+    return [new DropColumnCall(tableName, column, { checkTriggers: true })];
+  }
+  const rebuilt = tableWithoutColumn(table, column);
+  const recreatable = (index: SqlIndexIR) => !index.partial && !hasExpressionColumn(index);
+  const unreadableIndexDrops = rebuilt.indexes
+    .filter((index) => !recreatable(index))
+    .map((index) => new DropIndexCall(tableName, index.name));
+  if (!columnIsReferenced(table, column)) {
+    return [
+      ...unreadableIndexDrops,
+      new DropColumnCall(tableName, column, { checkTriggers: true }),
+    ];
+  }
+  return [
+    ...unreadableIndexDrops,
+    new RecreateTableCall({
+      tableName,
+      contractTable: tableSpecFromNode(rebuilt),
+      schemaColumnNames: Object.keys(table.columns),
+      indexes: rebuilt.indexes
+        .filter(recreatable)
+        .map((index) => sqliteIndexSpec(index.name, index.columns ?? [], index.unique)),
+      summary: `Recreates table ${tableName} without column ${column}`,
+      label: `Recreate table ${tableName} without column ${column}`,
+      postchecks: [],
+      operationClass: 'destructive',
+      checkTriggers: { droppedColumn: column },
+    }),
+  ];
+}
+
+/** Whether introspection read an expression column of `index`, which SQLite reports with no name. */
+function hasExpressionColumn(index: SqlIndexIR): boolean {
+  const columns: readonly (string | null)[] = index.columns ?? [];
+  return columns.includes(null);
 }
 
 /** The tables of `contract` with a foreign key to `table`. */

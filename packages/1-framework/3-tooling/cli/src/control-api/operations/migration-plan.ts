@@ -15,14 +15,10 @@ import {
   type MigrationTemporaryValue,
   migrationSubjectKey,
   type OperationPreview,
-  planOriginOf,
   type ResolvedMigrationStatement,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import {
-  snapshotsImportPathFrom,
-  writeContractSnapshot,
-} from '@internal/migration-tools/contract-snapshot-store';
+import { snapshotsImportPathFrom } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
@@ -70,6 +66,11 @@ import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
+  type DeleteUnavailable,
+  dataLossQuestion,
+  enumValueByHand,
+  labelsText,
+  notTheNewEnumValue,
   type PlannedAccessChange,
   type PlannedDataLoss,
   type PlannedSubject,
@@ -81,7 +82,8 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
-import { isPlannedStatement, type StatementText } from '../statements/statement-text';
+import { statementFlag } from '../statements/statement-flag';
+import { ENTITY_WORDS, isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
@@ -99,6 +101,7 @@ import {
   runContractSpaceSeedPhase,
 } from './contract-space-seed-phase';
 import { forbiddingSettingsOfRef, refuseForbiddenChanges } from './database-policies';
+import { type OfflinePlanner, planOffline, type TargetMigrationsApi } from './offline-plan';
 import { migrationPlanFromRun, migrationPlanTo } from './plan-arguments';
 import {
   type DefaultOriginForks,
@@ -107,6 +110,13 @@ import {
   resolveToForPlan,
 } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
+import {
+  type ContractIR,
+  MATCHING_DATABASES,
+  type PendingContractIR,
+  recordStorageContract,
+  STRUCTURE_UNCHANGED,
+} from './storage-contract';
 
 function isEnoent(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -184,8 +194,6 @@ const EMPTY_ORIGIN: ContractWithDomain = {
   storage: { namespaces: {} },
 };
 
-type TargetMigrationsApi = NonNullable<ReturnType<typeof getTargetMigrations>>;
-
 /**
  * Where a `migration plan` leg plans from: an empty database, an empty database toward the `db`
  * ref's contract (the automatic baseline), or an earlier contract the planner diffs against.
@@ -229,7 +237,7 @@ export function planOrigin(resolution: FromResolution): {
 }
 
 async function runPlannerLeg(
-  planner: ReturnType<TargetMigrationsApi['createPlanner']>,
+  planner: OfflinePlanner,
   migrations: TargetMigrationsApi,
   frameworkComponents: ReturnType<typeof assertFrameworkComponentsCompatible>,
   contract: Contract,
@@ -244,21 +252,14 @@ async function runPlannerLeg(
     errorMigrationPlanningFailed({ conflicts: castAs<readonly CliErrorConflict[]>(conflicts) }),
 ): Promise<Result<PlannerSuccess, CliStructuredError>> {
   const fromContract = origin.kind === 'contract' ? origin.contract : null;
-  const fromSchema = migrations.contractToSchema(fromContract, frameworkComponents);
-  const plannerResult = planner.plan({
-    contract,
-    schema: fromSchema,
-    policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
-    fromContract,
-    origin: planOriginOf(fromContract),
-    statements,
+  const plannerResult = planOffline({
+    planner,
+    migrations,
     frameworkComponents,
+    contract,
+    fromContract,
+    statements,
     spaceId,
-    // Offline `migration plan` is the aggregate-of-(possibly one) degenerate
-    // case: the same ownership consultation the live aggregate flow uses. A
-    // from→to extra (a table removed from the contract) is not declared by any
-    // space in the aggregate, so it stays a genuine drop; a table another
-    // space owns is never dropped.
     ownership,
     snapshotsImportPath,
   });
@@ -422,6 +423,8 @@ async function answerPlannedDataLoss(input: {
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;
   readonly invocation: CliInvocation;
+  /** Set when a delete answer cannot be planned: why, and what the user can do instead. */
+  readonly deleteUnavailable: DeleteUnavailable | undefined;
   readonly planDelta: (
     statements: readonly StatementText[],
   ) => Promise<Result<PlannerSuccess, CliStructuredError>>;
@@ -445,6 +448,7 @@ async function answerPlannedDataLoss(input: {
     plan: legs(input.delta),
     askAccess: false,
     canConvert: true,
+    ...ifDefined('deleteUnavailable', input.deleteUnavailable),
     statements: input.statements,
     preAnswers: input.consents,
     consentAll: { delete: false, allow: false },
@@ -764,14 +768,17 @@ async function executeMigrationPlanCommandInner(
         resolved,
       });
 
-  let destinationDeclarations: string | null = null;
-  if (!destinationInStore && fromHash !== toStorageHash) {
-    const rendered = await renderSnapshotDeclarations({
+  const sameStorage = fromHash === toStorageHash && fromContract !== null;
+  const renderDestinationDeclarations = () =>
+    renderSnapshotDeclarations({
       client: options.client,
       contractJson: emittedContractJson,
       contractJsonPath: contractPathAbsolute,
       typesModule: typesModule.value,
     });
+  let destinationDeclarations: string | null = null;
+  if (!destinationInStore && fromHash !== toStorageHash) {
+    const rendered = await renderDestinationDeclarations();
     if (!rendered.ok) {
       return notOk(rendered.failure);
     }
@@ -798,23 +805,23 @@ async function executeMigrationPlanCommandInner(
   // Check for no-op (same hash means no changes). Auto-baseline is exempt:
   // an empty graph with db ref at the current contract still needs a
   // null → fromHash baseline bundle so migrate can anchor the signature.
-  if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0) {
-    const result: MigrationPlanResult = {
-      ok: true,
-      noOp: true,
-      from: fromHash,
-      to: toStorageHash,
-      operations: [],
-      emittedExtensionDirs,
-      ...(warnings.length > 0 ? { warnings } : {}),
-      ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
-      appliedStatements: [],
-      temporaryValues: [],
-      changedStorageEntities: [],
-      summary: 'No changes detected between contracts',
-      timings: { total: Date.now() - startTime },
-    };
-    return ok(result);
+  const noChangesDetected = (): MigrationPlanResult => ({
+    ok: true,
+    noOp: true,
+    from: fromHash,
+    to: toStorageHash,
+    operations: [],
+    emittedExtensionDirs,
+    ...(warnings.length > 0 ? { warnings } : {}),
+    ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
+    appliedStatements: [],
+    temporaryValues: [],
+    changedStorageEntities: [],
+    summary: 'No changes detected between contracts',
+    timings: { total: Date.now() - startTime },
+  });
+  if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0 && !sameStorage) {
+    return ok(noChangesDetected());
   }
 
   // Check target supports migrations
@@ -857,10 +864,27 @@ async function executeMigrationPlanCommandInner(
     if (destinationDeclarations === null) {
       return;
     }
-    await writeContractSnapshot(migrationsDir, destHash, {
-      contractJson: emittedContractJson,
-      contractDts: destinationDeclarations,
+    await recordDestinationSnapshot(
+      destHash,
+      { contract: emittedContractJson, contractDts: destinationDeclarations },
+      false,
+    );
+  }
+
+  async function recordDestinationSnapshot(
+    destHash: string,
+    contractIR: ContractIR | PendingContractIR,
+    answered: boolean,
+  ): Promise<void> {
+    const recorded = await recordStorageContract({
+      config,
+      migrationsDir,
+      hash: destHash,
+      contractIR,
+      answered,
     });
+    if (!recorded.ok) throw recorded.failure;
+    if (recorded.value.warning !== undefined) warnings.push(recorded.value.warning);
   }
 
   try {
@@ -933,6 +957,8 @@ async function executeMigrationPlanCommandInner(
         destination: toContract,
         answer: options.answerQuestions,
         invocation: invocationOf(options),
+        deleteUnavailable:
+          fromHash === toStorageHash ? sameStorageDelete(invocationOf(options)) : undefined,
         planDelta: async (planned) => {
           const resolved = resolveStatements({
             statements: planned,
@@ -943,6 +969,34 @@ async function executeMigrationPlanCommandInner(
           return planDelta([...consentTexts, ...planned], resolved.value);
         },
       });
+
+    const sameStorageRefusalOf = (leg: Pick<PlannerSuccess, 'dataLoss' | 'plannedOps'>) =>
+      sameStorageRefusal(
+        leg,
+        fromContract ?? EMPTY_ORIGIN,
+        toContract,
+        statementTexts.filter(isPlannedStatement),
+        invocationOf(options),
+      );
+    /** A loss between contracts of the same storage that no answer the command offers can settle. */
+    const unanswerableSameStorageLoss = (leg: PlannerSuccess): CliStructuredError | undefined => {
+      if (fromHash !== toStorageHash) return undefined;
+      const contracts = {
+        origin: fromContract ?? EMPTY_ORIGIN,
+        destination: toContract,
+        statements: statementTexts.filter(isPlannedStatement),
+        canConvert: true,
+        originKnown: true,
+        temporaryValues: [],
+        deleteUnavailable: sameStorageDelete(invocationOf(options)),
+      };
+      const unanswerable = leg.dataLoss.filter(
+        (loss) => dataLossQuestion(loss, contracts).verbs.length === 0,
+      );
+      return unanswerable.length > 0
+        ? sameStorageRefusalOf({ ...leg, dataLoss: unanswerable })
+        : undefined;
+    };
 
     if (isAutoBaseline && fromHash !== null && fromContract !== null && fromContractInStore) {
       const deltaTimestamp = new Date();
@@ -989,24 +1043,26 @@ async function executeMigrationPlanCommandInner(
           migrationModule.value,
           refusedWith(texts, resolved),
         );
-      const plannedDelta =
-        fromHash === toStorageHash
-          ? undefined
-          : await planBaselineDelta(statementTexts, statements);
-      if (plannedDelta !== undefined && !plannedDelta.ok) {
+      const plannedDelta = await planBaselineDelta(statementTexts, statements);
+      if (!plannedDelta.ok) {
         return plannedDelta;
       }
+      const unanswerable = unanswerableSameStorageLoss(plannedDelta.value);
+      if (unanswerable !== undefined) return notOk(unanswerable);
 
       const answered = await answerDataLoss(
         baselineLeg.value,
-        plannedDelta?.ok === true ? plannedDelta.value : undefined,
+        plannedDelta.value,
         planBaselineDelta,
       );
       if (!answered.ok) {
         return notOk(answered.failure);
       }
-      const deltaLeg =
-        plannedDelta === undefined ? undefined : (answered.value.delta ?? plannedDelta.value);
+      const answeredDelta = answered.value.delta ?? plannedDelta.value;
+      if (fromHash === toStorageHash && answeredDelta.plannedOps.length > 0) {
+        return notOk(sameStorageRefusalOf(answeredDelta));
+      }
+      const deltaLeg = fromHash === toStorageHash ? undefined : answeredDelta;
       const deletes = answered.value.deletes;
       plannerWarnings.push(
         ...baselineLeg.value.plannerWarnings,
@@ -1022,6 +1078,14 @@ async function executeMigrationPlanCommandInner(
       );
 
       if (deltaLeg === undefined) {
+        if (!destinationInStore) {
+          // This run planned from the snapshot under this hash and answered every question it asked.
+          await recordDestinationSnapshot(
+            toStorageHash,
+            { contract: emittedContractJson, renderContractDts: renderDestinationDeclarations },
+            true,
+          );
+        }
         const statementsWithoutOperations = reportAppliedStatements(
           statements.map((statement) => ({ statement, operationIndexes: [] })),
           fromContract,
@@ -1195,6 +1259,8 @@ async function executeMigrationPlanCommandInner(
     if (!plannedDelta.ok) {
       return plannedDelta;
     }
+    const unanswerable = unanswerableSameStorageLoss(plannedDelta.value);
+    if (unanswerable !== undefined) return notOk(unanswerable);
     const answered = await answerDataLoss(undefined, plannedDelta.value, planDelta);
     if (!answered.ok) {
       return notOk(answered.failure);
@@ -1203,11 +1269,22 @@ async function executeMigrationPlanCommandInner(
     const deletes = answered.value.deletes;
     plannerWarnings.push(...deltaLeg.plannerWarnings);
 
+    if (fromHash === toStorageHash && deltaLeg.plannedOps.length > 0) {
+      return notOk(sameStorageRefusalOf(deltaLeg));
+    }
     if (
       !deltaLeg.hasPlaceholders &&
       deltaLeg.plannedOps.length === 0 &&
       fromHash === toStorageHash
     ) {
+      if (sameStorage && !destinationInStore) {
+        // This run planned from the snapshot under this hash and answered every question it asked.
+        await recordDestinationSnapshot(
+          toStorageHash,
+          { contract: emittedContractJson, renderContractDts: renderDestinationDeclarations },
+          true,
+        );
+      }
       const result: MigrationPlanResult = {
         ok: true,
         noOp: true,
@@ -1220,7 +1297,10 @@ async function executeMigrationPlanCommandInner(
         appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
         temporaryValues: deltaLeg.temporaryValues,
         changedStorageEntities: [],
-        summary: 'No changes to plan: the statements need no operations',
+        summary:
+          statements.length === 0
+            ? 'No changes detected between contracts'
+            : 'No changes to plan: the statements need no operations',
         timings: { total: Date.now() - startTime },
       };
       return ok(result);
@@ -1289,6 +1369,106 @@ async function executeMigrationPlanCommandInner(
       errorFromCaught(error, (message) => `Unexpected error during migration plan: ${message}`),
     );
   }
+}
+
+/**
+ * The route the question gives between two contracts of the same storage, where `--delete` is not
+ * offered: no migration reaches a database already at that storage. The user changes the data by
+ * hand in each database at the storage first. With the data gone, the rename the question offers
+ * records the same contract as the delete would, so answering it records the answer for every
+ * database at the storage with no database at all, which a project whose databases refuse
+ * `db update` needs; `db update --delete` against any one of them does the same. A field records
+ * the values set by hand with the rename alone, since its `--delete` would drop them.
+ */
+function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
+  const dbUpdateDelete = (text: string) =>
+    `Or, in place of step 2, run \`${cliCommand(invocation, 'db update', [statementFlag({ verb: 'delete', text })])}\` against one of those databases.`;
+  const renameStep = (rename: string, dataGone: string) =>
+    `2. Answer with \`${statementFlag({ verb: 'rename', text: rename })}\`. ${dataGone}, the rename has the same result as a delete, and the answer counts for all of those databases.`;
+  const cannotOffer = (what: string) =>
+    `migration plan cannot offer to delete ${what}: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate would run no migration on ${MATCHING_DATABASES}.`;
+  return ({ kind, text, rename, added, stored }) => {
+    switch (kind) {
+      case 'field':
+      case 'valueObjectField': {
+        const newField = added === undefined ? 'the new field' : `"${added}"`;
+        return [
+          `${cannotOffer(`the values of ${ENTITY_WORDS[kind]} "${text}"`)} To give ${newField} values of its own instead:`,
+          `1. Set them by hand in each of those databases. Until you do, ${newField} holds the values of "${text}".`,
+          `2. Answer with \`${statementFlag({ verb: 'rename', text: rename })}\`. The answer counts for all of those databases.`,
+        ].join('\n');
+      }
+      case 'enumValue': {
+        if (stored === undefined) {
+          throw new InvariantError(
+            `An enum value whose stored value a new one takes has a stored value: ${text}`,
+          );
+        }
+        return [
+          `${cannotOffer(`enum value "${text}"`)} To stop using ${stored.value} instead:`,
+          `1. In each of those databases, change ${enumValueByHand(stored, true)}.${notTheNewEnumValue(stored, added)}`,
+          renameStep(rename, `With no row holding ${stored.value}`),
+          dbUpdateDelete(text),
+        ].join('\n');
+      }
+      case 'model':
+        return [
+          `${cannotOffer(`the rows of model "${text}"`)} To delete the rows instead:`,
+          '1. Delete them by hand in each of those databases.',
+          renameStep(rename, 'With the rows gone'),
+          dbUpdateDelete(text),
+        ].join('\n');
+      case 'storage':
+        throw new InvariantError(
+          `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${text}`,
+        );
+      default: {
+        const later: FutureCase = kind;
+        throw new InvariantError(`The planner gave a subject of the kind "${later}".`);
+      }
+    }
+  };
+}
+
+function lowerFirst(text: string): string {
+  return `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+/**
+ * The refusal of a plan between two contracts of the same storage that changes data with no
+ * question the command can ask, or that has operations left once the questions are answered. No
+ * known contract reaches it: even renaming a key of a value object changes the storage hash, since
+ * a value object is a storage entity. It is a defensive check, so that such a plan is refused with
+ * a route rather than written as a migration `db migrate` refuses. The route is `sameStorageDelete`'s: the
+ * change by hand in each database, then `db update` once to record it.
+ */
+function sameStorageRefusal(
+  leg: Pick<PlannerSuccess, 'dataLoss' | 'plannedOps'>,
+  origin: ContractWithDomain,
+  destination: ContractWithDomain,
+  statements: readonly StatementText[],
+  invocation: CliInvocation,
+): CliStructuredError {
+  const deleted = [
+    ...new Set(
+      leg.dataLoss.map(({ subject }) => subjectText(subject, { origin, destination, statements })),
+    ),
+  ];
+  const flags = [
+    ...statements.map(statementFlag),
+    ...deleted.map((text) => statementFlag({ verb: 'delete', text })),
+  ];
+  const labels = labelsText(leg.plannedOps.map(({ label }) => label));
+  const change = lowerFirst(labels);
+  return errorMigrationPlanningFailed({
+    conflicts: [
+      {
+        kind: 'unsupportedOperation',
+        summary: `Cannot write a migration to ${change}: ${lowerFirst(STRUCTURE_UNCHANGED)}, so db migrate would run no migration on ${MATCHING_DATABASES}`,
+        why: `${labels} by hand instead, in each database whose structure already matches your contract. Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of those databases: ${deleted.length === 0 ? 'db update records the change for all of them.' : 'db update records the deletion for all of them and will not ask about it again.'}`,
+      },
+    ],
+  });
 }
 
 /**

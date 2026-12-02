@@ -9,12 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceRefSafely,
   buildRefAdvancementFields,
-  type ContractIR,
   computeRefAdvancementName,
   executeRefAdvancement,
   preflightRefAdvancement,
   writeAdvancedRef,
 } from '../../src/control-api/operations/ref-advancement';
+import type { ContractIR } from '../../src/control-api/operations/storage-contract';
 import type { RenderContractDtsResult } from '../../src/control-api/render-contract-dts';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -127,6 +127,22 @@ describe('executeRefAdvancement', () => {
     const secondContent = await readFile(storeJsonPath, 'utf-8');
 
     expect(secondContent).toBe(firstContent);
+  });
+
+  it('leaves a snapshot of another contract of the same storage for the shared step to replace', async () => {
+    const earlier = sampleContractIR();
+    await executeRefAdvancement(refsDir, migrationsDir, 'db', HASH_A, {
+      ...earlier,
+      contract: { ...Object(earlier.contract), roots: { earlier: 'User' } },
+    });
+
+    await executeRefAdvancement(refsDir, migrationsDir, 'db', HASH_A, sampleContractIR());
+
+    const stored = await readFile(
+      join(contractSnapshotDir(migrationsDir, HASH_A), 'contract.json'),
+      'utf-8',
+    );
+    expect(stored).toContain('"earlier"');
   });
 
   it('propagates a hash mismatch between the argument and the contract IR from the store write', async () => {

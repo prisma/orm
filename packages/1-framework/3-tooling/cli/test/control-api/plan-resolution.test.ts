@@ -20,7 +20,7 @@ import {
   resolveFromForPlan,
   resolveToForPlan,
 } from '../../src/control-api/operations/plan-resolution';
-import type { ContractIR } from '../../src/control-api/operations/ref-advancement';
+import type { ContractIR } from '../../src/control-api/operations/storage-contract';
 
 const E = EMPTY_CONTRACT_HASH;
 const HASH_A = `${'a'.repeat(64)}`;

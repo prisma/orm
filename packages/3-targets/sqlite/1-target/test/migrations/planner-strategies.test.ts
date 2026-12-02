@@ -13,6 +13,7 @@ import {
   columnDefault,
   expectedColumn,
   foreignKey,
+  index,
   issue,
   primaryKey,
   table,
@@ -95,6 +96,34 @@ describe('recreateTableStrategy', () => {
     expect(result.kind).toBe('match');
     if (result.kind !== 'match') return;
     expect((result.calls[0] as RecreateTableCall).operationClass).toBe('destructive');
+  });
+
+  it('recreates a declared unique index as unique, and a plain one without the flag', () => {
+    const typeDrift = issue({
+      path: ['database', 'user', 'column:email'],
+      expected: expectedColumn({ name: 'email', typeText: 'TEXT', nullable: true }),
+      actual: actualColumn({ name: 'email', typeText: 'INTEGER', nullable: true }),
+    });
+    const expectedWithIndexes = table({
+      name: 'user',
+      columns: expectedUserTable.columns,
+      primaryKey: primaryKey(['id']),
+      indexes: [
+        index(['email'], { name: 'user_email_key', unique: true }),
+        index(['id', 'email'], { name: 'user_id_email_idx' }),
+      ],
+    });
+    const ctx = makeContext({
+      expected: new SqlSchemaIR({ tables: { user: expectedWithIndexes } }),
+      actual: new SqlSchemaIR({ tables: { user: actualUserTable } }),
+    });
+    const result = recreateTableStrategy([typeDrift], ctx);
+    expect(result.kind).toBe('match');
+    if (result.kind !== 'match') return;
+    expect((result.calls[0] as RecreateTableCall).indexes).toEqual([
+      { name: 'user_email_key', columns: ['email'], unique: true },
+      { name: 'user_id_email_idx', columns: ['id', 'email'] },
+    ]);
   });
 
   it('destructive wins over widening when both occur on the same table', () => {

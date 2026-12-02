@@ -213,7 +213,7 @@ function buildCreateTableCalls(table: SqlTableIR): SqliteOpFactoryCall[] {
   ];
   for (const index of table.indexes) {
     const indexName = index.name;
-    calls.push(new CreateIndexCall(table.name, indexName, index.columns ?? []));
+    calls.push(new CreateIndexCall(table.name, indexName, index.columns ?? [], index.unique));
   }
   return calls;
 }
@@ -317,7 +317,7 @@ function mapIndexIssue(
       'a not-found index issue always carries the expected index node'
     >(issue.expected);
     const indexName = index.name;
-    return ok([new CreateIndexCall(tableName, indexName, index.columns ?? [])]);
+    return ok([new CreateIndexCall(tableName, indexName, index.columns ?? [], index.unique)]);
   }
   if (issueOutcome(issue) === 'not-expected') {
     const index = blindCast<

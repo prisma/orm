@@ -49,6 +49,7 @@ import {
   CreatePostgresRlsPolicyCall,
   CreateSchemaCall,
   CreateTableCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DisableRowLevelSecurityCall,
   DropCheckConstraintCall,
@@ -457,6 +458,18 @@ export abstract class PostgresMigration<
       options.value,
       this.storedValueCodec('deleteRows', options.codecRef),
     ).toOp();
+  }
+
+  /**
+   * Emit a `DELETE` operation that deletes every row of `table`. Foreign keys that reference the rows act as they do for any `DELETE`. It stops before the delete when row-level security filters the rows of `table` for the role that runs it, since that role would leave the rows it cannot see. The operation is destructive.
+   */
+  protected deleteEveryRow(options: {
+    readonly schema?: string;
+    readonly table: string;
+  }): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
+    return Promise.resolve(
+      new DeleteEveryRowCall(options.schema ?? UNBOUND_NAMESPACE_ID, options.table).toOp(),
+    );
   }
 
   /**

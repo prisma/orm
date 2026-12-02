@@ -15,6 +15,7 @@ export {
   CreateSchemaCall,
   CreateTableCall,
   DataTransformCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DisableRowLevelSecurityCall,
   DropCheckConstraintCall,

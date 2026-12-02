@@ -1,6 +1,7 @@
 import { chmod, mkdir } from 'node:fs/promises';
 import { writeRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
+import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DbSignSpaceOutcome } from '../../src/control-api/operations/db-sign';
 import {
@@ -83,6 +84,32 @@ describe('db sign when a ref cannot be written after the signatures are written'
         signedSpaces: ['app', 'pgvector'],
         failedSpaces: [],
         conflictSpaces: [],
+        unwrittenRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+        advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
+      },
+    });
+    expect(await refHashOf(dir, 'db', 'pgvector')).toBe(HASH_EXT);
+    expect(await refHashOf(dir, 'db')).toBeUndefined();
+  });
+
+  it('says the database was signed when the snapshot of the app contract cannot be written, and writes the other refs', async () => {
+    const dir = await projectDir();
+    const snapshotsDir = join(dir, 'migrations', 'snapshots');
+    await mkdir(snapshotsDir, { recursive: true });
+    await chmod(snapshotsDir, 0o555);
+
+    const run = await harness(ormConfig())
+      .run(['db', 'sign', '--json'], { cwd: dir })
+      .finally(() => chmod(snapshotsDir, 0o755));
+
+    expect(run.exitCode).toBe(2);
+    expect(settledError(run)).toMatchObject({
+      code: 'MIGRATION.SIGN_REFS_NOT_WRITTEN',
+      summary: 'Database signed, but 1 ref was not written',
+      why: expect.stringMatching(
+        /^The database was signed: the contract signatures of spaces "app", "pgvector" hold their contracts\. These refs were not written: ref "db" of space "app" \(.*\)\.$/,
+      ),
+      meta: {
         unwrittenRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
         advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
       },

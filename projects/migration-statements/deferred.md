@@ -285,6 +285,8 @@ The refusals for a column that holds a value object through a dictionary say the
 
 `prisma migration new` from the current contract, with only a `renameStoredKey` in its `migration.ts`, is refused by `db migrate` with `MIGRATION.CONTRACT_SPACE_VIOLATION` (source equal to target with no data invariant). Every operation of the statements can be called by hand, but for a `Json` column there is no contract change to attach a data rewrite to. The user has to make an unrelated contract change to carry it.
 
+**Also the route for `--delete` between contracts of the same storage** (storage takeovers slice, 2026-11-30). `migration plan` does not offer `--delete` when the storage does not change: a route through two migrations ends where it began, so a database already at that storage runs neither, and the question and every same-storage refusal give one route: change the data by hand in each database first, then one `db update --delete <subject>` (or, for a field, the rename) records the answer for the storage and changes nothing more. A migration from the storage to itself that carries the deletion with a data invariant ([ADR 208](../../docs/architecture%20docs/adrs/ADR%20208%20-%20Invariant-aware%20migration%20routing.md)) would reach every database whose deploy ref requires that invariant. It needs `migration plan` to write such a migration and the refs to list its invariant; not built.
+
 ## `db update` gives no query for a removed enum value inside a list when it does not know the database's contract
 
 **Found:** slice 3b PR 4 manual QA (F9), dispatch 30 (2026-10-30).
@@ -388,18 +390,30 @@ What is missing: the private function should call the shared one, or take anothe
 
 ## A new member or model takes the storage of one the same change removes, with no question
 
-On the SQL targets, origin `A = "a"`, `X = "x"` and destination `A = "b"`, `N = "x"`: the rows of `X` become rows of `N`, and nothing is asked. `valueChanges` in `packages/2-sql-family/9-family/src/core/migrations/enum-value-planning.ts` (lines 450–473) keeps a removed member when the destination still stores its value under another name (line 468), so no removal is planned for `X` and its rows stay as they are. The same holds for tables: when `Account` is removed and a new `Person` is stored in table `accounts`, no rename is planned (models are paired only by the same coordinate or a statement, `modelRenamesOf` in `packages/2-sql-family/9-family/src/core/migrations/storage-renames.ts`, line 110), and the storage diff keeps table `accounts` because both contracts name it, so the rows of `Account` become rows of `Person`.
-
-This is a rename with no statement, paired by storage, which the design note and the spec's rule forbid; the spec already refuses the case where a model that keeps its name takes the storage of a removed one. It needs a decision: ask about `X` (or `Account`) as removed, so the new member or model starts empty unless a `--rename` says otherwise, or refuse it as a takeover. Either changes plans that today succeed with no question, so it needs an upgrade note.
-
-**Decided (Will, 2026-11-19):** ask. The removed model or member is asked about as removed: `--delete` lets its rows go, and `--rename` to the new model or member keeps them. Not built yet; it is its own change with an upgrade note.
+**Decided (Will, 2026-11-19):** ask. **Built on PostgreSQL and SQLite** in the storage takeovers slice, PR 1 ([`slices/storage-takeover/spec.md`](./slices/storage-takeover/spec.md)), for models, fields and enum members. MongoDB is PR 2 of that slice.
 
 On MongoDB a removed root model and a new root model stored the same way are paired by storage (the rule of prisma/orm#31061). Such a pair gives no rename with no statement, but fills and type changes still match its fields by name. So when a field keeps its name and changes its stored name (`User { nick @map("n") }` to `Member { nick @map("nn") }`, both required by their validators), the plan removes `n` and asks about `User.nick`, plans no fill of `nn`, and the validator change's document check then stops the apply after `--delete User.nick` (round 4 probe Q1; with a field of another name stored as `nn`, a fill is planned). Asking about the removed model, as decided above, removes this case too.
 
 
-## A rename statement for an enum value is refused where the same change without a statement is planned
+## ~~A rename statement for an enum value is refused where the same change without a statement is planned~~
+
+**Closed on PostgreSQL and SQLite** by the storage takeovers slice, PR 1: the refusal is gone, since a member no statement pairs is now removed. MongoDB's `stillStoredRefusal` is PR 2.
+
 
 `stillStoredRefusal` (`packages/2-sql-family/9-family/src/core/migrations/enum-value-planning.ts`, line 278, called at lines 590–593) refuses `--rename Role.A:Role.V` when the destination enum still stores the old value of `A` under another member. When that member is new, the rows that hold the old value belong to `A`, which the statement renames, so the refusal is not needed: origin `A = "a"`, destination `V = "v"` and a new `N = "a"` is refused, while origin `A = "a"`, destination `A = "v"` and a new `N = "a"` (the member keeps its name, no statement) is planned, with the rows rewritten to `"v"` and `N` starting with no rows. Statements are stricter than the contract change they describe. The check should skip a holder the origin enum does not have, as the freed-and-reused case of the stored-name spec does.
+
+## Debt left by the storage takeovers slice, PR 1
+
+**Found:** storage takeovers, PR 1 (2026-11-30).
+
+- **The CLI computes "stored where the removed one was" a second time.** `plan-questions.ts` (`storedWhere`, `fieldStoredWhere`) compares a model's or field's storage as the contract writes it, to choose the rename a question offers and to say what took the storage. The family already decides this in `StorageRenames.reusedTables` and `reusedColumns`; the planner's result could carry it instead, which needs a field on the framework's plan result. It also assumes that a model's `storage`, without its `fields`, says where the model is stored. MongoDB's PR 2 runs through the same code and must check that assumption for collections.
+- **Older migrations see a replaced snapshot's types** (TML-3720), and **one entry serves every database at a storage**: both recorded as consequences in ADR 240, "An entry is the contract whose questions were last answered at its storage". A run that answers no question (`db init`, `db sign`, `db update` from another storage) keeps an entry whose plan would ask, so the databases that hold the old contract's data are still asked, and a new database at that storage is asked too and answers with `--rename`. A ref can then name a hash whose entry is another contract of that storage. The lasting fix is that each database, or its ref, records its own contract, so no database plans from a contract another database applied. Until then the first answer decides for every database: a database created at the new contract holds rows written for it, and `db update --delete Account` there deletes them and records the answer, so the database that holds `Account` rows is never asked. The warning and the question say to answer on a database that holds the earlier data; only the lasting fix removes the case.
+- **The key-column route is by hand even for projects that deploy with `db migrate`.** A reused primary-key or referenced column is refused with the rename and a change of values by hand in each database, production included. The family refusal does not know the command; `migration plan` could give a route through a migration whose `migration.ts` changes the values in a data transform, as the CLI already chooses advice by command for `canConvert`. Not built.
+- **Ref advancement can write a contract under a hash that is not its storage hash.** `executeRefAdvancement` writes an absent snapshot entry before it moves the ref. For `db init`, `db update` and `db sign`, `recordStorageContract` runs first, so the write acts only when that step wrote nothing because the database is at another storage than the contract describes; it then stores the contract under the database's hash. Skipping the write would leave the ref at a hash with no entry, and the control API's callers pass contracts without a storage hash, so this needs its own change: the step should return what the ref may write, and the write should not run for a space the step judged to be at another storage.
+- **The defensive same-storage refusal offers only `db update`.** When a plan between two contracts of one storage loses data with no question it can ask, `migration plan` refuses with one route: make the change by hand in each database, then run `db update` against one of them. A project whose change policy refuses `db update` has no way out. No known contract reaches this refusal (its doc comment in `migration-plan.ts` calls it a defensive check), and with no rename on offer `migration plan` has nothing to record the answer with, so a fix needs a new answer, not new words. Found by the round 6 code review (2026-12-01).
+- **A PostgreSQL partial index whose `where` is not written as PostgreSQL prints it fails `db update` on a new database.** ``@@index([email], where: sql`id > 0`)`` or ``where: sql`n is not null` `` gives `MIGRATION.SCHEMA_VERIFY_FAILED` (`mismatch: database/public/users/index:…`) after an apply that changed nothing; `(n IS NOT NULL)` works. Found by manual QA round 2 of this slice (2026-12-01). It is older than the slice: verification compares the contract's predicate text with `pg_get_expr`'s, and the slice changes no index code (its PostgreSQL changes are to checks, column drops and the planner's working schema; the index node in `ddl/nodes.ts` and its verification are as on `main`). A fix normalizes the predicate on one side, or compares it the way checks are compared.
+- **`db update` says "Database already matches contract" above the operation it skipped.** When `--delete` finds no row to delete or change, the runner skips the operation because its postcheck already holds, `operationsExecuted` is 0, and `applySummaryText` in `orm/db/migration-blocks.ts` prints "Database already matches contract" under the "⚠ Delete every row of …" line. Found by manual QA round 2 of this slice (2026-12-01). The text and the skip are the same on `main`. The summary could say that the operation had nothing to change.
+- **The snapshot store calls an unparsable snapshot a migration file.** `readContractSnapshotJson` in `3-tooling/migration` raises `MIGRATION.INVALID_JSON` with the fix for a migration package (emit it again, or restore the directory), which does not fit a contract snapshot. So `migration plan --from <hash>` on such a file gives that advice, while `db update` gives restore-or-delete. The CLI works around it: `UNREADABLE_READ_CODES` in `storage-contract.ts` marks which read errors have a fix that fits a snapshot (`keepsFix`), and drops the fix of `MIGRATION.INVALID_JSON`. Once the store gives snapshot advice for a snapshot, the table can become a set of codes and both commands give the same remedy. The text lives outside the CLI, which is the only framework package this pull request may change. Found by the round 8 system design review (2026-12-01).
 
 ## Planning swaps, chains, takeovers and merges of tables and columns
 
@@ -407,11 +421,11 @@ On MongoDB a removed root model and a new root model stored the same way are pai
 
 A table or column rename that no statement asks for is refused when it swaps or chains with another rename, takes a name the start schema has, or meets a statement that moves something into its old name (`storageRenameConflict` in `packages/2-sql-family/9-family/src/core/migrations/storage-renames.ts`). The meaning is settled; only the order is missing. SQL applies a migration in one transaction, so a chain could be ordered last name first and a swap could go through a temporary name, as enum value chains already are. Two models that move into one new table are planned as a drop and a create with questions. This is a gap, not a principle.
 
-## A swap of identically shaped tables or columns plans nothing on `migration plan`
+## ~~A swap of identically shaped tables or columns plans nothing on `migration plan`~~
 
 **Found:** stored-name renames, dispatch 5 (2026-11-18).
 
-`migration plan` returns `noOp` when the origin and destination storage hashes are equal (`packages/1-framework/3-tooling/cli/src/control-api/operations/migration-plan.ts`, around line 754). Two models that swap tables of the same shape, or two fields that swap columns of the same type, leave the storage section unchanged, so `migration plan` writes nothing and the rows read as the other model's. `db update` refuses the same swap. MongoDB behaves the same way: two models that swap collections of the same shape, or two fields that swap stored names of the same type, keep the storage hash, so `migration plan` writes nothing, and a later `db update` refuses the swap, because the snapshot stored for that hash is the origin contract. The MongoDB refusal journeys (`test/integration/test/cli-journeys/stored-name-refusals.mongo.e2e.test.ts`) give the swapped models and fields different shapes for this reason. The same class as the enum entry above ("Members that trade stored values while the list of stored values stays the same"): a change to the domain part only. Fixing it is a framework CLI change.
+Since the storage takeovers slice, `migration plan` plans from the snapshot when the storage hashes are equal, and shows the planner's refusal of such a swap, as `db update` does. The shortcut the direction below keeps is gone for swaps: the CLI cannot tell a swap refusal from any other without a conflict field the framework does not have, and a catch-all turned refusals that protect data (such as an enum removal inside a union) into "No changes detected".
 
 **Direction (Will, 2026-11-19):** do not remove the shortcut. When the storage is identical, the change has two readings the contracts cannot tell apart: the rows should trade places, or the user is correcting two mappings that were the wrong way round, where "No changes detected" is right. The cause is that the contract cannot express which one the user means, and the expressivity of PSL is the means to solve it. Not scheduled. Until then the acceptable result is to ask the user what they meant; today `db update` refuses and `migration plan` plans nothing. Note the earlier decision this touches: stating a change in the contract source (`@@hint(was: ...)`) was shelved, because the statement has to survive until every environment has consumed it (`design-notes.md`, "Why not the contract source"). A design here has to answer that. A CLI command that edits the contract source and then plans was considered and not wanted: `--rename` already states the change, and editing the source belongs to the editor.
 
@@ -723,6 +737,146 @@ Why deferred: changing it changes the checks of every `collMod` with a validator
 
 Found by the round 45 code review of the MongoDB stored-name renames (2026-11-27), older than that work and not run end to end. When a move's route says to select the moving models' documents by their `_id` values and those `_id`s are `ObjectId`s, the filter written in `migration.ts` is serialized into `ops.json` as hex strings. The copy and the delete then match no document. The route should say how to write such a filter so that it survives serialization, or the serializer should keep `ObjectId`s. Check it end to end before deciding.
 
-## The steps for an unreadable contract snapshot cannot store it again
+## ~~The steps for an unreadable contract snapshot cannot store it again~~
+
+**Resolved by the storage takeovers slice, PR 1 (2026-12-01):** `db update` no longer plans or resolves statements without a snapshot that exists but cannot be read. It refuses with `MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE`, which gives the fix for the reason the file cannot be read, then what deleting its folder costs. `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` now covers only a missing snapshot. The text below is the record.
+
 
 Found by the round 53 code review of the MongoDB stored-name renames (2026-11-29), by reading the code; the same on `main`, not run. When a contract snapshot exists but cannot be read, `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` says to store it again with `db update --advance-ref`. A snapshot is written only when its folder does not exist, so the steps change nothing until the user deletes the folder, and the error does not say to delete it (`errorStatementOriginUnknown` in `cli-errors.ts`).
+
+## Two runs at one storage can replace each other's snapshot
+
+**Found:** CodeRabbit review of the storage takeovers pull request (prisma/orm#31295), 2026-12-01, by reading the code; not run.
+
+The case: two `db update` runs against two databases at the same storage start from the same snapshot, and each answers its questions. The second to finish replaces the snapshot the first wrote, because `recordStorageContract` in `packages/1-framework/3-tooling/cli/src/control-api/operations/storage-contract.ts` replaces on `answered` without checking that the snapshot is still the one its plan read. The snapshot then describes the second run's contract, and a later plan for the first database asks from the wrong origin.
+
+Why deferred: the snapshot store has no locking between processes anywhere (write-if-absent is a check then a write too), so a compare at the end narrows the window but does not close it. `db update` would also need to return the origin it read, a new field on the control API's result. Two concurrent runs from one project checkout are rare. A fix belongs with a decision on whether the store should lock.
+
+## A field of another model of one table that takes a removed field's column is not asked about
+
+**Found:** CodeRabbit review of the storage takeovers pull request (prisma/orm#31295), 2026-12-01, by reading the code.
+
+The case: `A.nick @map("n")` is removed and `B.alias @map("n")` is added, where `A` and `B` share table `accounts`. `reusedColumns` in `packages/2-sql-family/9-family/src/core/migrations/storage-renames.ts` considers only a new field of the paired model (the slice's decision 7), so the column is kept and nothing is asked. When `A` and `B` are sibling variants their rows are disjoint, so `B.alias` reads only `B` rows, whose `n` was empty: `A`'s values stay in the column, unread, and nothing is misread. When `A` is the base of `B`, `B` rows' values of `nick` read as `alias`: a move to a variant with a new name.
+
+Why deferred: the slice limits reused columns to the same model so that a field moved between a base and its variants keeps its column (review round 2, F10). Asking here needs a decision on whether a move between models of one table with a new name is a rename `--rename` can express, and which new field to name when several qualify.
+
+## `migration plan` refuses every reused-column drop when the composition has another contract space
+
+**Found:** review round 11 of the storage takeovers pull request (prisma/orm#31295), finding F44, 2026-12-01.
+
+`migration plan` builds its schema from the app's origin contract alone (`planOffline` in `packages/1-framework/3-tooling/cli/src/control-api/operations/offline-plan.ts`), and the ownership oracle it passes answers only which spaces declare a table or a namespace, not their policies. So a policy another space declares that uses the app's column is invisible, and a `--delete` would write a bare `DROP COLUMN` that fails at apply with 2BP01. The plan therefore refuses a reused-column drop when another space is in the composition, and offers the rename. No space in this repository declares a policy today, so the refusal is broader than the risk.
+
+The fix that removes the refusal: give the offline plan the schema of every space's contract, or an oracle that reports the objects another space declares on each table, so the family can judge each object as `db update` does. Both change `packages/1-framework`.
+
+## The control-policy warning names an internal namespace, calls a table a namespace, and says "but" between equal values
+
+**Found:** manual QA round 3 of the storage takeovers pull request (prisma/orm#31295), 2026-12-01; older than the pull request.
+
+Every run of a project with row-level security roles prints `⚠ control policy suppressed: namespace "__unbound__" — namespace '__unbound__' has effective control 'external' but declared 'external'`, and a table with `@@control(observed)` prints `table "public.audit" — namespace 'public' has effective control 'observed' but declared 'observed'`. The text comes from `postgresSuppressionSummary` in `packages/3-targets/postgres/1-target/src/core/migrations/control-policy.ts`, the same on `origin/main`: it names `subject.namespaceId` as "namespace" whatever the subject is, prints the internal id `__unbound__`, and adds `but declared '<policy>'` whenever a policy is declared, even when it equals the effective one.
+
+Why deferred: not this pull request's change, and the wording belongs to the control-policy code, which has its own tests and its MongoDB twin (`mongo-suppressed-calls.ts`).
+
+## A hand-made policy on a tolerated table fails schema verification
+
+**Found:** manual QA round 3 of the storage takeovers pull request (prisma/orm#31295), 2026-12-01; older than the pull request.
+
+The case: `audit @@control(tolerated)` with a row-level security policy made by hand in the database. Any apply then fails `MIGRATION.SCHEMA_VERIFY_FAILED` ("extra: …/audit_read"), at the origin contract too, before any change. `schema-verify.ts` in `packages/2-sql-family/9-family/src/core/diff/` grades an extra policy `extraAuxiliary`, and `dispositionForCategory` in `packages/1-framework/1-core/framework-components/src/control/verifier-disposition.ts` suppresses only `extraNestedElement` under `tolerated`, so the extra policy fails. Both are the same on `origin/main`. So on such a table the rename route a reused-column refusal offers cannot finish.
+
+Why deferred: whether `tolerated` should accept objects the database adds to a table is a decision about what the control policy promises, and the grading lives in `packages/1-framework`.
+
+## Two rare objects that block a reused column's drop are not seen before the apply
+
+**Found:** code review of the storage takeovers slice, PR 1, 2026-12-01.
+
+PostgreSQL's dependents query (`COLUMN_DEPENDENTS_SQL`) misses an object that depends on the column only through something the drop removes by itself, such as another table's default that uses the column's owned `serial` sequence. It also files a view on a partition's column under the partition's name, so the planner does not see it, and lists a foreign key from a partitioned table once per partition. In each case `--delete` is offered and the drop fails at apply inside its transaction, `db update` then offers the rename, and nothing is lost.
+
+## SQLite: other table rebuilds break views and lose triggers
+
+**Found:** storage takeovers slice, PR 1, CodeRabbit's second and third reviews and a probe against a real SQLite database, 2026-12-01.
+
+A reused column's drop is now covered: introspection reads the views and triggers from `sqlite_master` into each table's `sqlite` annotations, and the planner refuses `--delete` before asking when a view or trigger names the column, when a rebuild would fail on a view or another table's trigger that names the table, or when a rebuild would drop the table's own triggers. Under `migration plan`, which plans from the contracts, nothing shows views or triggers, as on PostgreSQL. There a view makes the drop fail at apply and roll back, and the drop itself checks `sqlite_master` before it runs: it stops, changing nothing, when a rebuild would drop a trigger on the table or an in-place drop would leave a trigger that names the column failing or never firing.
+
+Every other SQLite table rebuild on `main` still has the problem: a view or another table's trigger that names the table makes the rebuild's `ALTER TABLE … RENAME TO` fail at apply (rolled back, no data lost), and a trigger on the table is dropped by the rebuild's `DROP TABLE` and not created again. A rebuild should create the table's own triggers again, and refuse or recreate the views and triggers that name the table.
+
+**Why deferred:** it affects every SQLite rebuild on `main`, not only this branch's, so it needs its own change across the rebuild.
+
+## SQLite: dropping a removed field's column fails when a partial or expression index names it
+
+**Found:** round 21 of the storage takeovers slice, PR 1, with a probe against a real SQLite database, 2026-12-01; the same on `main`.
+
+When a field is removed and its column is dropped (no new field reuses it), the issue planner in `packages/3-targets/sqlite/1-target/src/core/migrations/issue-planner.ts` emits `DropColumnCall` for the column and `DropIndexCall` for each index the contract does not declare, and orders every drop of a column before every drop of an index. SQLite introspection reads an index's columns from `PRAGMA index_info`, which gives `null` for an expression and nothing for a partial index's `WHERE`, so `recreateTableStrategy` does not see that such an index names the column and the column is dropped in place. The probe (`wip/storage-takeover/r21-main-drop-probe.test.ts.txt`), with `users (id, n, email)` and the field on `n` removed:
+
+- `create index "users_n_lower" on "users" (lower(n))` plans `Drop column "n" from "users"`, then `Drop index users_n_lower on users`, and the apply fails with `MIGRATION.EXECUTION_FAILED`: "error in index users_n_lower after drop column: no such column: n. The failed apply changed nothing."
+- `create index "users_email_n" on "users" (email) where n is not null` fails the same way.
+
+Nothing is lost, but the plan cannot be applied, and the user's only route is to drop the index by hand. The reused-column drop on this branch avoids it by dropping each partial or expression index of the table before the column (`sqliteDropColumnCalls` in `planner.ts`). The fix here is the same: in the issue planner, put the drop of each partial or expression index of a table before a drop of one of its columns. The same holds for the reused-column drop under `migration plan`, which plans from the contract and cannot see an index only the database has; the fix should cover both paths and share `sqliteDropColumnCalls`'s rule.
+
+**Why deferred:** it is the contract-driven drop on `main`, not this slice's reused-column path, and it changes the issue planner's emission order for every SQLite plan.
+
+## A contract space that declares objects only in other namespaces is not seen by a reused-column drop from the contracts
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951548, 2026-12-01, by reading the code; not run.
+
+`#otherSpaceInComposition` in `packages/2-sql-family/9-family/src/core/migrations/statement-planning.ts` asks the ownership oracle which spaces declare the unbound namespace and each namespace the origin and destination contracts name. A space that declares objects only in another namespace, such as a view in `audit` that reads the app's column, is not found, so under `migration plan` the plan offers `--delete` and writes a bare `DROP COLUMN`. At apply the drop fails inside its transaction and changes nothing; `db update` against the database reads the view and refuses with the rename. Nothing is lost.
+
+Why deferred: the oracle (`SchemaOwnership` in `packages/1-framework/1-core/framework-components/src/control/control-migration-types.ts`) can say which spaces declare a namespace it is asked about, but cannot list the spaces or namespaces of the composition, so the family cannot ask about the right namespace or tell that another space exists. Either needs a change to that framework interface. It belongs with the entry above, whose fix (giving the offline plan the objects other spaces declare) would also close this.
+
+## The question about deleted rows names two referencing tables of the same name once
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951556, 2026-12-01, by reading the code; not run.
+
+`quotedTables` in `packages/3-targets/postgres/1-target/src/core/migrations/operation-subjects.ts` builds the PostgreSQL advice that says what deleting rows does to the rows of other tables, from table names alone. When `billing.entries` and `audit.entries` both reference the deleted rows, the advice names `"entries"` once. Every table whose rows the delete changes is still named; only the namespace that tells two of them apart is missing. Fix: carry the namespace in `ReferenceAtDelete` and qualify the names that collide.
+
+Why deferred: wording of the advice; no table the delete acts on is left out.
+
+The other case this entry used to hold, a namespace rename in the same plan as a reused table or a removed variant, left out a cascading table entirely. It is fixed: the advice for both a delete of every row and a removed variant's row delete now comes from the foreign keys `foreignKeysBeforePurges` finds in the schema the plan works on, with the plan's renames applied.
+
+## Under `db update`, the question about deleted rows leaves out a foreign key from a schema the plan does not read
+
+**Found:** CodeRabbit's fifth review of the storage takeovers pull request (prisma/orm#31295), comment 4746698481, 2026-12-01, by reading the code; not run.
+
+`db update` introspects only the schemas the contracts name. When `billing.orders` has a foreign key with `ON DELETE CASCADE` into `app.accounts` and no contract names `billing`, the working schema has no `billing.orders`, so `foreignKeysBeforePurges` cannot list the key, and the question about deleting the rows of `accounts` does not say that rows of `billing.orders` go too. The delete itself runs as the user agreed; the cascade is the database's own `ON DELETE`. A key with `NO ACTION` or `RESTRICT` makes the delete fail inside its transaction, with nothing lost.
+
+The database already reports such a key: the adapter's `COLUMN_DEPENDENTS_SQL` lists it among `columnDependents` of the referenced column, across every schema, but `PostgresColumnDependent` carries only its kind and identity, not the table it is on or its `ON DELETE`. Fix: add those two to the dependent (or read incoming keys of each table by `pg_constraint.confrelid`), and build the question's list from them as well.
+
+Why deferred: `PostgresColumnDependent` is public API of `@prisma/orm-target-postgres`, so the fix changes a public type and its introspection query; a key between an application table and a schema no contract names is rare.
+
+## The row deletes and stored-value updates do not see rows that row-level security hides from the migration role
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951587, 2026-12-01, by reading the code; the code review of round 20 (F59) widened it to these operations.
+
+`deleteRows` (a removed variant's rows) and the stored-value updates (`replaceStoredValue`, `removeStoredValue` and the stored-key fills and removals) in `packages/3-targets/postgres/1-target/src/core/migrations/operations/` each run one statement and a postcheck that reads the same table. When row-level security filters the table for the role that runs the migration, both see only the rows the policies show it. A row it cannot see keeps the removed variant's discriminator or the removed value, and the postcheck passes. A later step may then fail loudly, for example a native enum's value drop, or the rows may read wrong with no error.
+
+`deleteEveryRow`, which the storage takeovers pull request added, stops before its delete in this case: its precheck and its postcheck read `pg_catalog.row_security_active`, which reads only the catalogues and needs no privilege on the table. The same check fits each operation here.
+
+Why deferred: these operations were on `main` before the storage takeovers pull request, which did not change them, and adding the check changes what every plan that uses them does on a database with row-level security. It belongs in its own pull request, with an apply test per operation.
+
+## A text match in a policy of an observed table can refuse a reused column's drop that nothing blocks
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951626, 2026-12-01, by reading the code; not run.
+
+`droppedBeforeColumn` in `packages/3-targets/postgres/1-target/src/core/migrations/working-schema.ts` finds the policies that use a dropped column by matching their SQL as text (`sqlMentionsColumn` in `column-mentions.ts`). A policy of another table that names the table and the column in a string, such as `kind = 'users n'` on table `audit` for a drop of `users.n`, matches. When `audit` is `@@control(observed)`, the family refuses the drop, though PostgreSQL would drop the column without touching the policy. The refusal is loud and offers the rename; nothing is lost.
+
+Why deferred: `db update` could take the policies that use the column from PostgreSQL's dependency records, which it already reads for the objects the schema does not show, but `migration plan` plans from the contracts, which have only the text, and both must drop the same objects. Splitting the two needs a decision on how the two paths stay in agreement.
+
+## SQLite: a column whose name contains a double quote escapes the trigger check of its drop
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951632, 2026-12-01, by reading the code; not run.
+
+`triggersLostByColumnDropSql` in `packages/3-targets/sqlite/1-target/src/contract-free/table-dependents.ts` finds a trigger that names the dropped column by searching its SQL for the raw name. For a column named `a"b`, SQL writes `"a""b"`, so the search misses it, and an in-place drop under `migration plan` can leave such a trigger broken. Introspection (`sqlNamesIdentifier`) matches the doubled form, so `db update` refuses before asking.
+
+Why deferred: a column name with a double quote is rare, and the fix (searching for the doubled form as well, in SQL) belongs with the text-match rules the check shares with introspection.
+
+## `migration plan` writes its migration package before it records the destination snapshot
+
+**Found:** the round 30 code review of the storage takeovers pull request (prisma/orm#31295), 2026-12-01, by reading the code.
+
+When `migration plan` cannot read or write the snapshot store, it has already written the migration package, so it fails with "Unexpected error during migration plan" and leaves a package whose destination snapshot is not stored. `migration.ts` imports its types from that snapshot, so the package does not typecheck until the snapshot is written. Main does the same for a store it cannot write; since this pull request it does so for a store it cannot read too, which earlier kept the entry with a warning. `migration-plan.unreadable-store.test.ts` pins the failure.
+
+Why deferred: the fix is to check the store, or record the snapshot, before the package is written, which reorders `migration plan` as a whole and is not part of this slice.
+
+- **The command that repeats a lost answer can carry a statement the rerun no longer needs.** At an unchanged storage, when the contract snapshot could not record an answer, `db update`'s warning prints the run's command with every statement it was given. If one of them answered a question about drift (the database differing from the contract) that the run then removed, the rerun refuses it with `CLI.CONSENT_UNUSED`; and two identical `--allow <model>` flags, which a model with two access operations needs, are printed once. The failure is loud and nothing is lost: the user drops or repeats the flag. It needs a write failure, an unchanged storage and drift together, so it waits for the work on repeating answers to `db update`.
+- **`migration plan --delete` at an unchanged structure opens with "This command requires explicit consent, but it was not provided."** The user did pass `--delete`; the `why` explains that `migration plan` cannot offer it there. The opening line is the `CLI.CONSENT_REQUIRED` summary, which `@prisma/cli-engine` writes, not this repository. Found by manual QA, 2026-12-01.
+- **Precheck failures and `db update --help` name internal things.** A precheck failure names the operation id ("Operation removeStoredValue.task.status.cancelled failed during precheck"), SQLite's foreign key failure names "PRAGMA foreign_key_check" and "deleteRows operation", and `db update --help` says `--rename` is for "a model or field" (enum values work too) and `--delete` for what "the refusal lists". All are main's texts. Found by manual QA, 2026-12-01.
+- **The applied statements and the summary undercount what a `--delete` ran.** "Statements applied └─ delete field "User.nick" (1 operation)" counts only the operation that loses data, though dropping and re-adding the column ran three (`reportConsentStatement` in main); and when the table already has no rows, the runner skips "Delete every row of "accounts"", so the summary says "Database already matches contract" above that operation (`applySummaryText` in main). Found by manual QA, 2026-12-01.
+- **Under `migration plan` at an unchanged structure, the question about a removed variant with a new root model in its place offers no flag.** The variant cannot be renamed into the new model (`renamable` is false), and `migration plan` cannot offer `--delete` when the structure does not change, so the question lists no answer; the refusal around it names the route (`db update --delete`, or making the change by hand). A question with no answer reads as a dead end. Found by the round 39 code review of the storage takeovers pull request (prisma/orm#31295), 2026-12-01. Why deferred: it needs a decision on what `migration plan` should offer there, and the case (a variant removed and a root model added in the same table, at an unchanged storage hash) is rare.

@@ -45,6 +45,7 @@ import {
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
+  migrationPlanFlagsOfStatements,
   noSignatureText,
   onlyWhenEmpty,
   planAction,
@@ -776,8 +777,6 @@ export function errorConvertAndDelete(field: string): ActionableCliError {
   );
 }
 
-const MIGRATION_PLAN_VERBS: readonly string[] = ['rename', 'delete', 'convert', 'backfill'];
-
 /**
  * `refused`, `--convert` or `--backfill` statements that ask for code the user writes, were given
  * to `db update`, which applies its plan directly and so has no migration file whose slot the user
@@ -809,7 +808,7 @@ export function errorStatementNeedsMigrationFile(
   const plan = printedWayToTarget(
     invocation,
     migrationPlan,
-    statements.filter(({ verb }) => MIGRATION_PLAN_VERBS.includes(verb)).map(statementFlag),
+    migrationPlanFlagsOfStatements(statements),
   );
   if (plan.kind === 'on-disk') {
     const edit =
@@ -993,12 +992,80 @@ const WITHOUT_STATEMENTS_DROPS =
  */
 export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined): readonly string[] {
   const emit = cliCommand(invocation, 'contract emit');
-  const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
+  const dryRun = cliCommand(invocation, 'db update', ['--dry-run']);
   return [
     `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
-    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
-    `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\`, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
+    `3. Put the new contract source back, run \`${emit}\`, and run this command again.`,
   ];
+}
+
+/** A contract snapshot that exists but that no command can read: its `contract.json` and its folder, as the user sees them, and why. */
+export interface UnreadableSnapshot {
+  readonly path: string;
+  readonly directory: string;
+  readonly reason: string;
+  /** The fix of the error that made it unreadable, when that error knows one for a contract snapshot. */
+  readonly remedy?: { readonly fix: string; readonly nextActions: readonly NextAction[] };
+}
+
+/**
+ * What the contract snapshot is, as the refusal of an unreadable one defines it: the one the
+ * database was last brought to.
+ */
+const CONTRACT_SNAPSHOT_IS =
+  'an earlier version of your contract that db update compares your contract with';
+
+/** What `db update` cannot do without the contract snapshot it compares your contract with. */
+export const WITHOUT_SNAPSHOT =
+  'Without a readable snapshot, db update cannot tell when your contract removes a model, field or enum value and adds a new one in the same place. It would not ask what to do with the data already there, and the app would read that data as belonging to the new one.';
+
+const LOSES_SNAPSHOT =
+  'loses the snapshot: a ref, or migration plan --from, that names the contract in it would then find nothing, and db update could not tell when your contract removes a model, field or enum value and adds a new one in the same place.';
+
+function deletingTheFolder(snapshot: UnreadableSnapshot): string {
+  return `Deleting the folder ${snapshot.directory}, by that fix or by hand, ${LOSES_SNAPSHOT}`;
+}
+
+function ifNoGoodCopy(snapshot: UnreadableSnapshot): string {
+  return `If no good copy exists, delete the folder ${snapshot.directory}. That ${LOSES_SNAPSHOT}`;
+}
+
+/**
+ * How an unreadable contract snapshot is put right, said by every command that finds one: the fix
+ * of the error that made it unreadable when there is one, else restoring it. The snapshot is the
+ * only record of what the earlier contract stored there, so the cost of deleting its folder is said
+ * of any delete, including one the cause's fix offers.
+ */
+export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
+  if (snapshot.remedy !== undefined) {
+    return `${snapshot.remedy.fix} ${deletingTheFolder(snapshot)}`;
+  }
+  return `Restore it from version control, then run db update so it compares your contract with the restored snapshot. ${ifNoGoodCopy(snapshot)}`;
+}
+
+/**
+ * `db update` found the snapshot of the contract the database is at, and cannot read it. It
+ * refuses rather than plan without it: without the earlier contract it cannot see that a new model,
+ * field or enum value takes the storage of an earlier one, so it would not ask.
+ */
+export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): ActionableCliError {
+  return new ActionableCliError(
+    'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
+    `Cannot update the database: the contract snapshot in ${snapshot.directory}/ cannot be read`,
+    {
+      why: `The contract snapshot ${snapshot.path}, ${CONTRACT_SNAPSHOT_IS}, cannot be read: ${snapshot.reason}. ${WITHOUT_SNAPSHOT}`,
+      fix: unreadableSnapshotAdvice(snapshot),
+      nextActions:
+        snapshot.remedy === undefined
+          ? [
+              chooseAction(`Restore ${snapshot.path} from version control`),
+              chooseAction(ifNoGoodCopy(snapshot)),
+            ]
+          : [...snapshot.remedy.nextActions, chooseAction(deletingTheFolder(snapshot))],
+      meta: { path: snapshot.path, reason: snapshot.reason },
+    },
+  );
 }
 
 /**
@@ -1009,7 +1076,6 @@ export function errorStatementOriginUnknown(
   origin: {
     readonly hash: string | null;
     readonly snapshotDirectory: string;
-    readonly unreadable: string | undefined;
   },
   invocation: CliInvocation | undefined,
 ): ActionableCliError {
@@ -1029,52 +1095,28 @@ export function errorStatementOriginUnknown(
       },
     );
   }
-  const meta = {
-    hash: origin.hash,
-    snapshotDirectory: origin.snapshotDirectory,
-    ...ifDefined('unreadable', origin.unreadable),
-  };
-  if (origin.unreadable !== undefined) {
-    return new ActionableCliError(
-      'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
-      'Cannot resolve statements: the origin contract snapshot cannot be read',
-      {
-        why: `The contract snapshot for hash "${origin.hash}" in ${origin.snapshotDirectory} could not be read: ${origin.unreadable}`,
-        fix: [
-          'Restore migrations/snapshots/ from version control. If no good copy exists, store the snapshot again:',
-          ...storeOriginSnapshotSteps(invocation),
-        ].join('\n'),
-        nextActions: [
-          chooseAction('Restore migrations/snapshots/ from version control'),
-          chooseAction('Or store the snapshot again from the contract the database is at'),
-        ],
-        meta,
-      },
-    );
-  }
+  const meta = { hash: origin.hash, snapshotDirectory: origin.snapshotDirectory };
   return new ActionableCliError(
     'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
     'Cannot resolve statements: the origin contract is unknown',
     {
-      why: `No contract snapshot for hash "${origin.hash}" was found in ${origin.snapshotDirectory}. Statements name things in the contract the database is at, so the command needs that contract. \`db update\` stores the snapshot of the contract it applies only when it advances a ref: the \`db\` ref by default, or with \`--db <url>\` only the ref named by \`--advance-ref <name>\`. Most likely the run that brought the database to this contract advanced no ref.`,
+      why: `No contract snapshot for hash "${origin.hash}" was found in ${origin.snapshotDirectory}. Statements name things in the contract the database is at, so the command needs that contract. Most likely an earlier release of Prisma, which stored the snapshot only when it advanced a ref, brought the database to this contract, or the snapshot folder was deleted or never committed.`,
       fix: [
         'Store the snapshot of the contract the database is at, then run the rename:',
         ...storeOriginSnapshotSteps(invocation),
-        'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
+        '`migration plan --from` does not apply to `db update`.',
       ].join('\n'),
       nextActions: [
         chooseAction('Put the contract source back to the version the database is at, and emit it'),
         runCommandAction(
-          'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
-          cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
+          'Check that it plans no operations',
+          cliCommand(invocation, 'db update', ['--dry-run']),
         ),
         runCommandAction(
           'Then store its snapshot, which changes nothing in the database',
-          cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
+          cliCommand(invocation, 'db update'),
         ),
-        chooseAction(
-          'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
-        ),
+        chooseAction('Put the new contract source back, emit it, and run this command again'),
       ],
       meta,
     },

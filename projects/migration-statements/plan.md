@@ -16,6 +16,8 @@
 | Stored-name renames, PR 1 | A model, field or enum member that keeps its name while its stored name or value changes is renamed with no question, on PostgreSQL and SQLite; the refusals of swaps, chains and takeovers; ADR 324 | — | Merged, prisma/orm#31088. Spec: [`slices/stored-name-renames/`](./slices/stored-name-renames/spec.md) |
 | Stored-name renames, PR 2 | The same on MongoDB | PR 1 | Merged, prisma/orm#31192 |
 | Consent error first line | The first line of the consent error in plain words, written by the CLI engine | — | Merged, prisma/prisma-cli#397, #398 and #399 (engine 0.10.4) and prisma/orm#31179 |
+| Storage takeovers, PR 1 | A removed model, field or enum member whose table, column or stored value a new one takes is asked about, on PostgreSQL and SQLite; `migration plan` plans from the snapshot when the storage does not change; ADR 324 | Stored-name renames | Merged ([#31295](https://github.com/prisma/orm/pull/31295)). Spec: [`slices/storage-takeover/`](./slices/storage-takeover/spec.md) |
+| Storage takeovers, PR 2 | The same on MongoDB, which stops pairing models by storage | PR 1 | Not started |
 | Close-out | See below | All | Not started |
 
 ```text
@@ -23,7 +25,7 @@
        └─ 4a ───────┴─ 4b → close-out
 ```
 
-- Every slice is merged except the close-out.
+- Every slice is merged except the storage takeovers and the close-out.
 - Each slice is one pull request against `main`.
 - Slices 3 and 4 were split on 2026-10-08. Each was too large to review as one pull request.
 
@@ -106,7 +108,7 @@ Recorded on 2026-10-06 as the stretch goal: when a human runs the command in a t
 
 An audit on 2026-11-21 judged the project against its purpose. Will said its additions can go in the next slice. Each was found on main then and needs checking again before it is built. In order:
 
-1. A variant renamed to a model that is not a variant moves or strands rows: `--rename Bug:Nope` renames the shared table `task`, so the `Epic` rows become `Nope` rows; with its own table, rows in `task` keep a discriminator value no variant claims. Refuse or ask, and count a removed model's rows when a table is renamed. PostgreSQL and SQLite (`storage-renames.ts` `sharedTable`, `variant-planning.ts` `rewriteOf`). Ticket TML-3906, not yet in the project.
+1. A variant renamed to a model that is not a variant moves or strands rows: `--rename Bug:Nope` renames the shared table `task`, so the `Epic` rows become `Nope` rows; with its own table, rows in `task` keep a discriminator value no variant claims. Refuse or ask, and count a removed model's rows when a table is renamed. PostgreSQL and SQLite (`storage-renames.ts` `sharedTable`, `variant-planning.ts` `rewriteOf`). Ticket TML-3906, not yet in the project. The storage takeovers slice refuses a rename of a variant to a model that is not a variant (`variant-planning.ts`, `renamedOutOfBaseRefusal`), with `--delete` as the route; counting a removed model's rows when a table is renamed remains.
 2. A new model or enum member takes the storage of one removed in the same change, with no question: remove `Account` (table `accounts`) and add `Person` with `@@map("accounts")`, and the rows of `Account` are read as `Person`. Will decided on 2026-11-19 to ask about the removed model or member, on all three databases, and to stop MongoDB pairing root models by collection (`mongo-statement-planning.ts` `destinationModelOf`). Needs a ticket and an upgrade note.
 3. After a change that keeps the storage hash, the stored snapshot still holds the old contract, so a later same-name pairing can move rows between enum members. Make the origin contract follow such changes, and test the enum scenario (TML-3720, whose "no data is lost" premise is wrong).
 4. SQLite changes `BigInt` to `Int` with no question, while PostgreSQL asks (TML-3564).
@@ -114,6 +116,7 @@ An audit on 2026-11-21 judged the project against its purpose. Will said its add
 6. An enum stored-value change rewrites a column that a field of another enum also uses (variants sharing `status`, typed by two enums). Refuse such a shared column when the contract is written, or limit the rewrite to the variant's rows.
 7. Give a working route for each refusal that leaves the user stuck: enums inside unions, dictionaries and recursive value objects; SQLite variant deletes with cascading foreign keys; MongoDB discriminator restructures; `--rename Role.A:Role.V` refused when a new member stores `"a"`.
 8. The refusal output: the doubled `--allow` (TML-3845), the re-offered refused rename (`plan-questions.ts` `renameForm`), and the `db update --dry-run` apply command that is refused when run as printed (`migration-blocks.ts`).
+9. PostgreSQL native enums (`native_enum Status { … }`, a field typed `pg.enum(Status)`) take no enum statements, and a member that a new member replaces under the same stored value is not asked about. Checked on 2026-11-30 against code identical to `origin/main` (`b5f6940249`) in `resolve-statements.ts` and the native enum planner in `issue-planner.ts`: a native enum puts no enum in the contract's domain, only a `pg/enum@1` field with a `typeName`, so `--rename Status.CANCELLED:Status.VOIDED` is refused with `MIGRATION.STATEMENT_UNRESOLVED` ("resolves neither as namespace.Model … nor as Model.field"); without a statement, changing a member's stored value is refused with `MIGRATION.PLANNING_FAILED` ("changed beyond appending new values … Prisma 8 does not modify a native enum's existing values"); and `CANCELLED = "cancelled"` replaced by `VOIDED = "cancelled"` keeps the type's values unchanged, so it plans nothing and asks nothing, and the rows read as `VOIDED` (manual QA of the storage takeovers slice, fault 3). Decide whether native enum members are subjects of statements and questions, as enum members of a `@@type` enum are.
 
 Open project tickets besides these: TML-3563 (generic `db migrate` advice for an unfilled placeholder) and TML-3565 (`--rename A:B --delete A` wording). The status of TML-3900 and of the plan issue TML-3474 may need correcting in Linear.
 

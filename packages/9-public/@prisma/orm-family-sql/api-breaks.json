@@ -536,8 +536,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "60a08ef53abb8043",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It is renamed `StatementPlanningCall`, and `companions` is optional, because a column drop for a reused column has none (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -644,8 +644,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "94d44f0cf1479ba1",
-    "reason": "It uses ColumnDefault, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d764da780722e8a7",
+    "reason": "It uses ColumnDefault, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its calls are now typed `StatementPlanningCall`, the new name of `CallWithCompanions`, whose `companions` is optional (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -653,8 +653,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac9c7c2e57fb1b10",
-    "reason": "It uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "3e3ec7590c146f8d",
+    "reason": "It uses MigrationOperationClass, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. `variantRows` is renamed `rowDeletions`, since it also holds deletions of reused tables, and it gains `reusedTableCalls` (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -869,8 +869,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "98f539529145bb6e",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "ba1de0569549657f",
+    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It gains the required method `reusedTableCall`, which a target implements to delete every row of a reused table (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -1085,8 +1085,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9fdcbd046b624aca",
-    "reason": "It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationSubject and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "c1594b77ec69ccb9",
+    "reason": "It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationSubject and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It takes StorageRenames, which gains `reusedTables()` and `reusedColumns()` (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -1940,8 +1940,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1bc09628748c9625",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "f683af60d9818b72",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It gains `reusedTables()` and `reusedColumns()`, which list the tables and columns a new object reuses (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -1949,8 +1949,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1bc09628748c9625",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "f683af60d9818b72",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It gains `reusedTables()` and `reusedColumns()`, which list the tables and columns a new object reuses (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -2030,8 +2030,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f691c6ed4f2a6421",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "b17b5631c76f5409",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its calls are now typed `StatementPlanningCall`, the new name of `CallWithCompanions`, whose `companions` is optional (prisma/orm#31295). Its target now has the required method `columnDependents` and the required property `foreignKeyChecksOffByHand` (prisma/orm#31295)."
   },
   {
     "path": "./family/control",
@@ -2039,8 +2039,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f3c0ce0a7cfc0715",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "01b62242479310ef",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It requires a `storageRenames` input, from which it finds reused tables (prisma/orm#31295)."
   },
   {
     "path": "./family/control",

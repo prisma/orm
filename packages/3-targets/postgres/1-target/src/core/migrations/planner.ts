@@ -1,5 +1,6 @@
 import { type Contract, governingControlPolicy } from '@internal/contract/types';
 import type {
+  ColumnDependent,
   MigrationOperationPolicy,
   PlannedStatements,
   SqlMigrationPlannerPlanOptions,
@@ -66,6 +67,7 @@ import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node
 import { PostgresSchemaNodeKind, type SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { plannedConstraintNameRenames } from './constraint-name-renames';
 import {
+  namespaceIdOfDdlSchema,
   renderPostgresSuppression,
   resolveNamespaceIdForDdlSchema,
   resolvePostgresCallControlPolicySubject,
@@ -74,6 +76,7 @@ import {
 } from './control-policy';
 import { buildPostgresPlanDiff } from './diff-database-schema';
 import { droppedRelationNames } from './dropped-relation-names';
+import { foreignKeysBeforePurges } from './foreign-keys-before-purges';
 import { pairCheckRenames, pairIndexRenames } from './index-and-check-renames';
 import {
   coalesceSubtreeIssues,
@@ -87,7 +90,10 @@ import {
   AlterColumnTypeCall,
   CreatePostgresRlsPolicyCall,
   CreateSchemaCall,
+  DeleteEveryRowCall,
+  DropCheckConstraintCall,
   DropColumnCall,
+  DropIndexCall,
   DropNativeEnumTypeCall,
   DropPostgresRlsPolicyCall,
   DropSchemaCall,
@@ -131,7 +137,7 @@ import {
 } from './table-rename-calls';
 import { withChecksAroundTypeChanges } from './type-change-checks';
 import { verifyPostgresNamespacePresence } from './verify-postgres-namespaces';
-import { createWorkingSchema } from './working-schema';
+import { createWorkingSchema, droppedBeforeColumn } from './working-schema';
 
 type PlannerFrameworkComponents = SqlMigrationPlannerPlanOptions extends {
   readonly frameworkComponents: infer T;
@@ -403,6 +409,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       tables: postgresSchemaTables(schema, options.contract),
       types,
       policy: options.policy,
+      storageRenames: statements.value.storageRenames,
       calls: {
         storedKeyCalls: (rewrites) => postgresStoredKeyCalls(rewrites, options.contract),
         storedKeyFillCalls: (fills) => postgresStoredKeyFillCalls(fills, options.contract),
@@ -410,6 +417,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           postgresStoredValueCalls(rewrites, options.contract, types.codecLookup),
         variantRowCalls: (rewrites) =>
           postgresVariantRowCalls(rewrites, options.contract, types.codecLookup),
+        reusedTableCall: ({ namespaceId, table }) =>
+          new DeleteEveryRowCall(emissionSchemaForNamespace(options.contract, namespaceId), table),
         storedValueClasses: postgresStoredValueCallClasses,
       },
     });
@@ -570,6 +579,22 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       }),
       schemaDiffPartition.kept,
     );
+    const purgeReferences = foreignKeysBeforePurges({
+      purges: storedRewrites.value.reusedTableCalls,
+      structural: ordered.structural,
+      schema,
+      ddlSchemaOf,
+    });
+    const refusedDrops = purgeReferences.drops.filter(
+      (call) => !options.policy.allowedOperationClasses.includes(call.operationClass),
+    );
+    if (refusedDrops.length > 0) {
+      return plannerFailure(
+        refusedDrops.map((call) =>
+          conflictForDisallowedCall(call, options.policy.allowedOperationClasses),
+        ),
+      );
+    }
     const droppedByStructural = droppedRelationNames(ordered.structural, schema, ddlSchemaOf);
     const beforeStructural = (call: PostgresOpFactoryCall) => {
       if (!(call instanceof RenameConstraintCall || call instanceof RenameIndexCall)) return false;
@@ -586,8 +611,10 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     };
     const calls = [
       ...statements.value.calls,
+      ...purgeReferences.drops,
+      ...storedRewrites.value.reusedTableCalls,
       ...renamePartition.kept.filter(beforeStructural),
-      ...ordered.structural,
+      ...purgeReferences.structural,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
@@ -635,7 +662,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           fieldEvents: new Map(fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent])),
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
-          variantRows: storedRewrites.value.variantRows,
+          rowDeletions: storedRewrites.value.rowDeletions,
+          referencesAtDeletes: purgeReferences.referencesAtDeletes,
         }),
         {
           fromContract: options.fromContract,
@@ -952,6 +980,90 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
+        foreignKeyChecksOffByHand: undefined,
+        columnDependents: ({ namespaceId, table, column }) => {
+          const first = droppedBeforeColumn(working.current, {
+            schemaName: ddlSchemaOf(namespaceId),
+            table,
+            column,
+          });
+          const ofOwnTable = (object: string): ColumnDependent => ({
+            object,
+            effect: 'dropped',
+            table: { namespaceId, table },
+          });
+          const policy = (
+            name: string,
+            on: { readonly schemaName: string; readonly table: string },
+          ): ColumnDependent => ({
+            object: `row-level security policy "${name}"`,
+            effect: 'dropped',
+            table: {
+              namespaceId: namespaceIdOfDdlSchema(options.contract, on.schemaName),
+              table: on.table,
+            },
+          });
+          const hiddenPolicy = (
+            name: string,
+            on: { readonly schemaName: string; readonly table: string },
+          ): ColumnDependent => ({
+            object: `row-level security policy "${name}"`,
+            name,
+            effect: 'blocking',
+            reason: `on table "${on.schemaName === ddlSchemaOf(namespaceId) ? on.table : `${on.schemaName}.${on.table}`}" uses it, and the database does not show that table to the role db update connects as`,
+          });
+          const unshown = first.unshown.map((dependent) => {
+            const { ownerTable } = dependent;
+            if (ownerTable === undefined || dependent.kind !== 'policy') {
+              return {
+                object:
+                  ownerTable === undefined
+                    ? `${dependent.kind} "${dependent.name}"`
+                    : `${dependent.kind.replace(/^table /, '')} "${dependent.name}" on table "${ownerTable.schemaName}.${ownerTable.table}"`,
+                name: dependent.name,
+                effect: 'blocking' as const,
+              };
+            }
+            const declared =
+              tableAt(
+                options.contract.storage,
+                namespaceIdOfDdlSchema(options.contract, ownerTable.schemaName),
+                ownerTable.table,
+              ) !== undefined;
+            return declared
+              ? hiddenPolicy(dependent.name, ownerTable)
+              : policy(dependent.name, ownerTable);
+          });
+          return {
+            objects: [
+              ...first.policies.map((found) =>
+                policy(found.name, { schemaName: found.schemaName, table: found.table }),
+              ),
+              ...first.checks.map((name) => ofOwnTable(`check "${name}"`)),
+              ...first.indexes.map((name) => ofOwnTable(`index "${name}"`)),
+              ...unshown,
+            ],
+            // A plan with no origin reads the database, whose dependency records name every object that uses the column.
+            complete: options.origin === null,
+          };
+        },
+        dropColumnCalls: ({ namespaceId, table, column }) => {
+          const schemaName = emissionSchemaForNamespace(options.contract, namespaceId);
+          const first = droppedBeforeColumn(working.current, {
+            schemaName: ddlSchemaOf(namespaceId),
+            table,
+            column,
+          });
+          return [
+            ...first.policies.map(
+              (policy) =>
+                new DropPostgresRlsPolicyCall(policy.schemaName, policy.table, policy.name),
+            ),
+            ...first.checks.map((name) => new DropCheckConstraintCall(schemaName, table, name)),
+            ...first.indexes.map((name) => new DropIndexCall(schemaName, table, name)),
+            new DropColumnCall(schemaName, table, column),
+          ];
+        },
         apply: (call) => working.apply(call),
       },
     });
@@ -1087,6 +1199,10 @@ function dropRemovedSchemasStrategy(schemaNames: readonly string[]): CallMigrati
 type StatementCall =
   | RenameTableCall
   | RenameColumnCall
+  | DropCheckConstraintCall
+  | DropIndexCall
+  | DropPostgresRlsPolicyCall
+  | DropColumnCall
   | CreateSchemaCall
   | SetTableSchemaCall
   | RenameSchemaCall;

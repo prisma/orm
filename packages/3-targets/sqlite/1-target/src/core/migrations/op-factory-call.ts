@@ -75,6 +75,7 @@ import {
 } from './operations/stored-keys';
 import {
   type CascadingForeignKey,
+  deleteEveryRow,
   deleteRows,
   deleteRowsLabel,
   removeStoredValue,
@@ -95,6 +96,7 @@ import {
   renameTableSteps,
   renameTableViaName,
 } from './operations/tables';
+import { triggersLostCheck } from './operations/trigger-checks';
 import { buildCreateIndexSql, buildDropIndexSql } from './planner-ddl-builders';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { buildTargetDetails } from './planner-target-details';
@@ -719,12 +721,16 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
   readonly summary: string;
   readonly postchecks: readonly RecreatePostcheck[];
   readonly label: string;
+  /** The label the call was given in place of `Recreate table <name>`, which the migration it writes keeps. */
+  readonly givenLabel: string | undefined;
   /** The conversion each named column of the new table is copied through, in place of the live column. */
   readonly copyExpressions: Readonly<Record<string, SqlSlot>>;
   /** The value each named new column takes in the existing rows. */
   readonly temporaryValues: Readonly<Record<string, SqlSlot>>;
   /** The columns whose type changes; the rebuild checks each after its copy, as a conversion when it has a copy expression and as SQLite's cast otherwise. */
   readonly retypedColumns: readonly string[];
+  /** The column the rebuild drops when it first checks that the table has no trigger, which it would drop. */
+  readonly checkTriggers: { readonly droppedColumn: string } | undefined;
 
   constructor(args: {
     tableName: string;
@@ -732,11 +738,13 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
     schemaColumnNames: readonly string[];
     indexes: readonly SqliteIndexSpec[];
     summary: string;
+    label?: string;
     postchecks: readonly RecreatePostcheck[];
     operationClass: MigrationOperationClass;
     copyExpressions?: Readonly<Record<string, SqlSlot>>;
     temporaryValues?: Readonly<Record<string, SqlSlot>>;
     retypedColumns?: readonly string[];
+    checkTriggers?: { readonly droppedColumn: string };
   }) {
     super();
     refuseUnsafeCopyExpressions(args.tableName, 'copyExpressions', args.copyExpressions ?? {});
@@ -755,6 +763,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
     this.copyExpressions = Object.freeze({ ...args.copyExpressions });
     this.temporaryValues = Object.freeze({ ...args.temporaryValues });
     this.retypedColumns = Object.freeze([...(args.retypedColumns ?? [])]);
+    this.checkTriggers = args.checkTriggers;
     this.tableName = args.tableName;
     this.contractTable = args.contractTable;
     this.schemaColumnNames = args.schemaColumnNames;
@@ -762,7 +771,8 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
     this.summary = args.summary;
     this.postchecks = args.postchecks;
     this.operationClass = args.operationClass;
-    this.label = `Recreate table ${args.tableName}`;
+    this.givenLabel = args.label;
+    this.label = args.label ?? `Recreate table ${args.tableName}`;
     this.freeze();
   }
 
@@ -785,9 +795,11 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
         schemaColumnNames: this.schemaColumnNames,
         indexes: this.indexes,
         summary: this.summary,
+        ...ifDefined('label', this.givenLabel),
         postchecks: this.postchecks,
         operationClass: this.operationClass,
         retypedColumns: this.retypedColumns,
+        ...ifDefined('checkTriggers', this.checkTriggers),
         ...(copies.length === 0 ? {} : { copyExpressions: sqlOfSlots(this.copyExpressions) }),
         ...(Object.keys(this.temporaryValues).length === 0
           ? {}
@@ -825,6 +837,9 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
       ['schemaColumnNames', jsonToTsSource(this.schemaColumnNames)],
       ['indexes', jsonToTsSource(this.indexes)],
       ['summary', jsonToTsSource(this.summary)],
+      ...(this.givenLabel === undefined
+        ? []
+        : [['label', jsonToTsSource(this.givenLabel)] as const]),
       ['postchecks', tsArraySource(this.postchecks.map(renderPostcheck))],
       ['operationClass', jsonToTsSource(this.operationClass)],
       ...(Object.keys(this.copyExpressions).length === 0
@@ -836,6 +851,9 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
       ...(this.retypedColumns.length === 0
         ? []
         : [['retypedColumns', jsonToTsSource(this.retypedColumns)] as const]),
+      ...(this.checkTriggers === undefined
+        ? []
+        : [['checkTriggers', jsonToTsSource(this.checkTriggers)] as const]),
     ]);
     return { source: `this.recreateTable(${args})`, imports: sql.imports() };
   }
@@ -900,11 +918,18 @@ export class DropColumnCall extends SqliteOpFactoryCallNode {
   readonly tableName: string;
   readonly columnName: string;
   readonly label: string;
+  /** Whether the drop first checks that no trigger names the column, which a plan made from the contracts cannot see. */
+  readonly checkTriggers: boolean;
 
-  constructor(tableName: string, columnName: string) {
+  constructor(
+    tableName: string,
+    columnName: string,
+    options: { readonly checkTriggers?: boolean } = {},
+  ) {
     super();
     this.tableName = tableName;
     this.columnName = columnName;
+    this.checkTriggers = options.checkTriggers ?? false;
     this.label = `Drop column "${columnName}" from "${tableName}"`;
     this.freeze();
   }
@@ -942,6 +967,9 @@ export class DropColumnCall extends SqliteOpFactoryCallNode {
           present.params,
           expectPresent(`column "${this.columnName}" on "${this.tableName}"`),
         ),
+        ...(this.checkTriggers
+          ? [triggersLostCheck({ table: this.tableName, column: this.columnName, rebuilt: false })]
+          : []),
       ],
       execute: [
         step(
@@ -961,7 +989,7 @@ export class DropColumnCall extends SqliteOpFactoryCallNode {
   }
 
   renderTypeScript(): string {
-    return `this.dropColumn({ table: ${jsonToTsSource(this.tableName)}, column: ${jsonToTsSource(this.columnName)} })`;
+    return `this.dropColumn({ table: ${jsonToTsSource(this.tableName)}, column: ${jsonToTsSource(this.columnName)}${this.checkTriggers ? ', checkTriggers: true' : ''} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {
@@ -979,13 +1007,15 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
   readonly tableName: string;
   readonly indexName: string;
   readonly columns: readonly string[];
+  readonly unique: boolean;
   readonly label: string;
 
-  constructor(tableName: string, indexName: string, columns: readonly string[]) {
+  constructor(tableName: string, indexName: string, columns: readonly string[], unique = false) {
     super();
     this.tableName = tableName;
     this.indexName = indexName;
     this.columns = columns;
+    this.unique = unique;
     this.label = `Create index ${indexName} on ${tableName}`;
     this.freeze();
   }
@@ -1028,7 +1058,7 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
       execute: [
         step(
           `create index "${this.indexName}"`,
-          buildCreateIndexSql(this.tableName, this.indexName, this.columns),
+          buildCreateIndexSql(this.tableName, this.indexName, this.columns, this.unique),
         ),
       ],
       postcheck: [
@@ -1038,13 +1068,14 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
           present.params,
           expectPresent(`index "${this.indexName}"`),
         ),
-        indexDefinitionCheck(this.tableName, this.indexName, this.columns, false),
+        indexDefinitionCheck(this.tableName, this.indexName, this.columns, this.unique),
       ],
     };
   }
 
   renderTypeScript(): string {
-    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns)} })`;
+    const unique = this.unique ? ', unique: true' : '';
+    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns)}${unique} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {
@@ -1430,6 +1461,33 @@ export class DeleteRowsCall extends SqliteOpFactoryCallNode {
   }
 }
 
+/** Deletes every row of a table. */
+export class DeleteEveryRowCall extends SqliteOpFactoryCallNode {
+  readonly factoryName = 'deleteEveryRow' as const;
+  readonly operationClass = 'destructive' as const;
+  readonly tableName: string;
+  readonly label: string;
+
+  constructor(tableName: string) {
+    super();
+    this.tableName = tableName;
+    this.label = `Delete every row of "${tableName}"`;
+    this.freeze();
+  }
+
+  toOp(): Op {
+    return deleteEveryRow(this.tableName);
+  }
+
+  renderTypeScript(): string {
+    return `this.deleteEveryRow({ table: ${jsonToTsSource(this.tableName)} })`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return [];
+  }
+}
+
 function requireCascade(
   foreignKey: CascadingForeignKey,
   factory: string,
@@ -1796,6 +1854,7 @@ export type SqliteOpFactoryCall =
   | RemoveStoredKeyCall
   | FillStoredKeyCall
   | DeleteRowsCall
+  | DeleteEveryRowCall
   | DataTransformCall
   | RawSqlCall;
 

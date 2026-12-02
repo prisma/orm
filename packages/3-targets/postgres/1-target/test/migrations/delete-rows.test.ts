@@ -1,6 +1,6 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
-import { DeleteRowsCall } from '../../src/core/migrations/op-factory-call';
+import { DeleteEveryRowCall, DeleteRowsCall } from '../../src/core/migrations/op-factory-call';
 import { postgresTypeLookups } from '../postgres-type-lookups';
 
 describe('deleteRows', () => {
@@ -54,5 +54,48 @@ describe('deleteRows', () => {
           'deleteRows({ schema: "app", table: "issue", column: "kind" }): value must be a string or a number; got null',
       }),
     );
+  });
+});
+
+describe('deleteEveryRow', () => {
+  it('deletes every row of the table, and checks afterwards that it has none', async () => {
+    expect(await new DeleteEveryRowCall('app', 'accounts').toOp()).toEqual({
+      id: 'deleteEveryRow.accounts',
+      label: 'Delete every row of "accounts"',
+      operationClass: 'destructive',
+      target: { id: 'postgres', details: { schema: 'app', objectType: 'table', name: 'accounts' } },
+      precheck: [
+        {
+          description:
+            'ensure row-level security lets the role that runs this migration see every row of "accounts"; otherwise the delete removes only the rows that role can see. Run the migration as a superuser or as a role with BYPASSRLS. The owner of "accounts" also sees every row, unless the table forces row-level security',
+          sql: `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass('"app"."accounts"')), false) AS result`,
+          params: [],
+        },
+      ],
+      execute: [
+        {
+          description: 'delete every row of "accounts"',
+          sql: 'DELETE FROM "app"."accounts"',
+          params: [],
+        },
+      ],
+      postcheck: [
+        {
+          description:
+            'verify "accounts" has no row, and row-level security does not filter its rows',
+          sql: `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass('"app"."accounts"')), false) AND NOT EXISTS (SELECT 1 FROM "app"."accounts") AS result`,
+          params: [],
+        },
+      ],
+    });
+  });
+
+  it('renders the call with only the table', () => {
+    const call = new DeleteEveryRowCall(UNBOUND_NAMESPACE_ID, 'accounts');
+    expect([call.label, call.renderTypeScript(), call.importRequirements()]).toEqual([
+      'Delete every row of "accounts"',
+      'this.deleteEveryRow({ table: "accounts" })',
+      [],
+    ]);
   });
 });

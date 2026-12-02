@@ -132,7 +132,6 @@ export {
 export {
   advanceRefSafely,
   buildRefAdvancementFields,
-  type ContractIR,
   computeRefAdvancementName,
   executeRefAdvancement,
   NO_REF_ADVANCEMENT,
@@ -141,6 +140,7 @@ export {
 } from '../control-api/operations/ref-advancement';
 export { resolveContractRef, resolveMigrationRef } from '../control-api/operations/ref-resolution';
 export { readMigrationRefs } from '../control-api/operations/refs';
+export type { ContractIR } from '../control-api/operations/storage-contract';
 export type {
   RenderContractDtsFailure,
   RenderContractDtsFailureCode,

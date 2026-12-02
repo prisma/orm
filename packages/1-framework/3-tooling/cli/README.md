@@ -916,6 +916,8 @@ interface ControlFamilyInstance {
 
 Initialize a database schema from the contract. This command plans and applies **additive-only** operations (create missing tables/columns/constraints/indexes) until the database satisfies the contract, then writes the contract signature.
 
+Every apply of `db init` or `db update` writes the contract snapshot under `migrations/snapshots/<hash>/`, even with `--db` and no ref, so a later `db update` against that database plans from it; commit that folder to version control.
+
 **Command:**
 ```bash
 prisma db init [--db <url>] [--advance-ref <name> | --no-advance-ref] [--config <path>] [--dry-run] [--json] [-v] [-q] [--color/--no-color]
@@ -924,7 +926,7 @@ prisma db init [--db <url>] [--advance-ref <name> | --no-advance-ref] [--config 
 Options:
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection` if set)
 - `--advance-ref <name>`: After a successful run, advance the named ref instead of `db`, whether or not `--db` is given and in CI too
-- `--no-advance-ref`: Advance no ref and write no snapshot. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
+- `--no-advance-ref`: Advance no ref. The run still stores the snapshot of the contract it applied. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
 - `--config <path>`: Optional. Path to `prisma.config.ts` (defaults to `./prisma.config.ts` if present)
 - `--dry-run`: Only show the migration plan, do not apply it
 - `--json [format]`: Output as JSON (`object` only; `ndjson` is not supported for this command)
@@ -960,8 +962,8 @@ prisma db init --json
 
 - Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`.
 - `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
-- A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref; or, when the snapshot store could not be read, repairing that entry first.
-- Without a ref the run also stores no snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads.
+- A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref, or with them when the run's snapshot could not record their answer; or, when the snapshot store could not be read, repairing that entry first.
+- With or without a ref, an apply stores the snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads. A snapshot that cannot be written is the warning `MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN`, and the command still exits 0.
 - `--dry-run` reports the ref an apply would advance as `plannedAdvanceRef` and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).
 
 **Config File Requirements:**
@@ -1117,15 +1119,15 @@ prisma db update [--db <url>] [--to <contract>] [--advance-ref <name> | --no-adv
 - `db update` advances the `db` ref when the connection comes from `config.db.connection` and the CLI does not detect CI.
 - It reports `MIGRATION.REF_NOT_ADVANCED_IN_CI` when CI detection alone stops it.
 - It advances the ref `--advance-ref <name>` names in every case, and none with `--no-advance-ref`.
-- It reports a ref it cannot write as the warning `MIGRATION.REF_NOT_WRITTEN`, exiting 0.
+- It reports a ref it cannot write as the warning `MIGRATION.REF_NOT_WRITTEN`, and a snapshot it cannot write as `MIGRATION.CONTRACT_SNAPSHOT_NOT_WRITTEN`, exiting 0. When the snapshot carried an answer to its questions, the warning says the answer was not recorded and gives the command that records it.
 
 **Rename statements (`--rename <old>:<new>`, repeatable):** tell `db update` that a model or field was renamed, so it renames the table or column, or on MongoDB the collection or the field in every document, instead of dropping and creating it. The statements work exactly as they do for `migration plan` (see below), and produce the same operations.
 
 Where the origin of the statements comes from:
 
-- The origin contract they resolve against is the contract the database's contract signature names, read from the local snapshot store (`migrations/snapshots/<hash>/`). The snapshot is read on every run, so the planner sees the prior contract whenever one is stored; a missing or unreadable snapshot fails only a run with `--rename`. Either way the plan applies from whatever state the database is in, as `db update` always has.
-- `db update` keeps a snapshot of the contract it applies whenever it advances a ref: the `db` ref by default, or with `--db <url>` or in CI only the ref you name with `--advance-ref <name>`. So to use renames against a database you update with `--db <url>` or in CI, give that earlier run `--advance-ref <name>`.
-- Without a readable snapshot, a run with statements fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, naming the hash and the directory it looked in, and gives the steps that store the missing snapshot: emit the contract the database is at, run `db update --advance-ref <name> --dry-run` against it and check that it plans no operations, then run it without `--dry-run`, which changes nothing in the database and stores the snapshot, then emit the new contract and run the rename. A database with no signature has nothing to rename, and fails the same way.
+- The origin contract they resolve against is the contract the database's contract signature names, read from the local snapshot store (`migrations/snapshots/<hash>/`). The snapshot is read on every run, so the planner sees the prior contract whenever one is stored; a missing snapshot fails only a run with `--rename`, and one that exists but cannot be read fails every run with `MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE`. Either way the plan applies from whatever state the database is in, as `db update` always has.
+- `db update` stores a snapshot of each contract it applies, with or without a ref, so this holds after a run with `--db <url>`, in CI, or with `--no-advance-ref` too.
+- Without a snapshot, a run with statements fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, naming the hash and the directory it looked in, and gives the steps that store the missing snapshot: emit the contract the database is at, run `db update --dry-run` against it and check that it plans no operations, then run it without `--dry-run`, which changes nothing in the database and stores the snapshot, then emit the new contract and run the rename. A database with no signature has nothing to rename, and fails the same way.
 - Running the same statements a second time fails with `MIGRATION.STATEMENT_UNRESOLVED`, because the database is now at a contract that no longer has the old names.
 
 The statements the plan applied are listed under `Statements applied` after the operations (dry run and apply), and as `appliedStatements` in `--json` output, each with its `description` and `operationIndexes`, the positions in `operations` of the operations it accounts for.

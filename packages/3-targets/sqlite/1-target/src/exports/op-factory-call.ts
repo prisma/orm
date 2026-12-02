@@ -3,6 +3,7 @@ export {
   CreateIndexCall,
   CreateTableCall,
   DataTransformCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropIndexCall,

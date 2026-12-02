@@ -17,6 +17,7 @@ import type {
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import {
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropTableCall,
@@ -80,9 +81,10 @@ function temporaryValuesOf(call: RecreateTableCall): CallSubjects['temporaryValu
   );
 }
 
-/** What to do about the rows of `tables` that reference deleted rows, which the SQLite runner does not delete. */
-function referencedRowsAdvice(tables: readonly string[]): string {
-  return `SQLite migrations run with foreign keys off, so deleting these rows does not delete the rows of ${tables.map((table) => `"${table}"`).join(', ')} that reference them: the apply then fails at PRAGMA foreign_key_check. Delete or change those rows first.`;
+/** What to do about the rows of `tables` that reference deleted rows, true of any delete of them, by a plan or by hand. */
+function referencedRowsAdvice(deletedFrom: string, tables: readonly string[]): string {
+  const referencing = `rows of ${tables.map((table) => `"${table}"`).join(', ')}`;
+  return `${referencing.charAt(0).toUpperCase()}${referencing.slice(1)} may reference rows of "${deletedFrom}". SQLite migrations run with foreign keys off, so the migration would delete the rows of "${deletedFrom}", leave the ${referencing} that reference them, and then fail its foreign key check. Before it runs, delete those ${referencing} or point them at other rows. If you delete the rows of "${deletedFrom}" by hand with foreign keys on, SQLite applies each foreign key's ON DELETE to the ${referencing}.`;
 }
 
 /**
@@ -94,7 +96,7 @@ export function sqliteCallSubjects(
   fieldEvents: ReadonlyMap<OpFactoryCall, FieldEventCall>,
   storedValues: ReadonlyMap<OpFactoryCall, StoredValueSubject> = new Map(),
   storedKeys: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate> = new Map(),
-  variantRows: ReadonlyMap<OpFactoryCall, ModelCoordinate> = new Map(),
+  rowDeletions: ReadonlyMap<OpFactoryCall, ModelCoordinate> = new Map(),
   referencingTables: (table: string) => readonly string[] = () => [],
 ): readonly CallSubjects[] {
   const lostColumns = new Set<string>();
@@ -109,6 +111,7 @@ export function sqliteCallSubjects(
         !(call instanceof RemoveStoredValueCall) &&
         !(call instanceof RemoveStoredKeyCall) &&
         !(call instanceof DeleteRowsCall) &&
+        !(call instanceof DeleteEveryRowCall) &&
         !fieldEvents.has(call),
     ),
   );
@@ -140,8 +143,10 @@ export function sqliteCallSubjects(
         temporaryValues: [],
       };
     }
-    if (call instanceof DeleteRowsCall) {
-      const cascaded = new Set(call.cascade.map(({ table }) => table));
+    if (call instanceof DeleteRowsCall || call instanceof DeleteEveryRowCall) {
+      const cascaded = new Set(
+        call instanceof DeleteRowsCall ? call.cascade.map(({ table }) => table) : [],
+      );
       const referencing = referencingTables(call.tableName).filter((table) => !cascaded.has(table));
       return {
         operationCount,
@@ -149,10 +154,12 @@ export function sqliteCallSubjects(
         dataLoss: [
           {
             ...lost(tableTarget(call.tableName)),
-            ...ifDefined('model', variantRows.get(call)),
+            ...ifDefined('model', rowDeletions.get(call)),
             ...ifDefined(
               'keepDataAdvice',
-              referencing.length === 0 ? undefined : referencedRowsAdvice(referencing),
+              referencing.length === 0
+                ? undefined
+                : referencedRowsAdvice(call.tableName, referencing),
             ),
           },
         ],

@@ -68,7 +68,12 @@ import type {
 } from '@internal/sql-schema-ir/types';
 import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { type SqliteCodecRegistry, sqliteNowExpressionFor } from '@internal/target-sqlite/codecs';
-import { PRISMA_TABLE_NAMES, RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
+import {
+  PRISMA_TABLE_NAMES,
+  RESERVED_TABLE_NAMES,
+  type SqliteSchemaObjectRow,
+  sqliteDependentsAnnotations,
+} from '@internal/target-sqlite/contract-free';
 import type { SqliteCreateTable, SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { readSqliteDefault } from '@internal/target-sqlite/default-normalizer';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
@@ -661,6 +666,12 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
       [JSON.stringify([...RESERVED_TABLE_NAMES])],
     );
 
+    const viewsAndTriggers = await driver.query<SqliteSchemaObjectRow>(
+      `SELECT type, name, tbl_name, sql FROM sqlite_master
+       WHERE type IN ('view', 'trigger') AND sql IS NOT NULL
+       ORDER BY type, name`,
+    );
+
     const tables: Record<string, SqlTableIR> = {};
 
     for (const tableRow of tablesResult.rows) {
@@ -798,6 +809,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
           foreignKeys,
           uniques,
           indexes,
+          ...ifDefined(
+            'annotations',
+            sqliteDependentsAnnotations(tableName, Object.keys(columns), viewsAndTriggers.rows),
+          ),
         }),
       );
     }

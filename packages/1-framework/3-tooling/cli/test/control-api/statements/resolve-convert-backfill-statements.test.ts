@@ -45,7 +45,6 @@ const missingOrigin: StatementOrigin = {
   kind: 'missing',
   hash: 'sha256:abc',
   snapshotDirectory: 'migrations/snapshots',
-  unreadable: undefined,
 };
 
 const convert = (text: string): StatementText => ({ verb: 'convert', text });

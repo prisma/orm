@@ -38,6 +38,7 @@ import {
 } from '../../control-api/operations/plan-arguments';
 import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
+import { prepareAppliedSnapshot } from '../../control-api/operations/storage-contract';
 import { matchConsents } from '../../control-api/statements/plan-questions';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { statementFlag } from '../../control-api/statements/statement-flag';
@@ -78,20 +79,21 @@ import {
   permitPolicyChangeFlag,
   REF_ADVANCEMENT_HELP,
 } from '../flags';
-import { displayPath, migrationsDirFor } from '../migration/paths';
+import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { promptPlanQuestions } from '../plan-question-prompt';
 import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
+import { unchangedStorageDeleteWarning } from './deleted-data';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun, storageHashOf } from './prepare';
+import { recordAppliedContract } from './record-applied-contract';
 import {
   planOrApplyRefFields,
-  prepareRefAdvancement,
-  type RefAdvancement,
   refAdvancementDecision,
+  refAdvancementOf,
   refAdvancementRefusal,
 } from './ref-advancement';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
@@ -292,6 +294,40 @@ function updateDocument(inputs: {
   };
 }
 
+function answerRerunAdvancing(
+  withStatements: ((refFlags: readonly string[]) => readonly string[]) | undefined,
+  rerunWith: (refFlags: { advanceRef?: string }) => readonly string[],
+): ((name: string) => readonly string[]) | undefined {
+  return withStatements === undefined
+    ? undefined
+    : (name) => withStatements(rerunWith({ advanceRef: name }));
+}
+
+/**
+ * Whether a `--delete` of a namespace the run was given answered this question: it answers every
+ * question about a model or field of that namespace, so a rerun needs only the namespace.
+ */
+function deletedByGivenNamespace(
+  verb: string,
+  removedNamespace: string | undefined,
+  given: readonly StatementText[],
+): boolean {
+  return (
+    verb === 'delete' &&
+    removedNamespace !== undefined &&
+    given.some((statement) => statement.verb === 'delete' && statement.text === removedNamespace)
+  );
+}
+
+function uniqueStatements(statements: readonly StatementText[]): readonly StatementText[] {
+  return statements.filter(
+    (statement, index) =>
+      statements.findIndex(
+        ({ verb, text }) => verb === statement.verb && text === statement.text,
+      ) === index,
+  );
+}
+
 /** The delete and allow values the engine still holds for the questions, read without taking them. */
 function unansweredConsents(statements: {
   readonly values: () => readonly { readonly verb: string; readonly text: string }[];
@@ -470,27 +506,29 @@ export function createDbUpdateCommand(
       if (refusal !== undefined) {
         return notOk(normalizeError(refusal));
       }
-      let advancement: RefAdvancement | null = null;
-      if (decision.kind === 'advance') {
-        const ready = await prepareRefAdvancement({
-          name: decision.name,
-          targetHash: destination?.hash ?? storageHashOf(prepared.value.contractJson),
-          migrationsDir,
-          contractJson,
-          contractJsonPath: snapshotContractPath,
-          config: ctx.config,
-          client,
-        });
-        if (!ready.ok) {
-          return notOk(normalizeError(ready.failure));
-        }
-        advancement = ready.value;
+      const preflight = await prepareAppliedSnapshot({
+        contractJson,
+        contractJsonPath: snapshotContractPath,
+        config: ctx.config,
+        client,
+        ...(destination?.source === 'snapshot'
+          ? { snapshot: { rewrittenBy: destinationRewrite } }
+          : {}),
+      });
+      if (!preflight.ok) {
+        return notOk(normalizeError(preflight.failure));
       }
+      const snapshotIR = preflight.value;
+      const advancement = refAdvancementOf(decision, snapshotIR);
 
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
+      let snapshotDiagnostics: readonly Diagnostic[] = [];
+      let answerLostRerun: ((refFlags: readonly string[]) => readonly string[]) | undefined;
+      const answers: StatementText[] = [];
+      const promptAnswers = promptPlanQuestions(ctx.prompt, ctx.statements);
       try {
         await client.connect(dbConnection);
 
@@ -508,7 +546,19 @@ export function createDbUpdateCommand(
           statements: [...planned, ...previewConsents],
           ...ifDefined('ref', destination?.ref),
           ...(args.flags.permitPolicyChange === true ? { permitPolicyChange: true } : {}),
-          answerQuestions: promptPlanQuestions(ctx.prompt, ctx.statements),
+          answerQuestions: async (questions, ...rest) => {
+            const answered = await promptAnswers(questions, ...rest);
+            answered.forEach((answer, index) => {
+              if (
+                answer !== undefined &&
+                isStatementVerb(answer.verb) &&
+                !deletedByGivenNamespace(answer.verb, questions[index]?.removedNamespace, given)
+              ) {
+                answers.push({ verb: answer.verb, text: answer.text });
+              }
+            });
+            return answered;
+          },
           invocation: {
             ...cliInvocation(ctx, args.flags.db),
             rerunArgs: rerunFlags(args.flags),
@@ -517,12 +567,6 @@ export function createDbUpdateCommand(
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
           onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
-          onUnreadableOrigin: ({ path, reason }) =>
-            ctx.report({
-              kind: 'message',
-              severity: 'warn',
-              text: `Could not read the contract snapshot ${displayPath(path, ctx.cwd)}, which holds the contract the database is at: ${reason}. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
-            }),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
@@ -530,6 +574,65 @@ export function createDbUpdateCommand(
           return notOk(normalizeError(result.failure));
         }
 
+        if (result.value.mode === 'apply') {
+          const appliedHash =
+            result.value.signature?.storageHash ?? result.value.destination.storageHash;
+          const storageUnchanged = result.value.originStorageHash === appliedHash;
+          const answerAtStake =
+            storageUnchanged && result.value.appliedStatements.length > 0
+              ? (refFlags: readonly string[]) => [
+                  ...refFlags,
+                  ...uniqueStatements([...given, ...answers]).map(statementFlag),
+                ]
+              : undefined;
+          const recorded = await recordAppliedContract(
+            {
+              config: ctx.config,
+              migrationsDir,
+              hash: appliedHash,
+              contractIR: snapshotIR,
+              answered: storageUnchanged,
+            },
+            {
+              command: 'db update',
+              changed: 'Database updated',
+              rerun: cliCommand(
+                cliInvocation(ctx, args.flags.db),
+                'db update',
+                rerunFlags(args.flags),
+              ),
+              answer:
+                answerAtStake === undefined
+                  ? undefined
+                  : {
+                      applied: result.value.appliedStatements,
+                      deleted: result.value.deletedSubjects ?? [],
+                      rerun: cliCommand(
+                        cliInvocation(ctx, args.flags.db),
+                        'db update',
+                        answerAtStake(rerunFlags(args.flags)),
+                      ),
+                    },
+            },
+          );
+          if (recorded.kind === 'not-written') {
+            snapshotDiagnostics = [recorded.diagnostic];
+            answerLostRerun = answerAtStake;
+          } else if (recorded.warning !== undefined) {
+            ctx.report({ kind: 'message', severity: 'warn', text: recorded.warning });
+          }
+          if (
+            storageUnchanged &&
+            recorded.kind === 'written' &&
+            result.value.appliedStatements.some(({ verb }) => verb === 'delete')
+          ) {
+            ctx.report({
+              kind: 'message',
+              severity: 'warn',
+              text: unchangedStorageDeleteWarning(result.value.deletedSubjects ?? []),
+            });
+          }
+        }
         const refs = await planOrApplyRefFields(
           {
             mode,
@@ -546,9 +649,10 @@ export function createDbUpdateCommand(
             changed: 'Database updated',
             invocation: cliInvocation(ctx, args.flags.db),
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
+            ...ifDefined('answerRerun', answerRerunAdvancing(answerLostRerun, rerunWith)),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...snapshotDiagnostics, ...refs.diagnostics];
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({

@@ -7,6 +7,7 @@ import { asNamespaceId } from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
+  DeleteEveryRowCall,
   DeleteRowsCall,
   RemoveStoredValueCall,
   ReplaceStoredValueCall,
@@ -201,6 +202,105 @@ describe('Postgres stored value operations', { concurrent: false }, () => {
     await runTwice(await new DeleteRowsCall('app', 'task', 'rank', 3).toOp());
 
     expect(await rows('state')).toEqual([{ id: 2, state: 'Feature' }]);
+  });
+
+  describe('deleting every row of a table with row-level security on', () => {
+    const roles = ['task_member', 'task_owner'] as const;
+
+    async function rowSecurityOn(): Promise<void> {
+      await driver.query(`insert into app.task (id, state) values (1, 'seen'), (2, 'hidden')`);
+      for (const role of roles) {
+        await driver.query(`do $$ begin
+          if exists (select 1 from pg_roles where rolname = '${role}') then
+            drop owned by ${role};
+            drop role ${role};
+          end if;
+        end $$`);
+        await driver.query(`create role ${role} nologin`);
+        await driver.query(`grant usage on schema app, prisma to ${role}`);
+        await driver.query(`grant all on all tables in schema app, prisma to ${role}`);
+        await driver.query(`grant all on all sequences in schema prisma to ${role}`);
+        await driver.query(`do $$ begin
+          if exists (select 1 from pg_namespace where nspname = '_prisma_dev_wal') then
+            grant usage on schema _prisma_dev_wal to ${role};
+            grant all on all tables in schema _prisma_dev_wal to ${role};
+            grant all on all sequences in schema _prisma_dev_wal to ${role};
+          end if;
+        end $$`);
+      }
+      await driver.query('alter table app.task owner to task_owner');
+      await driver.query('alter table app.task enable row level security');
+    }
+
+    async function runAs(role: (typeof roles)[number] | undefined) {
+      const op = await new DeleteEveryRowCall('app', 'task').toOp();
+      if (role !== undefined) await driver.query(`set role ${role}`);
+      try {
+        return await runnerResult(op);
+      } finally {
+        await driver.query('reset role');
+      }
+    }
+
+    const stopped = async () => ({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message: `Operation deleteEveryRow.task failed during precheck: ${(await new DeleteEveryRowCall('app', 'task').toOp()).precheck[0]?.description}`,
+    });
+    const unchanged = [
+      { id: 1, state: 'seen' },
+      { id: 2, state: 'hidden' },
+    ];
+
+    it('stops, and changes nothing, for a role whose rows a policy filters', {
+      timeout: testTimeout,
+    }, async () => {
+      await rowSecurityOn();
+      const asMember = async (using: string) => {
+        await driver.query('drop policy if exists task_seen on app.task');
+        await driver.query(`create policy task_seen on app.task to task_member using (${using})`);
+        const { code, message } = (await runAs('task_member')).assertNotOk();
+        return { code, message };
+      };
+
+      expect([await asMember(`state = 'seen'`), await asMember('false')]).toEqual([
+        await stopped(),
+        await stopped(),
+      ]);
+      expect(await rows('state')).toEqual(unchanged);
+    });
+
+    it('stops, and changes nothing, for the owner when the table forces row-level security', {
+      timeout: testTimeout,
+    }, async () => {
+      await rowSecurityOn();
+      await driver.query('alter table app.task force row level security');
+
+      const { code, message } = (await runAs('task_owner')).assertNotOk();
+
+      expect({ code, message }).toEqual(await stopped());
+      expect(await rows('state')).toEqual(unchanged);
+    });
+
+    it('deletes every row as the owner when the table does not force row-level security', {
+      timeout: testTimeout,
+    }, async () => {
+      await rowSecurityOn();
+
+      (await runAs('task_owner')).assertOk();
+
+      expect(await rows('state')).toEqual([]);
+    });
+
+    it('deletes every row as a superuser when the table forces row-level security', {
+      timeout: testTimeout,
+    }, async () => {
+      await rowSecurityOn();
+      await driver.query('alter table app.task force row level security');
+
+      (await runAs(undefined)).assertOk();
+
+      expect(await rows('state')).toEqual([]);
+    });
   });
 
   it('finds a table of the unbound namespace on the search path', {

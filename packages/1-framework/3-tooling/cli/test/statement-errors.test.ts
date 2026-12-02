@@ -19,20 +19,20 @@ function adviceOf(error: ReturnType<typeof errorStatementOriginUnknown>): readon
 describe('errorStatementOriginUnknown', () => {
   it('names the database in the db update commands that store the snapshot, when the run was given --db', () => {
     const error = errorStatementOriginUnknown(
-      { hash: HASH, snapshotDirectory: DIR, unreadable: undefined },
+      { hash: HASH, snapshotDirectory: DIR },
       { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: true },
     );
     expect({
       commands: error.nextActions.flatMap((action) =>
         action.kind === 'run-command' ? [action.command] : [],
       ),
-      step: error.fix?.split('\n')[2]?.split(' (')[0],
+      step: error.fix?.split('\n')[2]?.split(' Then ')[0],
     }).toEqual({
       commands: [
-        '{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>',
-        '{bin} db update --advance-ref db --config app/prisma.config.ts --db <url>',
+        '{bin} db update --dry-run --config app/prisma.config.ts --db <url>',
+        '{bin} db update --config app/prisma.config.ts --db <url>',
       ],
-      step: '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>`',
+      step: '2. Replace any `<url>` with the URL of the database, run `{bin} db update --dry-run --config app/prisma.config.ts --db <url>`, and check that it plans no operations.',
     });
   });
 
@@ -41,15 +41,6 @@ describe('errorStatementOriginUnknown', () => {
       {
         hash: null,
         snapshotDirectory: DIR,
-        unreadable: undefined,
-      },
-      undefined,
-    ),
-    'unreadable snapshot': errorStatementOriginUnknown(
-      {
-        hash: HASH,
-        snapshotDirectory: DIR,
-        unreadable: 'Failed to parse',
       },
       undefined,
     ),
@@ -57,7 +48,6 @@ describe('errorStatementOriginUnknown', () => {
       {
         hash: HASH,
         snapshotDirectory: DIR,
-        unreadable: undefined,
       },
       undefined,
     ),
@@ -87,20 +77,26 @@ describe('errorStatementOriginUnknown', () => {
   it('says why the snapshot is missing and gives the route that stores it first', () => {
     const envelope = variants['missing snapshot'].toEnvelope();
     expect(envelope.why).toContain(
-      'stores the snapshot of the contract it applies only when it advances a ref',
+      'Most likely an earlier release of Prisma, which stored the snapshot only when it advanced a ref, brought the database to this contract, or the snapshot folder was deleted or never committed.',
     );
     expect(envelope.fix).toBe(
       [
         'Store the snapshot of the contract the database is at, then run the rename:',
         '1. Put the contract source back to the version the database is at, and run `{bin} contract emit`.',
-        '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; if `--db` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
-        '3. Put the new contract source back, run `{bin} contract emit`, and run this command again with `--advance-ref db`, or with the ref name you gave in step 2.',
-        'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
+        '2. Replace any `<url>` with the URL of the database, run `{bin} db update --dry-run`, and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
+        '3. Put the new contract source back, run `{bin} contract emit`, and run this command again.',
+        '`migration plan --from` does not apply to `db update`.',
       ].join('\n'),
     );
   });
 
-  it('names the same ref in its actions as in its steps', () => {
+  it('asks for no ref to store the snapshot', () => {
+    for (const advice of adviceOf(variants['missing snapshot'])) {
+      expect(advice).not.toMatch(/--advance-ref|\bref\b/);
+    }
+  });
+
+  it('gives the steps as actions', () => {
     const envelope = variants['missing snapshot'].toEnvelope();
     expect(
       (envelope.nextActions ?? []).map((action) =>
@@ -108,17 +104,9 @@ describe('errorStatementOriginUnknown', () => {
       ),
     ).toEqual([
       ['Put the contract source back to the version the database is at, and emit it'],
-      [
-        'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
-        '{bin} db update --advance-ref db --dry-run',
-      ],
-      [
-        'Then store its snapshot, which changes nothing in the database',
-        '{bin} db update --advance-ref db',
-      ],
-      [
-        'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
-      ],
+      ['Check that it plans no operations', '{bin} db update --dry-run'],
+      ['Then store its snapshot, which changes nothing in the database', '{bin} db update'],
+      ['Put the new contract source back, emit it, and run this command again'],
     ]);
   });
 });
