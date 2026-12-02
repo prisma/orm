@@ -93,7 +93,7 @@ export async function giveSnapshotTheEmittedProfile(inputs: {
     return leftAlone(
       'fails-validation',
       `It fails validation: ${asSentence(rendered.reason)}`,
-      true,
+      refusedAsStored,
     );
   }
 

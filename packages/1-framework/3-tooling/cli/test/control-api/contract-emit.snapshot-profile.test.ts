@@ -75,6 +75,7 @@ function renderedFrom(contract: Contract): EmitResult {
 }
 
 const familyRefuses = 'refusedByFamily';
+const familyRefusesWithCurrentProfile = 'refusedByFamilyWithCurrentProfile';
 
 function configWritingTo(output: string) {
   return {
@@ -86,6 +87,12 @@ function configWritingTo(output: string) {
       create: () => ({
         deserializeContract: (json: Record<string, unknown>) => {
           if (familyRefuses in json) throw new Error('The family does not read this contract');
+          if (
+            familyRefusesWithCurrentProfile in json &&
+            json['profileHash'] === CURRENT_PROFILE_HASH
+          ) {
+            throw new Error('The family does not read this contract with the current profile');
+          }
           return json;
         },
       }),
@@ -368,6 +375,21 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
       kind: 'fails-validation',
       reason: 'It fails validation: The family does not read this contract.',
       refusedByReaders: true,
+    });
+  });
+
+  it('says the family reads a snapshot as it is stored when only the emitted profile makes it fail validation', async () => {
+    await writeSnapshotFiles({
+      json: `${JSON.stringify({ ...contractJsonWith(stale), [familyRefusesWithCurrentProfile]: true })}\n`,
+      dts: contractDtsWith(stale),
+    });
+    const before = await readSnapshot();
+
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'fails-validation',
+      reason:
+        'It fails validation: The family does not read this contract with the current profile.',
+      refusedByReaders: false,
     });
   });
 
