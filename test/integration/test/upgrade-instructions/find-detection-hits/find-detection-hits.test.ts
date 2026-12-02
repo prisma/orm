@@ -23,12 +23,12 @@ const BOOLEAN_CODEC_TYPE = String.raw`(?<!\b(?:import|export)\s+(?:type\s+)?\{[^
 
 const PROJECT: Readonly<Record<string, string>> = {
   'root-hit.ts': 'const codec: BooleanCodecType = make();\n',
-  'src/import-only.ts': "import { BooleanCodecType } from '@prisma/orm-postgres';\n",
+  'src/import-only.ts': "import { BooleanCodecType } from './codec-types';\n",
   'src/multiline-import.ts':
-    "import {\n  type Other,\n  BooleanCodecType,\n} from '@prisma/orm-postgres';\n",
+    "import {\n  type Other,\n  BooleanCodecType,\n} from './codec-types';\n",
   'src/generic.cts': 'type T = BooleanCodecType<string>;\n',
   'src/nested/hit-after-import.mts':
-    "import { BooleanCodecType } from '@prisma/orm-postgres';\nlet c: BooleanCodecType;\n",
+    "import { BooleanCodecType } from './codec-types';\nlet c: BooleanCodecType;\n",
   'src/component.tsx': 'export const C = (p: { c: BooleanCodecType }) => null;\n',
   'src/schema.prisma': 'model User {\n  id Int @id\n}\n\nenum Role {\n  A\n}\n',
   'src/quote.ts': `const q = "it's";\n`,
