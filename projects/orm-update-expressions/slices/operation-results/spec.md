@@ -62,9 +62,14 @@ Every position that takes a callback's condition already turns an expression int
 
 - A node method called on a predicate result, such as `p.title.ilike('%x%').not()`. It is written `not(p.title.ilike('%x%'))` with the exported `not`.
 - A predicate result used as a node: assigned to a variable, parameter or return type annotated `AnyExpression`, or cast to a node class, as in `p.title.ilike('%x%') as OperationExpr`. The node is `p.title.ilike('%x%').buildAst()`.
-- A value result assigned to something annotated with the exact type `ComparisonMethods<...>` it had. A use of its methods keeps compiling.
 
-Decision 17 accepts the first two. The upgrade instructions name all three.
+Decision 17 accepts both, and the upgrade instructions name both.
+
+A value result keeps compiling everywhere, also where it is annotated with the `ComparisonMethods<...>` type it had: the new type has every method of the old one, with parameters that accept more. The first version of this spec listed such an annotation as a third kind that stops compiling. A type test in dispatch 3 showed that it compiles, and the entry was removed on 2026-12-02.
+
+### `fns.and` and `fns.or` with predicate results
+
+A predicate result is a typed operand, so `fns.and(p.title.ilike('%a%'), p.title.fullTextMatches(q))` on non-null fields is typed `nullable: false`. On the base, after slice 1, it is typed `nullable: true`, because a node operand counts as nullable. In the last release (`v8.0.0-rc.26`) `fns.and` returns `nullable: boolean` whatever its operands are, so no released code can depend on `nullable: true` there, and the upgrade instructions have no entry for it.
 
 ### What starts compiling until slice 2 merges
 
@@ -95,7 +100,7 @@ The project's close-out amends ADR 203 and ADR 206, which say that the ORM retur
 
 ## Coherence rationale
 
-One statement, applied in the type of an operation method and in the function that builds it: calling an operation on a field gives an expression, a condition for a predicate and a field of the return codec otherwise, nullable when the receiver is. The reviewer reads one type, one run-time function, their tests, and the instructions for the three things that stop compiling.
+One statement, applied in the type of an operation method and in the function that builds it: calling an operation on a field gives an expression, a condition for a predicate and a field of the return codec otherwise, nullable when the receiver is. The reviewer reads one type, one run-time function, their tests, and the instructions for the two things that stop compiling.
 
 ## Scope
 
@@ -122,7 +127,7 @@ One statement, applied in the type of an operation method and in the function th
 |---|---|---|
 | The type refers to itself: `fullTextHeadline` on a text field returns a text field, which has `fullTextHeadline` | Stop and ask the operator if any package reports "Type instantiation is excessively deep" or the typecheck time of a dependent package grows noticeably | Do not cut the chain at a fixed depth or drop the operations from a result to make it compile. |
 | An operation whose declared return codec is not among the contract's codecs | The result is an expression with `isNull` and `isNotNull`, the methods it has today, and no operations | No other handling. |
-| A call that compiles today and does not compile after the change, other than the three kinds under "What stops compiling" | Stop and ask the operator | The project spec assumes nothing else stops compiling. |
+| A call that compiles today and does not compile after the change, other than the two kinds under "What stops compiling" | Stop and ask the operator | The project spec assumes nothing else stops compiling. |
 | Only Postgres stacks register operations (the Postgres target, pgvector, postgis); the MySQL and SQLite targets register none | Tests run on Postgres | No test contract is invented for the other two. |
 | pgvector's `nearest` collection method reads `asc()` and `lt()` from the result of `cosineDistance` | Its tests are part of the gate | The result keeps both. |
 | `cursor()` and `distinctOn()` refuse an order by an operation result | Unchanged | They read the order item's node. |
