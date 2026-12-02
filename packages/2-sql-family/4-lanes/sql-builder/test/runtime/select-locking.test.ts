@@ -17,6 +17,7 @@ import { buildSelectAst, emptyState } from '../../src/runtime/builder-base';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 import { usersScope } from './test-helpers';
 
 const countOnlyAggregateRegistry = {
@@ -44,6 +45,7 @@ const countOnlyAggregateRegistry = {
 const stubBase = {
   operations: {},
   codecs: {},
+  codecDescriptors: booleanCodecDescriptors,
   queryOperations: { entries: () => ({}) },
   aggregateDescriptors: countOnlyAggregateRegistry,
   types: {},

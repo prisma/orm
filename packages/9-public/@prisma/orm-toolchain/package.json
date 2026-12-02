@@ -1,6 +1,6 @@
 {
   "name": "@prisma/orm-toolchain",
-  "version": "8.0.0-rc.26",
+  "version": "8.0.0-rc.27",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -28,36 +28,33 @@
     "string-width": "^8.3.0",
     "strip-ansi": "^7.2.0",
     "tinyglobby": "catalog:",
+    "typanion": "^3.14.0",
     "validate-npm-package-name": "^7.0.2",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:",
     "wrap-ansi": "^10.0.2"
   },
   "devDependencies": {
-    "@internal/cli": "workspace:8.0.0-rc.26",
-    "@internal/cli-telemetry": "workspace:8.0.0-rc.26",
-    "@internal/config-loader": "workspace:8.0.0-rc.26",
-    "@internal/emitter": "workspace:8.0.0-rc.26",
-    "@internal/language-server": "workspace:8.0.0-rc.26",
-    "@internal/migration-tools": "workspace:8.0.0-rc.26",
-    "@internal/vite-plugin-contract-emit": "workspace:8.0.0-rc.26",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.26",
-    "@repo/tsconfig": "workspace:8.0.0-rc.26",
-    "@repo/tsdown": "workspace:8.0.0-rc.26",
+    "@internal/cli": "workspace:8.0.0-rc.27",
+    "@internal/cli-telemetry": "workspace:8.0.0-rc.27",
+    "@internal/config-loader": "workspace:8.0.0-rc.27",
+    "@internal/emitter": "workspace:8.0.0-rc.27",
+    "@internal/language-server": "workspace:8.0.0-rc.27",
+    "@internal/migration-tools": "workspace:8.0.0-rc.27",
+    "@internal/vite-plugin-contract-emit": "workspace:8.0.0-rc.27",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
+    "@repo/tsconfig": "workspace:8.0.0-rc.27",
+    "@repo/tsdown": "workspace:8.0.0-rc.27",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
     "@prisma/cli-engine": "0.10.4",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.26",
-    "typescript": ">=5.9",
-    "vite": "^7.0.0 || ^8.0.0"
+    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
+    "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
     "typescript": {
-      "optional": true
-    },
-    "vite": {
       "optional": true
     }
   },

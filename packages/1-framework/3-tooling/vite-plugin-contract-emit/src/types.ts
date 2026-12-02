@@ -16,3 +16,42 @@ export interface PrismaVitePluginOptions {
    */
   readonly logLevel?: 'silent' | 'info' | 'debug';
 }
+
+/**
+ * The Vite plugin the factory returns. Declared by shape, not imported from `vite`, so any supported Vite accepts it and `vite` is not a peer of the published package.
+ */
+export interface PrismaVitePlugin {
+  readonly name: string;
+  configResolved(config: { readonly root: string }): void;
+  configureServer(server: PrismaViteDevServer): Promise<void>;
+  handleHotUpdate(context: { readonly file: string }): void;
+}
+
+/** The members of Vite's dev server the plugin uses. */
+export interface PrismaViteDevServer {
+  readonly httpServer: { on(event: 'close', listener: () => void): unknown } | null;
+  readonly watcher: {
+    add(path: string): unknown;
+    unwatch(path: string): unknown;
+    on(event: 'add' | 'change' | 'unlink' | 'close', listener: (path: string) => void): unknown;
+    off(event: 'add' | 'change' | 'unlink', listener: (path: string) => void): unknown;
+  };
+  readonly ws: { send(payload: PrismaViteDevServerPayload): void };
+  readonly moduleGraph: {
+    onFileChange(file: string): void;
+    getModuleById(id: string): PrismaViteModuleNode | undefined;
+  };
+  ssrLoadModule(url: string): Promise<unknown>;
+}
+
+export interface PrismaViteModuleNode {
+  readonly file: string | null;
+  readonly importedModules: Iterable<{ readonly id: string | null }>;
+}
+
+export type PrismaViteDevServerPayload =
+  | { readonly type: 'full-reload' }
+  | {
+      readonly type: 'error';
+      readonly err: { readonly message: string; readonly stack: string; readonly plugin: string };
+    };

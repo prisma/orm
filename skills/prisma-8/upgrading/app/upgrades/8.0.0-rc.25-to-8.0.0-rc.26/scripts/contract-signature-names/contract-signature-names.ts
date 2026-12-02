@@ -4,22 +4,25 @@
  *
  * Usage: node contract-signature-names.ts [project-root]
  *
- * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot other than the CI folders `.github`, `.circleci`, `.gitlab` and `.buildkite`, and changes:
+ * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot other than the CI folders `.github`, `.circleci`, `.gitlab` and `.buildkite` and, in a git repository, the files and folders git ignores, unless git ignores the project root itself, and changes:
  *
- * - the flag `--marker-only` of `db verify` to `--signature-only`, wherever it is written as a whole word;
- * - each of the nine renamed error codes, wherever it is written, and the published path `@prisma/orm-target-mysql/target/marker-lock`;
+ * - the flag `--marker-only` of `db verify` to `--signature-only`, wherever it is written as a whole word outside Markdown;
+ * - each of the nine renamed error codes, wherever it is written outside Markdown, and the published path `@prisma/orm-target-mysql/target/marker-lock`;
  * - in code, the values `'orphanMarker'`, `'markerChanged'` and `'marker-verification'`, written as strings, which only Prisma's errors and logs carry;
  * - in a code file that imports a renamed name from an `@prisma/orm-*` package, that import and the file's uses of it; a name the file re-exports keeps the name the file exports, and an object written in shorthand keeps its key (`{ errorMarkerMissing: errorSignatureMissing }`);
  * - in a code file that imports from an `@prisma/orm-*` package, a renamed member of a published interface where the file reads it (`.readMarker`), writes it as a key (`{ verifyMarker: false }`) or declares it in a class or interface (`readMarker(…) {`);
  * - in a code file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, the fields it reads from that output, `marker` and `markerHash`, as properties, as keys of an object, and in destructuring, where the project's own name is kept (`{ signature: marker }`); and the mode `'marker-only'`.
  *
+ * It changes no Markdown file (`.md`, `.mdx`), since Markdown can quote what an earlier release printed and its sentences name the marker in other words too. After the files it changed, it lists under `Not changed:` each line of Markdown that names the old flag, an old error code or, on a line that runs a command with `--json`, an old field, as `file:line: old -> new`, for you to change by hand where the text describes this release.
+ *
  * A name of the project's own, declared, exported or passed as a parameter, is never renamed, nor a name inside a longer one. It works out every file's new text before it writes any, so a run that stops before writing changes no file. If a write fails, it stops, names the file it failed on, which may be partly written, and names the files it did not write. It prints each file it changed, and a second run changes nothing.
  *
  * To tell a local binding of a renamed name, or of a namespace an `@prisma/orm-*` package is imported as, such as a parameter, from the import, the script reads a file that uses a renamed name through an import with the TypeScript compiler of the project, so such a project needs its `typescript` package installed.
  */
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type * as TS from 'typescript';
 
@@ -338,7 +341,7 @@ function importUses(
     host,
   });
   if (program.getSourceFile(file.fileName) !== file)
-    throw new Error(
+    throw new ScriptStop(
       `TypeScript did not take in ${fileName}, so the script cannot tell a local binding from an import there.`,
     );
   const checker = program.getTypeChecker();
@@ -570,6 +573,11 @@ export function rewriteCode(ts: () => TypeScript, fileName: string, source: stri
   return applyEdits(text, edits);
 }
 
+const JSON_FIELD = /\.marker(Hash)?(?![\w$])/g;
+
+const runsDbWithJson = (line: string): boolean =>
+  /--json/.test(line) && /\bdb\s+(?:verify|init|update|migrate)\b/.test(line);
+
 /** Scripts and CI files: the flag, the codes, and on a line that runs a command with `--json`, the fields a `jq` filter reads. */
 export function rewriteScript(source: string): string {
   return source
@@ -577,41 +585,116 @@ export function rewriteScript(source: string): string {
     .replace(CODE, (code) => CODES[code] ?? code)
     .split('\n')
     .map((line) =>
-      /--json/.test(line) && /\bdb\s+(?:verify|init|update|migrate)\b/.test(line)
-        ? line.replace(/\.marker(Hash)?(?![\w$])/g, (_, hash = '') => `.signature${hash}`)
-        : line,
+      runsDbWithJson(line) ? line.replace(JSON_FIELD, (_, hash = '') => `.signature${hash}`) : line,
     )
     .join('\n');
+}
+
+/** Each line of Markdown that names what `rewriteScript` renames, with the renames. */
+export function markdownRenames(
+  source: string,
+): Array<{ readonly line: number; readonly renames: readonly string[] }> {
+  return source.split('\n').flatMap((text, index) => {
+    const renames = [
+      ...[...text.matchAll(FLAG)].map(() => '--marker-only -> --signature-only'),
+      ...[...text.matchAll(CODE)].map(([code]) => `${code} -> ${CODES[code] ?? code}`),
+      ...(runsDbWithJson(text)
+        ? [...text.matchAll(JSON_FIELD)].map(
+            ([field]) => `${field} -> .signature${field.slice('.marker'.length)}`,
+          )
+        : []),
+    ];
+    return renames.length === 0 ? [] : [{ line: index + 1, renames: [...new Set(renames)] }];
+  });
 }
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build']);
 const CI_DIRECTORIES = new Set(['.github', '.circleci', '.gitlab', '.buildkite']);
 const CODE_FILE = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
+const MARKDOWN_FILE = /\.mdx?$/;
 const SCRIPT_FILE =
   /(^package\.json$|^Makefile$|^Dockerfile$|^justfile$|\.(sh|bash|zsh|ya?ml|toml|md|mdx)$)/;
 
-function* files(dir: string): Generator<string> {
+/** A test of whether git ignores a file or folder under `root`. Outside a git repository it ignores nothing, and so it does when git ignores `root` itself, which the user then named on purpose. */
+function gitIgnores(root: string): (path: string) => boolean {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 2 ** 30 },
+  );
+  if (listed.status !== 0) return () => false;
+  const ignored = new Set(
+    listed.stdout
+      .split('\0')
+      .filter((path) => path !== '')
+      .map((path) => path.replace(/\/$/, '')),
+  );
+  if (ignored.has('.')) return () => false;
+  const bases = [root, realpathSync(root)];
+  return (path) => bases.some((base) => ignored.has(relative(base, path).split(sep).join('/')));
+}
+
+function* files(dir: string, ignored: (path: string) => boolean): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (ignored(path)) continue;
     if (entry.isDirectory()) {
       if (SKIPPED_DIRECTORIES.has(entry.name)) continue;
       if (entry.name.startsWith('.') && !CI_DIRECTORIES.has(entry.name)) continue;
-      yield* files(join(dir, entry.name));
+      yield* files(path, ignored);
     } else if (entry.isFile() && (CODE_FILE.test(entry.name) || SCRIPT_FILE.test(entry.name))) {
-      yield join(dir, entry.name);
+      yield path;
     }
   }
 }
 
+/** A stop the script expects, such as a missing `typescript`, as against a fault in the script. */
+class ScriptStop extends Error {}
+
+function hasCompilerApi(module: unknown): module is TypeScript {
+  return (
+    typeof module === 'object' &&
+    module !== null &&
+    'createProgram' in module &&
+    typeof module.createProgram === 'function'
+  );
+}
+
+function versionOf(module: unknown): string {
+  return typeof module === 'object' &&
+    module !== null &&
+    'version' in module &&
+    typeof module.version === 'string'
+    ? module.version
+    : 'unknown';
+}
+
 /** TypeScript's compiler, from the project the script works on, or else from beside the script. */
 export function loadTypeScript(root: string): TypeScript {
+  const withoutCompiler = new Set<string>();
   for (const from of [join(root, 'package.json'), fileURLToPath(import.meta.url)]) {
+    let found: unknown;
     try {
-      return createRequire(from)('typescript');
-    } catch {}
+      found = createRequire(from)('typescript');
+    } catch {
+      continue;
+    }
+    if (hasCompilerApi(found)) return found;
+    withoutCompiler.add(versionOf(found));
   }
-  throw new Error(
+  if (withoutCompiler.size > 0)
+    throw new ScriptStop(
+      `This script reads code with the TypeScript compiler, and the \`typescript\` package it found, version ${[...withoutCompiler].join(' and ')}, has no compiler: the \`typescript\` package of TypeScript 7 exports only its version. The script needs TypeScript 5 or 6. Either install TypeScript 5 in the project for the run, for example with \`pnpm add -D typescript@5\`, and put your version back afterwards; or install \`typescript@5\` in an empty folder, copy this script into that folder, and run the copy with the project folder as its argument: \`node <folder>/<script>.ts <project folder>\`.`,
+    );
+  throw new ScriptStop(
     'This script reads code that imports a renamed name with TypeScript, and found no `typescript` package in the project or beside the script. Prisma lists `typescript` as an optional peer dependency, so the project may not have it: install it in the project, for example as a development dependency, then run the script again.',
   );
+}
+
+function stopMessage(error: unknown): string {
+  if (error instanceof ScriptStop) return `${error.message}\nThe script changed no file.`;
+  const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  return `The script failed on an unexpected error, before it changed any file. This is a fault in the script; report it to Prisma with this output:\n${detail}`;
 }
 
 function main(): void {
@@ -622,18 +705,22 @@ function main(): void {
     return typescript;
   };
   const changes: Array<readonly [string, string]> = [];
+  const markdown: string[] = [];
   try {
-    for (const file of files(root)) {
+    for (const file of files(root, gitIgnores(root))) {
       const source = readFileSync(file, 'utf8');
+      if (MARKDOWN_FILE.test(file)) {
+        for (const { line, renames } of markdownRenames(source))
+          markdown.push(`${relative(root, file)}:${line}: ${renames.join(', ')}`);
+        continue;
+      }
       const rewritten = CODE_FILE.test(file)
         ? rewriteCode(ts, file, source)
         : rewriteScript(source);
       if (rewritten !== source) changes.push([file, rewritten]);
     }
   } catch (error) {
-    console.error(
-      `${error instanceof Error ? error.message : String(error)}\nThe script changed no file.`,
-    );
+    console.error(stopMessage(error));
     process.exitCode = 1;
     return;
   }
@@ -657,6 +744,11 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  if (markdown.length === 0) return;
+  console.log(
+    'Not changed: these lines of Markdown name an old flag, error code or JSON field. Markdown can quote what an earlier release printed, so change by hand only the ones that describe this release, with the words around them, such as "marker":',
+  );
+  for (const entry of markdown) console.log(`  ${entry}`);
 }
 
 // Node names the module by its real path, so a script reached through a symbolic link compares that.

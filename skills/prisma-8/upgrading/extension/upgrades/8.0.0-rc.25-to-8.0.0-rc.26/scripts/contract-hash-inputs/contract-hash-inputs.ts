@@ -6,7 +6,7 @@
  *
  * Usage: node contract-hash-inputs.ts [project-root]
  *
- * The project root defaults to the working directory. The script reads and writes files only; it needs no database. It walks the root, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and finds stored files the way the `stored-files-format-version` script does: a contract by its content (`targetFamily` and `storage`) in any `*.json` file, a `migration.json` by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content.
+ * The project root defaults to the working directory. The script reads and writes files only; it needs no database. It walks the root, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the root itself, except a migrations folder (one holding the contract snapshot store, a migration package or a ref file, directly or in a space folder) and what is in it, since nothing else writes those files again, and finds stored files the way the `stored-files-format-version` script does: a contract by its content (`targetFamily` and `storage`) in any `*.json` file, a `migration.json` by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content.
  *
  * First it checks every contract: each stored `storageHash`, `profileHash` and `executionHash`, and each snapshot directory's name, must be the hash the old rules or the new rules give the contract's content. Two exceptions: a snapshot's profile and execution hash may come from an earlier release's rules, and a MongoDB snapshot may keep the storage hash it had before an earlier upgrade step rewrote its content; both get the hashes their content gives. Then it checks each `migration.json` against its `migrationHash`, and that each `from`, `to` and ref `hash` names a contract of the project. If any check fails, it changes no file, prints one line per problem and exits 1. A hash that does not match the content means the file was edited by hand or comes from another release; fix that first.
  *
@@ -18,6 +18,7 @@
  *
  * The hash rules, old and new, the families' normal forms of storage and the migration hash rule are copied from Prisma's packages, because a project's strict `node_modules` does not expose them.
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
@@ -1145,6 +1146,79 @@ function isWalked(name: string): boolean {
   return !SKIPPED_DIRECTORIES.has(name) && !name.startsWith('.');
 }
 
+let ignoredByGit: (path: string) => boolean = () => false;
+
+/** A test of whether git ignores a file or folder under `root`. Outside a git repository it ignores nothing, and so it does when git ignores `root` itself, which the user then named on purpose. */
+function gitIgnores(root: string): (path: string) => boolean {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 2 ** 30 },
+  );
+  if (listed.status !== 0) return () => false;
+  const ignored = new Set(
+    listed.stdout
+      .split('\0')
+      .filter((path) => path !== '')
+      .map((path) => path.replace(/\/$/, '')),
+  );
+  if (ignored.has('.')) return () => false;
+  const bases = [root, realpathSync(root)];
+  return (path) =>
+    bases.some((base) => ignored.has(relative(base, path).split(sep).join('/'))) &&
+    !isInMigrationsFolder(bases, path);
+}
+
+function readsAsRef(path: string): boolean {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+    return isRecord(value) && hasRefContent(value);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `dir` holds what Prisma writes to a migrations directory or to one of its spaces: the contract snapshot store, a migration package or a ref file. */
+function holdsMigrationFiles(dir: string): boolean {
+  return isMigrationsDirectory(dir) || holdsRef(dir);
+}
+
+function holdsRef(dir: string): boolean {
+  const refs = join(dir, 'refs');
+  const entries = listDirectory(refs);
+  return (
+    typeof entries !== 'string' &&
+    entries.some((entry) => entry.isFile() && readsAsRef(join(refs, entry.name)))
+  );
+}
+
+/** Whether `dir` holds what Prisma writes to a space of a migrations directory: a migration package or a ref file. The snapshot store sits beside the spaces, never in one. */
+function holdsSpaceFiles(dir: string): boolean {
+  return hasSubdirectory(dir, isMigrationPackage) || holdsRef(dir);
+}
+
+function isMigrationsFolder(dir: string): boolean {
+  return (
+    holdsMigrationFiles(dir) ||
+    hasSubdirectory(dir, (path, name) => SPACE_ID.test(name) && holdsSpaceFiles(path))
+  );
+}
+
+/** Whether `path`, or a folder it is in below the project root, is a migrations folder, whose files the script upgrades even when git ignores them: nothing else writes them again. */
+function isInMigrationsFolder(bases: readonly string[], path: string): boolean {
+  for (let dir = path; !bases.includes(dir) && dir !== dirname(dir); dir = dirname(dir))
+    if (isDirectory(dir) && isMigrationsFolder(dir)) return true;
+  return false;
+}
+
+/** Whether the walk from `realRoot` reaches `target`. */
+function isReached(realRoot: string, target: string): boolean {
+  const names = relative(realRoot, target).split(sep);
+  return names.every(
+    (name, index) => isWalked(name) && !ignoredByGit(join(realRoot, ...names.slice(0, index + 1))),
+  );
+}
+
 function isInside(dir: string, path: string): boolean {
   return path === dir || path.startsWith(`${dir}${sep}`);
 }
@@ -1164,12 +1238,16 @@ function visit(
   for (const entry of entries) {
     const path = join(dir, entry.name);
     const shown = relative(root, path);
-    if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') && entry.name.endsWith(REMOVED_SUFFIX))
-        files.leftovers.push(path);
-      else if (isWalked(entry.name)) visit(root, path, files, stops, checkLinks);
-    } else if (entry.isFile() && entry.name.endsWith(TEMPORARY_SUFFIX)) {
+    const isLeftover = entry.isDirectory()
+      ? entry.name.startsWith('.') && entry.name.endsWith(REMOVED_SUFFIX)
+      : entry.isFile() && entry.name.endsWith(TEMPORARY_SUFFIX);
+    if (isLeftover) {
       files.leftovers.push(path);
+      continue;
+    }
+    if (ignoredByGit(path)) continue;
+    if (entry.isDirectory()) {
+      if (isWalked(entry.name)) visit(root, path, files, stops, checkLinks);
     } else if (entry.isFile() && entry.name.endsWith('.json')) {
       classify(root, path, files, stops, shown);
     } else if (entry.isFile() && entry.name === 'migration.ts' && isMigrationPackage(dir)) {
@@ -1196,9 +1274,7 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   }
   if (isInside(target, realRoot)) return;
   const inside = isInside(realRoot, target);
-  const reached =
-    relative(realRoot, target).split(sep).every(isWalked) &&
-    (isDirectory(target) || target.endsWith('.json'));
+  const reached = isReached(realRoot, target) && (isDirectory(target) || target.endsWith('.json'));
   const intoSnapshot = inside && isInSnapshotDirectory(realRoot, target);
   const reading = inside && reached ? linkReading(root, path, realRoot, target, name) : undefined;
   if (reading === 'snapshot') {
@@ -1666,6 +1742,7 @@ function main(args: readonly string[]): number {
     process.stderr.write(`${root}: not a directory\n`);
     return 1;
   }
+  ignoredByGit = gitIgnores(root);
   const shown = (path: string) => relative(root, path).split(sep).join('/');
   const files = emptyFiles();
   const stops: string[] = [];

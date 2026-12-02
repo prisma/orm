@@ -176,6 +176,20 @@
 (not exported) interface PlannerWarningsListener, readonly optional property onPlannerWarnings?: (warnings: readonly MigrationPlannerConflict[]) => void
 (not exported) interface PrismaSpaceListener
 (not exported) interface PrismaSpaceListener, readonly optional property onPrismaSpaceApplied?: (applied: InstalledContractSpaceApplied) => void
+(not exported) interface PrismaViteDevServer
+(not exported) interface PrismaViteDevServer, readonly required property httpServer: null | { on(event: 'close', listener: () => void): unknown; }
+(not exported) interface PrismaViteDevServer, readonly required property moduleGraph: { onFileChange(file: string): void; getModuleById(id: string): PrismaViteModuleNode | undefined; }
+(not exported) interface PrismaViteDevServer, readonly required property watcher: { add(path: string): unknown; unwatch(path: string): unknown; on(event: 'add' | 'change' | 'close' | 'unlink', listener: (path: string) => void): unknown; off(event: 'add' | 'change' | 'unlink', listener: (path: string) => void): unknown; }
+(not exported) interface PrismaViteDevServer, readonly required property ws: { send(payload: PrismaViteDevServerPayload): void; }
+(not exported) interface PrismaViteDevServer, required method ssrLoadModule(url: string): Promise<unknown>
+(not exported) interface PrismaViteModuleNode
+(not exported) interface PrismaViteModuleNode, readonly required property file: null | string
+(not exported) interface PrismaViteModuleNode, readonly required property importedModules: Iterable<{ readonly id: null | string; }>
+(not exported) interface PrismaVitePlugin
+(not exported) interface PrismaVitePlugin, readonly required property name: string
+(not exported) interface PrismaVitePlugin, required method configResolved(config: { readonly root: string; }): void
+(not exported) interface PrismaVitePlugin, required method configureServer(server: PrismaViteDevServer): Promise<void>
+(not exported) interface PrismaVitePlugin, required method handleHotUpdate(context: { readonly file: string; }): void
 (not exported) interface ReadMigrationPackageOptions
 (not exported) interface ReadMigrationPackageOptions, readonly optional property verifySnapshotContent?: SnapshotContentVerifier
 (not exported) interface ReadMigrationPackageOptions, readonly required property migrationsDir: string
@@ -270,6 +284,7 @@
 (not exported) type MigrationSpaceListEntry = typeof migrationSpaceListEntrySchema.infer
 (not exported) type MigrationsToTarget = NonExhaustive<{ readonly kind: 'at-target-missing-invariants'; readonly missingInvariants: readonly string[]; readonly newMigration?: { readonly from: string; readonly emitFirst: boolean; }; } | { readonly kind: 'none-needed'; } | { readonly kind: 'on-disk'; } | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[]; }, 'kind'>
 (not exported) type NamespaceAnswer = NonExhaustive<'delete' | 'rename'>
+(not exported) type PrismaViteDevServerPayload = { readonly type: 'error'; readonly err: { readonly message: string; readonly stack: string; readonly plugin: string; }; } | { readonly type: 'full-reload'; }
 (not exported) type SchemaEntityKindClassifier = (issue: SchemaDiffIssue) => string | undefined
 (not exported) type SchemaSubjectClassifier = (issue: SchemaDiffIssue) => DiffSubjectGranularity | undefined
 ./cli/config-types: export defineConfig from @prisma/orm-framework/config/config-types
@@ -377,10 +392,12 @@
 ./cli/control-api: interface ContractEmitOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface ContractEmitOptions, readonly optional property outputPath?: string
 ./cli/control-api: interface ContractEmitOptions, readonly optional property signal?: AbortSignal
+./cli/control-api: interface ContractEmitOptions, readonly optional property updateSnapshotProfile?: boolean
 ./cli/control-api: interface ContractEmitOptions, readonly required property config: PrismaConfig
 ./cli/control-api: interface ContractEmitOptions, readonly required property cwd: string
 ./cli/control-api: interface ContractEmitResult
 ./cli/control-api: interface ContractEmitResult, readonly optional property executionHash?: string
+./cli/control-api: interface ContractEmitResult, readonly optional property rewrittenSnapshot?: RewrittenSnapshot
 ./cli/control-api: interface ContractEmitResult, readonly optional property sourceWarnings?: readonly ContractSourceDiagnostic[]
 ./cli/control-api: interface ContractEmitResult, readonly optional property validationWarning?: string
 ./cli/control-api: interface ContractEmitResult, readonly required property files: { readonly json: string; readonly dts: string; }
@@ -685,6 +702,10 @@
 ./cli/control-api: interface ResolvedContractRef, readonly required property contract: Contract
 ./cli/control-api: interface ResolvedContractRef, readonly required property hash: string
 ./cli/control-api: interface ResolvedContractRef, readonly required property ref: NamedRef | undefined
+./cli/control-api: interface RewrittenSnapshot
+./cli/control-api: interface RewrittenSnapshot, readonly required property dir: string
+./cli/control-api: interface RewrittenSnapshot, readonly required property previousProfileHash: string
+./cli/control-api: interface RewrittenSnapshot, readonly required property profileHash: string
 ./cli/control-api: interface RunMigrationCheckInputs
 ./cli/control-api: interface RunMigrationCheckInputs, readonly optional property spaceFilter?: string
 ./cli/control-api: interface RunMigrationCheckInputs, readonly required property spaces: readonly CheckSpace[]
@@ -1424,7 +1445,7 @@
 ./migration-tools: type VerifierError = { readonly kind: 'introspectionFailure'; readonly detail: string; }
 ./migration-tools: type VerifierOutput = Result<VerifierSuccess, VerifierError>
 ./migration-tools: type VerifyContractSpacesResult = { readonly ok: false; readonly violations: readonly SpaceVerifierViolation[]; } | { readonly ok: true; }
-./vite-plugin-contract-emit: function prismaVitePlugin(configPath?: string, options?: PrismaVitePluginOptions): Plugin
+./vite-plugin-contract-emit: function prismaVitePlugin(configPath?: string, options?: PrismaVitePluginOptions): PrismaVitePlugin
 ./vite-plugin-contract-emit: interface PrismaVitePluginOptions
 ./vite-plugin-contract-emit: interface PrismaVitePluginOptions, readonly optional property debounceMs?: number
 ./vite-plugin-contract-emit: interface PrismaVitePluginOptions, readonly optional property logLevel?: 'debug' | 'info' | 'silent'

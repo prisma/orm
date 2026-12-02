@@ -572,6 +572,66 @@ describe.each(AUDIENCES)('the %s script, when TypeScript fails', (audience) => {
       expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
   });
 
+  const TYPESCRIPT_7 = {
+    'node_modules/typescript/package.json': '{"name":"typescript","main":"index.cjs"}',
+    'node_modules/typescript/index.cjs': "module.exports = { version: '7.0.2' };\n",
+  };
+  const realTypeScript = createRequire(import.meta.url).resolve('typescript');
+
+  function scriptCopy(): string {
+    const scriptDir = mkdtempSync(join(tmpdir(), 'platform-paths-an-extension-uses-script-'));
+    workDirs.push(scriptDir);
+    const script = join(scriptDir, 'platform-paths-an-extension-uses.ts');
+    cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+    return script;
+  }
+
+  it('changes no file, and says it needs TypeScript 5 or 6, when the `typescript` it finds has no compiler, as in TypeScript 7', () => {
+    const script = scriptCopy();
+    const root = project({ ...files, ...TYPESCRIPT_7 });
+
+    const stderr = runFailing(script, root);
+
+    expect(stderr).toContain('the `typescript` package it found, version 7.0.2, has no compiler');
+    expect(stderr).toContain('The script needs TypeScript 5 or 6.');
+    expect(stderr).toContain('The script changed no file.');
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
+
+  it('uses the TypeScript beside the script when the project’s has no compiler', () => {
+    const script = scriptCopy();
+    const besideScript = join(dirname(script), 'node_modules/typescript');
+    mkdirSync(besideScript, { recursive: true });
+    writeFileSync(join(besideScript, 'package.json'), '{"name":"typescript","main":"index.cjs"}');
+    writeFileSync(
+      join(besideScript, 'index.cjs'),
+      `module.exports = require(${JSON.stringify(realTypeScript)});\n`,
+    );
+    const root = project({ ...files, ...TYPESCRIPT_7 });
+
+    const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+
+    expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
+    expect(readFileSync(join(root, 'src/a.ts'), 'utf8')).not.toBe(files['src/a.ts']);
+  });
+
+  it('reports an unexpected error as a fault in the script, and changes no file', () => {
+    const root = project({
+      ...files,
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.cjs"}',
+      'node_modules/typescript/index.cjs': `module.exports = { ...require(${JSON.stringify(realTypeScript)}), createProgram: () => { throw new TypeError('boom'); } };\n`,
+    });
+
+    const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+    expect(stderr).toMatch(
+      /^The script failed on an unexpected error, before it changed any file\. This is a fault in the script; report it to Prisma with this output:\nTypeError: boom\n/,
+    );
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
+
   it('changes no file when TypeScript does not take in one of them', () => {
     const root = project({
       ...files,

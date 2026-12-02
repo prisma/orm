@@ -1,6 +1,6 @@
 {
   "name": "@prisma/orm-postgres-contrib",
-  "version": "8.0.0-rc.26",
+  "version": "8.0.0-rc.27",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -18,21 +18,21 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@internal/extension-citext": "workspace:8.0.0-rc.26",
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.26",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.26",
-    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.26",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.26",
-    "@repo/tsconfig": "workspace:8.0.0-rc.26",
-    "@repo/tsdown": "workspace:8.0.0-rc.26",
+    "@internal/extension-citext": "workspace:8.0.0-rc.27",
+    "@prisma/orm-family-sql": "workspace:8.0.0-rc.27",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
+    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.27",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.27",
+    "@repo/tsconfig": "workspace:8.0.0-rc.27",
+    "@repo/tsdown": "workspace:8.0.0-rc.27",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.26",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.26",
-    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.26",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.26",
+    "@prisma/orm-family-sql": "workspace:8.0.0-rc.27",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
+    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.27",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.27",
     "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
