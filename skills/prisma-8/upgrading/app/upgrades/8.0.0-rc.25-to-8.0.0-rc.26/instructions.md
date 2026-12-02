@@ -488,7 +488,7 @@ Under Yarn, install now reports that the project does not provide `@prisma/cli-e
 
 #### What changed
 
-From release 8.0 every path a Prisma package publishes is kept until 9.0. So each database package (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) now publishes only what applications and generated files import, where it used to forward the platform packages whole. The platform packages are the packages a database package is built from, and each removed path is still published by one of them, under its own name:
+From release 8.0 every path a Generally Available Prisma package publishes is kept until 9.0 (see [the versioning policy](https://github.com/prisma/orm/blob/v8.0.0-rc.26/docs/oss/versioning.md) for each package's level). So each database package (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) now publishes only what applications and generated files import, where it used to forward the platform packages whole. The platform packages are the packages a database package is built from, and each removed path is still published by one of them, under its own name:
 
 - `@prisma/orm-framework`: the contract types, the components and the general helpers.
 - `@prisma/orm-family-sql`, or `@prisma/orm-family-mongo` for MongoDB: the database family's contract, query and migration code.
@@ -748,7 +748,7 @@ A row also covers its folder's own path, with no subpath, where the database pac
 
 #### What changed
 
-From release 8.0 every path and name a Prisma package publishes is kept until 9.0, except a name that starts with a maturity level, `ea_`, `preview_` or `rc_`, which may still change in a later release. An application imports from its database package, such as `@prisma/orm-postgres`, but the `facade-paths-an-application-uses` change in the same release sends some of its imports to the platform packages, the packages a database package is built from. Those packages now stop publishing the paths that nothing outside their own package imported:
+From release 8.0 every path and name a Generally Available Prisma package publishes is kept until 9.0, except a name that starts with a maturity level (`ea_`, `preview_` or `rc_`, or `Ea_`, `Preview_` or `Rc_` for a type or a class), which may still change in a later release. An Early Access package, such as `@prisma/orm-sqlite`, makes no such promise (see [the versioning policy](https://github.com/prisma/orm/blob/v8.0.0-rc.26/docs/oss/versioning.md)). An application imports from its database package, such as `@prisma/orm-postgres`, but the `facade-paths-an-application-uses` change in the same release sends some of its imports to the platform packages, the packages a database package is built from. Those packages now stop publishing the paths that nothing outside their own package imported:
 
 - `@prisma/orm-framework`: `contract/resolve-domain-model`, `psl-parser/tokenizer`, and the package-level paths `utils`, `type-implementations` and `target-package-config`. Each module under them, such as `utils/casts`, is still published.
 - `@prisma/orm-family-sql`: `contract/authored-check-naming`, `contract/factories`, `contract/index-type-validation`, `contract/validators`, `contract-emitter`, `contract-psl`, `contract-psl/attribute-specs`, `contract-psl/default-table-name`, `contract-psl/diagnostics`, `relational-core/functions`, `relational-core/middleware`, and the package-level paths `builder`, `contract-ts`, `family` and `schema-ir`.
