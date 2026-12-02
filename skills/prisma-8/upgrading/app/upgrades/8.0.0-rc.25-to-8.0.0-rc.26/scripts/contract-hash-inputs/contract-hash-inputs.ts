@@ -14,7 +14,7 @@
  *
  * A contract that is not a snapshot and whose storage hash no migration, ref or snapshot names, such as a hand-made test fixture, does not stop the upgrade when its hashes are wrong: it is reported, left unchanged, and makes the script exit 1. An intermediate contract, one in a migration's directory beside its `migration.ts`, which reads it to type a data migration's queries, is the exception: when its hashes are wrong it is listed as an intermediate contract and left unchanged, and the script still exits 0, since that `migration.ts` is not run again after this upgrade.
  *
- * A contract whose `execution.mutations.defaults` refs still have the keys `table` and `column`, which 8.0.0-rc.13 renamed to `entry` and `field`, stops the run: the script changes no file and names the 8.0.0-rc.12 to 8.0.0-rc.13 step that renames them.
+ * A contract whose `execution.mutations.defaults` refs still have the keys `table` and `column`, which 8.0.0-rc.13 renamed to `entry` and `field`, stops the run when it is a snapshot or something names its storage hash: the script changes no file and gives the command of the 8.0.0-rc.12 to 8.0.0-rc.13 step that renames them. Such a contract that nothing names is left alone like one with wrong hashes: an intermediate contract is listed as one, and any other is reported and makes the script exit 1.
  *
  * Otherwise it rewrites: the three hashes in every contract; the same hashes in the `contract.d.ts` beside it; each snapshot directory's name; `from`, `to` and `migrationHash` in every `migration.json`, and the storage hashes in the `ops.json` beside it; `hash` in every ref file; and every old storage hash in every `migration.ts` (snapshot import paths and hash literals). It edits each file's text, so every other byte stays, including a leading byte order mark, and replaces each file in one rename, so a run that stops partway can be run again to finish. It prints what it changed and each hash it replaced. A `contract.d.ts` whose hashes it cannot match with its contract, or a migration or ref naming a hash it cannot tell the new value of, is reported, left unchanged, and makes it exit 1. A second run changes nothing.
  *
@@ -34,7 +34,8 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 type Json = null | boolean | number | string | Json[] | JsonRecord;
 interface JsonRecord {
@@ -1483,6 +1484,8 @@ function hashList(hashes: HashSet): string {
 }
 
 interface ContractChecks {
+  /** The project root the script upgrades. */
+  readonly root: string;
   readonly stops: string[];
   /** Contracts the script leaves unchanged and reports, without refusing the project. */
   readonly left: string[];
@@ -1511,6 +1514,41 @@ function isIntermediateContract(path: string): boolean {
   return isMigrationPackage(dir) && existsSync(join(dir, 'migration.ts'));
 }
 
+/** The `node` command that runs the 8.0.0-rc.12 to 8.0.0-rc.13 script of this skill copy from `root`: relative to `root` when the copy is inside it. */
+function renameExecutionRefKeysCommand(root: string): string {
+  const upgrades = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+  const script = join(
+    upgrades,
+    '8.0.0-rc.12-to-8.0.0-rc.13/scripts/execution-ref-entry-field/rename-execution-ref-keys.ts',
+  );
+  const fromRoot = relative(realpathSync(root), script);
+  const path = fromRoot.startsWith('..') || isAbsolute(fromRoot) ? script : fromRoot;
+  return `node ${path.split(sep).join('/')}`;
+}
+
+function planOldExecutionRefs(
+  file: StoredText,
+  shown: string,
+  oldRefs: readonly string[],
+  checks: ContractChecks,
+): void {
+  const refs = `its execution.mutations.defaults refs name "table" and "column" (${oldRefs.join(', ')}), the keys from before 8.0.0-rc.13, which "entry" and "field" replaced`;
+  const storage = storedHashes(file.value).storage;
+  const isNamed = typeof storage === 'string' && checks.named.has(storage);
+  if (snapshotDirectoryHash(file.path) === undefined && !isNamed) {
+    if (isIntermediateContract(file.path)) checks.intermediate.push(shown);
+    else
+      checks.left.push(
+        `${shown}: ${refs}. It is not a snapshot, and no migration, ref or snapshot names its hashes, so the script leaves it alone. If Prisma emits it, emit it again with \`prisma contract emit\`; otherwise rename those keys to "entry" and "field"`,
+      );
+    return;
+  }
+  const remedy = shown.split('/').includes('migrations')
+    ? `Run the script of the 8.0.0-rc.12 to 8.0.0-rc.13 step \`execution-ref-entry-field\`, which renames the keys in every contract under a \`migrations\` folder, from the project root: \`${renameExecutionRefKeysCommand(checks.root)}\`. Then run this script again`
+    : 'Emit it again with `prisma contract emit`, as the 8.0.0-rc.12 to 8.0.0-rc.13 step `execution-ref-entry-field` says, then run this script again';
+  checks.stops.push(`${shown}: ${refs}. ${remedy}`);
+}
+
 function planContract(
   file: StoredText,
   shown: string,
@@ -1518,12 +1556,7 @@ function planContract(
 ): ContractPlan | undefined {
   const oldRefs = oldExecutionRefs(file.value);
   if (oldRefs.length > 0) {
-    const remedy = shown.split('/').includes('migrations')
-      ? 'Run the script of the 8.0.0-rc.12 to 8.0.0-rc.13 step `execution-ref-entry-field`, upgrades/8.0.0-rc.12-to-8.0.0-rc.13/scripts/execution-ref-entry-field/rename-execution-ref-keys.ts, from the project root, then run this script again'
-      : 'Emit it again with `prisma contract emit`, as the 8.0.0-rc.12 to 8.0.0-rc.13 step `execution-ref-entry-field` says, then run this script again';
-    checks.stops.push(
-      `${shown}: its execution.mutations.defaults refs name "table" and "column" (${oldRefs.join(', ')}), the keys from before 8.0.0-rc.13, which "entry" and "field" replaced. ${remedy}`,
-    );
+    planOldExecutionRefs(file, shown, oldRefs, checks);
     return undefined;
   }
   const sections = sectionsOf(file.value);
@@ -1785,6 +1818,7 @@ function main(args: readonly string[]): number {
 
   const contracts: ContractPlan[] = [];
   const checks: ContractChecks = {
+    root,
     stops,
     left: [...files.unversioned],
     notes: [],
@@ -2157,7 +2191,7 @@ function report(
     );
   if (plan.intermediate.length > 0)
     lines.push(
-      'Intermediate contracts, left as they are. Each sits beside the `migration.ts` of a data migration, which reads it to type its queries. Their hashes are not the ones their content gives, but only that `migration.ts` reads them, and it is not run again after this upgrade, so the script does not set them:',
+      'Intermediate contracts, left as they are. Each sits beside the `migration.ts` of a data migration, which reads it to type its queries. Their hashes are not the ones their content gives, or their execution default refs have the keys from before 8.0.0-rc.13, but only that `migration.ts` reads them, and it is not run again after this upgrade, so the script does not change them:',
       ...[...plan.intermediate].sort(compareCodeUnits).map((path) => `  ${path}`),
     );
   process.stdout.write(`${lines.join('\n')}\n`);

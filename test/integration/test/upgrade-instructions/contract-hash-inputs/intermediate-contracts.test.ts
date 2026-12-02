@@ -8,7 +8,7 @@ afterAll(removeWorkDirs);
 const STORED_STORAGE_HASH = 'e1916bd73bb2388302d81a1eaa17125c0cedb6ce47b489a7adeeb41c2ef50ebf';
 const STALE_HASH = 'c'.repeat(64);
 const INTERMEDIATE_HEADING =
-  'Intermediate contracts, left as they are. Each sits beside the `migration.ts` of a data migration, which reads it to type its queries. Their hashes are not the ones their content gives, but only that `migration.ts` reads them, and it is not run again after this upgrade, so the script does not set them:';
+  'Intermediate contracts, left as they are. Each sits beside the `migration.ts` of a data migration, which reads it to type its queries. Their hashes are not the ones their content gives, or their execution default refs have the keys from before 8.0.0-rc.13, but only that `migration.ts` reads them, and it is not run again after this upgrade, so the script does not change them:';
 
 function staleContract(root: string): string {
   return readFileSync(join(root, 'src/prisma/contract.json'), 'utf8').replace(
