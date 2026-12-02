@@ -197,6 +197,21 @@ describe.each(
     );
     expect(tree(join(root, 'wip/copy/migrations'))).toEqual(tree(join(before, 'migrations')));
   });
+
+  it('leaves an ignored folder that holds a copy of a migrations folder directly', () => {
+    const root = workDir();
+    cpSync(before, root, { recursive: true });
+    cpSync(join(before, 'migrations'), join(root, 'wip/migrations'), { recursive: true });
+    const stray = '{"schemaVersion":"1","targetFamily":"sql","storage":{}}\n';
+    write(root, { '.gitignore': 'migrations/\nwip/\n', 'wip/stray/contract.json': stray });
+    git(root, 'init', '--quiet');
+
+    const result = run(scriptPath(audience, script), root);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(tree(join(root, 'wip/migrations'))).toEqual(tree(join(before, 'migrations')));
+    expect(read(root, 'wip/stray/contract.json')).toBe(stray);
+  });
 });
 
 const OLD_REF = '{"hash":"empty","invariants":[]}\n';

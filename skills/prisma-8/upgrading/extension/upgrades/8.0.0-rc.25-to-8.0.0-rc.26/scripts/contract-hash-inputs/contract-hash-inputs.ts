@@ -1180,18 +1180,27 @@ function readsAsRef(path: string): boolean {
 
 /** Whether `dir` holds what Prisma writes to a migrations directory or to one of its spaces: the contract snapshot store, a migration package or a ref file. */
 function holdsMigrationFiles(dir: string): boolean {
+  return isMigrationsDirectory(dir) || holdsRef(dir);
+}
+
+function holdsRef(dir: string): boolean {
   const refs = join(dir, 'refs');
   const entries = listDirectory(refs);
-  const holdsRef =
+  return (
     typeof entries !== 'string' &&
-    entries.some((entry) => entry.isFile() && readsAsRef(join(refs, entry.name)));
-  return isMigrationsDirectory(dir) || holdsRef;
+    entries.some((entry) => entry.isFile() && readsAsRef(join(refs, entry.name)))
+  );
+}
+
+/** Whether `dir` holds what Prisma writes to a space of a migrations directory: a migration package or a ref file. The snapshot store sits beside the spaces, never in one. */
+function holdsSpaceFiles(dir: string): boolean {
+  return hasSubdirectory(dir, isMigrationPackage) || holdsRef(dir);
 }
 
 function isMigrationsFolder(dir: string): boolean {
   return (
     holdsMigrationFiles(dir) ||
-    hasSubdirectory(dir, (path, name) => SPACE_ID.test(name) && holdsMigrationFiles(path))
+    hasSubdirectory(dir, (path, name) => SPACE_ID.test(name) && holdsSpaceFiles(path))
   );
 }
 
