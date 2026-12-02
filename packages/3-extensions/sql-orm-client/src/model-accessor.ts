@@ -13,7 +13,13 @@ import {
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import {
+  type Expression,
+  ExpressionImpl,
+  isExpression,
+  type ScopeField,
+} from '@internal/sql-relational-core/expression';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import {
   createIndexReferences,
   type IndexReference,
@@ -339,6 +345,54 @@ function createModelAccessorInScope<
   >(accessor);
 }
 
+type FieldConditionMethods = Partial<ComparisonMethodFns<unknown, never, never, string, boolean>>;
+
+function isNullableOperand(operand: unknown): boolean {
+  return operand === null || (isExpression(operand) && operand.returnType.nullable);
+}
+
+type ConditionNullability = (fieldNullable: boolean, operand: unknown) => boolean;
+
+const comparisonNullable: ConditionNullability = (fieldNullable, operand) =>
+  fieldNullable || isNullableOperand(operand);
+
+const equalityNullable: ConditionNullability = (fieldNullable, operand) =>
+  operand !== null && comparisonNullable(fieldNullable, operand);
+
+const membershipNullable: ConditionNullability = (fieldNullable, values) =>
+  fieldNullable || (Array.isArray(values) && values.some(isNullableOperand));
+
+const conditionNullability: Readonly<Record<string, ConditionNullability>> = {
+  eq: equalityNullable,
+  neq: equalityNullable,
+  gt: comparisonNullable,
+  lt: comparisonNullable,
+  gte: comparisonNullable,
+  lte: comparisonNullable,
+  like: comparisonNullable,
+  in: membershipNullable,
+  notIn: membershipNullable,
+  isNull: () => false,
+  isNotNull: () => false,
+};
+
+function conditionMethod(
+  method: (...args: never[]) => unknown,
+  nullability: ConditionNullability,
+  fieldNullable: boolean,
+  context: ExecutionContext,
+) {
+  const build = blindCast<
+    (...args: unknown[]) => AnyExpression,
+    'each comparison factory takes the operands its method type names and returns a predicate node'
+  >(method);
+  return (...args: unknown[]) =>
+    new ExpressionImpl(build(...args), {
+      codecId: booleanCodecIdOf(context),
+      nullable: nullability(fieldNullable, args[0]),
+    });
+}
+
 function createScalarFieldAccessor(
   table: AliasedTable,
   columnName: string,
@@ -348,12 +402,17 @@ function createScalarFieldAccessor(
   traits: readonly string[],
   operations: readonly NamedOp[],
   context: ExecutionContext,
-): Partial<ComparisonMethodFns<unknown>> {
+): FieldConditionMethods {
   const column = table.column(columnName);
   const comparisonEntries: Array<[string, unknown]> = [];
   for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
     if (meta.traits.some((t) => !traits.includes(t))) continue;
-    comparisonEntries.push([name, meta.create(column, codec)]);
+    const method = meta.create(column, codec);
+    const nullability = conditionNullability[name];
+    comparisonEntries.push([
+      name,
+      nullability === undefined ? method : conditionMethod(method, nullability, nullable, context),
+    ]);
   }
 
   const accessor = blindCast<
@@ -370,7 +429,7 @@ function createScalarFieldAccessor(
   }
 
   return blindCast<
-    Partial<ComparisonMethodFns<unknown>>,
+    FieldConditionMethods,
     'scalar field accessor exposes comparison methods dynamically by codec traits'
   >(accessor);
 }
@@ -755,7 +814,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
     }
 
     const fieldAccessors = blindCast<
-      Record<string, Partial<ComparisonMethodFns<unknown>>>,
+      Record<string, FieldConditionMethods>,
       'relation shorthand fields are read from the dynamic model accessor proxy'
     >(accessor);
     const fieldAccessor = fieldAccessors[fieldName];
@@ -771,7 +830,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
           `Shorthand filter on "${relatedModelName}.${fieldName}": isNull is unexpectedly missing — this is a bug in trait gating`,
         );
       }
-      exprs.push(fieldAccessor.isNull());
+      exprs.push(fieldAccessor.isNull().buildAst());
       continue;
     }
 
@@ -782,7 +841,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
         { meta: { model: relatedModelName, field: fieldName, trait: 'equality' } },
       );
     }
-    exprs.push(fieldAccessor.eq(value));
+    exprs.push(fieldAccessor.eq(value).buildAst());
   }
 
   if (exprs.length === 0) {

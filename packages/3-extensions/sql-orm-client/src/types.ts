@@ -228,7 +228,7 @@ type PredicateOperand<T, CodecId extends string> =
   | T
   | Expression<{ codecId: CodecId; nullable: false; many?: never }>;
 
-type HasComparisonMethods = Pick<ComparisonMethodFns<never>, 'isNull'>;
+type HasComparisonMethods = { isNull(): unknown };
 
 type NullableColumnOperand<CodecId extends string> = Expression<{
   codecId: CodecId;
@@ -245,7 +245,77 @@ export type ListParameterOperand<CodecId extends string> = Expression<{
   elementNullable: false;
 }>;
 
-export type ComparisonMethodFns<T, CodecId extends string = never, ListOperand = never> = {
+type FieldCondition<ConditionCodecId extends string, N extends boolean> = Expression<{
+  codecId: ConditionCodecId;
+  nullable: true extends N ? true : false;
+}>;
+
+type ConditionMethodFns<
+  T,
+  CodecId extends string,
+  ListOperand,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+> = {
+  eq: EqualityCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  neq: EqualityCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  gt: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  lt: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  gte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  lte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  like(pattern: PredicateOperand<string, CodecId>): FieldCondition<ConditionCodecId, FieldNullable>;
+  in: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
+  notIn: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
+  isNull(): FieldCondition<ConditionCodecId, false>;
+  isNotNull(): FieldCondition<ConditionCodecId, false>;
+  asc: Orderable['asc'];
+  desc: Orderable['desc'];
+};
+
+type EqualityCondition<
+  T,
+  CodecId extends string,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+> = {
+  (value: Extract<T, null>): FieldCondition<ConditionCodecId, false>;
+  (value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  (
+    value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
+  ): FieldCondition<ConditionCodecId, true>;
+};
+
+type OrderCondition<
+  T,
+  CodecId extends string,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+> = {
+  (value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  (value: T | NullableColumnOperand<CodecId>): FieldCondition<ConditionCodecId, true>;
+};
+
+type MembershipCondition<
+  T,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+  ListOperand,
+> = {
+  (values: readonly Exclude<T, null>[] | ListOperand): FieldCondition<ConditionCodecId, FieldNullable>;
+  (values: readonly T[]): FieldCondition<ConditionCodecId, true>;
+};
+
+export type ComparisonMethodFns<
+  T,
+  CodecId extends string = never,
+  ListOperand = never,
+  ConditionCodecId extends string = never,
+  FieldNullable extends boolean = boolean,
+> = [ConditionCodecId] extends [never]
+  ? NodeMethodFns<T, CodecId, ListOperand>
+  : ConditionMethodFns<T, CodecId, ListOperand, ConditionCodecId, FieldNullable>;
+
+type NodeMethodFns<T, CodecId extends string, ListOperand> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   neq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   gt(value: T | NullableColumnOperand<CodecId>): AnyExpression;
@@ -277,10 +347,23 @@ export type Orderable = {
  *
  * - `traits: []` → always available (isNull, isNotNull)
  */
-export type ComparisonMethods<T, Traits, CodecId extends string = never, ListOperand = never> = {
+export type ComparisonMethods<
+  T,
+  Traits,
+  CodecId extends string = never,
+  ListOperand = never,
+  ConditionCodecId extends string = never,
+  FieldNullable extends boolean = boolean,
+> = {
   [K in keyof ComparisonMethodsMeta as [ComparisonMethodsMeta[K]['traits'][number]] extends [Traits]
     ? K
-    : never]: ComparisonMethodFns<PredicateOperand<T, CodecId>, CodecId, ListOperand>[K];
+    : never]: ComparisonMethodFns<
+    PredicateOperand<T, CodecId>,
+    CodecId,
+    ListOperand,
+    ConditionCodecId,
+    FieldNullable
+  >[K];
 };
 
 type QueryOperationReturnTraits<
@@ -431,7 +514,9 @@ export type CodecField<
     CodecInput<TContract, CodecId> | (Nullable extends true ? null : never),
     CodecTraits<TContract, CodecId>,
     CodecId,
-    ListParameterOperand<CodecId>
+    ListParameterOperand<CodecId>,
+    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    Nullable
   > &
   CodecOperations<TContract, CodecId>;
 
@@ -446,7 +531,10 @@ export type CodecListField<
     | ReadonlyArray<CodecInput<TContract, CodecId> | (ElementNullable extends true ? null : never)>
     | (Nullable extends true ? null : never),
     CodecTraits<TContract, CodecId>,
-    CodecId
+    CodecId,
+    never,
+    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    Nullable
   > &
   CodecOperations<TContract, CodecId>;
 
@@ -693,7 +781,9 @@ type ScalarModelAccessor<
       FieldInputJsType<TContract, ModelName, K, NsId>,
       FieldTraits<TContract, ModelName, K, NsId>,
       FieldCodecId<TContract, ModelName, K, NsId>,
-      FieldListParameterOperand<TContract, ModelName, K, NsId>
+      FieldListParameterOperand<TContract, ModelName, K, NsId>,
+      BooleanCodecId<ExtractCodecTypes<TContract>>,
+      FieldNullable<TContract, ModelName, K, NsId>
     > &
     FieldOperations<TContract, NsId, ModelName, K>;
 };
