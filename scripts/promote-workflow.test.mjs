@@ -24,7 +24,10 @@ function read(file) {
 // Runs the move step against a stand-in registry client that logs its calls. `latest` gives a
 // package's current latest; `missing` lists name@version the registry lacks; `failing` lists
 // name@version whose tag move fails.
-function runMove(plan, { latest = {}, missing = [], failing = [], allowDowngrade = false } = {}) {
+function runMove(
+  plan,
+  { latest = {}, missing = [], failing = [], allowDowngrade = false, lookupFailsOnce = [] } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), 'promote-move-'));
   try {
     const calls = join(dir, 'calls');
@@ -39,6 +42,7 @@ function runMove(plan, { latest = {}, missing = [], failing = [], allowDowngrade
         '  echo "${2##*@}"; exit 0',
         'fi',
         'if [ "$1" = view ]; then',
+        `  for f in ${list(lookupFailsOnce)}; do [ "$f" = "$2" ] && [ ! -e "${dir}/lookup-failed" ] && touch "${dir}/lookup-failed" && exit 1; done`,
         ...Object.entries(latest).map(
           ([name, version]) => `  [ "$2" = "${name}" ] && echo "${version}" && exit 0`,
         ),
@@ -199,6 +203,16 @@ describe('the move step and a plan older than latest', () => {
     const result = runMove(stale, { latest: { '@prisma/orm-a': '8.2.0' }, allowDowngrade: true });
     assert.equal(result.status, 0, result.log);
     assert.deepEqual(result.moves, ['dist-tag add @prisma/orm-a@8.1.0 latest']);
+  });
+
+  it('moves nothing when reading the current latest fails, since a move back cannot be ruled out', () => {
+    const result = runMove(stale, {
+      latest: { '@prisma/orm-a': '8.2.0' },
+      lookupFailsOnce: ['@prisma/orm-a'],
+    });
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(result.moves, []);
+    assert.match(result.log, /Reading the current latest of @prisma\/orm-a failed/);
   });
 
   it('treats a latest on a development build as no release, so moving off it is not back', () => {

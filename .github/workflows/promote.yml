@@ -199,7 +199,10 @@ jobs:
               echo "::error::$name@$version is not on the registry. Nothing moved."
               exit 1
             fi
-            current="$(npm view "$name" dist-tags.latest 2>/dev/null || true)"
+            if ! current="$(npm view "$name" dist-tags.latest 2>/dev/null)"; then
+              echo "::error::Reading the current latest of $name failed, so a move back cannot be ruled out. Nothing moved. Run the workflow again."
+              exit 1
+            fi
             if [ -n "$current" ] && [[ ! $current =~ -dev\.[0-9]+$ ]] && semver_lt "$version" "$current" && [ "$ALLOW_DOWNGRADE" != "true" ]; then
               echo "::error::Moving latest for $name from $current back to $version would go back to an older release. Nothing moved. The plan may be from an earlier run; to roll latest back on purpose, run the workflow with allow-downgrade on."
               exit 1
