@@ -80,7 +80,7 @@ type RelationPredicateInput<
   | ((
       model: ModelAccessor<TContract, ModelName, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => Condition)
+    ) => Condition<TContract>)
   | Record<string, unknown>;
 
 type RelationFilterMode = 'some' | 'every' | 'none';
