@@ -151,6 +151,7 @@ export async function executeContractEmit(
     startSpan(onProgress, 'emit', 'Emitting contract...');
     let emitResult: Awaited<ReturnType<typeof emit>>;
     let renderContractDts: (contractJson: unknown) => Promise<RenderedContractDts>;
+    let familyRefusal: (contractJson: unknown) => string | undefined;
     try {
       const familyInstance = config.family.create(stack);
       const deserializedContract = validateLoadedContract({ config, familyInstance, contract });
@@ -170,16 +171,27 @@ export async function executeContractEmit(
           outputJsonPath,
         }),
       );
-      renderContractDts = async (contractJson) => {
-        let snapshotContract: Contract;
+      const deserialized = (
+        contractJson: unknown,
+      ):
+        | { readonly ok: true; readonly contract: Contract }
+        | { readonly ok: false; readonly reason: string } => {
         try {
-          snapshotContract = familyInstance.deserializeContract(contractJson);
+          return { ok: true, contract: familyInstance.deserializeContract(contractJson) };
         } catch (error) {
           if (isInvariantError(error)) throw error;
           return { ok: false, reason: reasonOf(error) };
         }
+      };
+      familyRefusal = (contractJson) => {
+        const read = deserialized(contractJson);
+        return read.ok ? undefined : read.reason;
+      };
+      renderContractDts = async (contractJson) => {
+        const read = deserialized(contractJson);
+        if (!read.ok) return read;
         const rendered = await dependencies.emit(
-          snapshotContract,
+          read.contract,
           stack,
           config.family.emission,
           emitOptions,
@@ -226,6 +238,7 @@ export async function executeContractEmit(
               emittedContractJson: emitResult.contractJson,
               verifySnapshotContent: snapshotVerifierFor(config),
               renderContractDts,
+              familyRefusal,
             }),
           )
         : undefined;

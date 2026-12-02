@@ -8,6 +8,7 @@ import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  engineError,
   parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
@@ -97,7 +98,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'is left alone by contract emit, which warns that db migrate --to <ref> signs with its profile and still exits 0',
+      'is left alone by contract emit, which warns that db migrate --to <ref> refuses it, says how to repair it, and still exits 0',
       async () => {
         const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
 
@@ -105,6 +106,7 @@ withTempDir(({ createTempDir }) => {
         const plan = await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json']);
         expect(plan.exitCode, 'plan init').toBe(0);
         const storageHash = parseJsonOutput<{ to: string }>(plan).to;
+        expect((await runRef(ctx, ['set', 'deploy', storageHash])).exitCode, 'ref set').toBe(0);
         const snapshotDir = join(ctx.testDir, 'migrations', 'snapshots', storageHash);
         makeSnapshotProfileStale(snapshotDir);
         const jsonPath = join(snapshotDir, 'contract.json');
@@ -140,11 +142,18 @@ withTempDir(({ createTempDir }) => {
             {
               code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
               severity: 'warn',
-              why: expect.stringContaining(
-                'db migrate --to <ref> signs new databases with the profile in that snapshot',
+              why: expect.stringMatching(
+                /^It fails validation: .*ref\.entry.*\. Commands that read the snapshot, such as db migrate --to <ref>, refuse it\.$/,
               ),
+              nextActions: [
+                {
+                  kind: 'user-choice',
+                  label: expect.stringMatching(/^Bring the snapshot to this release's form/),
+                },
+              ],
               meta: {
                 snapshot: `migrations/snapshots/${storageHash}`,
+                kind: 'fails-validation',
                 reason: expect.stringMatching(/^It fails validation: .*ref\.entry/),
               },
             },
@@ -153,6 +162,12 @@ withTempDir(({ createTempDir }) => {
         expect(human.stderr).toContain(`migrations/snapshots/${storageHash}`);
         expect(parseJsonOutput(emit)).not.toHaveProperty('rewrittenSnapshot');
         expect(readFileSync(jsonPath, 'utf-8')).toBe(before);
+
+        const migrate = await runMigrate(ctx, ['--to', 'deploy', '--json']);
+        expect(migrate.exitCode, 'db migrate --to deploy').not.toBe(0);
+        expect(engineError(migrate)).toMatchObject({
+          code: 'CONTRACT.VALIDATION_FAILED',
+        });
       },
       timeouts.spinUpPpgDev,
     );

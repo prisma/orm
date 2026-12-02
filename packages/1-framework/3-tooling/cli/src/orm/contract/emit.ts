@@ -64,16 +64,28 @@ function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Bloc
 
 const BRING_SNAPSHOT_UP_TO_DATE =
   "Bring the snapshot to this release's form, with the upgrade guide's steps for the release it was written by, or restore it from version control, then run contract emit again.";
+const RESTORE_SNAPSHOT = 'Restore the snapshot from version control, then run contract emit again.';
+
+const SNAPSHOT_REPAIR: Readonly<Record<SnapshotLeftAlone['kind'], string>> = {
+  unreadable: RESTORE_SNAPSHOT,
+  'content-mismatch': RESTORE_SNAPSHOT,
+  'other-target': RESTORE_SNAPSHOT,
+  'no-profile': BRING_SNAPSHOT_UP_TO_DATE,
+  'fails-validation': BRING_SNAPSHOT_UP_TO_DATE,
+};
 
 function snapshotLeftAloneWarning(left: SnapshotLeftAlone, cwd: string): Diagnostic {
   const snapshot = relative(cwd, left.dir);
+  const readers = left.refusedByReaders
+    ? 'Commands that read the snapshot, such as db migrate --to <ref>, refuse it.'
+    : 'Commands that read the snapshot, such as db migrate --to <ref>, read it as it is and sign new databases with its profile, not the emitted one.';
   return {
     code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
     severity: 'warn',
     summary: `contract emit did not give the snapshot ${snapshot} the emitted required capabilities and profile hash`,
-    why: `${left.reason} db migrate --to <ref> signs new databases with the profile in that snapshot, not the emitted one.`,
-    nextActions: [chooseAction(BRING_SNAPSHOT_UP_TO_DATE)],
-    meta: { snapshot, reason: left.reason },
+    why: `${left.reason} ${readers}`,
+    nextActions: [chooseAction(SNAPSHOT_REPAIR[left.kind])],
+    meta: { snapshot, kind: left.kind, reason: left.reason },
   };
 }
 

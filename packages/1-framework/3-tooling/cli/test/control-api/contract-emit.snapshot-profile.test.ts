@@ -187,10 +187,14 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
   async function expectLeftAloneFor(
     result: Awaited<ReturnType<typeof emit>>,
     before: unknown,
-    reason: unknown,
+    leftAlone: {
+      readonly kind: string;
+      readonly reason: unknown;
+      readonly refusedByReaders: boolean;
+    },
   ) {
     await expectLeftAlone(result, before);
-    expect(result.snapshotLeftAlone).toEqual({ dir: snapshotDir, reason });
+    expect(result.snapshotLeftAlone).toEqual({ dir: snapshotDir, ...leftAlone });
   }
 
   it('is written again with the emitted profile, as a fresh write of it would be', async () => {
@@ -274,11 +278,24 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAloneFor(
-      await emit(),
-      before,
-      'It is a contract for the target "other-target", and the emitted contract is for "test-target".',
-    );
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'other-target',
+      reason:
+        'It is a contract for the target "other-target", and the emitted contract is for "test-target".',
+      refusedByReaders: false,
+    });
+  });
+
+  it('says whether the family refuses a snapshot for another target as it is stored', async () => {
+    await writeSnapshotFiles({
+      json: `${JSON.stringify({ ...contractJsonWith(stale), target: 'other-target', [familyRefuses]: true })}\n`,
+      dts: contractDtsWith(stale),
+    });
+
+    expect((await emit()).snapshotLeftAlone).toMatchObject({
+      kind: 'other-target',
+      refusedByReaders: true,
+    });
   });
 
   it('leaves a snapshot of another shape alone, such as one that still has capabilities', async () => {
@@ -289,13 +306,26 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAloneFor(
-      await emit(),
-      before,
-      expect.stringMatching(
-        /^It has no list of required capabilities or no profile hash: .*requiredCapabilities/,
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'no-profile',
+      reason: expect.stringMatching(
+        /^It has no list of required capabilities or no profile hash: .*requiredCapabilities.*\.$/,
       ),
-    );
+      refusedByReaders: false,
+    });
+  });
+
+  it('says whether the family refuses a snapshot with no profile as it is stored', async () => {
+    const { requiredCapabilities: _, profileHash: __, ...rest } = contractJsonWith(stale);
+    await writeSnapshotFiles({
+      json: `${JSON.stringify({ ...rest, [familyRefuses]: true })}\n`,
+      dts: contractDtsWith(stale),
+    });
+
+    expect((await emit()).snapshotLeftAlone).toMatchObject({
+      kind: 'no-profile',
+      refusedByReaders: true,
+    });
   });
 
   it('leaves an unreadable snapshot alone, and emits', async () => {
@@ -304,11 +334,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
 
     const result = await emit();
 
-    await expectLeftAloneFor(
-      result,
-      before,
-      expect.stringMatching(/^It cannot be read: .*contract\.json/),
-    );
+    await expectLeftAloneFor(result, before, {
+      kind: 'unreadable',
+      reason: expect.stringMatching(/^It cannot be read: .*contract\.json.*\.$/),
+      refusedByReaders: true,
+    });
     expect(result.storageHash).toBe(STORAGE_HASH);
   });
 
@@ -320,11 +350,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAloneFor(
-      await emit(),
-      before,
-      expect.stringMatching(/^Its content fails the hash check: .* recomputes to /),
-    );
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'content-mismatch',
+      reason: expect.stringMatching(/^Its content fails the hash check: .* recomputes to .*\.$/),
+      refusedByReaders: true,
+    });
   });
 
   it('leaves alone a snapshot the family cannot read', async () => {
@@ -334,11 +364,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAloneFor(
-      await emit(),
-      before,
-      'It fails validation: The family does not read this contract',
-    );
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'fails-validation',
+      reason: 'It fails validation: The family does not read this contract.',
+      refusedByReaders: true,
+    });
   });
 
   it('rewrites nothing and reports nothing when no snapshot has the emitted storage hash', async () => {
