@@ -14,10 +14,16 @@
  * - in a code file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, the fields it reads from that output, `marker` and `markerHash`, as properties, as keys of an object, and in destructuring, where the project's own name is kept (`{ signature: marker }`); and the mode `'marker-only'`.
  *
  * A name of the project's own, declared, exported or passed as a parameter, is never renamed, nor a name inside a longer one. It prints each file it changed, and a second run changes nothing.
+ *
+ * To tell a local binding of a renamed name, such as a parameter, from the import, the script reads a file that imports a renamed name with the TypeScript compiler of the project, so such a project needs its `typescript` package installed.
  */
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type * as TS from 'typescript';
+
+type TypeScript = typeof TS;
 
 /** Each renamed error code; two old codes for one condition share their new one. `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED` are gone, with no replacement. */
 export const CODES: Readonly<Record<string, string>> = {
@@ -304,7 +310,60 @@ function isMemberDeclaration(code: string, at: number, length: number): boolean 
   return /^\s*(?::|\{)/.test(code.slice(closing(code, open)));
 }
 
-function renamedImports(source: string, code: string): Edit[] {
+/** The start of each use of `names` in `source` that refers to a binding of the file's own, such as a parameter, and not to the import of that name. */
+function shadowedUses(
+  ts: TypeScript,
+  fileName: string,
+  source: string,
+  names: ReadonlySet<string>,
+): ReadonlySet<number> {
+  const kind = /\.(tsx|jsx)$/.test(fileName)
+    ? ts.ScriptKind.TSX
+    : /\.(js|mjs|cjs)$/.test(fileName)
+      ? ts.ScriptKind.JS
+      : ts.ScriptKind.TS;
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, kind);
+  const host = ts.createCompilerHost({});
+  host.getSourceFile = (name) => (name === file.fileName ? file : undefined);
+  host.fileExists = (name) => name === file.fileName;
+  const program = ts.createProgram({
+    rootNames: [file.fileName],
+    options: { noLib: true, noResolve: true, allowJs: true },
+    host,
+  });
+  if (program.getSourceFile(file.fileName) !== file)
+    throw new Error(
+      `TypeScript did not take in ${fileName}, so the script cannot tell a local binding from an import there.`,
+    );
+  const checker = program.getTypeChecker();
+  const imported = new Set<TS.Symbol | undefined>();
+  const uses: TS.Identifier[] = [];
+  const visit = (node: TS.Node): void => {
+    if (ts.isIdentifier(node) && names.has(node.text)) {
+      if (ts.isImportSpecifier(node.parent)) imported.add(checker.getSymbolAtLocation(node));
+      else uses.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  const shadowed = new Set<number>();
+  for (const node of uses) {
+    const parent = node.parent;
+    const symbol = ts.isShorthandPropertyAssignment(parent)
+      ? checker.getShorthandAssignmentValueSymbol(parent)
+      : ts.isExportSpecifier(parent)
+        ? checker.getExportSpecifierLocalTargetSymbol(parent)
+        : checker.getSymbolAtLocation(node);
+    if (symbol !== undefined && !imported.has(symbol)) shadowed.add(node.getStart(file));
+  }
+  return shadowed;
+}
+
+function renamedImports(
+  source: string,
+  code: string,
+  shadowed: (names: ReadonlySet<string>) => ReadonlySet<number>,
+): Edit[] {
   const edits: Edit[] = [];
   const locals = new Map<string, string>();
   const declarations: Array<readonly [number, number]> = [];
@@ -359,9 +418,11 @@ function renamedImports(source: string, code: string): Edit[] {
       (match) => [match.index ?? 0, (match.index ?? 0) + match[0].length] as const,
     );
     const uses = new RegExp(`(?<![\\w$.])(?:${alternation([...locals.keys()])})(?![\\w$])`, 'g');
+    const local = shadowed(new Set(locals.keys()));
     for (const match of code.matchAll(uses)) {
       const at = match.index ?? 0;
       if (declarations.some(([from, to]) => at >= from && at < to)) continue;
+      if (local.has(at)) continue;
       const now = locals.get(match[0]) ?? match[0];
       // `export { name }` keeps the name other files import; `export { name as other }` keeps its alias.
       if (localExports.some(([from, to]) => at >= from && at < to)) {
@@ -471,7 +532,7 @@ function renamedJsonFields(source: string, code: string): Edit[] {
   return edits;
 }
 
-export function rewriteCode(source: string): string {
+export function rewriteCode(ts: () => TypeScript, fileName: string, source: string): string {
   const text = source
     .replace(FLAG, '--signature-only')
     .replace(CODE, (code) => CODES[code] ?? code)
@@ -483,7 +544,10 @@ export function rewriteCode(source: string): string {
   const code = codeOnly(text);
   const edits: Edit[] = [];
   if (IMPORTS_PRISMA.test(text))
-    edits.push(...renamedImports(text, code), ...renamedMembers(text, code));
+    edits.push(
+      ...renamedImports(text, code, (names) => shadowedUses(ts(), fileName, text, names)),
+      ...renamedMembers(text, code),
+    );
   if (RUNS_JSON.test(text)) edits.push(...renamedJsonFields(text, code));
   return applyEdits(text, edits);
 }
@@ -520,11 +584,35 @@ function* files(dir: string): Generator<string> {
   }
 }
 
+/** TypeScript's compiler, from the project the script works on, or else from beside the script. */
+export function loadTypeScript(root: string): TypeScript {
+  for (const from of [join(root, 'package.json'), fileURLToPath(import.meta.url)]) {
+    try {
+      return createRequire(from)('typescript');
+    } catch {}
+  }
+  throw new Error(
+    'This script reads code that imports a renamed name with TypeScript, and found no `typescript` package in the project or beside the script. Prisma lists `typescript` as an optional peer dependency, so the project may not have it: install it in the project, for example as a development dependency, then run the script again.',
+  );
+}
+
 function main(): void {
   const root = resolve(process.argv[2] ?? process.cwd());
+  let typescript: TypeScript | undefined;
+  const ts = () => {
+    typescript ??= loadTypeScript(root);
+    return typescript;
+  };
   for (const file of files(root)) {
     const source = readFileSync(file, 'utf8');
-    const rewritten = CODE_FILE.test(file) ? rewriteCode(source) : rewriteScript(source);
+    let rewritten: string;
+    try {
+      rewritten = CODE_FILE.test(file) ? rewriteCode(ts, file, source) : rewriteScript(source);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+      return;
+    }
     if (rewritten === source) continue;
     writeFileSync(file, rewritten);
     console.log(relative(root, file));

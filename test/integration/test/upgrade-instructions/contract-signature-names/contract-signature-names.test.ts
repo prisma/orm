@@ -289,4 +289,8 @@ describe.each(AUDIENCES)('the %s script on a name an import renames', (audience)
       nameForm('local-export.output.ts.txt'),
     );
   });
+
+  it('leaves a local binding of the same name, and its uses, alone', () => {
+    expect(rewritten(nameForm('shadow.input.ts.txt'))).toBe(nameForm('shadow.output.ts.txt'));
+  });
 });

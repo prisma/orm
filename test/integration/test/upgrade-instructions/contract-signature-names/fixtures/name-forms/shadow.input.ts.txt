@@ -1,0 +1,12 @@
+import { errorMarkerMissing } from '@prisma/orm-framework/errors';
+
+export function read({ errorMarkerMissing }: Record<string, string>): string | undefined {
+  return errorMarkerMissing;
+}
+
+export function report(errorMarkerMissing: string): string {
+  return errorMarkerMissing.toUpperCase();
+}
+
+export const fail = () => errorMarkerMissing();
+export const wrapped = { errorMarkerMissing };
