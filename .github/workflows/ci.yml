@@ -119,9 +119,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The per-PR gates diff HEAD against the branch this PR targets;
-          # needs enough history for `git diff origin/<base>..HEAD` to resolve.
+          # The checks below need every commit and tag (merge base, last release
+          # tag) but only a few files' contents, which git fetches when read.
           fetch-depth: 0
+          filter: blob:none
       - name: Fetch the base branch this PR targets
         env:
           BASE: ${{ github.base_ref || 'main' }}

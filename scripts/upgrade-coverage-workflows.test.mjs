@@ -44,6 +44,7 @@ describe('upgrade coverage in PR and merge-group CI', () => {
       step.uses?.startsWith('actions/checkout@'),
     );
     assert.equal(checkout.with['fetch-depth'], 0);
+    assert.equal(checkout.with.filter, 'blob:none');
     assert.equal(checkout.with.ref, undefined);
     const step = coverageStep(ci.jobs['lint-repository'].steps);
     assert.equal(
