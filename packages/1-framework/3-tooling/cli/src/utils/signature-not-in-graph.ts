@@ -1,6 +1,6 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import type { ChangeStrategy } from '@internal/framework-components/control';
-import type { MigrationGraph } from '@internal/migration-tools/graph';
+import type { MigrationEdge, MigrationGraph } from '@internal/migration-tools/graph';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import { ifDefined } from '@internal/utils/defined';
 import type { NextAction } from '@prisma/cli-engine/protocol';
@@ -16,7 +16,15 @@ export type SpaceOwner =
       /** The emitted contract, which `db update` reconciles to when it is given no `--to`. */
       readonly emittedContractHash: string;
     }
-  | { readonly kind: 'extension' };
+  | {
+      readonly kind: 'extension';
+      /** Where the application space is, which `db sign` signs along with the extension. */
+      readonly app: {
+        readonly signatureHash: string | undefined;
+        readonly emittedContractHash: string;
+        readonly targetHash: string;
+      };
+    };
 
 /** A space whose signature names a contract that is not a node of the space's migration graph. */
 export interface ContractSignatureOutsideGraph {
@@ -31,10 +39,8 @@ export interface ContractSignatureOutsideGraph {
   readonly invocation: CliInvocation;
   /** The database's change policy in force, which decides the recoveries the advice may give. */
   readonly change: readonly ChangeStrategy[];
-  /** The ref the command was given as its target, which the advice names in place of its hash. */
+  /** The ref the command was given as the application space's target, which the advice names in place of its hash. */
   readonly targetRefName: string | undefined;
-  /** Whether the same run first brought the records Prisma keeps for itself in the database up to date. */
-  readonly prismaRecordsBroughtUpToDate: boolean;
 }
 
 /** The ledger as `read` gives it, or undefined when the read fails: the error it explains must not fail with it. */
@@ -182,34 +188,65 @@ function applicationAdvice(
   };
 }
 
-const EARLIER_RELEASE_CAUSE =
-  'This run first brought the records Prisma keeps for itself in this database up to date, so an earlier release migrated it. Releases before 8.0.0-rc.26 computed contract hashes by other rules, and the signature still names the hash that release computed.';
-
-/** The migration directory `db sign` signs at: the last migration the ledger applied, when the emitted contract is further on. */
-function signedMigrationDir(found: ContractSignatureOutsideGraph): string | undefined {
-  if (found.owner.kind !== 'application') return undefined;
-  const lastName = found.ledger?.at(-1)?.migrationName;
-  const edge = [...found.graph.migrationByHash.values()].find(
-    (migration) => migration.dirName === lastName,
+/**
+ * The last migration the database applied, when its ledger shows a release that computed contract hashes by other rules applied every migration it records: each is still on disk under its directory name, none ends at the hash the ledger recorded for it, and the signature is where the ledger ends. Undefined when the ledger cannot place the database.
+ */
+function appliedWithEarlierHashRules(
+  found: ContractSignatureOutsideGraph,
+): MigrationEdge | undefined {
+  const { ledger, graph } = found;
+  if (ledger === undefined || ledger.at(-1)?.to !== found.signatureHash) return undefined;
+  const onDisk = new Map([...graph.migrationByHash.values()].map((edge) => [edge.dirName, edge]));
+  const edges = ledger.map((applied) => onDisk.get(applied.migrationName));
+  const placed = ledger.every(
+    (applied, index) => edges[index] !== undefined && !isGraphNode(applied.to, graph),
   );
-  return edge === undefined || edge.to === found.owner.emittedContractHash
-    ? undefined
-    : edge.dirName;
+  return placed ? edges.at(-1) : undefined;
+}
+
+function earlierHashRulesCause(ledger: readonly LedgerEntryRecord[]): string {
+  const [only] = ledger;
+  return ledger.length === 1 && only !== undefined
+    ? `The one migration its ledger records, ${only.migrationName}, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.`
+    : 'Every migration its ledger records is still on disk under the same name, but with another hash: an earlier release, which computed contract hashes by other rules, applied them, and the signature names the hash that release computed.';
+}
+
+/** The application space's target as the command was given it, and its emitted contract. */
+function appTarget(found: ContractSignatureOutsideGraph) {
+  return found.owner.kind === 'application'
+    ? { targetHash: found.targetHash, emittedContractHash: found.owner.emittedContractHash }
+    : found.owner.app;
 }
 
 function migrateAgainArgs(found: ContractSignatureOutsideGraph): readonly string[] {
   if (found.targetRefName !== undefined) return ['--to', found.targetRefName];
-  return found.owner.kind === 'application' && found.targetHash !== found.owner.emittedContractHash
-    ? ['--to', found.targetHash]
-    : [];
+  const app = appTarget(found);
+  return app.targetHash !== app.emittedContractHash ? ['--to', app.targetHash] : [];
+}
+
+/**
+ * The contract argument `db sign` needs to sign every space where its ledger puts it, or undefined when it cannot: `db sign` signs the application space at its argument, the emitted contract by default, and each extension space at its head.
+ */
+function signArgs(
+  found: ContractSignatureOutsideGraph,
+  lastApplied: MigrationEdge,
+): readonly string[] | undefined {
+  if (found.owner.kind === 'application') {
+    return lastApplied.to === found.owner.emittedContractHash ? [] : [lastApplied.dirName];
+  }
+  const { app } = found.owner;
+  if (lastApplied.to !== found.targetHash || app.signatureHash === undefined) return undefined;
+  return app.signatureHash === app.emittedContractHash ? [] : [app.signatureHash];
 }
 
 /** Signs the database with this release's hashes, then runs `db migrate` again. */
-function signWithThisReleaseAdvice(found: ContractSignatureOutsideGraph): Advice {
+function signWithThisReleaseAdvice(
+  found: ContractSignatureOutsideGraph,
+  contractArgs: readonly string[],
+): Advice {
   const forced = !found.change.includes('reconcile');
-  const dir = signedMigrationDir(found);
   const sign = cliCommand(found.invocation, 'db sign', [
-    ...(dir === undefined ? [] : [dir]),
+    ...contractArgs,
     '--no-advance-ref',
     ...(forced ? ['--force'] : []),
   ]);
@@ -252,19 +289,23 @@ export function errorSignatureOutsideGraph(
   const history =
     found.ledger === undefined ? undefined : ledgerAfterGraph(found.ledger, found.graph);
   const directory = printedPath(invocation, join(found.migrationsDir, spaceId));
-  const cause = found.prismaRecordsBroughtUpToDate
-    ? EARLIER_RELEASE_CAUSE
-    : owner.kind === 'extension'
-      ? extensionCause(spaceId)
-      : history === undefined
-        ? CAUSE_UNKNOWN
-        : historySentence(history);
+  const lastApplied = appliedWithEarlierHashRules(found);
+  const contractArgs = lastApplied === undefined ? undefined : signArgs(found, lastApplied);
+  const cause =
+    contractArgs !== undefined && found.ledger !== undefined
+      ? earlierHashRulesCause(found.ledger)
+      : owner.kind === 'extension'
+        ? extensionCause(spaceId)
+        : history === undefined
+          ? CAUSE_UNKNOWN
+          : historySentence(history);
   const why = `The database's contract signature names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`;
-  const advice = found.prismaRecordsBroughtUpToDate
-    ? signWithThisReleaseAdvice(found)
-    : owner.kind === 'extension'
-      ? extensionAdvice(found)
-      : applicationAdvice(found, owner, history);
+  const advice =
+    contractArgs !== undefined
+      ? signWithThisReleaseAdvice(found, contractArgs)
+      : owner.kind === 'extension'
+        ? extensionAdvice(found)
+        : applicationAdvice(found, owner, history);
   return new ActionableCliError(
     'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     'The database is at a contract that is not in the migration graph',

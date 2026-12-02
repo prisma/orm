@@ -133,8 +133,6 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
   readonly permitPolicyChange?: boolean;
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
-  /** Whether the run first brought the records Prisma keeps for itself in the database up to date. */
-  readonly prismaRecordsBroughtUpToDate?: boolean;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -232,7 +230,6 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     invocation: options.invocation,
     readLedger: (spaceId) => familyInstance.readLedger({ driver, space: spaceId }),
     change: inForce.change,
-    prismaRecordsBroughtUpToDate: options.prismaRecordsBroughtUpToDate === true,
   });
   if (!planned.ok) {
     return notOk(planned.failure);
@@ -887,8 +884,6 @@ export async function planEverySpace(
     readonly readLedger: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
     /** The database's change policy in force, which decides the recoveries a mismatch gives. */
     readonly change: readonly ChangeStrategy[];
-    /** Whether the run first brought the records Prisma keeps for itself in the database up to date. */
-    readonly prismaRecordsBroughtUpToDate: boolean;
   },
 ): Promise<Result<ReadonlyMap<string, PlannedSpaceOutcome>, CliStructuredError>> {
   const { aggregate } = args;
@@ -909,7 +904,14 @@ export async function planEverySpace(
         owner:
           space.spaceId === aggregate.app.spaceId
             ? { kind: 'application', emittedContractHash: requireHeadRef(space).hash }
-            : { kind: 'extension' },
+            : {
+                kind: 'extension',
+                app: {
+                  signatureHash: args.signatures.get(aggregate.app.spaceId)?.storageHash,
+                  emittedContractHash: requireHeadRef(aggregate.app).hash,
+                  targetHash: args.appTarget.hash,
+                },
+              },
         signatureHash: outcome.signatureHash,
         targetHash: outcome.targetHash,
         graph: space.graph(),
@@ -917,8 +919,7 @@ export async function planEverySpace(
         ledger: await readLedgerQuietly(() => args.readLedger(space.spaceId)),
         invocation: args.invocation,
         change: args.change,
-        targetRefName: space.spaceId === aggregate.app.spaceId ? args.appTarget.refName : undefined,
-        prismaRecordsBroughtUpToDate: args.prismaRecordsBroughtUpToDate,
+        targetRefName: args.appTarget.refName,
       }),
     );
   }

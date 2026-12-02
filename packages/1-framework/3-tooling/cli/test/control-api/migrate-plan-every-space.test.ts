@@ -94,19 +94,22 @@ function planned(args: {
   readonly signatures: ReadonlyMap<string, { storageHash: string; invariants: readonly string[] }>;
   readonly appTargetHash?: string;
   readonly readLedger?: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
-  readonly prismaRecordsBroughtUpToDate?: boolean;
+  readonly appTargetRefName?: string;
 }) {
   return planEverySpace({
     aggregate: { targetId: 'postgres', app, extensions: args.extensions },
     signatures: args.signatures,
-    appTarget: { hash: args.appTargetHash ?? APP_B, invariants: undefined, refName: undefined },
+    appTarget: {
+      hash: args.appTargetHash ?? APP_B,
+      invariants: undefined,
+      refName: args.appTargetRefName,
+    },
     storageNameOf: (operation) => operation.id,
     accessChangesOf: () => [],
     migrationsDir: '/work/app/migrations',
     invocation,
     readLedger: args.readLedger ?? (async () => []),
     change: ['migrate', 'reconcile'],
-    prismaRecordsBroughtUpToDate: args.prismaRecordsBroughtUpToDate ?? false,
   });
 }
 
@@ -259,18 +262,56 @@ describe('planEverySpace', () => {
     });
   });
 
-  it("advises signing with this release when the run brought Prisma's records up to date", async () => {
+  function ledgerRow(space: string, migrationName: string, to: string): LedgerEntryRecord {
+    return {
+      space,
+      migrationName,
+      migrationHash: `sha256:old-${migrationName}`,
+      from: null,
+      to,
+      appliedAt: new Date(0),
+      operationCount: 1,
+    };
+  }
+
+  function commandsOf(result: Awaited<ReturnType<typeof planned>>) {
+    return result.ok
+      ? undefined
+      : result.failure.toEnvelope().nextActions.map((action) => action.command);
+  }
+
+  it('advises signing with this release when the ledger shows an earlier release applied every migration', async () => {
     const result = await planned({
       extensions: [],
       signatures: new Map([['app', signatureAt(APP_DELETED)]]),
-      prismaRecordsBroughtUpToDate: true,
+      readLedger: async () => [ledgerRow('app', '20260101T0000_initial', APP_DELETED)],
     });
 
-    expect(result.ok ? undefined : result.failure.toEnvelope().nextActions[0]).toEqual({
-      kind: 'run-command',
-      label: "Sign the database with this release's hashes",
-      command: '{bin} db sign --no-advance-ref',
+    expect(commandsOf(result)).toEqual([
+      '{bin} db sign 20260101T0000_initial --no-advance-ref',
+      '{bin} db migrate',
+    ]);
+  });
+
+  it("advises signing an extension at its head with the application where it is, and keeps the run's ref", async () => {
+    const result = await planned({
+      extensions: [pgvector],
+      signatures: new Map([
+        ['app', signatureAt(APP_A)],
+        ['pgvector', signatureAt(EXT_DELETED)],
+      ]),
+      appTargetHash: APP_A,
+      appTargetRefName: 'production',
+      readLedger: async (spaceId) =>
+        spaceId === 'pgvector'
+          ? [ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_DELETED)]
+          : [],
     });
+
+    expect(commandsOf(result)).toEqual([
+      `{bin} db sign ${APP_A} --no-advance-ref`,
+      '{bin} db migrate --to production',
+    ]);
   });
 
   it('gives the recovery the change policy of the refused space permits', async () => {
@@ -284,7 +325,6 @@ describe('planEverySpace', () => {
       invocation,
       readLedger: async () => [],
       change: ['migrate'],
-      prismaRecordsBroughtUpToDate: false,
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
