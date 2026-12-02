@@ -221,6 +221,29 @@ describe('a prepared list parameter on PostgreSQL', () => {
   );
 
   it(
+    'tests a value for membership in a list column of an outer-joined table',
+    async () => {
+      await withCompanies(async (db) => {
+        const runtime = await db.connect();
+        const tagged = await db.prepare({ tag: 'pg/text@1' }, (p) =>
+          db.sql.public.employee
+            .outerLeftJoin(db.sql.public.company, (f, fns) =>
+              fns.eq(f.employee.companyId, f.company.id),
+            )
+            .select((f) => ({ id: f.employee.id }))
+            .where((f, fns) => fns.in(p.tag, f.company.tags))
+            .orderBy((f) => f.employee.id)
+            .build(),
+        );
+
+        expect(tagged.sql).toContain('WHERE $1 = ANY("company"."tags")');
+        expect(await tagged.query(runtime, { tag: 'blue' })).toEqual([{ id: 10n }]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'binds a list parameter interpolated into raw SQL as one array',
     async () => {
       await withCompanies(async (db) => {
