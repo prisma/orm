@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   createReturningPostsCollection,
+  createReturningUsersCollection,
   timeouts,
   withCollectionRuntime,
 } from './integration-helpers';
-import { seedPosts } from './runtime-helpers';
+import { seedPosts, seedUsers } from './runtime-helpers';
 
 const literal = (value: unknown) => ({ kind: 'literal', value });
 const set =
@@ -53,6 +54,80 @@ describe('integration/updateAll and updateAndCount with a callback', () => {
           stored: [
             { id: 1, title: 'Edited', user_id: 10, views: 11 },
             { id: 2, title: 'Edited', user_id: 20, views: 21 },
+          ],
+        });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+});
+
+const findUser =
+  'SELECT "users"."id" AS "id", "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = $1';
+const nestedSet =
+  'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."id", "id" = "posts"."id" + 100';
+
+describe("integration/a relation's updateAll and update with a callback", () => {
+  it(
+    'set a plain value, a column and raw SQL in one UPDATE of the related rows',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await seedUsers(runtime, [
+          { id: 1, name: 'Ada', email: 'ada@example.com' },
+          { id: 2, name: 'Grace', email: 'grace@example.com' },
+        ]);
+        await seedPosts(runtime, [
+          { id: 10, title: 'A', userId: 1, views: 1 },
+          { id: 11, title: 'B', userId: 1, views: 2 },
+          { id: 20, title: 'C', userId: 2, views: 1 },
+        ]);
+        runtime.resetExecutions();
+        const users = createReturningUsersCollection(runtime).select('id', 'name');
+        const updatedAll = await users.where({ id: 1 }).update({
+          posts: (posts) =>
+            posts.where({ views: 1 }).updateAll((post, { fns }) => ({
+              title: 'Edited',
+              views: post.id,
+              id: fns.raw`${post.id} + 100`.returns('pg/int4@1'),
+            })),
+        });
+        const updated = await users.where({ id: 1 }).update({
+          posts: (posts) =>
+            posts.where({ id: 11 }).update((post, { fns }) => ({
+              title: 'Edited',
+              views: post.id,
+              id: fns.raw`${post.id} + 100`.returns('pg/int4@1'),
+            })),
+        });
+
+        expect({
+          updatedAll,
+          updated,
+          sent: runtime.executions.map(({ sql, params }) => ({ sql, params })),
+          stored: await runtime.query('select id, title, user_id, views from posts order by id'),
+        }).toEqual({
+          updatedAll: { id: 1, name: 'Ada' },
+          updated: { id: 1, name: 'Ada' },
+          sent: [
+            { sql: findUser, params: [literal(1)] },
+            {
+              sql: `${nestedSet} WHERE ("posts"."views" = $2 AND "posts"."user_id" = $3)`,
+              params: [literal('Edited'), literal(1), literal(1)],
+            },
+            { sql: findUser, params: [literal(1)] },
+            {
+              sql: 'SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."id" = $1 AND "posts"."user_id" = $2) LIMIT 1',
+              params: [literal(11), literal(1)],
+            },
+            {
+              sql: `${nestedSet} WHERE ("posts"."id" = $2 AND "posts"."id" = $3 AND "posts"."user_id" = $4)`,
+              params: [literal('Edited'), literal(11), literal(11), literal(1)],
+            },
+          ],
+          stored: [
+            { id: 20, title: 'C', user_id: 2, views: 1 },
+            { id: 110, title: 'Edited', user_id: 1, views: 10 },
+            { id: 111, title: 'Edited', user_id: 1, views: 11 },
           ],
         });
       });

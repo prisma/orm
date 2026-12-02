@@ -12,7 +12,7 @@ import {
   createSqlExecutionStack,
   type SqlMiddleware,
 } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -28,16 +28,35 @@ const User = model('User', {
   },
 }).sql({ table: 'users' });
 
-const contract = defineContract({ models: { User } });
+const Post = model('Post', {
+  fields: {
+    id: field.column(integerNumberColumn).id(),
+    userId: field.column(integerNumberColumn).column('user_id'),
+    title: field.column(textColumn),
+    views: field.column(integerNumberColumn),
+  },
+}).sql({ table: 'posts' });
+
+const contract = defineContract({
+  models: {
+    User: User.relations({ posts: rel.hasMany(() => Post, { by: 'userId' }) }).sql({
+      table: 'users',
+    }),
+    Post,
+  },
+});
 
 const schemaSql = `
   create table users (id integer primary key, name text not null, email text not null unique);
   insert into users values (1, 'Ada', 'ada@example.com'), (2, 'Grace', 'grace@example.com');
+  create table posts (id integer primary key, user_id integer not null, title text not null, views integer not null);
+  insert into posts values (10, 1, 'A', 1), (11, 1, 'B', 2), (20, 2, 'C', 1);
 `;
 
 interface Harness {
   readonly users: Collection<typeof contract, 'User'>;
   readonly statements: string[];
+  readonly database: DatabaseSync;
   rows(): unknown[];
 }
 
@@ -79,6 +98,7 @@ async function withSqlite(fn: (harness: Harness) => Promise<void>): Promise<void
         namespaceId: soleDomainNamespaceId(contract.domain),
       }),
       statements,
+      database,
       rows: () => database.prepare('select id, name from users order by id').all(),
     });
   } finally {
@@ -202,6 +222,56 @@ describe('integration/updateAll and updateAndCount with a callback on SQLite', (
   );
 });
 
+describe("integration/a relation's updateAll and update with a callback on SQLite", () => {
+  it(
+    'set a plain value, a column and raw SQL in one UPDATE of the related rows',
+    async () => {
+      await withSqlite(async ({ users, statements, database }) => {
+        const selected = users.select('id', 'name');
+        const updatedAll = await selected.where({ id: 1 }).update({
+          posts: (posts) =>
+            posts.where({ views: 1 }).updateAll((post, { fns }) => ({
+              title: 'Edited',
+              views: post.id,
+              id: fns.raw`${post.id} + 100`.returns('sqlite/integer@1'),
+            })),
+        });
+        const updated = await selected.where({ id: 1 }).update({
+          posts: (posts) =>
+            posts.where({ id: 11 }).update((post, { fns }) => ({
+              title: 'Edited',
+              views: post.id,
+              id: fns.raw`${post.id} + 100`.returns('sqlite/integer@1'),
+            })),
+        });
+
+        expect({
+          updatedAll,
+          updated,
+          sent: statements.splice(0),
+          stored: database.prepare('select id, user_id, title, views from posts order by id').all(),
+        }).toEqual({
+          updatedAll: { id: 1, name: 'Ada' },
+          updated: { id: 1, name: 'Ada' },
+          sent: [
+            findUser,
+            `${nestedSet} WHERE ("posts"."views" = ?2 AND "posts"."user_id" = ?3)`,
+            findUser,
+            'SELECT "posts"."id" AS "id" FROM "posts" WHERE ("posts"."id" = ?1 AND "posts"."user_id" = ?2) LIMIT 1',
+            `${nestedSet} WHERE ("posts"."id" = ?2 AND "posts"."id" = ?3 AND "posts"."user_id" = ?4)`,
+          ],
+          stored: [
+            { id: 20, user_id: 2, title: 'C', views: 1 },
+            { id: 110, user_id: 1, title: 'Edited', views: 10 },
+            { id: 111, user_id: 1, title: 'Edited', views: 11 },
+          ],
+        });
+      });
+    },
+    timeouts.databaseOperation,
+  );
+});
+
 const everyUser = (users: Harness['users']) =>
   users
     .select('id', 'name', 'email')
@@ -210,3 +280,8 @@ const everyUser = (users: Harness['users']) =>
 
 const callbackSet =
   'UPDATE "users" SET "name" = ?1, "email" = "users"."name", "id" = "users"."id" + 10 WHERE "users"."id" = ?2';
+
+const findUser =
+  'SELECT "users"."id" AS "id", "users"."name" AS "name" FROM "users" WHERE "users"."id" = ?1';
+const nestedSet =
+  'UPDATE "posts" SET "title" = ?1, "views" = "posts"."id", "id" = "posts"."id" + 100';
