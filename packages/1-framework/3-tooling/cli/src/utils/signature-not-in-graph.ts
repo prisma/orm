@@ -41,6 +41,8 @@ export interface ContractSignatureOutsideGraph {
   readonly change: readonly ChangeStrategy[];
   /** The ref the command was given as the application space's target, which the advice names in place of its hash. */
   readonly targetRefName: string | undefined;
+  /** Whether every extension space but this one is at its head, by its signature or by {@link atHeadByEarlierHashRules}: `db sign` signs each extension space at its head, so the advice signs only then. */
+  readonly everyOtherExtensionAtHead: boolean;
 }
 
 /** The ledger as `read` gives it, or undefined when the read fails: the error it explains must not fail with it. */
@@ -188,20 +190,44 @@ function applicationAdvice(
   };
 }
 
+interface SpaceLedger {
+  readonly signatureHash: string;
+  readonly graph: MigrationGraph;
+  readonly ledger: readonly LedgerEntryRecord[] | undefined;
+}
+
 /**
  * The last migration the database applied, when its ledger shows a release that computed contract hashes by other rules applied every migration it records: each is still on disk under its directory name, none ends at the hash the ledger recorded for it, and the signature is where the ledger ends. Undefined when the ledger cannot place the database.
  */
-function appliedWithEarlierHashRules(
-  found: ContractSignatureOutsideGraph,
-): MigrationEdge | undefined {
-  const { ledger, graph } = found;
-  if (ledger === undefined || ledger.at(-1)?.to !== found.signatureHash) return undefined;
+function appliedWithEarlierHashRules({
+  signatureHash,
+  graph,
+  ledger,
+}: SpaceLedger): MigrationEdge | undefined {
+  if (ledger === undefined || ledger.at(-1)?.to !== signatureHash) return undefined;
   const onDisk = new Map([...graph.migrationByHash.values()].map((edge) => [edge.dirName, edge]));
   const edges = ledger.map((applied) => onDisk.get(applied.migrationName));
   const placed = ledger.every(
     (applied, index) => edges[index] !== undefined && !isGraphNode(applied.to, graph),
   );
   return placed ? edges.at(-1) : undefined;
+}
+
+/** With one applied migration, a migration planned again after it was applied gives the same ledger, and `db sign`, which lets extra schema pass, could record a contract the database does not match. */
+function ledgerTellsHashRulesApart(ledger: readonly LedgerEntryRecord[]): boolean {
+  return ledger.length >= 2;
+}
+
+/** Whether the space's ledger puts it at `headHash` under the earlier hash rules, on two or more applied migrations. */
+export function atHeadByEarlierHashRules(
+  space: SpaceLedger & { readonly headHash: string },
+): boolean {
+  const lastApplied = appliedWithEarlierHashRules(space);
+  return (
+    lastApplied?.to === space.headHash &&
+    space.ledger !== undefined &&
+    ledgerTellsHashRulesApart(space.ledger)
+  );
 }
 
 function earlierHashRulesCause(ledger: readonly LedgerEntryRecord[]): string {
@@ -252,7 +278,7 @@ function signWithThisReleaseAdvice(
   ]);
   const migrate = cliCommand(found.invocation, 'db migrate', migrateAgainArgs(found));
   const record =
-    "Record this release's hashes for the contract the database is at. `db sign` checks the schema matches it and changes nothing in it";
+    "Record this release's hashes for the contract the database is at. `db sign` checks the schema has everything that contract needs and changes nothing in it";
   const intro = forced
     ? `${record}. This database's change policy permits only migrations, so \`db sign\` needs --force, which keeps the policy:`
     : `${record}:`;
@@ -291,6 +317,13 @@ export function errorSignatureOutsideGraph(
   const directory = printedPath(invocation, join(found.migrationsDir, spaceId));
   const lastApplied = appliedWithEarlierHashRules(found);
   const contractArgs = lastApplied === undefined ? undefined : signArgs(found, lastApplied);
+  const signingArgs =
+    contractArgs !== undefined &&
+    found.ledger !== undefined &&
+    ledgerTellsHashRulesApart(found.ledger) &&
+    found.everyOtherExtensionAtHead
+      ? contractArgs
+      : undefined;
   const cause =
     contractArgs !== undefined && found.ledger !== undefined
       ? earlierHashRulesCause(found.ledger)
@@ -301,8 +334,8 @@ export function errorSignatureOutsideGraph(
           : historySentence(history);
   const why = `The database's contract signature names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`;
   const advice =
-    contractArgs !== undefined
-      ? signWithThisReleaseAdvice(found, contractArgs)
+    signingArgs !== undefined
+      ? signWithThisReleaseAdvice(found, signingArgs)
       : owner.kind === 'extension'
         ? extensionAdvice(found)
         : applicationAdvice(found, owner, history);

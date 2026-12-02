@@ -15,6 +15,11 @@ const APP_DELETED = 'd'.repeat(64);
 const EXT_HEAD = 'e'.repeat(64);
 const EXT_OLD = 'f'.repeat(64);
 const EXT_DELETED = '9'.repeat(64);
+const EXT_MIDDLE = '8'.repeat(64);
+const APP_OLD_A = '1'.repeat(64);
+const APP_OLD_B = '2'.repeat(64);
+const EXT_OLD_MIDDLE = '3'.repeat(64);
+const EXT_OLD_HEAD = '4'.repeat(64);
 
 const CREATE_TABLE: MigrationPlanOperation = {
   id: 'table.post',
@@ -79,6 +84,14 @@ const app = space({
 const pgvector = space({
   spaceId: 'pgvector',
   packages: [migration(EMPTY_CONTRACT_HASH, EXT_HEAD, '20260101T0000_ext_initial')],
+  head: EXT_HEAD,
+});
+const pgvectorTwoMigrations = space({
+  spaceId: 'pgvector',
+  packages: [
+    migration(EMPTY_CONTRACT_HASH, EXT_MIDDLE, '20260101T0000_ext_initial'),
+    migration(EXT_MIDDLE, EXT_HEAD, '20260102T0000_ext_second'),
+  ],
   head: EXT_HEAD,
 });
 const supabase = space({ spaceId: 'supabase', packages: [], head: EXT_HEAD, control: 'external' });
@@ -280,38 +293,131 @@ describe('planEverySpace', () => {
       : result.failure.toEnvelope().nextActions.map((action) => action.command);
   }
 
+  const appSignedByEarlierRelease = [
+    ledgerRow('app', '20260101T0000_initial', APP_OLD_A),
+    ledgerRow('app', '20260102T0000_second', APP_OLD_B),
+  ];
+  const extensionSignedByEarlierRelease = [
+    ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_MIDDLE),
+    ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_HEAD),
+  ];
+  const SIGN_AND_MIGRATE = ['{bin} db sign --no-advance-ref', '{bin} db migrate'];
+  const RECONCILE = [`{bin} db update --to ${APP_B} --dry-run`, `{bin} db update --to ${APP_B}`];
+
   it('advises signing with this release when the ledger shows an earlier release applied every migration', async () => {
     const result = await planned({
       extensions: [],
-      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
-      readLedger: async () => [ledgerRow('app', '20260101T0000_initial', APP_DELETED)],
+      signatures: new Map([['app', signatureAt(APP_OLD_B)]]),
+      readLedger: async () => appSignedByEarlierRelease,
     });
 
-    expect(commandsOf(result)).toEqual([
-      '{bin} db sign 20260101T0000_initial --no-advance-ref',
-      '{bin} db migrate',
-    ]);
+    expect(commandsOf(result)).toEqual(SIGN_AND_MIGRATE);
   });
+
+  it.each([
+    ['its signature is at its head', pgvector, signatureAt(EXT_HEAD)],
+    [
+      'its ledger puts it at its head by the earlier rules',
+      pgvectorTwoMigrations,
+      signatureAt(EXT_OLD_HEAD),
+    ],
+  ] as const)(
+    'advises signing the application space when an extension space is at its head: %s',
+    async (_, extension, signature) => {
+      const readLedger = vi.fn(async (spaceId: string) =>
+        spaceId === 'app' ? appSignedByEarlierRelease : extensionSignedByEarlierRelease,
+      );
+
+      const result = await planned({
+        extensions: [extension],
+        signatures: new Map([
+          ['app', signatureAt(APP_OLD_B)],
+          ['pgvector', signature],
+        ]),
+        readLedger,
+      });
+
+      expect(commandsOf(result)).toEqual(SIGN_AND_MIGRATE);
+    },
+  );
+
+  it('advises signing the application space when an extension that ships no migrations is behind its head', async () => {
+    const result = await planned({
+      extensions: [supabase],
+      signatures: new Map([
+        ['app', signatureAt(APP_OLD_B)],
+        ['supabase', signatureAt(EXT_OLD)],
+      ]),
+      readLedger: async () => appSignedByEarlierRelease,
+    });
+
+    expect(commandsOf(result)).toEqual(SIGN_AND_MIGRATE);
+  });
+
+  it.each([
+    ['has a migration pending', pgvectorTwoMigrations, signatureAt(EXT_MIDDLE), []],
+    ['has never been migrated', pgvectorTwoMigrations, undefined, []],
+    [
+      'is behind its head by its ledger under the earlier rules',
+      pgvectorTwoMigrations,
+      signatureAt(EXT_OLD_MIDDLE),
+      extensionSignedByEarlierRelease.slice(0, 1),
+    ],
+  ] as const)(
+    'gives the recovery of a database off its graph when an extension space %s, since db sign would sign it at its head',
+    async (_, extension, signature, extensionLedger) => {
+      const result = await planned({
+        extensions: [extension],
+        signatures: new Map([
+          ['app', signatureAt(APP_OLD_B)],
+          ...(signature === undefined ? [] : [['pgvector', signature] as const]),
+        ]),
+        readLedger: async (spaceId) =>
+          spaceId === 'app' ? appSignedByEarlierRelease : extensionLedger,
+      });
+
+      expect(commandsOf(result)).toEqual(RECONCILE);
+    },
+  );
 
   it("advises signing an extension at its head with the application where it is, and keeps the run's ref", async () => {
     const result = await planned({
-      extensions: [pgvector],
+      extensions: [pgvectorTwoMigrations],
       signatures: new Map([
         ['app', signatureAt(APP_A)],
-        ['pgvector', signatureAt(EXT_DELETED)],
+        ['pgvector', signatureAt(EXT_OLD_HEAD)],
       ]),
       appTargetHash: APP_A,
       appTargetRefName: 'production',
       readLedger: async (spaceId) =>
-        spaceId === 'pgvector'
-          ? [ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_DELETED)]
-          : [],
+        spaceId === 'pgvector' ? extensionSignedByEarlierRelease : [],
     });
 
     expect(commandsOf(result)).toEqual([
       `{bin} db sign ${APP_A} --no-advance-ref`,
       '{bin} db migrate --to production',
     ]);
+  });
+
+  it('gives the extension advice when another extension space has a migration pending', async () => {
+    const pending = space({
+      spaceId: 'postgis',
+      packages: [migration(EMPTY_CONTRACT_HASH, EXT_HEAD, '20260101T0000_postgis_initial')],
+      head: EXT_HEAD,
+    });
+
+    const result = await planned({
+      extensions: [pgvectorTwoMigrations, pending],
+      signatures: new Map([
+        ['app', signatureAt(APP_A)],
+        ['pgvector', signatureAt(EXT_OLD_HEAD)],
+      ]),
+      appTargetHash: APP_A,
+      readLedger: async (spaceId) =>
+        spaceId === 'pgvector' ? extensionSignedByEarlierRelease : [],
+    });
+
+    expect(commandsOf(result)).toEqual([undefined, '{bin} migration list --space pgvector']);
   });
 
   it('gives the recovery the change policy of the refused space permits', async () => {

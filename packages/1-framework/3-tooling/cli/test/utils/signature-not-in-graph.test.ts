@@ -20,6 +20,12 @@ const graph = buildGraph([
   entry(HASH_A, HASH_B, '20261014T0000_request_description_again'),
 ]);
 
+const graphWithThird = buildGraph([
+  entry(EMPTY_CONTRACT_HASH, HASH_A, '20261001T0000_initial'),
+  entry(HASH_A, HASH_B, '20261014T0000_request_description_again'),
+  entry(HASH_B, HASH_EMITTED, '20261020T0000_add_post'),
+]);
+
 const invocation: CliInvocation = { cwd: '/work/app', configPath: undefined, dbGiven: true };
 
 function applied(migrationName: string, from: string | null, to: string): LedgerEntryRecord {
@@ -102,6 +108,7 @@ function mismatch(
     invocation,
     change: DEFAULT_CHANGE,
     targetRefName: undefined,
+    everyOtherExtensionAtHead: true,
     ...overrides,
   }).toEnvelope();
 }
@@ -451,7 +458,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
   const EVERY_MIGRATION =
     'Every migration its ledger records is still on disk under the same name, but with another hash: an earlier release, which computed contract hashes by other rules, applied them, and the signature names the hash that release computed.';
   const SIGN =
-    "Record this release's hashes for the contract the database is at. `db sign` checks the schema matches it and changes nothing in it:";
+    "Record this release's hashes for the contract the database is at. `db sign` checks the schema has everything that contract needs and changes nothing in it:";
   const oldLedger = [
     applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
     applied('20261014T0000_request_description_again', HASH_OLD_INITIAL, HASH_OLD_LATEST),
@@ -493,16 +500,44 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     });
   });
 
-  it('signs at the directory of the last migration the database applied when the emitted contract is further on, and says a single migration may have been planned again', () => {
+  it('signs at the directory of the last migration the database applied when the emitted contract is further on', () => {
+    expect(
+      earlierRelease(oldLedger, {
+        graph: graphWithThird,
+        owner: { kind: 'application', emittedContractHash: HASH_EMITTED },
+        targetHash: HASH_EMITTED,
+      }),
+    ).toEqual({
+      why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
+      ...signAdvice(
+        '{bin} db sign 20261014T0000_request_description_again --no-advance-ref --db <url>',
+        '{bin} db migrate --db <url>',
+      ),
+    });
+  });
+
+  it('says a single applied migration may have been planned again, and gives the recovery of a database off its graph', () => {
     expect(earlierRelease(oldLedger.slice(0, 1))).toEqual({
       why: whyFor(
         HASH_OLD_INITIAL,
         'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
       ),
-      ...signAdvice(
-        '{bin} db sign 20261001T0000_initial --no-advance-ref --db <url>',
-        '{bin} db migrate --db <url>',
-      ),
+      fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
+      nextActions: [
+        { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
+        { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
+      ],
+    });
+  });
+
+  it('gives the recovery of a database off its graph when an extension space is not at its head, since db sign would sign it there', () => {
+    expect(earlierRelease(oldLedger, { everyOtherExtensionAtHead: false })).toEqual({
+      why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
+      fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
+      nextActions: [
+        { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
+        { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
+      ],
     });
   });
 
@@ -610,10 +645,30 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     });
 
     it.each([
-      ['its ledger puts it behind its head', oldLedger.slice(0, 1), extensionOwner()],
-      ['the application has no signature', oldLedger, extensionOwner({ signatureHash: undefined })],
-    ] as const)('does not sign it when %s', (_, ledger, owner) => {
-      expect(earlierRelease(ledger, { ...extension, owner }).nextActions[0]).toEqual({
+      [
+        'its ledger puts it behind its head',
+        oldLedger,
+        { graph: graphWithThird, targetHash: HASH_EMITTED },
+      ],
+      ['its ledger records one migration', oldLedger.slice(0, 1), { targetHash: HASH_A }],
+      [
+        'the application has no signature',
+        oldLedger,
+        { owner: extensionOwner({ signatureHash: undefined }) },
+      ],
+      [
+        'another extension space is not at its head',
+        oldLedger,
+        { everyOtherExtensionAtHead: false },
+      ],
+    ] as const)('does not sign it when %s', (_, ledger, overrides) => {
+      expect(
+        earlierRelease(ledger, {
+          ...extension,
+          owner: extensionOwner(),
+          ...overrides,
+        }).nextActions[0],
+      ).toEqual({
         kind: 'user-choice',
         label: `Install a version of the extension whose migrations include the contract the database is at (${ledger.at(-1)?.to}), or ask the extension's maintainers for one.`,
       });
