@@ -283,4 +283,76 @@ describe('SQLite connection reuse', () => {
     await reader2.return?.();
     await driver.close();
   });
+
+  it('does not reuse a connection released with foreign_keys disabled', async () => {
+    const driver = createDriver();
+    await executeSql(driver, 'CREATE TABLE p(id INTEGER PRIMARY KEY)');
+    await executeSql(driver, 'CREATE TABLE c(id INTEGER, pid INTEGER REFERENCES p(id))');
+
+    const execSpy = spyExec();
+    const closeSpy = vi.spyOn(DatabaseSync.prototype, 'close');
+    const conn1 = await driver.acquireConnection();
+    await executeSql(conn1, 'PRAGMA foreign_keys = OFF');
+    await conn1.release();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+
+    const conn2 = await driver.acquireConnection();
+    expect(openedDatabases(execSpy)).toHaveLength(2);
+    expect(await queryRows<{ foreign_keys: number }>(conn2, 'PRAGMA foreign_keys')).toEqual([
+      { foreign_keys: 1 },
+    ]);
+    await expect(executeSql(conn2, 'INSERT INTO c VALUES (?, ?)', [1, 99])).rejects.toThrow();
+    await conn2.release();
+    await driver.close();
+  });
+
+  it('reuses a connection when foreign_keys is restored before release', async () => {
+    const driver = createDriver();
+    const execSpy = spyExec();
+    const conn1 = await driver.acquireConnection();
+    await executeSql(conn1, 'PRAGMA foreign_keys = OFF');
+    await executeSql(conn1, 'PRAGMA foreign_keys = ON');
+    await conn1.release();
+
+    const conn2 = await driver.acquireConnection();
+    expect(openedDatabases(execSpy)).toHaveLength(1);
+    await conn2.release();
+    await driver.close();
+  });
+
+  it('does not reuse a connection released with a temporary table', async () => {
+    const driver = createDriver();
+    const execSpy = spyExec();
+    const closeSpy = vi.spyOn(DatabaseSync.prototype, 'close');
+
+    const conn1 = await driver.acquireConnection();
+    await executeSql(conn1, 'CREATE TEMP TABLE scratch(id INTEGER)');
+    await executeSql(conn1, 'INSERT INTO scratch VALUES (?)', [1]);
+    await conn1.release();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+
+    const conn2 = await driver.acquireConnection();
+    expect(openedDatabases(execSpy)).toHaveLength(2);
+    await executeSql(conn2, 'CREATE TEMP TABLE scratch(id INTEGER)');
+    expect(await queryRows(conn2, 'SELECT * FROM scratch')).toEqual([]);
+    await conn2.release();
+    await driver.close();
+  });
+
+  it('reuses a connection when a temporary table creation was rolled back', async () => {
+    const driver = createDriver();
+    const execSpy = spyExec();
+
+    const conn1 = await driver.acquireConnection();
+    const tx = await conn1.beginTransaction();
+    await executeSql(tx, 'CREATE TEMP TABLE scratch(id INTEGER)');
+    await tx.rollback();
+    await conn1.release();
+
+    const conn2 = await driver.acquireConnection();
+    expect(openedDatabases(execSpy)).toHaveLength(1);
+    await executeSql(conn2, 'CREATE TEMP TABLE scratch(id INTEGER)');
+    await conn2.release();
+    await driver.close();
+  });
 });

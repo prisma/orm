@@ -66,6 +66,42 @@ function openConnection(path: string): DatabaseSync {
   }
 }
 
+interface SessionProbes {
+  readonly foreignKeys: StatementSync;
+  readonly tempSchemaVersion: StatementSync;
+}
+
+const sessionProbes = new WeakMap<DatabaseSync, SessionProbes>();
+
+/**
+ * Checks that a connection still has the driver's default foreign-key enforcement and an untouched
+ * temporary schema before returning it to the idle slot. Both pragmas read connection-local state
+ * without taking a lock on `main`.
+ */
+function hasCleanSession(db: DatabaseSync): boolean {
+  if (db.isOpen !== true) {
+    return false;
+  }
+  try {
+    let probes = sessionProbes.get(db);
+    if (probes === undefined) {
+      probes = {
+        foreignKeys: db.prepare('PRAGMA foreign_keys'),
+        tempSchemaVersion: db.prepare('PRAGMA temp.schema_version'),
+      };
+      sessionProbes.set(db, probes);
+    }
+    const fk = probes.foreignKeys.get();
+    if (fk?.['foreign_keys'] !== 1) {
+      return false;
+    }
+    const temp = probes.tempSchemaVersion.get();
+    return temp?.['schema_version'] === 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Takes a released connection's database for reuse instead of closing it. */
 interface SqliteConnectionHome {
   /**
@@ -360,6 +396,9 @@ export class SqliteDriver implements SqliteRuntimeDriver {
       return false;
     }
     if (statements.hasActiveRead()) {
+      return false;
+    }
+    if (!hasCleanSession(db)) {
       return false;
     }
     this.#idle = { db, statements };
