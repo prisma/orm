@@ -877,7 +877,7 @@ Every other name that is no longer published was a part of how Prisma builds its
 
 #### Check the result
 
-Type-check and test the application. The script renames every use of an old name in a file that imports it from a Prisma package. It does not tell such a use apart from a local binding of the same name, such as a parameter destructured as `{ InternalError }`, so it renames that binding too. The type check finds it: give the local binding its old name back. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
+Type-check and test the application. The script renames every use of an old name in a file that imports it from a Prisma package. It does not tell such a use apart from a local binding of the same name, such as a parameter destructured as `{ InternalError }`, so it renames that binding too. The type check finds such a binding only where its type names the old name; a destructured parameter typed as `Record<string, string>`, for example, still type-checks and now reads another property. So review each rewritten binding the script did not import, and give a local binding its old name back. Then run the script again: once you have rewritten everything it listed, it changes nothing and lists nothing.
 
 ## `contract-types` exports types only
 

@@ -11,6 +11,7 @@
  * It prints each file it changed. These are reported, left unchanged, and make it exit 1, while it still changes every other file: a `contract.json`, `migration.json` or ref file it cannot read or parse; a ref file or `migration.json` whose content is not one that a release of Prisma read (a missing or extra field, or a value of the wrong type); a contract with both `formatVersion` and `schemaVersion`, or a `contract.json` holding a contract with neither; a contract whose `schemaVersion` is not `"1"`; a directory it cannot list; and a symbolic link to a file or folder outside the project root that holds a stored file it would change or report, since it does not follow links. A second run changes nothing.
  */
 import {
+  chmodSync,
   type Dirent,
   existsSync,
   readdirSync,
@@ -427,7 +428,10 @@ function handleFile(root: string, path: string, outcome: Outcome, write = true):
 function writeAtomically(path: string, text: string): void {
   const temporary = `${path}.${process.pid}.format-version.tmp`;
   try {
-    writeFileSync(temporary, text, { mode: statSync(path).mode & 0o7777 });
+    const mode = statSync(path).mode & 0o7777;
+    writeFileSync(temporary, text);
+    // The umask filters the mode `writeFileSync` creates a file with; `chmodSync` does not.
+    chmodSync(temporary, mode);
     renameSync(temporary, path);
   } catch (error) {
     rmSync(temporary, { force: true });
@@ -471,7 +475,10 @@ function handleLink(root: string, path: string, name: string, outcome: Outcome):
   const realRoot = realpathSync(root);
   if (isInside(target, realRoot)) return;
   const inside = isInside(realRoot, target);
-  if (inside && relative(realRoot, target).split(sep).every(isWalked)) return;
+  const reached =
+    relative(realRoot, target).split(sep).every(isWalked) &&
+    (statSync(target).isDirectory() || target.endsWith('.json'));
+  if (inside && reached) return;
   const shown = relative(root, path);
   const targetShown = relative(realRoot, target);
   const probe = emptyOutcome();
