@@ -13,7 +13,7 @@ name: Publish to npm
 #     `8.0.0-rc.N`; see `composeDevVersion` in
 #     scripts/determine-version-utils.ts).
 #   - push to `main` with the root `version` changed   → a release:
-#     publish `<base>` under dist-tag `rc` and create a GitHub Release
+#     publish `<base>` under dist-tag `next` and create a GitHub Release
 #     (marked pre-release for RC-line versions like `8.0.0-rc.N`). This is
 #     how a merged `chore(release): ...` PR auto-ships. A release never
 #     moves `latest`: the "Promote a release to latest" workflow
@@ -25,8 +25,8 @@ name: Publish to npm
 #     the dev publish, `dev` sat on the previous base until the next
 #     routine push — which broke prisma-cli's dev channel on 2026-08-25.
 #   - workflow_dispatch                                 → publish `<base>`
-#     under the chosen dist-tag (default `rc`); also the dry-run path.
-#     An `rc` dispatch is a release run: the recovery path for a failed
+#     under the chosen dist-tag (default `next`); also the dry-run path.
+#     A `next` dispatch is a release run: the recovery path for a failed
 #     release publish, with the same checks, GitHub Release, dev follow-up
 #     and prisma-cli notification as a release push. `latest` is refused.
 
@@ -37,9 +37,9 @@ on:
   workflow_dispatch:
     inputs:
       dist-tag:
-        description: "npm dist-tag: rc publishes the release; latest is refused (promote.yml moves it); another tag such as beta publishes a build that is not a release"
+        description: "npm dist-tag: next publishes the release; latest is refused (promote.yml moves it); another tag such as beta publishes a build that is not a release"
         required: true
-        default: "rc"
+        default: "next"
         type: string
       dry-run:
         description: "Dry-run only (build + pack + lint, no npm publish, no GitHub Release)."
@@ -71,7 +71,7 @@ jobs:
         with:
           # Need history reaching `github.event.before` so `determine-version.ts`
           # can compare the root `package.json` version at that ref to HEAD and
-          # decide whether this push is a release bump (publish `rc`) or a
+          # decide whether this push is a release bump (publish `next`) or a
           # routine commit (publish `dev`). A multi-commit push can place
           # `before` arbitrarily far back, so fetch the full history.
           fetch-depth: 0
@@ -136,15 +136,15 @@ jobs:
       - name: Run conformance checks
         run: pnpm check:conformance
 
-      # Releases must consume all pending fragments; dev/beta builds may retain them.
+      # Releases must consume all pending fragments; other builds may retain them.
       - name: Check upgrade-instruction coverage
         env:
-          DIST_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE: ${{ steps.version.outputs.release }}
         run: |
-          case "$DIST_TAG" in
-            dev|beta) MODE=dev ;;
-            '') echo 'Missing publish classification' >&2; exit 1 ;;
-            *) MODE=publish ;;
+          case "$RELEASE" in
+            true) MODE=publish ;;
+            false) MODE=dev ;;
+            *) echo 'Missing publish classification' >&2; exit 1 ;;
           esac
           pnpm check:upgrade-coverage --mode "$MODE" --head "$GITHUB_SHA"
 
@@ -254,7 +254,7 @@ jobs:
           fi
 
       # --- Dev follow-up, release publishes only: release-bump pushes and
-      # real `rc` recovery dispatches (devVersion is empty otherwise).
+      # real `next` recovery dispatches (devVersion is empty otherwise).
       # Keeps the `dev` dist-tag on a build of the released base instead of the
       # previous one (adopted from prisma/composer#241). Runs before the
       # prisma-cli notification below: the repin that notification triggers
@@ -300,8 +300,9 @@ jobs:
           fi
 
       # Starts prisma-cli's version-follow workflow, which releases a CLI on this
-      # toolchain (prisma-cli docs/oss/release-automation.md). It reads each
-      # product's `rc` dist-tag first, so it runs on publish, before promotion.
+      # toolchain (prisma-cli docs/oss/release-automation.md). From
+      # prisma/prisma-cli#420 on, that workflow reads each product's `next`
+      # dist-tag before `latest`, so it is told at publish, before promotion.
       - name: Notify prisma-cli
         if: ${{ steps.version.outputs.release == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
         timeout-minutes: 2

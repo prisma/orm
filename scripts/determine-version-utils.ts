@@ -47,7 +47,7 @@ export function computeNextReleaseVersion(current: string): string {
  * workflow (`.github/workflows/promote.yml`) moves it once the products that depend on each
  * other are all released (docs/oss/releasing.md).
  */
-export const RELEASE_TAG = 'rc';
+export const RELEASE_TAG = 'next';
 
 export interface DevBuild {
   version: string;

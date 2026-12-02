@@ -67,9 +67,9 @@ describe('classifyPublishResult', () => {
 });
 
 describe('publishTagFor', () => {
-  it('publishes a release under the tag the plan gives each package, with rc in place of latest', () => {
-    assert.equal(publishTagFor('rc', 'latest'), 'rc');
-    assert.equal(publishTagFor('rc', 'preview'), 'preview');
+  it('publishes a release under the tag the plan gives each package, with next in place of latest', () => {
+    assert.equal(publishTagFor('next', 'latest'), 'next');
+    assert.equal(publishTagFor('next', 'preview'), 'preview');
   });
 
   it('publishes every package under any other tag the workflow passes', () => {
@@ -78,7 +78,7 @@ describe('publishTagFor', () => {
   });
 
   it('refuses a release for a package the plan does not cover', () => {
-    assert.throws(() => publishTagFor('rc', undefined), /release plan/);
+    assert.throws(() => publishTagFor('next', undefined), /release plan/);
   });
 
   it('refuses latest, which only the promotion workflow moves', () => {

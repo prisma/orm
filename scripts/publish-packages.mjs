@@ -17,9 +17,9 @@
  *   PUBLISH_CONCURRENCY  Override the parallelism (default 8).
  *
  * Tags:
- *   A `--tag rc` publish (`RELEASE_TAG`) is a release: each package goes
+ *   A `--tag next` publish (`RELEASE_TAG`) is a release: each package goes
  *   under the tag the release plan gives it for the root version, with
- *   `latest` replaced by `rc` (`rc` for every package on the release
+ *   `latest` replaced by `next` (`next` for every package on the release
  *   candidates). `--tag latest` is refused: only the promotion workflow
  *   moves `latest`. Any other tag applies to every package.
  *

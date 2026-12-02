@@ -225,17 +225,17 @@ describe('planPushPublish', () => {
     );
   });
 
-  it('plans a release under rc, never latest, plus a dev follow-up when the root version changed', () => {
+  it('plans a release under next, never latest, plus a dev follow-up when the root version changed', () => {
     assert.deepEqual(
       planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.6' }, '8.0.0-rc.6-dev.1'),
-      { version: '8.0.0-rc.7', tag: 'rc', release: true, devVersion: '8.0.1-dev.1' },
+      { version: '8.0.0-rc.7', tag: 'next', release: true, devVersion: '8.0.1-dev.1' },
     );
   });
 
   it('continues the dev counter in the follow-up across a new release candidate', () => {
     assert.deepEqual(
       planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.6' }, '8.0.1-dev.2'),
-      { version: '8.0.0-rc.7', tag: 'rc', release: true, devVersion: '8.0.1-dev.3' },
+      { version: '8.0.0-rc.7', tag: 'next', release: true, devVersion: '8.0.1-dev.3' },
     );
   });
 
@@ -250,41 +250,41 @@ describe('planPushPublish', () => {
   it('plans a stable release with its dev follow-up, numbered as the release after it', () => {
     assert.deepEqual(
       planPushPublish('8.1.0', { available: true, version: '8.0.1' }, '8.1.0-dev.5'),
-      { version: '8.1.0', tag: 'rc', release: true, devVersion: '8.2.0-dev.1' },
+      { version: '8.1.0', tag: 'next', release: true, devVersion: '8.2.0-dev.1' },
     );
   });
 
   it('plans release 8.0 as 8.0.1 after the release candidates, its dev follow-up numbered as release 8.1', () => {
     assert.deepEqual(
       planPushPublish('8.0.1', { available: true, version: '8.0.0-rc.35' }, '8.0.1-dev.4'),
-      { version: '8.0.1', tag: 'rc', release: true, devVersion: '8.1.0-dev.1' },
+      { version: '8.0.1', tag: 'next', release: true, devVersion: '8.1.0-dev.1' },
     );
   });
 });
 
 describe('planDispatchPublish', () => {
-  it('plans a release with a dev follow-up for a real rc dispatch, the recovery path', () => {
-    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'rc', false, '8.0.0-rc.6-dev.1'), {
+  it('plans a release with a dev follow-up for a real next dispatch, the recovery path', () => {
+    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'next', false, '8.0.0-rc.6-dev.1'), {
       version: '8.0.0-rc.7',
-      tag: 'rc',
+      tag: 'next',
       release: true,
       devVersion: '8.0.1-dev.1',
     });
   });
 
   it('continues the dev counter when dev is already on the upcoming release', () => {
-    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'rc', false, '8.0.1-dev.2'), {
+    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'next', false, '8.0.1-dev.2'), {
       version: '8.0.0-rc.7',
-      tag: 'rc',
+      tag: 'next',
       release: true,
       devVersion: '8.0.1-dev.3',
     });
   });
 
   it('plans a release with no dev follow-up for a dry run', () => {
-    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'rc', true, '8.0.0-rc.6-dev.1'), {
+    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'next', true, '8.0.0-rc.6-dev.1'), {
       version: '8.0.0-rc.7',
-      tag: 'rc',
+      tag: 'next',
       release: true,
     });
   });
@@ -301,7 +301,7 @@ describe('planDispatchPublish', () => {
     for (const isDryRun of [false, true]) {
       assert.throws(
         () => planDispatchPublish('8.0.0-rc.7', 'latest', isDryRun, undefined),
-        /never moves the latest dist-tag.*dist-tag=rc.*Promote a release to latest/,
+        /never moves the latest dist-tag.*dist-tag=next.*Promote a release to latest/,
       );
     }
   });
