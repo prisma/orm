@@ -30,7 +30,6 @@ function contextFor(file: string): ContractSourceContext {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [file],
-    capabilities: stack.capabilities,
   };
 }
 

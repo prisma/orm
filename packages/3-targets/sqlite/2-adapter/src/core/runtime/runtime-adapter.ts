@@ -12,6 +12,7 @@ import {
 } from '@internal/target-sqlite/codecs';
 import { sqliteNowGenerators } from '@internal/target-sqlite/runtime';
 import { createSqliteAdapterWithCodecRegistry, sqliteRawCodecInferer } from '../adapter';
+import { sqliteAdapterCapabilities } from '../capabilities';
 import { sqliteAdapterDescriptorMeta } from '../descriptor-meta';
 
 export type SqliteRuntimeAdapterInstance = RuntimeAdapterInstance<'sql', 'sqlite'> &
@@ -45,6 +46,7 @@ const sqliteRuntimeAdapterDescriptor: SqlRuntimeAdapterDescriptor<
   SqliteRuntimeAdapterInstance
 > = {
   ...sqliteAdapterDescriptorMeta,
+  capabilities: sqliteAdapterCapabilities,
   codecs: () => Array.from(sqliteCodecDescriptorRegistry.values()),
   mutationDefaultGenerators: createSqliteMutationDefaultGenerators,
   rawCodecInferer: sqliteRawCodecInferer,

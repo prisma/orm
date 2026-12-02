@@ -96,12 +96,6 @@ type DefinitionExtensions<Definition> = Definition extends {
   ? Packs
   : Record<never, never>;
 
-type ExtractPackCapabilities<P> = P extends {
-  readonly capabilities?: infer Caps extends readonly string[];
-}
-  ? Caps[number]
-  : never;
-
 type DefinitionAdapter<Definition> = Definition extends { readonly adapter?: infer Adapter }
   ? Present<Adapter>
   : never;
@@ -112,12 +106,8 @@ type DefinitionRequiredCapabilities<Definition> = Definition extends {
   ? Caps[number]
   : never;
 
-// The keys of the target's capabilities, its adapter's and the definition's required capabilities, joined as `prisma contract emit` and the build join them. Extensions declare none.
-type DerivedCapabilities<Definition> = readonly (
-  | ExtractPackCapabilities<DefinitionTarget<Definition>>
-  | ExtractPackCapabilities<DefinitionAdapter<Definition>>
-  | DefinitionRequiredCapabilities<Definition>
-)[];
+// The keys the definition's author lists: no component adds to a contract's required capabilities.
+type DerivedCapabilities<Definition> = readonly DefinitionRequiredCapabilities<Definition>[];
 
 type ExtractQueryOperationTypesFromPack<
   P,

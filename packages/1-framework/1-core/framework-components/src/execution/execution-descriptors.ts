@@ -46,6 +46,9 @@ export interface RuntimeAdapterDescriptor<
     TTargetId
   >,
 > extends AdapterDescriptor<TFamilyId, TTargetId> {
+  /** The keys of the capabilities this adapter provides, such as `conn.interactiveTransactions`. The client's connection check reads them; they are never added to a contract's required capabilities. */
+  readonly capabilities?: readonly string[];
+
   /**
    * Construct a runtime adapter instance for this execution stack.
    *
@@ -65,6 +68,9 @@ export interface RuntimeDriverDescriptor<
     TTargetId
   >,
 > extends DriverDescriptor<TFamilyId, TTargetId> {
+  /** The keys of the capabilities this driver provides, such as `conn.interactiveTransactions`. The client's connection check reads them; they are never added to a contract's required capabilities. */
+  readonly capabilities?: readonly string[];
+
   /** Creates an unbound driver. `sessionSettings` are the settings the stack's target declares, which the driver ensures on every connection it hands out. */
   create(options?: TCreateOptions, sessionSettings?: SessionSettings): TDriverInstance;
 }

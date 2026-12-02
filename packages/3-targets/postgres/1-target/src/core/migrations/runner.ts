@@ -42,6 +42,7 @@ import {
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import { blindCast } from '@internal/utils/casts';
@@ -58,7 +59,7 @@ import {
   prismaTablesMissingSummary,
   qualifiedPrismaTable,
 } from '../prisma-tables';
-import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from '../server-version';
+import { postgresCapabilitiesByVersion } from '../server-version';
 import { readPostgresServerVersionNumber } from '../server-version-number';
 import { CONTROL_PLANE_LC_MONETARY, quoteIdentifier } from '../sql-utils';
 import {

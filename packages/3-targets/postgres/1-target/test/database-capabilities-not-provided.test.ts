@@ -1,9 +1,7 @@
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { describe, expect, it } from 'vitest';
 import { postgresDatabaseCapabilitiesNotProvided } from '../src/core/database-capabilities-not-provided';
-import {
-  type CapabilitiesByVersion,
-  postgresCapabilitiesByVersion,
-} from '../src/core/server-version';
+import { postgresCapabilitiesByVersion } from '../src/core/server-version';
 
 // Every row of the shipped table is the same, since no PostgreSQL feature Prisma supports needs a version above 15. This table has rows that differ.
 const table = {

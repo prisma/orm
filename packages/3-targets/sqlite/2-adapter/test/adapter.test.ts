@@ -39,7 +39,7 @@ import { litParams } from '@repo/test-utils/lowered-params';
 import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer as SqlContractSerializer } from '../../../../2-sql-family/9-family/test/test-sql-contract-serializer';
 import { createSqliteAdapter } from '../src/core/adapter';
-import { sqliteAdapterDescriptorMeta } from '../src/core/descriptor-meta';
+import { sqliteAdapterCapabilities } from '../src/core/capabilities';
 import type { SqliteContract } from '../src/core/types';
 
 const contract = new SqlContractSerializer().deserializeContract({
@@ -94,11 +94,11 @@ describe('SQLite adapter', () => {
   const adapter = createSqliteAdapter();
 
   it('lists interactive transactions, which the driver provides on a held connection, so a contract emitted for SQLite requires them', () => {
-    expect(sqliteAdapterDescriptorMeta.capabilities).toContain('conn.interactiveTransactions');
+    expect(sqliteAdapterCapabilities).toContain('conn.interactiveTransactions');
   });
 
   it('reports in its profile the capabilities its descriptor declares', () => {
-    expect(adapter.profile.capabilities).toEqual(sqliteAdapterDescriptorMeta.capabilities);
+    expect(adapter.profile.capabilities).toEqual(sqliteAdapterCapabilities);
   });
 
   it('SQLite adapter does not report db.scalarList capability', () => {
@@ -113,7 +113,7 @@ describe('SQLite adapter', () => {
     ];
     expect({
       profile: adapter.profile.capabilities,
-      contract: sqliteAdapterDescriptorMeta.capabilities,
+      contract: sqliteAdapterCapabilities,
     }).toEqual({
       profile: expect.arrayContaining(includeCapabilities),
       contract: expect.arrayContaining(includeCapabilities),
@@ -123,7 +123,7 @@ describe('SQLite adapter', () => {
   it('reports that an insert conflict clause applies only to the columns it names', () => {
     expect({
       profile: adapter.profile.capabilities,
-      contract: sqliteAdapterDescriptorMeta.capabilities,
+      contract: sqliteAdapterCapabilities,
     }).toEqual({
       profile: expect.arrayContaining(['db.insertOnConflictTarget']),
       contract: expect.arrayContaining(['db.insertOnConflictTarget']),

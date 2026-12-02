@@ -1,3 +1,4 @@
+import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import type { FormatterConfig, PrismaConfig } from '@internal/config/config-types';
 import {
   defineConfig as coreDefineConfig,
@@ -47,6 +48,7 @@ export function defineConfig(options: SqliteConfigOptions): PrismaConfig<'sql', 
           createNamespace: sqliteCreateNamespace,
           enumInferenceCodecs: { text: SQLITE_TEXT_CODEC_ID, int: SQLITE_INTEGER_CODEC_ID },
           composedExtensionPackRefs: extensions,
+          requiredCapabilities: sqliteAdapterCapabilities,
         });
 
   return coreDefineConfig({

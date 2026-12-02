@@ -80,10 +80,10 @@ describe('Postgres adapter row locking', () => {
   }
 
   it('declares no locking flags, which are facts about the database the target declares by version', () => {
-    expect([adapter.profile.capabilities, postgresAdapterDescriptorMeta.capabilities]).toEqual([
-      [],
-      [],
-    ]);
+    expect({
+      profile: adapter.profile.capabilities,
+      declared: Object.hasOwn(postgresAdapterDescriptorMeta, 'capabilities'),
+    }).toEqual({ profile: [], declared: false });
   });
 
   it("refuses a clause the contract's capabilities do not list", () => {

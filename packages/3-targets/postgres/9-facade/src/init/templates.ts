@@ -1,11 +1,12 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry-nodes';
 import { POSTGRES_MIN_SERVER_VERSION } from '@internal/target-postgres/server-version-range';
 import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';
-import { RequiredCapabilitiesList } from '../contract/required-capabilities-list';
+import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
 
 const builder = `${moduleBase}/contract-builder`;
-const required = new RequiredCapabilitiesList(builder);
+const required = new RequiredCapabilitiesList(builder, defaultRequiredCapabilityLists);
 const contractOptions = tsObjectSource([['requiredCapabilities', required.renderTypeScript()]]);
 
 function builderImports(...symbols: readonly string[]): string {

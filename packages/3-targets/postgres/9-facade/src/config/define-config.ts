@@ -3,9 +3,14 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
+import { PrismaSchemaContractEntry } from '@internal/family-sql/contract-entry-nodes';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { isSourceGivenNoCapabilities, prismaContract } from '@internal/sql-contract-psl/provider';
+import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
+import {
+  prismaContract,
+  rebuildOfSourceGivenNoCapabilities,
+} from '@internal/sql-contract-psl/provider';
 import {
   refuseOtherTargetOnLoad,
   typescriptContractFromPath,
@@ -18,12 +23,11 @@ import { extname, join } from 'pathe';
 import {
   defaultRequiredCapabilities,
   hasDefaultRequiredCapabilities,
-  requiredCapabilitiesFor,
 } from '../contract/contract-capabilities';
+import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
 import { postgresError } from '../errors';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
-import { PrismaSchemaContractEntry } from './contract-entry-nodes';
-import { moduleBase } from './module-base';
+import { configModule, moduleBase } from './module-base';
 import {
   asTheContractEntry,
   defaultRequiredCapabilitiesOfReadySource,
@@ -105,7 +109,10 @@ function contractConfigFromEntry(
   });
   return warnWhenRequiredCapabilitiesDefaulted(
     config,
-    asTheContractEntry(new PrismaSchemaContractEntry(entry.path), entry.path),
+    asTheContractEntry(
+      new PrismaSchemaContractEntry(entry.path, configModule, defaultRequiredCapabilityLists),
+      entry.path,
+    ),
     () => entry.requiredCapabilities === undefined,
   );
 }
@@ -133,11 +140,11 @@ function resolveContractConfig(
     explicitOutput ??
     contract.output ??
     (firstInput !== undefined ? defaultContractOutputPath(firstInput) : undefined);
-  const givenNoCapabilities = isSourceGivenNoCapabilities(contract.source);
   return {
     ...defaultRequiredCapabilitiesOfReadySource(
-      refuseOtherTargetOnLoad(contract, postgresContractTarget),
-      givenNoCapabilities,
+      contract,
+      rebuildOfSourceGivenNoCapabilities(contract.source),
+      (ready) => refuseOtherTargetOnLoad(ready, postgresContractTarget),
     ),
     ...ifDefined('output', output),
   };

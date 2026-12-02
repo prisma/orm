@@ -5,6 +5,7 @@ import {
   varcharColumn,
 } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
+import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import { rawColumn as sqliteRawColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import pgvectorControl from '@internal/extension-pgvector/control';
@@ -31,7 +32,7 @@ import sqliteControl from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
-import { postgresPslContext } from '../../utils/postgres-psl-context';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const postgresStack = createControlStack({
   family: sqlFamilyControl,
@@ -63,7 +64,7 @@ function interpretPostgres(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -82,7 +83,7 @@ function interpretPostgresWithExtensions(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       composedExtensionPackRefs: [pgvectorPack, postgisPack],
       createNamespace: postgresCreateNamespace,
@@ -102,7 +103,7 @@ function interpretSqlite(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),

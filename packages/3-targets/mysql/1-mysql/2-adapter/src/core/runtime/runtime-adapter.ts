@@ -9,6 +9,7 @@ import {
 } from '@internal/target-mysql/codecs';
 import { mysqlTargetDescriptorMetaRuntime } from '@internal/target-mysql/descriptor-meta-runtime';
 import { type MysqlRuntimeTargetMeta, mysqlNowGenerators } from '@internal/target-mysql/runtime';
+import { mysqlAdapterCapabilities } from '../capabilities';
 import { mysqlAdapterDescriptorMeta } from '../descriptor-meta';
 import { mysqlRawCodecInferer } from '../raw-codec-inferer';
 import { MysqlSqlRenderer } from '../sql-renderer';
@@ -42,8 +43,10 @@ export interface MysqlRuntimeAdapterOptions<TargetId extends string> {
   /** The adapter's metadata: everything but what the factory supplies. */
   readonly descriptorMeta: Omit<
     MysqlRuntimeAdapterDescriptor<TargetId>,
-    'codecs' | 'mutationDefaultGenerators' | 'rawCodecInferer' | 'create'
+    'codecs' | 'mutationDefaultGenerators' | 'rawCodecInferer' | 'create' | 'capabilities'
   >;
+  /** The capabilities the adapter provides, which its profile carries. */
+  readonly capabilities: readonly string[];
   /** The target's runtime metadata, whose id and display name the renderer's errors show. Its id is the adapter metadata's. */
   readonly target: Pick<MysqlRuntimeTargetMeta<NoInfer<TargetId>>, 'targetId' | 'displayName'>;
   /** Builds the renderer that writes the target's SQL. */
@@ -57,16 +60,17 @@ export interface MysqlRuntimeAdapterOptions<TargetId extends string> {
 export function createMysqlRuntimeAdapterDescriptor<TargetId extends string>(
   options: MysqlRuntimeAdapterOptions<TargetId>,
 ): MysqlRuntimeAdapterDescriptor<TargetId> {
-  const { descriptorMeta, target } = options;
+  const { descriptorMeta, target, capabilities } = options;
   return {
     ...descriptorMeta,
+    capabilities,
     codecs: () => Array.from(mysqlCodecDescriptorRegistry.values()),
     mutationDefaultGenerators: createMysqlMutationDefaultGenerators,
     rawCodecInferer: mysqlRawCodecInferer,
     create(stack): MysqlRuntimeAdapterInstance<TargetId> {
       return createMysqlAdapter({
         targetId: descriptorMeta.targetId,
-        capabilities: descriptorMeta.capabilities ?? [],
+        capabilities,
         renderer: options.renderer(
           assembleMysqlCodecRegistry(stack.target, stack.extensions),
           target,
@@ -78,6 +82,7 @@ export function createMysqlRuntimeAdapterDescriptor<TargetId extends string>(
 
 const mysqlRuntimeAdapterDescriptor = createMysqlRuntimeAdapterDescriptor({
   descriptorMeta: mysqlAdapterDescriptorMeta,
+  capabilities: mysqlAdapterCapabilities,
   target: mysqlTargetDescriptorMetaRuntime,
   renderer: (codecs, target) => new MysqlSqlRenderer(codecs, target),
 });

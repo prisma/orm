@@ -17,9 +17,7 @@ const stack = createControlStack({ family: sql, target: postgres, adapter: postg
 function interpret(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'sql-char.psl',
-    context: contractSourceContextFromControlStack(stack, {
-      capabilities: [...postgres18, ...postgresDriver],
-    }),
+    context: contractSourceContextFromControlStack(stack),
   });
   const result = withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -27,7 +25,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }),

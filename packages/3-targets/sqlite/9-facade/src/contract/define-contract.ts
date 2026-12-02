@@ -1,4 +1,7 @@
-import { sqliteAdapterContractContributions } from '@internal/adapter-sqlite/adapter';
+import {
+  sqliteAdapterCapabilities,
+  sqliteAdapterContractContributions,
+} from '@internal/adapter-sqlite/adapter';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import type {
@@ -31,10 +34,14 @@ type ModelsConstraint = Record<string, ModelLike>;
 type EnumsConstraint = Record<string, EnumTypeHandle>;
 type ForeignKeyDefaultsConstraint = ContractInput['foreignKeyDefaults'];
 
-/** What the adapter this contract runs with adds to it: its capabilities and its aggregate overloads, as `prisma contract emit` adds them. */
+/** What the adapter this contract runs with adds to it: its aggregate overloads, as `prisma contract emit` adds them. */
 type SqliteAdapter = typeof sqliteAdapterContractContributions;
 
 const adapter: SqliteAdapter = sqliteAdapterContractContributions;
+
+type SqliteRequiredCapabilities = typeof sqliteAdapterCapabilities;
+
+const requiredCapabilities: SqliteRequiredCapabilities = sqliteAdapterCapabilities;
 
 type SqliteResult<
   DatabaseTypes extends DatabaseTypesConstraint,
@@ -52,6 +59,7 @@ type SqliteResult<
       readonly extensions?: Extensions;
       readonly enums?: Enums;
       readonly adapter: SqliteAdapter;
+      readonly requiredCapabilities: SqliteRequiredCapabilities;
       readonly foreignKeyDefaults?: ForeignKeyDefaults;
       readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
       readonly codecLookup: CodecLookupWithDescriptors;
@@ -170,6 +178,7 @@ export function defineContract(
   const bound = {
     ...definition,
     adapter,
+    requiredCapabilities,
     createNamespace: sqliteCreateNamespace,
     codecLookup: definition.codecLookup ?? assembleSqliteCodecRegistry(target, extensionPacks),
     dataTypeLookup:

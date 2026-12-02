@@ -1,41 +1,40 @@
 import { expectTypeOf, test } from 'vitest';
+import type { ControlStack } from '../src/control/control-stack';
+import type {
+  RuntimeAdapterDescriptor,
+  RuntimeDriverDescriptor,
+  RuntimeTargetDescriptor,
+} from '../src/execution/execution-descriptors';
 import type {
   AdapterDescriptor,
+  AdapterPackRef,
+  DriverDescriptor,
   ExtensionDescriptor,
   ExtensionPackRef,
+  TargetDescriptor,
+  TargetPackRef,
 } from '../src/shared/framework-components';
 
-const extension = {
-  kind: 'extension',
-  id: 'pgvector',
-  familyId: 'sql',
-  targetId: 'postgres',
-  version: '0.0.1',
-} as const;
-
-const declaredCapabilities = { capabilities: ['db.pgvector.cosine'] } as const;
-
-test('an extension descriptor declares no capabilities', () => {
-  expectTypeOf(extension).toExtend<ExtensionDescriptor<'sql', 'postgres'>>();
-  expectTypeOf({ ...extension, ...declaredCapabilities }).not.toExtend<
-    ExtensionDescriptor<'sql', 'postgres'>
-  >();
+test('no control descriptor or pack ref has a capabilities member', () => {
+  expectTypeOf<'capabilities'>().not.toExtend<keyof TargetDescriptor<'sql', 'postgres'>>();
+  expectTypeOf<'capabilities'>().not.toExtend<keyof AdapterDescriptor<'sql', 'postgres'>>();
+  expectTypeOf<'capabilities'>().not.toExtend<keyof DriverDescriptor<'sql', 'postgres'>>();
+  expectTypeOf<'capabilities'>().not.toExtend<keyof ExtensionDescriptor<'sql', 'postgres'>>();
+  expectTypeOf<'capabilities'>().not.toExtend<keyof TargetPackRef<'sql', 'postgres'>>();
+  expectTypeOf<'capabilities'>().not.toExtend<keyof AdapterPackRef<'sql', 'postgres'>>();
+  expectTypeOf<'capabilities'>().not.toExtend<keyof ExtensionPackRef<'sql', 'postgres'>>();
+  expectTypeOf<'capabilities'>().not.toExtend<keyof RuntimeTargetDescriptor<'sql', 'postgres'>>();
 });
 
-test('an extension pack ref declares no capabilities', () => {
-  expectTypeOf(extension).toExtend<ExtensionPackRef<'sql', 'postgres'>>();
-  expectTypeOf({ ...extension, ...declaredCapabilities }).not.toExtend<
-    ExtensionPackRef<'sql', 'postgres'>
-  >();
+test('the control stack offers no capabilities', () => {
+  expectTypeOf<'capabilities'>().not.toExtend<keyof ControlStack>();
 });
 
-test('an adapter descriptor still declares capabilities, as a list of keys', () => {
-  expectTypeOf({ ...extension, kind: 'adapter', ...declaredCapabilities } as const).toExtend<
-    AdapterDescriptor<'sql', 'postgres'>
+test('a runtime adapter or driver declares the capabilities it provides, as a list of keys', () => {
+  expectTypeOf<RuntimeAdapterDescriptor<'sql', 'postgres'>['capabilities']>().toEqualTypeOf<
+    readonly string[] | undefined
   >();
-  expectTypeOf({
-    ...extension,
-    kind: 'adapter',
-    capabilities: { db: { returning: true } },
-  } as const).not.toExtend<AdapterDescriptor<'sql', 'postgres'>>();
+  expectTypeOf<RuntimeDriverDescriptor<'sql', 'postgres'>['capabilities']>().toEqualTypeOf<
+    readonly string[] | undefined
+  >();
 });

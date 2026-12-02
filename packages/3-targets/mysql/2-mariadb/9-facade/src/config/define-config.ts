@@ -1,3 +1,4 @@
+import { mariadbAdapterCapabilities } from '@internal/adapter-mariadb/adapter';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { createMysqlDefineConfig, type MysqlConfigOptions } from '@internal/mysql/config';
 import mariadbPackRef from '@internal/target-mariadb/pack';
@@ -18,4 +19,5 @@ export const defineConfig: (options: MariadbConfigOptions) => PrismaConfig<'sql'
     typesModule: contractTypesModule,
     migrationModule,
     contractBuilderModule,
+    requiredCapabilities: mariadbAdapterCapabilities,
   });

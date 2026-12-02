@@ -1,3 +1,4 @@
+import { mysqlAdapterCapabilities } from '@internal/adapter-mysql/adapter';
 import mysqlAdapter from '@internal/adapter-mysql/control';
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import mysqlDriver from '@internal/driver-mysql/control';
@@ -32,7 +33,7 @@ function emit(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, mysqlAdapterCapabilities),
       target: mysqlPackRef,
       createNamespace: mysqlCreateNamespace,
       reportWarning: (diagnostic) => {

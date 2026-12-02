@@ -1,4 +1,5 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
+import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import pgvectorPack from '@internal/extension-pgvector/pack';
@@ -30,7 +31,7 @@ import sqliteControl, { sqliteScalarTypeConstructors } from '@internal/target-sq
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
-import { postgresPslContext } from '../../utils/postgres-psl-context';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const int4Column = {
   codecId: 'pg/int4@1',
@@ -60,7 +61,7 @@ function interpretWithSqlitePacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -114,7 +115,7 @@ function interpretWithRealPacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       composedExtensionPackRefs: [pgvectorPack],
       createNamespace: postgresCreateNamespace,

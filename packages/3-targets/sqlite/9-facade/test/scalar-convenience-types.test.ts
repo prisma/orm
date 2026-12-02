@@ -1,3 +1,4 @@
+import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import sqliteDriver from '@internal/driver-sqlite/control';
@@ -36,7 +37,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
     }),

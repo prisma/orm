@@ -1,3 +1,4 @@
+import { mysqlAdapterCapabilities } from '@internal/adapter-mysql/adapter';
 import type { ContractConfig, FormatterConfig, PrismaConfig } from '@internal/config/config-types';
 import {
   defineConfig as coreDefineConfig,
@@ -46,6 +47,8 @@ export interface MysqlConfigComponents<TargetId extends string> {
   readonly migrationModule: string;
   /** The module a TypeScript contract for this target imports `defineContract` from, which the error for a contract built for another target names. */
   readonly contractBuilderModule: string;
+  /** The capabilities a Prisma schema contract requires. */
+  readonly requiredCapabilities: readonly string[];
 }
 
 const otherTypescriptExtensions: ReadonlySet<string> = new Set(['.mts', '.cts', '.tsx']);
@@ -108,6 +111,7 @@ export function createMysqlDefineConfig<TargetId extends string>(
         createNamespace: mysqlCreateNamespace,
         enumInferenceCodecs: { text: MYSQL_ENUM_CODEC_ID, int: MYSQL_INT_CODEC_ID },
         composedExtensionPackRefs: extensions,
+        requiredCapabilities: components.requiredCapabilities,
       }),
     );
   };
@@ -119,6 +123,7 @@ const mysqlComponents: MysqlConfigComponents<'mysql'> = {
   typesModule: contractTypesModule,
   migrationModule,
   contractBuilderModule,
+  requiredCapabilities: mysqlAdapterCapabilities,
 };
 
 /** The `prisma.config.ts` of a MySQL project, whose contract is a Prisma schema or a TypeScript contract. */

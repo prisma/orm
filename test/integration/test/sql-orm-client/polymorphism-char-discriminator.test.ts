@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
+import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteControlAdapter from '@internal/adapter-sqlite/control';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import { enrichContract } from '@internal/cli/control-api';
@@ -167,6 +168,7 @@ async function authorSqliteContract(directory: string, schema: string) {
   const result = await prismaContract(schemaPath, {
     target: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: sqliteAdapterCapabilities,
   }).source.load({
     composedExtensions: [],
     defaultNamespaceId: stack.target.defaultNamespaceId,
@@ -177,7 +179,6 @@ async function authorSqliteContract(directory: string, schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
   const contract = sql

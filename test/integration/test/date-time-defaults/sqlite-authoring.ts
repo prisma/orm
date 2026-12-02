@@ -1,5 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import type { Contract } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/control';
@@ -28,6 +29,7 @@ export async function authorSqliteContractFromPsl(pslSchema: string) {
   return prismaContract(schemaPath, {
     target: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: sqliteAdapterCapabilities,
   }).source.load({
     composedExtensions: [],
     defaultNamespaceId: sqliteStack.target.defaultNamespaceId,
@@ -38,7 +40,6 @@ export async function authorSqliteContractFromPsl(pslSchema: string) {
     controlMutationDefaults: sqliteStack.controlMutationDefaults,
     generatorFunctions: sqliteStack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: sqliteStack.capabilities,
   });
 }
 

@@ -38,7 +38,7 @@ function pslContract() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresPack,
       composedExtensionPackRefs: [],
       createNamespace: postgresCreateNamespace,

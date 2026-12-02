@@ -59,6 +59,7 @@
     "src"
   ],
   "exports": {
+    "./contract-entry-nodes": "./dist/contract-entry-nodes.mjs",
     "./control": "./dist/control.mjs",
     "./control-adapter": "./dist/control-adapter.mjs",
     "./diff": "./dist/diff.mjs",

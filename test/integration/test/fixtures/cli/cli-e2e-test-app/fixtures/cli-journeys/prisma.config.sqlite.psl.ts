@@ -1,3 +1,4 @@
+import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import { defineConfig as ormConfig } from '@internal/cli/config-types';
 import sqliteDriver from '@internal/driver-sqlite/control';
@@ -20,6 +21,7 @@ export default definePrismaConfig({
         output: 'contract.json',
         target: sqlitePackRef,
         createNamespace: sqliteCreateNamespace,
+        requiredCapabilities: sqliteAdapterCapabilities,
       }),
       typesModule: '@internal/sqlite/contract-types',
     },

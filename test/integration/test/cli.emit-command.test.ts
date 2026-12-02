@@ -582,7 +582,6 @@ model Post {
         controlMutationDefaults: stack.controlMutationDefaults,
         generatorFunctions: stack.generatorFunctions,
         resolvedInputs: contractConfig!.source.inputs ?? [],
-        capabilities: stack.capabilities,
       });
 
       expect(sourceResult.ok).toBe(false);

@@ -23,6 +23,9 @@ export type {
 export type { SqlDefaultFunctionName } from '../core/default-functions';
 export { sqlDefaultFunctions } from '../core/default-functions';
 export {
+  databaseCapabilitiesNotProvidedByVersion,
+  type ParsedDatabaseVersion,
+  parseDatabaseVersion,
   type SqlDatabaseCapabilitiesNotProvidedFn,
   VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
 } from '../core/diff/database-capabilities-not-provided';

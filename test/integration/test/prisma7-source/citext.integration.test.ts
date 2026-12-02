@@ -48,7 +48,6 @@ function loadWithCitext(path: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [path],
-    capabilities: stack.capabilities,
   });
 }
 

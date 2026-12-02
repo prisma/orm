@@ -76,7 +76,6 @@ export function sourceContext(
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs,
-    capabilities: stack.capabilities,
   };
 }
 

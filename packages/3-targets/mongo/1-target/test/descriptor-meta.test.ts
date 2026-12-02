@@ -15,7 +15,6 @@ describe('mongoTargetDescriptorMeta', () => {
       targetId: 'mongo',
       id: 'mongo',
       version: '0.0.1',
-      capabilities: [],
       defaultNamespaceId: '__unbound__',
     });
   });

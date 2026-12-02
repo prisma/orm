@@ -26,14 +26,16 @@ const bareTargetPack = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: [],
   defaultNamespaceId: 'public',
 } as const satisfies TargetPackRef<'sql', 'postgres'>;
 
-const targetWithCapabilities = {
+const targetWithCapabilities = blindCast<
+  typeof bareTargetPack,
+  'a target written for a release whose targets declared capabilities'
+>({
   ...bareTargetPack,
   capabilities: ['db.defaultInInsert', 'db.lateral', 'db.returning'],
-} as const;
+});
 
 const extension = {
   kind: 'extension',
@@ -56,7 +58,7 @@ function buildOneModelContract(args: Parameters<typeof defineContract>[0]) {
   }));
 }
 
-describe('capability contribution at authoring time', () => {
+describe('required capabilities at authoring time', () => {
   it('emits no capabilities when the target has none and the author declared none', () => {
     const contract = buildOneModelContract({
       ...testTypeLookups,
@@ -68,83 +70,26 @@ describe('capability contribution at authoring time', () => {
     expect(contract.requiredCapabilities).toEqual([]);
   });
 
-  it('flows target-contributed capabilities through to the contract', () => {
-    const contract = buildOneModelContract({
+  it('adds no capability the target, an extension or the adapter declares to the author’s list, sorted', () => {
+    const contract = buildBoundContract(sqlFamilyPack, targetWithCapabilities, {
       ...testTypeLookups,
-      family: sqlFamilyPack,
-      target: targetWithCapabilities,
       createNamespace: createTestSqlNamespace,
-    });
-
-    expect(contract.requiredCapabilities).toEqual([
-      'db.defaultInInsert',
-      'db.lateral',
-      'db.returning',
-    ]);
-  });
-
-  it('takes no capabilities from an extension pack, even one that declares them', () => {
-    const contract = buildOneModelContract({
-      ...testTypeLookups,
-      family: sqlFamilyPack,
-      target: targetWithCapabilities,
       extensions: {
         pgvector: blindCast<typeof extension, 'an extension written without its types'>({
           ...extension,
           capabilities: ['db.pgvector.cosine'],
         }),
       },
-      createNamespace: createTestSqlNamespace,
+      adapter: blindCast<{ readonly types?: undefined }, 'an adapter written without its types'>({
+        capabilities: ['db.lateral'],
+      }),
+      requiredCapabilities: ['db.returning', 'conn.interactiveTransactions', 'db.returning'],
     });
 
-    expect(contract.requiredCapabilities).toEqual([
-      'db.defaultInInsert',
-      'db.lateral',
-      'db.returning',
-    ]);
-  });
-
-  it('records the required capabilities a bound definition gives together with its adapter’s', () => {
-    const contract = buildBoundContract(sqlFamilyPack, bareTargetPack, {
-      ...testTypeLookups,
-      createNamespace: createTestSqlNamespace,
-      adapter: { capabilities: ['db.lateral', 'db.returning'] },
-      requiredCapabilities: ['conn.interactiveTransactions'],
-    });
-
-    expect(contract.requiredCapabilities).toEqual([
-      'conn.interactiveTransactions',
-      'db.lateral',
-      'db.returning',
-    ]);
-  });
-
-  it('refuses a target whose capabilities are not a list of keys, naming it', () => {
-    expect(() =>
-      buildOneModelContract({
-        ...testTypeLookups,
-        family: sqlFamilyPack,
-        target: blindCast<typeof bareTargetPack, 'a target written without its types'>({
-          ...bareTargetPack,
-          capabilities: { db: { returning: true } },
-        }),
-        createNamespace: createTestSqlNamespace,
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message: expect.stringContaining(
-          'The component "postgres" declares capabilities that are not a list of capability keys',
-        ),
-      }),
-    );
+    expect(contract.requiredCapabilities).toEqual(['conn.interactiveTransactions', 'db.returning']);
   });
 
   it('rejects an author-supplied `capabilities` block at the type level', () => {
-    // Negative-type assertion: the `defineContract` input shape no longer
-    // accepts a `capabilities` field. Capabilities flow exclusively through
-    // component descriptors (target / extension packs at build time;
-    // adapter / driver at CLI emit time). Passing the field is a TS error.
     buildOneModelContract({
       ...testTypeLookups,
       family: sqlFamilyPack,
@@ -162,11 +107,10 @@ describe('capability contribution at authoring time', () => {
       target: bareTargetPack,
       createNamespace: createTestSqlNamespace,
     });
-    const decorated = buildOneModelContract({
+    const decorated = buildBoundContract(sqlFamilyPack, bareTargetPack, {
       ...testTypeLookups,
-      family: sqlFamilyPack,
-      target: targetWithCapabilities,
       extensions: { pgvector: extension },
+      requiredCapabilities: ['db.returning', 'db.lateral', 'db.defaultInInsert'],
       createNamespace: createTestSqlNamespace,
     });
     expect({ bare: bare.profileHash, decorated: decorated.profileHash }).toEqual({

@@ -1318,33 +1318,6 @@ describe('assembleControlMutationDefaults', () => {
 });
 
 describe('createControlStack', () => {
-  it('offers the source the capabilities of the target and the adapter, and none an extension declares', () => {
-    const state = createControlStack(
-      stubInput({
-        family: createDescriptor({ kind: 'family', id: 'sql' }),
-        target: createDescriptor({
-          kind: 'target',
-          id: 'target',
-          capabilities: ['db.a'],
-        }),
-        adapter: createDescriptor({
-          kind: 'adapter',
-          id: 'adapter',
-          capabilities: ['db.b'],
-        }),
-        extensions: [
-          createDescriptor({
-            kind: 'extension',
-            id: 'extension',
-            capabilities: ['db.c'],
-          }),
-        ],
-      }),
-    );
-
-    expect(state.capabilities).toEqual(['db.a', 'db.b']);
-  });
-
   it('assembles all component state from family + target + adapter + extensions', () => {
     const state = createControlStack(
       stubInput({

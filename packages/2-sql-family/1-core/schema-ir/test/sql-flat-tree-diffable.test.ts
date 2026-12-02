@@ -105,3 +105,15 @@ describe('flat tree diffability (SqlSchemaIR / SqlTableIR)', () => {
     expect(table.isEqualTo(otherName)).toBe(false);
   });
 });
+
+describe('the database version on a SqlSchemaIR', () => {
+  it('holds the text the database reported, and takes no part in equality', () => {
+    const reported = new SqlSchemaIR({ tables: {}, databaseVersion: '8.4.3-log' });
+    const derived = new SqlSchemaIR({ tables: {} });
+    expect({
+      reported: reported.databaseVersion,
+      derived: derived.databaseVersion,
+      equal: reported.isEqualTo(derived),
+    }).toEqual({ reported: '8.4.3-log', derived: undefined, equal: true });
+  });
+});

@@ -88,8 +88,8 @@ describe('the MySQL runtime adapter', () => {
         ...mysqlAdapterDescriptorMeta,
         targetId: 'other',
         id: 'other',
-        capabilities: [],
       },
+      capabilities: [],
       target: other,
       renderer: (codecs, target) => new MysqlSqlRenderer(codecs, target),
     });
