@@ -85,13 +85,13 @@ The logs are in the old worktree at `wip/qa-rc26/logs/`. The guide findings from
    - whether the precedence-fix example `fns.in(fns.notExists(subquery), [true])` really lost its parentheses on rc.25.
 
    Fix the findings, and push each fix to the branch.
-3. **Wait for prisma/orm#31328** (hamlet-47): "a prepared in on an outer-joined list column works, and list-parameter break reasons name the right changes". It is approved and CLEAN, but not merged; Will or hamlet-47 merges it. When it lands on main:
+3. **prisma/orm#31328 merged** as `ce4ef311e4` after this handover was written (hamlet-47): "a prepared in on an outer-joined list column works, and list-parameter break reasons name the right changes". Its dev build is `8.0.1-dev.40`. Now:
    - merge main into the release branch (merge, never rebase or force-push);
-   - rebuild the release notes' lines about #31318 from the corrected `packages/9-public/@prisma/orm-family-sql/api-breaks.json` reasons, and add the outer-join fix under Fixes;
+   - rebuild the release notes' breaking-change lines about #31318 from the corrected `packages/9-public/@prisma/orm-family-sql/api-breaks.json` reasons (27 records changed), and add the fix under Fixes: a prepared `in` on a list column of an outer-joined table works; before, `prepare` refused it;
    - re-take the published-surface snapshot if `git diff 8261731cd0 HEAD -- 'packages/9-public/*/api.txt' 'packages/9-public/*/package.json' 'packages/9-public/*/api-breaks.json'` shows a change in what it records;
    - run `check:upgrade-coverage --mode publish --prev v8.0.0-rc.25 --head HEAD` and `check:release-notes`;
    - review that delta with a quick drive code review.
-4. **Report the dev version to the coordinator.** Dev builds publish from main only, never from the release branch, and the release branch adds no product code. So the build for the final end-to-end check is the one `Publish to npm` makes from the main commit with #31328, probably `8.0.1-dev.40`. Wait for the npm registry to serve it (it lags a minute or two), then send that version to blackwell-57. Also mention `https://pkg.pr.new/@prisma/<package>@31327`, which is the release branch exactly.
+4. **Report the dev version to the coordinator.** Dev builds publish from main only, never from the release branch, and the release branch adds no product code. So the build for the final end-to-end check is the one `Publish to npm` made from the main commit with #31328: `8.0.1-dev.40` (hamlet-47 reported it). Check no other package code landed on main after `ce4ef311e4`. Wait for the npm registry to serve it (it lags a minute or two), then send that version to blackwell-57. Also mention `https://pkg.pr.new/@prisma/<package>@31327`, which is the release branch exactly.
 5. **Mark #31327 ready** (`gh pr ready 31327`) once no change is known to be pending. Ask the coordinator to get Will's approval.
 6. **On the coordinator's go, and only then**, follow the agreed procedure:
    1. Compare main with the commit the coordinator's final end-to-end run used: `git log <that commit>..origin/main`.
