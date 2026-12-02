@@ -22,7 +22,7 @@ Every slice is built. All but one have merged:
 - Error codes do not disappear: #31245 merged.
 - The name rule (`fragment` moved to the facade client, reserved collection member names): #31259 merged.
 - Interfaces users implement: done inside #31246, no list needed.
-- **Query operations keyed by name and codec: prisma/orm#31320, branch `ga-compat-operations-by-codec`, head 731d34cbf5. Approved by Will, every review thread resolved, `/drive-code-review` and manual QA done, description rewritten after two fresh-reader reviews. It is ON HOLD and out of the merge queue.**
+- **Query operations keyed by name and codec: prisma/orm#31320, branch `ga-compat-operations-by-codec`, head a33d494ba6 (main merged in on 2026-12-02). Approved by Will, every review thread resolved, `/drive-code-review` and manual QA done, description rewritten after two fresh-reader reviews. It is ON HOLD and out of the merge queue.**
 
 ### The hold on #31320
 
