@@ -39,11 +39,13 @@ describe('upgrade coverage in PR and merge-group CI', () => {
     const ci = workflow('ci');
     assert.ok(Object.hasOwn(ci.on, 'pull_request'));
     assert.ok(Object.hasOwn(ci.on, 'merge_group'));
-    assert.equal(ci.jobs.lint.if, undefined);
-    const checkout = ci.jobs.lint.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
+    assert.equal(ci.jobs['lint-repository'].if, undefined);
+    const checkout = ci.jobs['lint-repository'].steps.find((step) =>
+      step.uses?.startsWith('actions/checkout@'),
+    );
     assert.equal(checkout.with['fetch-depth'], 0);
     assert.equal(checkout.with.ref, undefined);
-    const step = coverageStep(ci.jobs.lint.steps);
+    const step = coverageStep(ci.jobs['lint-repository'].steps);
     assert.equal(
       step.env.BASE_SHA,
       expression('github.event.pull_request.base.sha || github.event.merge_group.base_sha'),

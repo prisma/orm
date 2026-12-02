@@ -68,11 +68,51 @@ jobs:
       - name: Type check examples
         run: pnpm typecheck:examples
 
-  lint:
-    name: Lint
+  # Lint is split into parallel jobs of similar length; the `lint` job below
+  # reports their combined result under the required check name "Lint".
+  lint-packages:
+    name: Lint (packages)
     # Depends on build only for cache coherence: build is the single writer of
     # the shared Turbo/pnpm caches, so every other job restores an exact-key
     # hit and skips saving. The build step below just restores that cache.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages (restored from Turbo cache)
+        run: pnpm build
+      - name: Lint dependencies
+        run: pnpm lint:deps
+      - name: Lint code shape
+        run: pnpm lint:code
+      - name: Lint packages
+        run: pnpm lint:packages
+      - name: Lint examples
+        run: pnpm lint:examples
+
+  lint-scripts:
+    name: Lint (script tests)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages (restored from Turbo cache)
+        run: pnpm build
+      - name: Test scripts/
+        run: pnpm test:scripts
+
+  lint-repository:
+    name: Lint (repository checks)
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -91,14 +131,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build packages (restored from Turbo cache)
         run: pnpm build
-      - name: Lint dependencies
-        run: pnpm lint:deps
-      - name: Lint code shape
-        run: pnpm lint:code
-      - name: Lint packages
-        run: pnpm lint:packages
-      - name: Lint examples
-        run: pnpm lint:examples
       - name: Validate rules
         run: pnpm lint:rules
       - name: Validate rule symlinks
@@ -115,8 +147,6 @@ jobs:
         run: pnpm lint:manifests
       - name: Lint workflow triggers (forbid Pwn Request pattern)
         run: pnpm lint:workflows
-      - name: Test scripts/
-        run: pnpm test:scripts
       - name: Check the committed API lists match the build
         id: api-check
         run: pnpm api:check
@@ -158,6 +188,16 @@ jobs:
         env:
           BASE: ${{ github.base_ref || 'main' }}
         run: pnpm check:release-notes --mode pr --prev "origin/$BASE"
+
+  lint:
+    name: Lint
+    needs: [lint-packages, lint-scripts, lint-repository]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every lint job succeeded
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: exit 1
 
   api-compat:
     name: API compatibility
