@@ -110,7 +110,7 @@ describe('filterNoBareThrowDiags', () => {
     assert.deepEqual(kept, [{ category: 'plugin', message: 'no-bare-throw: bare throw' }]);
   });
 
-  it('does not count plugin fixtures, repo tooling scripts, or upgrade step scripts, published or pending', () => {
+  it('does not count plugin fixtures, repo tooling scripts, or upgrade step scripts, published, pending or archived', () => {
     const at = (path) => ({ category: 'plugin', message: 'no-bare-throw: x', location: { path } });
     const kept = filterNoBareThrowDiags([
       at('biome-plugins/fixtures/throw-positive.ts'),
@@ -119,6 +119,12 @@ describe('filterNoBareThrowDiags', () => {
       at('skills/prisma-8/upgrading/app/upgrades/0.9-to-0.10/codemod.ts'),
       at('upgrade-instructions/pending/some-change/extension/scripts/some-change/some-change.ts'),
       at('upgrade-instructions/pending/some-change/extension/instructions.ts'),
+      at(
+        'upgrade-instructions/releases/8.0.0-rc.25-to-8.0.0-rc.26/sources/some-change/app/scripts/some-change/some-change.ts',
+      ),
+      at(
+        'upgrade-instructions/releases/8.0.0-rc.25-to-8.0.0-rc.26/sources/some-change/app/instructions.ts',
+      ),
       at('packages/x/src/scripts.ts'),
       at('packages/x/src/thing.ts'),
     ]);
@@ -126,6 +132,7 @@ describe('filterNoBareThrowDiags', () => {
       kept.map((d) => d.location.path),
       [
         'upgrade-instructions/pending/some-change/extension/instructions.ts',
+        'upgrade-instructions/releases/8.0.0-rc.25-to-8.0.0-rc.26/sources/some-change/app/instructions.ts',
         'packages/x/src/scripts.ts',
         'packages/x/src/thing.ts',
       ],
