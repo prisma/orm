@@ -2317,7 +2317,7 @@ In the PostgreSQL SQL builder (`db.sql`), a list column (a `String[]` or other s
 These no longer compile:
 
 - An ordered comparison of a list column, such as `fns.gt(f.tags, ['b'])`. Write it in raw SQL (`db.raw.sql`).
-- A list column as the left operand of `fns.in` / `fns.notIn`, such as `fns.in(f.tags, [['a'], ['b']])`. Write it as `fns.or(fns.eq(f.tags, ['a']), fns.eq(f.tags, ['b']))`.
+- A list column as the left operand of `fns.in` / `fns.notIn`, such as `fns.in(f.tags, [['a'], ['b']])`. Write `fns.in` as `fns.or(fns.eq(f.tags, ['a']), fns.eq(f.tags, ['b']))`, and `fns.notIn` as `fns.and(fns.ne(f.tags, ['a']), fns.ne(f.tags, ['b']))`. Each form leaves out a row whose list is null, as `in` and `notIn` did.
 - A raw SQL expression declared as one value where a list goes, such as ``tags: fns.raw`array_append(${f.tags}, 'x')`.returns('pg/text@1')`` in an `update` callback, or the same expression compared with a list column in `fns.eq`. Declare it as a list: `.returns({ codecId: 'pg/text@1', many: { elementNullable: false } })`.
 
 ## `char(n)[]` values written with 8.0.0-rc.25
