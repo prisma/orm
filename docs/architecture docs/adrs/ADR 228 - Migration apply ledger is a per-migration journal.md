@@ -43,7 +43,7 @@ The ledger is append-only. Each row is written as its edge is applied, in walk o
 
 ### Reading the ledger
 
-The ledger is exposed as a single read-only primitive on the control-family instance, alongside the other contract signature reads:
+The ledger is exposed as a single read-only primitive on the control-family instance, alongside the other contract signature reads, and the control client that the commands use passes it through. The family's read returns every space's rows, the Prisma space's included; the client's read, shown here, leaves the Prisma space out when no space is given:
 
 ```ts
 // packages/1-framework/3-tooling/cli/src/control-api/types.ts
