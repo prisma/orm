@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -9,6 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
@@ -294,3 +296,71 @@ describe.each(AUDIENCES)('the %s script on a name an import renames', (audience)
     expect(rewritten(nameForm('shadow.input.ts.txt'))).toBe(nameForm('shadow.output.ts.txt'));
   });
 });
+
+describe.each(AUDIENCES)(
+  'the %s script, when it cannot read a file with TypeScript',
+  (audience) => {
+    const projectFiles = {
+      'package.json': '{"scripts":{"verify":"prisma db verify --marker-only"}}\n',
+      'scripts/a.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+      'src/db.ts':
+        "import { errorMarkerMissing } from '@prisma/orm-framework/errors';\nthrow errorMarkerMissing();\n",
+      'src/zz.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+    };
+
+    function project(): string {
+      const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+      workDirs.push(root);
+      for (const [path, content] of Object.entries(projectFiles)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), content);
+      }
+      return root;
+    }
+
+    function runFailing(script: string, root: string): string {
+      const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+      expect(result.stdout).toBe('');
+      expect(result.status).toBe(1);
+      return result.stderr;
+    }
+
+    it('changes no file when it finds no `typescript` package', () => {
+      const scriptDir = mkdtempSync(join(tmpdir(), 'contract-signature-names-script-'));
+      workDirs.push(scriptDir);
+      const script = join(scriptDir, 'contract-signature-names.ts');
+      cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+      const root = project();
+
+      const stderr = runFailing(script, root);
+
+      expect(stderr).toContain('found no `typescript` package');
+      expect(stderr).toContain('The script changed no file.');
+      expect(tree(root)).toEqual(projectFiles);
+    });
+
+    it('changes no file when TypeScript does not take in a file', () => {
+      const root = project();
+      const realTypeScript = createRequire(import.meta.url).resolve('typescript');
+      mkdirSync(join(root, 'node_modules/typescript'), { recursive: true });
+      writeFileSync(
+        join(root, 'node_modules/typescript/package.json'),
+        '{"name":"typescript","main":"index.cjs"}',
+      );
+      writeFileSync(
+        join(root, 'node_modules/typescript/index.cjs'),
+        `module.exports = { ...require(${JSON.stringify(realTypeScript)}), createProgram: () => ({ getSourceFile: () => undefined }) };\n`,
+      );
+
+      const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+      expect(stderr).toContain('TypeScript did not take in');
+      expect(stderr).toContain('The script changed no file.');
+      expect(
+        Object.fromEntries(
+          Object.entries(tree(root)).filter(([path]) => !path.startsWith('node_')),
+        ),
+      ).toEqual(projectFiles);
+    });
+  },
+);

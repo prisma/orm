@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'pathe';
@@ -516,4 +517,49 @@ describe.each(AUDIENCES)('the %s script, given a local binding of a renamed name
       );
     },
   );
+});
+
+describe.each(AUDIENCES)('the %s script, when TypeScript fails', (audience) => {
+  const files = {
+    'src/a.ts':
+      "import { resolveDomainModel } from '@prisma/orm-framework/contract/resolve-domain-model';\nexport const r = resolveDomainModel;\n",
+    'src/shadow.ts': fixture('shadow/input.ts'),
+  };
+
+  function runFailing(script: string, root: string): string {
+    const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+    expect(result.stdout).toBe('');
+    expect(result.status).toBe(1);
+    return result.stderr;
+  }
+
+  it('changes no file when it finds no `typescript` package', () => {
+    const scriptDir = mkdtempSync(join(tmpdir(), 'platform-paths-an-extension-uses-script-'));
+    workDirs.push(scriptDir);
+    const script = join(scriptDir, 'platform-paths-an-extension-uses.ts');
+    cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+    const root = project(files);
+
+    const stderr = runFailing(script, root);
+
+    expect(stderr).toContain('found no `typescript` package');
+    expect(stderr).toContain('The script changed no file.');
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
+
+  it('changes no file when TypeScript does not take in one of them', () => {
+    const root = project({
+      ...files,
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.cjs"}',
+      'node_modules/typescript/index.cjs': `module.exports = { ...require(${JSON.stringify(createRequire(import.meta.url).resolve('typescript'))}), createProgram: () => ({ getSourceFile: () => undefined }) };\n`,
+    });
+
+    const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+    expect(stderr).toContain('TypeScript did not take in');
+    expect(stderr).toContain('The script changed no file.');
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
 });

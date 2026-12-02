@@ -4,7 +4,7 @@
  *
  * Usage: node platform-paths-an-extension-uses.ts [project-root]
  *
- * The script reads each file with the TypeScript compiler of the project, so the project needs its `typescript` package installed. The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and rewrites each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It prints each file it changed, then, under `Not changed:`, each import it could not rewrite and each place it wants checked. A second run changes nothing.
+ * The script reads each file with the TypeScript compiler of the project, so the project needs its `typescript` package installed. The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and rewrites each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It prints each file it changed, then, under `Not changed:`, each import it could not rewrite and each place it wants checked. It works out every file's new text before it writes any, so a run that stops changes no file. A second run changes nothing.
  */
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1923,21 +1923,25 @@ function* sourceFiles(dir: string): Generator<string> {
 
 function main(): void {
   const root = resolve(process.argv[2] ?? process.cwd());
-  let ts: TypeScript;
+  const changes: Array<readonly [string, string]> = [];
+  const leftovers: string[] = [];
   try {
-    ts = loadTypeScript(root);
+    const ts = loadTypeScript(root);
+    const database = databaseOf(root);
+    for (const file of sourceFiles(root)) {
+      const source = readFileSync(file, 'utf8');
+      const { source: rewritten, left } = rewriteWith(ts, file, source, database);
+      for (const entry of left) leftovers.push(`${relative(root, file)}: ${entry}`);
+      if (rewritten !== source) changes.push([file, rewritten]);
+    }
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(
+      `${error instanceof Error ? error.message : String(error)}\nThe script changed no file.`,
+    );
     process.exitCode = 1;
     return;
   }
-  const database = databaseOf(root);
-  const leftovers: string[] = [];
-  for (const file of sourceFiles(root)) {
-    const source = readFileSync(file, 'utf8');
-    const { source: rewritten, left } = rewriteWith(ts, file, source, database);
-    for (const entry of left) leftovers.push(`${relative(root, file)}: ${entry}`);
-    if (rewritten === source) continue;
+  for (const [file, rewritten] of changes) {
     writeFileSync(file, rewritten);
     console.log(relative(root, file));
   }
