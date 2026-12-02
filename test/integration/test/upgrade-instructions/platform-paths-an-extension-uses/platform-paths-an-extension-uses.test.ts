@@ -599,14 +599,17 @@ describe.each(AUDIENCES)('the %s script, when a write fails', (audience) => {
           .filter((line) => line.startsWith('  '))
           .map((line) => line.trim());
         const written = result.stdout.split('\n').filter(Boolean);
+        const failed = /The write to (.+) failed, so that file may be partly written\./.exec(
+          result.stderr,
+        )?.[1];
 
         expect(result.status).toBe(1);
         expect(result.stderr).toContain(
           'Fix the cause and run the script again, or restore the changed files from version control.',
         );
-        expect(notWritten).toContain('b/y.ts');
-        expect([...written, ...notWritten].sort()).toEqual(Object.keys(files).sort());
-        for (const path of Object.keys(files))
+        expect(failed).toBe('b/y.ts');
+        expect([...written, failed, ...notWritten].sort()).toEqual(Object.keys(files).sort());
+        for (const path of [...written, ...notWritten])
           expect(readFileSync(join(root, path), 'utf8') === files[path], path).toBe(
             notWritten.includes(path),
           );
