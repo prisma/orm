@@ -60,19 +60,22 @@ withTempDir(({ createTempDir }) => {
     it(
       'signs the pgvector space with Supabase\'s search path, "$user", public, extensions, set on the one PGlite session because ALTER ROLE applies only to new backends',
       async () => {
-        await withDevDatabase(async ({ connectionString }) => {
-          const project = await setUpSupabase(connectionString, '"$user", public, extensions');
-          expect(await searchPathOfNewConnection(connectionString)).toBe(
-            '"$user", public, extensions',
-          );
+        await withDevDatabase(
+          async ({ connectionString }) => {
+            const project = await setUpSupabase(connectionString, '"$user", public, extensions');
+            expect(await searchPathOfNewConnection(connectionString)).toBe(
+              '"$user", public, extensions',
+            );
 
-          const sign = await runOnEngine(project, ['db', 'sign']);
-          expect(sign.exitCode, `db sign: ${sign.stdout}${sign.stderr}`).toBe(0);
-          expect(await pgvectorSignatureHash(connectionString)).toBe(headHash);
+            const sign = await runOnEngine(project, ['db', 'sign']);
+            expect(sign.exitCode, `db sign: ${sign.stdout}${sign.stderr}`).toBe(0);
+            expect(await pgvectorSignatureHash(connectionString)).toBe(headHash);
 
-          const verify = await runOnEngine(project, ['db', 'verify', '--strict']);
-          expect(verify.exitCode, `db verify --strict: ${verify.stderr}`).toBe(0);
-        });
+            const verify = await runOnEngine(project, ['db', 'verify', '--strict']);
+            expect(verify.exitCode, `db verify --strict: ${verify.stderr}`).toBe(0);
+          },
+          { forcePglite: true },
+        );
       },
       JOURNEY_TIMEOUT,
     );
@@ -80,17 +83,20 @@ withTempDir(({ createTempDir }) => {
     it(
       'refuses to sign when the search path is public only, naming the schema and the search path',
       async () => {
-        await withDevDatabase(async ({ connectionString }) => {
-          const project = await setUpSupabase(connectionString, 'public');
-          expect(await searchPathOfNewConnection(connectionString)).toBe('public');
+        await withDevDatabase(
+          async ({ connectionString }) => {
+            const project = await setUpSupabase(connectionString, 'public');
+            expect(await searchPathOfNewConnection(connectionString)).toBe('public');
 
-          const sign = await runOnEngine(project, ['db', 'sign']);
-          expect(sign.exitCode).not.toBe(0);
-          expect(`${sign.stdout}${sign.stderr}`).toContain(
-            'extension "vector" is installed in schema "extensions", which is not on the search path (pg_catalog, public). Add schema "extensions" to the connection\'s search_path, or reinstall the extension in a schema on it.',
-          );
-          expect(await pgvectorSignatureHash(connectionString)).toBeUndefined();
-        });
+            const sign = await runOnEngine(project, ['db', 'sign']);
+            expect(sign.exitCode).not.toBe(0);
+            expect(`${sign.stdout}${sign.stderr}`).toContain(
+              'extension "vector" is installed in schema "extensions", which is not on the search path (pg_catalog, public). Add schema "extensions" to the connection\'s search_path, or reinstall the extension in a schema on it.',
+            );
+            expect(await pgvectorSignatureHash(connectionString)).toBeUndefined();
+          },
+          { forcePglite: true },
+        );
       },
       JOURNEY_TIMEOUT,
     );

@@ -88,8 +88,12 @@ describe('introspection under SELECT-only privileges', () => {
     database = await createDevDatabase();
     driver = await createDriver(database.connectionString);
 
-    await driver.query('CREATE ROLE widget_owner NOLOGIN');
-    await driver.query('CREATE ROLE select_only_reader NOLOGIN');
+    await driver.query(
+      'DO $$ BEGIN CREATE ROLE widget_owner NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
+    await driver.query(
+      'DO $$ BEGIN CREATE ROLE select_only_reader NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
     await driver.query('CREATE SCHEMA appsch');
     await driver.query(`CREATE TABLE appsch.widget (
       id int4 NOT NULL,

@@ -25,9 +25,9 @@ describe('ports/prisma/functional/0-legacy-ports/aggregate-raw', () => {
   it(
     'group',
     () =>
-      withLegacyAggregateRaw(async ({ client, db, contract }) => {
+      withLegacyAggregateRaw(async ({ client, db, mongoDb, contract }) => {
         await db.User.createAll(users as unknown as Parameters<typeof db.User.createAll>[0]);
-        const raw = mongo({ contract, mongoClient: client, dbName: 'test' });
+        const raw = mongo({ contract, mongoClient: client, dbName: mongoDb.databaseName });
         const result = await (await raw.runtime())
           .query(
             raw.raw
@@ -50,9 +50,9 @@ describe('ports/prisma/functional/0-legacy-ports/aggregate-raw', () => {
   it(
     'match',
     () =>
-      withLegacyAggregateRaw(async ({ client, db, contract }) => {
+      withLegacyAggregateRaw(async ({ client, db, mongoDb, contract }) => {
         await db.User.createAll(users as unknown as Parameters<typeof db.User.createAll>[0]);
-        const raw = mongo({ contract, mongoClient: client, dbName: 'test' });
+        const raw = mongo({ contract, mongoClient: client, dbName: mongoDb.databaseName });
         const result = await (await raw.runtime())
           .query(
             raw.raw

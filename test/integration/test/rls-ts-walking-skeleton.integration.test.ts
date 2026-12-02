@@ -233,7 +233,9 @@ describe('RLS walking skeleton — TS author → plan → apply → filter → v
     driver = await postgresDriverDescriptor.create(database.connectionString);
     // Role provisioning is out of scope for the planner; CREATE POLICY … TO
     // app_user needs the role to exist.
-    await driver.query('CREATE ROLE app_user');
+    await driver.query(
+      'DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
   }, testTimeout);
 
   afterAll(async () => {

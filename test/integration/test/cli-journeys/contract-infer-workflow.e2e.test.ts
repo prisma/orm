@@ -28,7 +28,7 @@ const CREATE_USER_TABLE = `
     id int4 PRIMARY KEY,
     email text NOT NULL
   );
-  CREATE ROLE workflow_app_user;
+  DO $$ BEGIN CREATE ROLE workflow_app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
   ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
   CREATE POLICY user_self_read ON "user"
     AS PERMISSIVE FOR SELECT TO workflow_app_user

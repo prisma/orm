@@ -162,7 +162,9 @@ describe('RLS walking skeleton — PSL author → plan → apply → filter → 
       const contract = result.value as Contract<SqlStorage>;
 
       // Pre-create the role — role creation is out of scope for the planner.
-      await driver.query('CREATE ROLE app_user');
+      await driver.query(
+        'DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+      );
 
       // Plan against empty schema.
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
