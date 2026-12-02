@@ -1166,7 +1166,7 @@ function visit(
   }
 }
 
-/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link; the script does not follow links. */
+/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
 function checkLink(root: string, path: string, name: string, stops: string[]): void {
   let target: string;
   try {
