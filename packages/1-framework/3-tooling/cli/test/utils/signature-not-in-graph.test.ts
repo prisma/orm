@@ -46,14 +46,6 @@ function movedByDbUpdate(from: string | null, to: string): LedgerEntryRecord {
 
 const SUMMARY = 'The database is at a contract that is not in the migration graph';
 
-function extensionOwner(
-  app: Partial<{ signatureHash: string | undefined; targetHash: string }> = {},
-): ContractSignatureOutsideGraph['owner'] {
-  return {
-    kind: 'extension',
-    app: { signatureHash: HASH_B, emittedContractHash: HASH_B, targetHash: HASH_B, ...app },
-  };
-}
 const OPENING = `The database's contract signature names ${HASH_DELETED}, which no migration in migrations/app starts or ends at.`;
 const AFTER_LAST = `After ${HASH_A}, the last graph contract it reached,`;
 const MOVED_BY_DB_UPDATE = '`db update` or `db init` moved it outside the migration graph.';
@@ -108,7 +100,6 @@ function mismatch(
     invocation,
     change: DEFAULT_CHANGE,
     targetRefName: undefined,
-    everyOtherExtensionAtHead: true,
     ...overrides,
   }).toEnvelope();
 }
@@ -410,7 +401,7 @@ describe('errorSignatureOutsideGraph', () => {
     const install = `Install a version of the extension whose migrations include the contract the database is at (${HASH_DELETED}), or ask the extension's maintainers for one.`;
     const list = '{bin} migration list --space pgvector';
 
-    expect(mismatch(ledger, { spaceId: 'pgvector', owner: extensionOwner() })).toEqual({
+    expect(mismatch(ledger, { spaceId: 'pgvector', owner: { kind: 'extension' } })).toEqual({
       ok: false,
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
@@ -456,27 +447,29 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
   const HASH_OLD_INITIAL = '1'.repeat(64);
   const HASH_OLD_LATEST = '2'.repeat(64);
   const EVERY_MIGRATION =
-    'Every migration its ledger records is still on disk under the same name, but with another hash: an earlier release, which computed contract hashes by other rules, applied them, and the signature names the hash that release computed.';
-  const SIGN =
-    "Record this release's hashes for the contract the database is at. `db sign` checks the schema has everything that contract needs and changes nothing in it:";
+    'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release computed by other rules.';
+  const SIGN_AS_THE_GUIDE_SAYS =
+    'Sign the database as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in `contract-hash-inputs`, under "Sign every database in that release\'s deploy": they say whether the database needs signing, at which contract, and with which command. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26';
+  const GUIDE_ADVICE = {
+    fix: SIGN_AS_THE_GUIDE_SAYS,
+    nextActions: [{ kind: 'user-choice', label: SIGN_AS_THE_GUIDE_SAYS }],
+  };
+  const RECONCILE_ADVICE = {
+    fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
+    nextActions: [
+      { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
+      { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
+    ],
+  };
   const oldLedger = [
     applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
     applied('20261014T0000_request_description_again', HASH_OLD_INITIAL, HASH_OLD_LATEST),
   ];
-
-  function signAdvice(sign: string, migrate: string) {
-    return {
-      fix: [SIGN, `  ${sign}`, 'Then apply what is pending:', `  ${migrate}`].join('\n'),
-      nextActions: [
-        {
-          kind: 'run-command',
-          label: "Sign the database with this release's hashes",
-          command: sign,
-        },
-        { kind: 'run-command', label: 'Apply what is pending', command: migrate },
-      ],
-    };
-  }
+  const graphWithInserted = buildGraph([
+    entry(EMPTY_CONTRACT_HASH, HASH_A, '20261001T0000_initial'),
+    entry(HASH_A, HASH_OTHER, '20261010T0000_teammate_inserted'),
+    entry(HASH_OTHER, HASH_B, '20261014T0000_request_description_again'),
+  ]);
 
   function earlierRelease(
     ledger: readonly LedgerEntryRecord[] | undefined,
@@ -489,30 +482,32 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     return { why: envelope.why, fix: envelope.fix, nextActions: envelope.nextActions };
   }
 
-  function whyFor(signatureHash: string, cause: string): string {
-    return `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. ${cause}`;
+  function whyFor(signatureHash: string, cause: string, spaceId = 'app'): string {
+    return `The database's contract signature names ${signatureHash}, which no migration in migrations/${spaceId} starts or ends at. ${cause}`;
   }
 
-  it('signs the emitted contract with no --to when the last migration the database applied ends at it', () => {
+  it('points to the signing step of the upgrade instructions, and prints no command', () => {
     expect(earlierRelease(oldLedger)).toEqual({
       why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
-      ...signAdvice('{bin} db sign --no-advance-ref --db <url>', '{bin} db migrate --db <url>'),
+      ...GUIDE_ADVICE,
     });
   });
 
-  it('signs at the directory of the last migration the database applied when the emitted contract is further on', () => {
-    expect(
-      earlierRelease(oldLedger, {
+  it.each([
+    [
+      'the emitted contract is further on',
+      {
         graph: graphWithThird,
         owner: { kind: 'application', emittedContractHash: HASH_EMITTED },
         targetHash: HASH_EMITTED,
-      }),
-    ).toEqual({
+      },
+    ],
+    ['the change policy permits only migrations', { change: ['migrate'] }],
+    ['the command was given a ref', { targetRefName: 'production' }],
+  ] as const)('gives the same pointer when %s', (_, overrides) => {
+    expect(earlierRelease(oldLedger, overrides)).toEqual({
       why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
-      ...signAdvice(
-        '{bin} db sign 20261014T0000_request_description_again --no-advance-ref --db <url>',
-        '{bin} db migrate --db <url>',
-      ),
+      ...GUIDE_ADVICE,
     });
   });
 
@@ -522,11 +517,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
         HASH_OLD_INITIAL,
         'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
       ),
-      fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
-      nextActions: [
-        { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
-        { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
-      ],
+      ...RECONCILE_ADVICE,
     });
   });
 
@@ -541,23 +532,26 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
         HASH_OLD_INITIAL,
         'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
       ),
-      fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
-      nextActions: [
-        { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
-        { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
-      ],
+      ...RECONCILE_ADVICE,
     });
   });
 
-  it('gives the recovery of a database off its graph when an extension space is not at its head, since db sign would sign it there', () => {
-    expect(earlierRelease(oldLedger, { everyOtherExtensionAtHead: false })).toEqual({
-      why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
-      fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
-      nextActions: [
-        { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
-        { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
-      ],
+  it('gives the recovery of a database off its graph when a migration was inserted before one its ledger records', () => {
+    expect(earlierRelease(oldLedger, { graph: graphWithInserted })).toEqual({
+      why: whyFor(HASH_OLD_LATEST, CAUSE_UNKNOWN),
+      ...RECONCILE_ADVICE,
     });
+  });
+
+  it('gives the recovery of a database off its graph when the first migration its ledger records does not start at the empty contract', () => {
+    const fromTheMiddle = [
+      applied('20261014T0000_request_description_again', HASH_OLD_INITIAL, HASH_OLD_LATEST),
+      applied('20261020T0000_add_post', HASH_OLD_LATEST, HASH_DELETED),
+    ];
+
+    expect(earlierRelease(fromTheMiddle, { graph: graphWithThird }).nextActions).toEqual(
+      RECONCILE_ADVICE.nextActions,
+    );
   });
 
   it.each([
@@ -580,14 +574,13 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
   ] as const)(
     'keeps the recovery of a database off its graph when %s',
     (_, ledger, signatureHash) => {
-      expect(earlierRelease(ledger, { signatureHash }).nextActions).toEqual([
-        { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
-        { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
-      ]);
+      expect(earlierRelease(ledger, { signatureHash }).nextActions).toEqual(
+        RECONCILE_ADVICE.nextActions,
+      );
     },
   );
 
-  it('never signs past a pending migration when the ledger cannot place the database', () => {
+  it('keeps the migrations-only recovery when the ledger cannot place the database', () => {
     const advice = earlierRelease(
       [...oldLedger.slice(0, 1), movedByDbUpdate(HASH_OLD_INITIAL, HASH_OLD_LATEST)],
       { change: ['migrate'] },
@@ -601,110 +594,43 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     ]);
   });
 
-  it('adds --force when the change policy permits only migrations', () => {
-    const forced = '{bin} db sign --no-advance-ref --force --db <url>';
-    const advice = earlierRelease(oldLedger, { change: ['migrate'] });
-
-    expect(advice.fix?.split('\n')[0]).toBe(
-      `${SIGN.slice(0, -1)}. This database's change policy permits only migrations, so \`db sign\` needs --force, which keeps the policy:`,
-    );
-    expect(advice.nextActions[0]).toEqual({
-      kind: 'run-command',
-      label: "Sign the database with this release's hashes",
-      command: forced,
-    });
-  });
-
-  it('runs db migrate again to the contract the command was given, by its hash', () => {
-    expect(earlierRelease(oldLedger, { targetHash: HASH_A }).nextActions[1]).toEqual({
-      kind: 'run-command',
-      label: 'Apply what is pending',
-      command: `{bin} db migrate --to ${HASH_A} --db <url>`,
-    });
-  });
-
-  it('runs db migrate again to the ref the command was given', () => {
-    expect(earlierRelease(oldLedger, { targetRefName: 'production' }).nextActions[1]).toEqual({
-      kind: 'run-command',
-      label: 'Apply what is pending',
-      command: '{bin} db migrate --to production --db <url>',
-    });
-  });
-
   describe('for an extension space', () => {
-    const extension = { spaceId: 'pgvector', targetHash: HASH_B } as const;
+    const extension = {
+      spaceId: 'pgvector',
+      targetHash: HASH_B,
+      owner: { kind: 'extension' },
+    } as const;
 
-    it('signs it when its ledger puts it at its head, and keeps the ref the command was given', () => {
-      expect(
-        earlierRelease(oldLedger, {
-          ...extension,
-          owner: extensionOwner(),
-          targetRefName: 'production',
-        }).nextActions,
-      ).toEqual(
-        signAdvice(
-          '{bin} db sign --no-advance-ref --db <url>',
-          '{bin} db migrate --to production --db <url>',
-        ).nextActions,
-      );
-    });
-
-    it('signs the application where its signature is when that is not the emitted contract', () => {
-      expect(
-        earlierRelease(oldLedger, {
-          ...extension,
-          owner: extensionOwner({ signatureHash: HASH_A, targetHash: HASH_A }),
-        }).nextActions,
-      ).toEqual(
-        signAdvice(
-          `{bin} db sign ${HASH_A} --no-advance-ref --db <url>`,
-          `{bin} db migrate --to ${HASH_A} --db <url>`,
-        ).nextActions,
-      );
-    });
-
-    it('signs it when the one migration it ships put it at its head, since its user cannot plan that migration again', () => {
-      const installedByOneMigration = oldLedger.slice(0, 1);
-
-      expect(
-        earlierRelease(installedByOneMigration, {
-          ...extension,
-          graph: buildGraph([entry(EMPTY_CONTRACT_HASH, HASH_A, '20261001T0000_initial')]),
-          targetHash: HASH_A,
-          owner: extensionOwner(),
-        }),
-      ).toEqual({
-        why: `The database's contract signature names ${HASH_OLD_INITIAL}, which no migration in migrations/pgvector starts or ends at. The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: an earlier release, which computed contract hashes by other rules, applied it, and the signature names the hash that release computed.`,
-        ...signAdvice('{bin} db sign --no-advance-ref --db <url>', '{bin} db migrate --db <url>'),
+    it('points to the signing step of the upgrade instructions', () => {
+      expect(earlierRelease(oldLedger, extension)).toEqual({
+        why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION, 'pgvector'),
+        ...GUIDE_ADVICE,
       });
     });
 
-    it.each([
-      [
-        'its ledger puts it behind its head',
-        oldLedger,
-        { graph: graphWithThird, targetHash: HASH_EMITTED },
-      ],
-      [
-        'the application has no signature',
-        oldLedger,
-        { owner: extensionOwner({ signatureHash: undefined }) },
-      ],
-      [
-        'another extension space is not at its head',
-        oldLedger,
-        { everyOtherExtensionAtHead: false },
-      ],
-    ] as const)('does not sign it when %s', (_, ledger, overrides) => {
+    it('points there when the one migration it ships was applied, since its user cannot plan that migration again', () => {
       expect(
-        earlierRelease(ledger, {
+        earlierRelease(oldLedger.slice(0, 1), {
           ...extension,
-          owner: extensionOwner(),
-          ...overrides,
-        }).nextActions[0],
+          graph: buildGraph([entry(EMPTY_CONTRACT_HASH, HASH_A, '20261001T0000_initial')]),
+          targetHash: HASH_A,
+        }),
+      ).toEqual({
+        why: whyFor(
+          HASH_OLD_INITIAL,
+          'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but its contract signature and ledger record the hash an earlier release computed by other rules.',
+          'pgvector',
+        ),
+        ...GUIDE_ADVICE,
+      });
+    });
+
+    it('gives the extension advice when a migration was inserted before one its ledger records', () => {
+      expect(
+        earlierRelease(oldLedger, { ...extension, graph: graphWithInserted }).nextActions[0],
       ).toEqual({
         kind: 'user-choice',
-        label: `Install a version of the extension whose migrations include the contract the database is at (${ledger.at(-1)?.to}), or ask the extension's maintainers for one.`,
+        label: `Install a version of the extension whose migrations include the contract the database is at (${HASH_OLD_LATEST}), or ask the extension's maintainers for one.`,
       });
     });
   });

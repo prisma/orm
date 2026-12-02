@@ -58,11 +58,7 @@ import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
-import {
-  atHeadByEarlierHashRules,
-  errorSignatureOutsideGraph,
-  readLedgerQuietly,
-} from '../../utils/signature-not-in-graph';
+import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
 import type {
   MigratePathDecision,
@@ -908,14 +904,7 @@ export async function planEverySpace(
         owner:
           space.spaceId === aggregate.app.spaceId
             ? { kind: 'application', emittedContractHash: requireHeadRef(space).hash }
-            : {
-                kind: 'extension',
-                app: {
-                  signatureHash: args.signatures.get(aggregate.app.spaceId)?.storageHash,
-                  emittedContractHash: requireHeadRef(aggregate.app).hash,
-                  targetHash: args.appTarget.hash,
-                },
-              },
+            : { kind: 'extension' },
         signatureHash: outcome.signatureHash,
         targetHash: outcome.targetHash,
         graph: space.graph(),
@@ -924,44 +913,10 @@ export async function planEverySpace(
         invocation: args.invocation,
         change: args.change,
         targetRefName: args.appTarget.refName,
-        everyOtherExtensionAtHead: await everyExtensionAtHead(args, planned, space.spaceId),
       }),
     );
   }
   return ok(continuing);
-}
-
-/** Whether every extension space but `exceptSpaceId` is where `db sign`, which signs each at its head, would put it. */
-async function everyExtensionAtHead(
-  args: Pick<PlanSpacesInputs, 'aggregate' | 'signatures'> & {
-    readonly readLedger: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
-  },
-  planned: ReadonlyMap<string, SpacePathOutcome>,
-  exceptSpaceId: string,
-): Promise<boolean> {
-  for (const extension of args.aggregate.extensions) {
-    if (extension.spaceId === exceptSpaceId) continue;
-    const headHash = requireHeadRef(extension).hash;
-    const signatureHash = args.signatures.get(extension.spaceId)?.storageHash;
-    if (signatureHash === headHash) continue;
-    const outcome = planned.get(extension.spaceId);
-    const graph = extension.graph();
-    const advancesWithoutMigrations = graph.nodes.size === 0 && outcome?.kind === 'ok';
-    if (advancesWithoutMigrations) continue;
-    if (
-      outcome?.kind === 'signature-outside-graph' &&
-      atHeadByEarlierHashRules({
-        signatureHash: outcome.signatureHash,
-        headHash,
-        graph,
-        ledger: await readLedgerQuietly(() => args.readLedger(extension.spaceId)),
-      })
-    ) {
-      continue;
-    }
-    return false;
-  }
-  return true;
 }
 
 /**

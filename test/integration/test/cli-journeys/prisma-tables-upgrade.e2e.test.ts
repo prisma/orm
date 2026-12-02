@@ -49,7 +49,15 @@ const UPGRADE_INSTRUCTIONS =
   'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
 const BROUGHT_UP_TO_DATE =
   'The records Prisma keeps for itself in this database were brought up to date.';
-const EARLIER_HASH_RULES = 'an earlier release, which computed contract hashes by other rules';
+const EARLIER_HASH_RULES = 'record the hashes an earlier release computed by other rules';
+const SIGN_AS_THE_UPGRADE_GUIDE_SAYS = [
+  {
+    kind: 'user-choice',
+    label: expect.stringContaining(
+      'under "Sign every database in that release\'s deploy": they say whether the database needs signing, at which contract, and with which command. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26',
+    ),
+  },
+];
 /** A space key in a command's JSON output that names the Prisma space. */
 const LISTS_PRISMA_SPACE = /"(space|spaceId|id)":\s*"_prisma"/;
 
@@ -336,7 +344,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'moves the tables, then stops and advises signing with this release, and the advice works',
+      'moves the tables, then stops and points to the upgrade instructions, and signing as they say works',
       async () => {
         const { ctx, second } = await signedByEarlierHashRules(db.connectionString, createTempDir);
 
@@ -347,18 +355,7 @@ withTempDir(({ createTempDir }) => {
         expect(engineError(migrate)).toMatchObject({
           code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           why: expect.stringContaining(EARLIER_HASH_RULES),
-          nextActions: [
-            {
-              kind: 'run-command',
-              label: "Sign the database with this release's hashes",
-              command: 'prisma-test db sign --no-advance-ref --force',
-            },
-            {
-              kind: 'run-command',
-              label: 'Apply what is pending',
-              command: 'prisma-test db migrate',
-            },
-          ],
+          nextActions: SIGN_AS_THE_UPGRADE_GUIDE_SAYS,
         });
 
         const sign = await runDbSign(ctx, ['--no-advance-ref', '--force']);
@@ -378,7 +375,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'advises signing at the migration the database applied, gives the same advice on a second run, and the advice applies the pending migration',
+      'points to the upgrade instructions on every run, and signing at the migration the database applied, as they say, applies the pending migration',
       async () => {
         const { ctx, first, second, earlierHashes } = await signedByEarlierHashRules(
           db.connectionString,
@@ -388,18 +385,7 @@ withTempDir(({ createTempDir }) => {
         const advice = {
           code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           why: expect.stringContaining(EARLIER_HASH_RULES),
-          nextActions: [
-            {
-              kind: 'run-command',
-              label: "Sign the database with this release's hashes",
-              command: `prisma-test db sign ${second.dirName} --no-advance-ref --force`,
-            },
-            {
-              kind: 'run-command',
-              label: 'Apply what is pending',
-              command: 'prisma-test db migrate',
-            },
-          ],
+          nextActions: SIGN_AS_THE_UPGRADE_GUIDE_SAYS,
         };
 
         const migrate = await runMigrate(ctx, ['--json']);
