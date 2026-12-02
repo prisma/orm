@@ -147,20 +147,20 @@ Before it publishes, the workflow runs these checks:
 | Tag | What is published under it |
 | --- | --- |
 | `latest` | The newest release promoted to `latest`. Until release 8.0, the newest `8.0.0-rc.N` promoted to it. From release 8.0, what the release plan gives; see [Versions and support](./versioning.md#installing-a-version-that-is-not-the-newest-stable-one). Only the workflow that promotes a release to `latest` moves it, apart from a package's first publish (see [Promoting a release to `latest`](#promoting-a-release-to-latest)). |
-| `next` | The newest published release of every package the release plan puts under `latest`, from the moment it is published. After the release is promoted to `latest`, `next` stays on it, beside `latest`, until the next release. The prisma CLI's publish-then-promote change (prisma/prisma-cli#TODO(prisma-cli PR)) has its version-follow read this tag before `latest`. |
+| `next` | The newest published release of every package the release plan puts under `latest`, from the moment it is published. After the release is promoted to `latest`, `next` stays on it, beside `latest`, until the next release. The prisma CLI's publish-then-promote change (prisma/prisma-cli#421) has its version-follow read this tag before `latest`. |
 | `ea`, `preview`, `rc` | From release 8.0, a version below GA of a package that has already had a GA version. |
 | `dev` | The development build of every push to `main`. |
 | `beta` | Nothing by default. A maintainer can publish a build under it by hand; see [Publishing again](#publishing-again-or-under-beta). |
 
 The old `pr` tag is no longer used. A pull request's preview is published to [pkg.pr.new](https://pkg.pr.new) by [`preview-publish.yml`](../../.github/workflows/preview-publish.yml).
 
-The `prisma` command-line tool is not published from this repository. It comes from [prisma/prisma-cli](https://github.com/prisma/prisma-cli). Composer and the CLI each have their own publish-then-promote change: prisma/composer#473 and prisma/prisma-cli#TODO(prisma-cli PR).
+The `prisma` command-line tool is not published from this repository. It comes from [prisma/prisma-cli](https://github.com/prisma/prisma-cli). Composer and the CLI each have their own publish-then-promote change: prisma/composer#473 and prisma/prisma-cli#421.
 
 ## Promoting a release to `latest`
 
 Prisma ORM, Composer and the `prisma` CLI are released separately, and each version works only with the matching versions of the other two. `prisma orm init` installs the ORM's packages by their bare names, which npm resolves to `latest`. If a release moved `latest` as it was published, new projects would get a mismatched set until all three products were out, which takes hours. So a release is published under `next`, and `latest` moves in a separate step, by hand, once all three are released and checked together. This page calls that step promoting a release to `latest`. It has nothing to do with a package or a function moving up a maturity level, which [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) calls a promotion.
 
-**Promote the three to `latest` back to back, in this order, once the three released versions have passed the end-to-end check together:** Prisma ORM, then Composer, then the `prisma` CLI. Composer and the CLI each have their own publish-then-promote change, prisma/composer#473 and prisma/prisma-cli#TODO(prisma-cli PR). The CLI goes last because it is what a user runs, and the packages it installs should already be at `latest` when it is. Between the first and the last of the three, `prisma orm init` can still produce a mismatched set, so keep that gap to minutes.
+**Promote the three to `latest` back to back, in this order, once the three released versions have passed the end-to-end check together:** Prisma ORM, then Composer, then the `prisma` CLI. Composer and the CLI each have their own publish-then-promote change, prisma/composer#473 and prisma/prisma-cli#421. The CLI goes last because it is what a user runs, and the packages it installs should already be at `latest` when it is. Between the first and the last of the three, `prisma orm init` can still produce a mismatched set, so keep that gap to minutes.
 
 The [`Promote a release to latest`](../../.github/workflows/promote.yml) workflow is this repository's step. It takes the root version of the release, such as `8.0.0-rc.26`, a dry-run switch that is on by default, and an `allow-downgrade` switch that is off. It has three jobs:
 

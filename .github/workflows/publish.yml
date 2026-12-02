@@ -301,7 +301,7 @@ jobs:
 
       # Starts prisma-cli's version-follow workflow, which releases a CLI on this
       # toolchain (prisma-cli docs/oss/release-automation.md). The CLI's own
-      # publish-then-promote change (prisma/prisma-cli#TODO(prisma-cli PR)) has that workflow read
+      # publish-then-promote change (prisma/prisma-cli#421) has that workflow read
       # each product's `next` dist-tag before `latest`, so it is told at
       # publish, before the promotion to `latest`.
       - name: Notify prisma-cli
