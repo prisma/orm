@@ -1,4 +1,4 @@
-import type { Collection } from '@internal/sql-orm-client';
+import { all, type Collection } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { expectTypeOf, test } from 'vitest';
 import type { Contract } from './fixtures/collection-methods/generated/contract';
@@ -13,4 +13,7 @@ test('a Postgres condition in the ORM is of the boolean codec, a field compariso
     return condition;
   });
   readings.where((r) => r.collectionMethodsTestMarker);
+  readings.where(() => all());
+  // @ts-expect-error
+  readings.where((r) => r.id);
 });

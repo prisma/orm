@@ -1,3 +1,4 @@
+import { all } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { expectTypeOf, test } from 'vitest';
 import type { LiveClient } from '../live-server';
@@ -28,4 +29,7 @@ test('a MySQL condition in the ORM is of the boolean codec, a field comparison t
     return condition;
   });
   db.orm.Item.where((item) => item.on);
+  db.orm.Item.where(() => all());
+  // @ts-expect-error
+  db.orm.Item.where((item) => item.id);
 });

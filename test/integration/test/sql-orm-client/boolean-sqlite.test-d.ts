@@ -39,6 +39,9 @@ describe('a SQLite Boolean field', () => {
       return condition;
     });
     accounts.where((account) => account.active);
+    accounts.where((account) => account.memberships.some());
+    // @ts-expect-error
+    accounts.where((account) => account.id);
   });
 
   test('takes a condition from fns as its value in updateAll when the nullability fits', () => {
@@ -54,10 +57,10 @@ describe('a SQLite Boolean field', () => {
   });
 
   test('accepts a callback typed as returning Condition in where and in a relation filter', () => {
-    const byId = (a: ModelAccessor<Contract, 'Account'>): Condition => and(a.id.eq(1));
+    const byId = (a: ModelAccessor<Contract, 'Account'>): Condition<Contract> => and(a.id.eq(1));
     accounts.where(byId);
-    accounts.where((a) => a.memberships.some((m): Condition => m.accountId.eq(1)));
-    accounts.where((a) => a.memberships.every((m): Condition => m.accountId.eq(1)));
-    accounts.where((a) => a.memberships.none((m): Condition => m.accountId.eq(1)));
+    accounts.where((a) => a.memberships.some((m): Condition<Contract> => m.accountId.eq(1)));
+    accounts.where((a) => a.memberships.every((m): Condition<Contract> => m.accountId.eq(1)));
+    accounts.where((a) => a.memberships.none((m): Condition<Contract> => m.accountId.eq(1)));
   });
 });
