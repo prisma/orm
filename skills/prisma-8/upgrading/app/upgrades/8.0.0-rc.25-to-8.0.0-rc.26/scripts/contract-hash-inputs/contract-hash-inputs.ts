@@ -1166,7 +1166,7 @@ function visit(
   }
 }
 
-/** Reports a symbolic link to a file or folder outside the project root that holds stored files; the script does not follow links. */
+/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link; the script does not follow links. */
 function checkLink(root: string, path: string, name: string, stops: string[]): void {
   let target: string;
   try {
@@ -1177,7 +1177,6 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   const realRoot = realpathSync(root);
   if (isInside(target, realRoot)) return;
   const inside = isInside(realRoot, target);
-  // A link inside the project leads to files the walk reaches, unless the walk skips its target.
   const reached =
     relative(realRoot, target).split(sep).every(isWalked) &&
     (isDirectory(target) || target.endsWith('.json'));

@@ -463,7 +463,7 @@ function isInside(dir: string, path: string): boolean {
 }
 
 /**
- * Reports a symbolic link to a file or folder outside the project root, or inside it where the walk skips, that holds a stored file the script would change or report. The script does not follow links: a link to a place inside the root that the walk reaches leads to files it reaches anyway, a link to the root or a folder above it leads back to the project itself, and any other link leads to files that may belong to another project or a folder the script skips.
+ * Reports a symbolic link to a file or folder outside the project root, or inside it where the walk skips, that holds a stored file the script would change or report, and a link inside the root to a place the walk reads as another kind of file than at the link. The script does not follow links: any other link inside the root leads to files the walk handles anyway, and a link to the root or a folder above it leads back to the project itself.
  */
 function handleLink(root: string, path: string, name: string, outcome: Outcome): void {
   let target: string;
