@@ -286,9 +286,9 @@ The release plan gives each version the tag it ends up under:
 - A version below GA ends up under `latest` too, if the package has never had a GA version. Otherwise nobody could install a new package without knowing its exact version. The version still shows its level.
 - A version below GA of a package that has had a GA version is published under a tag named after its level: `ea`, `preview` or `rc`. A plain install keeps giving the last GA version.
 
-A version reaches `latest` in two steps. The release publishes it under the tag `next`, and a separate promotion later moves `latest` to it. Prisma ORM, Composer and the `prisma` command-line tool are released separately, and each version works only with the matching versions of the other two. The tool's `init` installs our packages by their bare names, so if publishing moved `latest`, new projects would get a mismatched set for the hours until all three products are out. The promotion runs once all three are released and checked together, as a recorded workflow run. It needs an npm token, because the trusted publishing the release uses cannot change a tag; the token is created for one promotion and revoked after it. A version under a level's tag is published there directly, because a plain install never reaches it.
+A version reaches `latest` in two steps. The release publishes it under the tag `next`, and a separate step later moves `latest` to it. This record calls that step moving `latest`, to keep it apart from a promotion, which here always means moving up a level. Prisma ORM, Composer and the `prisma` command-line tool are released separately, and each version works only with the matching versions of the other two. The tool's `init` installs our packages by their bare names, so if publishing moved `latest`, new projects would get a mismatched set for the hours until all three products are out. Moving `latest` happens once all three are released and checked together, as a recorded workflow run. It needs an npm token, because the trusted publishing the release uses cannot change a tag; a maintainer creates the token for one run and revokes it after it. A version under a level's tag is published there directly, because a plain install never reaches it.
 
-Every release published before release `8.0` went under `latest`, whatever state the package was in. None of them counts as a GA version for the rule above: not the `0.x` versions, and not the `8.0.0-rc.N` versions described next.
+Every release before release `8.0` reached `latest`, whatever state the package was in. None of them counts as a GA version for the rule above: not the `0.x` versions, and not the `8.0.0-rc.N` versions described next.
 
 ## Release 8.0 starts at patch 1
 
@@ -340,7 +340,7 @@ The convention has two costs for the maintainer. A new feature of theirs that ne
 - **A user of a database below GA edits their dependency lines by hand at each new release.**
 - **There is no other word for "not finished".** "Experimental", "unstable" and "proof of concept" are not used.
 - **Old names stay after a promotion,** until the next major version.
-- **A release is not what a plain install gets until it is promoted.** Between the publish and the promotion, a user who wants the new release installs it with the tag `next`.
+- **A release is not what a plain install gets until `latest` is moved to it.** Until then, a user who wants the new release installs it with the tag `next`.
 
 ## Alternatives considered
 
@@ -353,8 +353,10 @@ The convention has two costs for the maintainer. A new feature of theirs that ne
 - **A level in the import path,** such as `@prisma/orm-toolchain/preview/config-loader`. What an entrypoint exports already has a level, from the package's version and from each name. A third place to write a level is a third thing to learn, and every import would change when the entrypoint reached GA.
 - **A support table in the documentation as the place a user learns what they can rely on.** It is one more thing to keep up to date, and the user does not see it in their project.
 - **Feature flags.** A flag is set in a config file. A version and a name are visible in the user's own code.
+- **A long-lived npm token stored in the repository, to move `latest`.** npm's current tokens with write access expire, so a stored token would stop working and need replacing on a schedule. It would also be a standing credential that can change what every user installs, which the repository's publishing avoids by using trusted publishing.
+- **Moving `latest` by hand from a maintainer's computer, with no workflow.** It needs no token in GitHub, but nothing records who moved which tag to what, a mistyped version is not caught, and a move that fails part-way is not reported.
 - **Publish a release straight to `latest`.** A plain install would get a version whose matching command-line tool and Composer are not out yet. Releasing the three products closer together narrows that gap but cannot close it, because each is published by its own pipeline.
-- **The tag `rc` for a release that is not yet promoted.** `rc` already names the Release Candidate level, and a GA version or an Early Access one under it would contradict that name.
+- **The tag `rc` for a release that `latest` has not moved to yet.** `rc` already names the Release Candidate level, and a GA version or an Early Access one under it would contradict that name.
 - **A development build at its package's last version, such as `8.4.0-ea.0-dev.3` after `8.4.0-ea.0`.** It shows the level, but it sorts above every `8.4.0-ea.N`, including the next fix, `8.4.0-ea.1`. Semantic Versioning compares the pieces of a pre-release one at a time, and a piece that is not all digits, such as `0-dev`, sorts above every number. A user's `~8.4.0-ea.0` would accept the development build, and package managers that install the highest version a range accepts, as Bun does, would install it.
 - **A package in this repository with its own version and no level,** for a package another team maintains and releases on its own schedule. No package needs it. It would also need a rule of its own for development builds: its version stays the same across our releases, so a build counter that starts again at each release would publish a version that is already on the registry.
 - **Number release `8.0` like any other release, and mark the old `8.0.0-rc.N` versions as deprecated.** As the table above shows, deprecation stops Yarn and npm installing an old version, but not pnpm or Bun.

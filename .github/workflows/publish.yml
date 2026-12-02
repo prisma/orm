@@ -300,9 +300,10 @@ jobs:
           fi
 
       # Starts prisma-cli's version-follow workflow, which releases a CLI on this
-      # toolchain (prisma-cli docs/oss/release-automation.md). From
-      # prisma/prisma-cli#420 on, that workflow reads each product's `next`
-      # dist-tag before `latest`, so it is told at publish, before promotion.
+      # toolchain (prisma-cli docs/oss/release-automation.md). The CLI's own
+      # publish-then-promote change (prisma/prisma-cli#TODO(prisma-cli PR)) has that workflow read
+      # each product's `next` dist-tag before `latest`, so it is told at
+      # publish, before the promotion to `latest`.
       - name: Notify prisma-cli
         if: ${{ steps.version.outputs.release == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
         timeout-minutes: 2
