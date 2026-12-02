@@ -1025,15 +1025,14 @@ function isContract(value: JsonRecord): boolean {
   return typeof value['targetFamily'] === 'string' && isRecord(value['storage']);
 }
 
+function isSnapshotDirectory(dir: string): boolean {
+  return HASH.test(basename(dir)) && basename(dirname(dir)) === 'snapshots';
+}
+
 /** The hash a snapshot's directory is named by, when `path` is a snapshot's `contract.json`. */
 function snapshotDirectoryHash(path: string): string | undefined {
   const dir = dirname(path);
-  const name = basename(dir);
-  return basename(path) === 'contract.json' &&
-    HASH.test(name) &&
-    basename(dirname(dir)) === 'snapshots'
-    ? name
-    : undefined;
+  return basename(path) === 'contract.json' && isSnapshotDirectory(dir) ? basename(dir) : undefined;
 }
 
 interface StoredText {
@@ -1166,7 +1165,7 @@ function visit(
   }
 }
 
-/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
+/** Stops on a symbolic link to stored files the walk does not reach, outside the project root or inside it where the walk skips, and on a link inside the root to a place the walk reads as another kind of file than at the link, or that is a snapshot directory or its `contract.json`; the script does not follow links. A link to the root or a folder above it leads back to the project itself and never stops the run. */
 function checkLink(root: string, path: string, name: string, stops: string[]): void {
   let target: string;
   try {
@@ -1207,7 +1206,7 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   );
 }
 
-/** Whether the walk, which reaches the target of the link at `path`, reads the stored files there as it would at the link's own place. */
+/** Whether the walk, which reaches the target of the link at `path`, reads the stored files there as it would at the link's own place. A link that is a snapshot directory or its `contract.json` never reads alike: the script renames that directory to the new hash, and renaming the target leaves the link's own name. */
 function readsAlike(
   root: string,
   path: string,
@@ -1215,6 +1214,7 @@ function readsAlike(
   target: string,
   name: string,
 ): boolean {
+  if (isSnapshotDirectory(path) || snapshotDirectoryHash(path) !== undefined) return false;
   const atLink = emptyFiles();
   const atTarget = emptyFiles();
   const stopsAtLink: string[] = [];

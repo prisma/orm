@@ -18,6 +18,7 @@ afterAll(removeWorkDirs);
 
 const STOPPED = 70;
 const HEAD_HASH = '6c26c85a74b9429d6bb929df0c3e5035352fdb4cc2ee0e711a7a215e490041b1';
+const NAMED_HASH = '4ae263c38bb0abf30b3daf57d2b002997c15260b0e5528bd924969c25f3d00bb';
 const HEAD_SNAPSHOT = `postgres-app/migrations/snapshots/${HEAD_HASH}`;
 
 describe('a snapshot whose profile hash an earlier release wrote by other rules', () => {
@@ -107,5 +108,67 @@ describe('a ref in a refs folder that links to a file elsewhere in the project',
         'utf8',
       ),
     });
+  });
+});
+
+function withProfileAndExecutionHashesItsContentGives(root: string, path: string): void {
+  editFile(root, path, (text) =>
+    text
+      .replace(
+        '9c8aa3114e84ed3b7ea2bd57526d9c2e1bf7c5292be694e9d3801f566fda7ccb',
+        '3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2',
+      )
+      .replace(
+        '5230f959b26fc69f483bc89f66df7c95e0e93400e0f4cb14311e4cbf963cd545',
+        '6032f393525d1f858eea61ef4343823a2325d0ab33aa628b2eb9d064ba85104e',
+      ),
+  );
+}
+
+describe('a snapshot contract that links to a file outside its snapshot directory', () => {
+  it('is reported, because the target is not named by the snapshot hash, and nothing changes', () => {
+    const root = copyFixture('before', 'postgres-app');
+    const snapshot = `migrations/snapshots/${NAMED_HASH}`;
+    mkdirSync(join(root, 'shared'));
+    renameSync(join(root, snapshot, 'contract.json'), join(root, 'shared/contract.json'));
+    symlinkSync(join(root, 'shared/contract.json'), join(root, snapshot, 'contract.json'));
+    withProfileAndExecutionHashesItsContentGives(root, 'shared/contract.json');
+    const before = readTree(root);
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr, tree: readTree(root) }).toEqual({
+      status: 1,
+      stderr: `Changed no file, because:\n  ${snapshot}/contract.json: is a symbolic link to shared/contract.json, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to\n`,
+      tree: before,
+    });
+  });
+});
+
+describe('a snapshot directory that links to a directory with another name', () => {
+  it('is reported, and nothing changes', () => {
+    const root = copyFixture('before', 'postgres-app');
+    const snapshot = `migrations/snapshots/${NAMED_HASH}`;
+    mkdirSync(join(root, 'shared'));
+    renameSync(join(root, snapshot), join(root, 'shared/head'));
+    symlinkSync(join(root, 'shared/head'), join(root, snapshot));
+    withProfileAndExecutionHashesItsContentGives(root, 'shared/head/contract.json');
+    const before = readTree(root);
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr, tree: readTree(root) }).toEqual({
+      status: 1,
+      stderr: `Changed no file, because:\n  ${snapshot}: is a symbolic link to shared/head, where the script does not read what it holds as it would at the link, such as a ref file it finds only in a refs folder; the script does not follow links. Replace the link with what it points to\n`,
+      tree: before,
+    });
+  });
+});
+
+describe('a migrations folder that links to a migrations folder elsewhere in the project', () => {
+  it('is upgraded where it is', () => {
+    const root = copyFixture('before', 'postgres-app');
+    mkdirSync(join(root, 'db'));
+    renameSync(join(root, 'migrations'), join(root, 'db/migrations'));
+    symlinkSync(join(root, 'db/migrations'), join(root, 'migrations'));
+    const run = runScript(root);
+    expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+    expect(existsSync(join(root, 'db/migrations/snapshots', HEAD_HASH))).toBe(false);
   });
 });
