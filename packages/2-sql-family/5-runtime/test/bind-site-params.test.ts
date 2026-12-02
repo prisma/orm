@@ -80,7 +80,7 @@ it('types an array compared with a list parameter as a list of the element codec
       many: { elementNullable: false },
     },
   });
-  const fns = createFunctions({}, { inferCodec: () => 'pg/text@1' });
+  const fns = createFunctions({}, { inferCodec: () => 'pg/text@1' }, 'pg/bool@1');
   const comparison = fns.eq(params.names, ['a']).buildAst();
   expect(comparison).toMatchObject({
     op: 'eq',

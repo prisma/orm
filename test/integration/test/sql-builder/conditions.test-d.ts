@@ -10,6 +10,25 @@ declare const client: SqliteClient<SqliteContract>;
 declare const noteIds: Subquery<{ id: { codecId: 'pg/int4@1'; nullable: false } }>;
 declare const wideId: Expression<{ codecId: 'pg/int4@1'; nullable: boolean }>;
 declare const pins: Subquery<{ pinned: { codecId: 'pg/bool@1'; nullable: true } }>;
+declare const intIds: Expression<{
+  codecId: 'pg/int4@1';
+  nullable: false;
+  many: true;
+  elementNullable: false;
+}>;
+declare const maybeIntIds: Expression<{
+  codecId: 'pg/int4@1';
+  nullable: true;
+  many: true;
+  elementNullable: false;
+}>;
+declare const wideIntIds: Expression<{ codecId: 'pg/int4@1'; nullable: boolean; many: true }>;
+declare const intIdsWithNulls: Expression<{
+  codecId: 'pg/int4@1';
+  nullable: false;
+  many: true;
+  elementNullable: true;
+}>;
 
 describe('a condition in the query builder on Postgres', () => {
   type Condition<N extends boolean> = Expression<{ codecId: 'pg/bool@1'; nullable: N }>;
@@ -35,6 +54,16 @@ describe('a condition in the query builder on Postgres', () => {
       expectTypeOf(fns.notIn(f.pinned, [true])).toEqualTypeOf<Condition<true>>();
       expectTypeOf(fns.in(f.id, noteIds)).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.notIn(fns.gt(f.id, 1), pins)).toEqualTypeOf<Condition<true>>();
+      expectTypeOf(fns.in(f.id, intIds)).toEqualTypeOf<Condition<false>>();
+      expectTypeOf(fns.notIn(f.id, maybeIntIds)).toEqualTypeOf<Condition<true>>();
+      expectTypeOf(fns.in(f.id, wideIntIds)).toEqualTypeOf<Condition<true>>();
+      expectTypeOf(fns.in(f.id, intIdsWithNulls)).toEqualTypeOf<Condition<false>>();
+      expectTypeOf(fns.eq(intIds, intIds)).toEqualTypeOf<Condition<false>>();
+      expectTypeOf(fns.ne(intIds, maybeIntIds)).toEqualTypeOf<Condition<true>>();
+      expectTypeOf(fns.eq(intIds, wideIntIds)).toEqualTypeOf<Condition<true>>();
+      expectTypeOf(fns.eq(intIds, [1, null])).toEqualTypeOf<Condition<false>>();
+      expectTypeOf(fns.eq(maybeIntIds, [1])).toEqualTypeOf<Condition<true>>();
+      expectTypeOf(fns.eq(maybeIntIds, null)).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.exists(pins)).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.and(fns.gt(f.id, 1), true)).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.or(fns.gt(f.id, 1), f.pinned)).toEqualTypeOf<Condition<true>>();

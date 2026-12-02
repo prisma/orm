@@ -108,6 +108,11 @@ type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
   b: ComparisonOperand<CodecId, N, Input>,
 ) => FunctionCondition<CT, AnyTrue<N>>;
 
+type ListInput<CodecId extends string, CT extends CodecTypes> = ReadonlyArray<CodecInput<
+  CodecId,
+  CT
+> | null>;
+
 type Equality<CT extends CodecTypes> = {
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
     a: ComparisonOperand<CodecId, boolean, Input>,
@@ -121,22 +126,48 @@ type Equality<CT extends CodecTypes> = {
     a: ComparisonOperand<CodecId, N, Input> | null,
     b: ComparisonOperand<CodecId, N, Input> | null,
   ): FunctionCondition<CT, AnyTrue<N>>;
+  <CodecId extends string, Input = ListInput<CodecId, CT>>(
+    a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
+    b: null,
+  ): FunctionCondition<CT, false>;
+  <CodecId extends string, N extends boolean, M extends boolean>(
+    a: Expression<{ codecId: CodecId; nullable: N; many: true }>,
+    b: Expression<{ codecId: NoInfer<CodecId>; nullable: M; many: true }>,
+  ): FunctionCondition<CT, AnyTrue<N | M>>;
+  <CodecId extends string, N extends boolean, Input = ListInput<CodecId, CT>>(
+    a: Expression<{ codecId: CodecId; nullable: N; many: true; input?: Input }>,
+    b: NoInfer<Input>,
+  ): FunctionCondition<CT, AnyTrue<N>>;
+  <CodecId extends string, Input = ListInput<CodecId, CT>>(
+    a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
+    b:
+      | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>
+      | NoInfer<Input>
+      | null,
+  ): FunctionCondition<CT, true>;
 };
 
 type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   <CodecId extends string, N extends boolean, M extends boolean>(
-    expr: Expression<{ codecId: CodecId; nullable: N }>,
+    expr: Expression<{ codecId: CodecId; nullable: N; many?: never }>,
     subquery: Subquery<Record<string, { codecId: CodecId; nullable: M }>>,
   ): FunctionCondition<CT, AnyTrue<N | M>>;
   <
     CodecId extends string,
     N extends boolean,
-    V extends Expression<{ codecId: CodecId; nullable: boolean; many?: never }> | Input | null,
+    V extends
+      | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many?: never }>
+      | NoInfer<Input>
+      | null,
     Input = CodecInput<CodecId, CT>,
   >(
-    expr: Expression<{ codecId: CodecId; nullable: N; input?: Input }>,
+    expr: Expression<{ codecId: CodecId; nullable: N; many?: never; input?: Input }>,
     values: V[],
   ): FunctionCondition<CT, AnyTrue<N | OperandsNullable<V>>>;
+  <CodecId extends string, N extends boolean, L extends boolean>(
+    expr: Expression<{ codecId: CodecId; nullable: N; many?: never }>,
+    list: Expression<{ codecId: NoInfer<CodecId>; nullable: L; many: true }>,
+  ): FunctionCondition<CT, AnyTrue<N | L>>;
 };
 
 type Logical<CT extends CodecTypes> = <
@@ -205,13 +236,16 @@ function anyNullable(operands: readonly unknown[]): boolean {
   return operands.some(isNullableOperand);
 }
 
-function membershipNullable(
-  expr: Expression<ScopeField>,
-  valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-): boolean {
+type MembershipOperand =
+  | Subquery<Record<string, ScopeField>>
+  | Expression<ScopeField>
+  | ExprOrVal[];
+
+function membershipNullable(expr: Expression<ScopeField>, operand: MembershipOperand): boolean {
   if (isNullableOperand(expr)) return true;
-  if (Array.isArray(valuesOrSubquery)) return anyNullable(valuesOrSubquery);
-  return Object.values(valuesOrSubquery.getRowFields()).some((field) => field.nullable);
+  if (Array.isArray(operand)) return anyNullable(operand);
+  if ('returnType' in operand) return operand.returnType.nullable;
+  return Object.values(operand.getRowFields()).some((field) => field.nullable);
 }
 
 function binaryWithSharedCodec(
@@ -242,11 +276,6 @@ function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): AstExpression {
   return binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r));
 }
 
-type MembershipOperand =
-  | Subquery<Record<string, ScopeField>>
-  | Expression<ScopeField>
-  | ExprOrVal[];
-
 function inOrNotIn(
   expr: Expression<ScopeField>,
   operand: MembershipOperand,
@@ -261,7 +290,7 @@ function inOrNotIn(
     return binaryFn(left, ListExpression.of(refs));
   }
   const right = operand.buildAst();
-  if (right.kind === 'select') return boolExpr(binaryFn(left, SubqueryExpr.of(right)));
+  if (right.kind === 'select') return binaryFn(left, SubqueryExpr.of(right));
   if (!('returnType' in operand) || operand.returnType.many !== true) {
     throw structuredError(
       'ORM.ARGUMENT_INVALID',
@@ -299,20 +328,10 @@ function createBuiltinFunctions(rawCodecInferer: RawCodecInferer, booleanCodecId
       condition(false, () => ExistsExpr.exists(subquery.buildAst())),
     notExists: (subquery: Subquery<Record<string, ScopeField>>) =>
       condition(false, () => ExistsExpr.notExists(subquery.buildAst())),
-    in: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) =>
-      condition(membershipNullable(expr, valuesOrSubquery), () =>
-        inOrNotIn(expr, valuesOrSubquery, 'in'),
-      ),
-    notIn: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) =>
-      condition(membershipNullable(expr, valuesOrSubquery), () =>
-        inOrNotIn(expr, valuesOrSubquery, 'notIn'),
-      ),
+    in: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      condition(membershipNullable(expr, operand), () => inOrNotIn(expr, operand, 'in')),
+    notIn: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      condition(membershipNullable(expr, operand), () => inOrNotIn(expr, operand, 'notIn')),
     raw: createRawSql(rawCodecInferer),
   } satisfies Record<keyof BuiltinFunctions<CodecTypes>, unknown>;
 }

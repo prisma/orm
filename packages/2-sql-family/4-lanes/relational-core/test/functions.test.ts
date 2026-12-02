@@ -451,6 +451,16 @@ describe('the returnType of a condition', () => {
   const maybeId = topLevel('maybe_id', { ...int4, nullable: true });
   const ids = makeSubquery(false) as never;
   const maybeIds = makeSubquery(true) as never;
+  const list = (nullable: boolean, elementNullable: boolean) =>
+    new ExpressionImpl(PreparedParamRef.of('ids', { codecId: 'pg/int4@1', many: true }), {
+      codecId: 'pg/int4@1',
+      nullable,
+      many: true,
+      elementNullable,
+    } as const);
+  const intList = list(false, false);
+  const maybeIntList = list(true, false);
+  const listOfMaybeInts = list(false, true);
 
   it.each([
     ['eq(id, null)', () => fns.eq(id, null), false],
@@ -469,6 +479,15 @@ describe('the returnType of a condition', () => {
     ['in(id, ids)', () => fns.in(id, ids), false],
     ['in(maybeId, ids)', () => fns.in(maybeId, ids), true],
     ['notIn(id, maybeIds)', () => fns.notIn(id, maybeIds), true],
+    ['in(id, intList)', () => fns.in(id, intList), false],
+    ['in(maybeId, intList)', () => fns.in(maybeId, intList), true],
+    ['notIn(id, maybeIntList)', () => fns.notIn(id, maybeIntList), true],
+    ['in(id, listOfMaybeInts)', () => fns.in(id, listOfMaybeInts), false],
+    ['eq(intList, intList)', () => fns.eq(intList, intList), false],
+    ['ne(intList, maybeIntList)', () => fns.ne(intList, maybeIntList), true],
+    ['eq(intList, [1, null])', () => fns.eq(intList, [1, null]), false],
+    ['eq(maybeIntList, [1])', () => fns.eq(maybeIntList, [1]), true],
+    ['eq(maybeIntList, null)', () => fns.eq(maybeIntList, null), false],
     ['exists(maybeIds)', () => fns.exists(maybeIds), false],
     ['notExists(maybeIds)', () => fns.notExists(maybeIds), false],
     ['and(gt(id, 1), true)', () => booleanFns.and(fns.gt(id, 1), true), false],
