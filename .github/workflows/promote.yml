@@ -9,6 +9,10 @@ name: Promote a release to latest
 # cannot change dist-tags. The repository stores no npm token. The job reads
 # `NPM_TOKEN` from the `npm-promote` environment, where a maintainer puts a
 # short-lived token just before a real run and deletes it straight after.
+#
+# A real run then marks the release's GitHub Release as the repository's Latest
+# release, as publish.yml creates it without that mark. GitHub does not let a
+# pre-release be Latest, so a release candidate is left as it is.
 
 on:
   workflow_dispatch:
@@ -28,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write # Marks the GitHub Release as the repository's Latest release.
 
 jobs:
   promote:
@@ -83,4 +87,16 @@ jobs:
             npmrc="$RUNNER_TEMP/promote.npmrc"
             printf '%s\n' 'registry=https://registry.npmjs.org/' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$npmrc"
             NPM_CONFIG_USERCONFIG="$npmrc" node scripts/promote-release.ts "$VERSION"
+          fi
+
+      - name: Mark the GitHub Release as Latest
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
+            echo "v$VERSION is a pre-release, which GitHub does not let be Latest; leaving it as it is."
+          else
+            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --latest
           fi

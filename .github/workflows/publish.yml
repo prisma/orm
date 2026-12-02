@@ -221,7 +221,8 @@ jobs:
       # $GITHUB_SHA so the tag points at the same commit the publish ran from.
       # The body is the committed `docs/releases/v$VERSION.md` (its presence is
       # enforced by the "Check release notes" step above); there is no
-      # auto-generated fallback.
+      # auto-generated fallback. It is not marked as GitHub's "Latest release":
+      # promote.yml marks it when it moves npm's `latest`.
       #
       # Idempotent on workflow rerun: if a Release for `v$VERSION` already exists
       # (e.g. a previous run published to npm but failed before this step), edit
@@ -248,6 +249,7 @@ jobs:
               --target "$GITHUB_SHA" \
               --title "v$VERSION" \
               --notes-file "docs/releases/v$VERSION.md" \
+              --latest=false \
               $PRERELEASE_FLAG
           fi
 
