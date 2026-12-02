@@ -2,7 +2,7 @@
 changes:
   - id: relation-update-callback
     summary: |
-      A relation's nested `update` and `updateAll` take a callback that returns the values to set. `update` on a relation the record holds the key for, such as `Post.author`, and `update` and `updateAll` on a many-to-many relation used to accept any function and update nothing; such a function is now the callback, so its result is checked and written. Remove a call whose function does not return an object, such as `author.update(() => 1)`, which no longer compiles. Do not edit a call whose function returns an object, which now writes where it wrote nothing: report it to the user and ask.
+      A relation's nested `update` and `updateAll` take a callback that returns the values to set. `update` on a relation the record holds the key for, such as `Post.author`, and `update` and `updateAll` on a many-to-many relation used to accept any function and update nothing; such a function is now the callback, so its result is checked and written. Remove a call whose function does not return an object, such as `author.update(() => 1)`, which no longer compiles. Do not edit a call whose function returns an object other than `{}`, which now writes where it wrote nothing: report it to the user and ask.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
