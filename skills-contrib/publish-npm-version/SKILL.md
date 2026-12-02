@@ -28,9 +28,9 @@ Read [`docs/oss/releasing.md`](../../docs/oss/releasing.md) before running this 
 - The source-of-truth model (root `package.json` `version`).
 - Each published package at the version the release plan gives it from the root version and the package's level in `levels.ts`: `8.1.0` for a Generally Available (GA) package and `8.1.0-ea.0` for an Early Access one (until release 8.0, every package at the root version).
 - The v8 RC line (`8.0.0-rc.N`) and release 8.0, which is cut once, as `8.0.1`, by its own procedure.
-- The npm tags (`latest`, `ea` / `preview` / `rc`, `dev`, `beta`).
+- The npm tags (`latest`, `rc`, `ea` / `preview`, `dev`, `beta`): a release is published under `rc`, and a separate promotion workflow moves `latest` once Composer and the `prisma` CLI that go with it are released.
 - How to change a package's level. A level below GA can be lowered only in a release pull request.
-- The full release procedure (this skill covers steps 1-2 of 3; merging the PR is the publish trigger — there is no separate dispatch step).
+- The full release procedure (this skill covers steps 1-2; merging the PR is the publish trigger, and promoting the release to `latest` is a separate, later step).
 - That there are no patch releases: a fix ships in the next release, which is cut early when the fix cannot wait.
 
 This SKILL.md covers steps 1-2 — opening the bump PR, assembling upgrade guides, and driving the release notes. Merging (step 3) stays the human gate. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for fragment storage, synthesis, archives, and coverage-check modes.
@@ -127,7 +127,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
     - Link to [`docs/oss/releasing.md`](../../docs/oss/releasing.md) for context.
     - Point reviewers at the committed `docs/releases/v<version>.md` (authored by the `draft-release-notes` skill in step 8) as the human-review surface for the release's user-facing changes.
     - Include the table `node scripts/print-release-plan.ts <version>` prints: each package's level, version and npm tag.
-    - Note that **merging this PR ships the release**: the resulting push to `main` carries the bumped root `version`, the `Publish to npm` workflow detects the change and publishes each package at the version and npm tag in that table, and a matching GitHub Release `v<version>` (marked pre-release on the RC line) is created automatically.
+    - Note that **merging this PR ships the release**: the resulting push to `main` carries the bumped root `version`, the `Publish to npm` workflow detects the change and publishes each package at the version in that table, under `rc` where the table says `latest`, and a matching GitHub Release `v<version>` (marked pre-release on the RC line) is created automatically.
 
 11. **Update the docs site.** The public docs live in [prisma/web](https://github.com/prisma/web) (`apps/docs/content/docs/`), and every release changes what they should say. Prepare that PR now, from the same release notes, so it is ready when the release is published:
 
@@ -135,11 +135,11 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
     2. Move the version numbers first. `(index)/prisma-orm/release-status.mdx` carries a version table and a `Versions were checked on <date>` line; `guides/upgrade-prisma-orm/postgresql.mdx` and `mongodb.mdx` each name the `@prisma/orm-*` version they target. Grep the tree for the previous version string to catch any page added since.
     3. Walk `docs/releases/v<version>.md` entry by entry and find every page that states the old behaviour. Breaking changes and renames usually live in code samples and tables across many pages (grep for the old identifier, excluding the `v6/` and `v7/` trees, which document older versions and must not change). New CLI flags go in the command's page under `cli/`. New client or type surface goes in the matching page under `orm/reference/`, with a short section, and in `orm/coming-from-prisma-orm-7.mdx` if the feature replaces a Prisma ORM 7 one. A fix that removes a workaround means finding the guide that taught the workaround; the migration guides under `guides/upgrade-prisma-orm/` and the pages under `orm/migrations/` are the usual places.
     4. Follow `apps/docs/AGENTS.md` for page kinds and placement, and write in plain English. From `apps/docs`, run `pnpm lint:links`, `pnpm lint:spellcheck`, and `pnpm lint:code`.
-    5. Commit as `docs(docs): update the Prisma ORM 8 pages for <version>` and open the PR against `main` with `gh pr create -R prisma/web`. The body lists each release-notes entry and the pages that now reflect it, names anything from the notes that has no page to land on, and says that the PR must merge only after the ORM release PR is published, because until then the site would describe a version that is not on the registry. Link the two PRs to each other.
+    5. Commit as `docs(docs): update the Prisma ORM 8 pages for <version>` and open the PR against `main` with `gh pr create -R prisma/web`. The body lists each release-notes entry and the pages that now reflect it, names anything from the notes that has no page to land on, and says that the PR must merge only after the ORM release is promoted to `latest`, because until then the site would describe a version that a bare install does not get. Link the two PRs to each other.
 
-12. **Stop and report** both PR URLs **and the worktree path** to the maintainer. The maintainer can `git worktree remove ../release-<version>` after the PRs merge. Do not merge either PR yourself; the release PR merge is a human gate where someone confirms the release notes are acceptable, and the docs PR waits for the publish. (Merging the release PR triggers the publish — there is no separate dispatch step.)
+12. **Stop and report** both PR URLs **and the worktree path** to the maintainer. The maintainer can `git worktree remove ../release-<version>` after the PRs merge. Do not merge either PR yourself; the release PR merge is a human gate where someone confirms the release notes are acceptable, and the docs PR waits for the promotion. (Merging the release PR triggers the publish under `rc`; moving `latest` is the separate promotion step.)
 
-    If the maintainer asks you to merge, the order is: release PR first, wait for the `Publish to npm` run on `main` to succeed and for `pnpm view @prisma/orm-postgres dist-tags.latest` to report `<version>`, then merge the docs PR and confirm its Vercel `docs` deployment succeeds. On `prisma/orm` the merge queue refuses a PR with any unresolved review thread, even with green checks; CodeRabbit routinely flags the tag-pinned recipe links in the notes as dead, which is expected (the tag is created by the publish), so answer and resolve that thread rather than change the links.
+    If the maintainer asks you to merge, the order is: release PR first, wait for the `Publish to npm` run on `main` to succeed and for `pnpm view @prisma/orm-postgres dist-tags.rc` to report `<version>`. The maintainer then promotes the release once Composer and the `prisma` CLI are out ([Promoting a release to `latest`](../../docs/oss/releasing.md#promoting-a-release-to-latest)); it needs a short-lived npm token, so leave it to them. Once `dist-tags.latest` reports `<version>`, merge the docs PR and confirm its Vercel `docs` deployment succeeds. On `prisma/orm` the merge queue refuses a PR with any unresolved review thread, even with green checks; CodeRabbit routinely flags the tag-pinned recipe links in the notes as dead, which is expected (the tag is created by the publish), so answer and resolve that thread rather than change the links.
 
 ## Idempotency
 
@@ -149,6 +149,6 @@ If the release branch/worktree already exists, inspect its Git status and diff b
 
 ## Out of scope
 
-- **Merging the PRs.** The skill stops at "PRs opened" so a human can confirm the release notes. Merging the release PR is what triggers the actual publish, but it remains a human gate by design; the docs PR follows once the publish has succeeded.
+- **Merging the PRs.** The skill stops at "PRs opened" so a human can confirm the release notes. Merging the release PR is what triggers the actual publish, but it remains a human gate by design; the docs PR follows once the release is promoted to `latest`.
 - **Patch releases.** There are none. A fix ships in the next release, which this skill cuts; on the RC line that is the next `rc.N`.
 - **Beta tags.** The `beta` dist-tag is hand-cut via a manual `workflow_dispatch` of `Publish to npm`; this skill always advances to the next release version.

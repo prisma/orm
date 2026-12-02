@@ -1,11 +1,12 @@
 # Releasing
 
-This page is for maintainers. It says who can publish Prisma ORM, how a release is published, and how to cut one. What users are promised is in the [published versioning and support policy](https://www.prisma.io/docs/versioning-and-support), which [Versions and support](./versioning.md) summarises; the reasons behind the version numbers are in [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).
+This page is for maintainers. It says who can publish Prisma ORM, how a release is published and then promoted to `latest`, and how to cut one. What users are promised is in the [published versioning and support policy](https://www.prisma.io/docs/versioning-and-support), which [Versions and support](./versioning.md) summarises; the reasons behind the version numbers are in [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).
 
 ## Who can publish
 
 - **Only maintainers.** Pushing to `main` and merging a release pull request are restricted to the [maintainer team](./governance.md).
-- **Only the [`Publish to npm`](../../.github/workflows/publish.yml) workflow publishes, and only from `main`.** It uses [npm trusted publishing](https://docs.npmjs.com/generating-provenance-statements), so the repository holds no npm token that could leak. Every published package carries a provenance attestation that ties it to this repository and to the workflow run that built it.
+- **Only the [`Publish to npm`](../../.github/workflows/publish.yml) workflow publishes, and only from `main`.** It uses [npm trusted publishing](https://docs.npmjs.com/generating-provenance-statements), so publishing needs no npm token. Every published package carries a provenance attestation that ties it to this repository and to the workflow run that built it.
+- **Only the [`Promote a release to latest`](../../.github/workflows/promote.yml) workflow moves the `latest` tag, and only from `main`.** Trusted publishing can publish a version but cannot change a dist-tag, so this workflow needs an npm token. The repository stores none. For each promotion a maintainer creates a short-lived token, puts it in the workflow's environment for the run, and deletes and revokes it straight after, as [Promoting a release to `latest`](#promoting-a-release-to-latest) describes. That token is the price of a promotion that is logged and repeatable, instead of tags moved by hand from someone's computer, where nothing records what moved.
 
 ## The root version decides what is published
 
@@ -94,7 +95,7 @@ The direction of the change decides when it can be made:
   Say in the release notes that the package is now at a lower level. Its users edit their `package.json` entry for it at every new minor, as for any package below GA, and expect to write the old level's suffix, `~8.2.0-rc.0`. That range would not accept `8.2.0-ea.0`, which sorts below it, so the notes give the new entry, `~8.2.0-ea.0`.
 - **Down, for a GA package: never** within Prisma 8.
 
-**Do not publish under `beta` while a raised level waits for its release.** A `beta` run publishes every package version that is not on npm yet, so it would publish the GA `8.1.0` of the example above a release early. A user's `~8.1.0-ea.0` accepts `8.1.0`, so the `beta` tag does not keep it from users. A manual run under `latest` would publish it too, but [Publishing again](#publishing-again-or-under-beta) runs one only to finish a release, before anything else merges to `main`, so no raised level can be waiting then.
+**Do not publish under `beta` while a raised level waits for its release.** A `beta` run publishes every package version that is not on npm yet, so it would publish the GA `8.1.0` of the example above a release early. A user's `~8.1.0-ea.0` accepts `8.1.0`, so the `beta` tag does not keep it from users. A manual run under `rc` would publish it too, but [Publishing again](#publishing-again-or-under-beta) runs one only to finish a release, before anything else merges to `main`, so no raised level can be waiting then.
 
 To see whether a level has changed since the last release, run:
 
@@ -129,9 +130,9 @@ The workflow runs on every push to `main`.
    `N` counts the builds towards one upcoming release, from 1. Each package names the others at that exact version. No range a user writes for a release accepts such a build: a range on a plain version accepts no pre-release, and `dev` sorts before `ea`, `preview` and `rc`, so `8.1.0-dev.N` sorts below every version of release 8.1.
 
    Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, are the exception. They sort above later release candidates, so a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0. Step 8 of [release 8.0](#procedure-release-80) deprecates them.
-2. **When the push changed the root version, it first publishes the release:** each package at the version and under the tag the release plan gives, and a GitHub Release whose text is the committed release notes. It then publishes the development build of the same commit, so that `dev` is never older than the newest release.
+2. **When the push changed the root version, it first publishes the release:** each package at the version the release plan gives, under the tag `rc` where the plan gives `latest`, and a GitHub Release whose text is the committed release notes, not marked as the repository's Latest release. It then tells prisma/prisma-cli that the release is out, and publishes the development build of the same commit, so that `dev` is never older than the newest release.
 
-So merging a release pull request is what publishes a release. There is no separate step to start.
+So merging a release pull request is what publishes a release. It does not move `latest`: that is a separate step, [Promoting a release to `latest`](#promoting-a-release-to-latest).
 
 Before it publishes, the workflow runs these checks:
 
@@ -139,14 +140,15 @@ Before it publishes, the workflow runs these checks:
 - **Dependencies** ([`pnpm check:publish-deps`](../../scripts/check-publish-deps.mjs)). It fails if a packed `package.json` still contains a `workspace:` or `catalog:` entry, if a range on one of our packages differs from the release plan, or if one of our packages is listed as an ordinary dependency of another.
 - **Release notes** ([`pnpm check:release-notes`](../../scripts/check-release-notes.mjs)). A release must have a committed [`docs/releases/v<version>.md`](../releases/README.md), which becomes the text of the GitHub Release. Nothing generates notes when the file is missing. The same check runs on a release pull request, so a missing file is caught at review.
 - **Upgrade instructions** ([`pnpm check:upgrade-coverage`](../../scripts/check-upgrade-coverage.mjs)). A pull request that changes what users or extension authors must do carries its own upgrade fragment. A release must have its assembled upgrade guides and no pending fragments left. Development builds may have pending fragments. See the [upgrade instruction lifecycle](../../upgrade-instructions/README.md).
-- **Committed versions,** for a publish under `latest` only. It runs `set-version.ts` for the root version and stops if any package's version would change, as [The release plan](#the-release-plan) describes.
+- **Committed versions,** for a release only. It runs `set-version.ts` for the root version and stops if any package's version would change, as [The release plan](#the-release-plan) describes.
 
 ### npm tags
 
 | Tag | What is published under it |
 | --- | --- |
-| `latest` | Until release 8.0, the newest `8.0.0-rc.N` of every package. From release 8.0, what the release plan gives; see [Versions and support](./versioning.md#installing-a-version-that-is-not-the-newest-stable-one). |
-| `ea`, `preview`, `rc` | From release 8.0, a version below GA of a package that has already had a GA version. |
+| `latest` | The newest promoted release. Until release 8.0, the newest promoted `8.0.0-rc.N` of every package. From release 8.0, what the release plan gives; see [Versions and support](./versioning.md#installing-a-version-that-is-not-the-newest-stable-one). Only the promotion workflow moves it. |
+| `rc` | The newest release, as soon as it is published: every package the release plan puts under `latest`, until its promotion. From release 8.0, also a version at the `rc` level of a package that has already had a GA version. prisma-cli's version-follow reads this tag first. |
+| `ea`, `preview` | From release 8.0, a version below GA of a package that has already had a GA version. |
 | `dev` | The development build of every push to `main`. |
 | `beta` | Nothing by default. A maintainer can publish a build under it by hand; see [Publishing again](#publishing-again-or-under-beta). |
 
@@ -154,13 +156,28 @@ The old `pr` tag is no longer used. A pull request's preview is published to [pk
 
 The `prisma` command-line tool is not published from this repository. It comes from [prisma/prisma-cli](https://github.com/prisma/prisma-cli), which publishes its Prisma 8 versions under `latest`.
 
+## Promoting a release to `latest`
+
+Prisma ORM, Composer and the `prisma` CLI are released separately, and each version works only with the matching versions of the other two. `prisma orm init` installs the ORM's packages by their bare names, which npm resolves to `latest`. If a release moved `latest` as it was published, new projects would get a mismatched set until all three products were out, which takes hours. So a release is published under `rc`, and `latest` moves in a separate step, by hand, once all three are released and checked together.
+
+The [`Promote a release to latest`](../../.github/workflows/promote.yml) workflow is that step. It runs only from `main`, takes the root version of the release, such as `8.0.0-rc.26`, and has a dry-run switch that is on by default. It checks out the release's tag, `v<version>`, and runs [`scripts/promote-release.ts`](../../scripts/promote-release.ts), which reads the release plan from that commit. Before it changes anything, it checks that every package is on npm at the version the plan gives it; if any is missing, it stops and moves nothing. Then it moves `latest` to that version for every package the plan puts under `latest`, and prints each move. A package that the plan puts under its level's tag, such as `preview`, was published there and is left alone. A package whose `latest` is already at the version is left alone too, so running it twice does no harm. A real run then marks the release's GitHub Release as the repository's Latest release, which the publish leaves unmarked. GitHub does not let a pre-release be Latest, so this applies only to stable releases, from release 8.0 on; a release candidate is left as it is.
+
+1. **Run it with `dry-run` on,** the default. It needs no token. Its log lists each package and where its `latest` would move.
+2. **Create a short-lived npm token.** On npmjs.com, create a granular access token that expires after one day, with read and write permission on only the `@prisma/orm-*` packages this repository publishes, and with no organization permissions. Moving a tag needs write permission. If your account requires two-factor authentication for writes, the token must be allowed to write without a one-time password, because the workflow cannot enter one.
+3. **Put it in the `npm-promote` environment** as the secret `NPM_TOKEN`, under the repository's Settings, Environments. The environment's deployment branches are restricted to `main`, so no other branch's workflow can read the secret. GitHub masks a secret in the logs, and the workflow masks it again. It reaches npm only through the environment of the step that moves the tags.
+4. **Run the workflow again with `dry-run` off.**
+5. **Delete the secret and revoke the token** straight after the run, whether it succeeded or not.
+
+If a real run fails part-way, fix the cause and run it again with a new token: the packages that already moved are left alone.
+
 ## Procedure: cut the next release candidate
 
 This is the procedure until release 8.0. Each release candidate is one pull request.
 
 1. **Run the [`publish-npm-version`](../../skills-contrib/publish-npm-version/SKILL.md) skill.** It makes a fresh worktree from `origin/main`, runs `pnpm bump-version`, which raises `8.0.0-rc.N` to the next number, and opens a pull request in your name. The pull request has to be yours, and not a workflow's, because CI does not run on a pull request that a workflow opens.
 2. **Let the skill assemble the upgrade guides and draft the release notes.** It gathers the pending upgrade fragments into the application and extension guides and archives the fragments. It then runs the [`draft-release-notes`](../../skills-contrib/draft-release-notes/SKILL.md) skill, which writes `docs/releases/v<version>.md` and the matching `CHANGELOG.md` entry.
-3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release under `latest`, creates the GitHub Release, marked as a pre-release, and publishes the matching development build.
+3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release under `rc`, creates the GitHub Release, marked as a pre-release, and publishes the matching development build.
+4. **Promote it** once Composer and the `prisma` CLI that go with it are released, as [Promoting a release to `latest`](#promoting-a-release-to-latest) describes.
 
 A version number is used once. If a publish fails part-way and leaves a number on npm, skip that number.
 
@@ -170,8 +187,9 @@ From release 8.1 on, a release is one pull request.
 
 1. **Run the [`publish-npm-version`](../../skills-contrib/publish-npm-version/SKILL.md) skill.** It makes a fresh worktree from `origin/main`, runs `pnpm bump-version`, which raises the minor, from `8.0.1` to `8.1.0`, and opens a pull request in your name. It has to be yours, and not a workflow's, because CI does not run on a pull request that a workflow opens. The packages are published at patch 0. If the release lowers a package's level, tell the skill so when you start it; [Changing a package's level](#changing-a-packages-level) says why only a release can do that.
 2. **Let the skill assemble the upgrade guides and draft the release notes.** It gathers the pending upgrade fragments into the guide for application authors and the guide for extension authors, and writes `docs/releases/v<version>.md`, where `<version>` is the root version. When a release has no fragments, the skill still writes both guides, each with an empty list of changes. The upgrade flow that users' agents follow reads its steps from the guide folders, so every release needs one.
-3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release and creates the git tag and the GitHub Release, both `v<version>`.
-4. **If the publish fails part-way, run it again,** as [Publishing again](#publishing-again-or-under-beta) describes. A package that is already on npm at its version is left alone. Do it before anything else merges to `main`: the run publishes from the newest commit of `main`, so a later change would go out in the packages that were still missing. Do not move to another version number.
+3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release under `rc` and creates the git tag and the GitHub Release, both `v<version>`.
+4. **Promote it** once Composer and the `prisma` CLI that go with it are released, as [Promoting a release to `latest`](#promoting-a-release-to-latest) describes.
+5. **If the publish fails part-way, run it again,** as [Publishing again](#publishing-again-or-under-beta) describes. A package that is already on npm at its version is left alone. Do it before anything else merges to `main`: the run publishes from the newest commit of `main`, so a later change would go out in the packages that were still missing. Do not move to another version number.
 
 Anything on `main` can be released at any time. A fix therefore ships in the next release, which is cut early when the fix cannot wait. The scripts publish no fix to one package alone and no release from a branch other than `main`. If `main` can no longer be released at any time, that is the moment to add such scripts.
 
@@ -216,9 +234,10 @@ Do the steps in this order.
 
 7. **Do a dry run, then merge.**
    1. Commit and push the edits of steps 5 and 6, so that the branch on GitHub is what will be merged.
-   2. Run the `Publish to npm` workflow by hand on the release branch with its inputs left as they are: `dist-tag` is `latest` and `dry-run` is on. It publishes nothing.
-   3. In its log, the step that sets the versions lists every package with its version. The publish step prints the tag once at its start, and prints a package's own tag only when it is a different one. Check that the versions are those of the table from step 1, and that no package shows a tag of its own: every tag in that table is `latest`.
-   4. Merge the pull request, which publishes the release. Release 8.0 stays `8.0.1` whatever happens next.
+   2. Run the `Publish to npm` workflow by hand on the release branch with its inputs left as they are: `dist-tag` is `rc` and `dry-run` is on. It publishes nothing.
+   3. In its log, the step that sets the versions lists every package with its version. The publish step prints the tag, `rc`, once at its start, and prints a package's own tag only when it is a different one. Check that the versions are those of the table from step 1, and that no package shows a tag of its own: every tag in that table is `latest`, which a release publishes under `rc`.
+   4. Merge the pull request, which publishes the release under `rc`. Release 8.0 stays `8.0.1` whatever happens next.
+   5. Once Composer and the `prisma` CLI that go with it are released, promote it, as [Promoting a release to `latest`](#promoting-a-release-to-latest) describes. Until then, a bare install still gets the last release candidate.
 
    If the publish fails part-way, run it again as [Publishing again](#publishing-again-or-under-beta) describes, before anything else merges to `main`: a package that is already on npm at its version is left alone. If it stops before publishing because the committed versions are stale, follow the second paragraph of that section instead.
 
@@ -239,9 +258,9 @@ Do the steps in this order.
 
 ## Publishing again, or under `beta`
 
-If a publish fails for a temporary reason, such as a registry error, run the `Publish to npm` workflow by hand from `main` with `dist-tag=latest` and `dry-run=false`. It publishes the root version at the current commit again, with the development build. Run it before anything else merges to `main`. The run uses the newest commit of `main`, and a package that is already on npm is left alone, so after a later merge the packages that were still missing would be published from different code than the rest.
+If a publish fails for a temporary reason, such as a registry error, run the `Publish to npm` workflow by hand from `main` with `dist-tag=rc` and `dry-run=false`. An `rc` run is a release run: it publishes the root version at the current commit again under `rc`, with the same checks, GitHub Release, prisma-cli notification and development build as the release push. It never moves `latest`, and a run with `dist-tag=latest` is refused. Run it before anything else merges to `main`. The run uses the newest commit of `main`, and a package that is already on npm is left alone, so after a later merge the packages that were still missing would be published from different code than the rest.
 
-If the publish stopped because the committed versions differ from the ones `set-version.ts` plans, for example because a change to `levels.ts` merged just before the release, publishing again does not help. On a new branch, run `node scripts/set-version.ts <version>` and then `pnpm install --lockfile-only`, because the versions are also written into `pnpm-lock.yaml`, and open a pull request with the result. Once it merges, run the workflow by hand from `main` with `dist-tag=latest` and `dry-run=false`.
+If the publish stopped because the committed versions differ from the ones `set-version.ts` plans, for example because a change to `levels.ts` merged just before the release, publishing again does not help. On a new branch, run `node scripts/set-version.ts <version>` and then `pnpm install --lockfile-only`, because the versions are also written into `pnpm-lock.yaml`, and open a pull request with the result. Once it merges, run the workflow by hand from `main` with `dist-tag=rc` and `dry-run=false`.
 
 The same manual run with `dist-tag=beta` publishes a build under `beta`, with no development build. It publishes each package at the version the release plan gives it, so it does nothing for a package whose version is already on npm. While a raised level waits for its release, it would publish that package early; see [Changing a package's level](#changing-a-packages-level). Never run it while a release has no tag yet, for example after the check of committed versions stopped it: it would publish the release's versions under `beta`, and create the release's tag `v<version>` at that commit, which the `API compatibility` job then reads as the release.
 
@@ -251,9 +270,9 @@ After changing `publish.yml`, `set-version.ts`, `determine-version.ts` (which wo
 
 | `dist-tag` | Checks |
 | --- | --- |
-| `latest`, the default | every check a release runs, except the release-notes check, which only a real release needs, because only it creates a GitHub Release. The upgrade-instructions check then fails if any upgrade fragment is pending, as it does for a release. |
+| `rc`, the default | every check a release runs, except the release-notes check, which only a real release needs, because only it creates a GitHub Release. The upgrade-instructions check then fails if any upgrade fragment is pending, as it does for a release. |
 | `beta` | the same, except that the check of committed versions is skipped and pending upgrade fragments are allowed, as for a development build. Every package goes under the `beta` tag, so the run does not show the npm tag each package would get. |
 
-Use `latest` when no upgrade fragment is pending, which is when `upgrade-instructions/pending/` is empty, and `beta` otherwise. The check of committed versions that `beta` skips compares each published package's committed version with what the release plan gives. CI makes that comparison on every pull request, and compares the ranges too.
+Use `rc` when no upgrade fragment is pending, which is when `upgrade-instructions/pending/` is empty, and `beta` otherwise. The check of committed versions that `beta` skips compares each published package's committed version with what the release plan gives. CI makes that comparison on every pull request, and compares the ranges too.
 
 The run succeeds when every step passes. In its log, the step that sets the versions lists every package with the version it would publish. A dry run computes no development build, so a change to how `determine-version.ts` numbers development builds is checked by its unit tests, `scripts/determine-version-utils.test.ts`, and not by this run.
