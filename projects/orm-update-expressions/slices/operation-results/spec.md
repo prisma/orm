@@ -61,7 +61,7 @@ Every position that takes a callback's condition already turns an expression int
 ### What stops compiling
 
 - A node method called on a predicate result, such as `p.title.ilike('%x%').not()`. It is written `not(p.title.ilike('%x%'))` with the exported `not`.
-- A predicate result assigned to a variable, parameter or return type annotated `AnyExpression`.
+- A predicate result used as a node: assigned to a variable, parameter or return type annotated `AnyExpression`, or cast to a node class, as in `p.title.ilike('%x%') as OperationExpr`. The node is `p.title.ilike('%x%').buildAst()`.
 - A value result assigned to something annotated with the exact type `ComparisonMethods<...>` it had. A use of its methods keeps compiling.
 
 Decision 17 accepts the first two. The upgrade instructions name all three.
