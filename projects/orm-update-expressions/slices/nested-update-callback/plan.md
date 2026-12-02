@@ -56,12 +56,12 @@ Implementers run on Opus at medium effort and the reviewer on Opus at high effor
 
 ## After the last dispatch
 
-- The orchestrator has `pnpm test:integration` and the MySQL live tests run on the final commit and reads the result before the slice is called done (F44: integration tests run only in the merge queue).
+- The integration test files in `test/integration/test/sql-orm-client/` that run a nested `update` or `updateAll`, and the MySQL live tests, are run on the last commit that changes code, and the orchestrator reads the result before the slice is called done. The whole integration suite is not run locally (`.agents/rules/running-tests.mdc`; confirmed by the operator on 2026-12-02) and runs in the merge queue (F44).
 - The slice review (`drive-code-review`) runs on the whole diff.
-- The pull request opens only after #31299 has merged and this branch is rebased with `git fetch` and `git rebase --onto origin/main 7203ec41c55a4`. After the rebase, the gates of dispatch 3 and the full integration run are repeated, with `--prev` set to the new base.
+- The pull request opens only after #31299 has merged and this branch is rebased with `git fetch` and `git rebase --onto origin/main 7203ec41c55a4`. The rebase happened after dispatch 1, on 2026-12-02; dispatches 2 and 3 ran on the rebased branch with `--prev` set to `origin/main`.
 
 ## Hand-off check
 
 - Linear order: each dispatch builds on the one before it; dispatch 3 also reads dispatch 2's results.
-- Done conditions of the slice spec: the four-database run is dispatch 2; the negative type tests, the variant type test, the unit tests and "no existing type test changes" are dispatch 1; the "API changes" text is dispatch 3; the full integration run and the line budget are the orchestrator's.
+- Done conditions of the slice spec: the four-database run is dispatch 2; the negative type tests, the variant type test, the unit tests and "no existing type test changes" are dispatch 1; the "API changes" text is dispatch 3; the integration run described under "After the last dispatch" and the line budget are the orchestrator's.
 - Between dispatches the application is never broken: after dispatch 1 the callback form works and is undocumented; the README still says nested writes take the object form only until dispatch 3, and no release happens between the two.
