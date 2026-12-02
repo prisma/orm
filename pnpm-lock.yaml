@@ -7,8 +7,8 @@ settings:
 catalogs:
   default:
     '@prisma/dev':
-      specifier: 0.25.2
-      version: 0.25.2
+      specifier: 0.27.0
+      version: 0.27.0
     '@types/node':
       specifier: 26.1.2
       version: 26.1.2
@@ -357,7 +357,7 @@ importers:
         version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
-        version: 0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.27
         version: link:../../test/prisma-bin
@@ -430,7 +430,7 @@ importers:
         version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
-        version: 0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.27
         version: link:../../test/prisma-bin
@@ -738,7 +738,7 @@ importers:
         version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
-        version: 0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.27
         version: link:../../test/prisma-bin
@@ -1034,7 +1034,7 @@ importers:
     devDependencies:
       '@prisma/dev':
         specifier: 'catalog:'
-        version: 0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@prisma/prisma7':
         specifier: 7.10.0
         version: 7.10.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
@@ -1110,7 +1110,7 @@ importers:
         version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
-        version: 0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@react-router/dev':
         specifier: ^8.3.1
         version: 8.5.1(@react-router/serve@8.5.2(react-router@8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react-router@8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(wrangler@4.120.0(@cloudflare/workers-types@5.20260804.1))
@@ -5159,7 +5159,7 @@ importers:
         version: 0.5.16
       '@electric-sql/pglite-socket':
         specifier: 0.2.19
-        version: 0.2.19(@electric-sql/pglite-age@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_hashids@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_ivm@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_textsearch@0.0.6(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_uuidv7@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgtap@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgvector@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite@0.5.16)
+        version: 0.2.19(@electric-sql/pglite-age@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_hashids@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_ivm@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_textsearch@0.0.6(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_uuidv7@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgtap@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgvector@0.1.1(@electric-sql/pglite@0.5.16))(@electric-sql/pglite@0.5.16)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.27
         version: link:../../../../test/utils
@@ -5751,7 +5751,7 @@ importers:
         version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
-        version: 0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@prisma/orm-family-sql':
         specifier: workspace:8.0.0-rc.27
         version: link:../orm-family-sql
@@ -7521,7 +7521,7 @@ importers:
     devDependencies:
       '@prisma/dev':
         specifier: 'catalog:'
-        version: 0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.27
         version: link:../../packages/0-config/tsconfig
@@ -8294,10 +8294,10 @@ packages:
     peerDependencies:
       '@electric-sql/pglite': 0.5.4
 
-  '@electric-sql/pglite-pgvector@0.0.5':
-    resolution: {integrity: sha512-KEPAkD/3FN6WlDM6XPi2Ko1Xk0ecjOU9OfzCoclVkiRoEVNRYwKo1iO+tlkelMgp07SszmSC4JdSBueH2p7uOQ==}
+  '@electric-sql/pglite-pgvector@0.1.1':
+    resolution: {integrity: sha512-9TbcAjBrasPAR1mt80CSZPtFR4aBzfh8SHsCPOF3BHdl9DwSssn8zlZBi0ZfYpO9ExWOsGeqPKh5vjn2a6yeAg==}
     peerDependencies:
-      '@electric-sql/pglite': 0.5.4
+      '@electric-sql/pglite': 0.6.1
 
   '@electric-sql/pglite-socket@0.1.3':
     resolution: {integrity: sha512-LAciWM0M1dCL8hlsxu2venbVZcdxema0BtDfpWYVqr+Y468UADw0pFWidhKw1M8sfJ8rdLT71tjMmnirf/IZRQ==}
@@ -8323,11 +8323,19 @@ packages:
     peerDependencies:
       '@electric-sql/pglite': 0.4.3
 
+  '@electric-sql/pglite-tools@0.5.1':
+    resolution: {integrity: sha512-fm+ga6SXBlWfWwR99Zze4lIQtR6htEivxNSzy8A4JoKudkw9pKhvO5nXFGjOi0aYhXhzB3hWE6znCAjHYVlQeA==}
+    peerDependencies:
+      '@electric-sql/pglite': 0.6.1
+
   '@electric-sql/pglite@0.4.3':
     resolution: {integrity: sha512-ichuWTgtd4mOM1G4SpyGJa5trT03lWbMypDV0fUXUCXg5hiHqVAz/bZyV68NqmkLB7WcYmj1RMJVSp8HV/v/ZQ==}
 
   '@electric-sql/pglite@0.5.16':
     resolution: {integrity: sha512-Nj8KcIsJL748W408U2N8q4+9IlONdpRIU8MJypIAAINMJ5nqKyqpX7Mgg/5XKkXiAib3AoZGR6hnJFlrlLBrcg==}
+
+  '@electric-sql/pglite@0.6.1':
+    resolution: {integrity: sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw==}
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -9566,8 +9574,8 @@ packages:
   '@prisma/dev@0.24.17':
     resolution: {integrity: sha512-UvdZzmpFwknnfreh6Jije84ekkYGPYEJhXG1tFzCsCfQyzJifrOo38eZc0qajzvaC6OLUOrN9ML5XfCnEZL9DA==}
 
-  '@prisma/dev@0.25.2':
-    resolution: {integrity: sha512-igVDlzGSEd/bGutlkh3fXHqXlOkaIHSt+Vpjdo0BrxJ1/wAlDSyntKLqKVNGr2zy22bLVO3majebWZUKINXwdA==}
+  '@prisma/dev@0.27.0':
+    resolution: {integrity: sha512-8q3n0/UreP3lDoXHF7VNWUFESkymBN7GOKYm/5Q+yecHs8BQgMehU1god/UQJjeCvmUa/bVYQ5ywvSbHsVfskA==}
     peerDependencies:
       vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
@@ -15357,15 +15365,19 @@ snapshots:
     dependencies:
       '@electric-sql/pglite': 0.5.16
 
-  '@electric-sql/pglite-pgvector@0.0.5(@electric-sql/pglite@0.5.16)':
+  '@electric-sql/pglite-pgvector@0.1.1(@electric-sql/pglite@0.5.16)':
     dependencies:
       '@electric-sql/pglite': 0.5.16
+
+  '@electric-sql/pglite-pgvector@0.1.1(@electric-sql/pglite@0.6.1)':
+    dependencies:
+      '@electric-sql/pglite': 0.6.1
 
   '@electric-sql/pglite-socket@0.1.3(@electric-sql/pglite@0.4.3)':
     dependencies:
       '@electric-sql/pglite': 0.4.3
 
-  '@electric-sql/pglite-socket@0.2.19(@electric-sql/pglite-age@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_hashids@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_ivm@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_textsearch@0.0.6(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_uuidv7@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgtap@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgvector@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite@0.5.16)':
+  '@electric-sql/pglite-socket@0.2.19(@electric-sql/pglite-age@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_hashids@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_ivm@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_textsearch@0.0.6(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pg_uuidv7@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgtap@0.0.5(@electric-sql/pglite@0.5.16))(@electric-sql/pglite-pgvector@0.1.1(@electric-sql/pglite@0.5.16))(@electric-sql/pglite@0.5.16)':
     dependencies:
       '@electric-sql/pglite': 0.5.16
       '@electric-sql/pglite-age': 0.0.5(@electric-sql/pglite@0.5.16)
@@ -15374,15 +15386,21 @@ snapshots:
       '@electric-sql/pglite-pg_textsearch': 0.0.6(@electric-sql/pglite@0.5.16)
       '@electric-sql/pglite-pg_uuidv7': 0.0.5(@electric-sql/pglite@0.5.16)
       '@electric-sql/pglite-pgtap': 0.0.5(@electric-sql/pglite@0.5.16)
-      '@electric-sql/pglite-pgvector': 0.0.5(@electric-sql/pglite@0.5.16)
+      '@electric-sql/pglite-pgvector': 0.1.1(@electric-sql/pglite@0.5.16)
 
   '@electric-sql/pglite-tools@0.3.3(@electric-sql/pglite@0.4.3)':
     dependencies:
       '@electric-sql/pglite': 0.4.3
 
+  '@electric-sql/pglite-tools@0.5.1(@electric-sql/pglite@0.6.1)':
+    dependencies:
+      '@electric-sql/pglite': 0.6.1
+
   '@electric-sql/pglite@0.4.3': {}
 
   '@electric-sql/pglite@0.5.16': {}
+
+  '@electric-sql/pglite@0.6.1': {}
 
   '@emnapi/core@1.11.1':
     dependencies:
@@ -16331,15 +16349,12 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@prisma/dev@0.25.2(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@prisma/dev@0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
-      '@electric-sql/pglite': 0.4.3
-      '@electric-sql/pglite-socket': 0.1.3(@electric-sql/pglite@0.4.3)
-      '@electric-sql/pglite-tools': 0.3.3(@electric-sql/pglite@0.4.3)
-      '@prisma/get-platform': 7.2.0
-      '@prisma/query-plan-executor': 7.2.0
+      '@electric-sql/pglite': 0.6.1
+      '@electric-sql/pglite-pgvector': 0.1.1(@electric-sql/pglite@0.6.1)
+      '@electric-sql/pglite-tools': 0.5.1(@electric-sql/pglite@0.6.1)
       '@prisma/streams-local': 0.1.11
-      find-my-way: 9.7.0
       foreground-child: 3.3.1
       get-port-please: 3.2.0
       pathe: 2.0.3
