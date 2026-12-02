@@ -95,7 +95,7 @@ jobs:
       - name: Lint examples
         run: pnpm lint:examples
 
-  lint-scripts:
+  lint-script-tests:
     name: Lint (script tests)
     needs: build
     runs-on: ubuntu-latest
@@ -191,17 +191,22 @@ jobs:
 
   lint:
     name: Lint
-    needs: [lint-packages, lint-scripts, lint-repository]
+    needs: [lint-packages, lint-script-tests, lint-repository]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every lint job succeeded
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
-        run: exit 1
+        if: ${{ always() }}
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: |
+          echo "$RESULTS"
+          test "$FAILED" = false
 
   api-compat:
     name: API compatibility
-    # Depends on build only for its caches, as Lint does.
+    # Depends on build only for its caches, as the lint jobs do.
     needs: [build, changes]
     runs-on: ubuntu-latest
     timeout-minutes: 45
