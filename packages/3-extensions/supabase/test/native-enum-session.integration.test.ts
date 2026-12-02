@@ -24,12 +24,12 @@
  *      query executes against real Postgres and returns the expected row.
  */
 
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { SupabaseSchemasDb } from '../src/exports/runtime';
 import { createDb } from './fixtures/example-app/db';
 import { findSessionsByAal, readSessionAal } from './fixtures/example-app/session-queries';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 const sessionId = '30000000-0000-0000-0000-000000000001';
 const userId = '30000000-0000-0000-0000-000000000002';
@@ -52,17 +52,16 @@ async function seedSession(
 }
 
 describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
 
   it(
     'reads auth.sessions.aal as the value union, sourced from the emitted extension contract',
     async () => {
-      database = await createDevDatabase();
+      database = await createSupabaseDevDatabase();
       const { connectionString } = database;
 
       try {
         await withClient(connectionString, async (pg) => {
-          await setUpSupabaseMockSchema(pg);
           // Narrow admin-read grant (mirrors real Supabase, where service_role
           // has no table privileges on auth.* by default).
           await pg.query('GRANT USAGE ON SCHEMA auth TO service_role');
@@ -97,12 +96,11 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
   it(
     'db.nativeEnums.auth.AalLevel exposes the same member set at runtime',
     async () => {
-      database = await createDevDatabase();
+      database = await createSupabaseDevDatabase();
       const { connectionString } = database;
 
       try {
         await withClient(connectionString, async (pg) => {
-          await setUpSupabaseMockSchema(pg);
           // Narrow admin-read grant (mirrors real Supabase, where service_role
           // has no table privileges on auth.* by default).
           await pg.query('GRANT USAGE ON SCHEMA auth TO service_role');
@@ -141,12 +139,11 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
   it(
     'filtering auth.sessions where aal = $1 binds a $N::auth.aal_level cast that executes',
     async () => {
-      database = await createDevDatabase();
+      database = await createSupabaseDevDatabase();
       const { connectionString } = database;
 
       try {
         await withClient(connectionString, async (pg) => {
-          await setUpSupabaseMockSchema(pg);
           // Narrow admin-read grant (mirrors real Supabase, where service_role
           // has no table privileges on auth.* by default).
           await pg.query('GRANT USAGE ON SCHEMA auth TO service_role');

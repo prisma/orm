@@ -30,10 +30,10 @@ import sql from '@internal/family-sql/control';
 import { flatPslModels } from '@internal/framework-components/psl-ast';
 import { printPsl } from '@internal/psl-printer';
 import postgres from '@internal/target-postgres/control';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 /** Schemas that must never appear as an unqualified `<schema>.` reference. */
 const NEVER_LEAKED_SCHEMAS = [
@@ -63,11 +63,11 @@ function unqualifiedSchemaReference(schemaName: string): RegExp {
 }
 
 describe('contract infer — brownfield: app tables alongside the full Supabase reference schema', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
   let migrationsDir: string;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
     migrationsDir = await mkdtemp(join(tmpdir(), 'brownfield-infer-'));
   }, timeouts.spinUpPpgDev);
 
@@ -82,7 +82,6 @@ describe('contract infer — brownfield: app tables alongside the full Supabase 
       const { connectionString } = database;
 
       await withClient(connectionString, async (client) => {
-        await setUpSupabaseMockSchema(client);
         await client.query(`
           CREATE TABLE public.list (
             id    uuid NOT NULL PRIMARY KEY,
