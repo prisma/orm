@@ -8,7 +8,7 @@
  *
  * A ref file may have fields the format does not have; earlier releases ignored them when they read a ref and dropped them when they wrote one again. The script drops them too, and lists each one it dropped.
  *
- * It prints each file it changed. These are reported, left unchanged, and make it exit 1, while it still changes every other file: a `contract.json`, `migration.json` or ref file it cannot read or parse; a ref file or `migration.json` whose content is not one that a release of Prisma read (a missing or extra field, or a value of the wrong type); a contract with both `formatVersion` and `schemaVersion`, or a `contract.json` holding a contract with neither; a contract whose `schemaVersion` is not `"1"`; a directory it cannot list; and a symbolic link to a file or folder outside the project root that holds a stored file it would change or report, since it does not follow links. A second run changes nothing.
+ * It prints each file it changed. These are reported, left unchanged, and make it exit 1, while it still changes every other file: a `contract.json`, `migration.json` or ref file it cannot read or parse; a ref file or `migration.json` whose content is not one that a release of Prisma read (a missing or extra field, or a value of the wrong type); a contract with both `formatVersion` and `schemaVersion`, or a `contract.json` holding a contract with neither; a contract whose `schemaVersion` is not `"1"`; a stored file whose `formatVersion` is not `1`; a directory it cannot list; and a symbolic link, to a file or folder outside the project root or inside it where the walk skips, that holds a stored file it would change or report, since it does not follow links. A second run changes nothing.
  */
 import {
   chmodSync,
