@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { matchesGlob } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type } from 'arktype';
 import matter from 'gray-matter';
@@ -41,4 +42,32 @@ export function patternsOf(change: GuideChange): readonly RegExp[] {
 /** The detection patterns of change `id` of the guide at `guidePath`. Throws when the guide has no such change or it has no pattern. */
 export function detectionPatterns(guidePath: string, id: string): readonly RegExp[] {
   return patternsOf(guideChange(guidePath, id));
+}
+
+export type Detection = NonNullable<GuideChange['detection']>;
+
+/** Whether `content` is a hit of `detection`: any of its patterns, compiled with `new RegExp` and no flags, matches the whole content, or it contains any of its `contains` texts. */
+export function detects(detection: Detection, content: string): boolean {
+  return (
+    (detection.matches ?? []).some((pattern) => new RegExp(pattern).test(content)) ||
+    (detection.contains ?? []).some((text) => content.includes(text))
+  );
+}
+
+/** The paths in `files`, relative to the project root with `/` between segments, that `detection` selects and finds, sorted: its glob matches the path, no segment of the path is `node_modules`, and the content is a hit. */
+export function detectionHits(
+  detection: Detection,
+  files: Readonly<Record<string, string>>,
+): readonly string[] {
+  const glob = detection.glob;
+  if (glob === undefined) throw new Error('The detection has no glob');
+  return Object.entries(files)
+    .filter(
+      ([path, content]) =>
+        !path.split('/').includes('node_modules') &&
+        matchesGlob(path, glob) &&
+        detects(detection, content),
+    )
+    .map(([path]) => path)
+    .sort();
 }
