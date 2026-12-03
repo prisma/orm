@@ -11,13 +11,16 @@ const LOCAL_DATABASE_FIX = [
   '  Your own PostgreSQL: set DATABASE_URL in .env to its connection string',
 ].join('\n');
 
-async function connectionFailure(url: string): Promise<unknown> {
-  const refused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+function refused(): Error {
+  return Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+}
+
+async function connectionFailure(url: string, failure: unknown = refused()): Promise<unknown> {
   vi.doMock('pg', () => ({
     Client: vi.fn(function Client() {
       return {
         connect: vi.fn(async () => {
-          throw refused;
+          throw failure;
         }),
         end: vi.fn(async () => {}),
         on: vi.fn(),
@@ -42,11 +45,43 @@ describe('DRIVER.CONNECTION_FAILED from the postgres control driver', () => {
     'postgresql://postgres:prisma@LOCALHOST:5432/postgres',
     'postgresql://postgres:prisma@127.0.0.1:5432/postgres',
     'postgresql://postgres:prisma@[::1]:5432/postgres',
-  ])('lists ways to get a database when %s cannot be reached', async (url) => {
+  ])('lists ways to get a database when nothing listens at %s', async (url) => {
     expect(await connectionFailure(url)).toMatchObject({
       code: 'DRIVER.CONNECTION_FAILED',
       fix: LOCAL_DATABASE_FIX,
     });
+  });
+
+  it('lists them when every address localhost resolves to refuses the connection', async () => {
+    const everyAddressRefused = new AggregateError([refused(), refused()], '');
+
+    expect(
+      await connectionFailure(
+        'postgresql://postgres:prisma@localhost:5432/postgres',
+        everyAddressRefused,
+      ),
+    ).toMatchObject({ code: 'DRIVER.CONNECTION_FAILED', fix: LOCAL_DATABASE_FIX });
+  });
+
+  it.each([
+    [
+      'a wrong password',
+      Object.assign(new Error('password authentication failed for user "postgres"'), {
+        code: '28P01',
+      }),
+    ],
+    ['a timeout', new Error('timeout expired')],
+    [
+      'one address that refuses and one that times out',
+      new AggregateError([
+        refused(),
+        Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+      ]),
+    ],
+  ])('keeps the fix it has today for %s on localhost', async (_name, failure) => {
+    expect(
+      await connectionFailure('postgresql://postgres:prisma@localhost:5432/postgres', failure),
+    ).toMatchObject({ code: 'DRIVER.CONNECTION_FAILED', fix: TODAY_FIX });
   });
 
   it.each([

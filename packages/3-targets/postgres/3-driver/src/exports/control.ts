@@ -105,7 +105,7 @@ const postgresDriverDescriptor: ControlDriverDescriptor<'sql', 'postgres', Postg
 
         throw errorRuntime('DRIVER.CONNECTION_FAILED', 'Database connection failed', {
           why: normalized.message,
-          fix: connectionFailedFix(redacted.host),
+          fix: connectionFailedFix(redacted.host, error),
           meta: {
             ...ifDefined('sqlState', sqlState),
             ...redacted,
