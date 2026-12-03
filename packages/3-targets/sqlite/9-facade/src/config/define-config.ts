@@ -1,22 +1,46 @@
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import type { FormatterConfig, PrismaConfig } from '@internal/config/config-types';
 import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import {
+  prismaSchemaPathWithoutCapabilities,
+  requiredCapabilitiesFix,
+  requiredCapabilitiesFor,
+  typescriptContractEntryWithCapabilities,
+} from '@internal/sql-contract/required-capabilities';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContractFromPath } from '@internal/sql-contract-ts/config-types';
 import { SQLITE_INTEGER_CODEC_ID, SQLITE_TEXT_CODEC_ID } from '@internal/target-sqlite/codec-ids';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
-import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
+import { requiredCapabilityLists } from '../contract/required-capability-lists';
+import {
+  configModule,
+  contractBuilderModule,
+  contractTypesModule,
+  controlComponents,
+} from './components';
 import { moduleBase } from './module-base';
 
-export interface SqliteConfigOptions {
-  readonly contract: string;
+/**
+ * A contract entry of a SQLite config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires here, in `requiredCapabilities`; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
+ */
+export type SqliteContractEntry<Path extends string = string> = {
+  readonly path: Path;
+} & (Path extends `${string}.ts`
+  ? { readonly requiredCapabilities?: never }
+  : { readonly requiredCapabilities: RequiredCapabilities });
+
+/** The options of the SQLite `defineConfig`. */
+export interface SqliteConfigOptions<Path extends string = string> {
+  /** A TypeScript contract's path, or a contract entry: a Prisma schema's entry lists the capabilities the contract requires. */
+  readonly contract: `${string}.ts` | SqliteContractEntry<Path>;
   readonly output?: string;
   readonly db?: {
     readonly connection?: string;
@@ -28,27 +52,53 @@ export interface SqliteConfigOptions {
   readonly formatter?: FormatterConfig;
 }
 
-export function defineConfig(options: SqliteConfigOptions): PrismaConfig<'sql', 'sqlite'> {
+interface UntypedEntry {
+  readonly path: string;
+  readonly requiredCapabilities?: unknown;
+}
+
+const fix = requiredCapabilitiesFix(configModule, requiredCapabilityLists);
+
+function contractEntryOf(contract: unknown): UntypedEntry {
+  if (typeof contract === 'string') {
+    if (extname(contract) === '.ts') return { path: contract };
+    throw prismaSchemaPathWithoutCapabilities(contract, fix);
+  }
+  if (typeof contract === 'object' && contract !== null && Object.hasOwn(contract, 'path')) {
+    const entry = blindCast<UntypedEntry, 'an object with a path is a contract entry'>(contract);
+    if (typeof entry.path === 'string') return entry;
+  }
+  throw prismaSchemaPathWithoutCapabilities(String(contract), fix);
+}
+
+/** The SQLite `defineConfig`. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema's entry: a `.prisma` file, a folder of them, or a glob, with the capabilities the contract requires. */
+export function defineConfig<const Path extends string>(
+  options: SqliteConfigOptions<Path>,
+): PrismaConfig<'sql', 'sqlite'> {
   const extensions = options.extensions ?? [];
+  const entry = contractEntryOf(options.contract);
   const output =
     options.output !== undefined
       ? join(options.output, 'contract.json')
-      : defaultContractOutputPath(options.contract);
-  const ext = extname(options.contract);
+      : defaultContractOutputPath(entry.path);
 
   const contractConfig =
-    ext === '.ts'
-      ? typescriptContractFromPath(options.contract, output, {
-          target: sqlitePackRef,
-          contractBuilderModule,
-        })
-      : prismaContract(options.contract, {
+    extname(entry.path) === '.ts'
+      ? typescriptContractOf(entry, output)
+      : prismaContract(entry.path, {
           output,
           target: sqlitePackRef,
           createNamespace: sqliteCreateNamespace,
           enumInferenceCodecs: { text: SQLITE_TEXT_CODEC_ID, int: SQLITE_INTEGER_CODEC_ID },
           composedExtensionPackRefs: extensions,
-          requiredCapabilities: sqliteAdapterCapabilities,
+          requiredCapabilities: requiredCapabilitiesFor(
+            blindCast<
+              RequiredCapabilities | undefined,
+              'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
+            >(entry.requiredCapabilities),
+            `beside the contract path '${entry.path}' in the config`,
+            fix,
+          ),
         });
 
   return coreDefineConfig({
@@ -58,5 +108,15 @@ export function defineConfig(options: SqliteConfigOptions): PrismaConfig<'sql', 
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },
     ...ifDefined('db', options.db),
     ...ifDefined('formatter', options.formatter),
+  });
+}
+
+function typescriptContractOf(entry: UntypedEntry, output: string) {
+  if (entry.requiredCapabilities !== undefined) {
+    throw typescriptContractEntryWithCapabilities(entry.path);
+  }
+  return typescriptContractFromPath(entry.path, output, {
+    target: sqlitePackRef,
+    contractBuilderModule,
   });
 }

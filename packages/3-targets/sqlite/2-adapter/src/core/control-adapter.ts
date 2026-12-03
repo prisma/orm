@@ -71,6 +71,7 @@ import { type SqliteCodecRegistry, sqliteNowExpressionFor } from '@internal/targ
 import { PRISMA_TABLE_NAMES, RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
 import type { SqliteCreateTable, SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { readSqliteDefault } from '@internal/target-sqlite/default-normalizer';
+import { readSqliteVersionText } from '@internal/target-sqlite/server-version';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -804,6 +805,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
     return new SqlSchemaIR({
       tables,
+      databaseVersion: await readSqliteVersionText(driver),
     });
   }
 }

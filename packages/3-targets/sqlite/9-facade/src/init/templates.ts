@@ -1,8 +1,20 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry-nodes';
+import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';
+import { requiredCapabilityLists } from '../contract/required-capability-lists';
 
 export const configModule = `${moduleBase}/config`;
 const builder = `${moduleBase}/contract-builder`;
+const required = new RequiredCapabilitiesList(builder, requiredCapabilityLists);
+const contractOptions = tsObjectSource([['requiredCapabilities', required.renderTypeScript()]]);
+
+function builderImports(...symbols: readonly string[]): string {
+  return renderImports([
+    ...symbols.map((symbol) => ({ moduleSpecifier: builder, symbol })),
+    ...required.importRequirements(),
+  ]);
+}
 
 /** What `DATABASE_URL` holds: the path of the database file, from the folder commands run in. */
 export const DATABASE_PATH = './dev.db';
@@ -33,10 +45,10 @@ model User {
 
 function contractSampleTs(): string {
   return `\`\`\`typescript
-import { defineContract } from '${builder}';
+${builderImports('defineContract')}
 
 export const contract = defineContract(
-  {},
+  ${contractOptions},
   ({ field, model, gen, type }) => ({
     models: {
       User: model('User', {
@@ -79,9 +91,9 @@ model Post {
 }
 
 function starterContractTs(): string {
-  return `import { defineContract, now } from '${builder}';
+  return `${builderImports('defineContract', 'now')}
 
-export const contract = defineContract({}, ({ field, model, rel, gen, type }) => {
+export const contract = defineContract(${contractOptions}, ({ field, model, rel, gen, type }) => {
   const User = model('User', {
     fields: {
       id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),

@@ -34,6 +34,7 @@ import mysqlPack from '@internal/target-mysql/pack';
 import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { blindCast } from '@internal/utils/casts';
 import { moduleBase } from '../config/module-base';
+import { requiredCapabilityLists } from './required-capability-lists';
 
 type SqlFamily = typeof sqlFamilyPack;
 type SqlTargetPack = TargetPackRef<'sql', string>;
@@ -263,8 +264,8 @@ export const defineContract: MysqlDefineContract<
 > = createMysqlDefineContract({
   target: mysqlPack,
   adapter: mysqlAdapterContractContributions,
-  requiredCapabilitiesFix: requiredCapabilitiesFix(`${moduleBase}/contract-builder`, [
-    'mysql8_4',
-    'mysqlDriver',
-  ]),
+  requiredCapabilitiesFix: requiredCapabilitiesFix(
+    `${moduleBase}/contract-builder`,
+    requiredCapabilityLists,
+  ),
 });

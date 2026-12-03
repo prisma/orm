@@ -18,6 +18,27 @@ export function requiredCapabilitiesFix(
   };
 }
 
+/** The refusal of a Prisma schema the config names by its path alone, without the capabilities the contract requires: `fix` is the line its entry takes. */
+export function prismaSchemaPathWithoutCapabilities(
+  path: string,
+  fix: RequiredCapabilitiesFix,
+): Error {
+  return contractError(
+    'CONTRACT.ARGUMENT_INVALID',
+    `A Prisma schema lists the capabilities it requires in the config. Replace contract: '${path}' with:\n\ncontract: { path: '${path}', ${fix.line} }\n\n${fix.imports}`,
+    { meta: { contract: path } },
+  );
+}
+
+/** The refusal of a TypeScript contract whose entry in the config lists capabilities, which it lists in `defineContract`. */
+export function typescriptContractEntryWithCapabilities(path: string): Error {
+  return contractError(
+    'CONTRACT.ARGUMENT_INVALID',
+    `The TypeScript contract "${path}" lists the capabilities it requires in defineContract. Remove requiredCapabilities from its contract entry in the config.`,
+    { meta: { contract: path } },
+  );
+}
+
 function describeEntry(entry: unknown): string {
   switch (typeof entry) {
     case 'string':

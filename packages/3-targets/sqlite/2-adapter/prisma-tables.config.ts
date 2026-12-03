@@ -13,7 +13,6 @@ import { prismaContract } from '@internal/sql-contract-psl/provider';
 import sqlite from '@internal/target-sqlite/control';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { definePrismaConfig } from '@prisma/cli-engine';
-import { sqliteAdapterCapabilities } from './src/exports/adapter';
 import sqliteAdapter from './src/exports/control';
 
 /** The adapter, with the emitted `contract.d.ts` taking its codec types from the target package, which the space's files live in and which does not depend on this adapter. The adapter's own `codec-types` only re-exports the target's. */
@@ -41,7 +40,7 @@ export default definePrismaConfig({
         output: '../1-target/src/contract.json',
         target: sqlite,
         createNamespace: sqliteCreateNamespace,
-        requiredCapabilities: sqliteAdapterCapabilities,
+        requiredCapabilities: [],
       }),
       typesModule: '#contract-types',
     },
