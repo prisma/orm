@@ -70,7 +70,7 @@ describe('the language server with the PostgreSQL convenience scalar types', () 
     [
       'Dec|imal(precision: 10, scale: 2)',
       'Decimal(precision: 10, scale: 2)',
-      'NumericString(precision: 10, scale: 2)',
+      'NumericBigDecimal(precision: 10, scale: 2)',
     ],
     ['Big|Int(as: number)', 'BigInt(as: number)', 'Int8Number'],
     ['I|nt', 'Int', 'Int4'],
