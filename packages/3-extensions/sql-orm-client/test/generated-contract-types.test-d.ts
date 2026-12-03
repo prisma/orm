@@ -365,25 +365,25 @@ userCollection.upsert({
   conflictOn: { unknown: 'value' },
 });
 const updatableUsers = userCollection.where({ email: 'alice@example.com' });
-updatableUsers.update({ name: 'Alice' });
+updatableUsers.updateFirst({ name: 'Alice' });
 updatableUsers.updateAll({ name: 'Alice' });
 updatableUsers.updateAndCount({ name: 'Alice' });
 const deletableUsers = userCollection.where({ email: 'alice@example.com' });
-deletableUsers.delete();
+deletableUsers.deleteFirst();
 deletableUsers.deleteAll();
 deletableUsers.deleteAndCount();
 // @ts-expect-error cursor() requires orderBy() first
 userCollection.cursor({ id: 'user_001' });
 // @ts-expect-error distinctOn() requires orderBy() first
 userCollection.distinctOn('email');
-// @ts-expect-error update() requires where() first
-userCollection.update({ name: 'Alice' });
+// @ts-expect-error updateFirst() requires where() first
+userCollection.updateFirst({ name: 'Alice' });
 // @ts-expect-error updateAll() requires where() first
 userCollection.updateAll({ name: 'Alice' });
 // @ts-expect-error updateAndCount() requires where() first
 userCollection.updateAndCount({ name: 'Alice' });
-// @ts-expect-error delete() requires where() first
-userCollection.delete();
+// @ts-expect-error deleteFirst() requires where() first
+userCollection.deleteFirst();
 // @ts-expect-error deleteAll() requires where() first
 userCollection.deleteAll();
 // @ts-expect-error deleteAndCount() requires where() first

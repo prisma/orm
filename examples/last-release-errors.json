@@ -2230,5 +2230,345 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/crud-lifecycle.test.ts",
+    "line": 53,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"User\", NoIncludes, never>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/crud-lifecycle.test.ts",
+    "line": 62,
+    "code": "TS2339",
+    "message": "Property 'delete' does not exist on type 'MongoCollection<Contract, \"User\", NoIncludes, never>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/crud-lifecycle.test.ts",
+    "line": 254,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"User\", NoIncludes, never>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/connect-post-tags.ts",
+    "line": 16,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Including<Collection<Contract, \"Post\", { id: string; title: string; }, DefaultCollectionTypeState & { readonly hasWhere: true; }>, { ...; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/connect-post-tags.ts",
+    "line": 17,
+    "code": "TS7006",
+    "message": "Parameter 't' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/delete-user.ts",
+    "line": 8,
+    "code": "TS2339",
+    "message": "Property 'delete' does not exist on type 'Filtered<UserCollection>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/disconnect-post-tags.ts",
+    "line": 15,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Including<Collection<Contract, \"Post\", { id: string; title: string; }, DefaultCollectionTypeState & { readonly hasWhere: true; }>, { ...; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/disconnect-post-tags.ts",
+    "line": 16,
+    "code": "TS7006",
+    "message": "Parameter 't' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/update-user-email-invalidating-cache.ts",
+    "line": 18,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Collection<Contract, \"User\", { kind: \"admin\" | \"user\"; email: string; id: string; }, DefaultCollectionTypeState & { readonly hasWhere: true; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/update-user-email-invalidating-cache.ts",
+    "line": 18,
+    "code": "TS7006",
+    "message": "Parameter 'meta' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/update-user-email.ts",
+    "line": 10,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Collection<Contract, \"User\", { kind: \"admin\" | \"user\"; email: string; id: string; }, DefaultCollectionTypeState & { readonly hasWhere: true; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 163,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'UniquelyFiltered<PostLibrary>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 164,
+    "code": "TS2339",
+    "message": "Property 'delete' does not exist on type 'UniquelyFiltered<PostLibrary>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 195,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<this>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 207,
+    "code": "TS2339",
+    "message": "Property 'delete' does not exist on type 'Filtered<this>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/repositories.integration.test.ts",
+    "line": 1321,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<PostCollection>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/user-update-input.types.test-d.ts",
+    "line": 13,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-mariadb",
+    "file": "src/orm-client/products.ts",
+    "line": 21,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"Product\", DefaultModelRow<Contract, \"Product\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-mariadb",
+    "file": "src/orm-client/user-writes.ts",
+    "line": 10,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-mariadb",
+    "file": "src/orm-client/user-writes.ts",
+    "line": 24,
+    "code": "TS2339",
+    "message": "Property 'delete' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-mysql",
+    "file": "src/orm-client/products.ts",
+    "line": 21,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"Product\", DefaultModelRow<Contract, \"Product\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-mysql",
+    "file": "src/orm-client/user-writes.ts",
+    "line": 10,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-mysql",
+    "file": "src/orm-client/user-writes.ts",
+    "line": 24,
+    "code": "TS2339",
+    "message": "Property 'delete' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/connect-post-tags.ts",
+    "line": 11,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Including<Filtered<Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>, { ...; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/connect-post-tags.ts",
+    "line": 12,
+    "code": "TS7006",
+    "message": "Parameter 't' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/disconnect-post-tags.ts",
+    "line": 10,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Including<Filtered<Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>, { ...; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/disconnect-post-tags.ts",
+    "line": 11,
+    "code": "TS7006",
+    "message": "Parameter 't' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma7-adoption",
+    "file": "src/main.ts",
+    "line": 42,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/carts.ts",
+    "line": 20,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"Cart\", NoIncludes, never>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/carts.ts",
+    "line": 31,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"Cart\", NoIncludes, never>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/carts.ts",
+    "line": 31,
+    "code": "TS7006",
+    "message": "Parameter 'u' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/orders.ts",
+    "line": 36,
+    "code": "TS2339",
+    "message": "Property 'delete' does not exist on type 'MongoCollection<Contract, \"Order\", NoIncludes, never>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/orders.ts",
+    "line": 40,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"Order\", NoIncludes, never>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "retail-store",
+    "file": "src/data/orders.ts",
+    "line": 40,
+    "code": "TS7006",
+    "message": "Parameter 'u' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
   }
 ]
