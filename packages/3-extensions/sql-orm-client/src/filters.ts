@@ -33,6 +33,14 @@ type Combined<T extends TypedOperands> = Expression<{
   nullable: true extends T[number]['returnType']['nullable'] ? true : false;
 }>;
 
+type TypedCodecId<T> = Extract<T, TypedOperand>['returnType']['codecId'];
+
+type NodeOrCondition<T extends readonly AnyCondition[], Node> = T extends readonly []
+  ? Node
+  : true extends { [K in keyof T]: T[K] extends AnyExpression ? true : false }[number]
+    ? Node
+    : Node | Expression<{ codecId: TypedCodecId<T[number]>; nullable: boolean }>;
+
 /** The filter expression of a condition: a condition from `fns` becomes its AST. */
 export function conditionExpr(condition: AnyCondition): AnyExpression {
   return isFunctionCondition(condition) ? condition.buildAst() : condition;
@@ -61,23 +69,23 @@ function combined(exprs: TypedOperands, ast: AnyExpression) {
 }
 
 export function and<T extends TypedOperands>(...exprs: T): Combined<T>;
-export function and(...exprs: AnyCondition[]): AndExpr;
+export function and<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, AndExpr>;
 export function and(...exprs: AnyCondition[]): AndExpr | TypedOperand {
   const ast = AndExpr.of(exprs.map(conditionExpr));
   return allTyped(exprs) ? combined(exprs, ast) : ast;
 }
 
 export function or<T extends TypedOperands>(...exprs: T): Combined<T>;
-export function or(...exprs: AnyCondition[]): OrExpr;
+export function or<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, OrExpr>;
 export function or(...exprs: AnyCondition[]): OrExpr | TypedOperand {
   const ast = OrExpr.of(exprs.map(conditionExpr));
   return allTyped(exprs) ? combined(exprs, ast) : ast;
 }
 
-export function not<C extends string, N extends boolean>(
-  expr: Expression<{ codecId: C; nullable: N; many?: never }>,
-): Expression<{ codecId: C; nullable: N }>;
-export function not(expr: AnyCondition): AnyExpression;
+export function not<T extends TypedOperand>(
+  expr: T,
+): Expression<{ codecId: T['returnType']['codecId']; nullable: T['returnType']['nullable'] }>;
+export function not<T extends AnyCondition>(expr: T): NodeOrCondition<[T], AnyExpression>;
 export function not(expr: AnyCondition): AnyExpression | TypedOperand {
   const ast = conditionExpr(expr).not();
   return isFunctionCondition(expr) ? combined([expr], ast) : ast;
