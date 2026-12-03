@@ -121,23 +121,37 @@ export function definePolicyEnforcementJourneys(
   );
 
   it(
-    'advises db migrate alone when the migrations on disk already lead to the contract db update and db sign were refused',
+    'advises db migrate alone when the migrations on disk already lead to the contract db init, db update and db sign were refused',
     async (test) => {
       await withProject(test, async (project) => {
         await migrationsOnlyDatabase(project);
         const next = await planTo(project, 'next', 'next');
 
+        const initDryRun = errorOf(await runDbInit(project.ctx, ['--dry-run', '--json']));
+        const init = errorOf(await runDbInit(project.ctx, ['--json']));
         const update = errorOf(await runDbUpdate(project.ctx, ['--json']));
         const sign = errorOf(await runDbSign(project.ctx, ['--json']));
 
-        expect(update['nextActions']).toEqual([
-          { kind: 'user-choice', label: migrationsOnDiskLeadTo(next) },
-        ]);
-        expect(sign['nextActions']).toEqual([
-          { kind: 'user-choice', label: migrationsOnDiskLeadTo(next) },
-        ]);
+        for (const refused of [initDryRun, init, update, sign]) {
+          expect(refused['nextActions']).toEqual([
+            { kind: 'user-choice', label: migrationsOnDiskLeadTo(next) },
+          ]);
+        }
         const migrated = await runMigrate(project.ctx);
         expect(migrated.exitCode, `db migrate: ${migrated.stdout}\n${migrated.stderr}`).toBe(0);
+
+        const atContract = errorOf(await runDbInit(project.ctx, ['--json']));
+        expect(atContract).toMatchObject({
+          code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+          why: 'The database records change: migrate, so db init may not move it.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: expect.stringContaining('so there is no migration to apply'),
+            },
+          ],
+        });
+        expect((await appSignature(project))?.storageHash).toBe(next);
       });
     },
     timeout,

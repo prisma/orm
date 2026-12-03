@@ -114,22 +114,25 @@ export function dbInitRunnerFailureError(
   invocation: CliInvocation,
 ): CliStructuredError {
   const init = cliCommand(invocation, 'db init');
+  const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
   const advice = refusedForDatabaseCapabilities(failure)
     ? []
-    : facts.rowsWithoutValue !== undefined
-      ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
-      : schemaCheckIssues(failure) !== undefined
-        ? [
-            editFileAction(
-              `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${init}\``,
-            ),
-          ]
-        : facts.failedPrecheck !== undefined
-          ? dbInitFailedPrecheckAdvice(invocation)
-          : [
-              chooseAction(
-                `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset and asks before losing data`,
+    : failure.code === 'MIGRATION.CONCURRENT_CHANGE'
+      ? [runCommandAction(`Run \`${rerun}\` again, which checks the database anew`, rerun)]
+      : facts.rowsWithoutValue !== undefined
+        ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
+        : schemaCheckIssues(failure) !== undefined
+          ? [
+              editFileAction(
+                `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${init}\``,
               ),
-            ];
+            ]
+          : facts.failedPrecheck !== undefined
+            ? dbInitFailedPrecheckAdvice(invocation)
+            : [
+                chooseAction(
+                  `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset and asks before losing data`,
+                ),
+              ];
   return runnerFailureError(failure, advice);
 }

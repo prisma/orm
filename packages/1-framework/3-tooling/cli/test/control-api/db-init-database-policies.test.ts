@@ -4,13 +4,29 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
   DatabaseConfigRecord,
+  DatabasePolicies,
+  MigrationRunnerResult,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { ok } from '@internal/utils/result';
+import { databasePoliciesMovedFailure } from '@internal/framework-components/control';
+import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
 
-const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
+const TEST_INVOCATION = {
+  cwd: '/work/app',
+  configPath: undefined,
+  dbGiven: false,
+  rerunArgs: ['--db', '$DATABASE_URL'],
+};
+
+const DEFAULT_POLICIES: DatabasePolicies = {
+  change: ['migrate', 'reconcile'],
+  dataProtection: {
+    dataLoss: 'data-loss-with-consent',
+    accessWidening: 'access-widening-with-consent',
+  },
+};
 
 const MIGRATE_ONLY = { policies: { change: ['migrate'] } };
 
@@ -37,6 +53,7 @@ function init(args: {
   readonly mode: 'plan' | 'apply';
   readonly config: DatabaseConfigRecord;
   readonly signatures?: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly runnerResult?: MigrationRunnerResult;
 }) {
   const plan = vi.fn().mockReturnValue({
     kind: 'success',
@@ -51,9 +68,10 @@ function init(args: {
     },
   });
   const execute = vi.fn().mockResolvedValue(
-    ok({
-      perSpaceResults: [{ space: 'app', value: { operationsPlanned: 1, operationsExecuted: 1 } }],
-    }),
+    args.runnerResult ??
+      ok({
+        perSpaceResults: [{ space: 'app', value: { operationsPlanned: 1, operationsExecuted: 1 } }],
+      }),
   );
   const migrations = {
     createPlanner: () => ({ plan }),
@@ -105,7 +123,7 @@ describe('executeDbInit, database policies', () => {
     },
   );
 
-  it('advises a migration from where a signed database is to the contract', async () => {
+  it('says no migration can be planned when the signed contract is in no migration and no ref names it', async () => {
     const { result } = init({
       mode: 'apply',
       config: MIGRATE_ONLY,
@@ -121,12 +139,28 @@ describe('executeDbInit, database policies', () => {
     const { result, execute } = init({ mode: 'apply', config: { policies: undefined } });
 
     expect((await result).ok).toBe(true);
-    expect(execute.mock.calls[0]?.[0].expectedDatabasePolicies).toEqual({
-      change: ['migrate', 'reconcile'],
-      dataProtection: {
-        dataLoss: 'data-loss-with-consent',
-        accessWidening: 'access-widening-with-consent',
-      },
+    expect(execute.mock.calls[0]?.[0].expectedDatabasePolicies).toEqual(DEFAULT_POLICIES);
+  });
+
+  it('advises running db init again when the policies change during the run', async () => {
+    const found: DatabasePolicies = { ...DEFAULT_POLICIES, change: ['migrate'] };
+    const { result } = init({
+      mode: 'apply',
+      config: { policies: undefined },
+      runnerResult: notOk(databasePoliciesMovedFailure(DEFAULT_POLICIES, found)),
+    });
+
+    const envelope = (await result).assertNotOk().toEnvelope();
+    expect({ code: envelope.code, fix: envelope.fix, nextActions: envelope.nextActions }).toEqual({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      fix: 'Run `{bin} db init --db $DATABASE_URL` again, which checks the database anew.',
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Run `{bin} db init --db $DATABASE_URL` again, which checks the database anew',
+          command: '{bin} db init --db $DATABASE_URL',
+        },
+      ],
     });
   });
 });

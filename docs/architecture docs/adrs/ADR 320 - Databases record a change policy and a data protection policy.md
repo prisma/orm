@@ -120,7 +120,7 @@ Another process may change the policies while a command runs. The runner therefo
 |---|---|---|
 | `db migrate`, a Composer deploy | Needs `migrate` | Under `forbidden`, refuses a run containing a migration that loses data or widens access. Under `with-consent` and `permitted`, runs it. |
 | `db update` | Needs `reconcile` | Under `forbidden`, refuses the change even with `--delete` or `--allow`. Under `with-consent`, asks. Under `permitted`, does not ask. |
-| `db init` | Needs `reconcile` | Not checked: it runs only operations that add to the schema, so it loses no data |
+| `db init` | Needs `reconcile` | Not checked: it runs only additive operations, which lose no data and, as defined above, do not change access. If a created policy is ever counted as widening access, this row must change. |
 | `db sign` | Needs `reconcile` | Not applicable: it changes no schema |
 | `migration plan --to <ref>` | Not applicable | Refuses to write a plan the ref's declared settings forbid |
 
