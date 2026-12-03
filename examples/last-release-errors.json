@@ -2502,6 +2502,16 @@
     "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
   },
   {
+    "app": "prisma7-adoption",
+    "file": "src/main.ts",
+    "line": 42,
+    "code": "TS2339",
+    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
     "app": "retail-store",
     "file": "src/data/carts.ts",
     "line": 20,
