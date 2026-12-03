@@ -567,24 +567,23 @@ function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
   }
 }
 
-const ARITHMETIC_OPS: ReadonlySet<BinaryExpr['op']> = new Set([
-  'add',
-  'subtract',
-  'multiply',
-  'divide',
-  'integerDivide',
-]);
+type ArithmeticOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'integerDivide';
 
-function isArithmetic(expr: AnyExpression): boolean {
-  return expr.kind === 'binary' && ARITHMETIC_OPS.has(expr.op);
+const ARITHMETIC_OPERATORS: Readonly<Record<Exclude<ArithmeticOp, 'integerDivide'>, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
+function arithmeticOperand(expr: AnyExpression, ctx: SqliteRenderContext): string {
+  const rendered = renderExpr(expr, ctx);
+  return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
 }
 
 function renderNullCheck(expr: NullCheckExpr, ctx: SqliteRenderContext): string {
   const rendered = renderExpr(expr.expr, ctx);
-  const renderedExpr =
-    requiresNullCheckGrouping(expr.expr.kind) || isArithmetic(expr.expr)
-      ? `(${rendered})`
-      : rendered;
+  const renderedExpr = requiresNullCheckGrouping(expr.expr.kind) ? `(${rendered})` : rendered;
   return expr.isNull ? `${renderedExpr} IS NULL` : `${renderedExpr} IS NOT NULL`;
 }
 
@@ -604,20 +603,22 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       { meta: { target: 'sqlite', feature: 'membership-in-array' } },
     );
   }
-  if (expr.op === 'integerDivide') {
+  const { op } = expr;
+  if (op === 'integerDivide') {
     throw structuredError(
       'RUNTIME.AST_UNSUPPORTED',
       'SQLite has no integer division operator, so an integerDivide node cannot be rendered',
       { meta: { target: 'sqlite', feature: 'integer-divide' } },
     );
   }
+  if (op === 'add' || op === 'subtract' || op === 'multiply' || op === 'divide') {
+    return `(${arithmeticOperand(expr.left, ctx)} ${ARITHMETIC_OPERATORS[op]} ${arithmeticOperand(expr.right, ctx)})`;
+  }
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, ctx);
   const leftRendered =
-    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' || isArithmetic(leftExpr)
-      ? `(${left})`
-      : left;
+    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' ? `(${left})` : left;
 
   const rightNode = expr.right;
   let right: string;
@@ -642,14 +643,12 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
     case 'prepared-param-ref':
       right = renderPlaceholder(rightNode, ctx);
       break;
-    default: {
-      const rendered = renderExpr(rightNode, ctx);
-      right = isArithmetic(rightNode) ? `(${rendered})` : rendered;
+    default:
+      right = renderExpr(rightNode, ctx);
       break;
-    }
   }
 
-  const operatorMap: Record<Exclude<BinaryExpr['op'], 'integerDivide'>, string> = {
+  const operatorMap: Record<Exclude<BinaryExpr['op'], ArithmeticOp>, string> = {
     eq: '=',
     neq: '!=',
     isNotDistinctFrom: 'IS',
@@ -661,13 +660,9 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
     like: 'LIKE',
     in: 'IN',
     notIn: 'NOT IN',
-    add: '+',
-    subtract: '-',
-    multiply: '*',
-    divide: '/',
   };
 
-  return `${leftRendered} ${operatorMap[expr.op]} ${right}`;
+  return `${leftRendered} ${operatorMap[op]} ${right}`;
 }
 
 function renderListLiteral(expr: ListExpression, ctx: SqliteRenderContext): string {

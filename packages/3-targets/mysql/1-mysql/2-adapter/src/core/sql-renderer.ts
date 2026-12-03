@@ -91,7 +91,19 @@ const GROUP_CONCAT_HINT = '/*+ SET_VAR(group_concat_max_len = 4294967295) */';
 /** MySQL's documented way to write an `OFFSET` with no `LIMIT`: the largest row count it takes. */
 const NO_LIMIT = '18446744073709551615';
 
-const BINARY_OPERATORS: Readonly<Record<Exclude<BinaryExpr['op'], 'isDistinctFrom'>, string>> = {
+type ArithmeticOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'integerDivide';
+
+const ARITHMETIC_OPERATORS: Readonly<Record<ArithmeticOp, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+  integerDivide: 'DIV',
+};
+
+const BINARY_OPERATORS: Readonly<
+  Record<Exclude<BinaryExpr['op'], 'isDistinctFrom' | ArithmeticOp>, string>
+> = {
   eq: '=',
   neq: '<>',
   isNotDistinctFrom: '<=>',
@@ -102,20 +114,7 @@ const BINARY_OPERATORS: Readonly<Record<Exclude<BinaryExpr['op'], 'isDistinctFro
   like: 'LIKE',
   in: 'IN',
   notIn: 'NOT IN',
-  add: '+',
-  subtract: '-',
-  multiply: '*',
-  divide: '/',
-  integerDivide: 'DIV',
 };
-
-const ARITHMETIC_OPS: ReadonlySet<BinaryExpr['op']> = new Set([
-  'add',
-  'subtract',
-  'multiply',
-  'divide',
-  'integerDivide',
-]);
 
 /** Text that is not JSON, written in place of an array MySQL could not build because it is larger than a packet, so the cast fails. MySQL's error does not show this text: the user sees `Invalid JSON text in argument 1 to function cast_as_json`, which names neither the include nor the packet size. The text counts the rows only so that MySQL evaluates it when it is reached, not while preparing the statement. */
 const OVERSIZED_ARRAY_TEXT = "CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')";
@@ -141,8 +140,6 @@ function invalid(node: string, message: string): Error {
 /** Whether an operand must be parenthesised before an operator is written after it. A new expression kind fails to compile here until someone decides. */
 function needsGrouping(expr: AnyExpression): boolean {
   switch (expr.kind) {
-    case 'binary':
-      return ARITHMETIC_OPS.has(expr.op);
     case 'operation':
     case 'subquery':
       return true;
@@ -155,6 +152,7 @@ function needsGrouping(expr: AnyExpression): boolean {
     case 'case':
     case 'json-object':
     case 'json-array-agg':
+    case 'binary':
     case 'and':
     case 'or':
     case 'exists':
@@ -651,15 +649,28 @@ export class MysqlSqlRenderer {
         `${this.target.displayName} has no arrays, so \`in\` and \`notIn\` take a fixed list of values or a subquery, not a list expression such as a list parameter`,
       );
     }
+    const { op } = expr;
+    if (
+      op === 'add' ||
+      op === 'subtract' ||
+      op === 'multiply' ||
+      op === 'divide' ||
+      op === 'integerDivide'
+    ) {
+      return `(${this.arithmeticOperand(expr.left, ctx)} ${ARITHMETIC_OPERATORS[op]} ${this.arithmeticOperand(expr.right, ctx)})`;
+    }
     const left = this.grouped(expr.left, ctx);
     const right =
       expr.right.kind === 'subquery' && expr.left.kind === 'list'
         ? this.renderSubquery(expr.right, ctx, expr.left.values.length)
-        : expr.right.kind === 'binary'
-          ? this.grouped(expr.right, ctx)
-          : this.renderExpr(expr.right, ctx);
-    if (expr.op === 'isDistinctFrom') return `NOT (${left} <=> ${right})`;
-    return `${left} ${BINARY_OPERATORS[expr.op]} ${right}`;
+        : this.renderExpr(expr.right, ctx);
+    if (op === 'isDistinctFrom') return `NOT (${left} <=> ${right})`;
+    return `${left} ${BINARY_OPERATORS[op]} ${right}`;
+  }
+
+  private arithmeticOperand(expr: AnyExpression, ctx: RenderContext): string {
+    const rendered = this.renderExpr(expr, ctx);
+    return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
   }
 
   private renderList(expr: ListExpression, ctx: RenderContext): string {

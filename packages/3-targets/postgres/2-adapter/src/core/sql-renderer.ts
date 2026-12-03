@@ -511,7 +511,8 @@ function renderNullCheck(
   pim: ParamIndexMap,
 ): string {
   const rendered = renderExpr(expr.expr, contract, pim);
-  const renderedExpr = isAtomicExpressionKind(expr.expr.kind) ? rendered : `(${rendered})`;
+  const renderedExpr =
+    isAtomicExpressionKind(expr.expr.kind) || isArithmetic(expr.expr) ? rendered : `(${rendered})`;
   return expr.isNull ? `${renderedExpr} IS NULL` : `${renderedExpr} IS NOT NULL`;
 }
 
@@ -559,6 +560,7 @@ const PREDICATE_KINDS: ReadonlySet<AnyExpression['kind']> = new Set([
 
 /** A comparison's left operand, grouped when it is a predicate, an operation or a subquery. */
 function groupedLeftOperand(node: AnyExpression, rendered: string): string {
+  if (isArithmetic(node)) return rendered;
   return PREDICATE_KINDS.has(node.kind) || node.kind === 'operation' || node.kind === 'subquery'
     ? `(${rendered})`
     : rendered;
@@ -566,7 +568,38 @@ function groupedLeftOperand(node: AnyExpression, rendered: string): string {
 
 /** A comparison's right operand, grouped when it is a predicate. Operations and raw SQL render as written, as the stored migration checks expect. */
 function groupedRightOperand(node: AnyExpression, rendered: string): string {
+  if (isArithmetic(node)) return rendered;
   return PREDICATE_KINDS.has(node.kind) ? `(${rendered})` : rendered;
+}
+
+type ArithmeticOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'integerDivide';
+
+const ARITHMETIC_OPERATORS: Readonly<Record<Exclude<ArithmeticOp, 'integerDivide'>, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
+const ARITHMETIC_OPS: ReadonlySet<BinaryExpr['op']> = new Set<ArithmeticOp>([
+  'add',
+  'subtract',
+  'multiply',
+  'divide',
+  'integerDivide',
+]);
+
+function isArithmetic(node: AnyExpression): boolean {
+  return node.kind === 'binary' && ARITHMETIC_OPS.has(node.op);
+}
+
+function arithmeticOperand(
+  node: AnyExpression,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  const rendered = renderExpr(node, contract, pim);
+  return node.kind === 'operation' || node.kind === 'raw-expr' ? `(${rendered})` : rendered;
 }
 
 function renderListOperandMembership(
@@ -599,12 +632,16 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
   if (isMembershipInArray(expr)) {
     return renderListOperandMembership(expr, contract, pim);
   }
-  if (expr.op === 'integerDivide') {
+  const { op } = expr;
+  if (op === 'integerDivide') {
     throw adapterError(
       'RUNTIME.AST_UNSUPPORTED',
       'Postgres has no integer division operator, so an integerDivide node cannot be rendered',
       { meta: { target: 'postgres', feature: 'integer-divide' } },
     );
+  }
+  if (op === 'add' || op === 'subtract' || op === 'multiply' || op === 'divide') {
+    return `(${arithmeticOperand(expr.left, contract, pim)} ${ARITHMETIC_OPERATORS[op]} ${arithmeticOperand(expr.right, contract, pim)})`;
   }
 
   const leftExpr = expr.left;
@@ -642,7 +679,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     }
   }
 
-  const operatorMap: Record<Exclude<BinaryExpr['op'], 'integerDivide'>, string> = {
+  const operatorMap: Record<Exclude<BinaryExpr['op'], ArithmeticOp>, string> = {
     eq: '=',
     neq: '!=',
     isNotDistinctFrom: 'IS NOT DISTINCT FROM',
@@ -654,13 +691,9 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     like: 'LIKE',
     in: 'IN',
     notIn: 'NOT IN',
-    add: '+',
-    subtract: '-',
-    multiply: '*',
-    divide: '/',
   };
 
-  return `${leftRendered} ${operatorMap[expr.op]} ${right}`;
+  return `${leftRendered} ${operatorMap[op]} ${right}`;
 }
 
 function renderListLiteral(
