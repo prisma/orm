@@ -1,8 +1,7 @@
-import { ifDefined } from '@internal/utils/defined';
 import type { PackageOperations } from '@prisma/cli-engine';
-import { CliStructuredError } from '@prisma/cli-engine/protocol';
+import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { formatAddCommands, type PackageManager } from '../commands/init/detect-package-manager';
-import { runCommandsAction } from '../utils/next-actions';
+import { runCommandsActions, withNextActions } from '../utils/next-actions';
 import { groupByExactness } from './init-version-lines';
 
 /**
@@ -45,27 +44,11 @@ export async function installProjectDependencies(ctx: {
         );
       return notReached.length === 0
         ? installed.failure
-        : withNotReachedAction(installed.failure, notReached);
+        : withNextActions(
+            installed.failure,
+            runCommandsActions('Then add the packages init did not reach', notReached),
+          );
     }
   }
   return undefined;
-}
-
-function withNotReachedAction(
-  failure: CliStructuredError,
-  commands: readonly string[],
-): CliStructuredError {
-  return new CliStructuredError(failure.code, failure.message, {
-    severity: failure.severity,
-    nextActions: [
-      ...failure.nextActions,
-      runCommandsAction('Then add the packages init did not reach', commands),
-    ],
-    diagnostics: failure.diagnostics,
-    ...ifDefined('why', failure.why),
-    ...ifDefined('where', failure.where),
-    ...ifDefined('meta', failure.meta),
-    ...ifDefined('docsUrl', failure.docsUrl),
-    cause: failure,
-  });
 }

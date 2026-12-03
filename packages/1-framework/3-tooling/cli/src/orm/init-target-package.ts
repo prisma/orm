@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { ifDefined } from '@internal/utils/defined';
 import type { PackageOperations } from '@prisma/cli-engine';
 import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { type } from 'arktype';
@@ -29,7 +28,7 @@ import {
   PRISMA_ORM_PACKAGE_KEYWORD,
   type TargetPackage,
 } from '../commands/init/target-packages';
-import { chooseAction } from '../utils/next-actions';
+import { chooseAction, withNextActions } from '../utils/next-actions';
 import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import {
   installedManifests,
@@ -89,17 +88,11 @@ export function withPackagesAddedAction(
   added: PackagesAdded,
   reason: InstallReason,
 ): CliStructuredError {
-  const engineError = normalizeError(error);
-  return new CliStructuredError(engineError.code, engineError.message, {
-    severity: engineError.severity,
-    nextActions: [...engineError.nextActions, chooseAction(packagesAddedAction(added, reason))],
-    diagnostics: engineError.diagnostics,
-    meta: { ...engineError.meta, packagesAdded: added.packages },
-    ...ifDefined('why', engineError.why),
-    ...ifDefined('where', engineError.where),
-    ...ifDefined('docsUrl', engineError.docsUrl),
-    cause: error,
-  });
+  return withNextActions(
+    normalizeError(error),
+    [chooseAction(packagesAddedAction(added, reason))],
+    { packagesAdded: added.packages },
+  );
 }
 
 /** The facade and the contribution it exports, with what installing it changed. */
@@ -172,7 +165,7 @@ export function createTargetPackagePreparation(ctx: {
     const warnings: string[] = [];
     let installed: readonly string[] = [];
     let added: PackagesAdded | undefined;
-    let ranCommand: readonly string[] | undefined;
+    let ranCommands: readonly string[] | undefined;
 
     if (ctx.install) {
       const deps = [
@@ -195,7 +188,7 @@ export function createTargetPackagePreparation(ctx: {
       // A facade already in place counts as installed, so the later install leaves it
       // alone too and the project keeps the version it has.
       installed = installsTarget ? deps : [packageName, ...deps];
-      ranCommand = deps.length === 0 ? undefined : formatAddCommands(ctx.packageManager, deps);
+      ranCommands = deps.length === 0 ? undefined : formatAddCommands(ctx.packageManager, deps);
     }
 
     const manifests = installedManifests(ctx.cwd, packageName);
@@ -248,7 +241,7 @@ export function createTargetPackagePreparation(ctx: {
       throw errorInitRequiredPeersNotInstalled({
         packageName,
         missing: missing.map((peer) => peer.name),
-        installCommand:
+        installCommands:
           toAdd.length === 0
             ? undefined
             : formatAddCommands(ctx.packageManager, toAdd.map(requirementSpecifier)),
@@ -263,7 +256,7 @@ export function createTargetPackagePreparation(ctx: {
     }
 
     try {
-      const contribution = await loadContribution(ctx, target, ranCommand, missing);
+      const contribution = await loadContribution(ctx, target, ranCommands, missing);
       return {
         contribution,
         requiredPeers,
@@ -367,8 +360,8 @@ async function checkTargetPackageKeyword(
       : installedKeywords(ctx.cwd, manifestPath);
   const refusal = {
     packageName,
-    installCommand: formatAddCommands(ctx.packageManager, [packageName]),
-    updateCommand: formatAddCommands(ctx.packageManager, [`${packageName}@latest`]),
+    installCommands: formatAddCommands(ctx.packageManager, [packageName]),
+    updateCommands: formatAddCommands(ctx.packageManager, [`${packageName}@latest`]),
   };
   switch (lookup.kind) {
     case 'read':
@@ -428,7 +421,7 @@ async function loadContribution(
   },
   target: TargetPackage,
   /** The install commands init ran and that exited successfully; `undefined` under `--skip-install`. */
-  ranCommand: readonly string[] | undefined,
+  ranCommands: readonly string[] | undefined,
   /** Required peers of the facade that are not installed, which a failed load names. */
   missing: readonly RequiredPeer[],
 ): Promise<InitContribution> {
@@ -439,11 +432,11 @@ async function loadContribution(
     case 'not-installed':
       throw errorInitTargetPackageNotInstalled({
         packageName,
-        installCommand: formatAddCommands(ctx.packageManager, [
+        installCommands: formatAddCommands(ctx.packageManager, [
           packageName,
           ...firstInstallDrivers(target),
         ]),
-        ranCommand,
+        ranCommands,
         unlisted,
         packageManager: ctx.packageManager,
       });
@@ -454,7 +447,7 @@ async function loadContribution(
         detail: undefined,
         unlisted,
         missingPeers: [],
-        missingPeersCommand: undefined,
+        missingPeersCommands: undefined,
       });
     case 'unloadable':
       throw errorInitContributionUnavailable({
@@ -463,7 +456,7 @@ async function loadContribution(
         detail: causeMessage(entrypoint.cause),
         unlisted,
         missingPeers: missing.map((peer) => peer.name),
-        missingPeersCommand:
+        missingPeersCommands:
           missing.length === 0
             ? undefined
             : formatAddCommands(ctx.packageManager, missing.map(requirementSpecifier)),
@@ -479,7 +472,7 @@ async function loadContribution(
       detail: contributionProblems(contribution),
       unlisted,
       missingPeers: [],
-      missingPeersCommand: undefined,
+      missingPeersCommands: undefined,
     });
   }
   return contribution;

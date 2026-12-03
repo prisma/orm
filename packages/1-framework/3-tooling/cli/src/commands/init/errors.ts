@@ -509,32 +509,32 @@ export const IF_SOMETHING_PINS_IT =
 export function errorInitTargetPackageNotInstalled(options: {
   readonly packageName: string;
   /** The commands that install the package, in order. */
-  readonly installCommand: readonly string[];
+  readonly installCommands: readonly string[];
   /** The install commands init ran and that exited successfully; `undefined` under `--skip-install`. */
-  readonly ranCommand: readonly string[] | undefined;
+  readonly ranCommands: readonly string[] | undefined;
   /** The package is in no list, so the value was taken as a package name. */
   readonly unlisted: boolean;
   /** The project's package manager; under Yarn the fix says what to do about Plug'n'Play. */
   readonly packageManager: PackageManager;
 }): CliStructuredError {
-  const { packageName, ranCommand } = options;
+  const { packageName, ranCommands } = options;
   const plugNPlay =
     options.packageManager === 'yarn'
       ? " `prisma orm init` does not support Yarn Plug'n'Play: set `nodeLinker: node-modules` in `.yarnrc.yml`, run `yarn install`, then run `prisma orm init` again."
       : '';
   const why =
-    ranCommand !== undefined
-      ? `${commandsInOrder(ranCommand)} succeeded, but ${packageName} cannot be found from the project, so init cannot read its init contribution. No scaffold file was written.`
+    ranCommands !== undefined
+      ? `${commandsInOrder(ranCommands)} succeeded, but ${packageName} cannot be found from the project, so init cannot read its init contribution. No scaffold file was written.`
       : `init writes the project from ${packageName}, and \`--skip-install\` forbids installing it. Nothing was changed.`;
   const fix =
-    ranCommand !== undefined
-      ? `Check that ${commandsInOrder(options.installCommand)} makes ${packageName} resolvable from this directory, then run \`prisma orm init\` again.${plugNPlay}`
+    ranCommands !== undefined
+      ? `Check that ${commandsInOrder(options.installCommands)} makes ${packageName} resolvable from this directory, then run \`prisma orm init\` again.${plugNPlay}`
       : options.unlisted
         ? `Run \`prisma orm init\` again without \`--skip-install\`: it checks that ${packageName} lists the keyword \`${PRISMA_ORM_PACKAGE_KEYWORD}\` before installing it.${plugNPlay}`
-        : `Install it with ${commandsInOrder(options.installCommand)}. ${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again, or run it without \`--skip-install\`.${plugNPlay}`;
+        : `Install it with ${commandsInOrder(options.installCommands)}. ${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again, or run it without \`--skip-install\`.${plugNPlay}`;
   return new CliStructuredError(
     'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
-    ranCommand !== undefined
+    ranCommands !== undefined
       ? `${packageName} cannot be found from the project`
       : `${packageName} is not installed`,
     {
@@ -542,9 +542,9 @@ export function errorInitTargetPackageNotInstalled(options: {
       docsUrl: docsUrlFor('CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED'),
       meta: {
         packageName: options.packageName,
-        ...(options.unlisted && ranCommand === undefined
+        ...(options.unlisted && ranCommands === undefined
           ? {}
-          : { installCommand: options.installCommand }),
+          : { installCommands: options.installCommands }),
         ...takenAsPackageNameMeta(options.unlisted),
       },
     },
@@ -582,9 +582,9 @@ export function errorInitTargetPackageNotVerified(
   options: {
     readonly packageName: string;
     /** The commands that install the package, in order. */
-    readonly installCommand: readonly string[];
+    readonly installCommands: readonly string[];
     /** The commands that update the package to its latest version. */
-    readonly updateCommand: readonly string[];
+    readonly updateCommands: readonly string[];
   } & (
     | { readonly reason: 'keyword-missing'; readonly registry: string | undefined }
     | { readonly reason: 'not-found'; readonly registry: string }
@@ -596,7 +596,7 @@ export function errorInitTargetPackageNotVerified(
       }
   ),
 ): CliStructuredError {
-  const { packageName, installCommand } = options;
+  const { packageName, installCommands } = options;
   const keyword = `\`${PRISMA_ORM_PACKAGE_KEYWORD}\``;
   const required =
     'init requires that keyword of a database package before it installs or uses one';
@@ -609,7 +609,7 @@ export function errorInitTargetPackageNotVerified(
           ? {
               summary: `${packageName} does not list the keyword ${keyword}`,
               why: `The installed ${packageName} does not list the keyword ${keyword} in its package.json. ${required}, so it did not use ${packageName}. Nothing was changed.`,
-              fix: `Check the package name. If a newer version of ${packageName} lists the keyword, update it with ${commandsInOrder(options.updateCommand)} and ${runAgain}. ${maintainer}`,
+              fix: `Check the package name. If a newer version of ${packageName} lists the keyword, update it with ${commandsInOrder(options.updateCommands)} and ${runAgain}. ${maintainer}`,
             }
           : {
               summary: `${packageName} does not list the keyword ${keyword}`,
@@ -620,7 +620,7 @@ export function errorInitTargetPackageNotVerified(
         return {
           summary: `${packageName} was not found`,
           why: `No package named ${packageName} was found on ${options.registry}. Nothing was changed.`,
-          fix: `Check the package name. init asks only ${options.registry} and sends no credentials, so a package on another registry, or one that needs credentials, is not found there: install it yourself with ${commandsInOrder(installCommand)} and ${runAgain}, and init reads it from disk.`,
+          fix: `Check the package name. init asks only ${options.registry} and sends no credentials, so a package on another registry, or one that needs credentials, is not found there: install it yourself with ${commandsInOrder(installCommands)} and ${runAgain}, and init reads it from disk.`,
         };
       case 'lookup-failed': {
         const from = options.registry === undefined ? '' : ` from ${options.registry}`;
@@ -629,8 +629,8 @@ export function errorInitTargetPackageNotVerified(
           why: `init requires the keyword ${keyword} of a database package before it installs or uses one, and it could not read the keywords of ${packageName}${from}: ${options.cause}. Nothing was changed.`,
           fix:
             options.registry === undefined
-              ? `Check the package name. If it is right, reinstall ${packageName} with ${commandsInOrder(installCommand)} and ${runAgain}.`
-              : `Check the package name. If it is right and ${packageName} lists ${keyword}, install it yourself with ${commandsInOrder(installCommand)} and ${runAgain}: init reads the keywords of an installed package from disk.`,
+              ? `Check the package name. If it is right, reinstall ${packageName} with ${commandsInOrder(installCommands)} and ${runAgain}.`
+              : `Check the package name. If it is right and ${packageName} lists ${keyword}, install it yourself with ${commandsInOrder(installCommands)} and ${runAgain}: init reads the keywords of an installed package from disk.`,
         };
       }
     }
@@ -662,7 +662,7 @@ export function errorInitContributionUnavailable(options: {
   /** Required peers of the package that are not installed, a likely cause of an `unloadable` module. */
   readonly missingPeers: readonly string[];
   /** The commands that add `missingPeers`, in order; `undefined` when there are none. */
-  readonly missingPeersCommand: readonly string[] | undefined;
+  readonly missingPeersCommands: readonly string[] | undefined;
 }): CliStructuredError {
   const module = `${options.packageName}/init`;
   const detail = options.detail ?? 'its shape is wrong';
@@ -681,8 +681,8 @@ export function errorInitContributionUnavailable(options: {
       ...explainUnlisted(options.unlisted, options.packageName, {
         why: `${why} ${options.packageName} is installed; no scaffold file was written.`,
         fix:
-          options.reason === 'unloadable' && options.missingPeersCommand !== undefined
-            ? `${listed(options.missingPeers)}, which ${options.packageName} needs as ${options.missingPeers.length === 1 ? 'a peer, is' : 'peers, are'} not installed: a package manager that installs no peer dependencies leaves them out. Add them with ${commandsInOrder(options.missingPeersCommand)}, then run \`prisma orm init\` again.`
+          options.reason === 'unloadable' && options.missingPeersCommands !== undefined
+            ? `${listed(options.missingPeers)}, which ${options.packageName} needs as ${options.missingPeers.length === 1 ? 'a peer, is' : 'peers, are'} not installed: a package manager that installs no peer dependencies leaves them out. Add them with ${commandsInOrder(options.missingPeersCommands)}, then run \`prisma orm init\` again.`
             : options.reason === 'unloadable'
               ? `Reinstall ${options.packageName} with your package manager and run \`prisma orm init\` again, or ${byHand.charAt(0).toLowerCase()}${byHand.slice(1)}`
               : byHand,
@@ -708,7 +708,7 @@ export function errorInitRequiredPeersNotInstalled(options: {
   readonly packageName: string;
   readonly missing: readonly string[];
   /** The commands that add the missing peers `package.json` does not list, in order; `undefined` when it lists them all. */
-  readonly installCommand: readonly string[] | undefined;
+  readonly installCommands: readonly string[] | undefined;
   /** The missing peers `package.json` already lists, which an install puts in place without rewriting their lines. */
   readonly listedMissing: readonly string[];
   /** The package manager's own install command, for `listedMissing`. */
@@ -721,9 +721,9 @@ export function errorInitRequiredPeersNotInstalled(options: {
       `Run \`${options.restoreCommand}\` to install ${listed(listedMissing)}, which package.json already lists`,
     );
   }
-  if (options.installCommand !== undefined) {
+  if (options.installCommands !== undefined) {
     steps.push(
-      `${listedMissing.length === 0 ? 'Add them' : 'add the others'} with ${commandsInOrder(options.installCommand)}`,
+      `${listedMissing.length === 0 ? 'Add them' : 'add the others'} with ${commandsInOrder(options.installCommands)}`,
     );
   }
   return new CliStructuredError(
@@ -737,7 +737,7 @@ export function errorInitRequiredPeersNotInstalled(options: {
         packageName,
         missing,
         listedMissing,
-        ...ifDefined('installCommand', options.installCommand),
+        ...ifDefined('installCommands', options.installCommands),
         ...(listedMissing.length === 0 ? {} : { restoreCommand: options.restoreCommand }),
       },
     },
@@ -807,10 +807,10 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
     }
   }
   const toAdd = packages.flatMap((pkg) => (pkg.fix.case === 'add' ? [pkg.fix.specifier] : []));
-  const installCommand = toAdd.length === 0 ? undefined : addCommands(toAdd);
-  if (installCommand !== undefined) {
+  const installCommands = toAdd.length === 0 ? undefined : addCommands(toAdd);
+  if (installCommands !== undefined) {
     steps.push(
-      `${steps.length === 0 ? 'Add them' : 'add the others'} with ${commandsInOrder(installCommand)}`,
+      `${steps.length === 0 ? 'Add them' : 'add the others'} with ${commandsInOrder(installCommands)}`,
     );
   }
   const found = packages.map(
@@ -832,7 +832,7 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
           ...ifDefined('listed', pkg.listed),
         })),
         listedAtRequired: options.listedAtRequired,
-        ...ifDefined('installCommand', installCommand),
+        ...ifDefined('installCommands', installCommands),
         restoreCommand,
       },
     },

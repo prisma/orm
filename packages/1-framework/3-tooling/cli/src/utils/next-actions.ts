@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { ifDefined } from '@internal/utils/defined';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import type { NextAction } from '@prisma/cli-engine/protocol';
+import { CliStructuredError, type NextAction } from '@prisma/cli-engine/protocol';
 import { join, relative } from 'pathe';
 import { advisesDbFlag, type CliInvocation, cliCommand } from './printed-command';
 
@@ -15,12 +16,37 @@ export function runCommandAction(label: string, command: string): NextAction {
   return { kind: 'run-command', label, command };
 }
 
-/** Commands to run in order: one as `command`, several as `commands`. */
-export function runCommandsAction(label: string, commands: readonly string[]): NextAction {
-  const [only, ...rest] = commands;
-  return only !== undefined && rest.length === 0
-    ? runCommandAction(label, only)
-    : { kind: 'run-command', label, commands };
+/**
+ * Commands to run in order, one action each, so every renderer shows each command: one under
+ * `label`, several as numbered steps.
+ */
+export function runCommandsActions(label: string, commands: readonly string[]): NextAction[] {
+  return commands.map((command, index) =>
+    runCommandAction(
+      commands.length === 1 ? label : `${label} (step ${index + 1} of ${commands.length})`,
+      command,
+    ),
+  );
+}
+
+/** `error` with `actions` after its own next actions and `meta` merged into its own. */
+export function withNextActions(
+  error: CliStructuredError,
+  actions: readonly NextAction[],
+  meta: Record<string, unknown> = {},
+): CliStructuredError {
+  return new CliStructuredError(error.code, error.message, {
+    severity: error.severity,
+    nextActions: [...error.nextActions, ...actions],
+    diagnostics: error.diagnostics,
+    ...ifDefined('why', error.why),
+    ...ifDefined('where', error.where),
+    ...(error.meta === undefined && Object.keys(meta).length === 0
+      ? {}
+      : { meta: { ...error.meta, ...meta } }),
+    ...ifDefined('docsUrl', error.docsUrl),
+    cause: error,
+  });
 }
 
 /** Advice the user carries out or decides on themselves, such as changing data in the database or choosing between plans; it has no command to run and edits no file. */

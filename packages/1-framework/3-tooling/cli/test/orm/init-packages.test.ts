@@ -130,7 +130,7 @@ describe('init installs a release candidate', () => {
           `Add them with \`npm add --save-exact @prisma/orm-alpha@${RC}\`, then \`npm add "temporal-polyfill@^1.0.8"\`.`,
         ),
         meta: {
-          installCommand: [
+          installCommands: [
             `npm add --save-exact @prisma/orm-alpha@${RC}`,
             'npm add "temporal-polyfill@^1.0.8"',
           ],
@@ -265,8 +265,13 @@ describe('installProjectDependencies', () => {
         { kind: 'run-command', label: 'Run the install yourself', command: `pg@${RC}` },
         {
           kind: 'run-command',
-          label: 'Then add the packages init did not reach',
-          commands: ['npm add dotenv "temporal-polyfill@^1.0.8"', 'npm add -D prisma@latest'],
+          label: 'Then add the packages init did not reach (step 1 of 2)',
+          command: 'npm add dotenv "temporal-polyfill@^1.0.8"',
+        },
+        {
+          kind: 'run-command',
+          label: 'Then add the packages init did not reach (step 2 of 2)',
+          command: 'npm add -D prisma@latest',
         },
       ],
     });

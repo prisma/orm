@@ -2,7 +2,7 @@ import type { NextAction } from '@prisma/cli-engine/protocol';
 import { extname } from 'pathe';
 import { DB_SIGN_COMMAND, EMIT_COMMAND } from '../../orm/init-diagnostics';
 import { type RequiredPeers, requiredPeerSpecifier } from '../../orm/init-required-peers';
-import { runCommandsAction } from '../../utils/next-actions';
+import { runCommandsActions } from '../../utils/next-actions';
 import { formatAddCommands, type PackageManager } from './detect-package-manager';
 
 /**
@@ -92,7 +92,7 @@ export function prisma6SideBySideSetup(inputs: {
             kind: 'edit-file',
             label: `Write ${prisma6ConfigFile} for the Prisma 6 CLI:\n${prisma6Config.trimEnd()}`,
           },
-      runCommandsAction(
+      ...runCommandsActions(
         'Install the Prisma 8 packages',
         formatAddCommands(packageManager, [
           inputs.requiredPeers.facade,
@@ -103,7 +103,7 @@ export function prisma6SideBySideSetup(inputs: {
           ),
         ]),
       ),
-      runCommandsAction(
+      ...runCommandsActions(
         'Install the Prisma 8 CLI, which now takes the name prisma',
         formatAddCommands(packageManager, ['prisma@latest'], { dev: true }),
       ),
