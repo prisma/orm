@@ -2,12 +2,12 @@
 changes:
   - id: orm-update-first-delete-first
     summary: |
-      The ORM write that changes the first matching row is `updateFirst()`, and the one that removes it is `deleteFirst()`. They were `update()` and `delete()`. This applies to a collection of the SQL ORM client and of the MongoDB ORM (`db.orm...`), and to the parameter of a relation callback in the SQL ORM client. The old names are gone. The SQL query builder's `update()` and `delete()` (`db.sql...`) keep their names. The detection matches `.update(` and `.delete(` calls and `['update']` and `['delete']` lookups, so it also matches code that needs no change.
+      The ORM write that changes the first matching row is `updateFirst()`, and the one that removes it is `deleteFirst()`. They were `update()` and `delete()`. This applies to a collection of the SQL ORM client and of the MongoDB ORM (`db.orm...`), and to the parameter of a relation callback in the SQL ORM client. The old names are gone. The SQL query builder's `update()` and `delete()` (`db.sql...`) keep their names. The detection matches `.update(` and `.delete(` calls, with or without space before the `(` and also in the optional form `.update?.(`, and `['update']` and `['delete']` lookups, so it also matches code that needs no change.
     detection:
-      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.(?:update|delete)\('
-        - '\[[''"](?:update|delete)[''"]\]'
+        - '\.(?:update|delete)\s*(?:\?\.\s*)?\('
+        - '\[\s*[''"`](?:update|delete)[''"`]\s*\]'
 ---
 
 # The ORM's single-row writes are `updateFirst()` and `deleteFirst()`
@@ -74,7 +74,9 @@ A project with no type check starts at step 4.
 4. Search the project with the detection's two patterns, and rename each match that is on a collection or on the parameter of a relation callback. The type check does not report these two:
    - a call on a value typed `any`;
    - a call in a JavaScript file the project does not type-check.
-5. Search the project for the places in the next section that the type check and the patterns do not find: `update` and `delete` written as member names (`update(`, `update:`, `delete(`, `delete:`), the strings `'update'`, `'delete'`, `update()` and `delete()`, and Markdown files that show ORM calls.
+
+   In such code, look for an optional call on a collection, such as `collection.update?.(data)`. A plain call to the old name throws a `TypeError` when it runs. The optional call throws nothing: it evaluates to `undefined` and the write does not happen.
+5. Search the project for the places in the next section that the type check and the patterns do not find: `update` and `delete` written as member names (`update(`, `update:`, `delete(`, `delete:`, also with a `?` or a space before the `(` or the `:`), the strings `'update'`, `'delete'`, `update()` and `delete()`, and Markdown files that show ORM calls.
 6. Run the project's tests.
 
 ### Other places that name the two methods
