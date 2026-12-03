@@ -9,6 +9,8 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 - Reviewer: `a41919ab9cdebc744` (round 1 onward; Opus, high effort)
 - From 2026-12-03 (changes of the second walkthrough) a fresh implementer and a fresh reviewer are used. The orchestrator chose the swap: each of the two persistent subagents held a context of about 450,000 to 490,000 tokens, which every further step would read again. Their IDs are added here when they start.
 - Implementer for the changes of the second walkthrough: `af4b1970c8c1ecd5c` (Opus, medium effort)
+- Reviewer from round 11: `a724e657e6779d426` (Opus, high effort)
+- The fixes of round 11 (F7 to F10) go to another fresh implementer, with the findings as its brief; its ID is added when it reports.
 
 ## Orchestrator notes
 
@@ -18,16 +20,19 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 
 ## Scoreboard
 
+State at `a4c99836276aa` on `origin/main` `d546693bc1396` (round 11). The method is `updateFirst` since #31350.
+
 | Done condition (slice spec) | State |
 |---|---|
-| `update` with a callback runs on Postgres, SQLite, MySQL and MariaDB, returns the updated row, one `UPDATE` carries the assignments | met in dispatch 2 (`7e5b16a17c641`, `3687ff75b5c95`; re-run by the reviewer in round 3) |
-| A relation callback beside an expression runs on Postgres | met in dispatch 2 (PGlite, `update-callback.test.ts`) |
-| On MySQL, a key column set by an expression is refused with `ORM.CAPABILITY_MISSING` before any statement | met in dispatch 2 (MySQL and MariaDB, `orm-writes.ts`) |
-| Negative type test for each listed rejection | met: all seven exist and each fails when its check is removed (codec and nullable re-checked by the reviewer) |
-| On a model without relations, negative type tests for an unknown key, a wrong plain value and a column of another codec, each failing when the change to `MutationUpdateInput` is reverted | met in round 2 (all three, and the `() => 5` test, fail with the fix reverted) |
-| No existing type test is changed or removed, other than the four port-test lines; tests may be added (reworded 2026-12-03) | met: against `main` `67eb156f31627`, slice 4's `update-all-callback.types.test-d.ts` has only added lines (9, none removed), and the three port files have their 4 lines |
-| The integration files that cover the change pass locally on the final commit (amended 2026-12-02) | met at `1cd7615804c7e` on `c65be4d0ca6a5`: `wip/integration-r4.log` (13:53, after the last commit at 13:46) runs the 12 files the amended condition names, 167 passed, exit 0. The live-test package also passes on both servers (`wip/live-r4.log`: 186 passed, 1 skipped). |
-| At most 1,000 changed hand-written lines (against `7203ec41c55a4`, after the rebases against `origin/main`) | met: 788 at `3e69e2d99b2a0` against `main` `67eb156f31627` (764 insertions, 24 deletions, without `projects/`, `api.txt` and `api-breaks.json`); 833 with the break records |
+| `updateFirst` with a callback runs on Postgres, SQLite, MySQL and MariaDB, returns the updated row, one `UPDATE` carries the assignments | met (dispatch 2; after the rebase `wip/gate-int-*.log` and `wip/gate-mysql-live.log`, 186 passed, 1 skipped; reviewer re-run in round 11) |
+| A relation callback beside an expression runs on Postgres | met (PGlite, `update-callback.test.ts`; re-run in round 11) |
+| On MySQL, a key column set by an expression is refused with `ORM.CAPABILITY_MISSING` before any statement | met (MySQL and MariaDB, `orm-writes.ts`, `wip/gate-mysql-live.log`) |
+| Negative type test for each listed rejection | met: all seven exist; in round 11 each check (codec, nullability, list, `ExactKeys`) was removed in turn and the tests that guard it failed |
+| On a model without relations, negative type tests for an unknown key, a wrong plain value and a column of another codec, each failing when the change to `MutationUpdateInput` is reverted | met (round 11: with `UpdateRelationFields` replaced by `RelationMutationFields`, exactly the four tests of that `describe` fail) |
+| No existing type test is changed or removed, other than the four port-test lines and the tests that expected the object form to refuse an expression (amendment 4) | met: against `d546693bc1396`, `update-all-callback.types.test-d.ts` has only additions; `codec-async`, `codec-input-types` and `generated-contract-types` strip the expression member with `Exclude<…, Expression<ScopeField>>` and assert the same plain types as before; the three port files have their 4 lines |
+| Object form of `updateFirst`, `updateAll`, `updateAndCount`: a column of the codec accepted; another codec, a nullable expression, a list expression refused; `upsert` still refuses an expression | met (`update-object-form.types.test-d.ts`; each negative test fails when its check is removed, the `upsert` test fails when `upsert` takes `ScalarUpdateValues`) |
+| The integration files that cover the change pass locally on the final commit (amended 2026-12-02) | met at `a4c99836276aa`: reviewer run in round 11 of the 12 files (9 under `test/sql-orm-client/` and the 3 port files), 167 passed, no type errors (`wip/r11/integration-12.log`, `wip/r11/integration-ports.log`) |
+| At most 1,000 changed hand-written lines | met: 934 against `d546693bc1396` (876 insertions, 58 deletions, without `projects/`, `api.txt` and `api-breaks.json`); 950 with the break records |
 
 ## Findings log
 
@@ -110,6 +115,52 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 - **Evidence:** scratch edit, file restored from a copy (`git status` clean afterwards). The conditional was made `{ many?: never }` for both branches; `pnpm test test/update-callback.types.test-d.ts test/update-all-callback.types.test-d.ts` then passes all 45 tests.
   - A scratch type test (deleted) shows the branch works today: on the soft-delete `Tag`, `update(() => ({ labels: textList }))` and `update(() => ({ notes: textList }))` compile (`notes` has nullable elements); `update(() => ({ name: textList }))` is refused.
 - **Change wanted:** add `labels: textList` (or `notes: textList`) to the positive test, or one test of its own, so that the list branch is pinned. Alternatively, drop the conditional and refuse `many: true` for every field, and change the spec row; the implementer's own reading is that nothing in an ORM callback can produce a list expression.
+
+### F7 — low — no run-time test of an expression in the object form
+
+**Status: open (round 11).**
+
+- **Where:** `packages/3-extensions/sql-orm-client/test/update-callback.test.ts` (and slice 4's `update-all-callback.test.ts`); the claim it would pin is README line 189 ("in the callback or the object form") and lines 428-429.
+- **What is wrong:** the operator's request 3 asked for a test that passes an expression through the object form without a cast, "if one can be obtained outside a callback". The implementer reported that none can be, apart from the tsquery builders. For an application that is true in practice: `param` returns a `ParamRef`, which is not an expression; `fullTextDocument` is not one; only `toTsquery` and its siblings from the Postgres `full-text` entry are, for a field of codec `pg/tsquery@1`, which no fixture has. But a test does not need an application's source of expressions: an object literal with `returnType` and `buildAst` compiles in the object form of all three methods without a cast, as `callback-tools.edge-cases.test.ts:62-68` builds one already.
+- **Evidence:** scratch `test/zz-review-r11.test.ts` (deleted; copy in `wip/r11/`), package typecheck clean with it, 5 of 5 passed on the mock runtime:
+  - `updateFirst({ title: 'Draft', views: { returnType: { codecId: 'pg/int4@1', nullable: false }, buildAst: () => ColumnRef.of('posts', 'user_id') } })` sends `UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."user_id" WHERE "posts"."id" = $2 RETURNING …`, params `['Draft', 1]`;
+  - `updateAll` and `updateAndCount` with the same value send `SET "views" = "posts"."user_id"`;
+  - `updateFirst` and `updateAll` setting `id` this way without `returning` reject with `ORM.CAPABILITY_MISSING` and send no statement.
+- **Why low:** the object form and the callback form share every step after `#updateData`, which returns an object unchanged, and the callback tests cover those steps. Nothing pins the object form to that path if a later change binds its values again (the design decision 10 rejected after building it).
+- **Close:** add one mock-runtime test for `updateFirst`'s object form with such a literal (the SQL and the key-column refusal), or record the operator's acceptance of the gap in the spec.
+
+### F8 — low — three README and skill statements are inexact for `updateFirst`
+
+**Status: open (round 11).** Found by the implementer's fact checker; checked against the code.
+
+- **`packages/3-extensions/sql-orm-client/README.md:159`, "a to-one `connect` or `create` … a to-one `disconnect()`":** only a relation the record holds the key for adds to the record's `UPDATE`. `partitionByOwnership` (`src/relation-mutations.ts:154`) puts only cardinality `N:1` in `parentOwned`, which `addBeforeWrite` turns into key payloads and `nullColumns`. The key-holding side of a one-to-one is `N:1` in the contract (`Profile.user` in `test/fixtures/generated/contract.json`); the other side (`User.profile`, `1:1`) is child-owned, and its `connect`, `create` and `disconnect` write the other table. "Many-to-one" alone, as the fact checker proposes, leaves out the key-holding one-to-one side in the README's own vocabulary (lines 407 and 458).
+- **Same sentence, "a second `UPDATE` after the first":** `updateFirstGraph` (`src/statement-graph/collection-graphs.ts:259-271`) sends no `UPDATE` of the record when the callback returns no values, no key payload is added and the model has no update default; the conditional unlink is then the only `UPDATE`.
+- **README line 138 and `skills/prisma-8/references/queries-postgres.md:358`, "It runs once per call":** `updateFirst` calls the callback inside `run` of `runOrmCall`, which a middleware that answers the call skips (round 4); then it runs zero times.
+- **Close, corrected sentences:**
+  - README 159: "In `updateFirst`, a `connect` or `create` on a relation the record holds the key for (a many-to-one relation, or the side of a one-to-one relation that holds the key) adds the foreign key it sets to the same `UPDATE`, after the update defaults; a `disconnect()` without criteria on such a relation adds its `null` before them; and a `disconnect` with criteria sets the foreign key in a separate `UPDATE`, after the record's own `UPDATE` when one is sent."
+  - README 138: "It runs at most once per call, not once per row (`updateFirst` does not call it when a middleware answers the call), and …"; the skill sentence the same way, or "It runs once per call, not per row, unless a middleware answers an `updateFirst` call".
+
+### F9 — should-fix — the upgrade fragment misstates how a changed call is found, and two examples
+
+**Status: open (round 11).** Both copies, `upgrade-instructions/pending/orm-update-callback/{app,extension}/instructions.md`.
+
+- **Line 59, "a function passed by name, and an object held in a variable, are found by the new type error or by reading each `updateFirst` call":** a function passed by name whose result type-checks compiles now and compiled before. Probe at HEAD on `Comment`: `const fn = () => ({ body: 'x' }); comment.updateFirst(fn)` compiles; on `main` it compiled too and ran as `update({})`. The type error never names it, so an agent that takes the first of the two ways misses exactly the call that now writes where it wrote nothing, which the section asks it to report. That is why this is should-fix.
+- **Line 56, "A function, such as `updateFirst(() => 5)`, … Now … the values it returns are written":** `() => 5` no longer compiles (probe and the type test "refuses a callback that returns no object"); the example names the one kind of function the "Now" sentence does not describe.
+- **Line 5, "`updateFirst<Values>(...)`":** the first type parameter is `Self extends HasWhere`. On `main`, `matching.updateFirst<{ title: string }>(…)` was TS2344 already; `matching.updateFirst<typeof matching>(…)` compiled, and is TS2558 now.
+- **Lines 12 and 50 (`orm-update-first-parameter-field`), "Write `MutationUpdateInput<Contract, 'Post'>['comments']`":** right for a relation field, but the detection also matches a scalar field (`[0]['title']`), and `MutationUpdateInput<…>['title']` now includes `Expression`, so the rewrite does not name the type the parameter's field had. `ScalarUpdateInput<Contract, 'Post'>['title']` does.
+- **Close, corrected sentences (both copies):**
+  - 59: "The detection finds a function written inline in the call. An object held in a variable is found by the new type error. A function passed by name is found by the type error only when its result does not type-check; otherwise only by reading each `updateFirst` call on a model without relations." Optionally add a pattern such as `'\.update(?:First)?\(\s*[\w$.]+\s*\)'`, as #31339's fragment does.
+  - 56: "A function, such as `updateFirst(() => ({ body: 'x' }))`, ran as `updateFirst({})` … Now it is the callback form: its result is type-checked, and the values it returns are written. A function whose result is not an object of the model's fields, such as `() => 5`, no longer compiles."
+  - 5: "such as `updateFirst<typeof posts>(...)`".
+  - 50 (and the summary at 12): add "For a scalar field, write `ScalarUpdateInput<Contract, 'Post'>['title']`, which has the type the parameter's field had; `MutationUpdateInput<…>['title']` now also includes `Expression`."
+
+### F10 — low — a test file's header says `MutationUpdateInput` carries plain values
+
+**Status: open (round 11).**
+
+- **Where:** `packages/3-extensions/sql-orm-client/test/codec-async.types.test-d.ts:9`, "Write surfaces: `CreateInput`, `MutationUpdateInput`, … carry plain `T` for field positions."
+- **What is wrong:** a scalar field of `MutationUpdateInput` is now `T | Expression<…>`; the file's tests read it through `PlainValues`, which strips the expression. The header's point (no `Promise<T>`) still holds; its wording no longer does.
+- **Close:** "carry plain `T`, never `Promise<T>`, for field positions; `MutationUpdateInput` also takes an expression, which `PlainValues` removes before the assertions", or drop `MutationUpdateInput` from that list.
 
 ## Round notes
 
@@ -657,3 +708,88 @@ No test file changed. `origin/main` has moved to `2418f76c2d40d`; comparisons ar
 **Findings.** F1 to F6 are closed; none is open.
 
 **Verdict for the slice at `5a6b7481441a9`:** SATISFIED.
+
+### Round 11 (second walkthrough, rebase onto the `updateFirst` rename)
+
+Reviewer: a fresh subagent. Scope: `git diff origin/main...HEAD` at `a4c99836276aa`, 6 commits on `d546693bc1396` (#31350); old head `backup/update-callback-before-rebase`. Scratch files went to `wip/r11/`; every source edit was restored, and `git status --short` showed only this record afterwards.
+
+**1. Requests 2 to 5, and nothing else.**
+- I normalised the slice diff of the old head (`67eb156f31627..backup/update-callback-before-rebase`) and of the new one by replacing `updateFirst`/`deleteFirst` with `update`/`delete`, and compared the two (`wip/r11/old-norm.diff`, `new-norm.diff`). `src/` and every test file are identical between them. The differences are the README sentence on unknown keys, the two "Writes without `RETURNING`" bullets, the fragment's rename paragraph and `(?:First)?` in its patterns, the exception clause in `orm-update-input-scalar-field-expression`, `api.txt`, and the break records (now edits of #31350's records instead of five new ones).
+- So the behaviour is the one round 10 accepted plus requests 2 to 5. At run time only `#updateData`'s parameter type changed (it accepts `MutationUpdateInput`); its body returns an object unchanged, as before.
+- Request 3: `MutationUpdateInput = ScalarUpdateValues & UpdateRelationFields`; `MutationUpdateValues` is gone from `src/` and from `api.txt`; `updateAll` and `updateAndCount` take `ScalarUpdateValues` in both signatures; `upsert` keeps `ScalarUpdateInput` (`collection.ts:2313-2329`). `relation-mutations.ts:49` and `nested-mutations.ts:1287` take the type of a `Contract<SqlStorage>, string` input and a `castAs`; nested writes use `RelationMutationUpdateAllData`, which is unchanged, so what nested writes accept is unchanged.
+- Request 5: `ExactKeys<Values, Allowed>` is the operator's shape; no other helper of that kind exists in the package (`git grep`); it is not exported from the entry point.
+- Requests 2 and 4: the variant test reads `t.priority` after `variant('feature')`; on the base `Task` collection the same read is TS2339 (probe), so the test fails if the variant is not passed. The mutator test and its helper are gone, and "takes a relation callback beside a value" keeps a relation callback in an accepted call. The imports of `ModelCallbackTools` and `VariantAwareModelAccessor` are gone.
+
+**2. Types.** Scratch `test/zz-review-r11.types.test-d.ts` (copy in `wip/r11/`), type-checked with the package's `tsc` at HEAD and with `main`'s `types.ts` and `collection.ts` copied in (restored with `git checkout`):
+
+| Case | `main` | HEAD |
+|---|---|---|
+| Object form, literal with an unknown key, all three methods | refused | refused |
+| Held `{ nope: 1 }`, all three methods | refused | refused |
+| Wrong plain value, `null` for a non-null field, all three | refused | refused |
+| Discriminator, all three (polymorphic `Task`) | refused | refused |
+| Relation in the object form of `updateAll`, `updateAndCount` | refused | refused |
+| Expression in `upsert`'s `update` | refused | refused |
+| `Comment` (no relations): `updateFirst(fn)` with `fn` returning `{ nope: 1 }`; held `{ nope: 1 }`; `() => 5` | compile | refused (F1 stays closed) |
+| `Comment`: `updateFirst(fn)` with `fn` returning `{ body: 'x' }` | compiles | compiles |
+| Concrete `ScalarUpdateInput<…, 'Post'>` value to the three methods | compiles | compiles |
+| Generic `ScalarUpdateInput<C, M>` to `updateAll`, `updateAndCount` | compiles | compiles |
+| Generic `ScalarUpdateInput<C, M>` to `updateFirst` | TS2345 | TS2345 |
+| Generic `MutationUpdateInput<C, M>` to `updateFirst` | compiles | compiles |
+| `MutationUpdateInput` value as `upsert`'s `update`; its `title` read as `string \| undefined` | compile | refused (named in `orm-update-input-scalar-field-expression`) |
+| `updateFirst<typeof matching>(…)` | compiles | TS2558 (named in `orm-update-one-type-argument`) |
+| `updateFirst<{ title: string }>(…)` | TS2344 | TS2558 |
+
+Nothing that compiled before stops compiling other than what the fragment names. Not probed: a custom collection class that overrides `updateAll` or `updateFirst` with the old parameter types.
+
+**4. Tests can fail.** Each check removed in a scratch edit of `src/types.ts` or `src/collection.ts` (restored from a copy), then the package's `tsc`:
+- `codecId: string`: the three object-form tests "refuses a column of another codec", and the callback tests at `update-callback.types.test-d.ts:89` and `update-all-callback.types.test-d.ts:110`, report TS2578.
+- `nullable: boolean`: the three object-form nullable tests and the two callback ones.
+- List branch `{ many?: never }` → `unknown`: the three object-form list tests and the two callback ones.
+- `ExactKeys` without its `never` mapping: the unknown-key tests of both callback files (ten directives).
+- `UpdateRelationFields` → `RelationMutationFields`: the four negative tests on `Comment`.
+- `upsert`'s `update` → `ScalarUpdateValues`: the `upsert` test.
+- The three files with `PlainValues`: each asserts the same plain type as on `main`, read through `Exclude<…, Expression<ScopeField>>`. `Exclude` keeps a `Promise`, `any` or a wrong plain type, so each assertion still fails for what it failed for before. The header of `codec-async.types.test-d.ts` is now inexact (F10).
+- `pnpm test` no longer runs `*.test-d.ts` (vitest reports "No test files found" for them since `0eaeaa251128f`); the type tests are enforced by the package's `typecheck` and the repository typecheck. The implementer's typecheck gate has 0 errors.
+
+**3. Run time with an expression in the object form.** `updateFirst` → `runOrmCall` → `#updateFirst` → `#updateData` (returns the object) → `parseMutationInput` → `updateFirstGraph` → `updateAst` (`isExpression(value) ? value.buildAst() : param`). `updateAll` and `updateAndCount` → `updateValuesOf(…, #updateData(data))` → `updateAllGraph` → `updateAst`. The key-column refusal is `Update.checkIfCanRun` on the built `UPDATE`, whichever form produced it. A scratch mock-runtime test confirms the SQL and the refusal for the object form (F7). The implementer's claim is true for an application; it is not a reason a test cannot exist (F7).
+
+**5. The rename.** Every added line that names `update` or `delete` is a change id, a test-file name, `upsert`'s `update` key, `RelationMutationFields<…, 'update', …>`, or a detection pattern that matches both names on purpose. No test title, README, skill or fragment sentence refers to a collection or relation-mutator method `update` or `delete` as current.
+
+**6. Upgrade fragment.** Every statement checked against the probes above and the code:
+- `orm-update-one-type-argument`, `orm-update-callback-list-expression-for-scalar-field`, `orm-update-input-scalar-field-expression`: true, apart from the example in the summary of the first (F9). "A value typed `ScalarUpdateInput` is still accepted by `updateFirst`, `updateAll` and `updateAndCount`" holds for a concrete model; for a generic `M` it never held for `updateFirst`, and still holds for the other two.
+- `orm-update-first-parameter-field`: the rewrite is right for a relation field only (F9).
+- `orm-update-function-on-model-without-relations`: the before/after of each form is true; the example `() => 5` and the sentence on how calls are found are not (F9).
+- Detection: `(?:First)?` matches both names; `(?!\s*\[)` still excludes the MongoDB array form under either name; `Parameters<[^>]*update[^>]*>\[0\]\[` matches `['update']` and `['updateFirst']` lookups.
+- With #31350's fragment, in either order: callback first, the intro paragraph names the rename and every pattern matches the old name, so the calls are found before they are renamed, and its rewrites (`MutationUpdateInput<…>['comments']`, dropping a type argument) do not depend on the name. Rename first, #31350's step 1 turns `Parameters<typeof users['update']>[0]['posts']` into the `updateFirst` lookup, which then fails to compile, and this fragment's pattern and type error find it. Neither order tells the user a wrong thing beyond F9.
+
+**7. Fact checker's list.**
+- "to-one" → "many-to-one": real, but "many-to-one" alone is not the fix (F8).
+- "second `UPDATE`": real when no first `UPDATE` is sent (F8).
+- "runs once per call": real for `updateFirst` when a middleware answers (F8).
+- `updateFirst<Values>` → `updateFirst<typeof users>`: real (F9).
+- `updateFirst(() => 5)` is now a type error: real (F9).
+- "a function passed by name is found by the new type error": real, and it can make an agent miss a call that now writes (F9, should-fix).
+
+**8. API record.**
+- `pnpm api:check`: "all 21 lists match the build" (`wip/r11/api-check.log`).
+- Fingerprints, computed with `scripts/public-api/fingerprint.mjs` (`wip/r11/fp.mjs`): `Collection` `251f4bebdb767510` on `main` → `90b38dca257f2a73` at HEAD; `orm` `9ed277b37c6b7a2b` → `74d32d73c174965f`; `SupabaseDb` and `SupabaseSchemasDb` unchanged (`0574186aacc47977`, `104e7a571f55dfe5`), because that package's `api.txt` did not change. All four records carry these values. `MutationUpdateInput` is `04261339e7d60b10` at HEAD, as the implementer computed.
+- **No record is needed for `MutationUpdateInput`.** `compat.mjs` compares a type export as `requireAssignableTo<current.X<never, never>, release.X<never, never>>` (`typeArguments` fills each required parameter with `never`). At HEAD, `MutationUpdateInput<never, never>` is `{ [x: string]: unknown }`; on `main` it is `Partial<DefaultModelInputRow<never, never, never>> & Partial<{}>`, whose values are `unknown`; the HEAD type is assignable to the `main` type (scratch type test). So the comparison passes, as it did for `ScalarUpdateValues` on CI in round 10.
+- Reasons: each states what changed and is true; the `Collection` reasons name the union parameter and `Expression` in `MutationUpdateInput`.
+
+**9. #31339 (`origin/worktree/update-expressions-nested-update-callback` at `1ff76aa6ee884`, read only) once this branch is on `main`:**
+- Does not compile: `RelationUpdateCallback` (`types.ts`, about line 2144 there) returns `ExactUpdateValues<Values, TContract, ModelName, NsId> & { … }`; the type no longer exists. `ExactKeys<Values, ScalarUpdateValues<TContract, ModelName, NsId>> & { … }` is the same type.
+- Changes meaning: its nested callbacks get the list check of `ScalarUpdateValues` (an expression typed `many: true` refused for a field that is not a list). Its tests do not use one.
+- Text that becomes false: its README "A collection's `updateFirst` and `upsert` take the object form only" and the skill reference "a collection's `updateFirst` and `upsert` take the object form only"; this branch's README "The types of `upsert` and of the nested writes of a relation take plain values only" and "`upsert` and the nested writes of a relation take the object form only" become false for the nested callback. The nested object form (`RelationMutationUpdateAllData`) still refuses an expression while the top-level object form takes one; whoever merges second states which.
+- Conflicts: both edit the same paragraphs of "Updating with expressions", the same sentence of the skill reference, `test/integration/test/sql-orm-client/update-callback.test.ts`, `unique-key-writes-sqlite.test.ts`, `orm-writes.ts`, `api.txt`, and the `Collection` type/value and `orm` value records of `orm-family-sql/api-breaks.json` (#31339 sets `56394db51d17c50f` and `aa06a9957aba71ed`); the fingerprints have to be recomputed on the merged `api.txt`, and the reasons joined.
+- Its fragment's patterns overlap this one's; both report rather than edit, so an agent may report the same call twice.
+
+**10. Repository rules.** Added lines in `*.ts`: no comments, no `any`, no bare `as` in `src/` (the two `as` are in test files), no import with a file extension other than the existing `.json` import, no "should" in test titles. The run-time tests assert whole statement lists and whole rows with an explicit `select`, as in rounds 1 and 3.
+
+**Gates.** Logs `wip/gate-*.log` were written between 18:15 and 18:26, after the code commit at 18:13 (later commits are documents and records); typecheck 0 errors; live tests 186 passed, 1 skipped. I re-ran `pnpm api:check` and the 12 integration files (167 passed). Not re-run: build, repo-wide typecheck, lint, `lint:deps`, `lint:ratchets`, `lint:skills`, upgrade coverage, the live tests.
+
+**For the orchestrator.**
+1. The amendment says the older passages of the slice spec "are rewritten to the final names when the change is implemented". They are not: the signature block (`ExactMutationUpdateValues`), "Types" (`MutationUpdateValues`, `ExactUpdateValues` keeps its name), "API changes" ("New export `MutationUpdateValues`"), "Scope", the edge-case row on a model with relations and no scalar fields, and "Open questions" still name the removed types, and `update` throughout.
+2. #31339: the items under point 9 are for whichever pull request merges second.
+
+**Verdict for the slice at `a4c99836276aa`:** ANOTHER ROUND NEEDED, for F9 (should-fix: two sentences and two examples in both fragment copies). F7, F8 and F10 are low.
