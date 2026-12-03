@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   detectPackageManager,
   formatAddArgs,
+  formatAddCommand,
   formatAddDevArgs,
   formatRemoveCommand,
   formatRunCommand,
@@ -205,6 +206,69 @@ describe('formatAddDevArgs', () => {
 
   it('uses -D for other managers', () => {
     expect(formatAddDevArgs('npm', ['prisma'])).toEqual(['add', '-D', 'prisma']);
+  });
+});
+
+describe('printed add commands for exact versions', () => {
+  const EXACT = ['@prisma/orm-postgres@8.0.0-rc.28', '@prisma/orm-framework@8.0.0-rc.28'];
+
+  it.each([
+    ['npm', ['add', '--save-exact', ...EXACT]],
+    ['pnpm', ['add', '--save-exact', ...EXACT]],
+    ['yarn', ['add', '--exact', ...EXACT]],
+    ['bun', ['add', '--exact', ...EXACT]],
+    ['deno', ['add', ...EXACT.map((spec) => `npm:${spec}`)]],
+  ] as const)('%s saves exact versions exactly', (pm, args) => {
+    expect(formatAddArgs(pm, [...EXACT])).toEqual(args);
+  });
+
+  it.each([
+    ['npm', ['add', '-D', '--save-exact', ...EXACT]],
+    ['pnpm', ['add', '-D', '--save-exact', ...EXACT]],
+    ['yarn', ['add', '-D', '--exact', ...EXACT]],
+    ['bun', ['add', '-D', '--exact', ...EXACT]],
+    ['deno', ['add', '--dev', ...EXACT.map((spec) => `npm:${spec}`)]],
+  ] as const)('%s saves exact development dependencies exactly', (pm, args) => {
+    expect(formatAddDevArgs(pm, [...EXACT])).toEqual(args);
+  });
+
+  it.each([
+    ['a caret range', ['pg@^8.22.0']],
+    ['a tilde range', ['@prisma/orm-postgres@~8.1.0']],
+    ['a bare name', ['dotenv']],
+    ['a dist-tag', ['prisma@latest']],
+    ['a major only', ['@prisma/client@7']],
+    ['exact versions beside a bare name', [...EXACT, 'dotenv']],
+  ])('adds no flag for %s', (_case, specs) => {
+    expect({
+      add: formatAddArgs('npm', [...specs]),
+      dev: formatAddDevArgs('npm', [...specs]),
+    }).toEqual({
+      add: ['add', ...specs.map(quoteSpec)],
+      dev: ['add', '-D', ...specs.map(quoteSpec)],
+    });
+  });
+
+  it('prints exact versions and the rest as two commands', () => {
+    expect({
+      npm: formatAddCommand('npm', [...EXACT, 'dotenv', 'pg@^8.22.0']),
+      yarnDev: formatAddCommand('yarn', [...EXACT, '@types/node'], {
+        dev: true,
+      }),
+    }).toEqual({
+      npm: `npm add --save-exact ${EXACT.join(' ')} && npm add dotenv "pg@^8.22.0"`,
+      yarnDev: `yarn add -D --exact ${EXACT.join(' ')} && yarn add -D @types/node`,
+    });
+  });
+
+  it('prints one command when every spec is exact, or none is', () => {
+    expect({
+      exact: formatAddCommand('pnpm', [...EXACT]),
+      rest: formatAddCommand('pnpm', ['dotenv', 'pg']),
+    }).toEqual({
+      exact: `pnpm add --save-exact ${EXACT.join(' ')}`,
+      rest: 'pnpm add dotenv pg',
+    });
   });
 });
 

@@ -2,7 +2,7 @@ import type { NextAction } from '@prisma/cli-engine/protocol';
 import { extname } from 'pathe';
 import { DB_SIGN_COMMAND, EMIT_COMMAND } from '../../orm/init-diagnostics';
 import { type RequiredPeers, requiredPeerSpecifier } from '../../orm/init-required-peers';
-import { formatAddArgs, formatAddDevArgs, type PackageManager } from './detect-package-manager';
+import { formatAddCommand, type PackageManager } from './detect-package-manager';
 /**
  * What a Prisma 6 project needs to run Prisma 8 beside Prisma 6 with the Prisma 6 schema as the
  * contract source. Both CLIs are published as `prisma`, and the Prisma 6 CLI reads
@@ -69,7 +69,6 @@ export function prisma6SideBySideSetup(inputs: {
     '});',
     '',
   ].join('\n');
-  const add = (args: readonly string[]) => [packageManager, ...args].join(' ');
   return {
     prismaConfig,
     prisma6Config,
@@ -94,21 +93,19 @@ export function prisma6SideBySideSetup(inputs: {
       {
         kind: 'run-command',
         label: 'Install the Prisma 8 packages',
-        command: add(
-          formatAddArgs(packageManager, [
-            inputs.requiredPeers.facade,
-            ...inputs.requiredPeers.packages.map(requiredPeerSpecifier),
-            'dotenv',
-            ...inputs.peerPackages.filter(
-              (name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name),
-            ),
-          ]),
-        ),
+        command: formatAddCommand(packageManager, [
+          inputs.requiredPeers.facade,
+          ...inputs.requiredPeers.packages.map(requiredPeerSpecifier),
+          'dotenv',
+          ...inputs.peerPackages.filter(
+            (name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name),
+          ),
+        ]),
       },
       {
         kind: 'run-command',
         label: 'Install the Prisma 8 CLI, which now takes the name prisma',
-        command: add(formatAddDevArgs(packageManager, ['prisma@latest'])),
+        command: formatAddCommand(packageManager, ['prisma@latest'], { dev: true }),
       },
       {
         kind: 'edit-file',

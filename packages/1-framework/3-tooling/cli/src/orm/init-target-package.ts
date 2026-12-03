@@ -6,7 +6,7 @@ import { type } from 'arktype';
 import { join, relative } from 'pathe';
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import {
-  formatAddArgs,
+  formatAddCommand,
   formatInstallCommand,
   formatRemoveCommand,
   type PackageManager,
@@ -106,7 +106,7 @@ export function installCommand(
   packageManager: PackageManager,
   packages: readonly string[],
 ): string {
-  return [packageManager, ...formatAddArgs(packageManager, [...packages])].join(' ');
+  return formatAddCommand(packageManager, packages);
 }
 
 /** The facade and the contribution it exports, with what installing it changed. */

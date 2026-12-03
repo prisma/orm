@@ -1,5 +1,6 @@
 import type { PackageOperations } from '@prisma/cli-engine';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
+import { addGroups } from '../commands/init/detect-package-manager';
 
 /**
  * Packages init never lists in the project, though `@prisma/orm-toolchain` names them as peers. The
@@ -10,8 +11,9 @@ import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 export const PROVIDED_BY_CLI: ReadonlySet<string> = new Set(['@prisma/cli-engine']);
 
 /**
- * Adds the runtime and development dependencies through the engine's package manager. Returns the
- * first failure it reports, or `undefined` when both installs succeed.
+ * Adds the runtime and development dependencies through the engine's package manager, each in the
+ * groups of {@link addGroups}, so a spec at an exact version is saved exactly. Returns the first
+ * failure it reports, or `undefined` when every install succeeds.
  */
 export async function installProjectDependencies(ctx: {
   readonly packages: PackageOperations;
@@ -23,16 +25,16 @@ export async function installProjectDependencies(ctx: {
     [ctx.deps, false],
     [ctx.devDeps, true],
   ] as const) {
-    if (packages.length === 0) {
-      continue;
-    }
-    const installed = await ctx.packages.install({
-      packages,
-      cwd: ctx.cwd,
-      ...(dev ? { dev } : {}),
-    });
-    if (!installed.ok) {
-      return installed.failure;
+    for (const group of addGroups(packages)) {
+      const installed = await ctx.packages.install({
+        packages: group.packages,
+        cwd: ctx.cwd,
+        ...(dev ? { dev } : {}),
+        ...(group.exact ? { exact: true } : {}),
+      });
+      if (!installed.ok) {
+        return installed.failure;
+      }
     }
   }
   return undefined;

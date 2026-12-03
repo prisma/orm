@@ -2,7 +2,11 @@ import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { formatSourceDiagnostic } from '../../control-api/operations/load-contract-source';
 import { CliStructuredError } from '../../utils/cli-errors';
-import { formatAddArgs, formatInstallCommand, type PackageManager } from './detect-package-manager';
+import {
+  formatAddCommand,
+  formatInstallCommand,
+  type PackageManager,
+} from './detect-package-manager';
 import type { Prisma6SideBySideSetup } from './prisma6-side-by-side';
 import {
   KNOWN_TARGET_PACKAGES,
@@ -773,7 +777,7 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
   const { packageName, packages, packageManager } = options;
   const restoreCommand = formatInstallCommand(packageManager);
   const addCommand = (specifiers: readonly string[]) =>
-    [packageManager, ...formatAddArgs(packageManager, [...specifiers])].join(' ');
+    formatAddCommand(packageManager, specifiers);
   const steps: string[] = packages.flatMap((pkg) => {
     switch (pkg.fix.case) {
       case 'change-exact':

@@ -135,8 +135,8 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
           `@prisma/orm-postgres@${VERSION}`,
           `@prisma/orm-framework@${VERSION}`,
           `@prisma/orm-toolchain@${VERSION}`,
-          'temporal-polyfill@^1.0.8',
         ],
+        ['add', 'temporal-polyfill@^1.0.8'],
       ]);
       expect(
         installs.flat().filter((arg) => arg === 'pg' || arg.startsWith('@prisma/cli-engine')),
@@ -359,7 +359,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       expect(run.exitCode).toBe(0);
       expect(initLoads).toBe(1);
       expect(JSON.stringify(run.json)).toContain(
-        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, pg, \\"temporal-polyfill@^1.0.8\\"`,
+        `Install the project dependencies with \`pnpm add --save-exact @prisma/orm-postgres@${VERSION} @prisma/orm-framework@${VERSION} && pnpm add dotenv pg \\"temporal-polyfill@^1.0.8\\"\` and`,
       );
     },
     timeouts.coldTransformImport,
@@ -404,11 +404,11 @@ describe('init --skip-install with a required peer installed at another version'
           meta: {
             packageName: '@prisma/orm-postgres',
             packages: [{ name: '@prisma/orm-framework', found: '8.0.0', required: VERSION }],
-            installCommand: `pnpm add @prisma/orm-framework@${VERSION}`,
+            installCommand: `pnpm add --save-exact @prisma/orm-framework@${VERSION}`,
           },
           nextActions: expect.arrayContaining([
             expect.objectContaining({
-              label: `Add them with \`pnpm add @prisma/orm-framework@${VERSION}\`. ${IF_PINNED}`,
+              label: `Add them with \`pnpm add --save-exact @prisma/orm-framework@${VERSION}\`. ${IF_PINNED}`,
             }),
           ]),
         },
@@ -443,7 +443,7 @@ describe('init --skip-install with a required peer installed at another version'
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
             expect.objectContaining({
-              label: `Add them with \`pnpm add @prisma/orm-framework@${VERSION}\`. ${IF_PINNED}`,
+              label: `Add them with \`pnpm add --save-exact @prisma/orm-framework@${VERSION}\`. ${IF_PINNED}`,
             }),
           ]),
         },

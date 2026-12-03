@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { detect, getUserAgent } from 'package-manager-detector/detect';
 import { join } from 'pathe';
+import { exactVersionOf } from '../../orm/init-version-lines';
 
 export type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun' | 'deno';
 
@@ -97,18 +98,65 @@ export function quoteSpec(spec: string): string {
   return SHELL_SPECIAL.test(spec) ? `"${spec.replaceAll('"', '\\"')}"` : spec;
 }
 
-/** The arguments of a printed add command; each spec is quoted with {@link quoteSpec}. */
-export function formatAddArgs(pm: PackageManager, packages: string[]): string[] {
-  if (pm === 'deno') {
-    return ['add', ...packages.map((p) => quoteSpec(`npm:${p}`))];
-  }
-  return ['add', ...packages.map(quoteSpec)];
+/** Whether a spec names one exact version, as `@prisma/orm-postgres@8.0.0-rc.28` does. */
+export function isExactSpec(spec: string): boolean {
+  const at = spec.lastIndexOf('@');
+  return at > 0 && exactVersionOf(spec.slice(at + 1)) !== undefined;
 }
 
-/** The arguments of a printed add command for development dependencies, quoted as {@link formatAddArgs} quotes them. */
-export function formatAddDevArgs(pm: PackageManager, packages: string[]): string[] {
-  if (pm === 'deno') {
-    return ['add', '--dev', ...packages.map((p) => quoteSpec(`npm:${p}`))];
-  }
-  return ['add', '-D', ...packages.map(quoteSpec)];
+/**
+ * Specs in the groups an add saves them in: those naming one exact version, which the package
+ * manager is told to save exactly, then the rest, saved as given. npm's flag would turn a range
+ * into the version it resolves, so the two never share a command. Empty groups are left out.
+ */
+export function addGroups(
+  packages: readonly string[],
+): { readonly packages: readonly string[]; readonly exact: boolean }[] {
+  return [
+    { packages: packages.filter(isExactSpec), exact: true },
+    { packages: packages.filter((spec) => !isExactSpec(spec)), exact: false },
+  ].filter((group) => group.packages.length > 0);
+}
+
+/** deno writes the spec as given and rejects `--save-exact`. */
+const SAVE_EXACT_FLAG: Record<PackageManager, readonly string[]> = {
+  npm: ['--save-exact'],
+  pnpm: ['--save-exact'],
+  yarn: ['--exact'],
+  bun: ['--exact'],
+  deno: [],
+};
+
+function addArgs(pm: PackageManager, devFlags: readonly string[], packages: readonly string[]) {
+  const exact = packages.length > 0 && packages.every(isExactSpec) ? SAVE_EXACT_FLAG[pm] : [];
+  const specs = pm === 'deno' ? packages.map((p) => `npm:${p}`) : packages;
+  return ['add', ...devFlags, ...exact, ...specs.map(quoteSpec)];
+}
+
+/**
+ * The arguments of a printed add command; each spec is quoted with {@link quoteSpec}. When every
+ * spec names an exact version, the command carries the package manager's flag to save it exactly.
+ */
+export function formatAddArgs(pm: PackageManager, packages: readonly string[]): string[] {
+  return addArgs(pm, [], packages);
+}
+
+/** The arguments of a printed add command for development dependencies, as {@link formatAddArgs} builds them. */
+export function formatAddDevArgs(pm: PackageManager, packages: readonly string[]): string[] {
+  return addArgs(pm, [pm === 'deno' ? '--dev' : '-D'], packages);
+}
+
+/**
+ * The printed command that adds `packages` as the install does: one add per group of
+ * {@link addGroups}, joined with `&&`.
+ */
+export function formatAddCommand(
+  pm: PackageManager,
+  packages: readonly string[],
+  options: { readonly dev?: boolean } = {},
+): string {
+  const format = options.dev === true ? formatAddDevArgs : formatAddArgs;
+  return addGroups(packages)
+    .map((group) => [pm, ...format(pm, group.packages)].join(' '))
+    .join(' && ');
 }

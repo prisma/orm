@@ -198,7 +198,8 @@ describe(
           {
             kind: 'run-command',
             label: 'Install the Prisma 8 packages',
-            command: 'pnpm add @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0 dotenv mongodb',
+            command:
+              'pnpm add --save-exact @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0 && pnpm add dotenv mongodb',
           },
         ]),
       });
