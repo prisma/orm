@@ -355,4 +355,41 @@ describe('SQLite connection reuse', () => {
     await conn2.release();
     await driver.close();
   });
+
+  it('does not reuse a connection released with an attached database', async () => {
+    const driver = createDriver();
+    const execSpy = spyExec();
+    const closeSpy = vi.spyOn(DatabaseSync.prototype, 'close');
+
+    const conn1 = await driver.acquireConnection();
+    await executeSql(conn1, "ATTACH DATABASE ':memory:' AS aux");
+    await conn1.release();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+
+    const conn2 = await driver.acquireConnection();
+    expect(openedDatabases(execSpy)).toHaveLength(2);
+    // The alias went away with the closed connection, so re-attaching it on the next
+    // connection succeeds instead of failing with "database aux is already in use".
+    await executeSql(conn2, "ATTACH DATABASE ':memory:' AS aux");
+    expect(
+      (await queryRows<{ name: string }>(conn2, 'PRAGMA database_list')).map((row) => row.name),
+    ).toEqual(['main', 'aux']);
+    await conn2.release();
+    await driver.close();
+  });
+
+  it('reuses a connection whose attached database was detached before release', async () => {
+    const driver = createDriver();
+    const execSpy = spyExec();
+
+    const conn1 = await driver.acquireConnection();
+    await executeSql(conn1, "ATTACH DATABASE ':memory:' AS aux");
+    await executeSql(conn1, 'DETACH DATABASE aux');
+    await conn1.release();
+
+    const conn2 = await driver.acquireConnection();
+    expect(openedDatabases(execSpy)).toHaveLength(1);
+    await conn2.release();
+    await driver.close();
+  });
 });

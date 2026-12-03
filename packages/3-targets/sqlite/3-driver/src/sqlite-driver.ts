@@ -69,14 +69,15 @@ function openConnection(path: string): DatabaseSync {
 interface SessionProbes {
   readonly foreignKeys: StatementSync;
   readonly tempSchemaVersion: StatementSync;
+  readonly databaseList: StatementSync;
 }
 
 const sessionProbes = new WeakMap<DatabaseSync, SessionProbes>();
 
 /**
- * Checks that a connection still has the driver's default foreign-key enforcement and an untouched
- * temporary schema before returning it to the idle slot. Both pragmas read connection-local state
- * without taking a lock on `main`.
+ * Checks that a connection still has the driver's default foreign-key enforcement, an untouched
+ * temporary schema, and no databases attached beyond `main`/`temp` before returning it to the idle
+ * slot. All three pragmas read connection-local state without taking a lock on `main`.
  */
 function hasCleanSession(db: DatabaseSync): boolean {
   if (db.isOpen !== true) {
@@ -88,6 +89,7 @@ function hasCleanSession(db: DatabaseSync): boolean {
       probes = {
         foreignKeys: db.prepare('PRAGMA foreign_keys'),
         tempSchemaVersion: db.prepare('PRAGMA temp.schema_version'),
+        databaseList: db.prepare('PRAGMA database_list'),
       };
       sessionProbes.set(db, probes);
     }
@@ -96,7 +98,13 @@ function hasCleanSession(db: DatabaseSync): boolean {
       return false;
     }
     const temp = probes.tempSchemaVersion.get();
-    return temp?.['schema_version'] === 0;
+    if (temp?.['schema_version'] !== 0) {
+      return false;
+    }
+    // ATTACH belongs to the connection and survives until DETACH or close, so a pooled
+    // connection would keep the next lease's alias from attaching under the same name.
+    const databases = probes.databaseList.all();
+    return databases.every((row) => row['name'] === 'main' || row['name'] === 'temp');
   } catch {
     return false;
   }
