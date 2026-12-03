@@ -54,7 +54,7 @@ export interface GroupedQuery<
     expr: (
       fields: FieldProxy<OrderByScope<AvailableScope, RowType>>,
       fns: AggregateFunctions<QC>,
-    ) => Expression<BooleanCodecType>,
+    ) => Expression<BooleanCodecType<QC['codecTypes']>>,
   ): GroupedQuery<QC, AvailableScope, RowType>;
 
   orderBy(

@@ -103,7 +103,12 @@ describe('createAggregateFunctions', () => {
   let fns: AggregateFunctions<TestAggregateQC>;
 
   beforeEach(() => {
-    fns = createAggregateFunctions<TestAggregateQC>({}, stubInferer, testAggregateRegistry());
+    fns = createAggregateFunctions<TestAggregateQC>(
+      {},
+      stubInferer,
+      testAggregateRegistry(),
+      'pg/bool@1',
+    );
   });
 
   it('count() produces AggregateExpr with fn count and no expr', () => {

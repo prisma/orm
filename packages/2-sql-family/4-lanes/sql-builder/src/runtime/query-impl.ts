@@ -216,8 +216,12 @@ export class SelectQueryImpl<
 
   where(expr: ExpressionBuilder<AvailableScope, QC>): SelectQuery<QC, AvailableScope, RowType> {
     const fieldProxy = createFieldProxy(this.state.scope);
-    const fns = createFunctions<QC>(this.ctx.queryOperationTypes, this.ctx.rawCodecInferer);
-    const result = (expr as ExpressionBuilder<Scope, QueryContext>)(fieldProxy, fns as never);
+    const fns = createFunctions<QC>(
+      this.ctx.queryOperationTypes,
+      this.ctx.rawCodecInferer,
+      this.ctx.booleanCodecId,
+    );
+    const result = (expr as ExpressionBuilder<Scope, QC>)(fieldProxy, fns as never);
     return new SelectQueryImpl(
       cloneState(this.state, {
         where: [...this.state.where, result.buildAst()],
@@ -316,7 +320,7 @@ export class GroupedQueryImpl<
     expr: (
       fields: FieldProxy<OrderByScope<AvailableScope, RowType>>,
       fns: AggregateFunctions<QC>,
-    ) => Expression<BooleanCodecType>,
+    ) => Expression<BooleanCodecType<QC['codecTypes']>>,
   ): GroupedQuery<QC, AvailableScope, RowType> {
     const combined = orderByScopeOf(
       this.state.scope as AvailableScope,
@@ -326,6 +330,7 @@ export class GroupedQueryImpl<
       this.ctx.queryOperationTypes,
       this.ctx.rawCodecInferer,
       this.ctx.aggregates,
+      this.ctx.booleanCodecId,
     );
     const result = expr(createFieldProxy(combined), fns);
     return new GroupedQueryImpl(cloneState(this.state, { having: result.buildAst() }), this.ctx);

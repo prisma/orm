@@ -1,7 +1,12 @@
 import type { Contract } from '@internal/contract/types';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type {
+  ExtractCodecTypes,
+  ExtractQueryOperationTypes,
+  SqlStorage,
+} from '@internal/sql-contract/types';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import {
+  type CodecExpression,
   type Expression,
   ExpressionImpl,
   isExpression,
@@ -10,7 +15,12 @@ import {
   type RawSqlInterpolation,
   type ScopeField,
 } from '@internal/sql-relational-core/expression';
-import { createFunctions } from '@internal/sql-relational-core/functions';
+import {
+  type BooleanCodecId,
+  booleanCodecIdOf,
+  createFunctions,
+  isExpressionNode,
+} from '@internal/sql-relational-core/functions';
 import type { IndexReference } from '@internal/sql-relational-core/index-reference';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
@@ -73,32 +83,38 @@ function orderableRaw(
   };
 }
 
-const CONDITION_FIELD = Object.freeze({ codecId: 'pg/bool@1', nullable: false });
+type CodecTypes = Record<string, { readonly input: unknown }>;
+
+type ConditionOperand<CT extends CodecTypes> = CodecExpression<BooleanCodecId<CT>, boolean, CT>;
 
 /** An ORM condition as an argument of `fns.and` or `fns.or`, which read an expression. */
-function asFunctionArgument(argument: unknown): unknown {
-  return isOrmCondition(argument) ? new ExpressionImpl(argument, CONDITION_FIELD) : argument;
+function asFunctionArgument<CT extends CodecTypes>(
+  argument: AnyExpression | ConditionOperand<CT>,
+  booleanCodecId: BooleanCodecId<CT>,
+): ConditionOperand<CT> {
+  return isExpressionNode(argument)
+    ? new ExpressionImpl(argument, { codecId: booleanCodecId, nullable: true })
+    : argument;
 }
 
-function isOrmCondition(value: unknown): value is AnyExpression {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !isExpression(value) &&
-    'accept' in value &&
-    typeof value.accept === 'function'
-  );
-}
-
-function logical(fn: (...conditions: unknown[]) => unknown) {
-  return (...conditions: unknown[]) => fn(...conditions.map(asFunctionArgument));
+function logical<CT extends CodecTypes>(
+  fn: (...conditions: ConditionOperand<CT>[]) => unknown,
+  booleanCodecId: BooleanCodecId<CT>,
+) {
+  return (...conditions: (AnyExpression | ConditionOperand<CT>)[]) =>
+    fn(...conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)));
 }
 
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
 ): OrmFunctions<TContract> {
+  type CT = ExtractCodecTypes<TContract>;
   const operations = context.queryOperations.entries();
-  const fns = createFunctions(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable);
+  const booleanCodecId = booleanCodecIdOf(context);
+  const fns = createFunctions<{
+    readonly codecTypes: CT;
+    readonly queryOperationTypes: ExtractQueryOperationTypes<TContract>;
+  }>(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable, booleanCodecId);
   const raw = orderableRaw(fns.raw);
   return new Proxy(
     blindCast<OrmFunctions<TContract>, 'the handler answers every function name'>({}),
@@ -106,7 +122,7 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
       get(_target, prop) {
         if (typeof prop !== 'string') return undefined;
         if (prop === 'raw') return raw;
-        if (prop === 'and' || prop === 'or') return logical(Reflect.get(fns, prop));
+        if (prop === 'and' || prop === 'or') return logical(fns[prop], booleanCodecId);
         const fn: unknown = Reflect.get(fns, prop);
         if (typeof fn !== 'function' || !Object.hasOwn(operations, prop)) return fn;
         return (...args: unknown[]) => orderableValue(context, Reflect.apply(fn, undefined, args));
