@@ -37,6 +37,16 @@ describe('SqliteControlAdapter.introspect', () => {
     await driver.close();
   });
 
+  it('records the version of the SQLite library that opened the database', async () => {
+    const driver = createMemoryDriver();
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const schema = await adapter.introspect(driver);
+    const library = driver.db.prepare('SELECT sqlite_version() AS version').get();
+    expect(schema.databaseVersion).toBe(library?.['version']);
+    expect(schema.databaseVersion).toMatch(/^3\.\d+\.\d+$/);
+    await driver.close();
+  });
+
   it('introspects table with columns', async () => {
     const driver = createMemoryDriver();
     driver.db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, bio TEXT)');

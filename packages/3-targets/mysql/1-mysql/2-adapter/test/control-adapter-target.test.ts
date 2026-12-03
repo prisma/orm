@@ -31,7 +31,7 @@ const catalog: MysqlCatalogRows = {
 };
 
 describe('the control adapter of a target that extends MySQL', () => {
-  it('carries the target id of its stack and introspects through the catalog reader it is given', async () => {
+  it('carries the target id of its stack, introspects through the catalog reader it is given, and records the version the server reports', async () => {
     const readers: SqlControlDriverInstance<string>[] = [];
     const adapter = createMysqlControlAdapter(stack, {
       readCatalog: async (driver) => {
@@ -39,14 +39,26 @@ describe('the control adapter of a target that extends MySQL', () => {
         return catalog;
       },
     });
-    const driver = { ...recordingDriver(), targetId: 'mariadb' as const };
+    const driver = {
+      ...recordingDriver((sql) =>
+        sql === 'SELECT VERSION() AS version' ? [{ version: '11.4.2-MariaDB' }] : [],
+      ),
+      targetId: 'mariadb' as const,
+    };
     const schema = (await adapter.introspect(driver)) as SqlSchemaIR;
     expect({
       targetId: adapter.targetId,
       readWith: readers.map(({ targetId }) => targetId),
       tables: Object.keys(schema.tables),
+      databaseVersion: schema.databaseVersion,
       statements: driver.statements,
-    }).toEqual({ targetId: 'mariadb', readWith: ['mariadb'], tables: ['T'], statements: [] });
+    }).toEqual({
+      targetId: 'mariadb',
+      readWith: ['mariadb'],
+      tables: ['T'],
+      databaseVersion: '11.4.2-MariaDB',
+      statements: ['SELECT VERSION() AS version'],
+    });
   });
 });
 

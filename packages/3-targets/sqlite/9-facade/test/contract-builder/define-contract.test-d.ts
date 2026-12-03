@@ -11,18 +11,24 @@ type SoleNamespaceModels<
   T extends { domain: { namespaces: Record<string, { models: unknown }> } },
 > = T['domain']['namespaces'][keyof T['domain']['namespaces']]['models'];
 
-// @ts-expect-error — capabilities are contributed by components, not authoring input
 defineContract({
   requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+  // @ts-expect-error — capabilities are contributed by components, not authoring input
   capabilities: ['db.lateral'],
 });
 
-// @ts-expect-error — SQLite has no namespaces
-defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver], namespaces: ['aux'] });
+defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+  // @ts-expect-error — SQLite has no namespaces
+  namespaces: ['aux'],
+});
 
-// @ts-expect-error — SQLite has no namespaces
 defineContract(
-  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver], namespaces: ['aux'] },
+  {
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+    // @ts-expect-error — SQLite has no namespaces
+    namespaces: ['aux'],
+  },
   () => ({}),
 );
 

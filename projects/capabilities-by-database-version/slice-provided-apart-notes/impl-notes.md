@@ -30,36 +30,19 @@
 - API reports (`api.txt`, `api-breaks.json`) and upgrade instructions are not updated yet (decision 15); the reports change again in phases 2 and 3.
 - Docs (decision 16) are not updated yet.
 
-## Phase 2 status at handover
+## Phase 2: MySQL, MariaDB and SQLite
 
-Nothing in phase 2 has been built, typechecked or tested yet. Every file below was edited by hand and has not been compiled.
+Built: decisions 3, 5, 6, 8, 9, 10, 11, 12, 13 and 14, with their tests. Upgrade instructions, API reports and docs (decisions 15 and 16) are phase 3.
 
-### Finished (written, not compiled)
-- Version tables and range constants (decisions 4 and 5): `server-version.ts`, `server-version-range.ts` and their `exports/` entries for the MySQL, MariaDB and SQLite targets. Package exports, tsdown entries and `architecture.config.json` are registered. Rows: MySQL `'8.4'` (4 keys), MariaDB `'10.11'` (2 keys), SQLite `'3.38'` (7 keys). The constants are `MYSQL_MIN_SERVER_VERSION`/`MYSQL_NEWEST_VERSION`, `MARIADB_*`, `SQLITE_MIN_VERSION`/`SQLITE_NEWEST_VERSION`.
-- Version readers (decision 6): `core/database-version.ts` in the MySQL and SQLite targets (`readMysqlVersionText`/`MYSQL_VERSION_QUERY`, `readSqliteVersionText`/`SQLITE_VERSION_QUERY`), exported from `./server-version`.
-- MySQL signing hook and runner check (decision 8): `1-target/src/core/migrations/database-capabilities.ts` (`MysqlDatabaseVersions`, `mysqlDatabaseVersions`, `mysqlDatabaseCapabilitiesNotProvided`, `ensureMysqlDatabaseProvidesCapabilities`). The check runs in `MysqlMigrationRunner.execute` inside the lock, before the policy check, and marks the database unchanged. `createMysqlMigrationRunner(family, versions?)` and `createMysqlControlTargetDescriptor({ descriptorMeta, versions? })` take the versions. The control target implements `databaseCapabilitiesNotProvided`. MariaDB's control target passes `{ database: 'MariaDB', table: mariadbCapabilitiesByVersion }`.
-- SQLite hook, runner check and descriptor factory (decision 8): `1-target/src/core/migrations/database-capabilities.ts`. The runner check runs after `ensureNoSpaceDeclaresReservedTable`, before the foreign-keys pragma. The post-apply `verifySqliteDatabaseSchema` now takes and passes the hook. `createSqliteControlTargetDescriptor(table?)` is exported from `./control`. `createSqliteMigrationRunner(family, table?)`. `sqliteActualSchema` (`withRecordKeyNames`) and `working-schema.ts`'s `mapTables` carry `databaseVersion`.
-- Driver lists (decision 3): `core/capabilities.ts` and `exports/capabilities.ts` in the MySQL and SQLite drivers (`mysqlDriverCapabilities`, `sqliteDriverCapabilities`), registered as entry points. The runtime driver descriptors carry them with literal types: `MysqlRuntimeDriverDescriptor<TargetId>` is exported from `@internal/driver-mysql/runtime`. The `MysqlDriver` and `SqliteDriver` instances have `readonly capabilities`.
-- Adapters (decision 3): MySQL's and SQLite's `core/capabilities.ts` are `Object.freeze([] as const)`. Their public exports are removed from `exports/adapter.ts`. MariaDB's `core/capabilities.ts` is deleted. The runtime adapter descriptors carry the empty list with a literal type, and `createMysqlRuntimeAdapterDescriptor` no longer takes a `capabilities` option.
-- MySQL facade: `contract/contract-capabilities.ts` (`mysql8_4`, `mysqlDriver`), not yet exported from any entry. `contract/define-contract.ts` is rewritten: a `Required` type parameter, a required `requiredCapabilities`, validation by `requiredCapabilitiesFor` with the fix, and a `requiredCapabilitiesFix` option replacing phase 1's temporary `requiredCapabilities` option. The scripted edit is in `wip/mozart/p2-mysql-define-contract.py`.
+### Departures from the design, with reasons
 
-### Half-done, file by file
-- `packages/3-targets/mysql/2-mariadb/9-facade/src/contract/define-contract.ts`: still passes the removed `mariadbAdapterCapabilities` and the old third type parameter. It needs `requiredCapabilitiesFix(\`${moduleBase}/contract-builder\`, ['mariadb10_11', 'mariadbDriver'])` and two type parameters.
-- `packages/3-targets/mysql/1-mysql/9-facade/src/config/define-config.ts` and `2-mariadb/9-facade/src/config/define-config.ts`: still use phase 1's `requiredCapabilities: mysqlAdapterCapabilities` / `mariadbAdapterCapabilities` (now removed exports). They need the contract entry types and refusals of decisions 9 and 10.
-- `packages/3-targets/sqlite/9-facade/src/contract/define-contract.ts` and `src/config/define-config.ts`: still import the removed `sqliteAdapterCapabilities`. They need the same treatment.
-- `packages/3-targets/sqlite/2-adapter/prisma-tables.config.ts`: still passes `sqliteAdapterCapabilities`; decision 13 wants `[]`.
-- Tests still import the removed adapter lists (see the phase-1 list of `sqlContextInput` callers, the integration configs and the adapter pin tests). None has been updated for phase 2.
+- **The two config-entry refusals live beside `requiredCapabilitiesFor`.** `prismaSchemaPathWithoutCapabilities(path, fix)` and `typescriptContractEntryWithCapabilities(path)` are in `@internal/sql-contract/required-capabilities`, not in each facade, because MySQL, MariaDB and SQLite give the same messages. PostgreSQL's facade keeps its own copy of the second message for now.
+- **The list names come from the newest-version constants.** Each facade's `required-capability-lists.ts` builds `mysql8_4`/`mariadb10_11`/`sqlite3_38` from `<DB>_NEWEST_VERSION`, so a new row changes the name the refusal and `init` print in one place.
+- **`MysqlClientFactory` takes its adapter and driver types as required type parameters.** A default would let a target built on MySQL forget them and lose the compile-time check silently. `MariadbStackProvides` and `MysqlStackProvides` exist as the design says; `mysql` and `mariadb` get the same check through the factory type.
+- **SQLite has no `.mts`/`.cts`/`.tsx` refusal.** It never had one; such a string is a non-TypeScript path to its `defineConfig`, so it gets the Prisma-schema refusal. MySQL and MariaDB keep `typescriptContractNotTs` for an entry or string with those extensions.
+- **Tests that pass a variable `.ts` path build it as `` `${resolve(...)}.ts` as const ``,** because the entry type takes a `.ts` string only as the template literal type.
+- **The adapters' pin tests ("unchanged within a major") are replaced by `capabilities.test.ts` in each adapter and driver,** which pin the adapter's `[]` and the driver's `conn.interactiveTransactions`; the rows are pinned by `server-version.test.ts` in each target.
+- **Example migration snapshots are rewritten.** Decision 14 says migration snapshots are history and keep their lists. `pnpm fixtures:check` runs `migrations:regen:examples`, which rewrites the snapshot of each example's newest migration (its storage hash is the current contract's) with the re-emitted list and profile hash, and fails on any difference. Keeping the old snapshot would fail that check in CI, so the example snapshots `51b96fc…` of `prisma-8-demo-mysql` and `-mariadb` carry the new list. Their storage hashes do not change. SQLite's Prisma-tables snapshot is rewritten as decision 13 says; its `ops.json` and `migration.json` were rewritten only in formatting by the regeneration and are restored.
+- **The signing check on SQLite is tested through the family's `verifySchema` against a real database file,** which is what `db sign` and `db verify` call. That the CLI shows no drift advice for this code is the framework's behaviour, already tested for PostgreSQL in the CLI's tests.
+- **The SQLite adapter README still names `sqliteAdapterCapabilities`.** Docs are phase 3.
 
-### Not started
-- MySQL and SQLite introspection filling `databaseVersion`.
-- MariaDB facade exports (`mariadb10_11`, `mariadbDriver`), and the facade exports from `/contract-builder` and `/config` for all three.
-- Config entry types and refusals (decisions 9 and 10).
-- `init` (decision 11).
-- `MysqlStackProvides`, `MariadbStackProvides`, `SqliteStackProvides` and the `MysqlClientFactory` change (decision 12).
-- Decision 13 (SQLite's Prisma tables with `[]` and their snapshot).
-- Re-emitting contracts and fixtures, the `sqlContextInput` callers dropping the four keys, and stub drivers answering the version statement (decision 14).
-- Pin tests for the tables, readers, hooks and runners, and the real-database tests.
-- Possibly publish-surface subpaths for the new target and driver entries (`server-version`, `server-version-range`, `capabilities`), as phase 1 needed for its new entries.
-
-### Last failing
-Nothing has run in phase 2. The repository does not compile now, because the facades and tests import the removed adapter lists.
