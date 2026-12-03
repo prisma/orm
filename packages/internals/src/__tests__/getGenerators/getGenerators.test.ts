@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
@@ -864,5 +865,50 @@ describe('getGenerators', () => {
     expect(generators.length).toBeGreaterThanOrEqual(1)
 
     generators.forEach((g) => g.stop())
+  })
+
+  test('generator with requiresDmmfSchema: false receives an empty dmmf.schema', async () => {
+    const receivedPath = path.join(__dirname, 'received-dmmf-schema.json')
+    process.env.RECEIVED_DMMF_PATH = receivedPath
+    try {
+      const noDmmfSchemaGeneratorPath = path.join(__dirname, 'generator-no-dmmf-schema')
+      const registry = {
+        'no-dmmf-schema-generator': {
+          type: 'rpc',
+          generatorPath: process.platform === 'win32' ? `${noDmmfSchemaGeneratorPath}.cmd` : noDmmfSchemaGeneratorPath,
+        },
+      } satisfies GeneratorRegistry
+
+      const schemaContext = await loadSchemaContext({
+        schemaPath: { cliProvidedPath: path.join(__dirname, 'valid-minimal-schema-no-dmmf-schema.prisma') },
+      })
+      const generators = await getGenerators({
+        schemaContext,
+        registry,
+        cliCommand: 'prisma',
+      })
+
+      expect(generators[0].manifest?.requiresDmmfSchema).toBe(false)
+
+      await generators[0].generate()
+      generators.forEach((g) => g.stop())
+
+      const received = JSON.parse(fs.readFileSync(receivedPath, 'utf-8'))
+      // The generator opted out of dmmf.schema, so it must receive empty lists (see #31306).
+      // Note: the DMMF produced by getDMMF carries no rootQueryType/rootMutationType.
+      expect(received.schema).toEqual({
+        inputObjectTypes: { model: [], prisma: [] },
+        outputObjectTypes: { model: [], prisma: [] },
+        enumTypes: { model: [], prisma: [] },
+        fieldRefTypes: { prisma: [] },
+      })
+      // ... but the rest of the DMMF is still sent
+      expect(received.datamodelModels).toEqual(['User'])
+    } finally {
+      delete process.env.RECEIVED_DMMF_PATH
+      if (fs.existsSync(receivedPath)) {
+        fs.unlinkSync(receivedPath)
+      }
+    }
   })
 })
