@@ -1,8 +1,5 @@
 // use prisma-8
 
-// Real emitted fixture for PostgreSQL's Decimal fields: a bare Decimal reads a
-// BigDecimal, and Decimal(as: string) reads decimal text.
-
 model Invoice {
   id      Int                 @id
   total   Decimal
