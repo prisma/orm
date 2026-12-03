@@ -97,6 +97,9 @@ const buildRefusals: Readonly<Record<string, readonly string[]>> = {
   'mongo/decimal128@1': [
     'enum "MongoDecimal1281" @@type codec "mongo/decimal128@1" stores BSON type decimal, which a collection validator cannot list as an enum value. Use a codec whose BSON type is string, int, double, bool, object or array.',
   ],
+  'mongo/decimal128-bigdecimal@1': [
+    'enum "MongoDecimal128Bigdecimal1" @@type codec "mongo/decimal128-bigdecimal@1" stores BSON type decimal, which a collection validator cannot list as an enum value. Use a codec whose BSON type is string, int, double, bool, object or array.',
+  ],
   'mongo/binary@1': [
     'enum "MongoBinary1" @@type codec "mongo/binary@1" stores BSON type binData, which a collection validator cannot list as an enum value. Use a codec whose BSON type is string, int, double, bool, object or array.',
   ],
