@@ -62,7 +62,7 @@ Those rows state the value at run time. The type agrees with them when the decla
 | Declared operands | Result type |
 |---|---|
 | a list of one or more operands, each declared a typed expression | the typed expression of the first two rows above |
-| every operand declared a node, or no operand | `AndExpr`, `OrExpr`, `AnyExpression` |
+| an operand declared a node, or no operand | `AndExpr`, `OrExpr`, `AnyExpression` |
 | anything else: a spread of an array (`and(...conds)`), or an operand declared `Condition<Contract>` | the node type, or an expression with the codec id of the operands' typed members |
 
 - The functions have no contract, so they take the codec id from their operands (project spec, decision 17). `and(p.title)` compiles and returns an expression of the text codec; `where` rejects it.
