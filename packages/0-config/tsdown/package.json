@@ -9,7 +9,7 @@
   "devDependencies": {
     "@internal/publish-surface": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
-    "es-module-lexer": "^3.0.4",
+    "es-module-lexer": "^3.0.5",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },

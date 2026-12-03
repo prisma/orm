@@ -39,9 +39,9 @@
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "auth": "1.7.27",
+    "auth": "1.7.28",
     "pathe": "^2.0.3",
     "typescript": "catalog:",
     "vitest": "catalog:"
