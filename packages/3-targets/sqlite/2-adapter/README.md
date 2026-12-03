@@ -151,9 +151,11 @@ The adapter declares no capabilities (`src/core/capabilities.ts` is `[]`). The S
 - **`db.insertOnConflictWithoutTarget`**: the same option without `conflictOn`.
 - **`db.insertOnConflictTarget`**: a conflict clause that names its columns.
 
-The driver provides `conn.interactiveTransactions`, for `transaction()`. SQLite has no `db.lateral`, since it has no `LATERAL` join.
+The driver provides `conn.interactiveTransactions`, for `transaction()`. SQLite has no `db.lateral`, since it has no `LATERAL` join. No row has `db.enums`: it is not a capability key on any target, because nothing reads it, and SQLite has no native enum type anyway.
 
 With `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation` all required, the ORM client loads includes with one query.
+
+A row of the table does not change within a major version, and a test pins each row: a contract spreads the row, so a change would change every such contract's profile hash and every signed database would have to be signed again.
 
 ## JSON Aggregation
 

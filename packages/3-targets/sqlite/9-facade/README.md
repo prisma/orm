@@ -12,7 +12,7 @@ SQLite setup for Prisma 8, published as `@prisma/orm-sqlite`. An application ins
 
 ```typescript
 // prisma.config.ts
-import { defineConfig, sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
+import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
   contract: {
@@ -25,7 +25,7 @@ export default defineConfig({
 
 ```typescript
 // prisma/contract.ts
-import { defineContract, sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
 export default defineContract(
   { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
@@ -43,10 +43,13 @@ export default defineContract(
 
 ### `@internal/sqlite/config`
 
-Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` is the path of a TypeScript contract (`.ts`), which lists its capabilities in `defineContract`, or a Prisma schema's entry, `{ path, requiredCapabilities }`, with the capabilities the contract requires. A bare Prisma schema path is refused with the entry to write.
+Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` takes one of two forms:
+
+- For a TypeScript contract, the path of its `.ts` file. The contract lists its [capabilities](../../../../docs/reference/capabilities.md) in `defineContract`.
+- For a Prisma schema, the entry `{ path, requiredCapabilities }`, with the capabilities the contract requires. A bare Prisma schema path is refused with the entry to write.
 
 ```typescript
-import { defineConfig, sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
+import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
   contract: {
@@ -60,10 +63,10 @@ export default defineConfig({
 
 ### `@internal/sqlite/contract-builder`
 
-TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_38, ...sqliteDriver]`: what SQLite 3.38 provides and what the SQLite driver's connection provides. A missing or empty list is a type error and is refused at run time.
+TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_38, ...sqliteDriver]`: what SQLite 3.38 provides and what the SQLite driver's connection provides. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
 
 ```typescript
-import { defineContract, sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
 export default defineContract(
   { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },

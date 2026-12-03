@@ -44,3 +44,7 @@ The compile-time check reads a driver's descriptor and the runtime check reads i
 ## Signing does not notice a MySQL stack on a MariaDB server, or the reverse
 
 The MySQL and MariaDB targets read the leading version numbers of `SELECT VERSION()`. A MariaDB server reports `10.11.6-MariaDB…`, which the MySQL target reads as version 10.11, newer than its newest row, so signing passes with MySQL's capabilities. Done is each target refusing a server of the other family, which needs a new kind of finding and its wording in the framework.
+
+## MySQL, MariaDB and SQLite `init` set no `serverRequirement`
+
+The PostgreSQL and MongoDB init contributions give `prisma orm init` the oldest supported version as `serverRequirement`, so `init --probe-db` reports a server that is too old. The MySQL, MariaDB and SQLite contributions set none, so `init` does not check their floor; the first check is at `db sign` or the first migration command. Done is each contribution reading `MYSQL_MIN_SERVER_VERSION`, `MARIADB_MIN_SERVER_VERSION` or `SQLITE_MIN_VERSION` for its `serverRequirement`, with a probe where the target has none.
