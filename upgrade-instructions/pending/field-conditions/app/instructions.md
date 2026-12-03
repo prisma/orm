@@ -9,7 +9,7 @@ changes:
         - '\.(?:eq|neq|gt|gte|lt|lte|like|in|notIn|isNull|isNotNull)\([^()]*\)\s*\.(?:not\(|kind\b|left\b|right\b|op\b|expr\b|accept\(|rewrite\()'
   - id: and-or-not-return-conditions
     summary: |
-      `and`, `or` and `not` from `@prisma/orm-family-sql/orm-client` return an expression of the operands' codec when every operand is declared one, and are typed as a node or such an expression for a spread or for operands declared `Condition<Contract>`; `AndExpr`, `OrExpr` and node members on their result may no longer compile.
+      `and`, `or` and `not` from `@prisma/orm-family-sql/orm-client` return an expression when every operand is typed as an expression, and a node or an expression when the operands are a spread or typed `Condition<Contract>`; `AndExpr`, `OrExpr` and node methods or members on such a result no longer compile.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -24,10 +24,10 @@ changes:
         - '(?<!\b(?:import|export)\s+(?:type\s+)?\{[^}]*)\b(?:Condition|WhereCallbackResult)\b(?!\s*<)'
   - id: where-takes-only-boolean-conditions
     summary: |
-      A `where` callback and the predicate of `some`, `every`, `none` and `count` must return a syntax-tree node or an expression of the contract's boolean codec; an expression of another codec, such as a text field, no longer compiles.
+      A `where` callback, the predicate of `some`, `every`, `none` and `count`, the `where` of a fragment body and the `where` of a nested relation write return a syntax-tree node or an expression of the contract's boolean codec; an expression of another codec, such as a text field, does not compile.
   - id: fns-and-or-typed-by-comparisons
     summary: |
-      `fns.and` and `fns.or` with a field comparison as an operand are typed by that comparison's nullability, where they were typed nullable.
+      `fns.and` and `fns.or` count a field comparison among their operands with the comparison's own nullability, so their result may be typed not nullable.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -36,25 +36,32 @@ changes:
 
 # Comparisons on fields and `and`, `or`, `not` are typed conditions
 
+In the examples, `p` is the model accessor a `where` callback receives, as in `db.Post.where((p) => p.views.gt(100))`. `Condition`, `WhereCallbackResult`, `ModelAccessor`, `and`, `or` and `not` come from `@prisma/orm-family-sql/orm-client`, or from the `orm-client` path of your target's package, such as `@prisma/orm-postgres/orm-client`. Two kinds of value appear below. A syntax-tree node, or node, is a value of the type `AnyExpression`, such as `AndExpr` or `OrExpr`; `AnyExpression` is a node type, although it is named like an expression. An expression is a value of the type `Expression<{ codecId: …; nullable: … }>`, exported by `@prisma/orm-family-sql/relational-core/expression`; its `buildAst()` returns its node. The contract's boolean codec is `pg/bool@1` on Postgres, `mysql/boolean@1` on MySQL and MariaDB, and `sqlite/boolean@1` on SQLite.
+
 ## `field-comparison-is-a-condition`
 
-A comparison method on a field of the model accessor (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `in`, `notIn`, `isNull`, `isNotNull`) returns an expression of the contract's boolean codec, such as `Expression<{ codecId: 'pg/bool@1'; nullable: false }>`. It is nullable when the field or the operand is nullable; `isNull()`, `isNotNull()` and `eq(null)` are never nullable. `where`, `and`, `or`, `not`, `fns.and` and `fns.or` take it as they took the node, and the SQL does not change.
+A comparison method on a field (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `in`, `notIn`, `isNull`, `isNotNull`) returns an expression of the contract's boolean codec, such as `Expression<{ codecId: 'pg/bool@1'; nullable: false }>`. It is nullable when the field or the argument is nullable, so `p.views.gt(1)` on a field that is not nullable has `nullable: false`, and on a nullable field `nullable: true`. `isNull()`, `isNotNull()`, `eq(null)` and `neq(null)` are never nullable. `where`, `and`, `or`, `not`, `fns.and` and `fns.or` accept it where they accepted the node, and the SQL does not change. The type of their result changes, as `and-or-not-return-conditions` and `fns-and-or-typed-by-comparisons` say.
 
-The value no longer has the methods and members of a syntax-tree node:
+The value no longer has the methods and members of a node:
 
-- Replace `p.id.eq(1).not()` with `not(p.id.eq(1))`, importing `not` from `@prisma/orm-family-sql/orm-client` or the `orm-client` path of your target's package.
-- Where code reads the node, such as `.kind`, `.left`, `.right` or `.op`, or compares the result with a node in a test, call `.buildAst()` on the result first: `expect(p.id.eq(1).buildAst()).toEqual(...)`.
-- An annotation of the result as `AnyExpression` no longer compiles. Annotate it as `Condition<Contract>` (see `condition-takes-the-contract`), or leave the type to inference.
+- Replace `p.id.eq(1).not()` with `not(p.id.eq(1))`.
+- Where code reads the node, such as `.kind`, `.left`, `.right`, `.op`, `.accept(...)` or `.rewrite(...)`, passes the result where a node is expected, or compares the result with a node in a test (a comparison that compiles and fails when the test runs), call `.buildAst()` on the result first: `AndExpr.of([p.id.eq(1).buildAst()])`, `expect(p.id.eq(1).buildAst()).toEqual(...)`.
+- An annotation of the result as `AnyExpression` no longer compiles. Leave the type to inference, or annotate it as `Condition<Contract>` (see `condition-takes-the-contract`) where the code only passes it on. A `Condition<Contract>` may be a node, so it has no `buildAst()`.
 
-A predicate operation such as `p.title.ilike('%x%')` and a relation filter such as `p.posts.some()` still return a node.
+A predicate operation that a target or extension registers, such as `p.title.ilike('%x%')`, and a relation filter such as `p.posts.some()` still return a node.
 
 ## `and-or-not-return-conditions`
 
-What `and`, `or` and `not` return is decided by the declared types of their operands:
+What `and`, `or` and `not` return depends on the types TypeScript gives their operands where they are called:
 
-- Every operand declared an expression, such as a field comparison or a condition from `fns`: `and` and `or` return an expression of the operands' codec, nullable when an operand is, and `not(x)` returns an expression with the codec and nullability of `x`. An annotation of the result as `AndExpr`, `OrExpr` or `AnyExpression`, and a read of `.exprs` or `.kind`, no longer compile. Annotate it as `Condition<Contract>`, and call `.buildAst()` to read the node.
-- An operand declared a node, such as `p.posts.some()`, or no operand: a node, `AndExpr`, `OrExpr` or `AnyExpression`, as before.
-- A spread of an array, as in `and(...conditions)`, or operands declared `Condition<Contract>`: the result is typed as the node or the expression, since either can be the value. A method of a node on it no longer compiles: write `not(and(...conditions))`, not `and(...conditions).not()`. `where`, a relation filter and `and`, `or`, `not` accept the result as it is.
+| Operands | Result |
+| --- | --- |
+| Each operand written as its own argument and typed as an expression, as in `and(p.views.gt(1), p.id.eq(2))` | An expression of the operands' codec, nullable when an operand is. `not(x)` has the codec and nullability of `x`. |
+| An operand typed as a node, as in `and(p.posts.some(), p.id.eq(2))`, or no operand | A node: `AndExpr`, `OrExpr`, or `AnyExpression` for `not`, as before. |
+| Otherwise: a spread of an array of comparisons or conditions, as in `and(...conditions)`, or operands typed `Condition<Contract>`, with no operand typed as a node | A node or an expression, since either can be the value. |
+
+- For the first row, an annotation of the result as `AndExpr`, `OrExpr` or `AnyExpression`, a read of `.exprs` or `.kind`, and `.not()` no longer compile; write `not(and(a, b))` for `and(a, b).not()`. Leave the type to inference and call `.buildAst()` on the result to read the node, or annotate it as `Condition<Contract>` where the code only passes it on.
+- For the third row, a method or member of a node on the result no longer compiles, and `.buildAst()` does not compile on it either. Write `not(and(...conditions))`, not `and(...conditions).not()`, and pass the result to `where`, a relation filter, `and`, `or` or `not`, which accept it as it is. Code that needs the node, and has a fixed number of operands typed as expressions, passes them as separate arguments, so the first row applies, and calls `.buildAst()` on the result.
 
 ## `condition-takes-the-contract`
 
@@ -62,8 +69,15 @@ What `and`, `or` and `not` return is decided by the declared types of their oper
 
 ## `where-takes-only-boolean-conditions`
 
-A `where` callback, the predicate of a relation's `some`, `every`, `none` and `count`, the `where` of a fragment body and the filter of a relation mutation must return a syntax-tree node or an expression of the contract's boolean codec. A boolean field, such as `where((p) => p.published)`, is accepted. A callback that returns an expression of another codec, such as `where((p) => p.title)` or `where((p) => and(p.title))`, no longer compiles; it had no meaning as a filter. Return a comparison instead, such as `where((p) => p.title.neq(''))`.
+These callbacks must return a node or an expression of the contract's boolean codec:
+
+- a `where` callback;
+- the predicate of a relation's `some`, `every`, `none` and `count`;
+- the `where` of a fragment body;
+- the `where` of a nested relation write.
+
+A boolean field, such as `where((p) => p.published)`, is accepted. A callback that returns an expression of another codec, such as `where((p) => p.title)` or `where((p) => and(p.title))`, does not compile. Return a comparison instead, such as `where((p) => p.title.neq(''))`. This change has no detection pattern; the TypeScript compiler reports each such callback.
 
 ## `fns-and-or-typed-by-comparisons`
 
-`fns.and` and `fns.or` with a field comparison as an operand were typed nullable, because the comparison was a node. They are now typed by the comparison's nullability, so `fns.and(p.views.gt(1), p.id.eq(2))` on fields that are not nullable is `Expression<{ codecId: 'pg/bool@1'; nullable: false }>`. Where code asserts or annotates such a result with `nullable: true`, change it to the nullability the operands give, or to `nullable: boolean`.
+The result of `fns.and` and `fns.or` is nullable when an operand is. A field comparison among the operands counts with its own nullability, as an expression does, so `fns.and(p.views.gt(1), p.id.eq(2))` on fields that are not nullable is `Expression<{ codecId: 'pg/bool@1'; nullable: false }>`. Where code asserts or annotates such a result with `nullable: true`, change it to the nullability its operands give, or leave the type to inference.
