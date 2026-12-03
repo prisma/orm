@@ -23,26 +23,26 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.27",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
-    "@prisma/orm-postgres": "workspace:8.0.0-rc.27",
-    "@prisma/orm-postgres-contrib": "workspace:8.0.0-rc.27",
-    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.27",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.27",
+    "@prisma/orm-family-sql": "workspace:8.0.0-rc.28",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.28",
+    "@prisma/orm-postgres": "workspace:8.0.0-rc.28",
+    "@prisma/orm-postgres-contrib": "workspace:8.0.0-rc.28",
+    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.28",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.28",
     "dotenv": "^17.4.2",
     "pg": "catalog:"
   },
   "devDependencies": {
     "@prisma/dev": "catalog:",
     "@prisma/prisma7": "7.10.0",
-    "@repo/test-utils": "workspace:8.0.0-rc.27",
-    "@repo/tsconfig": "workspace:8.0.0-rc.27",
+    "@repo/test-utils": "workspace:8.0.0-rc.28",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
-    "prisma": "workspace:@repo/prisma-bin@8.0.0-rc.27",
+    "prisma": "workspace:@repo/prisma-bin@8.0.0-rc.28",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
-  "version": "8.0.0-rc.27"
+  "version": "8.0.0-rc.28"
 }

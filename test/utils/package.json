@@ -1,6 +1,6 @@
 {
   "name": "@repo/test-utils",
-  "version": "8.0.0-rc.27",
+  "version": "8.0.0-rc.28",
   "private": true,
   "type": "module",
   "sideEffects": false,
@@ -14,16 +14,16 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.27",
-    "@internal/utils": "workspace:8.0.0-rc.27",
+    "@internal/contract": "workspace:8.0.0-rc.28",
+    "@internal/utils": "workspace:8.0.0-rc.28",
     "arktype": "catalog:"
   },
   "devDependencies": {
-    "@repo/tsconfig": "workspace:8.0.0-rc.27",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@prisma/dev": "catalog:",
     "@types/pg": "catalog:",
     "pg": "catalog:",
-    "@repo/tsdown": "workspace:8.0.0-rc.27",
+    "@repo/tsdown": "workspace:8.0.0-rc.28",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",

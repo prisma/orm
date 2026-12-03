@@ -2,7 +2,7 @@
   "name": "bundle-size",
   "private": true,
   "type": "module",
-  "version": "8.0.0-rc.27",
+  "version": "8.0.0-rc.28",
   "engines": {
     "node": ">=24"
   },
@@ -22,23 +22,23 @@
     "lint": "biome check . --error-on-warnings"
   },
   "dependencies": {
-    "@prisma/orm-family-mongo": "workspace:8.0.0-rc.27",
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.27",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
-    "@prisma/orm-mongo": "workspace:8.0.0-rc.27",
-    "@prisma/orm-postgres": "workspace:8.0.0-rc.27",
-    "@prisma/orm-target-mongo": "workspace:8.0.0-rc.27",
-    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.27",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.27",
+    "@prisma/orm-family-mongo": "workspace:8.0.0-rc.28",
+    "@prisma/orm-family-sql": "workspace:8.0.0-rc.28",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.28",
+    "@prisma/orm-mongo": "workspace:8.0.0-rc.28",
+    "@prisma/orm-postgres": "workspace:8.0.0-rc.28",
+    "@prisma/orm-target-mongo": "workspace:8.0.0-rc.28",
+    "@prisma/orm-target-postgres": "workspace:8.0.0-rc.28",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.28",
     "mongodb": "catalog:",
     "pg": "catalog:"
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
     "@prisma/dev": "catalog:",
-    "@repo/prisma-bin": "workspace:8.0.0-rc.27",
-    "@repo/test-utils": "workspace:8.0.0-rc.27",
-    "@repo/tsconfig": "workspace:8.0.0-rc.27",
+    "@repo/prisma-bin": "workspace:8.0.0-rc.28",
+    "@repo/test-utils": "workspace:8.0.0-rc.28",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@size-limit/file": "^14.3.0",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",

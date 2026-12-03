@@ -3,19 +3,19 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@internal/mongo": "workspace:8.0.0-rc.27",
-    "@internal/mysql": "workspace:8.0.0-rc.27",
-    "@internal/postgres": "workspace:8.0.0-rc.27",
-    "@internal/sqlite": "workspace:8.0.0-rc.27",
-    "@prisma/orm-mongo": "workspace:@internal/mongo@8.0.0-rc.27",
-    "@prisma/orm-mysql": "workspace:@internal/mysql@8.0.0-rc.27",
-    "@prisma/orm-postgres": "workspace:@internal/postgres@8.0.0-rc.27",
-    "@prisma/orm-sqlite": "workspace:@internal/sqlite@8.0.0-rc.27",
+    "@internal/mongo": "workspace:8.0.0-rc.28",
+    "@internal/mysql": "workspace:8.0.0-rc.28",
+    "@internal/postgres": "workspace:8.0.0-rc.28",
+    "@internal/sqlite": "workspace:8.0.0-rc.28",
+    "@prisma/orm-mongo": "workspace:@internal/mongo@8.0.0-rc.28",
+    "@prisma/orm-mysql": "workspace:@internal/mysql@8.0.0-rc.28",
+    "@prisma/orm-postgres": "workspace:@internal/postgres@8.0.0-rc.28",
+    "@prisma/orm-sqlite": "workspace:@internal/sqlite@8.0.0-rc.28",
     "@types/node": "catalog:",
     "dotenv": "^17.4.2",
     "mongodb": "catalog:",
     "pg": "catalog:",
-    "prisma": "workspace:@repo/prisma-bin@8.0.0-rc.27"
+    "prisma": "workspace:@repo/prisma-bin@8.0.0-rc.28"
   },
-  "version": "8.0.0-rc.27"
+  "version": "8.0.0-rc.28"
 }

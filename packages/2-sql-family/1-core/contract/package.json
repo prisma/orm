@@ -1,7 +1,7 @@
 {
   "name": "@internal/sql-contract",
   "private": true,
-  "version": "8.0.0-rc.27",
+  "version": "8.0.0-rc.28",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -16,17 +16,17 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.27",
-    "@internal/framework-components": "workspace:8.0.0-rc.27",
-    "@internal/sql-schema-ir": "workspace:8.0.0-rc.27",
-    "@internal/utils": "workspace:8.0.0-rc.27",
+    "@internal/contract": "workspace:8.0.0-rc.28",
+    "@internal/framework-components": "workspace:8.0.0-rc.28",
+    "@internal/sql-schema-ir": "workspace:8.0.0-rc.28",
+    "@internal/utils": "workspace:8.0.0-rc.28",
     "@standard-schema/spec": "^1.1.0",
     "arktype": "^2.2.9"
   },
   "devDependencies": {
-    "@repo/test-utils": "workspace:8.0.0-rc.27",
-    "@repo/tsconfig": "workspace:8.0.0-rc.27",
-    "@repo/tsdown": "workspace:8.0.0-rc.27",
+    "@repo/test-utils": "workspace:8.0.0-rc.28",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
+    "@repo/tsdown": "workspace:8.0.0-rc.28",
     "arktype-second-copy": "npm:arktype@2.2.9",
     "tsdown": "catalog:",
     "typescript": "catalog:",

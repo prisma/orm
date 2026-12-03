@@ -75,6 +75,7 @@ function renderedFrom(contract: Contract): EmitResult {
 }
 
 const familyRefuses = 'refusedByFamily';
+const familyRefusesWithCurrentProfile = 'refusedByFamilyWithCurrentProfile';
 
 function configWritingTo(output: string) {
   return {
@@ -86,6 +87,12 @@ function configWritingTo(output: string) {
       create: () => ({
         deserializeContract: (json: Record<string, unknown>) => {
           if (familyRefuses in json) throw new Error('The family does not read this contract');
+          if (
+            familyRefusesWithCurrentProfile in json &&
+            json['profileHash'] === CURRENT_PROFILE_HASH
+          ) {
+            throw new Error('The family does not read this contract with the current profile');
+          }
           return json;
         },
       }),
@@ -184,6 +191,19 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     expect(result.rewrittenSnapshot).toBeUndefined();
   }
 
+  async function expectLeftAloneFor(
+    result: Awaited<ReturnType<typeof emit>>,
+    before: unknown,
+    leftAlone: {
+      readonly kind: string;
+      readonly reason: unknown;
+      readonly refusedByReaders: boolean;
+    },
+  ) {
+    await expectLeftAlone(result, before);
+    expect(result.snapshotLeftAlone).toEqual({ dir: snapshotDir, ...leftAlone });
+  }
+
   it('is written again with the emitted profile, as a fresh write of it would be', async () => {
     await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
       contractJson: contractJsonWith(stale),
@@ -265,7 +285,24 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'other-target',
+      reason:
+        'It is a contract for the target "other-target", and the emitted contract is for "test-target".',
+      refusedByReaders: false,
+    });
+  });
+
+  it('says whether the family refuses a snapshot for another target as it is stored', async () => {
+    await writeSnapshotFiles({
+      json: `${JSON.stringify({ ...contractJsonWith(stale), target: 'other-target', [familyRefuses]: true })}\n`,
+      dts: contractDtsWith(stale),
+    });
+
+    expect((await emit()).snapshotLeftAlone).toMatchObject({
+      kind: 'other-target',
+      refusedByReaders: true,
+    });
   });
 
   it('leaves a snapshot of another shape alone, such as one that still has capabilities', async () => {
@@ -276,7 +313,26 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'no-profile',
+      reason: expect.stringMatching(
+        /^It has no list of required capabilities or no profile hash: .*requiredCapabilities.*\.$/,
+      ),
+      refusedByReaders: false,
+    });
+  });
+
+  it('says whether the family refuses a snapshot with no profile as it is stored', async () => {
+    const { requiredCapabilities: _, profileHash: __, ...rest } = contractJsonWith(stale);
+    await writeSnapshotFiles({
+      json: `${JSON.stringify({ ...rest, [familyRefuses]: true })}\n`,
+      dts: contractDtsWith(stale),
+    });
+
+    expect((await emit()).snapshotLeftAlone).toMatchObject({
+      kind: 'no-profile',
+      refusedByReaders: true,
+    });
   });
 
   it('leaves an unreadable snapshot alone, and emits', async () => {
@@ -285,7 +341,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
 
     const result = await emit();
 
-    await expectLeftAlone(result, before);
+    await expectLeftAloneFor(result, before, {
+      kind: 'unreadable',
+      reason: expect.stringMatching(/^It cannot be read: .*contract\.json.*\.$/),
+      refusedByReaders: true,
+    });
     expect(result.storageHash).toBe(STORAGE_HASH);
   });
 
@@ -297,7 +357,11 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'content-mismatch',
+      reason: expect.stringMatching(/^Its content fails the hash check: .* recomputes to .*\.$/),
+      refusedByReaders: true,
+    });
   });
 
   it('leaves alone a snapshot the family cannot read', async () => {
@@ -307,12 +371,41 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
     });
     const before = await readSnapshot();
 
-    await expectLeftAlone(await emit(), before);
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'fails-validation',
+      reason: 'It fails validation: The family does not read this contract.',
+      refusedByReaders: true,
+    });
   });
 
-  it('rewrites nothing when no snapshot has the emitted storage hash', async () => {
+  it('says the family reads a snapshot as it is stored when only the emitted profile makes it fail validation', async () => {
+    await writeSnapshotFiles({
+      json: `${JSON.stringify({ ...contractJsonWith(stale), [familyRefusesWithCurrentProfile]: true })}\n`,
+      dts: contractDtsWith(stale),
+    });
+    const before = await readSnapshot();
+
+    await expectLeftAloneFor(await emit(), before, {
+      kind: 'fails-validation',
+      reason:
+        'It fails validation: The family does not read this contract with the current profile.',
+      refusedByReaders: false,
+    });
+  });
+
+  it('rewrites nothing and reports nothing when no snapshot has the emitted storage hash', async () => {
     const result = await emit();
 
-    expect(result.rewrittenSnapshot).toBeUndefined();
+    expect(result).not.toHaveProperty('rewrittenSnapshot');
+    expect(result).not.toHaveProperty('snapshotLeftAlone');
+  });
+
+  it('reports nothing for a snapshot that already has the emitted profile', async () => {
+    await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
+      contractJson: contractJsonWith(current),
+      contractDts: contractDtsWith(current),
+    });
+
+    expect(await emit()).not.toHaveProperty('snapshotLeftAlone');
   });
 });
