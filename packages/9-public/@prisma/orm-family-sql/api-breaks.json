@@ -5056,5 +5056,167 @@
     "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CodecField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7ea25b6d5e721e49",
+    "reason": "A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CodecListField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "735aa9a7c5718425",
+    "reason": "A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Condition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ac872b8f00861db4",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ModelAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "39602f43d04a25db",
+    "reason": "A comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "WhereCallbackResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "99938d4f69e59ac7",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "fe2c21924981f0ac",
+    "reason": "Its `where`, `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "FragmentMember",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5f9c709747fc044a",
+    "reason": "A fragment's `where` callback returns `WhereCallbackResult<Contract>`, and a comparison on a declared field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0125ce60d5c42e7e",
+    "reason": "Its callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "PreparedCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f09d06446e61c40d",
+    "reason": "Its `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationFilterAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "39602f43d04a25db",
+    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationMutator",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9ed4337be1da4221",
+    "reason": "Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationPredicate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "39602f43d04a25db",
+    "reason": "It receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationPredicateInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "39602f43d04a25db",
+    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ToManyRelationAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "39602f43d04a25db",
+    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ToOneRelationAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "39602f43d04a25db",
+    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "VariantRelationMutator",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9ed4337be1da4221",
+    "reason": "Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createModelAccessor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "97c95dce08f86c4d",
+    "reason": "It returns the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "orm",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7e09fa388edebb24",
+    "reason": "The client it returns holds collections whose callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>` or `WhereCallbackResult<Contract>`."
   }
 ]

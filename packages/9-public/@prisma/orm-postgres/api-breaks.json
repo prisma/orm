@@ -2185,5 +2185,32 @@
     "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Condition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "WhereCallbackResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./static",
+    "export": "PostgresStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "46987c7ac8268e8f",
+    "reason": "Its ORM client holds collections whose callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>` or `WhereCallbackResult<Contract>`."
   }
 ]
