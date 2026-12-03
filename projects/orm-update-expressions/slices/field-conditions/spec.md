@@ -138,6 +138,7 @@ One statement, applied to the comparisons on a field and to the three helpers th
 | A unit-test context whose descriptor registry has no boolean codec | Give the test a boolean codec | No fallback id in source, as in slice 1. |
 | Slice 3 changes `QueryOperationMethod` and `createExtensionMethodFactory` in another worktree | Do not edit either | If a change in this slice cannot be made without editing them, stop and report. |
 | `pnpm api:compat` could not install the last release on this machine during slice 1 | Try it once; if it fails, say so in the report | The break records then come from the `API compatibility` job of the pull request. |
+| Main gained a last type parameter `ListOperand` on `ComparisonMethodFns` and `ComparisonMethods`, and a prepared list parameter as the operand of `in` and `notIn` (pull request 31318), after this slice was written | The two type parameters of this slice come after `ListOperand`; the nullability rule for `in` and `notIn` applies unchanged | `ListParameterOperand` is typed not nullable with elements not nullable, so on a field the result is nullable when the field is. |
 | A change to the syntax tree or the SQL of an existing query | Not expected; stop and report | This slice changes what a callback's value is, not what it compiles to. |
 
 ## Slice-specific done conditions
