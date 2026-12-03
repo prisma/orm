@@ -62,7 +62,7 @@ These hold on MariaDB 10.11 as on MySQL 8.4; each was checked on a live MariaDB 
 | `/contract-builder` | `defineContract` and its helpers, for a contract written in TypeScript |
 | `/contract-types` | the types a generated `contract.d.ts` imports |
 | `/migration`, `/control` | migration classes and the control client |
-| `/runtime` | `mariadb({ contract, url })`, the query client |
+| `/runtime` | `mariadb({ contract, url })`, the query client; `BigDecimal`, the value a bare `Decimal` field reads |
 | `/static` | `contractFromJson` and the statically composed runtime |
 
 A generated `contract.d.ts` imports every framework, family and target type it names from `/contract-types`, and a generated `migration.ts` imports from `/migration`: the modules this package's `defineConfig` sets as `contract.typesModule` and `migrations.module`. This package also forwards the namespaces of the packages it is built from, so application code imports from this package alone, even though the application lists those packages too:

@@ -13,6 +13,7 @@ Columns: the PSL name, the TypeScript builder helper (inside the `defineContract
 | `Int64BigInt` | `field.scalar(type.Int64BigInt())` | `mongo/int64@1` | `long` | `bigint` |
 | `Int64Number` | `field.scalar(type.Int64Number())` | `mongo/int64Number@1` | `long` | `number` (safe-integer range) |
 | `Double` | `field.scalar(type.Double())` | `mongo/double@1` | `double` | `number` |
+| `Decimal128BigDecimal` | `field.scalar(type.Decimal128BigDecimal())` | `mongo/decimal128-bigdecimal@1` | `decimal` | `BigDecimal` ([Decimal values](#decimal-values)) |
 | `Decimal128` | `field.scalar(type.Decimal128())` | `mongo/decimal128@1` | `decimal` | `string` (decimal text without an exponent; a stored value with an extreme exponent such as `1E-6176` reads back as a digit string of about 6,100 characters) |
 | `Bool` | `field.scalar(type.Bool())` | `mongo/bool@1` | `bool` | `boolean` |
 | `DateJsDate` | `field.scalar(type.DateJsDate())` | `mongo/date@1` | `date` | `Date` |
@@ -36,13 +37,13 @@ MongoDB has convenience types for its other scalars. Each is a type choice ([ADR
 | `Int(storage?)` | | `int` | `Int32` |
 | `BigInt(as?, storage?)` | `bigint` (default), `number` | `long` | `Int64BigInt`, `Int64Number` |
 | `Float(storage?)` | | `double` | `Double` |
-| `Decimal(storage?)` | | `decimal` | `Decimal128` |
+| `Decimal(as?, storage?)` | `bigDecimal` (default), `string` | `decimal` | `Decimal128BigDecimal`, `Decimal128` |
 | `Boolean(storage?)` | | `bool` | `Bool` |
 | `Bytes(storage?)` | | `binData` | `Binary` |
 | `String(storage?)` | | `string` | `BsonString` |
 | `Json(storage?)` | | `bson` | `PlainJson` |
 
-In TypeScript the same calls are `type.Int()`, `type.BigInt({ as: 'number' })`, `type.Json()` and so on. `storage: bson` on `Json` means the value is stored as whichever BSON value fits it: an object, array, string, number, bool or null. It is not the `Bson` type, which takes any BSON value.
+In TypeScript the same calls are `type.Int()`, `type.BigInt({ as: 'number' })`, `type.Decimal({ as: 'string' })`, `type.Json()` and so on. `Decimal128` keeps its name although BSON's `decimal` now has two explicit types ([ADR 322](../architecture%20docs/adrs/ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md#amendment-december-3-2026--a-bare-decimal-reads-a-bigdecimal)). `storage: bson` on `Json` means the value is stored as whichever BSON value fits it: an object, array, string, number, bool or null. It is not the `Bson` type, which takes any BSON value.
 
 MongoDB has the convenience date and time types ([ADR 315](../architecture%20docs/adrs/ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)). The defaults need no `Temporal`.
 
@@ -86,7 +87,7 @@ One limitation to know about:
 ### Values through the Mongo ORM
 
 - A whole number written to a `Double` field is stored as a BSON `double`, not an `int`, so `$type: 'double'` matches it. An `Int32` field refuses a fraction or a number outside the signed 32-bit range with `RUNTIME.ENCODE_FAILED`.
-- The update operations `inc` and `mul` exist on single-valued `Int32`, `Double`, `Int64BigInt`, `Int64Number` and `Decimal128` fields and take the field's write type: a `number`, a `bigint` for `Int64BigInt` (`u.karma.inc(2n)`), and decimal text for `Decimal128` (`u.balance.inc('0.5')`). They exist on nullable fields too. On a field missing from the document, `inc` sets it to the operand and `mul` sets it to zero; on a field that holds `null`, MongoDB refuses both and the update fails.
+- The update operations `inc` and `mul` exist on single-valued `Int32`, `Double`, `Int64BigInt`, `Int64Number`, `Decimal128BigDecimal` and `Decimal128` fields and take the field's write type: a `number`, a `bigint` for `Int64BigInt` (`u.karma.inc(2n)`), a `BigDecimal` for `Decimal128BigDecimal` (`u.amount.inc(new BigDecimal('0.5'))`), and decimal text for `Decimal128` (`u.balance.inc('0.5')`). They exist on nullable fields too. On a field missing from the document, `inc` sets it to the operand and `mul` sets it to zero; on a field that holds `null`, MongoDB refuses both and the update fails.
 - A list field is encoded element by element through its element codec, so an `ObjectId[]` field stores hex strings as `ObjectId`s and an `Int64BigInt[]` field stores `bigint`s as `long`s.
 - `create()` and `createAll()` return each document as stored, decoded as a read decodes it. The ORM computes it from the document it sent, without a second query: a `Bson` field comes back as a read returns it, and a nullable field left out comes back as `null`.
 - A nullable field missing from a stored document reads as `null`, the same as one that holds `null`.
@@ -108,7 +109,8 @@ PostgreSQL's types have two layers ([ADR 279](../architecture%20docs/adrs/ADR%20
 | | `bigint` | `numeric` | `NumericBigInt` |
 | `Float(storage?)` | | `float8` (default) | `Float8` |
 | | | `float4` | `Float4` |
-| `Decimal(storage?, precision?, scale?)` | | `numeric` (default) | `NumericString` |
+| `Decimal(as?, storage?, precision?, scale?)` | `bigDecimal` (default) | `numeric` (default) | `NumericBigDecimal` |
+| | `string` | `numeric` | `NumericString` |
 | `String(storage?, length?)` | | `text` (default) | `Text` |
 | | | `varchar` | `Varchar` |
 | | | `char` | `Char` |
@@ -117,7 +119,7 @@ PostgreSQL's types have two layers ([ADR 279](../architecture%20docs/adrs/ADR%20
 | `Json(storage?)` | | `json` (default) | `PlainJson` |
 | | | `jsonb` | `Jsonb` |
 
-Positional arguments fill the arguments in the order the table shows, options first, so `Decimal(10, 2)` sets `storage` to `10` and is refused at `storage`. Write precision, scale and length by name: `Decimal(precision: 10, scale: 2)`, `String(storage: varchar, length: 12)`. `length` applies only to `varchar` and `char`: `String(length: 12)` is refused, because it chooses `Text`, which takes no length; write `String(storage: varchar, length: 12)`. An option's default does not depend on another option, so `BigInt(storage: numeric, as: number)` is refused at `storage`: no row stores a `number` as `numeric`.
+Positional arguments fill the arguments in the order the table shows, options first, so `Decimal(10, 2)` sets `as` to `10` and is refused at `as`. Write precision, scale and length by name: `Decimal(precision: 10, scale: 2)`, `String(storage: varchar, length: 12)`. `length` applies only to `varchar` and `char`: `String(length: 12)` is refused, because it chooses `Text`, which takes no length; write `String(storage: varchar, length: 12)`. An option's default does not depend on another option, so `BigInt(storage: numeric, as: number)` is refused at `storage`: no row stores a `number` as `numeric`.
 
 `Json` is a `json` column, because `Json` is the name of that PostgreSQL type. PostgreSQL stores a `json` value as the text written, and has no equality operator and no index operator class for it, so a `json` field cannot be filtered by equality, and PostgreSQL refuses an index or a unique constraint on a `json` column. `Json(storage: jsonb)` is a `jsonb` column, which PostgreSQL stores in a binary form that supports all three; it does not keep the text as written: of duplicate keys only the last is kept, and key order and whitespace are not kept. The explicit type of a `json` column is `PlainJson`, because a convenience type and an explicit type cannot share a name. `PlainJson` appears in hover text, in this reference and in the refusal of `@db.Json`; the tools write `Json`.
 
@@ -154,6 +156,7 @@ The names `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarCha
 | `NumericBigInt` | `field.column(type.NumericBigInt())` | `pg/unboundedint@1` | `numeric` | `bigint` |
 | `Float4` | `field.column(type.Float4())` | `pg/float4@1` | `float4` | `number` |
 | `Float8` | `field.column(type.Float8())` | `pg/float8@1` | `float8` | `number` |
+| `NumericBigDecimal(p?, s?)` | `field.column(type.NumericBigDecimal(p, s))` | `pg/numeric-bigdecimal@1` | `numeric` | `BigDecimal` ([Decimal values](#decimal-values)) |
 | `NumericString(p?, s?)` | `field.column(type.NumericString(p, s))` | `pg/numeric@1` | `numeric` | `string` (decimal text) |
 | `TimestamptzTemporal(p?)` | `field.column(type.TimestamptzTemporal())` | `pg/timestamptz-temporal@1` | `timestamptz` | `Temporal.Instant` |
 | `TimestamptzJsDate(p?)` | — | `pg/timestamptz-date@1` | `timestamptz` | `Date` |
@@ -185,12 +188,12 @@ The names `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarCha
 
 A literal default of a date, time, interval or bytes type is written with the tag of its type, as in `@default(timestamptz`2024-01-01T00:00:00Z`)` or `@default(bytea`\x0102`)`; a quoted string is refused with a message that shows the tag. It is stored in the one form its data type stores, whichever codec the column uses and however the default was written, and a default with more fraction digits or more scale than its column holds is refused rather than rounded; [ADR 254](../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md#date-and-time-types) states each form.
 
-The tools that write a schema for you write the convenience types, with only the arguments that differ from the defaults, and the explicit type only where no convenience call becomes it, such as `TimestampTemporal` for a `timestamp` read as `Temporal.PlainDateTime`. An `int2` column is written `Int(storage: int2)`, `int8` is `BigInt`, `numeric(10,2)` is `Decimal(precision: 10, scale: 2)`, `varchar(12)` is `String(storage: varchar, length: 12)`, `float4` is `Float(storage: float4)`, `json` is `Json` and `jsonb` is `Json(storage: jsonb)`.
+The tools that write a schema for you write the convenience types, with only the arguments that differ from the defaults, and the explicit type only where no convenience call becomes it, such as `TimestampTemporal` for a `timestamp` read as `Temporal.PlainDateTime`. An `int2` column is written `Int(storage: int2)`, `int8` is `BigInt`, `numeric(10,2)` is `Decimal(precision: 10, scale: 2)`, which reads a `BigDecimal`, `varchar(12)` is `String(storage: varchar, length: 12)`, `float4` is `Float(storage: float4)`, `json` is `Json` and `jsonb` is `Json(storage: jsonb)`.
 
 - `prisma orm init` writes `createdAt DateTime @default(now()) @onCreate(now())` and `updatedAt temporal.UpdatedAt` in a PSL schema, and `field.column(type.DateTime()).default(now()).onCreate(gen.now())` and `field.column(type.temporal.UpdatedAt())` in a TypeScript contract.
 - `prisma contract infer` takes the default path for each column: a `timestamptz(3)` column is `DateTime`, a `timestamp(3)` column `DateTime(storage: timestamp)`, a `date` column `Date`, a `time(0)` column `Time(precision: 0)`, a `timetz` column `Time(storage: timetz)` and an `interval` column `Duration`. A column with no declared precision holds microseconds, as precision 6 does, so a `timestamptz` column is `DateTime(precision: 6)`; `db verify` and the migration planner count an omitted precision on a date or time column as 6. A `Date` holds milliseconds, so a timestamp column with more digits reads with them dropped, and a timestamp default with digits below a millisecond is written as its raw `sql` expression. To keep the digits, change the field to `DateTime(as: temporal)` or `DateTime(as: string)`. When the default-path type cannot read the column's own default as a row at all, as a `Date` cannot read `infinity` or `-infinity`, infer writes the first row, in the order the convenience type declares its rows, of the same storage whose type can, which for those values is `as: string`: a `timestamp(3)` column with `DEFAULT 'infinity'` is ``DateTime(as: string, storage: timestamp, precision: 3) @default(timestamp`infinity`)``. Infer reads only the default, not the rows: a row that stores `infinity` or `-infinity` in a column read as a `Date` fails to read with `RUNTIME.DECODE_FAILED`, so add `as: string` to such a field and keep its other arguments, such as `DateTime(as: string, storage: timestamp, precision: 3)` for a `timestamp(3)` column; `as: temporal` cannot hold those values either.
 - `prisma contract print` writes each column as the convenience call that becomes its explicit type exactly, such as `DateTime(as: temporal)` for `TimestamptzTemporal`, and otherwise the explicit type.
-- `prisma7Schema(...)` reads Prisma 7's `DateTime` as `TimestampJsDate(3)`, a `timestamp(3)` column read as a `Date` as Prisma 7 read it, printed `DateTime(storage: timestamp)`, and `@db.Timestamptz(p)` as `TimestamptzJsDate(p)`. It reads Prisma 7's `Json`, a `jsonb` column, as `Jsonb`, printed `Json(storage: jsonb)`, and `Json @db.Json` as `PlainJson`, printed `Json`.
+- `prisma7Schema(...)` reads Prisma 7's `DateTime` as `TimestampJsDate(3)`, a `timestamp(3)` column read as a `Date` as Prisma 7 read it, printed `DateTime(storage: timestamp)`, and `@db.Timestamptz(p)` as `TimestamptzJsDate(p)`. It reads Prisma 7's `Decimal` as `NumericBigDecimal(65, 30)`, printed `Decimal(precision: 65, scale: 30)`, and `@db.Decimal(p, s)` as `NumericBigDecimal(p, s)`, so those fields read a `BigDecimal`. It reads Prisma 7's `Json`, a `jsonb` column, as `Jsonb`, printed `Json(storage: jsonb)`, and `Json @db.Json` as `PlainJson`, printed `Json`.
 
 On a column read as a `Date` (`TimestamptzJsDate`, `TimestampJsDate`, and `DateTime` at its default), a default with digits below a millisecond is refused: write it with a string or `Temporal` type, or as a `sql` expression. A TypeScript contract cannot write one, because its `.default()` takes a `Date`. `db verify` compares a default on such a column as the application reads it, so it does not see a difference smaller than a millisecond.
 
@@ -276,7 +279,8 @@ MySQL has convenience types for its scalars. Each is a type choice ([ADR 279](..
 | `Int(storage?)` | | `int` | `Int4` | `int` |
 | `BigInt(as?, storage?)` | `bigint` (default), `number` | `bigint` | `Int8BigInt`, `Int8Number` | `bigint` |
 | `Float(storage?)` | | `double` | `Float8` | `double` |
-| `Decimal(storage?, precision?, scale?)` | | `decimal` | `NumericString(p, s)`, `p` 65 and `s` 30 where not written | `decimal(p,s)` |
+| `Decimal(as?, storage?, precision?, scale?)` | `bigDecimal` (default) | `decimal` | `NumericBigDecimal(p, s)`, `p` 65 and `s` 30 where not written | `decimal(p,s)` |
+| | `string` | `decimal` | `NumericString(p, s)`, `p` 65 and `s` 30 where not written | `decimal(p,s)` |
 | `String(storage?, length?)` | | `varchar` (default), `text` | `Varchar(191)` unless `length` is written, `Text` | `varchar(n)`, `text` |
 | `Boolean(storage?)` | | `tinyint` | `Bool` | `tinyint(1)` |
 | `Bytes(storage?)` | | `longblob` | `Longblob` | `longblob` |
@@ -298,7 +302,7 @@ model Product {
 
 `Float` takes `storage: double` only. A MySQL `float` column reads back from a row rounded to six significant digits and never matches an equality filter on a number, so Prisma does not write one yet. A `double` holds every JavaScript number but `NaN` and the infinities, which a write refuses with `RUNTIME.ENCODE_FAILED`; `-0` is written as `0`.
 
-A bare `Decimal` is `decimal(65,30)`. MySQL's own bare `decimal` is `decimal(10,0)`, which holds no digits after the point; `NumericString` written without arguments is that column, and its contract records it as `decimal(10,0)`, as `NumericString(10)` records a scale of 0. A default on it is stored as the column prints it, so `@default("12.0")` is `12`, and one with digits after the point, such as `@default("12.5")`, is refused. A `Decimal` is decimal text, read as the server prints it, padded to the column's scale: `"1.5"` written to a `decimal(10,2)` reads `"1.50"`, and a filter on `"1.5"` finds it. Every value the column holds can be written and filtered. Every value of a `Decimal` that a query writes or compares is sent as `CAST(? AS DECIMAL(65,s))`, because both servers compare a text value inside `in` as a floating-point number, so `in(['0.1', '0.2'])` would find a stored `0.100000000000000000000000000001`. `s` is the number of digits after the point that can be sent for the column: 30 for a column with at most 35 digits before the point, and fewer for a wider one, so that the cast holds every value of the column. A value with more than `s` digits after the point, or more than `65 − s` before it, is refused with `RUNTIME.ENCODE_FAILED`, as is text that is not a decimal, such as `"1e5"`. Any other value is sent unchanged: a write with more digits after the point than the column's scale is rounded to the column by the server, and a filter value is compared as written, so `"1.005"` does not find a stored `"1.01"` in a `decimal(10,2)`. For a `decimal(65,0)`, `s` is 0, so `"1.5"` is refused. For a `decimal(64,0)`, `s` is 1, so `"1.5"` is written as `2` and `"1.25"` is refused. A prepared statement's `Decimal` parameter is cast with the type parameters its declaration gives. Declared as `'mysql/decimal@1'` alone, it belongs to no column and is cast to the widest decimal, with `s` 30, so it refuses a value with more than 35 digits before the point. Declare it with the precision and scale of the column it is compared with, as in `{ codecId: 'mysql/decimal@1', typeParams: { precision: 65, scale: 0 } }`. In raw SQL, `param(value, { codecId: 'mysql/decimal@1' })` takes no precision, so it is cast the same way. To send a wider value, pass it as text without `param()` and cast it in the SQL to the type of the column it is compared with or written to. For a `decimal(65,0)` column that is ``db.raw.sql`SELECT id FROM Ledger WHERE wide = CAST(${value} AS DECIMAL(65,0))` ``. A cast to a type with fewer digits after the point than the value has rounds the value without an error. Text sent this way is cast only where the SQL casts it, and both servers compare text with a decimal inside `IN`, and MariaDB inside `BETWEEN`, as a floating-point number. A `Decimal` takes equality, ordering, `sum`, `min` and `max`, and has no `avg`: MySQL and MariaDB cut a decimal mean to nine digits after the point when they group through a temporary table, so it depends on the query plan. The `sum` of a `decimal(p,s)` is a `decimal(min(65, p + 22), s)`: `s` digits after the point and up to 22 more digits before it than the column, at most 65 in all. A total is exact while it fits those 65 digits. A column of more than 43 digits leaves its total fewer than 22 extra digits, and none for a 65-digit column such as a bare `Decimal`, where two rows can need more. Such a total may come back as the largest value of its type, with no error or warning: the server caps it whenever it groups the rows through a temporary table, which depends on the query plan, not on the query alone. For example, a `groupBy` on a column without an index is capped on both servers, and so is an `include()` over several parents on MariaDB. Only a total with no grouping is always exact: a `groupBy` on a column with an index is exact when the server reads the groups from the index, and capped when it chooses a temporary table, as it can when the query also filters on another column. Do not rely on a decimal `sum` that could need more than 65 digits.
+A bare `Decimal` is `decimal(65,30)`. MySQL's own bare `decimal` is `decimal(10,0)`, which holds no digits after the point; `NumericString` written without arguments is that column, and its contract records it as `decimal(10,0)`, as `NumericString(10)` records a scale of 0. A default on it is stored as the column prints it, so `@default("12.0")` is `12`, and one with digits after the point, such as `@default("12.5")`, is refused. A `Decimal(as: string)` is decimal text, read as the server prints it, padded to the column's scale: `"1.5"` written to a `decimal(10,2)` reads `"1.50"`, and a filter on `"1.5"` finds it. A bare `Decimal` reads the same text as a `BigDecimal`, which prints `1.5` ([Decimal values](#decimal-values)); it refuses `NaN` and the infinities, which a MySQL decimal does not hold. The rules for sending a value, which follow, hold for both. Every value the column holds can be written and filtered. Every value of a `Decimal` that a query writes or compares is sent as `CAST(? AS DECIMAL(65,s))`, because both servers compare a text value inside `in` as a floating-point number, so `in(['0.1', '0.2'])` would find a stored `0.100000000000000000000000000001`. `s` is the number of digits after the point that can be sent for the column: 30 for a column with at most 35 digits before the point, and fewer for a wider one, so that the cast holds every value of the column. A value with more than `s` digits after the point, or more than `65 − s` before it, is refused with `RUNTIME.ENCODE_FAILED`, as is text that is not a decimal, such as `"1e5"`. Any other value is sent unchanged: a write with more digits after the point than the column's scale is rounded to the column by the server, and a filter value is compared as written, so `"1.005"` does not find a stored `"1.01"` in a `decimal(10,2)`. To round a `BigDecimal` to the digits a column can be sent, see [Decimal values](#decimal-values). For a `decimal(65,0)`, `s` is 0, so `"1.5"` is refused. For a `decimal(64,0)`, `s` is 1, so `"1.5"` is written as `2` and `"1.25"` is refused. A prepared statement's `Decimal` parameter is cast with the type parameters its declaration gives. Declared as `'mysql/decimal@1'` or `'mysql/decimal-bigdecimal@1'` alone, it belongs to no column and is cast to the widest decimal, with `s` 30, so it refuses a value with more than 35 digits before the point. Declare it with the precision and scale of the column it is compared with, as in `{ codecId: 'mysql/decimal@1', typeParams: { precision: 65, scale: 0 } }`. In raw SQL, `param(value, { codecId: 'mysql/decimal@1' })` takes no precision, so it is cast the same way. To send a wider value, pass it as text without `param()` and cast it in the SQL to the type of the column it is compared with or written to. For a `decimal(65,0)` column that is ``db.raw.sql`SELECT id FROM Ledger WHERE wide = CAST(${value} AS DECIMAL(65,0))` ``. A cast to a type with fewer digits after the point than the value has rounds the value without an error. Text sent this way is cast only where the SQL casts it, and both servers compare text with a decimal inside `IN`, and MariaDB inside `BETWEEN`, as a floating-point number. A `Decimal` takes equality, ordering, `sum`, `min` and `max`, and has no `avg`: MySQL and MariaDB cut a decimal mean to nine digits after the point when they group through a temporary table, so it depends on the query plan. The `sum` of a `decimal(p,s)` is a `decimal(min(65, p + 22), s)`: `s` digits after the point and up to 22 more digits before it than the column, at most 65 in all. A total is exact while it fits those 65 digits. A column of more than 43 digits leaves its total fewer than 22 extra digits, and none for a 65-digit column such as a bare `Decimal`, where two rows can need more. Such a total may come back as the largest value of its type, with no error or warning: the server caps it whenever it groups the rows through a temporary table, which depends on the query plan, not on the query alone. For example, a `groupBy` on a column without an index is capped on both servers, and so is an `include()` over several parents on MariaDB. Only a total with no grouping is always exact: a `groupBy` on a column with an index is exact when the server reads the groups from the index, and capped when it chooses a temporary table, as it can when the query also filters on another column. Do not rely on a decimal `sum` that could need more than 65 digits.
 
 A `scale` larger than the `precision` is refused. An unwritten `scale` of `Decimal` is 30 even when `precision` is written: `Decimal(precision: 40)` is `decimal(40,30)`, which holds 10 digits before the point, and `Decimal(precision: 10)` is refused. This differs from PostgreSQL, where `Decimal(precision: 40)` has a scale of 0, and from MySQL's own `decimal(40)` and `NumericString(40)`, which have a scale of 0. Write both `precision` and `scale`, as in `Decimal(precision: 40, scale: 0)`, to get the same column on every target.
 
@@ -333,6 +337,7 @@ The precision in brackets is the default when none is written. Every instant is 
 | `Int8BigInt` | `field.column(type.Int8BigInt())` | `mysql/bigint@1` | `bigint` | `bigint` |
 | `Int8Number` | `field.column(type.Int8Number())` | `mysql/bigintnumber@1` | `bigint` | `number` (safe-integer range) |
 | `Float8` | `field.column(type.Float8())` | `mysql/double@1` | `double` | `number` |
+| `NumericBigDecimal(p?, s?)` | `field.column(type.NumericBigDecimal(p, s))` | `mysql/decimal-bigdecimal@1` | `decimal(p,s)` | `BigDecimal` ([Decimal values](#decimal-values)) |
 | `NumericString(p?, s?)` | `field.column(type.NumericString(p, s))` | `mysql/decimal@1` | `decimal(p,s)` | `string`, decimal text such as `"12.50"` |
 | `Varchar(n)` | `field.column(type.Varchar(n))` | `sql/varchar@1` | `varchar(n)` | `string` |
 | `Text` | `field.column(type.Text())` | `mysql/text@1` | `text` | `string` |
@@ -365,7 +370,8 @@ The PSL name on each target for a concept, and the Prisma 6/7 name a migrating s
 | 64-bit integer | `BigInt` | `BigInt` (an `Int8BigInt`) | `BigInt` (an `IntegerBigInt`) | `BigInt` (an `Int8BigInt`) | `BigInt` (an `Int64BigInt`) |
 | 64-bit integer read as a `number` | `Int` on MongoDB, which Prisma 6 stores as a BSON long | `BigInt(as: number)` | `BigInt(as: number)` (an `IntegerNumber`) | `BigInt(as: number)` (an `Int8Number`) | `BigInt(as: number)` (an `Int64Number`) |
 | double | `Float` | `Float` | `Float` (a `Real`) | `Float` (a `Float8`) | `Float` (a `Double`) |
-| decimal | `Decimal` | `Decimal` (a `NumericString`) | `Decimal` (a `DecimalString`) | `Decimal` (a `NumericString(65, 30)`) | `Decimal` (a `Decimal128`) |
+| decimal | `Decimal` | `Decimal` (a `NumericBigDecimal`) | `Decimal` (a `DecimalString`) | `Decimal` (a `NumericBigDecimal(65, 30)`) | `Decimal` (a `Decimal128BigDecimal`) |
+| decimal read as text | — | `Decimal(as: string)` (a `NumericString`) | `Decimal` | `Decimal(as: string)` (a `NumericString(65, 30)`) | `Decimal(as: string)` (a `Decimal128`) |
 | boolean | `Boolean` | `Boolean` | `Boolean` (an `IntegerBoolean`) | `Boolean` (a `Bool`) | `Boolean` (a `Bool`) |
 | timestamp | `DateTime` | `DateTime` (a `TimestamptzJsDate(3)`) | `DateTime` (a `DatetimeJsDate`) | `DateTime` (a `DatetimeJsDate(3)`) | `DateTime` (a `DateJsDate`) |
 | calendar date | `DateTime @db.Date` (on MongoDB an instant; see below) | `Date` (a `DateString`) | `Date` (a `DateString`) | `Date` (a `DateString`) | `Date` (a `DateString`) |
@@ -382,3 +388,54 @@ A Prisma 6 MongoDB schema read with `prisma6Schema` may keep its native types. E
 A Prisma 7 PostgreSQL schema read with `prisma7Schema` reads every `@db.*` type Prisma 7 accepts. `@db.Bit`, `@db.Xml`, `@db.Oid` and `@db.Money` are the types of the same names above, and `@db.VarBit` is `Varbit`. `@db.Citext` is `citext.Citext` from the citext pack, so it reads only when `extensions` in `prisma.config.ts` holds `citext` from `@prisma/orm-postgres-contrib/citext/control`; without it, the field is refused with `PSL.PRISMA7_EXTENSION_PACK_MISSING`.
 
 A Prisma 7 PostgreSQL schema read with `prisma7Schema`, or a database Prisma 7 created and `contract infer` reads, gets `TimestampJsDate(3)` for `DateTime`, written `DateTime(storage: timestamp)`, and `TimestampJsDate(p)`, `TimestamptzJsDate(p)`, `DateString`, `TimeString(p)` and `Timetz(p)` for `@db.Timestamp`, `@db.Timestamptz`, `@db.Date`, `@db.Time` and `@db.Timetz`, so a `DateTime` field still reads a JavaScript `Date`. The PostgreSQL cell above is what a new Prisma 8 schema writes for the concept.
+
+## Decimal values
+
+On PostgreSQL, MySQL, MariaDB and MongoDB a bare `Decimal`, and the explicit types `NumericBigDecimal` and `Decimal128BigDecimal`, read and write a `BigDecimal` from [`@formatjs/bigdecimal`](https://www.npmjs.com/package/@formatjs/bigdecimal) 0.2.12, which holds a `bigint` mantissa and an exponent, so it keeps every digit of the value. `Decimal(as: string)` reads and writes decimal text instead, such as `"12.50"`. On SQLite a `Decimal` is always decimal text.
+
+Import the class from the target's package, which depends on the exact version the codecs depend on:
+
+| Target | Import `BigDecimal` from |
+| --- | --- |
+| PostgreSQL | `@prisma/orm-postgres/runtime` |
+| MySQL | `@prisma/orm-mysql/runtime` |
+| MariaDB | `@prisma/orm-mariadb/runtime` |
+| MongoDB | `@prisma/orm-mongo/bson` |
+
+A write takes a `BigDecimal` and nothing else: a string, a `number` or a `bigint` is refused with `RUNTIME.ENCODE_FAILED`, and so is a `BigDecimal` made by another installed copy of `@formatjs/bigdecimal`, with a message that names the package to import from.
+
+What the class does:
+
+- `plus`, `minus` and `times` are exact. `a.div(b)` truncates the quotient toward zero at the place 40 below e(a) − e(b), where e(x) is the power of ten of the last non-zero digit of x: `1 / 3` keeps 40 digits after the point, `1000000 / 3` keeps 34, because e(1000000) is 6, and a division by a power of ten, such as `new BigDecimal(100)`, is exact.
+- It has no method that rounds to a number of digits after the point. `floor` and `ceil` round to a whole number; to round to a number of digits after the point, scale the value with `times`, round it, and divide it back:
+
+  ```ts
+  import { BigDecimal } from '@prisma/orm-postgres/runtime';
+
+  function roundHalfAwayFromZero(value: BigDecimal, digits: number): BigDecimal {
+    const scale = new BigDecimal(10).pow(digits);
+    const half = new BigDecimal('0.5');
+    const scaled = value.times(scale);
+    const whole = value.isNegative() ? scaled.minus(half).ceil() : scaled.plus(half).floor();
+    return whole.div(scale);
+  }
+  ```
+
+  `roundHalfAwayFromZero(new BigDecimal('1.005'), 2)` is `1.01`. When MySQL or MariaDB refuses a value for having more digits than can be sent for its column, the error tells you to round it; this function does that.
+- Compare with `eq`, `lessThan`, `greaterThan`, `lessThanOrEqualTo` and `greaterThanOrEqualTo`. The operators `<` and `>` compare the two values' text, not their numbers. `===` compares whether two values are the same object. `NaN` is not equal to itself: `new BigDecimal('NaN').eq(new BigDecimal('NaN'))` is `false`, so test it with `isNaN()`.
+- It keeps no trailing zeros: `new BigDecimal('1.50').toString()` is `"1.5"`, and `JSON.stringify` writes it as the JSON string `"1.5"`. `toString()` never uses an exponent, and the class has no method that prints a fixed number of digits after the point, such as `toFixed`.
+- Make a value from text, `new BigDecimal('0.1')`: from a `number` it takes the text JavaScript prints for it, so `new BigDecimal(0.1 + 0.2)` is `0.30000000000000004`.
+- It has `toNumber()`, which rounds to the nearest JavaScript `number`. Prisma never calls it; avoid it where the digits matter.
+
+What each database does with a `BigDecimal`:
+
+- **Trailing zeros.** A value read from a column that stores `1.50`, such as a PostgreSQL `numeric(10,2)` or a MySQL `decimal(10,2)`, reads as `1.5`. On MongoDB a `BigDecimal` is written without its trailing zeros, so a value written, or read and written back, is stored as `1.5` where it held `1.50`, and a stored `-0` reads as `0`. Queries find the same rows either way: `1.5` and `1.50` are equal on PostgreSQL, MySQL, MariaDB and MongoDB.
+- **Defaults on PostgreSQL.** A `Decimal` default with trailing zeros, such as `@default(1.50)`, is written to a new column without them, as `'1.5'` cast to the column's type: a column with a scale, such as `numeric(10,2)`, still stores `1.50`, and a column without one stores `1.5`. `contract infer` prints a database default of `1.50` as `@default(1.5)`. `Decimal(as: string)` keeps the default as written.
+- **PostgreSQL** reads and writes `NaN`, `Infinity` and `-Infinity`, which `numeric` holds. `sum`, `avg`, `min` and `max` of a `BigDecimal` column read a `BigDecimal`; `avgDecimal` reads decimal text.
+- **MySQL and MariaDB** refuse `NaN` and the infinities, which a `decimal` does not hold. A value with more digits after the point than the column's scale is rounded by the server, as for text. A value with more digits than the parameter's cast can send, more than `s` after the point or `65 − s` before it, as [MySQL and MariaDB](#mysql-and-mariadb) explains, is refused. `sum`, `min` and `max` read a `BigDecimal`, and a `Decimal` has no `avg`.
+- **MongoDB** reads and writes `NaN`, `Infinity` and `-Infinity`, which a `Decimal128` holds. It refuses most values a `Decimal128` cannot hold:
+  - one with more than 34 significant digits;
+  - one with a magnitude above `9.999999999999999999999999999999999E+6144`;
+  - one with a digit at a place below `1E-6176`.
+
+  The check is the bson library's, and it rounds a few values of more than 34 significant digits without an error: `0.1000000000000000000000000000000000001` is stored as the `Decimal128` `0.1000000000000000000000000000000000`, which reads back as `0.1`. The explicit type `Decimal128`, which writes decimal text, does the same. Prisma keeps the library's behaviour, so do not rely on a refusal to find such a value.
