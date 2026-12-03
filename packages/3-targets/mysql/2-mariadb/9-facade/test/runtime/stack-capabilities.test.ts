@@ -7,7 +7,7 @@ import contractJson from '../fixtures/generated/contract.json' with { type: 'jso
 const contract = contractFromJson<Contract>(contractJson);
 
 describe('mariadb() checks its stack against the contract when its runtime is created', () => {
-  it('warns nothing for an emitted contract, which requires the interactive transactions its adapter provides', async () => {
+  it('warns nothing for an emitted contract, which requires the interactive transactions its driver provides', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const db = mariadb({ contract, log });
 

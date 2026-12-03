@@ -14,11 +14,11 @@ import type {
 import { validateSqliteIsolationLevel } from '@internal/target-sqlite/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { sqliteDriverCapabilities } from './core/capabilities';
 import { closeDatabase, wasClosedByDriver } from './database-state';
 import { prepareExact, safeIntegersAsNumbers } from './exact-integers';
 import { normalizeSqliteError } from './normalize-error';
 import { sqliteParams } from './sqlite-params';
-import { sqliteDriverCapabilities } from './core/capabilities';
 
 export type SqliteBinding = { readonly kind: 'path'; readonly path: string };
 

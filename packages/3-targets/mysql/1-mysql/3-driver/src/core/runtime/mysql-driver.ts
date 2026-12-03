@@ -17,6 +17,7 @@ import type {
 import { validateMysqlIsolationLevel } from '@internal/target-mysql/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { createPool, type Pool, type PoolConnection } from 'mariadb';
+import { mysqlDriverCapabilities } from '../capabilities';
 import { acquireClientQueryLock } from '../client-query-lock';
 import {
   type MysqlPoolOptions,
@@ -32,7 +33,6 @@ import {
 import { SessionSettingsGuard } from '../session-settings';
 import { statementFor } from '../statement';
 import { Canceller, type CancelOutcome } from './canceller';
-import { mysqlDriverCapabilities } from '../capabilities';
 
 /** Where the runtime driver connects: a `mysql://` URL. */
 export type MysqlBinding = { readonly kind: 'url'; readonly url: string };

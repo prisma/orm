@@ -69,7 +69,8 @@ export function createSqliteControlTargetDescriptor(
     classifyEntityKind: relationalNodeEntityKind,
     accessChangesOf: () => [],
     readOperations: readSqliteOperations,
-    databaseCapabilitiesNotProvided: sqliteDatabaseCapabilitiesNotProvidedHook(capabilitiesByVersion),
+    databaseCapabilitiesNotProvided:
+      sqliteDatabaseCapabilitiesNotProvidedHook(capabilitiesByVersion),
     migrations: {
       createPlanner(adapter: SqlControlAdapter<'sqlite'>): MigrationPlanner<'sql', 'sqlite'> {
         return createSqliteMigrationPlanner(adapter);

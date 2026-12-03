@@ -40,6 +40,7 @@ import {
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import { ifDefined } from '@internal/utils/defined';
@@ -53,6 +54,7 @@ import {
   type PrismaTableName,
   prismaTablesMissingSummary,
 } from '../prisma-tables';
+import { sqliteCapabilitiesByVersion } from '../server-version';
 import { quoteIdentifier } from '../sql-utils';
 import {
   dependentObjects,
@@ -68,8 +70,6 @@ import {
   unexpectedColumnObjects,
   unexpectedColumnsSummary,
 } from './blocking-objects';
-import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
-import { sqliteCapabilitiesByVersion } from '../server-version';
 import {
   ensureSqliteDatabaseProvidesCapabilities,
   sqliteDatabaseCapabilitiesNotProvidedHook,
