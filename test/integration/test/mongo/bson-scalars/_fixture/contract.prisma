@@ -43,7 +43,7 @@ type Address {
 model Author {
   id      ObjectId   @id @map("_id")
   karma   BigInt
-  balance Decimal
+  balance Decimal(as: string)
   avatar  Bytes?
   role    Role
   address Address?
@@ -100,4 +100,19 @@ model Photo {
   stamps  Stamp[]
 
   @@base(Asset, "photo")
+}
+
+type Limit {
+  value Decimal
+}
+
+model Purse {
+  id      ObjectId            @id @map("_id")
+  amount  Decimal
+  printed Decimal(as: string)
+  code    Decimal             @unique
+  history Decimal[]
+  limit   Limit?
+
+  @@map("purses")
 }
