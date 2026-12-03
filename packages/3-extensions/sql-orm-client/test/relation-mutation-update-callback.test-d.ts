@@ -2,8 +2,8 @@ import { describe, expectTypeOf, test } from 'vitest';
 import type {
   ModelCallbackTools,
   MutationUpdateInput,
-  RelationMutationUpdate,
   RelationMutationUpdateAll,
+  RelationMutationUpdateFirst,
   VariantAwareModelAccessor,
 } from '../src/types';
 import type { Contract } from './fixtures/generated/contract';
@@ -22,7 +22,7 @@ declare const author: MutatorOf<MutationUpdateInput<Contract, 'Post'>, 'author'>
 declare const tasks: MutatorOf<MutationUpdateInput<PolyContract, 'Project'>, 'tasks'>;
 declare const task: MutatorOf<MutationUpdateInput<PolyContract, 'TaskComment'>, 'task'>;
 
-describe('update and updateAll with a callback in a relation callback', () => {
+describe('updateFirst and updateAll with a callback in a relation callback', () => {
   test('the callback receives the related model and the tools', () => {
     posts.updateAll((post, tools) => {
       expectTypeOf(post).toEqualTypeOf<
@@ -43,30 +43,30 @@ describe('update and updateAll with a callback in a relation callback', () => {
     ).toEqualTypeOf<RelationMutationUpdateAll<Contract, 'Post', 'public'>>();
   });
 
-  test('update on a one-to-many relation after where takes a callback', () => {
-    expectTypeOf(posts.where({ id: 1 }).update((post) => ({ views: post.userId }))).toEqualTypeOf<
-      RelationMutationUpdate<Contract, 'Post', 'public'>
-    >();
+  test('updateFirst on a one-to-many relation after where takes a callback', () => {
+    expectTypeOf(
+      posts.where({ id: 1 }).updateFirst((post) => ({ views: post.userId })),
+    ).toEqualTypeOf<RelationMutationUpdateFirst<Contract, 'Post', 'public'>>();
   });
 
-  test('update on a one-to-one relation takes a callback', () => {
-    profile.update((p) => {
+  test('updateFirst on a one-to-one relation takes a callback', () => {
+    profile.updateFirst((p) => {
       expectTypeOf(p.bio.returnType.codecId).toEqualTypeOf<'pg/text@1'>();
       return { bio: p.bio };
     });
   });
 
-  test('update on a relation the record holds the key for takes a callback', () => {
-    author.update((user) => {
+  test('updateFirst on a relation the record holds the key for takes a callback', () => {
+    author.updateFirst((user) => {
       expectTypeOf(user.email.returnType.codecId).toEqualTypeOf<'pg/text@1'>();
       return { name: user.email };
     });
-    inviter.update((user) => ({ invitedById: user.id }));
+    inviter.updateFirst((user) => ({ invitedById: user.id }));
   });
 
-  test('updateAll and update on a many-to-many relation take a callback', () => {
+  test('updateAll and updateFirst on a many-to-many relation take a callback', () => {
     tags.where({ name: 'Go' }).updateAll((tag) => ({ name: tag.name }));
-    tags.where({ name: 'SQL' }).update((tag) => ({ name: tag.name }));
+    tags.where({ name: 'SQL' }).updateFirst((tag) => ({ name: tag.name }));
   });
 
   test('the callback may return an empty object or have a block body', () => {
@@ -88,14 +88,14 @@ describe('a relation update callback refuses', () => {
     posts.updateAll((post) => ({ userId: post.views }));
   });
 
-  test('the parent link set by a plain value in update', () => {
+  test('the parent link set by a plain value in updateFirst', () => {
     // @ts-expect-error userId links the posts to the user
-    posts.where({ id: 1 }).update(() => ({ userId: 2 }));
+    posts.where({ id: 1 }).updateFirst(() => ({ userId: 2 }));
   });
 
-  test('the parent link set by an expression in update', () => {
+  test('the parent link set by an expression in updateFirst', () => {
     // @ts-expect-error userId links the posts to the user
-    posts.where({ id: 1 }).update((post) => ({ userId: post.views }));
+    posts.where({ id: 1 }).updateFirst((post) => ({ userId: post.views }));
   });
 
   test('a column of another codec', () => {
@@ -122,12 +122,12 @@ describe('a relation update callback refuses', () => {
 
   test('a mismatched value on a relation the record holds the key for', () => {
     // @ts-expect-error invitedById is int4 and nullable, name is text and not null
-    author.update((user) => ({ name: user.invitedById }));
+    author.updateFirst((user) => ({ name: user.invitedById }));
   });
 
   test('a function that returns no object on a relation the record holds the key for', () => {
     // @ts-expect-error the callback returns no update values
-    author.update(() => 1);
+    author.updateFirst(() => 1);
   });
 
   test('the discriminator', () => {
@@ -159,18 +159,18 @@ describe('the callback after variant receives the fields of the variant', () => 
       });
   });
 
-  test('in update without where', () => {
-    task.variant('feature').update((t) => {
+  test('in updateFirst without where', () => {
+    task.variant('feature').updateFirst((t) => {
       expectTypeOf(t.priority.returnType.codecId).toEqualTypeOf<'pg/int4@1'>();
       return { title: t.title };
     });
   });
 
-  test('in update after where', () => {
+  test('in updateFirst after where', () => {
     tasks
       .variant('feature')
       .where({ id: 1 })
-      .update((t) => {
+      .updateFirst((t) => {
         expectTypeOf(t.priority.returnType.codecId).toEqualTypeOf<'pg/int4@1'>();
         return { title: t.title };
       });

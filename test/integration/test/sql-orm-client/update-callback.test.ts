@@ -67,7 +67,7 @@ const findUser =
 const nestedSet =
   'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."id", "id" = "posts"."id" + 100';
 
-describe("integration/a relation's updateAll and update with a callback", () => {
+describe("integration/a relation's updateAll and updateFirst with a callback", () => {
   it(
     'set a plain value, a column and raw SQL in one UPDATE of the related rows',
     async () => {
@@ -83,7 +83,7 @@ describe("integration/a relation's updateAll and update with a callback", () => 
         ]);
         runtime.resetExecutions();
         const users = createReturningUsersCollection(runtime).select('id', 'name');
-        const updatedAll = await users.where({ id: 1 }).update({
+        const updatedAll = await users.where({ id: 1 }).updateFirst({
           posts: (posts) =>
             posts.where({ views: 1 }).updateAll((post, { fns }) => ({
               title: 'Edited',
@@ -91,9 +91,9 @@ describe("integration/a relation's updateAll and update with a callback", () => 
               id: fns.raw`${post.id} + 100`.returns('pg/int4@1'),
             })),
         });
-        const updated = await users.where({ id: 1 }).update({
+        const updated = await users.where({ id: 1 }).updateFirst({
           posts: (posts) =>
-            posts.where({ id: 11 }).update((post, { fns }) => ({
+            posts.where({ id: 11 }).updateFirst((post, { fns }) => ({
               title: 'Edited',
               views: post.id,
               id: fns.raw`${post.id} + 100`.returns('pg/int4@1'),
