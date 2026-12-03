@@ -6,7 +6,7 @@
  *
  * Coverage:
  * - **Row shape**: `DefaultModelRow` / `InferRootRow` carry plain `T` for both `.first()` and `for await` consumption paths.
- * - **Write surfaces**: `CreateInput`, `MutationUpdateInput`, `UniqueConstraintCriterion`, and `ShorthandWhereFilter` carry plain `T` for field positions.
+ * - **Write surfaces**: `CreateInput`, `MutationUpdateInput`, `UniqueConstraintCriterion`, and `ShorthandWhereFilter` carry plain `T`, never `Promise<T>`, for field positions; `MutationUpdateInput` also takes an expression, which `PlainValues` removes before the assertions.
  * - **Negative tests**: no `Promise<T>` form leaks into a row-shape position (read or write). Reads are rooted in `DefaultModelRow` (codec `output` types) and writes in `DefaultModelInputRow` (codec `input` types); neither carries `Promise<T>`.
  */
 

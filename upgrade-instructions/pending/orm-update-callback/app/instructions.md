@@ -2,14 +2,14 @@
 changes:
   - id: orm-update-one-type-argument
     summary: |
-      `updateFirst` on an ORM collection has a second type parameter, so a call with one explicit type argument, such as `updateFirst<Values>(...)`, no longer compiles. Remove the type argument.
+      `updateFirst` on an ORM collection has a second type parameter, so a call with one explicit type argument, such as `updateFirst<typeof posts>(...)`, no longer compiles. Remove the type argument.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
         - '\.update(?:First)?<'
   - id: orm-update-first-parameter-field
     summary: |
-      A type that reads a field from the first parameter of `updateFirst`, such as `Parameters<Db['public']['Post']['updateFirst']>[0]['comments']`, no longer compiles. Write `MutationUpdateInput<Contract, 'Post'>['comments']`. In code generic over the model, read a relation callback's mutator with `... extends (mutator: infer P) => unknown ? P : never` instead of `Parameters<NonNullable<MutationUpdateInput<C, M>[R]>>`.
+      A type that reads a field from the first parameter of `updateFirst`, such as `Parameters<Db['public']['Post']['updateFirst']>[0]['comments']`, no longer compiles. Write `MutationUpdateInput<Contract, 'Post'>['comments']`. For a scalar field, write `ScalarUpdateInput<Contract, 'Post'>['title']`, which has the type the parameter's field had; `MutationUpdateInput<Contract, 'Post'>['title']` now also includes `Expression`. In code generic over the model, read a relation callback's mutator with `... extends (mutator: infer P) => unknown ? P : never` instead of `Parameters<NonNullable<MutationUpdateInput<C, M>[R]>>`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -23,6 +23,7 @@ changes:
       matches:
         - '\.update(?:First)?\(\s*(?:async\s+)?(?:\([^()]*\)|[\w$]+)\s*=>(?!\s*\[)'
         - '\.update(?:First)?\(\s*(?:async\s+)?function\b'
+        - '\.update(?:First)?\(\s*[\w$.]+\s*\)(?!\s*\.digest\()'
   - id: orm-update-callback-list-expression-for-scalar-field
     summary: |
       In the callback of `updateFirst`, `updateAll` and `updateAndCount`, an expression whose type is a list (`many: true`) set to a field that is not a list no longer compiles; the database refused that statement before. The type error finds it. Do not edit such a call: report it to the user and ask which value was meant.
@@ -47,16 +48,16 @@ changes:
 
 ## `orm-update-first-parameter-field`
 
-The first parameter of `updateFirst` is a union of the object form and the callback, so a type that indexes it by a field no longer compiles. `MutationUpdateInput<Contract, 'Post'>['comments']` names the type that `Parameters<Db['public']['Post']['updateFirst']>[0]['comments']` named. In a type generic over the model `M`, `Parameters<NonNullable<MutationUpdateInput<C, M>[R]>>` no longer compiles; write `NonNullable<MutationUpdateInput<C, M>[R]> extends (mutator: infer P) => unknown ? P : never`.
+The first parameter of `updateFirst` is a union of the object form and the callback, so a type that indexes it by a field no longer compiles. `MutationUpdateInput<Contract, 'Post'>['comments']` names the type that `Parameters<Db['public']['Post']['updateFirst']>[0]['comments']` named. For a scalar field, write `ScalarUpdateInput<Contract, 'Post'>['title']`, which has the type the parameter's field had; `MutationUpdateInput<Contract, 'Post'>['title']` now also includes `Expression`. In a type generic over the model `M`, `Parameters<NonNullable<MutationUpdateInput<C, M>[R]>>` no longer compiles; write `NonNullable<MutationUpdateInput<C, M>[R]> extends (mutator: infer P) => unknown ? P : never`.
 
 ## `orm-update-function-on-model-without-relations`
 
 On a model without relations, `updateFirst` accepted two arguments as its object form that it now treats differently:
 
-- A function, such as `updateFirst(() => 5)`, ran as `updateFirst({})`: it read the row and changed nothing. Now it is the callback form: it is called, its result is type-checked, and the values it returns are written.
+- A function, such as `updateFirst(() => ({ body: 'x' }))`, ran as `updateFirst({})`: it read the row and changed nothing. Now it is the callback form: it is called, its result is type-checked, and the values it returns are written. A function whose result is not an object of the model's fields, such as `() => 5`, no longer compiles.
 - An object held in a variable, with no field of the model and a key that is not a field, compiled (an object literal was already refused) and failed at run time with `ORM.FIELD_UNKNOWN`. Now it does not compile.
 
-So a call that still compiles after the upgrade can write where it wrote nothing before, and a call that no longer compiles must not be changed to compile. The detection finds a function written inline in the call; a function passed by name, and an object held in a variable, are found by the new type error or by reading each `updateFirst` call on a model without relations. The detection also finds `table.update(callback)` calls of the SQL query builder, which this change does not affect; check that a call is on an ORM collection of a model without relations before reporting it. Do not edit such a call. Report each one to the user and ask: for a function, say that before the upgrade the call changed nothing and that now it writes the values the function returns, or does not compile; for an object, say that before the upgrade the call failed with `ORM.FIELD_UNKNOWN` and that now it does not compile.
+So a call that still compiles after the upgrade can write where it wrote nothing before, and a call that no longer compiles must not be changed to compile. The first two patterns find a function written inline in the call; the third finds a call whose argument is a name, which can be a function passed by name or an object held in a variable. An object held in a variable is also found by the new type error. A function passed by name is found by the type error only when its result does not type-check; when it does, the call compiles as before and only the third pattern, or reading each `updateFirst` call on a model without relations, finds it. The detection also finds `update` calls that are not on an ORM collection, such as `table.update(callback)` of the SQL query builder and `hash.update(content)` of `node:crypto`, which this change does not affect; check that a call is on an ORM collection of a model without relations before reporting it. Do not edit such a call. Report each one to the user and ask: for a function, say that before the upgrade the call changed nothing and that now it writes the values the function returns, or does not compile; for an object, say that before the upgrade the call failed with `ORM.FIELD_UNKNOWN` and that now it does not compile.
 
 ## `orm-update-callback-list-expression-for-scalar-field`
 

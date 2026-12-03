@@ -355,7 +355,7 @@ The same holds for an `if` with an early return, a `switch`, a loop and a reassi
 
 **A write refuses what it would ignore.** `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, and throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`; an `orderBy` is accepted. To change a page of rows, read their ids first and filter on them. `updateFirst` and `deleteFirst` change the one row `first()` returns, so the order, offset, cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`. `updateFirst` with a relation callback finds its row by the filter alone and throws on any of these and on an order.
 
-**Setting values from SQL: the callback form.** `updateFirst`, `updateAll` and `updateAndCount` also take a callback `(model, { fns, indexes })`, the arguments of a `where` callback, that returns the values to set. It runs once per call and its values go into one `UPDATE`:
+**Setting values from SQL: the callback form.** `updateFirst`, `updateAll` and `updateAndCount` also take a callback `(model, { fns, indexes })`, the arguments of a `where` callback, that returns the values to set. It runs at most once per call, not once per row (`updateFirst` does not call it when a middleware answers the call), and its values go into one `UPDATE`:
 
 ```typescript
 await db.orm.public.Post.where({ published: false }).updateAll((p, { fns }) => ({
