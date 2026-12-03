@@ -1,6 +1,4 @@
 import type {
-  ApplyOperationMethod,
-  OperationMethod,
   QueryOperationTypesFunction,
   SqlQueryOperationTypes,
 } from '@internal/sql-contract/types';
@@ -22,57 +20,25 @@ type NumericCodecId<CT extends CodecTypesBase> = Extract<
   Expression<ScopeField>
 >['returnType']['codecId'];
 
-export type NumericMethod<
-  CodecId extends string,
-  Nullable extends boolean,
+export type SameCodecIds<CodecId extends string> = { readonly [K in CodecId]: K };
+
+export type NumericOperationEntry<
   CT extends CodecTypesBase,
-  ResultCodecId extends string = CodecId,
+  ResultCodecIds extends Readonly<Record<string, string>> = SameCodecIds<NumericCodecId<CT>>,
 > = {
-  (
-    other:
-      | Expression<{ codecId: CodecId; nullable: false; many?: never }>
-      | CodecValue<CodecId, false, CT>,
-  ): Expression<{ codecId: ResultCodecId; nullable: Nullable }>;
-  (
-    other: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
-  ): Expression<{ codecId: ResultCodecId; nullable: true }>;
-};
-
-export interface NumericOperation<CT extends CodecTypesBase> extends OperationMethod {
-  readonly method: NumericMethod<this['codecId'], this['nullable'], CT>;
-}
-
-type MethodOverloads<Method> = Method extends {
-  (...args: infer A1): infer R1;
-  (...args: infer A2): infer R2;
-}
-  ? readonly [readonly [A1, R1], readonly [A2, R2]]
-  : never;
-
-type Overloads<
-  Declaration extends OperationMethod,
-  CodecId extends string,
-  Nullable extends boolean,
-> = MethodOverloads<ApplyOperationMethod<Declaration, CodecId, Nullable>>;
-
-export type OperationImpl<Declaration extends OperationMethod, SelfCodecId extends string> = {
-  <CodecId extends SelfCodecId, Nullable extends boolean>(
-    self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never }>,
-    ...args: Overloads<Declaration, CodecId, Nullable>[0][0]
-  ): Overloads<Declaration, CodecId, Nullable>[0][1];
-  <CodecId extends SelfCodecId, Nullable extends boolean>(
-    self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never }>,
-    ...args: Overloads<Declaration, CodecId, Nullable>[1][0]
-  ): Overloads<Declaration, CodecId, Nullable>[1][1];
-};
-
-export type CodecValueTypes<CT extends CodecTypesBase> = {
-  readonly [CodecId in keyof CT]: Pick<CT[CodecId], 'input' | 'output'>;
-};
-
-export type NumericOperationEntry<CT extends CodecTypesBase> = {
-  readonly impl: OperationImpl<NumericOperation<CodecValueTypes<CT>>, NumericCodecId<CT>>;
-  readonly fieldMethod?: NumericOperation<CodecValueTypes<CT>>;
+  readonly impl: {
+    <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(
+      self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never }>,
+      other: NoInfer<
+        | Expression<{ codecId: CodecId; nullable: false; many?: never }>
+        | CodecValue<CodecId, false, CT>
+      >,
+    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: Nullable }>;
+    <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(
+      self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never }>,
+      other: NoInfer<Expression<{ codecId: CodecId; nullable: boolean; many?: never }>>,
+    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: true }>;
+  };
 };
 
 export type SqlFamilyQueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<

@@ -1,10 +1,6 @@
-import type { ApplyOperationMethod } from '@internal/sql-contract/types';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import type { Functions } from '@internal/sql-relational-core/functions';
-import type {
-  NumericOperation,
-  SqlFamilyQueryOperationTypes,
-} from '@internal/sql-relational-core/query-operations';
+import type { SqlFamilyQueryOperationTypes } from '@internal/sql-relational-core/query-operations';
 import type { CodecTypes } from '@internal/target-postgres/codec-types';
 import { expectTypeOf, test } from 'vitest';
 import type { WhereFilter } from '../../src/exports/types';
@@ -24,8 +20,6 @@ declare const bonus: Column<'pg/int4@1', true>;
 declare const total: Column<'pg/int8@1', false>;
 declare const price: Column<'pg/numeric@1', false>;
 declare const title: Column<'pg/text@1', false>;
-declare const method: ApplyOperationMethod<NumericOperation<CodecTypes>, 'pg/int4@1', false>;
-declare const nullableMethod: ApplyOperationMethod<NumericOperation<CodecTypes>, 'pg/int4@1', true>;
 
 test('a plain value or an expression of the same codec gives the first argument codec', () => {
   expectTypeOf(fns.add(views, 1)).toEqualTypeOf<Column<'pg/int4@1', false>>();
@@ -66,19 +60,6 @@ test('a first argument that is not a numeric expression is refused', () => {
   fns.add(title, 'x');
   // @ts-expect-error a plain value as the first argument
   fns.add(1, views);
-});
-
-test('the declaration applied to a codec id and a nullability is the field method', () => {
-  expectTypeOf(method(1)).toEqualTypeOf<Column<'pg/int4@1', false>>();
-  expectTypeOf(method(views)).toEqualTypeOf<Column<'pg/int4@1', false>>();
-  expectTypeOf(method(bonus)).toEqualTypeOf<Column<'pg/int4@1', true>>();
-  expectTypeOf(nullableMethod(1)).toEqualTypeOf<Column<'pg/int4@1', true>>();
-  // @ts-expect-error an expression of another numeric codec
-  method(total);
-  // @ts-expect-error a plain null
-  method(null);
-  // @ts-expect-error a value of another type
-  method('one');
 });
 
 test('an emitted contract types the operations through its own query operation types', () => {

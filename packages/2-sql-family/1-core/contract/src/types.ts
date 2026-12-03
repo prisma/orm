@@ -347,22 +347,9 @@ export type QueryOperationReturn = {
   readonly returnType: { readonly codecId: string; readonly nullable: boolean };
 };
 
-export interface OperationMethod {
-  readonly codecId: string;
-  readonly nullable: boolean;
-  readonly method: (...args: never[]) => QueryOperationReturn;
-}
-
-export type ApplyOperationMethod<
-  Declaration extends OperationMethod,
-  CodecId extends string,
-  Nullable extends boolean,
-> = (Declaration & { readonly codecId: CodecId; readonly nullable: Nullable })['method'];
-
 export type QueryOperationTypeEntry = {
   readonly self?: QueryOperationSelfSpec;
   readonly impl: (...args: never[]) => QueryOperationReturn;
-  readonly fieldMethod?: OperationMethod;
 };
 
 export type SqlQueryOperationTypes<

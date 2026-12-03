@@ -1,10 +1,7 @@
 export {
-  type CodecValueTypes,
-  type NumericMethod,
-  type NumericOperation,
   type NumericOperationEntry,
   numericOperationEntry,
-  type OperationImpl,
+  type SameCodecIds,
   type SqlFamilyQueryOperationEntry,
   type SqlFamilyQueryOperationTypes,
   type SqlFamilyQueryOperationTypesForCodecs,
