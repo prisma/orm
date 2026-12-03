@@ -5,9 +5,9 @@
 
 ## At a glance
 
-Twelve slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
+Thirteen slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
 
-The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are twelve slices and not the two to four a project usually has.
+The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are thirteen slices and not the two to four a project usually has.
 
 | # | Slice | Thread | Builds on | Estimate (changed lines) |
 |---|---|---|---|---|
@@ -23,8 +23,9 @@ The operator set the slice size: about 500 changed lines, 1000 at most. That is 
 | 10 | `numeric-field-methods` | operations | 3, 4, 9 | 600 |
 | 11 | `relation-count-value` | update | 4 | 400 |
 | 12 | `having-conditions` | conditions | 2, 3 | 400 |
+| 13 | `conditions-without-nodes` | conditions | 3, 8, 12 | 450 |
 
-The total is about 6,350 lines, before the close-out pull request with its two ADRs.
+The total is about 6,800 lines, before the close-out pull request with its two ADRs.
 
 ### How the estimates were made
 
@@ -42,7 +43,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 
 ## Composition
 
-### Thread A — typed conditions (slices 1, 2, 8 and 12, in that order)
+### Thread A — typed conditions (slices 1, 2, 8, 12 and 13, in that order)
 
 - **Slice 1, `fns-conditions`** — `projects/orm-update-expressions/slices/fns-conditions/`
    - **Outcome:** In the SQL query builder and in the ORM's `fns`, a condition is an expression of the contract's boolean codec, and its nullability follows its operands. On a MySQL or SQLite contract, `where`, join `on` and `having` accept a boolean column, and `fns.and` accepts one as an operand.
@@ -77,6 +78,16 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
    - **Needs a decision first:** the project spec's decision 17 does not name `having`, and decision 16 does not say when a comparison on an aggregate is nullable (`count` is never `NULL`; `sum`, `avg`, `min` and `max` are `NULL` for an empty group). The operator decides both before the slice is specified.
    - **Focus:** `HavingComparisonMethods` and the code that builds the `having` comparisons, the check of a `having` expression in `query-plan-aggregate.ts`, which takes a node, the tests of grouped collections, and upgrade instructions for the changed return types.
    - **Estimate:** 400 — source 100, tests 250, README, upgrade instructions and public API record 50. Made from a search for the `having` code and its tests, not from reading them.
+
+- **Slice 13, `conditions-without-nodes`** — `projects/orm-update-expressions/slices/conditions-without-nodes/`
+   - **Added:** by the operator on 2026-12-03, during the review of slice 2, so that the exported `and`, `or` and `not` end with one signature each.
+   - **Outcome:** The exported `and`, `or` and `not` take typed conditions only and return a typed condition. `and` and `or` require at least one operand: a call with none is a compile error, and throws when it comes from an empty array. `where` and the relation filters accept a typed condition or a JavaScript boolean. `all()` is removed; `true` is written in its place. `Condition<Contract>` is a typed condition or a boolean, without a syntax-tree node.
+   - **Builds on:** Slices 3, 8 and 12, after which no ORM callback produces a syntax-tree node.
+   - **Hands to:** One kind of condition in the ORM's public API: an expression of the contract's boolean codec, or a boolean.
+   - **Changes a decision:** decision 17 of the project spec says that the exported functions return a node for a node operand and that `all()` and a call with no operands keep returning a node. The operator stated the design above on 2026-12-03; the text of decision 17 is amended with the operator before the slice is specified.
+   - **Not supported, by the operator's statement:** a syntax-tree node that user code builds by hand.
+   - **Focus:** `filters.ts` (the overloads, `NodeOrCondition` and the run-time choice between a node and an expression are removed), a private function for the ORM client's own calls with nodes in `model-accessor.ts` and `filters.ts`, `Condition` and `WhereCallbackResult`, what `where` does with a boolean, `@prisma/orm-better-auth` (`all()`, `and()`, `or()` with no operand, and its spreads of arrays that may be empty), the tests and examples that call `all()`, and upgrade instructions.
+   - **Estimate:** 450 — source 110, tests 230, `@prisma/orm-better-auth` and examples 30, README, upgrade instructions and public API record 80. Not made from a reading of the call sites.
 
 ### Thread B — the callback form of update (slice 4, then 5, 6, 7 and 11 in parallel)
 
@@ -155,7 +166,7 @@ The first call in the spec combines a column copy, a numeric operation and a con
 - **Slice 4 after the open `update()` pull requests are merged or closed.** Slices 4 to 7 change code that #31152, #31153 and #31119 change and that the draft design #31232 would rebuild. Slice 4 can run in parallel with threads A and C once that is settled.
 - **Slices 5, 6, 7 and 11 in parallel after 4.** They change different files: `collection.ts` and the read-back, `relation-mutator.ts` and `nested-mutations.ts`, the variant subquery, and the relation accessor's `count()`.
 - **Slices 2 and 3 in parallel after 1.** Both change `types.ts` and `model-accessor.ts` in the ORM client, in different declarations: comparison methods in slice 2, operation methods in slice 3.
-- **Twelve slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
+- **Thirteen slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
 
 ## Close-out
 
