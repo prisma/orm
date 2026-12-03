@@ -14,7 +14,8 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 | 4 | `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile unchanged | met | After the rebase: no file under either in `git diff origin/main HEAD`; implementer reports workspace typecheck 202 of 203 (known `prisma7-adoption`), the demo's `declaration-emit.test.ts`, and better-auth tests (1293). |
 | 5 | Whole integration suite run locally | open | Refused by a hook; with the operator. By path after the rebase: `test/sql-orm-client`, `test/ports`, `test/sql-builder`, `test/contract-builder.test.ts` pass (implementer), including the two contract-builder tests that failed on the old base. |
 | 6 | `pnpm api:check` and upgrade coverage pass | met, records open | After the rebase: `api:update` then `api:check`, `check:upgrade-coverage --mode pr --prev origin/main`, `api:break-reasons` pass (implementer). `pnpm api:compat` still cannot install the last release; no `api-breaks.json` record; with the operator. |
-| 7 | Diff under 1,000 hand-written lines | met | 806 changed lines (719 added, 87 removed) against `origin/main` (`f96d6309f1958`), excluding `projects/`, `api.txt` and `api-breaks.json`. |
+| 7 | Diff under 1,000 hand-written lines | met | 847 changed lines (758 added, 89 removed) against the merge base with `origin/main` (`git diff origin/main...HEAD`, excluding `projects/`, `api.txt`, `api-breaks.json`). |
+| 8 | Type tests of a field comparison as an update value; stored value on each target whose update-callback tests run locally | partly met (D5); F5 open | Type tests: `boolean-sqlite.test-d.ts` (accepted and rejected by nullability, `and`/`not` value), `mysql/conditions.test-d.ts` (one accepted case). Stored value: SQLite only (`boolean-sqlite.test.ts`). Postgres, whose update-callback tests run locally on PGlite (`update-callback.test.ts`), has none: F5. |
 
 ## Subagent IDs
 
@@ -33,6 +34,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 - 2026-12-03, dispatch 4: the implementer finished the rebase (22 commits on `origin/main` at `f96d6309f1958`) and halted because a field comparison now compiles as the value of a boolean field in the `updateAll` callback that pull request 31299 (slice 4) added. Triage: not a change of design. Decisions 4 and 16 of the project spec state that `popular: p.views.gt(100)` fits a boolean column, and the project plan makes slice 8 depend on slices 2 and 4 and gives it the tests of conditions as update values. The slice spec's out-of-scope list now says that the call compiles after this slice and that slice 8 tests it. The implementer continues dispatch 4 without a change for it. The operator is told.
 - 2026-12-03, dispatch 4: verdict SATISFIED accepted as it stands.
 - 2026-12-03: the operator decided that a field comparison as an update value is tested in this slice, not left to slice 8. Dispatch 5 (`dispatches/05-update-value-tests.md`) adds the tests. A relation condition as an update value stays in slice 8. The project `plan.md` is not edited; the operator is asked whether slice 8's entry should lose the `popular: p.views.gt(100)` test.
+- 2026-12-03, dispatch 5, round 1: verdict ANOTHER ROUND NEEDED accepted. F5: the operator asked for the test in this slice, so the done condition is not narrowed; the implementer adds a stored-value test on Postgres with an existing fixture that has a boolean column and runs on PGlite (the reviewer's option a), with no new or re-emitted fixture. F6 goes to the implementer as filed.
 
 ## Findings log
 
@@ -70,6 +72,22 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 - **Where:** `upgrade-instructions/pending/field-conditions/app/instructions.md:27` (summary) and `:72-77` (the list), and the same lines of `extension/instructions.md`.
 - **What is wrong:** `first(filter?)` and `firstOrThrow(filter?)` of `Collection` and of `PreparedCollection` take a `WhereInput`, whose callback now returns `WhereCallbackResult<TContract>` (`collection-internal-types.ts:161`). `posts.first((p) => p.title)` compiled on the base and on `v8.0.0-rc.28` and is now a compile error (probe). The entry lists four positions as "These callbacks" and does not name this one, so a reader of the guide is not told about it.
 - **Change:** Add "the callback passed to `first` or `firstOrThrow`" to the list and to the summary, in both audiences.
+
+### F5 — should-fix — the stored value of a comparison as an update value is not tested on Postgres
+
+**Status: open (dispatch 5, round 1).**
+
+- **Where:** the spec's done condition "An integration test on each target whose update-callback tests run locally shows the stored value"; tests added only in `test/integration/test/sql-orm-client/boolean-sqlite.test.ts:257-274`.
+- **What is wrong:** Postgres is such a target: main's `test/integration/test/sql-orm-client/update-callback.test.ts` runs the update callback against PGlite. The implementer's reason, that no Postgres fixture that runs against a database has a boolean field, holds for `test/integration/test/sql-orm-client/fixtures/` (only `collection-methods` has one, and only type tests import it), but not for the integration package: Postgres port fixtures with a boolean column run against PGlite through `withPostgresPort`, for example `test/ports/prisma/functional/blog-update/_fixture` (`Post.published`, not nullable) and `test/ports/engines/queries/data_types/bool/_fixture` (`bool`, nullable). So the condition is met for SQLite only.
+- **Change:** one Postgres test that runs the update and reads back two rows on both sides of the comparison. Cheapest truthful options, for the orchestrator to choose: (a) a test under `test/integration/test/sql-orm-client/` that uses `withPostgresPort` with an existing port fixture that has a boolean column (no new fixture; it reuses a port's fixture outside its port); (b) a boolean field added to an ORM-client integration fixture, which means re-emitting it and checking the tests that use it. If neither is wanted, the done condition has to be narrowed to SQLite by the operator. A Postgres type test alone (one line in `conditions.test-d.ts` on `collection-methods`) does not show the stored value.
+
+### F6 — low — the new README bullet omits `isNull`/`isNotNull`, and a comparison is not refused for a Boolean list field
+
+**Status: open (dispatch 5, round 1).**
+
+- **Where:** `packages/3-extensions/sql-orm-client/README.md:161` (the new bullet) and the list "These are not checked" below it.
+- **What is wrong:** (1) "A comparison is nullable when its field or its argument is nullable (`eq(null)` and `neq(null)` never are)" is false for `isNull()` and `isNotNull()` on a nullable field: `{ active: a.admin.isNull() }` is accepted for the non-null `active` (probe), as the spec's table says. The `fns` bullet of the same README (line 124) names all four. (2) The bullet scopes comparisons to "a Boolean field that is not a list", but a list field does not refuse one: on the port fixture `list_filters/_fixture/base` (`TestModel.bool: boolean[]`), `updateAll((m) => ({ bool: m.id.gt(1) }))` compiles (probe), and Postgres refuses `boolean` for a `boolean[]` column at run time. Main's "These are not checked" list states the same gap for `.returns(...)` only.
+- **Change:** name `isNull()` and `isNotNull()` beside `eq(null)` and `neq(null)`; add to "These are not checked" that a comparison, like a `.returns(...)` of the element codec, is not refused for a Boolean list field.
 
 ## Round notes
 
@@ -187,4 +205,16 @@ Reviewed: `git range-diff 0deb4904c360a..pre-rebase-field-conditions origin/main
 **7. Scoreboard.** Updated: 806 lines against `origin/main`; rows 1 to 4 and 7 met; 6 met for `api:check` and coverage; 5 and the `api-breaks.json` records with the operator.
 
 **Verdict.** No finding.
+
+### Dispatch 5, round 1 (a field comparison as an update value)
+
+Diff reviewed: `cde77ab8a0d5a..HEAD` outside `projects/` (9061bc435e127, 57fccceb91400): four files, +39/−2; no other file changed. Probe: a temporary `wip/review-probe/` compiled with the package's `tsc` against `test/integration/.../boolean-sqlite/generated/contract` and `test/ports/engines/queries/filters/list_filters/_fixture/base/generated/contract`, with a deliberate mismatch line; removed afterwards.
+
+**1. Tests.** The two rejected cases are rejected for the nullability only: the compiler reports the value as `FieldCondition<'sqlite/boolean@1', true>` against the non-null `active`, and the same calls are accepted as the value of the nullable `admin` (`{ admin: a.active.eq(a.admin) }`) and as non-null comparisons (`{ active: a.active.eq(a.active) }`), so neither the call nor the codec is the reason. With the implementer's constant check, a constant `false` makes both `@ts-expect-error` lines unused and a constant `true` rejects `active: a.id.gt(1)`. The run-time test starts row 30 `true` and row 31 `false` and expects `false` and `true` after `active: id > 30`, so a constant value or an unchanged column fails it; it reads back with an explicit `select` and asserts the whole shape, and deletes its rows as the neighbouring tests do. MySQL has one accepted type case on its contract; its live tests need a server.
+
+**2. Postgres.** Done condition met for SQLite only: F5. The implementer's statement is true of the ORM-client integration fixtures and false of the integration package as a whole (port fixtures with a boolean column run on PGlite). Cheapest truthful coverage and the alternatives are in F5.
+
+**3. README.** The bullet's codec and refusal statements are true (a nullable comparison or combination is refused for a non-null field; a relation filter and an operation result are not offered as values and stay refused, probe: `{ active: a.memberships.some() }` and a node are rejected). It makes no claim about relation conditions or operation results. Two inaccuracies: F6. One more precision, not filed: "a combination … with `and`, `or` and `not`" holds for the first row of that section's table; a combination over a spread or `Condition<Contract>` operands is typed node-or-expression and is refused as a value, which the reader can derive from the section above. The neighbouring sentence change ("an operation of the target or an extension called as a method on a field") is needed: with a comparison now a value, main's "an operation called as a method on a field" would read as refusing comparisons too. It is true: such a method returns a node or a value with comparison methods, both refused. Keep it.
+
+**4. Scope and size.** Only the four files changed; no source. Row 8 added to the scoreboard for the new done condition; 847 lines against the merge base with `origin/main`.
 
