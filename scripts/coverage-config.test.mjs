@@ -231,7 +231,7 @@ describe('coverage config', () => {
 
     assert.equal(
       rootManifest.scripts['coverage:packages'],
-      "turbo run build --filter='!./examples/**' --filter='!./test/**' && vitest run --coverage",
+      '([ "$PRISMA_SKIP_PRETEST_BUILD" = "1" ] || [ "$PRISMA_SKIP_PRETEST_BUILD" = "true" ] || turbo run build --filter=\'!./examples/**\' --filter=\'!./test/**\') && vitest run --coverage --fsModuleCache --fsModuleCachePath="$PWD/.vitest/module-cache"',
     );
     assert.equal(rootManifest.scripts['test:coverage'], 'pnpm coverage:packages');
     assert.equal(
