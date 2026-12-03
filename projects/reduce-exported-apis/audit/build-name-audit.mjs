@@ -1,0 +1,372 @@
+// Decides each name of a GA platform package from the name census and writes ../audit-names/<package>.md.
+// Run from the repository root, after name-census.mjs: node projects/reduce-exported-apis/audit/build-name-audit.mjs [--package @prisma/orm-framework] [--check]
+// With --check it writes nothing and fails when the committed table differs from what it would write, when the census is older than api.txt, or when api.txt publishes a name the table removes or drops one it keeps.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { nameOverrides, wholesaleReexportKeeps } from './name-dispositions.mjs';
+
+const args = process.argv.slice(2);
+const check = args.includes('--check');
+const packageName = args.includes('--package')
+  ? args[args.indexOf('--package') + 1]
+  : '@prisma/orm-framework';
+const short = (shell) => shell.replace('@prisma/orm-', '');
+const tableFile = `projects/reduce-exported-apis/audit-names/${short(packageName)}.md`;
+const census = JSON.parse(readFileSync('wip/ga5/name-census.json', 'utf8'));
+const failures = [];
+
+const apiFile = `packages/9-public/${packageName}/api.txt`;
+const apiHash = createHash('sha256').update(readFileSync(apiFile)).digest('hex');
+if (census.apiHashes[packageName] !== apiHash)
+  failures.push(`${apiFile} changed since the census ran: run name-census.mjs again`);
+if (census.missingRepos.length)
+  failures.push(`the census read no clone of ${census.missingRepos.join(', ')} under wip/repos/`);
+
+const rows = census.rows.filter((row) => row.package === packageName);
+const keyOf = (row) => `${row.path}#${row.name}`;
+const byKey = new Map(rows.map((row) => [keyOf(row), row]));
+const byName = new Map();
+for (const row of rows) byName.set(row.name, [...(byName.get(row.name) ?? []), row]);
+
+const levelOf = (shell) => census.levels[shell] ?? 'unknown';
+const outsideNames = {
+  composer: 'Composer',
+  'prisma-cli': 'the `prisma` tool',
+  'pdp-control-plane': 'the control plane',
+  'create-prisma': 'create-prisma',
+};
+
+/** The importers of a row, grouped by the test they bear on. */
+function evidenceOf(row) {
+  const found = {
+    generated: [],
+    generator: [],
+    app: [],
+    docs: [],
+    changeRecords: [],
+    docsSite: [],
+    ours: new Map(),
+    wholesale: new Map(),
+    outside: new Map(),
+    siblings: new Map(),
+    self: [],
+    tests: [],
+    other: [],
+  };
+  for (const [category, files] of Object.entries(row.importers)) {
+    const [kind, detail] = category.split(/:(.*)/s);
+    if (kind === 'generated') found.generated.push(...files);
+    else if (kind === 'generator') found.generator.push(...files);
+    else if (kind === 'app') found.app.push(...files);
+    else if (kind === 'docs') found.docs.push(...files);
+    else if (kind === 'change-record') found.changeRecords.push(...files);
+    else if (kind === 'docs-site') found.docsSite.push(...files);
+    else if (kind === 'ours') found.ours.set(detail, files);
+    else if (kind === 'wholesale') found.wholesale.set(detail, files);
+    else if (kind === 'outside') found.outside.set(detail, files);
+    else if (kind === 'sibling') found.siblings.set(detail, files);
+    else if (kind === 'self') found.self.push(...files);
+    else if (kind === 'tests') found.tests.push(...files);
+    else found.other.push(...files);
+  }
+  if (wholesaleReexportKeeps)
+    for (const [shell, files] of found.wholesale)
+      found.ours.set(shell, [...(found.ours.get(shell) ?? []), ...files]);
+  return found;
+}
+
+const gaOurs = (found) => [...found.ours.keys()].filter((shell) => levelOf(shell) === 'ga');
+
+/**
+ * The first of the slice contract's tests 1 to 4 that holds, or undefined. Release notes and upgrade guides count for test 2 only when no other test holds: they often name an old name to record what changed, so another test is the stronger reason.
+ */
+function testFor(found) {
+  if (found.generated.length || found.generator.length) return 1;
+  if (found.app.length || found.docs.length || found.docsSite.length) return 2;
+  if (found.ours.size) return 3;
+  if (found.outside.size) return 4;
+  if (found.changeRecords.length) return 2;
+  return undefined;
+}
+/** A keep whose only reason is weak: below-GA packages of ours, or upgrade guides. */
+const weakKeep = (decided) =>
+  (decided.test === 3 && gaOurs(decided.found).length === 0) ||
+  (decided.test === 2 &&
+    !decided.found.app.length &&
+    !decided.found.docs.length &&
+    !decided.found.docsSite.length);
+
+/** How a removed name stops being published: the slice contract's three cases. */
+function mechanismOf(row, found) {
+  if (found.siblings.size) return { kind: 'sibling', workspaces: [...found.siblings.keys()] };
+  if (found.self.length || row.relativeUsers.length) return { kind: 'own-package' };
+  return { kind: 'nothing' };
+}
+const mechanismText = {
+  nothing: 'nothing imports it',
+  'own-package': 'only its own workspace package uses it',
+  sibling: 'only other workspace packages of this package use it',
+};
+
+const decisions = new Map();
+for (const row of rows) {
+  if (row.aggregateOf) continue;
+  const found = evidenceOf(row);
+  const override = nameOverrides[keyOf(row)];
+  if (override) {
+    decisions.set(keyOf(row), { ...override, test: 'override', found });
+    continue;
+  }
+  const test = testFor(found);
+  decisions.set(
+    keyOf(row),
+    test === undefined
+      ? { decision: 'remove', test: undefined, found, mechanism: mechanismOf(row, found) }
+      : { decision: 'keep', test, found },
+  );
+}
+
+// Test 5: a type a kept declaration's signature names stays, on the same path when it has one there.
+const notExported = census.signatures[packageName].notExported;
+const namedByOthers = census.signatures[packageName].namedByOtherPackages;
+function keepForSignature(name, path, because) {
+  const candidates = (byName.get(name) ?? []).filter((row) => !row.aggregateOf);
+  if (candidates.length === 0) return [];
+  if (candidates.some((row) => decisions.get(keyOf(row)).decision !== 'remove')) {
+    const same = candidates.find((row) => row.path === path);
+    if (same === undefined || decisions.get(keyOf(same)).decision !== 'remove') return [];
+    return keep(same, because);
+  }
+  const same = candidates.find((row) => row.path === path);
+  return (same ? [same] : candidates).flatMap((row) => keep(row, because));
+}
+function keep(row, because) {
+  const decided = decisions.get(keyOf(row));
+  decisions.set(keyOf(row), { decision: 'keep', test: 5, namedBy: because, found: decided.found });
+  return [row];
+}
+const queue = rows.filter(
+  (row) => !row.aggregateOf && decisions.get(keyOf(row)).decision !== 'remove',
+);
+for (const [name, packages] of Object.entries(namedByOthers))
+  queue.push(
+    ...keepForSignature(name, undefined, packages.map((shell) => `\`${shell}\``).join(', ')),
+  );
+const seenHidden = new Set();
+function referencesFrom(names, path, because) {
+  const reached = [];
+  for (const name of names) {
+    if (Object.hasOwn(notExported, name) && !(byName.get(name) ?? []).length) {
+      if (seenHidden.has(`${path}|${name}`)) continue;
+      seenHidden.add(`${path}|${name}`);
+      reached.push(...referencesFrom(notExported[name], path, because));
+    } else reached.push(...keepForSignature(name, path, because));
+  }
+  return reached;
+}
+while (queue.length) {
+  const row = queue.shift();
+  queue.push(...referencesFrom(row.references ?? [], row.path, `\`${row.name}\``));
+}
+
+/** The names that signatures reach from `seeds`, through declarations that are not exported. */
+function namesReachedFrom(seeds) {
+  const reached = new Set(Object.keys(namedByOthers));
+  const hidden = new Set();
+  const pending = seeds.flatMap((row) => row.references ?? []);
+  while (pending.length) {
+    const name = pending.pop();
+    if ((byName.get(name) ?? []).length) {
+      if (reached.has(name)) continue;
+      reached.add(name);
+      for (const row of byName.get(name))
+        if (decisions.get(keyOf(row))?.decision !== 'remove')
+          pending.push(...(row.references ?? []));
+    } else if (Object.hasOwn(notExported, name) && !hidden.has(name)) {
+      hidden.add(name);
+      pending.push(...notExported[name]);
+    }
+  }
+  return reached;
+}
+// A weak keep that a strong keep's signature also names would stay whatever is decided about its weak reason.
+const strongReach = namesReachedFrom(
+  rows.filter((row) => {
+    const decided = decisions.get(keyOf(row));
+    return !row.aggregateOf && decided.decision !== 'remove' && !weakKeep(decided);
+  }),
+);
+for (const row of rows) {
+  const decided = decisions.get(keyOf(row));
+  if (
+    decided &&
+    !row.aggregateOf &&
+    decided.decision === 'keep' &&
+    weakKeep(decided) &&
+    strongReach.has(row.name)
+  )
+    decided.alsoTest5 = true;
+}
+
+// A package-level path the build makes re-exports whole modules: its names follow the modules it re-exports.
+for (const row of rows) {
+  if (!row.aggregateOf) continue;
+  const kept = row.aggregateOf.filter(
+    (member) => decisions.get(`${member}#${row.name}`)?.decision !== 'remove',
+  );
+  decisions.set(keyOf(row), {
+    decision: kept.length ? decisions.get(`${kept[0]}#${row.name}`).decision : 'remove',
+    test: 'aggregate',
+    members: row.aggregateOf,
+    found: evidenceOf(row),
+  });
+}
+
+// ---------------------------------------------------------------- table
+
+const pathLabel = (path) => (path === packageName ? '.' : path.slice(packageName.length + 1));
+const list = (items, limit = 3) =>
+  items.length <= limit
+    ? items.join(', ')
+    : `${items.slice(0, limit).join(', ')} and ${items.length - limit} more`;
+const levelNote = (shells) =>
+  shells.map((shell) => `${short(shell)}${levelOf(shell) === 'ga' ? '' : ` (${levelOf(shell)})`}`);
+
+/** Other paths of the package that publish the same declaration: same name, same api.txt lines. */
+const sameDeclarationOn = (row) =>
+  (byName.get(row.name) ?? [])
+    .filter((other) => other !== row && !other.aggregateOf)
+    .filter((other) => JSON.stringify(other.lines) === JSON.stringify(row.lines))
+    .filter((other) => decisions.get(keyOf(other)).decision !== 'remove')
+    .map((other) => `\`${pathLabel(other.path)}\``);
+
+function evidenceText(row, decided) {
+  const { found } = decided;
+  const parts = [];
+  if (found.generated.length) parts.push(`generated files (${found.generated.length})`);
+  if (found.generator.length) parts.push(`a generator's template (${list(found.generator, 1)})`);
+  if (found.app.length)
+    parts.push(
+      `example apps (${list([...new Set(found.app.map((file) => file.split('/')[1]))], 2)})`,
+    );
+  if (found.docs.length) parts.push(`docs (${found.docs.length})`);
+  if (found.docsSite.length) parts.push(`the docs site (${found.docsSite.length})`);
+  if (found.changeRecords.length)
+    parts.push(`upgrade guides and release notes (${found.changeRecords.length})`);
+  if (found.ours.size) parts.push(`our packages: ${list(levelNote([...found.ours.keys()]), 4)}`);
+  if (found.outside.size)
+    parts.push([...found.outside.keys()].map((repo) => outsideNames[repo] ?? repo).join(', '));
+  if (decided.decision === 'remove') {
+    if (found.siblings.size)
+      parts.push(`inside this package: ${list([...found.siblings.keys()], 3)}`);
+    if (found.self.length || decided.mechanism?.kind === 'own-package')
+      parts.push('its own workspace package');
+    if (found.wholesale.size)
+      parts.push(`passed on whole by ${list(levelNote([...found.wholesale.keys()]), 3)}`);
+    if (found.tests.length) parts.push(`tests (${found.tests.length})`);
+    const kept = sameDeclarationOn(row);
+    if (kept.length) parts.push(`the same declaration stays on ${list(kept, 3)}`);
+  }
+  return parts.length ? parts.join('; ') : 'nobody';
+}
+
+function testText(decided) {
+  if (decided.test === 'override') return decided.reason;
+  if (decided.test === 5) return `5: ${decided.namedBy} names it`;
+  const also = decided.alsoTest5 ? '; 5 also holds' : '';
+  if (decided.test === 3 && weakKeep(decided)) return `3 (below-GA packages only${also})`;
+  if (decided.test === 2 && weakKeep(decided)) return `2 (upgrade guides only${also})`;
+  if (decided.decision === 'remove') return mechanismText[decided.mechanism.kind];
+  return String(decided.test);
+}
+
+const paths = [...new Set(rows.map((row) => row.path))].sort((a, b) =>
+  pathLabel(a).localeCompare(pathLabel(b)),
+);
+const sections = [];
+const totals = { keep: 0, ea: 0, remove: 0 };
+for (const path of paths) {
+  const pathRows = rows
+    .filter((row) => row.path === path)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const count = (decision) =>
+    pathRows.filter((row) => decisions.get(keyOf(row)).decision === decision).length;
+  const summary = `keep ${count('keep')}, ea ${count('ea')}, remove ${count('remove')}`;
+  if (pathRows[0].aggregateOf) {
+    const members = [...new Set(pathRows.flatMap((row) => row.aggregateOf))].map(pathLabel);
+    const removed = pathRows.filter((row) => decisions.get(keyOf(row)).decision === 'remove');
+    sections.push(
+      `### \`${pathLabel(path)}\` (${summary})\n\nThe build makes this path by re-exporting ${list(
+        members.map((member) => `\`${member}\``),
+        30,
+      )}, so each name follows its module's row. ${removed.length ? `Removed: ${removed.map((row) => `\`${row.name}\``).join(', ')}.` : 'No name is removed.'}`,
+    );
+    continue;
+  }
+  for (const decision of Object.keys(totals)) totals[decision] += count(decision);
+  const lines = pathRows.map((row) => {
+    const decided = decisions.get(keyOf(row));
+    return `| \`${row.name}\` | ${decided.decision} | ${testText(decided)} | ${evidenceText(row, decided)} |`;
+  });
+  sections.push(
+    `### \`${pathLabel(path)}\` (${summary})\n\n| Name | Decision | Test | Who uses it |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
+  );
+}
+
+const table = `# The names of \`${packageName}\`
+
+Generated by \`projects/reduce-exported-apis/audit/build-name-audit.mjs\` from the name census (\`name-census.mjs\`) and the decisions in \`name-dispositions.mjs\`. Do not edit by hand.
+
+Each name is kept by the first test of [the slice contract](../slices/5-framework-names.md) that holds: 1, a generator writes it; 2, an application, the user documentation, the docs site or an upgrade guide uses it; 3, another published package of ours imports it; 4, an outside product imports it; 5, a kept declaration's signature names it. A name with none is removed, and the "Test" column then says how: nothing imports it; only its own workspace package uses it; or other workspace packages of this package use it, so it moves to a path the package does not publish. Imports are followed through re-exports, so a name an application imports from its facade counts here.
+
+Names on paths the build makes by re-exporting a package's subpaths are summarised per path; their rows are the modules'.
+
+Totals, without those paths: keep ${totals.keep}, ea ${totals.ea}, remove ${totals.remove}.
+
+${sections.join('\n\n')}
+`;
+
+// ---------------------------------------------------------------- checks
+
+for (const row of rows) {
+  const { decision } = decisions.get(keyOf(row));
+  if (decision === 'remove' && row.published)
+    failures.push(`${keyOf(row)}: the table removes it, but api.txt still publishes it`);
+  if (decision !== 'remove' && !row.published)
+    failures.push(`${keyOf(row)}: the table keeps it, but api.txt no longer publishes it`);
+}
+for (const key of Object.keys(nameOverrides))
+  if (key.startsWith(`${packageName}/`) && !byKey.has(key))
+    failures.push(`${key}: name-dispositions.mjs decides a name the census does not have`);
+
+if (check) {
+  const committed = existsSync(tableFile) ? readFileSync(tableFile, 'utf8') : '';
+  if (committed !== table)
+    failures.unshift(`${tableFile} is out of date: run build-name-audit.mjs`);
+} else {
+  mkdirSync('projects/reduce-exported-apis/audit-names', { recursive: true });
+  writeFileSync(tableFile, table);
+}
+
+// ---------------------------------------------------------------- report
+
+const own = rows.filter((row) => !row.aggregateOf).map((row) => [row, decisions.get(keyOf(row))]);
+const byTest = {};
+for (const [, decided] of own) {
+  const label =
+    decided.decision === 'remove'
+      ? `remove: ${decided.mechanism.kind}`
+      : `${decided.decision}: ${testText(decided)}`;
+  const key = label.replace(/^keep: 5: .*/, 'keep: 5');
+  byTest[key] = (byTest[key] ?? 0) + 1;
+}
+console.log(
+  `${packageName}: ${own.length} names on ${paths.filter((path) => !rows.find((row) => row.path === path).aggregateOf).length} paths, plus ${rows.length - own.length} on package-level paths`,
+);
+for (const [label, count] of Object.entries(byTest).sort()) console.log(`  ${label}: ${count}`);
+if (failures.length) {
+  const shown = failures.slice(0, 20);
+  for (const failure of shown) console.error(failure);
+  if (failures.length > shown.length) console.error(`… and ${failures.length - shown.length} more`);
+  if (check) process.exitCode = 1;
+}
