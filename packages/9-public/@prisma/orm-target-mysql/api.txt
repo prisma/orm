@@ -1380,7 +1380,7 @@
 ./target/migration: type MysqlPlanResult<TargetId extends string = 'mysql'> = SqlPlannerFailureResult | { readonly kind: 'success'; readonly plan: TypeScriptRenderableMysqlMigration<TargetId>; readonly appliedStatements: readonly []; readonly dataLoss: readonly MigrationDataLoss[]; readonly accessChanges: readonly MigrationAccessChange[]; readonly temporaryValues: readonly MigrationTemporaryValue[]; }
 ./target/operation-types: interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction
 ./target/operation-types: interface QueryOperationTypesForCodecs, readonly required property queryOperationTypes: QueryOperationTypes<this['codecTypes']>
-./target/operation-types: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly divide: NumericOperationEntry<CT, QuotientCodecIds>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>
+./target/operation-types: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly add: NumericOperationEntry<CT>; readonly subtract: NumericOperationEntry<CT>; readonly multiply: NumericOperationEntry<CT>; readonly divide: NumericOperationEntry<CT, QuotientCodecIds>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>
 ./target/pack: export default = const mysqlTargetDescriptorMeta: typeof mysqlTargetDescriptorMetaBase & { readonly __codecTypes?: CodecTypes; readonly __queryOperationTypes?: QueryOperationTypesForCodecs; readonly __dataTypeArguments?: { readonly 'mysql/int': { readonly argument: number; readonly parameter: number; }; }; }
 ./target/runtime: class MysqlContractSerializer extends SqlContractSerializerBase<Contract<SqlStorage>>
 ./target/runtime: class MysqlContractSerializer, constructor()
@@ -1745,4 +1745,4 @@
 ./target: type MysqlRuntimeTargetDescriptor<TargetId extends string = 'mysql'> = SqlRuntimeTargetDescriptor<TargetId, MysqlRuntimeTargetInstance<TargetId>> & { readonly displayName: string; }
 ./target: type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<MysqlRuntimeTargetDescriptor<TargetId>, 'codecs' | 'create'>
 ./target: type MysqlSqlToken = MysqlPlaceholderToken | { readonly kind: 'comment' | 'quoted' | 'symbol' | 'whitespace' | 'word'; readonly text: string; }
-./target: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly divide: NumericOperationEntry<CT, QuotientCodecIds>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>
+./target: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly add: NumericOperationEntry<CT>; readonly subtract: NumericOperationEntry<CT>; readonly multiply: NumericOperationEntry<CT>; readonly divide: NumericOperationEntry<CT, QuotientCodecIds>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>

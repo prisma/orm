@@ -10,7 +10,6 @@ import type {
   NamespaceId,
   ProfileHashBase,
   RelationKeys,
-  SqlFamilyQueryOperationTypes,
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '#contract-types';
@@ -25,8 +24,7 @@ export type ProfileHash =
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes> &
-  SqliteTargetQueryOps<CodecTypes>;
+export type QueryOperationTypes = SqliteTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {

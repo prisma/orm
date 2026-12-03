@@ -12,7 +12,6 @@ import type {
   ProfileHashBase,
   QueryOperationTypes as MysqlTargetQueryOps,
   RelationKeys,
-  SqlFamilyQueryOperationTypes,
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '@internal/mariadb/contract-types';
@@ -25,8 +24,7 @@ export type ProfileHash =
 
 export type CodecTypes = MariadbTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes> &
-  MysqlTargetQueryOps<CodecTypes>;
+export type QueryOperationTypes = MysqlTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
