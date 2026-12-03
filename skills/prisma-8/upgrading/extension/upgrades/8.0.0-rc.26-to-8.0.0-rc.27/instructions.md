@@ -18,7 +18,7 @@ changes:
         - '(?<!\b(?:import|export)\s+(?:type\s+)?\{[^}]*)\bFunctionCondition\b(?!\s*<)'
   - id: condition-codec-on-mysql-and-sqlite
     summary: |
-      On MySQL, MariaDB and SQLite a condition from `fns` is an expression of the target's boolean codec, and a selected condition reads as a boolean, or `null` when its value is NULL.
+      Only for an extension that runs on MySQL, MariaDB or SQLite: an extension that runs only on PostgreSQL changes nothing here. On those three targets a condition from `fns` is an expression of the target's boolean codec, and a selected condition reads as a boolean, or `null` when its value is NULL.
   - id: functions-builders-no-longer-published
     summary: |
       `createFunctions` and `createAggregateFunctions` are no longer published; a callback of the query builder receives the functions they built as its `fns` argument, and a callback of the ORM receives the ORM's functions, built from `createFunctions`.

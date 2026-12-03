@@ -21,7 +21,7 @@ changes:
         - '(?<!\b(?:import|export)\s+(?:type\s+)?\{[^}]*)\bFunctionCondition\b(?!\s*<)'
   - id: condition-codec-on-mysql-and-sqlite
     summary: |
-      On MySQL, MariaDB and SQLite a condition from `fns` is an expression of the target's boolean codec, `mysql/boolean@1` or `sqlite/boolean@1`, not `pg/bool@1`.
+      Only for a MySQL, MariaDB or SQLite project: a PostgreSQL project changes nothing here, although the detection matches `pg/bool@1` in many of its files, such as the `contract.d.ts` of a contract with a boolean field, and its snapshots. On MySQL, MariaDB and SQLite a condition from `fns` is an expression of the target's boolean codec, `mysql/boolean@1` or `sqlite/boolean@1`, not `pg/bool@1`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -73,7 +73,9 @@ expectTypeOf(condition).toExtend<Expression<BooleanCodecType<CodecTypes>>>();
 
 ## `condition-codec-on-mysql-and-sqlite`
 
-On MySQL, MariaDB and SQLite, a condition such as `fns.eq(...)` or `fns.and(...)` is typed with the target's boolean codec: `mysql/boolean@1` on MySQL and MariaDB, `sqlite/boolean@1` on SQLite. Where code on these targets names `'pg/bool@1'` for a condition, replace it with the target's id. This covers a type annotation such as `Expression<{ codecId: 'pg/bool@1'; nullable: boolean }>`, and `fns.raw` with `.returns('pg/bool@1')` used as the result of `where` or as an operand of `fns.and` or `fns.or`. A boolean column is now accepted wherever a condition is, so a `fns.raw` that only wrapped a boolean column can be replaced by the column. Leave `pg/bool@1` on Postgres as it is.
+This change is only for a MySQL, MariaDB or SQLite project. On PostgreSQL, leave every `pg/bool@1` as it is, even in the files the detection lists.
+
+On MySQL, MariaDB and SQLite, a condition such as `fns.eq(...)` or `fns.and(...)` is typed with the target's boolean codec: `mysql/boolean@1` on MySQL and MariaDB, `sqlite/boolean@1` on SQLite. Where code on these targets names `'pg/bool@1'` for a condition, replace it with the target's boolean codec id, `'mysql/boolean@1'` or `'sqlite/boolean@1'`. This covers a type annotation such as `Expression<{ codecId: 'pg/bool@1'; nullable: boolean }>`, and `fns.raw` with `.returns('pg/bool@1')` used as the result of `where` or as an operand of `fns.and` or `fns.or`. A boolean column is now accepted wherever a condition is, so a `fns.raw` that only wrapped a boolean column can be replaced by the column.
 
 ## `projected-condition-reads-as-boolean`
 

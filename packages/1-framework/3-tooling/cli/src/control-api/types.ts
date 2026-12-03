@@ -897,6 +897,17 @@ export interface RewrittenSnapshot {
   readonly profileHash: string;
 }
 
+/** The snapshot of the emitted contract that `contract emit` could not give the emitted profile, and why. */
+export interface SnapshotLeftAlone {
+  readonly dir: string;
+  readonly kind: NonExhaustive<
+    'unreadable' | 'content-mismatch' | 'other-target' | 'no-profile' | 'fails-validation'
+  >;
+  readonly reason: string;
+  /** Whether commands that read the snapshot as it is stored, such as `db migrate --to <ref>`, refuse it. Those that do not refuse it sign new databases with its profile. */
+  readonly refusedByReaders: boolean;
+}
+
 /**
  * Result from the standalone executeContractEmit function.
  *
@@ -922,6 +933,8 @@ export interface ContractEmitResult {
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
   /** The snapshot of this contract, when `updateSnapshotProfile` gave it the emitted profile in place of another. */
   readonly rewrittenSnapshot?: RewrittenSnapshot;
+  /** The snapshot of this contract, when `updateSnapshotProfile` could not tell its profile or could not give it the emitted one. */
+  readonly snapshotLeftAlone?: SnapshotLeftAlone;
   /**
    * Warning surfaced by `validateContractDeps` after a successful publication.
    * Callers (CLI, Vite plugin) decide how to render this; the operation does

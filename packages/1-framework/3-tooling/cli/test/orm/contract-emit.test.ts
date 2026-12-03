@@ -388,6 +388,113 @@ describe('contract emit', () => {
     });
   });
 
+  describe('a snapshot it could not give the emitted profile', () => {
+    const reason =
+      'It fails validation: execution.mutations.defaults[0].ref.table must be removed.';
+    const dir = join(PROJECT_DIR, 'migrations', 'snapshots', 'c'.repeat(64));
+    const snapshotLeftAlone = {
+      dir,
+      kind: 'fails-validation',
+      reason,
+      refusedByReaders: true,
+    } as const;
+    const snapshot = `migrations/snapshots/${'c'.repeat(64)}`;
+    const REFUSED = 'Commands that read the snapshot, such as db migrate --to <ref>, refuse it.';
+    const SIGNED_WITH_ITS_PROFILE =
+      'Commands that read the snapshot, such as db migrate --to <ref>, read it as it is and sign new databases with its profile, not the emitted one.';
+    const BRING_UP_TO_DATE =
+      "Bring the snapshot to this release's form, with the upgrade guide's steps for the release it was written by, or restore it from version control, then run contract emit again.";
+    const RESTORE = 'Restore the snapshot from version control, then run contract emit again.';
+    const warning = {
+      code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
+      severity: 'warn',
+      summary: `contract emit did not give the snapshot ${snapshot} the emitted required capabilities and profile hash`,
+      why: `${reason} ${REFUSED}`,
+      nextActions: [{ kind: 'user-choice', label: BRING_UP_TO_DATE }],
+      meta: { snapshot, kind: 'fails-validation', reason },
+    };
+
+    beforeEach(() => {
+      executeContractEmit.mockResolvedValue(emitResult({ snapshotLeftAlone }));
+    });
+
+    async function warningFor(left: ContractEmitResult['snapshotLeftAlone']) {
+      executeContractEmit.mockResolvedValue(emitResult({ snapshotLeftAlone: left }));
+      const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+      const terminal = run.json.at(-1);
+      const diagnostic =
+        terminal?.kind === 'result' && terminal.envelope.ok
+          ? terminal.envelope.diagnostics?.[0]
+          : undefined;
+      return { why: diagnostic?.why, fix: diagnostic?.nextActions?.[0]?.label };
+    }
+
+    it('is a warning of the result in --json, and the command still succeeds', async () => {
+      const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+
+      expect(run.exitCode).toBe(0);
+      const terminal = run.json.at(-1);
+      expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+        ok: true,
+        diagnostics: [warning],
+      });
+    });
+
+    it('is printed to a person, naming the snapshot, the reason and what reading it does', async () => {
+      const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
+
+      expect(run.exitCode).toBe(0);
+      const printed = stripAnsi(run.stderr).replace(/\s+/g, ' ');
+      expect({
+        snapshot: printed.includes(snapshot),
+        reason: printed.includes(reason),
+        refused: printed.includes(REFUSED),
+      }).toEqual({ snapshot: true, reason: true, refused: true });
+    });
+
+    it.each([
+      ['unreadable', 'It cannot be read: Unexpected end of JSON input.', RESTORE],
+      [
+        'content-mismatch',
+        'Its content fails the hash check: it recomputes to another hash.',
+        RESTORE,
+      ],
+    ] as const)(
+      'says commands refuse a snapshot that is %s, and to restore it',
+      async (kind, why, fix) => {
+        expect(await warningFor({ dir, kind, reason: why, refusedByReaders: true })).toEqual({
+          why: `${why} ${REFUSED}`,
+          fix,
+        });
+      },
+    );
+
+    it.each([
+      [
+        'other-target',
+        'It is a contract for the target "sqlite", and the emitted contract is for "postgres".',
+        RESTORE,
+      ],
+      [
+        'no-profile',
+        'It has no list of required capabilities or no profile hash: requiredCapabilities must be an array.',
+        BRING_UP_TO_DATE,
+      ],
+    ] as const)(
+      'says what commands do with a snapshot of kind %s, by whether they refuse it',
+      async (kind, why, fix) => {
+        expect(await warningFor({ dir, kind, reason: why, refusedByReaders: false })).toEqual({
+          why: `${why} ${SIGNED_WITH_ITS_PROFILE}`,
+          fix,
+        });
+        expect(await warningFor({ dir, kind, reason: why, refusedByReaders: true })).toEqual({
+          why: `${why} ${REFUSED}`,
+          fix,
+        });
+      },
+    );
+  });
+
   it('omits the execution hash the emitter did not produce', async () => {
     executeContractEmit.mockResolvedValue(emitResult({ executionHash: undefined }));
 

@@ -15,17 +15,17 @@
     "lint": "biome check . --error-on-warnings"
   },
   "dependencies": {
-    "@prisma/orm-family-mongo": "workspace:8.0.0-rc.27",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
-    "@prisma/orm-mongo": "workspace:8.0.0-rc.27",
-    "@prisma/orm-target-mongo": "workspace:8.0.0-rc.27",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.27",
+    "@prisma/orm-family-mongo": "workspace:8.0.0-rc.28",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.28",
+    "@prisma/orm-mongo": "workspace:8.0.0-rc.28",
+    "@prisma/orm-target-mongo": "workspace:8.0.0-rc.28",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.28",
     "mongodb": "catalog:"
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
-    "@repo/prisma-bin": "workspace:8.0.0-rc.27",
-    "@repo/tsconfig": "workspace:8.0.0-rc.27",
+    "@repo/prisma-bin": "workspace:8.0.0-rc.28",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@types/node": "catalog:",
     "mongodb-memory-server": "catalog:",
     "tsx": "catalog:",
@@ -33,5 +33,5 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "version": "8.0.0-rc.27"
+  "version": "8.0.0-rc.28"
 }

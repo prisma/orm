@@ -112,7 +112,7 @@ describe('a selected SQLite transaction that rolls back', () => {
       let late: (() => Promise<unknown>) | undefined;
       await expect(
         db.transaction(async (tx) => {
-          await tx.orm.Post.where({ id: 1 }).select('id', 'views').update({ views: 42 });
+          await tx.orm.Post.where({ id: 1 }).select('id', 'views').updateFirst({ views: 42 });
           written = true;
           parked = tx
             .query(

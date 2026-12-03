@@ -102,8 +102,11 @@ import {
 
 type Mutation = RelationMutation<Contract<SqlStorage>, string>;
 type CreateOrConnect = Extract<Mutation, { kind: 'create' | 'connect' }>;
-type FilteredWrite = Extract<Mutation, { kind: 'updateAll' | 'deleteAll' | 'update' | 'delete' }>;
-type SingleRowWrite = Extract<Mutation, { kind: 'update' | 'delete' }>;
+type FilteredWrite = Extract<
+  Mutation,
+  { kind: 'updateAll' | 'deleteAll' | 'updateFirst' | 'deleteFirst' }
+>;
+type SingleRowWrite = Extract<Mutation, { kind: 'updateFirst' | 'deleteFirst' }>;
 
 export interface ParentRow {
   readonly rowBeforeWrite: NodeId | undefined;
@@ -299,7 +302,7 @@ export function addBeforeWrite(
   }
   for (const relationMutation of parentOwned) {
     for (const mutation of relationMutation.mutations) {
-      if (mutation.kind === 'delete') {
+      if (mutation.kind === 'deleteFirst') {
         rejectNullOnRequiredKey(
           b.context.contract,
           mutation.kind,
@@ -354,7 +357,7 @@ export function addAfterWrite(
         isConditionalUnlink(mutation)
       ) {
         addConditionalUnlink(b, model, parent, relationMutation, mutation);
-      } else if (mutation.kind === 'update' || mutation.kind === 'delete') {
+      } else if (mutation.kind === 'updateFirst' || mutation.kind === 'deleteFirst') {
         addLinkedRowWrite(b, model, parent, relationMutation, mutation);
       }
     }
@@ -382,7 +385,7 @@ export function rejectForeignKeyWithRelationMutation(
     if (fields.length > 0) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `update() data sets ${fields.map((field) => `"${field}"`).join(', ')}, the foreign key of relation "${name}", and also has a callback on "${name}"; set the foreign key or use the callback`,
+        `updateFirst() data sets ${fields.map((field) => `"${field}"`).join(', ')}, the foreign key of relation "${name}", and also has a callback on "${name}"; set the foreign key or use the callback`,
         { meta: { relation: name, problem: 'foreign-key-with-relation-mutation', fields } },
       );
     }
@@ -394,7 +397,7 @@ function rejectUpdateOnly({ name, mutations }: ParsedRelationMutation): void {
     if (kind !== 'create' && kind !== 'connect') {
       throw ormError(
         'ORM.OPERATION_UNSUPPORTED',
-        `${kind}() is only supported in update() nested mutations`,
+        `${kind}() is only supported in updateFirst() nested mutations`,
         { meta: { kind, relation: name } },
       );
     }
@@ -452,7 +455,7 @@ function addConditionalUnlink(
       filters: [{ from: parent.node, columns: sameRowColumnsOf(contract, model.tables.root) }],
       links: [],
       payloads: [],
-      owner: { operation: 'update', modelName: model.modelName },
+      owner: { operation: 'updateFirst', modelName: model.modelName },
       returns: 'count',
       shape: allColumns,
       afterWrite: undefined,
@@ -498,13 +501,13 @@ function isFilteredWrite(mutation: Mutation): mutation is FilteredWrite {
   return (
     mutation.kind === 'updateAll' ||
     mutation.kind === 'deleteAll' ||
-    mutation.kind === 'update' ||
-    mutation.kind === 'delete'
+    mutation.kind === 'updateFirst' ||
+    mutation.kind === 'deleteFirst'
   );
 }
 
 function isSingleRowWrite(mutation: Mutation): mutation is SingleRowWrite {
-  return mutation.kind === 'update' || mutation.kind === 'delete';
+  return mutation.kind === 'updateFirst' || mutation.kind === 'deleteFirst';
 }
 
 function rejectSingleRowWrite({
@@ -549,7 +552,7 @@ function addLinkedRowWrite(
   const localColumns = localColumnsOf(contract, model, relation);
   const targetColumns = resolveRelationTargetColumns(contract, relation);
   const target = mutation.state.tables.root;
-  if (mutation.kind === 'delete') {
+  if (mutation.kind === 'deleteFirst') {
     addDeleteFirst(
       b,
       related,
@@ -577,7 +580,7 @@ function addLinkedRowWrite(
             ],
             links: [],
             payloads: [],
-            owner: { operation: 'update', modelName: model.modelName },
+            owner: { operation: 'updateFirst', modelName: model.modelName },
             returns: 'count',
             shape: allColumns,
             afterWrite: undefined,
@@ -794,7 +797,7 @@ function addChildOwned(
           filters: [],
           links: [],
           payloads: [{ from: parent.node, columns: fromParent }],
-          owner: { operation: 'update', modelName: related.modelName },
+          owner: { operation: 'updateFirst', modelName: related.modelName },
           returns: 'count',
           shape: allColumns,
           afterWrite: undefined,
@@ -822,7 +825,7 @@ function addChildOwned(
       filters: [{ from: parent.node, columns: fromParent }],
       links: [],
       payloads: [],
-      owner: { operation: 'update', modelName: related.modelName },
+      owner: { operation: 'updateFirst', modelName: related.modelName },
       returns: 'count',
       shape: allColumns,
       afterWrite: undefined,
@@ -956,7 +959,7 @@ function addFilteredWrite(
     addDeleteAll(b, related, keyFilters, whereOf(related));
     return;
   }
-  if (mutation.kind === 'delete') {
+  if (mutation.kind === 'deleteFirst') {
     addDeleteFirst(b, related, keyFilters);
     return;
   }
@@ -985,7 +988,7 @@ function addFilteredWrite(
   if (Object.keys(set).length === 0) {
     return;
   }
-  if (mutation.kind === 'update') {
+  if (mutation.kind === 'updateFirst') {
     addUpdateFirst(b, related, set, keyFilters);
     return;
   }

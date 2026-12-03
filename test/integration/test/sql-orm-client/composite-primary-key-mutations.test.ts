@@ -160,7 +160,7 @@ describe.each(includeStrategies)(
           const updated = await accounts
             .select('tenantId', 'id', 'name')
             .where({ tenantId: 1, id: 2 })
-            .update({
+            .updateFirst({
               name: 'Grace Hopper',
               notes: (notes) => notes.create([{ id: 20, body: 'compiler' }]),
             });
@@ -183,7 +183,7 @@ describe.each(includeStrategies)(
           const updated = await accounts
             .select('tenantId', 'id', 'name')
             .where({ tenantId: 1, id: 2 })
-            .update({ notes: (notes) => notes.create([{ id: 21, body: 'cobol' }]) });
+            .updateFirst({ notes: (notes) => notes.create([{ id: 21, body: 'cobol' }]) });
 
           expect(updated).toEqual({ tenantId: 1, id: 2, name: 'Grace' });
           expect(await readAccounts(accounts)).toEqual([

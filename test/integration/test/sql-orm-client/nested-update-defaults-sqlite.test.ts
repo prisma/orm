@@ -98,7 +98,7 @@ async function expectAdvanced(
   );
 }
 
-describe('integration/update() with a relation the parent holds the key for on SQLite', () => {
+describe('integration/updateFirst() with a relation the parent holds the key for on SQLite', () => {
   it(
     'advances the update default when the only change is a connect',
     async () => {
@@ -106,7 +106,7 @@ describe('integration/update() with a relation the parent holds the key for on S
         const updated = await articles
           .select('id', 'authorId', 'updatedAt')
           .where({ id: 10 })
-          .update({ author: (author) => author.connect({ id: 2 }) });
+          .updateFirst({ author: (author) => author.connect({ id: 2 }) });
 
         await expectAdvanced(articles, updated, 2);
       });
@@ -121,7 +121,7 @@ describe('integration/update() with a relation the parent holds the key for on S
         const updated = await articles
           .select('id', 'authorId', 'updatedAt')
           .where({ id: 10 })
-          .update({ author: (author) => author.create({ id: 3, name: 'Edsger' }) });
+          .updateFirst({ author: (author) => author.create({ id: 3, name: 'Edsger' }) });
 
         await expectAdvanced(articles, updated, 3);
       });
@@ -136,7 +136,7 @@ describe('integration/update() with a relation the parent holds the key for on S
         const updated = await articles
           .select('id', 'authorId', 'updatedAt')
           .where({ id: 10 })
-          .update({ author: (author) => author.disconnect() });
+          .updateFirst({ author: (author) => author.disconnect() });
 
         await expectAdvanced(articles, updated, null);
       });
@@ -150,7 +150,7 @@ describe('integration/update() with a relation the parent holds the key for on S
         const updated = await articles
           .select('id', 'authorId', 'updatedAt')
           .where({ id: 10 })
-          .update({ author: (author) => author.disconnect([{ id: 1 }]) });
+          .updateFirst({ author: (author) => author.disconnect([{ id: 1 }]) });
 
         await expectAdvanced(articles, updated, null);
       });
@@ -166,7 +166,7 @@ describe('integration/update() with a relation the parent holds the key for on S
         const updated = await articles
           .select('id', 'authorId', 'updatedAt')
           .where({ id: 10 })
-          .update({ updatedAt: explicit, author: (author) => author.disconnect([{ id: 1 }]) });
+          .updateFirst({ updatedAt: explicit, author: (author) => author.disconnect([{ id: 1 }]) });
 
         expect(updated).toEqual({ id: 10, authorId: null, updatedAt: explicit });
       });
@@ -175,12 +175,12 @@ describe('integration/update() with a relation the parent holds the key for on S
   );
 
   it(
-    'advances the update default of the child that where().update() changes on a relation the child holds the key for',
+    'advances the update default of the child that where().updateFirst() changes on a relation the child holds the key for',
     async () => {
       await withArticles(async (articles, authors) => {
-        await authors
-          .where({ id: 1 })
-          .update({ articles: (list) => list.where({ id: 10 }).update({ title: 'New' }) });
+        await authors.where({ id: 1 }).updateFirst({
+          articles: (list) => list.where({ id: 10 }).updateFirst({ title: 'New' }),
+        });
         const updated = await articles.select('id', 'title', 'updatedAt').where({ id: 10 }).first();
 
         expect(updated).toEqual({ id: 10, title: 'New', updatedAt: expect.any(Date) });

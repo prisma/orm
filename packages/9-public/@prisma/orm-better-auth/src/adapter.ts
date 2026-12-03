@@ -281,7 +281,7 @@ function customAdapter({
       async update({ model, where, update }) {
         assertFieldNames(model, Object.keys(update));
         const { found, collection } = resolve(model);
-        return collection.where(filterFor(model, found, where)).update(update);
+        return collection.where(filterFor(model, found, where)).updateFirst(update);
       },
       async updateMany({ model, where, update }) {
         assertFieldNames(model, Object.keys(update));

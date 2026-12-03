@@ -198,16 +198,16 @@ describe('ports/prisma/functional/interactive-transactions', () => {
 
       for (let i = 0; i < 5; i++) {
         await Promise.allSettled([
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'a' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'b' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'c' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'd' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'e' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'f' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'g' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'h' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'i' })),
-          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).update({ name: 'j' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'a' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'b' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'c' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'd' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'e' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'f' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'g' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'h' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'i' })),
+          transaction((tx) => tx.orm.public.User.where({ email: 'x' }).updateFirst({ name: 'j' })),
         ]).catch(() => {});
       }
       // No assertion — upstream also has no final assertion for this test;

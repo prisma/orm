@@ -398,6 +398,7 @@
 ./cli/control-api: interface ContractEmitResult
 ./cli/control-api: interface ContractEmitResult, readonly optional property executionHash?: string
 ./cli/control-api: interface ContractEmitResult, readonly optional property rewrittenSnapshot?: RewrittenSnapshot
+./cli/control-api: interface ContractEmitResult, readonly optional property snapshotLeftAlone?: SnapshotLeftAlone
 ./cli/control-api: interface ContractEmitResult, readonly optional property sourceWarnings?: readonly ContractSourceDiagnostic[]
 ./cli/control-api: interface ContractEmitResult, readonly optional property validationWarning?: string
 ./cli/control-api: interface ContractEmitResult, readonly required property files: { readonly json: string; readonly dts: string; }
@@ -717,6 +718,11 @@
 ./cli/control-api: interface SchemaVerifyOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface SchemaVerifyOptions, readonly optional property strict?: boolean
 ./cli/control-api: interface SchemaVerifyOptions, readonly required property contract: unknown
+./cli/control-api: interface SnapshotLeftAlone
+./cli/control-api: interface SnapshotLeftAlone, readonly required property dir: string
+./cli/control-api: interface SnapshotLeftAlone, readonly required property kind: NonExhaustive<'content-mismatch' | 'fails-validation' | 'no-profile' | 'other-target' | 'unreadable'>
+./cli/control-api: interface SnapshotLeftAlone, readonly required property reason: string
+./cli/control-api: interface SnapshotLeftAlone, readonly required property refusedByReaders: boolean
 ./cli/control-api: interface StatementText
 ./cli/control-api: interface StatementText, readonly required property text: string
 ./cli/control-api: interface StatementText, readonly required property verb: StatementVerb
