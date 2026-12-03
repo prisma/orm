@@ -13,7 +13,7 @@ changes:
     detection:
       glob: "**/*.prisma"
       matches:
-        - '(?:\n[ \t]+|\{[ \t]*)[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?!\([^)]*(?<![\w$])as[ \t]*:)'
+        - '(?:\n[ \t]*|\{[ \t]*)[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?![ \t]*\{)(?!\([^)]*(?<![\w$])as[ \t]*:)'
   - id: ts-decimal-reads-a-bigdecimal
     summary: |
       In a TypeScript contract the extension defines on PostgreSQL, MySQL, MariaDB or MongoDB, `type.Decimal(...)` now reads and writes a `BigDecimal`. To keep reading decimal text, call `type.Decimal({ as: 'string', ... })` with the other options.
@@ -46,7 +46,7 @@ Then run `prisma contract emit`. With `as: string` the contract is the same as b
 
 ## `ts-decimal-reads-a-bigdecimal`
 
-In a TypeScript contract, add `as: 'string'` to keep decimal text, keeping the other options, or keep the call and pass and read `BigDecimal` values:
+In a TypeScript contract on PostgreSQL, MySQL, MariaDB or MongoDB, add `as: 'string'` to keep decimal text, keeping the other options, or keep the call and pass and read `BigDecimal` values. A SQLite contract's `type.Decimal()` has no `as` option and stays as it is. The upgrade tool finds calls written `type.Decimal(`. It does not find them in a contract that renames `type`, when it destructures the callback's argument or imports the standalone `type`; search such a contract for `.Decimal(` by hand. The edit:
 
 ```ts
 field.column(type.Decimal({ as: 'string', precision: 10, scale: 2 })); // was type.Decimal({ precision: 10, scale: 2 })
