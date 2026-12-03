@@ -11,6 +11,10 @@
     "decimal_invoice_line": {
       "model": "InvoiceLine",
       "namespace": "public"
+    },
+    "decimal_price": {
+      "model": "Price",
+      "namespace": "public"
     }
   },
   "domain": {
@@ -141,6 +145,50 @@
               "namespaceId": "public",
               "table": "decimal_invoice_line"
             }
+          },
+          "Price": {
+            "fields": {
+              "amount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric-bigdecimal@1",
+                  "kind": "scalar"
+                }
+              },
+              "history": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric-bigdecimal@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "amount": {
+                  "column": "amount"
+                },
+                "history": {
+                  "column": "history"
+                },
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "decimal_price"
+            }
           }
         }
       }
@@ -238,6 +286,49 @@
                 ]
               },
               "uniques": []
+            },
+            "decimal_price": {
+              "checks": [
+                {
+                  "expression": "array_position(\"history\", NULL) IS NULL",
+                  "name": "decimal_price_history_elem_not_null_98e8e785",
+                  "prefix": "decimal_price_history_elem_not_null"
+                }
+              ],
+              "columns": {
+                "amount": {
+                  "codecId": "pg/numeric-bigdecimal@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "history": {
+                  "codecId": "pg/numeric-bigdecimal@1",
+                  "dataType": "pg/numeric",
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "amount"
+                  ]
+                }
+              ]
             }
           }
         },
@@ -245,7 +336,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4f1cf2c0716407cf600fd8f9cfa97c4cdc2ef711c4b5e9491e77b3fdd346a8b9"
+    "storageHash": "aa58c9d10b8b3d406772c7c40481b2220d4f1ccac17d063cbc5e4c16f38a4403"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

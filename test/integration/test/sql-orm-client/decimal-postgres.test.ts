@@ -32,10 +32,12 @@ function collections(runtime: PgIntegrationRuntime, strategy: IncludeStrategy) {
   return {
     invoices: new Collection({ runtime, context }, 'Invoice', { namespaceId: 'public' }),
     lines: new Collection({ runtime, context }, 'InvoiceLine', { namespaceId: 'public' }),
+    prices: new Collection({ runtime, context }, 'Price', { namespaceId: 'public' }),
   };
 }
 
 async function setupTables(runtime: PgIntegrationRuntime): Promise<void> {
+  await runtime.query('drop table if exists decimal_price');
   await runtime.query('drop table if exists decimal_invoice_line');
   await runtime.query('drop table if exists decimal_invoice');
   await runtime.query(`
@@ -44,6 +46,13 @@ async function setupTables(runtime: PgIntegrationRuntime): Promise<void> {
       total numeric not null,
       rebate numeric,
       printed numeric not null
+    )
+  `);
+  await runtime.query(`
+    create table decimal_price (
+      id integer primary key,
+      amount numeric not null unique,
+      history numeric[] not null
     )
   `);
   await runtime.query(`
@@ -192,6 +201,58 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
             lines: row.lines.map((line) => ({ id: line.id, amount: described(line.amount) })),
           })),
         ).toEqual([{ id: 1, lines: [{ id: 1, amount: { bigDecimal: MANY_DIGITS } }] }]);
+      }, contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'writes and reads a Decimal list holding more than 20 significant digits, NaN and trailing zeros',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupTables(runtime);
+        const { prices } = collections(runtime, strategy);
+        await prices.create({
+          id: 1,
+          amount: new BigDecimal('1'),
+          history: [new BigDecimal(MANY_DIGITS), new BigDecimal('NaN'), new BigDecimal('1.50')],
+        });
+
+        const rows = await prices.select('id', 'history').all();
+
+        expect(rows.map((row) => ({ id: row.id, history: row.history.map(described) }))).toEqual([
+          {
+            id: 1,
+            history: [{ bigDecimal: MANY_DIGITS }, { bigDecimal: 'NaN' }, { bigDecimal: '1.5' }],
+          },
+        ]);
+      }, contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'finds rows by a unique Decimal written as a BigDecimal, in concurrent lookups',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupTables(runtime);
+        const { prices } = collections(runtime, strategy);
+        await prices.create({ id: 1, amount: new BigDecimal('2.40'), history: [] });
+        await prices.create({ id: 2, amount: new BigDecimal(MANY_DIGITS), history: [] });
+
+        const found = await Promise.all([
+          prices.select('id', 'amount').first({ amount: new BigDecimal('2.4') }),
+          prices.select('id', 'amount').first({ amount: new BigDecimal(MANY_DIGITS) }),
+          prices.select('id', 'amount').first({ amount: new BigDecimal('7') }),
+        ]);
+
+        expect(
+          found.map((row) => (row === null ? null : { id: row.id, amount: described(row.amount) })),
+        ).toEqual([
+          { id: 1, amount: { bigDecimal: '2.4' } },
+          { id: 2, amount: { bigDecimal: MANY_DIGITS } },
+          null,
+        ]);
       }, contract);
     },
     timeouts.spinUpPpgDev,

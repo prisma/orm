@@ -23,3 +23,11 @@ model InvoiceLine {
 
   @@map("decimal_invoice_line")
 }
+
+model Price {
+  id      Int       @id
+  amount  Decimal   @unique
+  history Decimal[]
+
+  @@map("decimal_price")
+}
