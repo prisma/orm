@@ -107,7 +107,7 @@ const posts = await db.Post
 
 ## Functions and indexes in callbacks
 
-A `where` or `orderBy` callback receives a second argument, `{ fns, indexes }`. So do the filter of `first` and `firstOrThrow`, these callbacks inside an include refinement, a fragment body and a relation filter (`some`, `every`, `none`, `count`), and the callback of a collection's `updateAll` and `updateAndCount` and of a relation's nested `updateAll` and `update` (see [Updating with expressions](#updating-with-expressions)).
+A `where` or `orderBy` callback receives a second argument, `{ fns, indexes }`. So do the filter of `first` and `firstOrThrow`, these callbacks inside an include refinement, a fragment body and a relation filter (`some`, `every`, `none`, `count`), and the callback of a collection's `updateAll` and `updateAndCount` and of a relation's nested `updateAll` and `updateFirst` (see [Updating with expressions](#updating-with-expressions)).
 
 ```ts
 const q = websearchToTsquery(input.search);
@@ -178,11 +178,11 @@ When the contract does not require `db.returning`, as on MySQL and MariaDB, `upd
 
 After `variant(...)`, which narrows a collection of a polymorphic model to one variant, the callback's first argument also has the variant's fields, and the returned object may set the base model's fields only; setting a variant's own field is a type error. A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement.
 
-In a relation callback of `update()` (see [Nested writes](#nested-writes)), a relation's `updateAll` and `update` also take a callback that returns the data, as a collection's `updateAll` does; [Updating and deleting related rows](#updating-and-deleting-related-rows) has an example.
+In a relation callback of `updateFirst()` (see [Nested writes](#nested-writes)), a relation's `updateAll` and `updateFirst` also take a callback that returns the data, as a collection's `updateAll` does; [Updating and deleting related rows](#updating-and-deleting-related-rows) has an example.
 
 - It receives the related model's fields and the related model's `{ fns, indexes }`. The fields of the record being updated are not reachable inside it.
 - On a one-to-many and a one-to-one relation, the fields that link the related rows to the record cannot be set, by the data in either form or by an update default: setting them in the data is a type error, and either is refused at run time with `ORM.ARGUMENT_INVALID` (`problem: 'parent-link-column'`).
-- It runs once, while `update()` prepares its statements and before any is sent, so an error thrown inside it rejects the promise `update()` returns and no statement is sent. When it returns no values, no `UPDATE` is sent for the relation and its update defaults do not apply.
+- It runs once, while `updateFirst()` prepares its statements and before any is sent, so an error thrown inside it rejects the promise `updateFirst()` returns and no statement is sent. When it returns no values, no `UPDATE` is sent for the relation and its update defaults do not apply.
 - A nested write reads no rows back after it writes, so it accepts a key column of the related model set by an expression even when the contract does not require `db.returning`.
 - After `variant(...)`, and after `variant(...).where(...)`, its first argument has the variant's fields, and the object it returns sets the base model's fields only. A value that reads a field stored in the variant's own table is not supported yet, as for the top-level form.
 
