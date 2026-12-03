@@ -110,10 +110,20 @@ function refuseWithoutCodecToChooseBy(name: string, registered: readonly Registe
   const forLists = registered.filter(({ entry }) => entry.self?.many === true);
   const [firstList, secondList] = forLists;
   if (firstList !== undefined && secondList !== undefined) {
+    const samePackage = firstList.contributedBy === secondList.contributedBy;
     throw structuredError(
       'CONTRACT.PACK_CONTRIBUTION_INVALID',
-      `Packages "${firstList.contributedBy}" and "${secondList.contributedBy}" both provide the query operation "${name}" for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
-      { meta: { operation: name, packIds: [firstList.contributedBy, secondList.contributedBy] } },
+      `${
+        samePackage
+          ? `Package "${firstList.contributedBy}" provides the query operation "${name}" twice`
+          : `Packages "${firstList.contributedBy}" and "${secondList.contributedBy}" both provide the query operation "${name}"`
+      } for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
+      {
+        meta: {
+          operation: name,
+          packIds: [...new Set([firstList.contributedBy, secondList.contributedBy])],
+        },
+      },
     );
   }
   const unbound = registered.find(({ entry }) => entry.self === undefined);
@@ -121,10 +131,15 @@ function refuseWithoutCodecToChooseBy(name: string, registered: readonly Registe
   if (unbound === undefined || other === undefined) return;
   const [first, second] =
     registered.indexOf(unbound) < registered.indexOf(other) ? [unbound, other] : [other, unbound];
+  const samePackage = first.contributedBy === second.contributedBy;
   throw structuredError(
     'CONTRACT.PACK_CONTRIBUTION_INVALID',
-    `Packages "${first.contributedBy}" and "${second.contributedBy}" both provide the query operation "${name}". The one from "${unbound.contributedBy}" applies to no field, so it is called only as fns.${name} and must have a name of its own. ${RENAME_ADVICE}`,
-    { meta: { operation: name, packIds: [first.contributedBy, second.contributedBy] } },
+    samePackage
+      ? `Package "${first.contributedBy}" provides the query operation "${name}" twice. One of them applies to no field, so it is called only as fns.${name} and must have a name of its own. ${RENAME_ADVICE}`
+      : `Packages "${first.contributedBy}" and "${second.contributedBy}" both provide the query operation "${name}". The one from "${unbound.contributedBy}" applies to no field, so it is called only as fns.${name} and must have a name of its own. ${RENAME_ADVICE}`,
+    {
+      meta: { operation: name, packIds: [...new Set([first.contributedBy, second.contributedBy])] },
+    },
   );
 }
 

@@ -61,7 +61,6 @@
     "./middleware": "./dist/exports/middleware.mjs",
     "./plan": "./dist/exports/plan.mjs",
     "./query-lane-context": "./dist/exports/query-lane-context.mjs",
-    "./query-operation-settlement": "./dist/exports/query-operation-settlement.mjs",
     "./types": "./dist/exports/types.mjs",
     "./package.json": "./package.json"
   },

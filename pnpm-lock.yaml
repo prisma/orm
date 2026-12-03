@@ -2864,6 +2864,9 @@ importers:
 
   packages/2-sql-family/1-core/operations:
     dependencies:
+      '@internal/framework-components':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/1-core/framework-components
       '@internal/operations':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/operations

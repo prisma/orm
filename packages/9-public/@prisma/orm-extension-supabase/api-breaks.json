@@ -241,5 +241,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "104e7a571f55dfe5",
     "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
   }
 ]

@@ -15,6 +15,5 @@ export default defineConfig({
     'src/exports/middleware.ts',
     'src/exports/plan.ts',
     'src/exports/query-lane-context.ts',
-    'src/exports/query-operation-settlement.ts',
   ],
 });

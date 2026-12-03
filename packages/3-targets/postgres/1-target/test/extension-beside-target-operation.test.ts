@@ -1,4 +1,4 @@
-import { settleSqlQueryOperations } from '@internal/sql-relational-core/query-operation-settlement';
+import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
 import { describe, expect, it } from 'vitest';
 import postgresTargetDescriptor from '../src/exports/runtime';
 

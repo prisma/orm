@@ -6,12 +6,12 @@ import {
   isAggregateDescriptor,
   settleAggregateOverloads,
 } from '@internal/framework-components/components';
+import { structuredError } from '@internal/utils/structured-error';
 import {
   createSqlOperationRegistry,
   type SqlOperationDescriptors,
   type SqlQueryOperations,
-} from '@internal/sql-operations';
-import { structuredError } from '@internal/utils/structured-error';
+} from './index';
 
 /** What settling reads of a target, adapter or extension descriptor, on either plane. */
 export interface SqlStackComponent {
@@ -30,7 +30,7 @@ const RENAME_ADVICE =
   'Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.';
 
 /**
- * Where every ADR 342 refusal for a SQL stack lives, for query operations and aggregate operations alike: settles the stack's query operations against its codecs and refuses what clashes, so `contract emit` refuses exactly what the client refuses when it starts, since both call this.
+ * Settles a SQL stack's query operations against its codecs and refuses the operations and aggregate operations that clash, so `contract emit` refuses exactly what the client refuses when it starts, since both call this. The name refusals are `createSqlOperationRegistry`'s; this adds the refusals between query and aggregate operations.
  *
  * The target and its adapter count as one package, under the target's id. Beyond what the registry refuses, an extension's aggregate operation is refused beside any query operation of its name, since both are `fns.<name>` where a query aggregates, and overloads of one aggregate operation from two packages that reach one codec are refused. It runs before the aggregate registry is built, so a clash between packages is reported naming both, and it skips a malformed aggregate descriptor, which that registry refuses.
  */

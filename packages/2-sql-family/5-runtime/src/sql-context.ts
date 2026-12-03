@@ -30,6 +30,7 @@ import {
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
+import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import type {
   Adapter,
@@ -45,7 +46,6 @@ import type {
   CodecDescriptorRegistry,
   ExecutionContext,
 } from '@internal/sql-relational-core/query-lane-context';
-import { settleSqlQueryOperations } from '@internal/sql-relational-core/query-operation-settlement';
 import { blindCast } from '@internal/utils/casts';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
 

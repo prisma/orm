@@ -141,4 +141,26 @@ describe('SqlOperationRegistry', () => {
       }),
     );
   });
+
+  it('names one package once when it provides both operations', () => {
+    const forLists = createSqlOperationRegistry();
+    forLists.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    forLists.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    const unbound = createSqlOperationRegistry();
+    unbound.register('parse', descriptor({ self: { traits: ['textual'] } }), 'postgres');
+    unbound.register('parse', { impl: noopImpl }, 'postgres');
+
+    expect(() => forLists.settle([], 'postgres')).toThrow(
+      expect.objectContaining({
+        message: `Package "postgres" provides the query operation "contains" twice for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
+        meta: { operation: 'contains', packIds: ['postgres'] },
+      }),
+    );
+    expect(() => unbound.settle([], 'postgres')).toThrow(
+      expect.objectContaining({
+        message: `Package "postgres" provides the query operation "parse" twice. One of them applies to no field, so it is called only as fns.parse and must have a name of its own. ${RENAME_ADVICE}`,
+        meta: { operation: 'parse', packIds: ['postgres'] },
+      }),
+    );
+  });
 });
