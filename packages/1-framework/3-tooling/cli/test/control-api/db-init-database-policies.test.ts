@@ -1,0 +1,132 @@
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import type {
+  ControlAdapterInstance,
+  ControlDriverInstance,
+  ControlFamilyInstance,
+  DatabaseConfigRecord,
+  TargetMigrationsCapability,
+} from '@internal/framework-components/control';
+import { ok } from '@internal/utils/result';
+import { describe, expect, it, vi } from 'vitest';
+import { executeDbInit } from '../../src/control-api/operations/db-init';
+
+const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
+
+const MIGRATE_ONLY = { policies: { change: ['migrate'] } };
+
+const dummyContract = {
+  formatVersion: 1,
+  target: 'postgres',
+  storage: { storageHash: 'dummy', tables: {}, namespaces: {} },
+} as unknown as Contract;
+
+function signatureRecord(storageHash: string): ContractSignatureRecord {
+  return {
+    storageHash,
+    profileHash: '',
+    contractJson: null,
+    canonicalVersion: null,
+    updatedAt: new Date(0),
+    appTag: null,
+    meta: {},
+    invariants: [],
+  };
+}
+
+function init(args: {
+  readonly mode: 'plan' | 'apply';
+  readonly config: DatabaseConfigRecord;
+  readonly signatures?: ReadonlyMap<string, ContractSignatureRecord>;
+}) {
+  const plan = vi.fn().mockReturnValue({
+    kind: 'success',
+    appliedStatements: [],
+    dataLoss: [],
+    accessChanges: [],
+    temporaryValues: [],
+    plan: {
+      targetId: 'postgres',
+      destination: { storageHash: 'dummy' },
+      operations: [{ id: 'table.user', label: 'Create table user', operationClass: 'additive' }],
+    },
+  });
+  const execute = vi.fn().mockResolvedValue(
+    ok({
+      perSpaceResults: [{ space: 'app', value: { operationsPlanned: 1, operationsExecuted: 1 } }],
+    }),
+  );
+  const migrations = {
+    createPlanner: () => ({ plan }),
+    createRunner: () => ({ execute }),
+  } as unknown as TargetMigrationsCapability<
+    'sql',
+    'postgres',
+    ControlFamilyInstance<'sql', unknown>
+  >;
+  const familyInstance = {
+    familyId: 'sql',
+    signatureLocation: 'prisma.signatures',
+    databaseConfigLocation: 'prisma.config',
+    readAllSignatures: async () => args.signatures ?? new Map(),
+    readDatabaseConfig: async () => args.config,
+    introspect: async () => ({ tables: {} }),
+    deserializeContract: (ir: unknown) => ir as Contract,
+    toOperationPreview: () => ({ statements: [] }),
+  } as unknown as ControlFamilyInstance<'sql', unknown>;
+  const result = executeDbInit({
+    invocation: TEST_INVOCATION,
+    driver: { close: vi.fn() } as unknown as ControlDriverInstance<'sql', 'postgres'>,
+    adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
+    familyInstance,
+    contract: dummyContract,
+    mode: args.mode,
+    migrations,
+    frameworkComponents: [],
+    migrationsDir: '/tmp/__test-db-init-migrations',
+    targetId: 'postgres',
+  });
+  return { result, plan, execute };
+}
+
+describe('executeDbInit, database policies', () => {
+  it.each(['plan', 'apply'] as const)(
+    'refuses a database that changes only through migrations, in %s mode, before it plans',
+    async (mode) => {
+      const { result, plan, execute } = init({ mode, config: MIGRATE_ONLY });
+
+      expect((await result).assertNotOk().toEnvelope()).toMatchObject({
+        code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+        summary: "This database's change policy permits only migrations",
+        why: 'The database records change: migrate, so db init may not move it.',
+        meta: { spaceId: 'app', command: 'db init', change: ['migrate'] },
+      });
+      expect(plan).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('advises a migration from where a signed database is to the contract', async () => {
+    const { result } = init({
+      mode: 'apply',
+      config: MIGRATE_ONLY,
+      signatures: new Map([['app', signatureRecord('origin')]]),
+    });
+
+    expect((await result).assertNotOk().toEnvelope().fix).toBe(
+      'No migration can be planned to move it. No ref names contract origin, and with no migrations `migration plan` starts only from `@empty` or a ref.',
+    );
+  });
+
+  it('initialises a database that records no policies, checking them again before it applies', async () => {
+    const { result, execute } = init({ mode: 'apply', config: { policies: undefined } });
+
+    expect((await result).ok).toBe(true);
+    expect(execute.mock.calls[0]?.[0].expectedDatabasePolicies).toEqual({
+      change: ['migrate', 'reconcile'],
+      dataProtection: {
+        dataLoss: 'data-loss-with-consent',
+        accessWidening: 'access-widening-with-consent',
+      },
+    });
+  });
+});

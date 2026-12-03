@@ -1,6 +1,6 @@
 /**
  * The database-policy journeys every target runs: a database whose change policy permits only
- * migrations refuses `db update` and `db sign`; ref writers keep the policies and invariants a ref
+ * migrations refuses `db init`, `db update` and `db sign`; ref writers keep the policies and invariants a ref
  * declares; and a database with no policies behaves as before.
  */
 
@@ -17,6 +17,7 @@ import {
   planTo,
   readPolicyRef,
   recordedPolicies,
+  schemaOf,
   writeContract,
   writePolicyRef,
 } from './database-policies-journey';
@@ -24,6 +25,7 @@ import {
   parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
+  runDbInit,
   runDbSign,
   runDbUpdate,
   runMigrate,
@@ -38,7 +40,7 @@ export type WithPolicyProject = (
 
 const DOCS = 'https://docs.prisma.io/docs/orm/v8/reference/error-reference';
 
-function forbidsMigrationsOnly(command: 'db update' | 'db sign', base: string) {
+function forbidsMigrationsOnly(command: 'db init' | 'db update' | 'db sign', base: string) {
   const recovery = `Author a migration with \`prisma-test migration plan --from ${base}\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`prisma-test db migrate\`.`;
   return {
     code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
@@ -82,21 +84,27 @@ export function definePolicyEnforcementJourneys(
   timeout: number,
 ): void {
   it(
-    'refuses db update, its dry run and db sign on a database that changes only through migrations',
+    'refuses db init, db update, their dry runs and db sign on a database that changes only through migrations',
     async (test) => {
       await withProject(test, async (project) => {
         const base = await migrationsOnlyDatabase(project);
         writeContract(project, 'next');
         expect((await runContractEmit(project.ctx)).exitCode).toBe(0);
+        const schemaBefore = await schemaOf(project);
 
+        const initDryRun = await runDbInit(project.ctx, ['--dry-run', '--json']);
+        const init = await runDbInit(project.ctx, ['--json']);
         const dryRun = await runDbUpdate(project.ctx, ['--dry-run', '--json']);
         const update = await runDbUpdate(project.ctx, ['--json']);
         const sign = await runDbSign(project.ctx, ['--json']);
 
+        expect(errorOf(initDryRun)).toEqual(forbidsMigrationsOnly('db init', base));
+        expect(errorOf(init)).toEqual(forbidsMigrationsOnly('db init', base));
         expect(errorOf(dryRun)).toEqual(forbidsMigrationsOnly('db update', base));
         expect(errorOf(update)).toEqual(forbidsMigrationsOnly('db update', base));
         expect(errorOf(sign)).toEqual(forbidsMigrationsOnly('db sign', base));
         expect((await appSignature(project))?.storageHash).toBe(base);
+        expect(await schemaOf(project)).toEqual(schemaBefore);
 
         const plan = await planMigrationAndSelfEmit(project.ctx, [
           '--from',
@@ -265,6 +273,22 @@ export function definePolicyEnforcementJourneys(
         const expected = { hash: base, invariants: ['split-user-name'], policies: declared };
         expect(afterUpdate).toEqual(expected);
         expect(await readPolicyRef(project, 'staging')).toEqual(expected);
+      });
+    },
+    timeout,
+  );
+
+  it(
+    'runs db init on a new database with no policies',
+    async (test) => {
+      await withProject(test, async (project) => {
+        writeContract(project, 'base');
+        expect((await runContractEmit(project.ctx)).exitCode).toBe(0);
+
+        const init = await runDbInit(project.ctx, ['--json']);
+
+        expect(init.exitCode, `db init: ${init.stdout}\n${init.stderr}`).toBe(0);
+        expect(await recordedPolicies(project)).toBeUndefined();
       });
     },
     timeout,
