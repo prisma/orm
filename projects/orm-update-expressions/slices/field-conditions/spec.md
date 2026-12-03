@@ -117,11 +117,12 @@ One statement, applied to the comparisons on a field and to the three helpers th
 - Tests: unit tests of `returnType` and of the three helpers; type tests in the ORM against a Postgres, a MySQL and a SQLite contract; the existing tests that compare a comparison with a node.
 - The README sentences of `sql-orm-client` that describe a condition.
 - Upgrade instructions (`app` and `extension`), regenerated `api.txt`, records in `api-breaks.json`.
+- A field comparison as an update value (operator, 2026-12-03). `updateAll` and `updateAndCount` take a callback on main since pull request 31299 (slice 4), so after this slice a field comparison compiles as the value of a boolean field, as `updateAll((a) => ({ active: a.id.gt(1) }))`. That follows from decisions 4 and 16 of the project spec and needs no source change. This slice tests it: type tests that a comparison typed not nullable is accepted by a boolean field that is not nullable and that a nullable comparison is rejected there, and integration tests that the update sets the column to the comparison's value. The project plan gave these tests to slice 8 because slice 4 had not merged when the plan was written.
 
 **Out:**
 
 - Results of operations called on a field, including a comparison on such a result: slice 3.
-- Relation conditions, and a condition as an update value: slice 8. Since `updateAll` and `updateAndCount` take a callback on main (pull request 31299, slice 4), a field comparison already compiles as the value of a boolean field after this slice, as `updateAll((a) => ({ active: a.id.gt(1) }))`. That follows from decisions 4 and 16 of the project spec and needs no code here. This slice adds no test, README sentence or upgrade instruction for it: the project plan gives the tests of conditions as update values to slice 8.
+- Relation conditions, and a relation condition as an update value (`hasPosts: u.posts.some()`): slice 8.
 - `having` comparisons.
 - The ORM's wrapper of `fns.and` and `fns.or`: slice 8 removes it.
 - `fns.not`. The project spec rejects it (decision 17).
@@ -147,6 +148,7 @@ One statement, applied to the comparisons on a field and to the three helpers th
 - [ ] Type tests show that a callback annotated as returning `Condition<Contract>` is accepted by `where`, `some`, `every` and `none`, and that `and`, `or` and `not` return a typed condition for typed operands and a node for a node operand and for no operand.
 - [ ] Unit tests show the run-time `returnType` of a comparison for each row of the table and of `and`, `or` and `not`.
 - [ ] `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile without a change to their source.
+- [ ] Type tests show a field comparison as the value of a boolean field in the `updateAll` callback: accepted when its nullability fits the field, rejected when it is nullable and the field is not. An integration test on each target whose update-callback tests run locally shows the stored value.
 - [ ] The whole integration suite was run locally. Integration tests run only in the merge queue. The only accepted failures are the two named under "Out".
 - [ ] `pnpm api:check` passes, and `pnpm check:upgrade-coverage --mode pr --prev <base> --head HEAD` passes, with `<base>` being `0deb4904c360a` while the branch is stacked and `origin/main` after the rebase.
 - [ ] The diff against the base is under 1,000 hand-written changed lines. `projects/`, the generated `api.txt` and `api-breaks.json` are not counted (operator, 2026-11-30 and 2026-12-02); the `api-breaks.json` count is reported separately.
