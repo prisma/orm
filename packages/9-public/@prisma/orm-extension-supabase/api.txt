@@ -14,7 +14,7 @@
 (not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
 (not exported) type ParameterizedOutputTypeFunctions = ParameterizedOutputTypesForTypeParams
 (not exported) type ProfileHash = ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>
-(not exported) type QueryOperationTypes_2 = QueryOperationTypes<CodecTypes_2>
+(not exported) type QueryOperationTypes_2 = SqlFamilyQueryOperationTypes<CodecTypes_2> & QueryOperationTypes<CodecTypes_2>
 (not exported) type StorageColumnInputTypes = ColumnTypesFromStorage<ContractBase['storage'], CodecTypes_2, ParameterizedOutputTypeFunctions, ColumnTypeOverrides, 'input'>
 (not exported) type StorageColumnTypes = ColumnTypesFromStorage<ContractBase['storage'], CodecTypes_2, ParameterizedOutputTypeFunctions, ColumnTypeOverrides, 'output'>
 (not exported) type StorageHash = StorageHashBase<'ba1278c831abc67bcdfe94cd7516ad01c6d53f88a7f02110ea2539c19be984b5'>
