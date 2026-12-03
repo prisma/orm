@@ -2,18 +2,18 @@
 changes:
   - id: contract-types-list-the-bigdecimal-aggregates
     summary: |
-      The `contract.d.ts` that `prisma contract emit` writes for a PostgreSQL, MySQL or MariaDB contract now lists the aggregate results of the new `BigDecimal` codecs, whether or not the contract has a `Decimal` field. Re-emit each contract the extension ships or tests with; `contract.json` and its hashes do not change unless a field is a bare `Decimal`.
+      The `contract.d.ts` that `prisma contract emit` writes for a PostgreSQL, MySQL or MariaDB contract now lists the aggregate results of the new `BigDecimal` codecs, whether or not the contract has a `Decimal` field. Re-emit each contract the extension ships or tests with; `contract.json` and its hashes do not change unless a field is a `Decimal` without `as`.
     detection:
       glob: "**/contract.d.ts"
       matches:
         - "(?<![\\s\\S])(?![\\s\\S]*-bigdecimal@1')[\\s\\S]*readonly '(?:pg/numeric|mysql/decimal)@1'"
   - id: psl-decimal-reads-a-bigdecimal
     summary: |
-      On PostgreSQL, MySQL, MariaDB and MongoDB, a bare `Decimal` field in a contract the extension defines now reads and writes a `BigDecimal` from `@formatjs/bigdecimal` where it read and wrote decimal text. To keep reading text, write `Decimal(as: string)`, keeping the other arguments. SQLite is not affected.
+      On PostgreSQL, MySQL, MariaDB and MongoDB, a `Decimal` field without `as` in a contract the extension defines now reads and writes a `BigDecimal` from `@formatjs/bigdecimal` where it read and wrote decimal text. To keep reading text, write `Decimal(as: string)`, keeping the other arguments. SQLite is not affected.
     detection:
       glob: "**/*.prisma"
       matches:
-        - '\n[ \t]+[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?!\([^)]*(?<![\w$])as[ \t]*:)'
+        - '(?:\n[ \t]+|\{[ \t]*)[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?!\([^)]*(?<![\w$])as[ \t]*:)'
   - id: ts-decimal-reads-a-bigdecimal
     summary: |
       In a TypeScript contract the extension defines on PostgreSQL, MySQL, MariaDB or MongoDB, `type.Decimal(...)` now reads and writes a `BigDecimal`. To keep reading decimal text, call `type.Decimal({ as: 'string', ... })` with the other options.
@@ -25,7 +25,7 @@ changes:
 
 # A bare `Decimal` reads a `BigDecimal`
 
-On PostgreSQL, MySQL, MariaDB and MongoDB, `Decimal` takes an `as` option, the value the application reads: `bigDecimal`, the default, or `string`. A bare `Decimal` now becomes `NumericBigDecimal` on PostgreSQL (`pg/numeric-bigdecimal@1`), `NumericBigDecimal(65, 30)` on MySQL and MariaDB (`mysql/decimal-bigdecimal@1`) and `Decimal128BigDecimal` on MongoDB (`mongo/decimal128-bigdecimal@1`), whose values are `BigDecimal`s from `@formatjs/bigdecimal` 0.2.12. `Decimal(as: string)` becomes the type a bare `Decimal` became before: `NumericString`, `NumericString(65, 30)` or `Decimal128`, with the codecs `pg/numeric@1`, `mysql/decimal@1` and `mongo/decimal128@1`, which do not change. `BigDecimal` is exported by `@prisma/orm-postgres/runtime`, `@prisma/orm-mysql/runtime`, `@prisma/orm-mariadb/runtime` and `@prisma/orm-mongo/bson`; a codec refuses a `BigDecimal` made by another installed copy of `@formatjs/bigdecimal`.
+On PostgreSQL, MySQL, MariaDB and MongoDB, `Decimal` takes an `as` option, the value the application reads: `bigDecimal`, the default, or `string`. A `Decimal` without `as` now becomes `NumericBigDecimal` on PostgreSQL (`pg/numeric-bigdecimal@1`), `NumericBigDecimal(65, 30)` on MySQL and MariaDB (`mysql/decimal-bigdecimal@1`) and `Decimal128BigDecimal` on MongoDB (`mongo/decimal128-bigdecimal@1`), whose values are `BigDecimal`s from `@formatjs/bigdecimal` 0.2.12. `Decimal(as: string)` becomes the type a bare `Decimal` became before: `NumericString`, `NumericString(65, 30)` or `Decimal128`, with the codecs `pg/numeric@1`, `mysql/decimal@1` and `mongo/decimal128@1`, which do not change. `BigDecimal` is exported by `@prisma/orm-postgres/runtime`, `@prisma/orm-mysql/runtime`, `@prisma/orm-mariadb/runtime` and `@prisma/orm-mongo/bson`; a codec refuses a `BigDecimal` made by another installed copy of `@formatjs/bigdecimal`.
 
 ## `contract-types-list-the-bigdecimal-aggregates`
 

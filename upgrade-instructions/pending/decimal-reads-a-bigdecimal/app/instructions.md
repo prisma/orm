@@ -2,11 +2,11 @@
 changes:
   - id: psl-decimal-reads-a-bigdecimal
     summary: |
-      On PostgreSQL, MySQL, MariaDB and MongoDB, a bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal` where it read and wrote decimal text, such as `"12.50"`. The column, or the BSON type, and the stored values do not change. To keep reading text, write `Decimal(as: string)`, keeping the other arguments; to take the new value, pass and read `BigDecimal` values, imported from the target's package. A Prisma 7 PostgreSQL schema's `Decimal` and a Prisma 6 MongoDB schema's `Decimal` read a `BigDecimal` too. SQLite is not affected.
+      On PostgreSQL, MySQL, MariaDB and MongoDB, a `Decimal` field written without `as` now reads and writes a `BigDecimal` from `@formatjs/bigdecimal` where it read and wrote decimal text, such as `"12.50"`. The column, or the BSON type, and the stored values do not change. To keep reading text, write `Decimal(as: string)`, keeping the other arguments; to take the new value, pass and read `BigDecimal` values, imported from the target's package. A Prisma 7 PostgreSQL schema read with `prisma7Schema` and a Prisma 6 MongoDB schema read with `prisma6Schema` read their `Decimal` fields as a `BigDecimal` too. SQLite is not affected.
     detection:
       glob: "**/*.prisma"
       matches:
-        - '\n[ \t]+[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?!\([^)]*(?<![\w$])as[ \t]*:)'
+        - '(?:\n[ \t]+|\{[ \t]*)[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?!\([^)]*(?<![\w$])as[ \t]*:)'
   - id: ts-decimal-reads-a-bigdecimal
     summary: |
       In a TypeScript contract on PostgreSQL, MySQL, MariaDB or MongoDB, `type.Decimal(...)` now reads and writes a `BigDecimal`. To keep reading decimal text, call `type.Decimal({ as: 'string', ... })` with the other options; to take the new value, pass and read `BigDecimal` values.
@@ -16,33 +16,26 @@ changes:
         - '(?<![\w$])type\.Decimal\((?![^)]*(?<![\w$])as[ \t]*:)'
   - id: contract-types-list-the-bigdecimal-aggregates
     summary: |
-      The `contract.d.ts` that `prisma contract emit` writes for a PostgreSQL, MySQL or MariaDB contract now lists the aggregate results of the new `BigDecimal` codecs, whether or not the contract has a `Decimal` field. Re-emit each contract; `contract.json` and its hashes do not change unless a field is a bare `Decimal`.
+      The `contract.d.ts` that `prisma contract emit` writes for a PostgreSQL, MySQL or MariaDB contract now lists the aggregate results of the new `BigDecimal` codecs, whether or not the contract has a `Decimal` field. Re-emit each contract; `contract.json` and its hashes do not change unless a field is a `Decimal` without `as`.
     detection:
       glob: "**/contract.d.ts"
       matches:
         - "(?<![\\s\\S])(?![\\s\\S]*-bigdecimal@1')[\\s\\S]*readonly '(?:pg/numeric|mysql/decimal)@1'"
 ---
 
-# A bare `Decimal` reads a `BigDecimal`
+# A `Decimal` field reads a `BigDecimal`
 
-On PostgreSQL, MySQL, MariaDB and MongoDB, `Decimal` takes an `as` option, the value the application reads: `bigDecimal`, the default, or `string`. A bare `Decimal` is `as: bigDecimal`, so a field written `Decimal` now reads and writes a `BigDecimal` from [`@formatjs/bigdecimal`](https://www.npmjs.com/package/@formatjs/bigdecimal) 0.2.12, which holds every digit of the value. Until this release it read and wrote decimal text, such as `"12.50"`, which is what `Decimal(as: string)` reads now.
+On PostgreSQL, MySQL, MariaDB and MongoDB, a field written `Decimal` now reads and writes a `BigDecimal` from [`@formatjs/bigdecimal`](https://www.npmjs.com/package/@formatjs/bigdecimal) 0.2.12, an object that holds every digit of the value and has methods for arithmetic and comparison. Until this release it read and wrote decimal text, such as `"12.50"`. `Decimal` now takes an `as` option, the value the application reads: `bigDecimal`, the default, or `string`, which reads decimal text as before. Every `Decimal` written without `as` changes, whatever its other arguments: `Decimal`, `Decimal?`, `Decimal[]` and `Decimal(precision: 10, scale: 2)` alike.
 
-| Target | `Decimal` becomes | Codec | `Decimal(as: string)` becomes | Codec |
+Each choice is its own explicit type, the type the contract stores. Each explicit type has its own codec, which converts the value between the application and the database:
+
+| Target | A bare `Decimal` becomes | Codec | `Decimal(as: string)` becomes | Codec |
 | --- | --- | --- | --- | --- |
 | PostgreSQL | `NumericBigDecimal` | `pg/numeric-bigdecimal@1` | `NumericString` | `pg/numeric@1` |
 | MySQL and MariaDB | `NumericBigDecimal(65, 30)` | `mysql/decimal-bigdecimal@1` | `NumericString(65, 30)` | `mysql/decimal@1` |
 | MongoDB | `Decimal128BigDecimal` | `mongo/decimal128-bigdecimal@1` | `Decimal128` | `mongo/decimal128@1` |
 
-The explicit types `NumericString` and `Decimal128`, and their codecs, do not change. SQLite's `Decimal` is `DecimalString`, decimal text, as before: a match in a project whose `prisma.config.ts` uses the SQLite target needs no change.
-
-Each target's package exports the class, so the application uses the copy Prisma reads and writes:
-
-| Target | Import `BigDecimal` from |
-| --- | --- |
-| PostgreSQL | `@prisma/orm-postgres/runtime` |
-| MySQL | `@prisma/orm-mysql/runtime` |
-| MariaDB | `@prisma/orm-mariadb/runtime` |
-| MongoDB | `@prisma/orm-mongo/bson` |
+On MySQL and MariaDB, written precision and scale are kept: `Decimal(precision: 10, scale: 2)` becomes `NumericBigDecimal(10, 2)`. The explicit types `NumericString` and `Decimal128`, and their codecs, do not change. The column, or the BSON type of a MongoDB field, and the values already stored do not change either. SQLite's `Decimal` is `DecimalString`, decimal text, as before, and has no `as` option: the upgrade tool also flags SQLite schemas and contracts, which need no change.
 
 ## `psl-decimal-reads-a-bigdecimal`
 
@@ -59,48 +52,76 @@ model Product {
 }
 ```
 
-A type alias written with `Decimal`, such as `types { Money = Decimal(precision: 10, scale: 2) }`, takes `as: string` the same way. Re-emit the contract with `prisma contract emit`: it is the same contract as before, and the application code does not change.
+A type alias written with `Decimal`, such as `types { Money = Decimal(precision: 10, scale: 2) }`, takes `as: string` the same way. Run `prisma contract emit`: the `contract.json` is the same as before, so the database needs no migration, and the application code does not change.
 
-**To read a `BigDecimal`**, keep the field as it is, run `prisma contract emit`, and change the code that reads and writes the field:
+**To read a `BigDecimal`**, keep the field as it is and run `prisma contract emit`. Then:
 
-```ts
-import { BigDecimal } from '@prisma/orm-postgres/runtime';
+1. **Import `BigDecimal` from the target's package.** A codec writes only `BigDecimal`s of the copy of `@formatjs/bigdecimal` it depends on, and refuses one made by another installed copy, so do not import `BigDecimal` from `@formatjs/bigdecimal`, even if the application depends on it:
 
-await invoices.create({ id: 1, total: new BigDecimal('12.5'), rebate: null, printed: '0' });
-const greater = await invoices
-  .select('id')
-  .where((invoice) => invoice.total.gt(new BigDecimal('10')))
-  .all();
-```
+   | Target | Import `BigDecimal` from |
+   | --- | --- |
+   | PostgreSQL | `@prisma/orm-postgres/runtime` |
+   | MySQL | `@prisma/orm-mysql/runtime` |
+   | MariaDB | `@prisma/orm-mariadb/runtime` |
+   | MongoDB | `@prisma/orm-mongo/bson` |
 
-Here `invoices` is a model's collection, such as `db.orm.public.Invoice`, whose `total` is a `Decimal` and `printed` a `Decimal(as: string)`.
+2. **Change the code that reads and writes the field.** Run your type check after `prisma contract emit`: code that passes a string, a `number` or a `bigint` for the field no longer compiles, and neither does most code that uses a value read from it as a string. For example, on PostgreSQL, with this model:
 
-- A write takes a `BigDecimal` only. A string, a `number` or a `bigint` is refused with `RUNTIME.ENCODE_FAILED`, and so is a `BigDecimal` made by another installed copy of `@formatjs/bigdecimal`: import the class from the table above, not from `@formatjs/bigdecimal` directly.
-- Compare with the class's methods, such as `a.eq(b)` and `a.lessThan(b)`. The operators `<` and `>` compare the two values' text, not their numbers. `new BigDecimal('NaN').eq(new BigDecimal('NaN'))` is `false`.
-- A `BigDecimal` keeps no trailing zeros: `new BigDecimal('1.50').toString()` is `"1.5"`, and so is the value `JSON.stringify` writes for it. A value read from a `decimal(10,2)` column that holds `1.50` prints `1.5`.
-- `toNumber()` rounds to the nearest JavaScript `number`; avoid it where the digits matter.
+   ```prisma
+   model Invoice {
+     id      Int                 @id
+     total   Decimal
+     rebate  Decimal?
+     printed Decimal(as: string)
+   }
+   ```
 
-The [scalar types reference](../../../../docs/reference/scalar-types.md#decimal-values) lists the limits of the class and of each database. On MongoDB a `BigDecimal` is written without its trailing zeros, so a value read and written back is stored as `1.5` where it held `1.50`; queries find it either way.
+   and with `invoices` standing for the model's ORM collection, `db.orm.public.Invoice` on the client `db`:
 
-Either way, the column, or the BSON type of a MongoDB field, and the values stored do not change. The codec id in the contract does, for each field you keep as `Decimal`, so the contract's storage hash changes:
+   ```ts
+   import { BigDecimal } from '@prisma/orm-postgres/runtime';
 
-- With migrations: `prisma migration plan` writes a migration with no operations, then `prisma db migrate` applies it and moves the marker.
-- With `prisma db update`: run it. It applies no operations and records the new contract on the database.
+   await invoices.create({ id: 1, total: new BigDecimal('12.5'), rebate: null, printed: '0' });
+   const greater = await invoices
+     .select('id')
+     .where((invoice) => invoice.total.gt(new BigDecimal('10')))
+     .all();
+   ```
 
-On PostgreSQL, a bare `Decimal` default with trailing zeros on a column without precision and scale, such as `Decimal @default(1.50)`, is now written to a new column as `DEFAULT 1.5`, and `prisma contract infer` prints a database default of `1.50` on such a column as `@default(1.5)`. A column that already has the default keeps it, and `db verify` accepts it. To have the default written as you wrote it, use `Decimal(as: string)`.
+   - A write, a filter value and an update operand take a `BigDecimal` only, MongoDB's `inc` and `mul` included: in an update callback `(u) => [u.amount.inc(new BigDecimal('0.5'))]` on a `Decimal` field `amount`. A string, a `number` or a `bigint` is refused with `RUNTIME.ENCODE_FAILED`.
+   - A value read from the field, and the `sum`, `min` and `max` of the field (and its `avg` on PostgreSQL), is a `BigDecimal`. `avgDecimal`, PostgreSQL's exact mean, still reads decimal text.
+   - `invoice.total.gt(...)` above is the query builder's filter method. The `BigDecimal` class names its own comparisons differently: to compare two `BigDecimal`s in your own code, use `a.eq(b)`, `a.lessThan(b)` and `a.greaterThan(b)`. The operators `<` and `>` compare the two values' text, not their numbers, and `===` compares whether they are the same object. `new BigDecimal('NaN').eq(new BigDecimal('NaN'))` is `false`.
+   - Make a `BigDecimal` from text, `new BigDecimal('0.1')`: from a `number` it takes the text JavaScript prints for it, so `new BigDecimal(0.1 + 0.2)` is `0.30000000000000004`.
+   - A `BigDecimal` keeps no trailing zeros: `new BigDecimal('1.50').toString()` is `"1.5"`, and `JSON.stringify` writes it as the JSON string `"1.5"`, so an API that returned `"12.50"` now returns `"12.5"`. The class has no method that prints a fixed number of digits after the point, such as `toFixed`. A value read from a `decimal(10,2)` column that holds `1.50` prints `1.5`. On MongoDB a value written, or read and written back, is stored as `1.5` where it held `1.50`; queries find it either way.
+   - `toNumber()` rounds to the nearest JavaScript `number`; avoid it where the digits matter. The class has no method that rounds to a number of digits after the point; the [scalar types reference](https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#decimal-values) shows how to round with `times`, `floor`, `ceil` and `div`, and lists the other limits of the class and of each database.
 
-`prisma contract infer` writes a PostgreSQL `numeric` column, and a MySQL or MariaDB `decimal` column, as `Decimal`, which now reads a `BigDecimal`; add `as: string` to the fields that should read text. A Prisma 7 PostgreSQL schema read with `prisma7Schema(...)` reads `Decimal` and `@db.Decimal` as `NumericBigDecimal`. A Prisma 6 MongoDB schema read with `prisma6Schema(...)` reads `Decimal` as `Decimal128BigDecimal`. A Prisma 7 or Prisma 6 schema has no `as` option: to keep decimal text for such a field, write the schema in Prisma 8 PSL with `Decimal(as: string)`.
+3. **Record the new contract on the database.** The codec id of each such field changes, so the contract's storage hash changes, while the column and the values do not:
+
+   - With migrations: `prisma migration plan` writes a migration with no operations, then `prisma db migrate` applies it and records the new contract on the database.
+   - With `prisma db update`: run it. It applies no operations and records the new contract on the database.
+
+4. **Check defaults on PostgreSQL.** Look for a `Decimal` field with a default that ends in zeros after the point, such as `@default(1.50)`. Such a default is now written to a new column without them, as `'1.5'` cast to the column's type: a column with a scale, such as `numeric(10,2)`, still stores `1.50`, and a column without one stores `1.5`. `prisma contract infer` prints a database default of `1.50` as `@default(1.5)`. A column that already has the default keeps it, and `db verify` accepts it. If raw SQL or another client must see the default as you wrote it, write the field `Decimal(as: string)`.
+
+
+Schemas that a tool reads or writes for you also read a `BigDecimal`, whichever choice you make above:
+
+- `prisma contract infer` writes a PostgreSQL `numeric` column as `Decimal`. Add `as: string` to the fields that should read text. MySQL and MariaDB have no `contract infer`.
+- A Prisma 7 PostgreSQL schema read with `prisma7Schema(...)` in `prisma.config.ts` reads `Decimal` and `@db.Decimal` as `NumericBigDecimal`.
+- A Prisma 6 MongoDB schema read with `prisma6Schema(...)` reads `Decimal` as `Decimal128BigDecimal`.
+
+A Prisma 7 or Prisma 6 schema has no `as` option. To read decimal text for one of its fields, write the schema as Prisma 8 PSL, where the field is `Decimal(as: string)`; on PostgreSQL, `prisma contract print` writes the current contract as a Prisma 8 schema to start from.
+
 
 ## `ts-decimal-reads-a-bigdecimal`
 
-In a TypeScript contract, add `as: 'string'` to keep decimal text, keeping the other options:
+In a TypeScript contract on PostgreSQL, MySQL, MariaDB or MongoDB, add `as: 'string'` to keep decimal text, keeping the other options. Leave a SQLite contract's `type.Decimal()` as it is: it has no `as` option.
 
 ```ts
 field.column(type.Decimal({ as: 'string', precision: 10, scale: 2 })); // was type.Decimal({ precision: 10, scale: 2 })
 field.scalar(type.Decimal({ as: 'string' })); // MongoDB, was type.Decimal()
 ```
 
-Or keep the call and change the application code as above. `type.NumericString(...)` and, on MongoDB, `type.Decimal128()` keep reading decimal text; `type.NumericBigDecimal(...)` and `type.Decimal128BigDecimal()` are the new explicit types. A MongoDB contract that still calls the removed `field.decimal128()` is refused with a message that names `field.scalar(type.Decimal({ as: 'string' }))`, which gives the codec `field.decimal128()` gave.
+Or keep the call and change the application code as the previous section says. `type.NumericString(...)` and, on MongoDB, `type.Decimal128()` keep reading decimal text; `type.NumericBigDecimal(...)` and `type.Decimal128BigDecimal()` are the new explicit types. The removed MongoDB helper `field.decimal128()` is still refused, and its message now names `field.scalar(type.Decimal({ as: 'string' }))`, which gives `mongo/decimal128@1`, the codec `field.decimal128()` gave.
 
 ## `contract-types-list-the-bigdecimal-aggregates`
 
