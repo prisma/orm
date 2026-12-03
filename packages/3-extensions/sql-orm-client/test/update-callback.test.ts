@@ -1,4 +1,5 @@
 import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { ColumnRef } from '@internal/sql-relational-core/ast';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
@@ -180,6 +181,48 @@ describe('updateFirst with a callback', () => {
         throw failure;
       }),
     ).rejects.toBe(failure);
+    expect(runtime.executions).toEqual([]);
+  });
+});
+
+describe('updateFirst with an expression in the object form', () => {
+  it('sets the expression as SQL and a plain value as a parameter', async () => {
+    const { collection, runtime } = createReturningCollectionFor('Post');
+    runtime.setNextResults([[{ id: 1, title: 'Draft' }]]);
+
+    const row = await collection
+      .where({ id: 1 })
+      .select('id', 'title')
+      .updateFirst({
+        title: 'Draft',
+        views: {
+          returnType: { codecId: 'pg/int4@1', nullable: false },
+          buildAst: () => ColumnRef.of('posts', 'user_id'),
+        },
+      });
+
+    expect({ row, statements: statements(runtime) }).toEqual({
+      row: { id: 1, title: 'Draft' },
+      statements: [
+        {
+          sql: 'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."user_id" WHERE "posts"."id" = $2 RETURNING "posts"."id", "posts"."title"',
+          params: ['Draft', 1],
+        },
+      ],
+    });
+  });
+
+  it('refuses to set a key column by an expression without RETURNING, before any statement', async () => {
+    const { collection, runtime } = createCollectionFor('Post', withoutReturning);
+
+    await expect(
+      collection.where({ id: 1 }).updateFirst({
+        id: {
+          returnType: { codecId: 'pg/int4@1', nullable: false },
+          buildAst: () => ColumnRef.of('posts', 'views'),
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'ORM.CAPABILITY_MISSING' });
     expect(runtime.executions).toEqual([]);
   });
 });
