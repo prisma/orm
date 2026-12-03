@@ -48,7 +48,7 @@ export function createTestContext<TContract extends Contract<SqlStorage>>(
       resolve: () => undefined,
       values: function* () {},
     },
-    queryOperations: createSqlOperationRegistry(),
+    queryOperations: createSqlOperationRegistry().settle([], 'postgres'),
     applyMutationDefaults: () => [],
   };
 }

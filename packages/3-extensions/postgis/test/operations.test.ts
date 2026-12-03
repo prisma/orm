@@ -129,12 +129,12 @@ describe('postgis operations', () => {
     const operations = postgisDescriptor.queryOperations!();
     const registry = createSqlOperationRegistry();
     for (const [method, entry] of Object.entries(operations)) {
-      registry.register(method, entry);
+      registry.register(method, entry, 'postgis');
     }
 
-    const entries = registry.entries();
-    expect(entries['distance']).toBeDefined();
-    expect(entries['dwithin']).toBeDefined();
-    expect(entries['intersectsBbox']).toBeDefined();
+    const forGeometry = registry.settle([], 'postgres').byCodecId.get('pg/geometry@1');
+    expect(forGeometry?.get('distance')).toBeDefined();
+    expect(forGeometry?.get('dwithin')).toBeDefined();
+    expect(forGeometry?.get('intersectsBbox')).toBeDefined();
   });
 });
