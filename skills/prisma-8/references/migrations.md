@@ -509,7 +509,7 @@ pnpm prisma db verify --db $DATABASE_URL
 
 ## Policies: what a database says about how it may change
 
-Every database records two policies, and every command obeys them. On Postgres they are in `prisma.config` and on SQLite in `prisma_config`; on the other targets they are in the application space's contract signature. Read them from the error that refuses you, or with `prisma migration status --to <ref> --db <url>`, which reports where the ref's declared policies differ from the database's.
+Every database records two policies, and every command that changes a database obeys them, except that `db init` checks only the change policy. On Postgres they are in `prisma.config` and on SQLite in `prisma_config`; on the other targets they are in the application space's contract signature. Read them from the error that refuses you, or with `prisma migration status --to <ref> --db <url>`, which reports where the ref's declared policies differ from the database's.
 
 **Change policy.** The strategies the database may be changed by:
 
@@ -520,7 +520,7 @@ Every database records two policies, and every command obeys them. On Postgres t
 
 A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) reads the policy and gives only the recovery it permits.
 
-**Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command enforces them before it runs anything:
+**Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command that changes a database except `db init` enforces them before it runs anything:
 
 | Level | `db update` | `db migrate`, a Composer deploy | `migration plan --to <ref>` |
 |---|---|---|---|
