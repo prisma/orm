@@ -28,6 +28,7 @@
     "@internal/ts-render": "workspace:8.0.0-rc.28",
     "@internal/type-implementations": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
+    "@formatjs/bigdecimal": "0.2.12",
     "@standard-schema/spec": "1.1.0",
     "arktype": "^2.2.9",
     "temporal-spec": "1.0.1"
