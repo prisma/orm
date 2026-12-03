@@ -17,10 +17,6 @@ A config built without the PostgreSQL package's `defineConfig` that forgets `req
 
 A contract that does not list `sql.interactiveTransactions` gets a refusal from `db.transaction(...)`. The ORM client's own implicit transactions for writes that take several statements, and `connection().transaction()`, are not refused. No driver without interactive transactions exists yet. Done, with the first such driver, is a decision and a refusal or a documented non-atomic behaviour.
 
-## The other databases
-
-MySQL, MariaDB, SQLite and MongoDB contracts take a fixed capability list from their adapter, which also declares `conn.interactiveTransactions` although the driver is the component that knows it. Done is slice 4 of the plan for each.
-
 ## `init` writes the newest version, not the server's
 
 `init` writes the newest PostgreSQL version's list into a new project, because `--probe-db` is optional and runs after the files are written and the driver installed. All four versions' lists are equal today. When they differ, a user on an older server gets a refusal at signing that names the capabilities to remove. Done is `init` writing the list for the server's version when `--probe-db` is given, which needs the probe to run before the config is written or the config to be rewritten after it.
@@ -43,7 +39,7 @@ ADR 065's "Capability schema" section and its profile hash formula describe an e
 
 ## A driver instance that does not declare its capabilities
 
-The compile-time check reads a driver's descriptor and the runtime check reads its instance (`SqlDriver.capabilities`, optional). A third-party driver whose descriptor declares a connection capability but whose instance does not gets a type check that passes and a warning at run time that is wrong. It is never silent, and Prisma's own drivers declare both from one constant. Making the field required would change every driver class and about 50 test files for that case, so it is left optional, and the SQL runtime README says the two must match. On MySQL, MariaDB and SQLite the adapter declares the connection's capabilities, so their drivers declare none; that moves when each target is rebuilt the PostgreSQL way.
+The compile-time check reads a driver's descriptor and the runtime check reads its instance (`SqlDriver.capabilities`, optional). A third-party driver whose descriptor declares a connection capability but whose instance does not gets a type check that passes and a warning at run time that is wrong. It is never silent, and Prisma's own drivers declare both from one constant. Making the field required would change every driver class and about 50 test files for that case, so it is left optional, and the SQL runtime README says the two must match.
 
 ## Signing does not notice a MySQL stack on a MariaDB server, or the reverse
 

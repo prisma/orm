@@ -1,6 +1,6 @@
 # Capabilities Reference
 
-A capability is a fact that a database version or a connection provides, and that a contract requires, such as `RETURNING` or interactive transactions. On PostgreSQL the author lists the capabilities the contract requires as keys, such as `db.returning`; on MySQL, MariaDB and SQLite the contract takes its adapter's fixed list at emit, and a MongoDB contract lists none. `contract.json` stores them in `requiredCapabilities`, as the list of keys, sorted and without duplicates:
+A capability is a fact that a database version or a connection provides, and that a contract requires, such as `RETURNING` or interactive transactions. On PostgreSQL, MySQL, MariaDB and SQLite the author lists the capabilities the contract requires as keys, such as `db.returning`; a MongoDB contract lists none. `contract.json` stores them in `requiredCapabilities`, as the list of keys, sorted and without duplicates:
 
 ```json
 {
@@ -14,14 +14,14 @@ The decision record is [ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%2
 
 ## Who declares a capability
 
-On PostgreSQL, each capability is declared by the component that knows the fact:
+On every SQL database, each capability is declared by the component that knows the fact:
 
 | Component | Declares | Example |
 | --- | --- | --- |
 | Target | What the database provides, by version | `db.lateral` on PostgreSQL 15 to 18 |
 | Driver | What the connection provides | `conn.interactiveTransactions` |
 
-No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, the target and the driver declare none, and no client check runs yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
+No adapter declares a capability, and extension packs declare none. Nothing a component declares is added to a contract: the contract holds the list its author writes. MongoDB's components declare none (see [MongoDB](#mongodb)).
 
 A key's prefix says who must provide it: `db.` the database, `conn.` the connection. Signing checks the `db.` keys and the client checks the `conn.` keys. Every SQL target uses the same two prefixes. They only select what each check compares: any string is a capability key, and a key with another prefix is stored like any other and no check selects it.
 
@@ -113,20 +113,54 @@ Your contract requires unrecognized database capabilities (db.someNewThing). The
 ```
  The CLI offers no `db update` for it, since that cannot upgrade a server. [Error reference](./error-reference.md) has each code.
 
-## MySQL, MariaDB, SQLite and MongoDB
+## MySQL, MariaDB and SQLite
 
-These contracts take no version. They take a fixed list from their adapter, which emit writes into the contract:
+These databases follow the same rules as PostgreSQL. Each target holds a table of which version provides which capability, with one row today, the oldest supported version. The table's keys are a major and minor version.
 
-- MySQL: `mysqlAdapterCapabilities`. It has no `returning`, `lateral` or `insertOnConflictTarget`: `ON DUPLICATE KEY UPDATE` fires on any unique key.
-- MariaDB: MySQL's list without `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. Like MySQL's, it has no `db.returning`.
-- SQLite: `sqliteAdapterCapabilities`. It has `returning` and no `lateral`.
-- MongoDB: no capabilities.
+| Capability | MySQL `'8.4'` | MariaDB `'10.11'` | SQLite `'3.38'` |
+| --- | --- | --- | --- |
+| `db.defaultInInsert` | yes | yes | |
+| `db.jsonAgg` | yes | yes | yes |
+| `db.outerReferencesInDerivedTables` | yes | | yes |
+| `db.jsonAggWithoutTruncation` | yes | | yes |
+| `db.returning` | | | yes |
+| `db.insertOnConflictSkip` | | | yes |
+| `db.insertOnConflictWithoutTarget` | | | yes |
+| `db.insertOnConflictTarget` | | | yes |
 
-Each of the SQL lists holds `db.` keys and `conn.interactiveTransactions`. Each list does not change within a major version, because emit writes it into every contract and a change would change each contract's profile hash; a test pins it. Signing on these targets does not check the `db.` keys against the database yet.
+MySQL has no `db.insertOnConflictTarget`: `ON DUPLICATE KEY UPDATE` fires on any unique key. Each driver declares `conn.interactiveTransactions`; MariaDB's driver is MySQL's. The adapters declare none.
+
+Each package exports the row and the driver's list from `/contract-builder` and `/config`:
+
+| Package | Version list | Driver list |
+| --- | --- | --- |
+| `@prisma/orm-mysql` | `mysql8_4` | `mysqlDriver` |
+| `@prisma/orm-mariadb` | `mariadb10_11` | `mariadbDriver` |
+| `@prisma/orm-sqlite` | `sqlite3_38` | `sqliteDriver` |
+
+The list is required, with no default:
+
+- A TypeScript contract lists them in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, …)`.
+- A Prisma schema lists them in the config's contract entry: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`. A bare `.prisma` path is refused with the entry to write, and a `.ts` path with `requiredCapabilities` beside it is refused.
+- A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it; without it the contract requires nothing.
+
+A missing or empty list is a type error, and is refused at run time with `CONTRACT.ARGUMENT_INVALID` and the line to write with its import.
+
+The checks are PostgreSQL's (see [Where each check happens](#where-each-check-happens)). Signing and the migration commands read the version with `SELECT VERSION()` on MySQL and MariaDB and `SELECT sqlite_version()` on SQLite, and compare the leading version numbers: MySQL `8.4.3-log` reads as 8.4.3, which reads with the row `'8.4'`. A database older than MySQL 8.4, MariaDB 10.11 or SQLite 3.38 is refused:
+
+```text
+This release of Prisma requires MySQL 8.4 or later. This database runs MySQL 8.0.36. Upgrade the database to MySQL 8.4 or later.
+```
+
+That refuses Aurora MySQL 3, TiDB, Vitess and PlanetScale, which report a MySQL 8.0 version, and a server behind ProxySQL unless ProxySQL's `mysql-select_version_forwarding` setting is on, because ProxySQL otherwise answers `SELECT VERSION()` itself. SQLite's version is that of the SQLite library in the process that runs the command, for Node the SQLite it bundles. The client's compile-time and start-up checks of the `conn.` keys run on every SQL client.
+
+## MongoDB
+
+A MongoDB contract lists no capabilities, and MongoDB's components declare none.
 
 ## Capabilities that choose how includes load
 
-The ORM client loads includes with one query, a correlated subquery per include that aggregates the related rows into JSON, only when the contract requires all three of `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. When any of the three is missing, the client loads includes with one query per relation: it reads the parent rows, then the related rows of all those parents in one statement per include, and joins them in memory. A very large set of parents is split: each statement carries at most 10 000 bound parameters and about 1 MiB of key values. Every parent table in the include tree needs a primary key or a unique key with no nullable column; without one the read fails with `ORM.ROW_IDENTITY_MISSING`. There is no user switch between the two ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). PostgreSQL, SQLite and MySQL contracts have all three. MariaDB contracts have only `jsonAgg`.
+The ORM client loads includes with one query, a correlated subquery per include that aggregates the related rows into JSON, only when the contract requires all three of `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. When any of the three is missing, the client loads includes with one query per relation: it reads the parent rows, then the related rows of all those parents in one statement per include, and joins them in memory. A very large set of parents is split: each statement carries at most 10 000 bound parameters and about 1 MiB of key values. Every parent table in the include tree needs a primary key or a unique key with no nullable column; without one the read fails with `ORM.ROW_IDENTITY_MISSING`. There is no user switch between the two ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). The PostgreSQL, MySQL and SQLite version lists have all three. MariaDB's has only `jsonAgg`.
 
 ## Extension capability keys
 
@@ -136,7 +170,7 @@ Extensions declare no capabilities, and the extension descriptor has no field fo
 
 - A capability has no maturity level of its own. It has the level of the package that publishes it ([ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)).
 - There are no feature flags. A capability that is not ready ships in a package below Generally Available, or under a name that starts with its level, such as `preview_`.
-- A capability key is immutable once published. A new capability can be added in any release, as a new version's list on PostgreSQL. Changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
+- A capability key is immutable once published. A new capability can be added in any release, as a new version's list. Changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
 
 ## References
 

@@ -12,7 +12,7 @@ Prisma Next adopts an explicit version support policy with a single governing pr
 
 For example, the PostgreSQL floor does not rise above 15 in 8.x releases, however many newer PostgreSQL versions come out, for as long as the PostgreSQL project supports PostgreSQL 15, and CI runs PostgreSQL 15 beside any newer version it adds. An 8.x release may raise the Node.js floor above 24 only once the Node.js project no longer supports Node.js 24.
 
-The tests run the floor version today for Node.js, TypeScript and PostgreSQL. They do not for MongoDB, where they run 8.2 and the floor is 8.0, or for Bun and Deno, which CI does not run. The MongoDB packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on that gap yet. It must be closed before those packages become Generally Available.
+The tests run the floor version today for Node.js, TypeScript and PostgreSQL. They do not for MongoDB, where they run 8.2 and the floor is 8.0, or for Bun and Deno, which CI does not run. They do not for SQLite either: its floor is 3.38, the version whose `->` operator Prisma's own tables use, while CI's Node bundles a newer SQLite. A floor at the tested version would refuse the SQLite bundled with earlier Node 24 releases, which Prisma supports. The MongoDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these gaps yet. Each must be closed before those packages become Generally Available.
 
 The ratified floor table:
 
@@ -21,6 +21,9 @@ The ratified floor table:
 | Node.js | `>=24` | `engines.node` on every publishable package |
 | TypeScript | `>=5.9` | optional `peerDependencies.typescript` on every publishable package + source-of-truth constant + drift test |
 | PostgreSQL (server) | `15` (lowered from `17` by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)) | `POSTGRES_MIN_SERVER_VERSION` exported by `@internal/target-postgres/server-version-range` + `postgres:15` CI service containers + `docker-compose.yaml` |
+| MySQL (server) | `8.4` | `MYSQL_MIN_SERVER_VERSION` exported by `@internal/target-mysql/server-version-range` + `mysql:8.4` CI service container + `docker-compose.yaml` |
+| MariaDB (server) | `10.11` | `MARIADB_MIN_SERVER_VERSION` exported by `@internal/target-mariadb/server-version-range` + `mariadb:10.11` CI service container + `docker-compose.yaml` |
+| SQLite (library) | `3.38` | `SQLITE_MIN_VERSION` exported by `@internal/target-sqlite/server-version-range`; the SQLite bundled with the Node that runs the tests |
 | MongoDB (server) | `8.0` | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; MMS 11.x downloads 8.2.x by default |
 | Bun | `>=1.2` | documented; runtime detection already exists |
 | Deno | `>=2.0` | documented; runtime detection already exists |
@@ -49,6 +52,10 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 **PostgreSQL 15**: The floor was ratified at 17 (the latest GA release at the time, superseding our previous floor of 14) and lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), which records the feature audit and market context behind the change. The floor is exercised by the `postgres:15` service containers in `.github/workflows/ci.yml`, so it is directly tied to what CI runs.
 
 **MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server` 11.x (catalog-pinned at 11.1.0), which downloads MongoDB 8.2.x by default. The floor is therefore the major version our integration tests run against, though not the same release: 8.0 itself is not run. The `mongodb` npm driver v7 supports server 8.0; no driver upgrade is required.
+
+**MySQL 8.4 and MariaDB 10.11**: The versions the README names and CI's service containers run. Servers that report a MySQL 8.0 version, such as Aurora MySQL 3, TiDB, Vitess and PlanetScale, are below the MySQL floor and are refused.
+
+**SQLite 3.38**: SQLite has no server; the version is that of the library in the process that opens the file, for Node the SQLite it bundles. 3.38 added the `->` operator that Prisma's own tables use. It is below the version CI runs, as described above.
 
 **Bun ≥1.2 / Deno ≥2.0**: These are the first releases of each runtime that we have successfully tested against. Runtime detection already exists in the codebase; no enforcement beyond documentation is needed for now.
 
@@ -80,7 +87,7 @@ The workspace-level source of truth is `MIN_TYPESCRIPT_PEER` in `scripts/validat
 
 ### DB server versions
 
-Each target package is the authoritative source of truth for its database server floor: a constant it exports (`MONGO_MIN_SERVER_VERSION` from MongoDB's `server-version` entry point; `POSTGRES_MIN_SERVER_VERSION` from PostgreSQL's `server-version-range` entry point, `src/core/server-version-range.ts`). PostgreSQL's floor is the oldest entry in the target's list of supported versions, and the target's table of the capabilities each version provides has one row for each of those versions, and signing and the migration commands refuse a server older than it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). A target's `package.json` carries no Prisma configuration or metadata; Prisma 8 reads configuration only from `prisma.config.ts`.
+Each target package is the authoritative source of truth for its database server floor: a constant it exports (`MONGO_MIN_SERVER_VERSION` from MongoDB's `server-version` entry point; `POSTGRES_MIN_SERVER_VERSION`, `MYSQL_MIN_SERVER_VERSION`, `MARIADB_MIN_SERVER_VERSION` and `SQLITE_MIN_VERSION` from each SQL target's `server-version-range` entry point, `src/core/server-version-range.ts`). A SQL target's floor is the oldest entry in its list of supported versions, and the first row of its table of the capabilities each version provides, and signing and the migration commands refuse a database older than it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). A target's `package.json` carries no Prisma configuration or metadata; Prisma 8 reads configuration only from `prisma.config.ts`.
 
 `prisma orm init` takes the floor from the facade too. Since [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md), the package's init contribution reads the constant for its `serverRequirement`, and the CLI keeps no copy. There is nothing to drift, so there is no drift test.
 

@@ -12,38 +12,47 @@ SQLite setup for Prisma 8, published as `@prisma/orm-sqlite`. An application ins
 
 ```typescript
 // prisma.config.ts
-import { defineConfig } from '@internal/sqlite/config';
+import { defineConfig, sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
 
 export default defineConfig({
-  contract: './prisma/contract.prisma',
+  contract: {
+    path: './prisma/contract.prisma',
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+  },
   db: { connection: 'path/to/app.db' },
 });
 ```
 
 ```typescript
 // prisma/contract.ts
-import { defineContract } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
 
-export default defineContract({}, ({ field, model, gen, type }) => ({
-  models: {
-    User: model('User', {
-      fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
-    }),
-  },
-}));
+export default defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  ({ field, model, gen, type }) => ({
+    models: {
+      User: model('User', {
+        fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
+      }),
+    },
+  }),
+);
 ```
 
 ## Exports
 
 ### `@internal/sqlite/config`
 
-Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files).
+Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` is the path of a TypeScript contract (`.ts`), which lists its capabilities in `defineContract`, or a Prisma schema's entry, `{ path, requiredCapabilities }`, with the capabilities the contract requires. A bare Prisma schema path is refused with the entry to write.
 
 ```typescript
-import { defineConfig } from '@internal/sqlite/config';
+import { defineConfig, sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
 
 export default defineConfig({
-  contract: './prisma/contract.prisma',
+  contract: {
+    path: './prisma/contract.prisma',
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+  },
   db: { connection: 'path/to/app.db' },
   migrations: { dir: 'migrations/app' },
 });
@@ -51,18 +60,21 @@ export default defineConfig({
 
 ### `@internal/sqlite/contract-builder`
 
-TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields.
+TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_38, ...sqliteDriver]`: what SQLite 3.38 provides and what the SQLite driver's connection provides. A missing or empty list is a type error and is refused at run time.
 
 ```typescript
-import { defineContract } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
 
-export default defineContract({}, ({ field, model, gen, type }) => ({
-  models: {
-    User: model('User', {
-      fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
-    }),
-  },
-}));
+export default defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  ({ field, model, gen, type }) => ({
+    models: {
+      User: model('User', {
+        fields: { id: field.column(type.sql.UuidString()).id().onCreate(gen.uuid()) },
+      }),
+    },
+  }),
+);
 ```
 
 The entry also exports `field`, `type` and `gen`, the same helpers the callback receives, for code outside a contract, such as the fields of a query fragment: `field.column(type.sql.UuidString()).id().onCreate(gen.uuid())`.
