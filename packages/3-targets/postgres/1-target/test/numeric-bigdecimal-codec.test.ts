@@ -133,18 +133,13 @@ describe('pg/numeric-bigdecimal@1', () => {
     it('refuses a value the column precision excludes, as pg/numeric@1 does', () => {
       const scaled = pgNumericBigDecimalDescriptor.factory({ precision: 3, scale: 1 })(instanceCtx);
       const stringScaled = pgNumericDescriptor.factory({ precision: 3, scale: 1 })(instanceCtx);
-      const refusal = (run: () => unknown) => {
-        try {
-          run();
-          return undefined;
-        } catch (error) {
-          return error instanceof Error ? error.message : String(error);
-        }
-      };
-      expect(
-        refusal(() => fromContractJson(scaled, '12345.6', { precision: 3, scale: 1 })),
-      ).toEqual(
-        refusal(() => fromContractJson(stringScaled, '12345.6', { precision: 3, scale: 1 })),
+      const refusal =
+        'pg/numeric JSON value must be a decimal string that numeric(3, 1) stores without rounding';
+      expect(() => fromContractJson(scaled, '12345.6', { precision: 3, scale: 1 })).toThrow(
+        refusal,
+      );
+      expect(() => fromContractJson(stringScaled, '12345.6', { precision: 3, scale: 1 })).toThrow(
+        refusal,
       );
     });
   });
