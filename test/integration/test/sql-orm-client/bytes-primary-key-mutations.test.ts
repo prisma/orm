@@ -73,13 +73,13 @@ async function readDocuments(documents: Documents) {
 
 describe('integration/mutations on a Bytes primary key', () => {
   it(
-    'update() changes and returns the matched row',
+    'updateFirst() changes and returns the matched row',
     async () => {
       await withDocuments(async (documents) => {
         const updated = await documents
           .select('id', 'title')
           .where({ id: secondId })
-          .update({ title: 'Second, edited' });
+          .updateFirst({ title: 'Second, edited' });
 
         expect(updated).toEqual({ id: secondId, title: 'Second, edited' });
         expect(await readDocuments(documents)).toEqual([
@@ -98,7 +98,7 @@ describe('integration/mutations on a Bytes primary key', () => {
         const updated = await documents
           .select('id', 'title')
           .where({ id: secondId })
-          .update({
+          .updateFirst({
             title: 'Second, revised',
             revisions: (revisions) => revisions.create([{ id: 1, body: 'draft' }]),
           });
@@ -136,10 +136,10 @@ describe('integration/mutations on a Bytes primary key', () => {
   );
 
   it(
-    'delete() removes only the matched row',
+    'deleteFirst() removes only the matched row',
     async () => {
       await withDocuments(async (documents) => {
-        const deleted = await documents.select('id', 'title').where({ id: firstId }).delete();
+        const deleted = await documents.select('id', 'title').where({ id: firstId }).deleteFirst();
 
         expect(deleted).toEqual({ id: firstId, title: 'First' });
         expect(await readDocuments(documents)).toEqual([

@@ -6,18 +6,21 @@
  *
  * Usage: node contract-hash-inputs.ts [project-root]
  *
- * The project root defaults to the working directory. The script reads and writes files only; it needs no database. It walks the root, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and finds stored files the way the `stored-files-format-version` script does: a contract by its content (`targetFamily` and `storage`) in any `*.json` file, a `migration.json` by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content.
+ * The project root defaults to the working directory. The script reads and writes files only; it needs no database. It walks the root, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the root itself, except a migrations folder (one holding the contract snapshot store, a migration package or a ref file, directly or in a space folder) and what is in it, since nothing else writes those files again, and finds stored files the way the `stored-files-format-version` script does: a contract by its content (`targetFamily` and `storage`) in any `*.json` file, a `migration.json` by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content.
  *
  * First it checks every contract: each stored `storageHash`, `profileHash` and `executionHash`, and each snapshot directory's name, must be the hash the old rules or the new rules give the contract's content. Two exceptions: a snapshot's profile and execution hash may come from an earlier release's rules, and a MongoDB snapshot may keep the storage hash it had before an earlier upgrade step rewrote its content; both get the hashes their content gives. Then it checks each `migration.json` against its `migrationHash`, and that each `from`, `to` and ref `hash` names a contract of the project. If any check fails, it changes no file, prints one line per problem and exits 1. A hash that does not match the content means the file was edited by hand or comes from another release; fix that first.
  *
  * It reads a stored file whether or not it has a `formatVersion`, and leaves its format version as it is: a file a release candidate wrote keeps `"schemaVersion": "1"`, or no version field, and this release reads it as format version 0.
  *
- * A contract that is not a snapshot and whose storage hash no migration, ref or snapshot names, such as a hand-made test fixture, does not stop the upgrade when its hashes are wrong: it is reported, left unchanged, and makes the script exit 1.
+ * A contract that is not a snapshot and whose storage hash no migration, ref or snapshot names, such as a hand-made test fixture, does not stop the upgrade when its hashes are wrong: it is reported, left unchanged, and makes the script exit 1. An intermediate contract, one in a migration's directory beside its `migration.ts`, which reads it to type a data migration's queries, is the exception: when its hashes are wrong it is listed as an intermediate contract and left unchanged, and the script still exits 0, since that `migration.ts` is not run again after this upgrade.
+ *
+ * A contract whose `execution.mutations.defaults` refs still have the keys `table` and `column`, which 8.0.0-rc.13 renamed to `entry` and `field`, stops the run when it is a snapshot or something names its storage hash: the script changes no file and gives the command of the 8.0.0-rc.12 to 8.0.0-rc.13 step that renames them. Such a contract that nothing names is left alone like one with wrong hashes: an intermediate contract is listed as one, and any other is reported and makes the script exit 1.
  *
  * Otherwise it rewrites: the three hashes in every contract; the same hashes in the `contract.d.ts` beside it; each snapshot directory's name; `from`, `to` and `migrationHash` in every `migration.json`, and the storage hashes in the `ops.json` beside it; `hash` in every ref file; and every old storage hash in every `migration.ts` (snapshot import paths and hash literals). It edits each file's text, so every other byte stays, including a leading byte order mark, and replaces each file in one rename, so a run that stops partway can be run again to finish. It prints what it changed and each hash it replaced. A `contract.d.ts` whose hashes it cannot match with its contract, or a migration or ref naming a hash it cannot tell the new value of, is reported, left unchanged, and makes it exit 1. A second run changes nothing.
  *
  * The hash rules, old and new, the families' normal forms of storage and the migration hash rule are copied from Prisma's packages, because a project's strict `node_modules` does not expose them.
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
@@ -31,7 +34,8 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 type Json = null | boolean | number | string | Json[] | JsonRecord;
 interface JsonRecord {
@@ -1145,6 +1149,79 @@ function isWalked(name: string): boolean {
   return !SKIPPED_DIRECTORIES.has(name) && !name.startsWith('.');
 }
 
+let ignoredByGit: (path: string) => boolean = () => false;
+
+/** A test of whether git ignores a file or folder under `root`. Outside a git repository it ignores nothing, and so it does when git ignores `root` itself, which the user then named on purpose. */
+function gitIgnores(root: string): (path: string) => boolean {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 2 ** 30 },
+  );
+  if (listed.status !== 0) return () => false;
+  const ignored = new Set(
+    listed.stdout
+      .split('\0')
+      .filter((path) => path !== '')
+      .map((path) => path.replace(/\/$/, '')),
+  );
+  if (ignored.has('.')) return () => false;
+  const bases = [root, realpathSync(root)];
+  return (path) =>
+    bases.some((base) => ignored.has(relative(base, path).split(sep).join('/'))) &&
+    !isInMigrationsFolder(bases, path);
+}
+
+function readsAsRef(path: string): boolean {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+    return isRecord(value) && hasRefContent(value);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `dir` holds what Prisma writes to a migrations directory or to one of its spaces: the contract snapshot store, a migration package or a ref file. */
+function holdsMigrationFiles(dir: string): boolean {
+  return isMigrationsDirectory(dir) || holdsRef(dir);
+}
+
+function holdsRef(dir: string): boolean {
+  const refs = join(dir, 'refs');
+  const entries = listDirectory(refs);
+  return (
+    typeof entries !== 'string' &&
+    entries.some((entry) => entry.isFile() && readsAsRef(join(refs, entry.name)))
+  );
+}
+
+/** Whether `dir` holds what Prisma writes to a space of a migrations directory: a migration package or a ref file. The snapshot store sits beside the spaces, never in one. */
+function holdsSpaceFiles(dir: string): boolean {
+  return hasSubdirectory(dir, isMigrationPackage) || holdsRef(dir);
+}
+
+function isMigrationsFolder(dir: string): boolean {
+  return (
+    holdsMigrationFiles(dir) ||
+    hasSubdirectory(dir, (path, name) => SPACE_ID.test(name) && holdsSpaceFiles(path))
+  );
+}
+
+/** Whether `path`, or a folder it is in below the project root, is a migrations folder, whose files the script upgrades even when git ignores them: nothing else writes them again. */
+function isInMigrationsFolder(bases: readonly string[], path: string): boolean {
+  for (let dir = path; !bases.includes(dir) && dir !== dirname(dir); dir = dirname(dir))
+    if (isDirectory(dir) && isMigrationsFolder(dir)) return true;
+  return false;
+}
+
+/** Whether the walk from `realRoot` reaches `target`. */
+function isReached(realRoot: string, target: string): boolean {
+  const names = relative(realRoot, target).split(sep);
+  return names.every(
+    (name, index) => isWalked(name) && !ignoredByGit(join(realRoot, ...names.slice(0, index + 1))),
+  );
+}
+
 function isInside(dir: string, path: string): boolean {
   return path === dir || path.startsWith(`${dir}${sep}`);
 }
@@ -1164,12 +1241,16 @@ function visit(
   for (const entry of entries) {
     const path = join(dir, entry.name);
     const shown = relative(root, path);
-    if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') && entry.name.endsWith(REMOVED_SUFFIX))
-        files.leftovers.push(path);
-      else if (isWalked(entry.name)) visit(root, path, files, stops, checkLinks);
-    } else if (entry.isFile() && entry.name.endsWith(TEMPORARY_SUFFIX)) {
+    const isLeftover = entry.isDirectory()
+      ? entry.name.startsWith('.') && entry.name.endsWith(REMOVED_SUFFIX)
+      : entry.isFile() && entry.name.endsWith(TEMPORARY_SUFFIX);
+    if (isLeftover) {
       files.leftovers.push(path);
+      continue;
+    }
+    if (ignoredByGit(path)) continue;
+    if (entry.isDirectory()) {
+      if (isWalked(entry.name)) visit(root, path, files, stops, checkLinks);
     } else if (entry.isFile() && entry.name.endsWith('.json')) {
       classify(root, path, files, stops, shown);
     } else if (entry.isFile() && entry.name === 'migration.ts' && isMigrationPackage(dir)) {
@@ -1196,9 +1277,7 @@ function checkLink(root: string, path: string, name: string, stops: string[]): v
   }
   if (isInside(target, realRoot)) return;
   const inside = isInside(realRoot, target);
-  const reached =
-    relative(realRoot, target).split(sep).every(isWalked) &&
-    (isDirectory(target) || target.endsWith('.json'));
+  const reached = isReached(realRoot, target) && (isDirectory(target) || target.endsWith('.json'));
   const intoSnapshot = inside && isInSnapshotDirectory(realRoot, target);
   const reading = inside && reached ? linkReading(root, path, realRoot, target, name) : undefined;
   if (reading === 'snapshot') {
@@ -1405,13 +1484,69 @@ function hashList(hashes: HashSet): string {
 }
 
 interface ContractChecks {
+  /** The project root the script upgrades. */
+  readonly root: string;
   readonly stops: string[];
   /** Contracts the script leaves unchanged and reports, without refusing the project. */
   readonly left: string[];
   /** Snapshots whose profile or execution hash an earlier release wrote by other rules. */
   readonly notes: string[];
+  /** Stale intermediate contracts the script leaves unchanged without counting them as problems. */
+  readonly intermediate: string[];
   /** Every storage hash a migration, ref or snapshot names. */
   readonly named: ReadonlySet<string>;
+}
+
+function oldExecutionRefs(value: JsonRecord): readonly string[] {
+  const execution = value['execution'];
+  const mutations = isRecord(execution) ? execution['mutations'] : undefined;
+  const defaults = isRecord(mutations) ? mutations['defaults'] : undefined;
+  if (!Array.isArray(defaults)) return [];
+  return defaults.flatMap((entry) => {
+    const ref = isRecord(entry) ? entry['ref'] : undefined;
+    if (!isRecord(ref) || !('table' in ref || 'column' in ref)) return [];
+    return [`${String(ref['table'])}.${String(ref['column'])}`];
+  });
+}
+
+function isIntermediateContract(path: string): boolean {
+  const dir = dirname(path);
+  return isMigrationPackage(dir) && existsSync(join(dir, 'migration.ts'));
+}
+
+/** The `node` command that runs the 8.0.0-rc.12 to 8.0.0-rc.13 script of this skill copy from `root`: relative to `root` when the copy is inside it. */
+function renameExecutionRefKeysCommand(root: string): string {
+  const upgrades = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+  const script = join(
+    upgrades,
+    '8.0.0-rc.12-to-8.0.0-rc.13/scripts/execution-ref-entry-field/rename-execution-ref-keys.ts',
+  );
+  const fromRoot = relative(realpathSync(root), script);
+  const path = fromRoot.startsWith('..') || isAbsolute(fromRoot) ? script : fromRoot;
+  return `node ${path.split(sep).join('/')}`;
+}
+
+function planOldExecutionRefs(
+  file: StoredText,
+  shown: string,
+  oldRefs: readonly string[],
+  checks: ContractChecks,
+): void {
+  const refs = `its execution.mutations.defaults refs name "table" and "column" (${oldRefs.join(', ')}), the keys from before 8.0.0-rc.13, which "entry" and "field" replaced`;
+  const storage = storedHashes(file.value).storage;
+  const isNamed = typeof storage === 'string' && checks.named.has(storage);
+  if (snapshotDirectoryHash(file.path) === undefined && !isNamed) {
+    if (isIntermediateContract(file.path)) checks.intermediate.push(shown);
+    else
+      checks.left.push(
+        `${shown}: ${refs}. It is not a snapshot, and no migration, ref or snapshot names its hashes, so the script leaves it alone. If Prisma emits it, emit it again with \`prisma contract emit\`; otherwise rename those keys to "entry" and "field"`,
+      );
+    return;
+  }
+  const remedy = shown.split('/').includes('migrations')
+    ? `Run the script of the 8.0.0-rc.12 to 8.0.0-rc.13 step \`execution-ref-entry-field\`, which renames the keys in every contract under a \`migrations\` folder, from the project root: \`${renameExecutionRefKeysCommand(checks.root)}\`. Then run this script again`
+    : 'Emit it again with `prisma contract emit`, as the 8.0.0-rc.12 to 8.0.0-rc.13 step `execution-ref-entry-field` says, then run this script again';
+  checks.stops.push(`${shown}: ${refs}. ${remedy}`);
 }
 
 function planContract(
@@ -1419,6 +1554,11 @@ function planContract(
   shown: string,
   checks: ContractChecks,
 ): ContractPlan | undefined {
+  const oldRefs = oldExecutionRefs(file.value);
+  if (oldRefs.length > 0) {
+    planOldExecutionRefs(file, shown, oldRefs, checks);
+    return undefined;
+  }
   const sections = sectionsOf(file.value);
   if (typeof sections === 'string') {
     checks.stops.push(`${shown}: ${sections}`);
@@ -1463,7 +1603,9 @@ function planContract(
     );
   if (problems.length > 0) {
     const isNamed = typeof stored.storage === 'string' && checks.named.has(stored.storage);
-    if (snapshotHash === undefined && !isNamed)
+    if (snapshotHash === undefined && !isNamed && isIntermediateContract(file.path))
+      checks.intermediate.push(shown);
+    else if (snapshotHash === undefined && !isNamed)
       checks.left.push(
         `${shown}: ${problems.join('; ')}. It is not a snapshot, and no migration, ref or snapshot names its hashes, so the script leaves it alone. If Prisma emits it, emit it again with \`prisma contract emit\`; otherwise set its ${hashList(newHashes)}, the hashes its content gives`,
       );
@@ -1653,6 +1795,7 @@ interface Plan {
   readonly superseded: string[];
   /** Contracts whose capabilities the script writes as the list of keys `requiredCapabilities`. */
   readonly renamedCapabilities: string[];
+  readonly intermediate: readonly string[];
   readonly problems: string[];
 }
 
@@ -1666,6 +1809,7 @@ function main(args: readonly string[]): number {
     process.stderr.write(`${root}: not a directory\n`);
     return 1;
   }
+  ignoredByGit = gitIgnores(root);
   const shown = (path: string) => relative(root, path).split(sep).join('/');
   const files = emptyFiles();
   const stops: string[] = [];
@@ -1674,9 +1818,11 @@ function main(args: readonly string[]): number {
 
   const contracts: ContractPlan[] = [];
   const checks: ContractChecks = {
+    root,
     stops,
     left: [...files.unversioned],
     notes: [],
+    intermediate: [],
     named: namedHashes(files),
   };
   for (const file of files.contracts) {
@@ -1720,6 +1866,7 @@ function main(args: readonly string[]): number {
     merged: [],
     superseded: [],
     renamedCapabilities: [],
+    intermediate: checks.intermediate,
     problems: checks.left,
   };
   const alreadyNew = unknownHashesAlreadyNew(files.migrations, hashes);
@@ -2041,6 +2188,11 @@ function report(
     lines.push(
       'Snapshot directories whose new name already held a snapshot with the same storage hash, which `prisma contract emit` wrote with this release. The script kept that snapshot unchanged and removed the old directory:',
       ...plan.superseded.map((note) => `  ${note}`),
+    );
+  if (plan.intermediate.length > 0)
+    lines.push(
+      'Intermediate contracts, left as they are. Each sits beside the `migration.ts` of a data migration, which reads it to type its queries. Their hashes are not the ones their content gives, or their execution default refs have the keys from before 8.0.0-rc.13, but only that `migration.ts` reads them, and it is not run again after this upgrade, so the script does not change them:',
+      ...[...plan.intermediate].sort(compareCodeUnits).map((path) => `  ${path}`),
     );
   process.stdout.write(`${lines.join('\n')}\n`);
 }

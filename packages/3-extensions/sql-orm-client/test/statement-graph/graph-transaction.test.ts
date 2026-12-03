@@ -121,10 +121,10 @@ describe('the transaction a graph runs in', () => {
     const transactional = withTransaction(runtime);
     transactional.runtime.setNextResults([[{ id: 1 }], [{ id: 1, posts: '[]' }]]);
     const users = collection.include('posts').where({ id: 1 }) as unknown as {
-      update(data: unknown): Promise<unknown>;
+      updateFirst(data: unknown): Promise<unknown>;
     };
 
-    await users.update({
+    await users.updateFirst({
       posts: (posts: { connect(rows: unknown[]): unknown }) => posts.connect([]),
     });
 
@@ -160,10 +160,10 @@ describe('the transaction a graph runs in', () => {
     });
     runtime.setNextResults([[{ id: 1 }], [{ id: 1, name: 'Bea' }], []]);
     const users = collection.include('posts').where({ name: 'Ada' }) as unknown as {
-      update(data: unknown): Promise<unknown>;
+      updateFirst(data: unknown): Promise<unknown>;
     };
 
-    await users.update({ name: 'Bea' });
+    await users.updateFirst({ name: 'Bea' });
 
     expect({
       statements: runtime.executions.length,
@@ -209,10 +209,12 @@ describe('the transaction a graph runs in', () => {
     });
     runtime.setNextResults([[{ id: 1 }], [{ id: 1, name: 'Bea' }], []]);
     const users = collection.include('posts').where({ name: 'Ada' }) as unknown as {
-      update(data: unknown): Promise<unknown>;
+      updateFirst(data: unknown): Promise<unknown>;
     };
 
-    await expect(users.update({ name: 'Bea' })).rejects.toThrow('the include statement failed');
+    await expect(users.updateFirst({ name: 'Bea' })).rejects.toThrow(
+      'the include statement failed',
+    );
     expect({
       committed: commit.mock.calls.length,
       rolledBack: rollback.mock.calls.length,

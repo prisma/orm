@@ -882,10 +882,30 @@ export interface ContractEmitOptions {
    * resolution against cwd is the caller's responsibility.
    */
   readonly outputPath?: string;
+  /** Give the snapshot of the emitted contract, under its storage hash in the migrations directory, the emitted required capabilities and profile hash when it holds others. Off by default; ignored with `outputPath`. */
+  readonly updateSnapshotProfile?: boolean;
   /** Optional AbortSignal for cancelling the in-flight emit */
   readonly signal?: AbortSignal;
   /** Optional progress callback for observing source-resolution and emit spans */
   readonly onProgress?: OnControlProgress;
+}
+
+/** The snapshot of the emitted contract that `contract emit` gave the emitted profile. */
+export interface RewrittenSnapshot {
+  readonly dir: string;
+  readonly previousProfileHash: string;
+  readonly profileHash: string;
+}
+
+/** The snapshot of the emitted contract that `contract emit` could not give the emitted profile, and why. */
+export interface SnapshotLeftAlone {
+  readonly dir: string;
+  readonly kind: NonExhaustive<
+    'unreadable' | 'content-mismatch' | 'other-target' | 'no-profile' | 'fails-validation'
+  >;
+  readonly reason: string;
+  /** Whether commands that read the snapshot as it is stored, such as `db migrate --to <ref>`, refuse it. Those that do not refuse it sign new databases with its profile. */
+  readonly refusedByReaders: boolean;
 }
 
 /**
@@ -911,6 +931,10 @@ export interface ContractEmitResult {
   };
   /** Each file or directory written under the migrations directory for a composed extension pack's space, with that space's id. Empty when nothing there changed or the contract went to an output path of its own. */
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
+  /** The snapshot of this contract, when `updateSnapshotProfile` gave it the emitted profile in place of another. */
+  readonly rewrittenSnapshot?: RewrittenSnapshot;
+  /** The snapshot of this contract, when `updateSnapshotProfile` could not tell its profile or could not give it the emitted one. */
+  readonly snapshotLeftAlone?: SnapshotLeftAlone;
   /**
    * Warning surfaced by `validateContractDeps` after a successful publication.
    * Callers (CLI, Vite plugin) decide how to render this; the operation does

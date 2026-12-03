@@ -12,7 +12,7 @@ export async function ormClientDisconnectPostTags(
   return orm.Post.where({ id: postId })
     .select('id', 'title')
     .include('tags', (tag) => tag.select('id', 'label').orderBy((t) => t.label.asc()))
-    .update({
+    .updateFirst({
       tags: (t) => t.disconnect(tagIds.map((id) => ({ id }))),
     });
 }

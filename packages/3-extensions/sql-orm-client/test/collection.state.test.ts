@@ -568,12 +568,12 @@ describe('Collection', () => {
       expect(runtime.executions).toHaveLength(0);
     });
 
-    it('update() returns null when nested or scalar updates return no rows', async () => {
+    it('updateFirst() returns null when nested or scalar updates return no rows', async () => {
       const { collection: nestedCollection, runtime: nestedRuntime } =
         createReturningCollectionFor('User');
       nestedRuntime.setNextResults([[]]);
 
-      const nestedUpdated = await nestedCollection.where({ id: 1 }).update({
+      const nestedUpdated = await nestedCollection.where({ id: 1 }).updateFirst({
         posts: (posts: { connect: (criterion: Record<string, unknown>) => unknown }) =>
           posts.connect({ id: 10 }),
       } as never);
@@ -583,7 +583,7 @@ describe('Collection', () => {
         createReturningCollectionFor('User');
       updateRuntime.setNextResults([[]]);
 
-      const updated = await updateCollection.where({ id: 1 }).update({ name: 'Updated' });
+      const updated = await updateCollection.where({ id: 1 }).updateFirst({ name: 'Updated' });
       expect(updated).toBeNull();
     });
   });

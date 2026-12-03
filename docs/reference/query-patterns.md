@@ -168,7 +168,7 @@ await db.transaction(async (tx) => {
 await db.transaction(async (tx) => {
   const product = await tx.orm.public.Product.where({ id: productId }).forUpdate().first();
   if (product !== null && product.stock > 0) {
-    await tx.orm.public.Product.where({ id: productId }).update({ stock: product.stock - 1 });
+    await tx.orm.public.Product.where({ id: productId }).updateFirst({ stock: product.stock - 1 });
   }
 });
 // ... WHERE "product"."id" = $1 LIMIT 1 FOR UPDATE OF "product"
@@ -208,7 +208,7 @@ The ORM client has the same four methods with `nowait` and `skipLocked`, but no 
 - `skipLocked` with `limit` is the work-queue pattern. On a sharded target it can lock up to `limit` rows per shard.
 - Under `nowait` a locked row fails the statement with SQLSTATE `55P03`.
 - A lock is refused together with `distinct`, `distinctOn`, `groupBy`, `having`, or an aggregate or window function in the projection, because Postgres refuses those statements. A locked select cannot be used as a subquery.
-- On the ORM client, a lock is refused together with `include`, `groupBy`, `aggregate`, `distinct` or `distinctOn`, and a mutation terminal (`create`, `update`, `delete`, `upsert` and their variants) on a locked collection is refused, because a mutation already locks the rows it changes.
+- On the ORM client, a lock is refused together with `include`, `groupBy`, `aggregate`, `distinct` or `distinctOn`, and a mutation terminal (`create`, `updateFirst`, `deleteFirst`, `upsert` and their variants) on a locked collection is refused, because a mutation already locks the rows it changes.
 
 ## Summary
 

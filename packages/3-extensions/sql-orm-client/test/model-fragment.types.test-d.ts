@@ -82,7 +82,7 @@ describe('collection.fragment', () => {
 
   test('the result has the default state when the body changes the row', () => {
     // @ts-expect-error update needs a where; the fragment does not record the earlier one
-    db.Post.where({ title: 'x' }).with(summary).update({ title: 'y' });
+    db.Post.where({ title: 'x' }).with(summary).updateFirst({ title: 'y' });
     // @ts-expect-error cursor needs an orderBy; the fragment does not record the earlier one
     db.Post.orderBy((p) => p.id.asc())
       .with(summary)

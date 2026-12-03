@@ -4,12 +4,13 @@
  *
  * Usage: node stored-files-format-version.ts [project-root]
  *
- * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot. It recognises a contract by its content (`targetFamily`, `storage` and `schemaVersion` at the top level) in any `*.json` file, a `migration.json` by its fields and by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content. Every `*.json` file in `<migrations>/<space>/refs/` (in an application) or `<migrations>/refs/` (in an extension's own repository) is a ref, where a migrations directory is one holding the contract snapshot store (`snapshots/<hash>/contract.json`) or a migration package, whatever it is named. A `*.json` file in any other `refs` directory is a ref when its content is one: a `hash` that is `empty` or a storage hash, and an `invariants` list of strings. This finds the refs of a space with no migrations after `snapshots/` was deleted. Any other JSON file in a `refs` directory is not Prisma's and is left alone. It edits each file's text in place, so the rest of the file keeps its bytes: the version goes first, except in a contract whose top-level keys are sorted (a snapshot), where it goes in sorted position, as Prisma writes them. No hash covers the version, so no hash changes.
+ * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build`, directories whose name starts with a dot and, in a git repository, the files and folders git ignores, unless git ignores the project root itself. It walks a migrations folder (one holding the contract snapshot store, a migration package or a ref file, directly or in a space folder) and what is in it even when git ignores them, since nothing else writes those files again. It recognises a contract by its content (`targetFamily`, `storage` and `schemaVersion` at the top level) in any `*.json` file, a `migration.json` by its fields and by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content. Every `*.json` file in `<migrations>/<space>/refs/` (in an application) or `<migrations>/refs/` (in an extension's own repository) is a ref, where a migrations directory is one holding the contract snapshot store (`snapshots/<hash>/contract.json`) or a migration package, whatever it is named. A `*.json` file in any other `refs` directory is a ref when its content is one: a `hash` that is `empty` or a storage hash, and an `invariants` list of strings. This finds the refs of a space with no migrations after `snapshots/` was deleted. Any other JSON file in a `refs` directory is not Prisma's and is left alone. It edits each file's text in place, so the rest of the file keeps its bytes: the version goes first, except in a contract whose top-level keys are sorted (a snapshot), where it goes in sorted position, as Prisma writes them. No hash covers the version, so no hash changes.
  *
  * A ref file may have fields the format does not have; earlier releases ignored them when they read a ref and dropped them when they wrote one again. The script drops them too, and lists each one it dropped.
  *
- * It prints each file it changed. These are reported, left unchanged, and make it exit 1, while it still changes every other file: a `contract.json`, `migration.json` or ref file it cannot read or parse; a ref file or `migration.json` whose content is not one that a release of Prisma read (a missing or extra field, or a value of the wrong type); a contract with both `formatVersion` and `schemaVersion`, or a `contract.json` holding a contract with neither; a contract whose `schemaVersion` is not `"1"`; a stored file whose `formatVersion` is not `1`; a directory it cannot list; and a symbolic link, to a file or folder outside the project root or inside it where the walk skips, that holds a stored file it would change or report, or a link inside the root to a place the walk reads as another kind of file than at the link, since it does not follow links. A second run changes nothing.
+ * It checks every file before it writes any. If it finds any of these, it changes no file, lists them and exits 1: a `contract.json`, `migration.json` or ref file it cannot read or parse; a ref file or `migration.json` whose content is not one that a release of Prisma read (a missing or extra field, or a value of the wrong type); a contract with both `formatVersion` and `schemaVersion`, or a `contract.json` holding a contract with neither; a contract whose `schemaVersion` is not `"1"`; a stored file whose `formatVersion` is not `1`; a directory it cannot list; and a symbolic link, to a file or folder outside the project root or inside it where the walk skips, that holds a stored file it would change or report, or a link inside the root to a place the walk reads as another kind of file than at the link, since it does not follow links. Otherwise it prints each file it changed, and a second run changes nothing.
  */
+import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   type Dirent,
@@ -458,6 +459,79 @@ function isWalked(name: string): boolean {
   return !SKIPPED_DIRECTORIES.has(name) && !name.startsWith('.');
 }
 
+let ignoredByGit: (path: string) => boolean = () => false;
+
+/** A test of whether git ignores a file or folder under `root`. Outside a git repository it ignores nothing, and so it does when git ignores `root` itself, which the user then named on purpose. */
+function gitIgnores(root: string): (path: string) => boolean {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 2 ** 30 },
+  );
+  if (listed.status !== 0) return () => false;
+  const ignored = new Set(
+    listed.stdout
+      .split('\0')
+      .filter((path) => path !== '')
+      .map((path) => path.replace(/\/$/, '')),
+  );
+  if (ignored.has('.')) return () => false;
+  const bases = [root, realpathSync(root)];
+  return (path) =>
+    bases.some((base) => ignored.has(relative(base, path).split(sep).join('/'))) &&
+    !isInMigrationsFolder(bases, path);
+}
+
+function readsAsRef(path: string): boolean {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+    return isRecord(value) && hasRefContent(value);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `dir` holds what Prisma writes to a migrations directory or to one of its spaces: the contract snapshot store, a migration package or a ref file. */
+function holdsMigrationFiles(dir: string): boolean {
+  return isMigrationsDirectory(dir) || holdsRef(dir);
+}
+
+function holdsRef(dir: string): boolean {
+  const refs = join(dir, 'refs');
+  const entries = listDirectory(refs);
+  return (
+    typeof entries !== 'string' &&
+    entries.some((entry) => entry.isFile() && readsAsRef(join(refs, entry.name)))
+  );
+}
+
+/** Whether `dir` holds what Prisma writes to a space of a migrations directory: a migration package or a ref file. The snapshot store sits beside the spaces, never in one. */
+function holdsSpaceFiles(dir: string): boolean {
+  return hasSubdirectory(dir, isMigrationPackage) || holdsRef(dir);
+}
+
+function isMigrationsFolder(dir: string): boolean {
+  return (
+    holdsMigrationFiles(dir) ||
+    hasSubdirectory(dir, (path, name) => SPACE_ID.test(name) && holdsSpaceFiles(path))
+  );
+}
+
+/** Whether `path`, or a folder it is in below the project root, is a migrations folder, whose files the script upgrades even when git ignores them: nothing else writes them again. */
+function isInMigrationsFolder(bases: readonly string[], path: string): boolean {
+  for (let dir = path; !bases.includes(dir) && dir !== dirname(dir); dir = dirname(dir))
+    if (isDirectory(dir) && isMigrationsFolder(dir)) return true;
+  return false;
+}
+
+/** Whether the walk from `realRoot` reaches `target`. */
+function isReached(realRoot: string, target: string): boolean {
+  const names = relative(realRoot, target).split(sep);
+  return names.every(
+    (name, index) => isWalked(name) && !ignoredByGit(join(realRoot, ...names.slice(0, index + 1))),
+  );
+}
+
 function isInside(dir: string, path: string): boolean {
   return path === dir || path.startsWith(`${dir}${sep}`);
 }
@@ -476,8 +550,7 @@ function handleLink(root: string, path: string, name: string, outcome: Outcome):
   if (isInside(target, realRoot)) return;
   const inside = isInside(realRoot, target);
   const reached =
-    relative(realRoot, target).split(sep).every(isWalked) &&
-    (statSync(target).isDirectory() || target.endsWith('.json'));
+    isReached(realRoot, target) && (statSync(target).isDirectory() || target.endsWith('.json'));
   const shown = relative(root, path);
   const targetShown = relative(realRoot, target);
   if (inside && reached) {
@@ -491,7 +564,7 @@ function handleLink(root: string, path: string, name: string, outcome: Outcome):
   const isDirectory = statSync(target).isDirectory();
   if (isDirectory) {
     if (!isWalked(name)) return;
-    visit(root, path, probe, false);
+    visit(root, path, probe, 'probe');
   } else if (name.endsWith('.json')) {
     handleFile(root, path, probe, false);
   }
@@ -517,8 +590,8 @@ function readsAlike(
   const atTarget = emptyOutcome();
   if (statSync(target).isDirectory()) {
     if (!isWalked(name)) return true;
-    visit(root, path, atLink, false);
-    visit(realRoot, target, atTarget, false);
+    visit(root, path, atLink, 'probe');
+    visit(realRoot, target, atTarget, 'probe');
   } else if (name.endsWith('.json')) {
     handleFile(root, path, atLink, false);
     handleFile(realRoot, target, atTarget, false);
@@ -530,8 +603,10 @@ function readsAlike(
   return JSON.stringify(seen(atLink, linkShown)) === JSON.stringify(seen(atTarget, targetShown));
 }
 
-/** Walks `dir`, rewriting stored files, or, when `write` is false, only recording what it would do. A walk that only records follows no link. */
-function visit(root: string, dir: string, outcome: Outcome, write = true): void {
+/** How a walk handles what it finds: `write` rewrites stored files and reports links; `check` only records what `write` would do; `probe` records it too, but does not look at links, which a walk started from a link would otherwise follow in a loop. */
+type Walk = 'write' | 'check' | 'probe';
+
+function visit(root: string, dir: string, outcome: Outcome, walk: Walk): void {
   const entries = listDirectory(dir);
   if (typeof entries === 'string') {
     outcome.problems.push(`${relative(root, dir) || '.'}: directory cannot be read (${entries})`);
@@ -539,11 +614,12 @@ function visit(root: string, dir: string, outcome: Outcome, write = true): void 
   }
   for (const entry of entries) {
     const path = join(dir, entry.name);
+    if (ignoredByGit(path)) continue;
     if (entry.isDirectory()) {
-      if (isWalked(entry.name)) visit(root, path, outcome, write);
+      if (isWalked(entry.name)) visit(root, path, outcome, walk);
     } else if (entry.isFile() && entry.name.endsWith('.json')) {
-      handleFile(root, path, outcome, write);
-    } else if (entry.isSymbolicLink() && write) {
+      handleFile(root, path, outcome, walk === 'write');
+    } else if (entry.isSymbolicLink() && walk !== 'probe') {
       handleLink(root, path, entry.name, outcome);
     }
   }
@@ -559,8 +635,17 @@ function main(args: readonly string[]): number {
     process.stderr.write(`${root}: not a directory\n`);
     return 1;
   }
+  ignoredByGit = gitIgnores(root);
+  const check = emptyOutcome();
+  visit(root, root, check, 'check');
+  if (check.problems.length > 0) {
+    process.stderr.write(
+      `Changed no file, because:\n${check.problems.map((problem) => `  ${problem}\n`).join('')}`,
+    );
+    return 1;
+  }
   const outcome = emptyOutcome();
-  visit(root, root, outcome);
+  visit(root, root, outcome, 'write');
   if (outcome.changed.length > 0) {
     const files = outcome.changed.length === 1 ? 'file' : 'files';
     process.stdout.write(
