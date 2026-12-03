@@ -231,7 +231,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0574186aacc47977",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Their `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field."
   },
   {
     "path": "./runtime",
@@ -240,7 +240,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "104e7a571f55dfe5",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Their `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field."
   },
   {
     "path": "./runtime",
