@@ -1,6 +1,6 @@
 # ADR 316 — PostgreSQL scalars get convenience types
 
-**Status:** Accepted, amended 2026-11-17: `Json` is a convenience type too, and `sql.String(n)` is renamed `sql.Varchar(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) gives the other targets the same convenience types, starting with MongoDB, and its rule 4 replaces this ADR's suffix rule: an explicit type carries a suffix where its database type is read by more than one codec of its data type.
+**Status:** Accepted, amended 2026-11-17: `Json` is a convenience type too, and `sql.String(n)` is renamed `sql.Varchar(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) gives the other targets the same convenience types, starting with MongoDB, and its rule 4 replaces this ADR's suffix rule: an explicit type carries a suffix where its database type is read by more than one codec of its data type. Amended 2026-12-03 by [ADR 322's amendment of 2026-12-03](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md#amendment-december-3-2026--a-bare-decimal-reads-a-bigdecimal): `Decimal` has an `as` option, and a bare `Decimal` is `NumericBigDecimal`, read as a `BigDecimal`; `Decimal(as: string)` is `NumericString`.
 **Amends:** [ADR 257 — Scalar types are named after the target on every surface](ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md), [ADR 279 — Convenience types choose an explicit type from their arguments](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md)
 
 ## At a glance
@@ -11,7 +11,7 @@ model Account {
   visits  Int(storage: int2)                        // exactly Int2
   balance BigInt                                    // exactly Int8BigInt
   rank    BigInt(as: number)                        // exactly Int8Number
-  price   Decimal(precision: 10, scale: 2)          // exactly NumericString(10, 2)
+  price   Decimal(precision: 10, scale: 2)          // exactly NumericBigDecimal(10, 2)
   name    String                                    // exactly Text
   code    String(storage: varchar, length: 12)      // exactly Varchar(12)
   ratio   Float                                     // exactly Float8
@@ -26,7 +26,7 @@ model Account {
 
 ## Decision
 
-PostgreSQL's integer, decimal, floating-point, text, boolean, binary and JSON types get convenience types, built with the type choice mechanism of ADR 279. Every option is optional and has a default, so the bare name is a working type. An argument that is not an option is passed on to the explicit type the row names. Positional arguments fill the arguments in their declared order, and the options come first, so `Decimal(10, 2)` sets `storage` to `10` and is refused at `storage`. Precision, scale and length are therefore written by name, such as `Decimal(precision: 10, scale: 2)`.
+PostgreSQL's integer, decimal, floating-point, text, boolean, binary and JSON types get convenience types, built with the type choice mechanism of ADR 279. Every option is optional and has a default, so the bare name is a working type. An argument that is not an option is passed on to the explicit type the row names. Positional arguments fill the arguments in their declared order, and the options come first, so `Decimal(10, 2)` sets `as`, `Decimal`'s first option since [ADR 322's amendment of 2026-12-03](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md#amendment-december-3-2026--a-bare-decimal-reads-a-bigdecimal), to `10` and is refused there. Precision, scale and length are therefore written by name, such as `Decimal(precision: 10, scale: 2)`.
 
 | Convenience type | `as` | `storage` | Becomes |
 | --- | --- | --- | --- |
@@ -37,7 +37,8 @@ PostgreSQL's integer, decimal, floating-point, text, boolean, binary and JSON ty
 | | `bigint` | `numeric` | `NumericBigInt` |
 | `Float(storage?)` | | `float8` (default) | `Float8` |
 | | | `float4` | `Float4` |
-| `Decimal(storage?, precision?, scale?)` | | `numeric` (default) | `NumericString` |
+| `Decimal(as?, storage?, precision?, scale?)` | `bigDecimal` (default) | `numeric` (default) | `NumericBigDecimal` |
+| | `string` | `numeric` | `NumericString` |
 | `String(storage?, length?)` | | `text` (default) | `Text` |
 | | | `varchar` | `Varchar` |
 | | | `char` | `Char` |
@@ -56,6 +57,7 @@ The PSL name of an explicit type is the database type, plus a suffix naming the 
 | `Int4` | `pg/int4@1` | `int4` | `number` |
 | `Int8BigInt` | `pg/int8@1` | `int8` | `bigint` |
 | `Int8Number` | `pg/int8number@1` | `int8` | `number` in the safe-integer range |
+| `NumericBigDecimal(p?, s?)` | `pg/numeric-bigdecimal@1` | `numeric` | `BigDecimal` from `@formatjs/bigdecimal` |
 | `NumericString(p?, s?)` | `pg/numeric@1` | `numeric` | `string`, decimal text |
 | `NumericBigInt` | `pg/unboundedint@1` | `numeric` | `bigint` |
 | `Float4` | `pg/float4@1` | `float4` | `number` |
@@ -76,7 +78,7 @@ A convenience type and an explicit type cannot share a name, because a type choi
 
 PostgreSQL's `json` type has no second name, and the suffix rule would give `JsonJson`, which says nothing about the column. So the explicit type of a `json` column is `PlainJson`: plain JSON as opposed to `jsonb`. Users meet it in hover text, in the scalar type reference, and in the refusal of `@db.Json`, which names the explicit type as `@db.Integer` names `Int4`. `contract infer` and `contract print` write `Json`.
 
-The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, stay for one release line as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes.
+The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, stay for one release line as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes. `Decimal` is the exception since ADR 322's amendment of 2026-12-03: without `as` it gives `pg/numeric-bigdecimal@1`.
 
 A TypeScript column helper is named after the explicit type it gives: `int8Column` becomes `int8BigIntColumn`, `numericColumn` becomes `numericStringColumn` and `jsonColumn` becomes `plainJsonColumn`, with no alias. The other helpers, such as `int2Column`, `textColumn` and `varcharColumn`, already match.
 
@@ -94,7 +96,7 @@ A name such as `Int` should mean "an integer", not "a PostgreSQL `int4`". ADR 25
 
 The concepts are the ones other data tools use. Every tool that names concepts rather than column types has separate names for an integer and a big integer (SQLAlchemy `Integer` and `BigInteger`, Django `IntegerField` and `BigIntegerField`, Rails `:integer` and `:bigint`, Prisma 7 `Int` and `BigInt`), so `Int` covers integers within 32 bits and `BigInt` integers that may exceed them. Drizzle (`mode: 'bigint'`), MikroORM (`new DecimalType('number')`) and SQLAlchemy (`asdecimal=False`) choose the application value with an option, as `as:` does.
 
-A convenience type has an `as` option only where some target offers more than one application value for it, and then it has the option on every target, even with one value, as SQLite's `Duration` has `as: string` ([ADR 315](ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)). Among these types, today only `BigInt` has one. `Int8Number` is reached only through `BigInt(as: number)`, so each explicit type has one convenience call. Adding an application value later, such as a decimal library value for `Decimal`, adds an option and rows without renaming anything.
+A convenience type has an `as` option only where some target offers more than one application value for it, and then it has the option on every target, even with one value, as SQLite's `Duration` has `as: string` ([ADR 315](ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)). Among these types, today `BigInt` and `Decimal` have one; SQLite's `Decimal` has none, an exception ADR 322's rule 1 records. `Int8Number` is reached only through `BigInt(as: number)`, so each explicit type has one convenience call. Adding an application value later, such as a decimal library value for `Decimal`, adds an option and rows without renaming anything.
 
 ## How it works
 
@@ -138,7 +140,7 @@ The aliases are in the same `type` namespace, so `type.SmallInt()`, `type.VarCha
 
 ### The tools
 
-For each database type, the explicit type marked `inferred` is the one the convenience default gives: `Int8BigInt` for `int8`, `NumericString` for `numeric`, `Text` for `text`. `contract infer`, `contract print` and the Prisma 7 schema reader then write the convenience call with only the arguments that differ from the defaults, as ADR 279 describes:
+For each database type, the explicit type marked `inferred` is the one the convenience default gives: `Int8BigInt` for `int8`, `NumericBigDecimal` for `numeric`, `Text` for `text`. `contract infer`, `contract print` and the Prisma 7 schema reader then write the convenience call with only the arguments that differ from the defaults, as ADR 279 describes:
 
 | Database column | Written as |
 | --- | --- |
