@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter`, which publishes the same module. It no longer exports `mysqlAdapterCapabilities`: the adapter declares no capabilities, so spread `mysql8_4` and `mysqlDriver` instead."
   },
   {
     "path": "./adapter/adapter",
@@ -15,7 +15,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter/adapter`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter/adapter`, which publishes the same module. It no longer exports `mysqlAdapterCapabilities`: the adapter declares no capabilities, so spread `mysql8_4` and `mysqlDriver` instead."
   },
   {
     "path": "./adapter/control",

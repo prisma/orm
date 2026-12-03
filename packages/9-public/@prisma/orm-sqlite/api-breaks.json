@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter`, which publishes the same module. It no longer exports `sqliteAdapterCapabilities`: the adapter declares no capabilities, so spread `sqlite3_38` and `sqliteDriver` instead."
   },
   {
     "path": "./adapter/adapter",
@@ -15,7 +15,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/adapter`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/adapter`, which publishes the same module. It no longer exports `sqliteAdapterCapabilities`: the adapter declares no capabilities, so spread `sqlite3_38` and `sqliteDriver` instead."
   },
   {
     "path": "./adapter/control",

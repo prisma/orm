@@ -5101,5 +5101,113 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9ed277b37c6b7a2b",
     "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "isSourceGivenNoCapabilities",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Replaced by `rebuildOfSourceGivenNoCapabilities`, which returns how to build the source again with a list: PostgreSQL gives a source built with no list its release-candidate default by rebuilding it, now that nothing adds capabilities to a contract. Prisma 8.0 removes both."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "refuseOtherTargetOnLoad",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f8ca762a06e5407d",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "CapabilityContributor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "aff3a3eaf03422f3",
+    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildContractDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "60b166e1559e972f",
+    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7a620d0bc57eaf92",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ff271d0687d23020",
+    "reason": "A schema tree records the version the database reported (`databaseVersion`), which signing reads to check the database against the capabilities the contract requires."
+  },
+  {
+    "path": "./family/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0165a74222d0df9a",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "SqlControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7a620d0bc57eaf92",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "99342118204905d8",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "99342118204905d8",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "99342118204905d8",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   }
 ]
