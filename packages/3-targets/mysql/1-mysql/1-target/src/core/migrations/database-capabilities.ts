@@ -1,19 +1,14 @@
 import {
+  checkSpacesDatabaseCapabilities,
   databaseCapabilitiesNotProvidedByVersion,
   parseDatabaseVersion,
-  runnerFailure,
   type SqlMigrationRunnerExecuteOptions,
   type SqlMigrationRunnerFailure,
 } from '@internal/family-sql/control';
-import {
-  type DatabaseCapabilitiesNotProvided,
-  databaseCapabilitiesNotProvidedText,
-  withDatabaseUnchanged,
-  withFailingSpace,
-} from '@internal/framework-components/control';
+import type { DatabaseCapabilitiesNotProvided } from '@internal/framework-components/control';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { notOk, okVoid, type Result } from '@internal/utils/result';
+import type { Result } from '@internal/utils/result';
 import { MYSQL_VERSION_QUERY, readMysqlVersionText } from '../database-version';
 import { mysqlCapabilitiesByVersion } from '../server-version';
 
@@ -46,7 +41,7 @@ export function mysqlDatabaseCapabilitiesNotProvided(input: {
 }
 
 /**
- * Refuses a database that does not provide a capability some space's destination contract requires of it. It reads the server's version once and checks every space before any space runs, so a refused run changes nothing.
+ * Refuses a database that does not provide a capability some space's destination contract requires of it. It reads the version once and checks every space before any space runs, so a refused run changes nothing.
  */
 export async function ensureMysqlDatabaseProvidesCapabilities<TargetDetails>(
   driver: SqlControlDriverInstance<string>,
@@ -54,24 +49,7 @@ export async function ensureMysqlDatabaseProvidesCapabilities<TargetDetails>(
   versions: MysqlDatabaseVersions,
 ): Promise<Result<void, SqlMigrationRunnerFailure>> {
   const versionText = await readMysqlVersionText(driver);
-  for (const spaceOptions of perSpaceOptions) {
-    const notProvided = mysqlDatabaseCapabilitiesNotProvided({
-      versions,
-      required: spaceOptions.destinationContract.requiredCapabilities,
-      versionText,
-    });
-    if (notProvided === undefined) continue;
-    const failure = runnerFailure(
-      'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-      databaseCapabilitiesNotProvidedText(notProvided),
-      { meta: { databaseCapabilitiesNotProvided: notProvided } },
-    );
-    return notOk(
-      withDatabaseUnchanged(
-        withFailingSpace(failure.failure, spaceOptions.space ?? spaceOptions.plan.spaceId),
-        true,
-      ),
-    );
-  }
-  return okVoid();
+  return checkSpacesDatabaseCapabilities(perSpaceOptions, (required) =>
+    mysqlDatabaseCapabilitiesNotProvided({ versions, required, versionText }),
+  );
 }

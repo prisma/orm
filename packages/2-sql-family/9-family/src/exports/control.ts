@@ -46,6 +46,7 @@ export {
   partitionCallsByControlPolicy,
   partitionIssuesByControlPolicy,
 } from '../core/migrations/control-policy';
+export { checkSpacesDatabaseCapabilities } from '../core/migrations/database-capabilities-check';
 export { checkDatabasePoliciesHeld } from '../core/migrations/database-policies-check';
 export type {
   StoredEnumValue,
