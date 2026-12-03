@@ -1,5 +1,5 @@
 export { createTable } from '../contract-free/ddl';
-export { prismaTableExists } from '../core/prisma-table-exists';
+export { type PrismaTablesQuery, prismaTableExists } from '../core/prisma-table-exists';
 export {
   isReservedTableName,
   PRISMA_SPACE_SIGNATURE_COLUMNS,
@@ -7,11 +7,11 @@ export {
   PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
   RELEASE_CANDIDATE_TABLE_NAMES,
+  type ReleaseCandidateTableName,
 } from '../core/prisma-tables';
 export {
   errorUnfinishedMove,
   releaseCandidateTablesNamed,
   type UnfinishedMove,
-  type UnfinishedMoveQuery,
   unfinishedMove,
 } from '../core/unfinished-move';

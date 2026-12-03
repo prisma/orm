@@ -311,6 +311,67 @@ describe('MysqlControlAdapter', () => {
     await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(failed);
   });
 
+  it("fails closed when the role has no grant on the release candidates' _prisma_marker, which information_schema then hides", async () => {
+    const driver = recordingDriver((sql) => {
+      const probed = probedTable(sql);
+      if (probed === '_prisma_marker') {
+        throw serverError(
+          ER_TABLEACCESS_DENIED_ERROR,
+          "SELECT command denied to user 'app'@'%' for table '_prisma_marker'",
+        );
+      }
+      if (probed !== undefined) {
+        throw serverError(ER_NO_SUCH_TABLE, `Table 'db.${probed}' doesn't exist`);
+      }
+      return [];
+    });
+    const adapter = createAdapter();
+    await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      why: expect.stringContaining('_prisma_marker'),
+    });
+    await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+      why: expect.stringContaining('_prisma_marker'),
+    });
+  });
+
+  it("does not look at the release candidates' tables once the _prisma row is written, so a role need not read one a release candidate's tool created again", async () => {
+    const asked: string[] = [];
+    const driver = recordingDriver((sql, params) => {
+      if ([sql, ...params.map(String)].some((text) => text.includes('_prisma_marker'))) {
+        asked.push(sql);
+      }
+      if (probedTable(sql) !== undefined) return [];
+      if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: params[0] }];
+      if (sql.includes('AS result')) return [{ result: '1' }];
+      return [signatureRow];
+    });
+    const record = await createAdapter().readSignature(driver, 'app');
+    expect({ storageHash: record?.storageHash, asked }).toEqual({
+      storageHash: 'sha256:core',
+      asked: [],
+    });
+  });
+
+  it('fails, not reading an empty history, when the role has no grant on prisma_ledger', async () => {
+    const driver = recordingDriver((sql) => {
+      const probed = probedTable(sql);
+      if (probed === 'prisma_ledger') {
+        throw serverError(
+          ER_TABLEACCESS_DENIED_ERROR,
+          "SELECT command denied to user 'app'@'%' for table 'prisma_ledger'",
+        );
+      }
+      if (probed !== undefined) return [];
+      return [{ result: '1' }];
+    });
+    await expect(createAdapter().readLedger(driver, 'app')).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      why: expect.stringContaining('SELECT command denied'),
+    });
+  });
+
   it('records the policies as the one row of prisma_config', async () => {
     const params: (readonly unknown[])[] = [];
     const driver = recordingDriver((_sql, sent) => {

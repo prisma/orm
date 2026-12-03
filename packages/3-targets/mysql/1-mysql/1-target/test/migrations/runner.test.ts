@@ -30,6 +30,12 @@ function recorder(options: RecorderOptions = {}) {
         };
       }
       if (/^SELECT 1 FROM `\w+` LIMIT 0$/.test(sql)) return { rows: [] };
+      if (
+        sql.includes('information_schema.COLUMNS') ||
+        sql.includes('FROM `prisma_signatures` WHERE')
+      ) {
+        return { rows: [{ result: '1' }] };
+      }
       const name = sql.startsWith('SELECT GET_LOCK')
         ? 'GET_LOCK'
         : sql.startsWith('SELECT RELEASE_LOCK')

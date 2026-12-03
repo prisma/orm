@@ -1,6 +1,13 @@
-import type { PrismaTableName } from './prisma-tables';
+import type { PrismaTableName, ReleaseCandidateTableName } from './prisma-tables';
 import { quoteIdentifier } from './sql-utils';
-import type { UnfinishedMoveQuery } from './unfinished-move';
+
+/** What reading Prisma's own tables needs of a connection: one statement at a time, its rows returned whole. */
+export interface PrismaTablesQuery {
+  query<Row = Record<string, unknown>>(
+    sql: string,
+    params?: readonly unknown[],
+  ): Promise<{ readonly rows: readonly Row[] }>;
+}
 
 const ER_NO_SUCH_TABLE = 1146;
 
@@ -14,11 +21,11 @@ function serverErrorNumber(error: unknown): unknown {
 }
 
 /**
- * Whether the database has Prisma's table `table` as a base table. `information_schema` lists only the tables the role holds a privilege on, so the server is first asked to open the table: only its answer that no such table exists means the table is missing, and any other failure, such as a refusal for a role without a grant on it, is thrown.
+ * Whether the database has `table`, one of Prisma's tables or of the release candidates', as a base table. `information_schema` lists only the tables the role holds a privilege on, so the server is first asked to open the table: only its answer that no such table exists means the table is missing, and any other failure, such as a refusal for a role without a grant on it, is thrown.
  */
 export async function prismaTableExists(
-  driver: UnfinishedMoveQuery,
-  table: PrismaTableName,
+  driver: PrismaTablesQuery,
+  table: PrismaTableName | ReleaseCandidateTableName,
 ): Promise<boolean> {
   try {
     await driver.query(`SELECT 1 FROM ${quoteIdentifier(table)} LIMIT 0`);

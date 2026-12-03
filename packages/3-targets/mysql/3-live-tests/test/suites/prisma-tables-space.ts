@@ -106,6 +106,48 @@ export function describePrismaTablesSpace(server: LiveServer): void {
   describe(`the _prisma contract space on ${server.displayName}`, {
     timeout: timeouts.databaseOperation,
   }, () => {
+    it("fails every read of Prisma's tables, rather than reading the defaults or an unsigned database, for a role granted only an application table", async () => {
+      await withMysqlDatabase(async ({ url, name }) => {
+        const admin = await server.controlDriver.create(url);
+        const user = `${name.slice(-12)}_g`;
+        try {
+          const applied = await server.applyPrismaSpace(admin);
+          expect(applied.ok).toBe(true);
+          await admin.query('CREATE TABLE app_items (id int PRIMARY KEY)');
+          await admin.query(`CREATE USER '${user}'@'%' IDENTIFIED BY 'pw-1'`);
+          await admin.query(`GRANT SELECT ON \`${name}\`.\`app_items\` TO '${user}'@'%'`);
+          const asUser = new URL(url);
+          asUser.username = user;
+          asUser.password = 'pw-1';
+          const driver = await server.controlDriver.create(asUser.toString());
+          try {
+            const adapter = server.controlAdapter();
+            const codeOf = (read: () => Promise<unknown>) =>
+              read().then(
+                () => 'read',
+                (error: unknown) => Object(error).code,
+              );
+            expect({
+              config: await codeOf(() => adapter.readDatabaseConfig(driver)),
+              signature: await codeOf(() => adapter.readSignature(driver, 'app')),
+              signatures: await codeOf(() => adapter.readAllSignatures(driver)),
+              ledger: await codeOf(() => adapter.readLedger(driver, 'app')),
+            }).toEqual({
+              config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+              signature: 'CONTRACT.SIGNATURE_READ_FAILED',
+              signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
+              ledger: 'CONTRACT.SIGNATURE_READ_FAILED',
+            });
+          } finally {
+            await driver.close();
+          }
+        } finally {
+          await admin.query(`DROP USER IF EXISTS '${user}'@'%'`).catch(() => undefined);
+          await admin.close();
+        }
+      }, server.urlVariable);
+    });
+
     it('creates prisma_signatures, prisma_config and prisma_ledger and its own rows on a fresh database', async () => {
       await withDatabase(async (driver) => {
         const result = await server.applyPrismaSpace(driver);
