@@ -50,9 +50,9 @@ describe('a SQLite Boolean field', () => {
       active: fns.gt(account.id, 1),
       admin: fns.and(account.active, account.id.eq(1)),
     }));
-    // @ts-expect-error active is not nullable, and an ORM condition operand makes the result nullable
+    // @ts-expect-error active is not nullable, and a node operand makes the result nullable
     matching.updateAll((account, { fns }) => ({
-      active: fns.and(account.active, account.id.eq(1)),
+      active: fns.and(account.active, account.memberships.some()),
     }));
   });
 
