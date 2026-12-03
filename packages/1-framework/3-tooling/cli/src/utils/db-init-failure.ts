@@ -113,7 +113,6 @@ export function dbInitRunnerFailureError(
   facts: RunnerFailureFacts,
   invocation: CliInvocation,
 ): CliStructuredError {
-  const init = cliCommand(invocation, 'db init');
   const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
   const advice = refusedForDatabaseCapabilities(failure)
     ? []
@@ -124,7 +123,7 @@ export function dbInitRunnerFailureError(
         : schemaCheckIssues(failure) !== undefined
           ? [
               editFileAction(
-                `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${init}\``,
+                `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${rerun}\``,
               ),
             ]
           : facts.failedPrecheck !== undefined

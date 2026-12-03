@@ -16,8 +16,8 @@ import { executeDbInit } from '../../src/control-api/operations/db-init';
 const TEST_INVOCATION = {
   cwd: '/work/app',
   configPath: undefined,
-  dbGiven: false,
-  rerunArgs: ['--db', '$DATABASE_URL'],
+  dbGiven: true,
+  rerunArgs: ['--no-advance-ref'],
 };
 
 const DEFAULT_POLICIES: DatabasePolicies = {
@@ -153,12 +153,13 @@ describe('executeDbInit, database policies', () => {
     const envelope = (await result).assertNotOk().toEnvelope();
     expect({ code: envelope.code, fix: envelope.fix, nextActions: envelope.nextActions }).toEqual({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      fix: 'Run `{bin} db init --db $DATABASE_URL` again, which checks the database anew.',
+      fix: 'Run `{bin} db init --no-advance-ref --db <url>` again, which checks the database anew.',
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Run `{bin} db init --db $DATABASE_URL` again, which checks the database anew',
-          command: '{bin} db init --db $DATABASE_URL',
+          label:
+            'Run `{bin} db init --no-advance-ref --db <url>` again, which checks the database anew',
+          command: '{bin} db init --no-advance-ref --db <url>',
         },
       ],
     });

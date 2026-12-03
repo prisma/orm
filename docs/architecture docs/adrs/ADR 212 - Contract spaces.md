@@ -234,11 +234,11 @@ Either way the failure's payload names the space that failed (`failingSpace`) an
 
 **Cross-space ordering**: extension spaces alphabetical-by-spaceId first, app-space last. The Prisma space is not in this order: it is brought up to date in a phase of its own before the command reads any row ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The convention is sufficient for v1 (a formal cross-space dependency graph is deferred), and matches the implicit dependency direction — application schema may reference extension-provided types (`Encrypted<String>` → `eql_v2_encrypted`), so extension types must exist before the app's `CREATE TABLE` runs.
 
-### Disjoint per-space ownership: schema-prune
+### Disjoint per-space ownership
 
 Inside a multi-space apply, the app-space planner is invoked against the *full* introspected live schema. Without intervention it would see extension-owned tables (e.g. `eql_v2_configuration`, owned by cipherstash) as "extras" and emit `DROP TABLE` ops.
 
-The fix is `pruneSchemaByOtherSpaceContracts`: before passing the introspected schema to the app-space planner, the runner reads the pinned `contract.json` of every *other* space and removes its tables from the introspection. The same property is enforced verifier-side by scoping `verifySqlSchema` to `space='app'` (per-space integrity is covered by `verifyContractSpaces` independently).
+The planner is given the aggregate as an ownership oracle (`ownership`, a `SchemaOwnership`): for each extra it would drop, it asks whether any contract space owns it, and leaves alone what a sibling space owns. The introspected schema is not pruned before planning, because cross-space foreign keys need every sibling table visible to the diff. The same property is enforced verifier-side by scoping `verifySqlSchema` to `space='app'` (per-space integrity is covered by `verifyContractSpaces` independently).
 
 Both layers enforce the same invariant — disjoint per-space ownership — at different pipeline stages.
 
