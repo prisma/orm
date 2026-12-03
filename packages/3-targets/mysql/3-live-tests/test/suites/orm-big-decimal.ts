@@ -65,18 +65,20 @@ export function describeOrmBigDecimal(server: LiveServer): void {
     });
 
     it.each(['NaN', 'Infinity', '-Infinity'])(
-      'refuses to write %s, with the refusal Decimal(as: string) gives for its text',
+      'refuses to write %s, which a MySQL decimal does not hold, asking for a finite BigDecimal',
       async (value) => {
         await withSeededDatabase(server, pursesDatabase, async (url) => {
           await using db = server.client({ url, verifyContractSignature: false });
-          const refusal = (codecId: string) =>
-            `Cannot write ${JSON.stringify(value)} to a ${codecId} value, which holds decimal text, such as "12.50".`;
           await expect(
             db.orm.Purse.create({ ...purse(1, '1', '1'), printed: value }),
-          ).rejects.toThrow(refusal('mysql/decimal@1'));
+          ).rejects.toThrow(
+            `Cannot write ${JSON.stringify(value)} to a mysql/decimal@1 value, which holds decimal text, such as "12.50".`,
+          );
           await expect(
             db.orm.Purse.create({ ...purse(1, '1', '1'), amount: new BigDecimal(value) }),
-          ).rejects.toThrow(refusal('mysql/decimal-bigdecimal@1'));
+          ).rejects.toThrow(
+            `Cannot write ${value} to a mysql/decimal-bigdecimal@1 value, which holds a finite decimal number: a MySQL decimal holds no NaN and no infinity.`,
+          );
         });
       },
     );
