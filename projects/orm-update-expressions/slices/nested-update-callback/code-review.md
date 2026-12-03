@@ -11,14 +11,14 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 
 | Done condition (slice spec) | State |
 |---|---|
-| Nested `updateAll` and `update` with a callback run on Postgres, SQLite, MySQL and MariaDB with one `UPDATE` | met (dispatch 2, round 1; commit `299e3e71b0068`). The reviewer ran both integration files and the MySQL live-test package against both servers. |
-| Negative type test for each listed rejection | met (dispatch 1, round 1). Each of the seven listed rejections has a test, and each test goes red when its check is removed in a scratch copy. The relation-callback test added in round 2 closes R1-1 as narrowed. |
+| Nested `updateAll` and `updateFirst` (`update` before #31350) with a callback run on Postgres, SQLite, MySQL and MariaDB with one `UPDATE` | met (dispatch 2, round 1; re-run after the rebase onto `d546693bc1396`: the reviewer ran `update-callback.test.ts` and `unique-key-writes-sqlite.test.ts` on HEAD `322948c13c4ae`, 2 files, 8 tests passed; the orchestrator ran the MySQL live tests, 18 files, 184 passed, 1 skipped). |
+| Negative type test for each listed rejection | met (dispatch 1, round 1). Each of the seven listed rejections has a test, and each test goes red when its check is removed in a scratch copy. The relation-callback test added in round 2 closes R1-1 as narrowed. Since #31342 the file is checked by the package's `tsc --noEmit` only; round 6 showed that run reports a removed and an inverted `@ts-expect-error`. |
 | Type test: the callback after `variant(v)` receives the variant's fields with and without `where` | met (dispatch 1, round 1). |
 | Unit tests for the three relation shapes and the parent-link refusal | met (dispatch 1, round 1). |
 | No existing type test changes | met (dispatch 1, round 1). The diff adds two test files and changes no other test file. |
-| The integration files in `test/integration/test/sql-orm-client/` that run a nested `update` or `updateAll`, and the MySQL live tests, pass on the last commit that changes code (as amended in `fd949439b05b7`) | met, as reported by the implementer on HEAD (12 files, 188 tests; MySQL live tests 18 files, 182 passed, 1 skipped). The reviewer's search of `sql-orm-client/` finds no such file missing from that list, and ran three of them itself in round 2. Five files under `test/integration/test/ports/` also run a nested `update` or `updateAll` and are outside the condition as written (round 4 note). The implementer then ran those five files as well: 5 files, 29 tests passed. |
-| "API changes" text | met (dispatch 3, round 1): the implementer's four items match `src/types.ts`, the recorded `api.txt` and the reviewer's probes against `origin/main`. Whether `api:compat` asks for break records stays unknown until CI. |
-| At most 1,000 changed hand-written lines (against `origin/main` since the rebase) | met: 794 (766 added, 28 removed; `projects/` and `api.txt` left out). |
+| The integration files in `test/integration/test/sql-orm-client/` that run a nested `updateFirst` or `updateAll`, and the MySQL live tests, pass on the last commit that changes code (as amended in `fd949439b05b7`) | open after the rebase. Before it, met (12 files, 188 tests; the five `ports/` files, 29 tests). On the rebased tip, where every nested call in those files is now `updateFirst` and the slice's code sits on #31350's, only `update-callback.test.ts` and `unique-key-writes-sqlite.test.ts` (implementer and reviewer) and the MySQL live tests (orchestrator) have run. The other ten `sql-orm-client/` files of the list and the five `ports/` files have not run on `322948c13c4ae` (round 6 note). |
+| "API changes" text | met (dispatch 3, round 1), with `update` read as `updateFirst` and `RelationMutationUpdate` as `RelationMutationUpdateFirst` after #31350. Break records: the five `8.0.0-rc.28` records the slice renews match `apiFingerprint` of the committed `api.txt` (round 6). |
+| At most 1,000 changed hand-written lines (against `origin/main` since the rebase) | met: 822 (784 added, 38 removed; `projects/` and `api.txt` left out; `api-breaks.json` counted). |
 
 ## Findings log
 
@@ -182,6 +182,60 @@ One wording note, not a finding: the body uses "keep" for "select for the steps 
 
 **Scoreboard closed.** Every done condition is met. The five `ports/` files named in round 4 were run by the implementer (5 files, 29 tests passed). 794 changed lines. No open finding. The only thing that stays unknown is whether CI's `api:compat` asks for break records (round 3 note).
 
+### Round 6 (rebase onto `d546693bc1396`, #31350; HEAD `322948c13c4ae`)
+
+**Same feature, new names.** Compared the changed lines of `git diff $(merge-base backup/nested-update-callback-pre-rebase-3 origin/main)..backup/nested-update-callback-pre-rebase-3` with `git diff origin/main..HEAD`, both outside `projects/` and `api.txt`, file by file. Every difference is one of:
+
+- #31350's rename: `update` → `updateFirst`, `delete` → `deleteFirst`, `kind: 'update'` → `'updateFirst'`, `RelationMutationUpdate` → `RelationMutationUpdateFirst`, in code, test names and prose;
+- the formatter re-wrapping a line the longer name made too long (`SingleRowRelationMutator<…>['updateFirst']` over several lines, `posts.where({ id: 3 }).updateFirst(…)` split in the unit test);
+- the upgrade fragment's detection (`\.update(?:First|All)?\(`) and its sentence that the code says `update` until `orm-update-first-delete-first` is applied;
+- the break records: before the rebase the slice renewed three `8.0.0-rc.26` records; after it, `393b0dc8f8f5a` returns those to main's text (the last release is `8.0.0-rc.28`, so `rc.26` records are not checked) and `322948c13c4ae` renews five `8.0.0-rc.28` records #31350 added.
+
+`nested-mutations.ts` has no difference at all; `relation-mutator.ts` differs only in the method name and `kind`. Nothing else differs.
+
+**Source.** `SingleRowRelationMutator.updateFirst<Values>(data: RelationMutationUpdateAllData<…> | RelationUpdateCallback<…, VariantValue, …, Values>)`; `FilteredRelationMutator.updateAll<Values>` likewise; `VariantRelationMutator` picks only `connect`, `disconnect`, `deleteAll`, `deleteFirst` and declares `updateAll` and `updateFirst` itself with `VariantValue`; `isRelationMutationDescriptor` accepts `isRecord(data) || typeof data === 'function'` for `kind === 'updateFirst'` (`relation-mutator.ts` line 149); `updateDataOf` is called from `addLinkedRowWrite` (line 607) and `addFilteredWrite` (line 994). No `update` or `delete` member on the mutator or the collection; `collection.ts` has no change against `origin/main` (its remaining `update:` keys are `upsert`'s).
+
+**Type tests still test (point 3).** The package's `tsconfig.json` includes `test`, and its `typecheck` script is `tsc --noEmit`; `vitest.config.ts` no longer enables typecheck. Temporary edit of `test/relation-mutation-update-callback.test-d.ts`: removed the `@ts-expect-error` above `posts.updateAll(() => ({ userId: 2 }))` and added one above `tags.where({ name: 'SQL' }).updateFirst((tag) => ({ name: tag.name }))`. `pnpm --filter @internal/sql-orm-client typecheck` exited 2 with exactly two errors:
+
+```
+test/relation-mutation-update-callback.test-d.ts(69,5): error TS2578: Unused '@ts-expect-error' directive.
+test/relation-mutation-update-callback.test-d.ts(83,21): error TS2345: Argument of type '() => { userId: number; }' is not assignable to parameter of type 'RelationMutationUpdateAllData<Contract, "Post", "userId", "public"> | RelationUpdateCallback<Contract, "…
+```
+
+Both edits reverted; `git status --short` empty afterwards.
+
+**Upgrade fragments (point 4).** The two fragments are identical. The two patterns, built as `new RegExp(pattern)` with no flags, were run on 20 inputs: `update(`, `updateFirst(` and `updateAll(` with an arrow, a typed arrow, a generic arrow, `async`, `function`, a bare-name arrow, a name or `this.touch`, and a line break after `(` all match; an object argument, `updateAndCount((p) => …)` and `updateFirstX(…)` do not. Every case of `wip/fragment-pattern-check.txt` gives the result the implementer recorded.
+
+Applying the two fragments in either order:
+
+- `orm-update-first-delete-first` first: its step 1 renames `author.update(() => 1)` to `author.updateFirst(() => 1)` because of `TS2339`; the remaining `TS2345` names no `update` or `delete` method, so its step 3 leaves it. This fragment's first pattern then finds `.updateFirst(() =>` and the body has the call removed and reported. `author.update(() => ({ name: 'x' }))` becomes `updateFirst` and this fragment reports it and asks. `tags.updateAll(…)` is not touched by the rename and is reported here.
+- This fragment first: the patterns find `.update(` too, and the body says the code says `update` until the rename is applied and the rules apply the same way; a call removed here is not renamed later, and a reported call keeps `update` until the rename fragment renames it.
+
+No statement contradicts the other fragment. The rename fragment's "Their arguments and results are unchanged" is about the rename; this fragment is the change to the arguments, and both ship in the same guide.
+
+**Break records (point 5).** `node wip/r6-fp.mjs` recomputes `apiFingerprint(api.txt, path, export)` from the committed `packages/9-public/@prisma/orm-family-sql/api.txt` for every `8.0.0-rc.28` record:
+
+```
+ok   ./orm-client Collection type 56394db51d17c50f 56394db51d17c50f
+ok   ./orm-client Collection value 56394db51d17c50f 56394db51d17c50f
+ok   ./orm-client RelationMutator type 1794fda08bf45533 1794fda08bf45533
+ok   ./orm-client VariantRelationMutator type 1794fda08bf45533 1794fda08bf45533
+ok   ./orm-client orm value aa06a9957aba71ed aa06a9957aba71ed
+mismatches 0
+```
+
+The other seven packages with `8.0.0-rc.28` records (`orm-extension-supabase` 2, `orm-family-mongo` 4, `orm-mariadb` 1, `orm-mongo` 2, `orm-mysql` 3, `orm-postgres` 1, `orm-sqlite` 1) have no change under `packages/9-public` against `origin/main`, and every one of their records matches its committed `api.txt` (0 mismatched). The implementer's `api:check` reports all 21 lists match the build.
+
+Exports whose fingerprint this slice changes against `origin/main`: `Collection`, `CreateInput`, `MutationUpdateInput`, `RelationMutator`, `VariantRelationMutator`, `orm`. `CreateInput` and `MutationUpdateInput` have no record, but #31350 changed both of their fingerprints too and main carries no record for them, so `api:compat` does not report a break for them; the slice's set is #31350's. The extended reasons stay true about #31350's rename and add what this slice changes (a relation's `updateFirst` and `updateAll` take a callback; the object form on a relation with no parent link field no longer accepts a function). `api:compat` itself was not run.
+
+**README and skill reference (point 6).** Every method the slice's text names exists (`updateFirst`, `updateAll`, `updateAndCount`, `upsert`, `deleteAll`, `deleteFirst`); the section "Updating with expressions" now ends "A collection's `updateFirst` and `upsert` take the object form only", which replaces main's "`updateFirst`, `upsert` and the nested writes of a relation take the object form only" instead of adding beside it; the related-row sections carry main's renamed text plus the slice's sentences once each; the skill sentence replaces main's "Only `updateAll` and `updateAndCount` take the callback; `updateFirst`, `upsert` and nested writes take the object form only". No sentence repeats or contradicts main's text. The statements checked in round 3 still hold for the renamed methods.
+
+**Run (point 7).** `pnpm --filter @internal/sql-orm-client test test/relation-mutation-update-callback.test.ts`: 1 file, 9 tests passed (`wip/r6-unit.txt`). `pnpm -C test/integration test test/sql-orm-client/update-callback.test.ts test/sql-orm-client/unique-key-writes-sqlite.test.ts`: 2 files, 8 tests passed (`wip/r6-integration.txt`); both assert the whole statement list and the stored rows.
+
+**Gate after the rebase.** The implementer's `wip/gate-integration.txt` ran the same two integration files only. The done condition names every `sql-orm-client/` file that runs a nested `updateFirst` or `updateAll`: the other ten files of the round-4 list (`nested-mutations`, `nested-mutations-sqlite`, `nested-update-defaults`, `nested-update-defaults-sqlite`, `nested-variant-mutations`, `nested-variant-disconnect-sqlite`, `mn-filtered-writes-sqlite`, `mn-filtered-writes-composite`, `mn-nested-write`, `without-returning-sqlite`) and the five `ports/` files have not run with the slice's code on top of #31350. That is the orchestrator's gate; the scoreboard row is open until it runs.
+
+**Findings.** None.
+
 ## Orchestrator notes
 
 - 2026-12-02. The operator settled the slice spec's three open questions before the build: the object form's type changes on a relation the record holds the key for; slice 7 owns a nested callback's read of a field in a variant's own table; the MySQL and MariaDB containers may be started from this worktree.
@@ -192,3 +246,7 @@ One wording note, not a finding: the body uses "keep" for "select for the steps 
 - 2026-12-02, after round 5. An independent review of the whole diff, by a reviewer with no prior context who did not read this file, found no defect in the code, the types, the SQL, the tests or the README. Two of its findings went to the implementer and are logged above as S1 and S2. Its third, a README sentence or a live test for the left-to-right evaluation of `SET` on MySQL and MariaDB, is declined: the operator had that text and those tests removed in slice 4.
 - The operator answered that a local run of the whole integration suite is not wanted, and a hook forbids it. The final integration gate is the 12 files under `test/integration/test/sql-orm-client/` and the 5 under `test/integration/test/ports/` that run a nested `update` or `updateAll`, plus the MySQL live tests.
 - After round 5, `main` gained #31296 (slice 1, typed `fns` conditions) and the branch was rebased onto it with `git rebase origin/main`, without conflicts. The commit ids in the round notes are those before this rebase. The implementer re-runs the gates on the rebased branch before the pull request opens.
+- 2026-12-03, at the operator's request, the branch was rebased onto `origin/main` at `d546693bc1396` a third time, after the pull request (#31339) had opened. Main had gained #31350, which renames the single-row writes: a collection's and a relation mutator's `update` and `delete` are `updateFirst` and `deleteFirst`, and `RelationMutationUpdate` is `RelationMutationUpdateFirst`. The implementer resolved the conflicts (`types.ts`, the README, the skill reference, `api.txt`) and renamed this slice's tests, README text and upgrade fragments in five commits on top. The commit ids in rounds 1 to 5 are those before this rebase. The tip before it is kept on the local branch `backup/nested-update-callback-pre-rebase-3`.
+- The slice spec, the dispatch plan, the spike record and the round notes before round 6 say `update` for the single-row method, as it was named when they were written. Since #31350 that method is `updateFirst`; the design, the edge cases and the done conditions are otherwise unchanged. Those texts are left as written, as #31350 left `projects/`.
+- The integration gate was run again on the rebased tip `322948c13c4ae`: the 12 files under `test/integration/test/sql-orm-client/` and the 5 under `test/integration/test/ports/`, 17 files and 217 tests passed; the MySQL and MariaDB live tests, 18 files, 184 passed and 1 skipped. This closes the scoreboard row round 6 left open.
+- Size after the third rebase: 822 changed hand-written lines against `main` (784 added, 38 removed).
