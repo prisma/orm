@@ -65,7 +65,7 @@ export function errorBigDecimalNotDecimal128(
     'RUNTIME.ENCODE_FAILED',
     `Codec '${codecId}' cannot write the BigDecimal ${shown} as a Decimal128: ${broken.join('; ')}.`,
     {
-      why: 'The codec writes every digit of a BigDecimal and rounds none, and a Decimal128 holds a value exactly only within its 34 significant digits and its range of exponents.',
+      why: 'A Decimal128 holds at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144, and the codec writes the BigDecimal only as a Decimal128.',
       fix: 'Pass a BigDecimal of at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144.',
       meta: { codecId, received: shown },
     },
