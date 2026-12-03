@@ -282,4 +282,77 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
       SERVER,
     );
   });
+
+  it('applies a bare Decimal @default(1.50), which verifies strictly and plans nothing more, and reports a default that really differs', async () => {
+    const { contract } = await emitFixture('big-decimal-defaults');
+    await withMysqlDatabase(
+      ({ url }) =>
+        withDriver(url, async (driver, family) => {
+          const applied = await apply(
+            family,
+            driver,
+            await plan(driver, family, contract),
+            contract,
+          );
+          if (!applied.ok) throw applied.failure;
+          const verify = async () =>
+            family.verifySchema({
+              contract,
+              schema: await family.introspect({ driver, contract }),
+              strict: true,
+              frameworkComponents,
+            });
+          const verified = await verify();
+          const again = await plan(driver, family, contract);
+          const { rows } = await driver.query<{ COLUMN_NAME: string; COLUMN_DEFAULT: string }>(
+            "SELECT COLUMN_NAME, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Price' AND COLUMN_NAME <> 'id' ORDER BY COLUMN_NAME",
+          );
+          await driver.query('ALTER TABLE `Price` ALTER COLUMN `bare` SET DEFAULT 1.6');
+          const changed = await verify();
+          const planChanged = mariadb.migrations
+            .createPlanner(mariadbAdapter.create(controlStack))
+            .plan({
+              contract,
+              schema: await family.introspect({ driver, contract }),
+              policy: EVERY_CLASS,
+              fromContract: null,
+              origin: null,
+              statements: [],
+              frameworkComponents,
+              spaceId: 'app',
+              snapshotsImportPath: '../../snapshots',
+            });
+          expect({
+            verified: verified.ok ? true : verified,
+            planAgain: again.operations.length,
+            stored: rows,
+            changedOk: changed.ok,
+            changedIssues: JSON.stringify(changed).includes('column:bare'),
+            changedScaledIssue: JSON.stringify(changed).includes('column:scaled'),
+            planAfterChange:
+              planChanged.kind === 'success'
+                ? planChanged.plan.operations.length
+                : planChanged.conflicts.map(({ kind, summary }) => ({ kind, summary })),
+          }).toEqual({
+            verified: true,
+            planAgain: 0,
+            stored: [
+              { COLUMN_NAME: 'bare', COLUMN_DEFAULT: `1.5${'0'.repeat(29)}` },
+              { COLUMN_NAME: 'scaled', COLUMN_DEFAULT: '1.50' },
+            ],
+            changedOk: false,
+            changedIssues: true,
+            changedScaledIssue: false,
+            planAfterChange: [
+              {
+                kind: 'unsupportedOperation',
+                summary:
+                  "Changing a column's default is not yet supported by the migration planner (Price)",
+              },
+            ],
+          });
+        }),
+      SERVER,
+    );
+  });
 });
