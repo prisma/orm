@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.prisma"
       matches:
-        - '(?:\n[ \t]+|\{[ \t]*)[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?!\([^)]*(?<![\w$])as[ \t]*:)'
+        - '(?:\n[ \t]*|\{[ \t]*)[A-Za-z_]\w*[ \t]+(?:=[ \t]*)?Decimal(?![\w$])(?![ \t]*\{)(?!\([^)]*(?<![\w$])as[ \t]*:)'
   - id: ts-decimal-reads-a-bigdecimal
     summary: |
       In a TypeScript contract on PostgreSQL, MySQL, MariaDB or MongoDB, `type.Decimal(...)` now reads and writes a `BigDecimal`. To keep reading decimal text, call `type.Decimal({ as: 'string', ... })` with the other options; to take the new value, pass and read `BigDecimal` values.
@@ -89,7 +89,7 @@ A type alias written with `Decimal`, such as `types { Money = Decimal(precision:
    ```
 
    - A write, a filter value and an update operand take a `BigDecimal` only, MongoDB's `inc` and `mul` included: in an update callback `(u) => [u.amount.inc(new BigDecimal('0.5'))]` on a `Decimal` field `amount`. A string, a `number` or a `bigint` is refused with `RUNTIME.ENCODE_FAILED`.
-   - A value read from the field, and the `sum`, `min` and `max` of the field (and its `avg` on PostgreSQL), is a `BigDecimal`. `avgDecimal`, PostgreSQL's exact mean, still reads decimal text.
+   - A value read from the field is a `BigDecimal`. On PostgreSQL, MySQL and MariaDB so are the `sum`, `min` and `max` of the field, and its `avg` on PostgreSQL; `avgDecimal`, PostgreSQL's exact mean, still reads decimal text. On MongoDB a query-builder `group` accumulator over a `Decimal` field, such as `acc.sum`, returns the driver's `Decimal128` at run time, whichever `as` the field has, although `acc.sum`, `acc.min` and `acc.max` are typed as the field's value.
    - `invoice.total.gt(...)` above is the query builder's filter method. The `BigDecimal` class names its own comparisons differently: to compare two `BigDecimal`s in your own code, use `a.eq(b)`, `a.lessThan(b)` and `a.greaterThan(b)`. The operators `<` and `>` compare the two values' text, not their numbers, and `===` compares whether they are the same object. `new BigDecimal('NaN').eq(new BigDecimal('NaN'))` is `false`.
    - Make a `BigDecimal` from text, `new BigDecimal('0.1')`: from a `number` it takes the text JavaScript prints for it, so `new BigDecimal(0.1 + 0.2)` is `0.30000000000000004`.
    - A `BigDecimal` keeps no trailing zeros: `new BigDecimal('1.50').toString()` is `"1.5"`, and `JSON.stringify` writes it as the JSON string `"1.5"`, so an API that returned `"12.50"` now returns `"12.5"`. The class has no method that prints a fixed number of digits after the point, such as `toFixed`. A value read from a `decimal(10,2)` column that holds `1.50` prints `1.5`. On MongoDB a value written, or read and written back, is stored as `1.5` where it held `1.50`; queries find it either way.
@@ -114,7 +114,7 @@ A Prisma 7 or Prisma 6 schema has no `as` option. To read decimal text for one o
 
 ## `ts-decimal-reads-a-bigdecimal`
 
-In a TypeScript contract on PostgreSQL, MySQL, MariaDB or MongoDB, add `as: 'string'` to keep decimal text, keeping the other options. Leave a SQLite contract's `type.Decimal()` as it is: it has no `as` option.
+In a TypeScript contract on PostgreSQL, MySQL, MariaDB or MongoDB, add `as: 'string'` to keep decimal text, keeping the other options. Leave a SQLite contract's `type.Decimal()` as it is: it has no `as` option. The upgrade tool finds calls written `type.Decimal(`. It does not find them in a contract that renames `type`, when it destructures the callback's argument (`({ type: t, field }) => …`) or imports the standalone `type` from the contract builder (`import { type as t }`); search such a contract for `.Decimal(` by hand.
 
 ```ts
 field.column(type.Decimal({ as: 'string', precision: 10, scale: 2 })); // was type.Decimal({ precision: 10, scale: 2 })
