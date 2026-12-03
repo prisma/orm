@@ -115,7 +115,7 @@ Your contract requires unrecognized database capabilities (db.someNewThing). The
 
 ## MySQL, MariaDB and SQLite
 
-These databases follow the same rules as PostgreSQL. Each target holds a table of which version provides which capability, with one row today, the oldest supported version. The table's keys are a major and minor version. A blank means Prisma does not use that feature on that target; it is not a claim about what the database can do.
+These databases follow the same rules as PostgreSQL. Each target holds a table of which version provides which capability, with one row today, the oldest supported version: `mysqlCapabilitiesByVersion` in `@prisma/orm-target-mysql/target/server-version`, `mariadbCapabilitiesByVersion` in `@prisma/orm-target-mariadb/target/server-version` and `sqliteCapabilitiesByVersion` in `@prisma/orm-target-sqlite/target/server-version`. The table's keys are a major and minor version. A blank means Prisma does not use that feature on that target, for the reason given below where there is one; it is not a claim that the database lacks the feature.
 
 | Capability | MySQL `'8.4'` | MariaDB `'10.11'` | SQLite `'3.38'` |
 | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ These databases follow the same rules as PostgreSQL. Each target holds a table o
 | `db.insertOnConflictWithoutTarget` | | | yes |
 | `db.insertOnConflictTarget` | | | yes |
 
-MySQL and MariaDB have none of the three `db.insertOnConflict…` keys. `ON DUPLICATE KEY UPDATE` fires on any unique key, so it cannot be limited to named conflict columns (`db.insertOnConflictTarget`). Skipping a conflicting row would need `INSERT IGNORE`, which also turns foreign-key and `NOT NULL` errors into warnings, so the adapter refuses it (`db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`). Each driver declares `conn.interactiveTransactions`; MariaDB's driver is MySQL's. The adapters declare none.
+MySQL and MariaDB have none of the three `db.insertOnConflict…` keys. `ON DUPLICATE KEY UPDATE` fires on any unique key, so it cannot be limited to named conflict columns (`db.insertOnConflictTarget`). Skipping a conflicting row would need `INSERT IGNORE`, which also turns foreign-key and `NOT NULL` errors into warnings, so the adapter refuses it (`db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`). Each driver, MySQL's and SQLite's, declares `conn.interactiveTransactions`; MariaDB's driver is MySQL's. The adapters declare none.
 
 Each package exports the row and the driver's list from `/contract-builder` and `/config`:
 
@@ -142,11 +142,19 @@ The list is required, with no default:
 
 - A TypeScript contract lists them in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, …)`.
 - A Prisma schema lists them in the config's contract entry: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`. A bare `.prisma` path is refused with the entry to write, and a `.ts` path with `requiredCapabilities` beside it is refused.
-- A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it. A source given no list is not refused: it emits a contract that requires nothing (`[]`), so every feature that needs a capability is refused. This is a known gap.
+- A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it. A source given no list is not refused: it emits a contract that requires nothing (`[]`), so each feature that needs a capability is refused when it is used. This is a [known gap](../../projects/capabilities-by-database-version/deferred.md#a-contract-source-given-no-capabilities-is-not-refused).
 
 `prisma7Schema` is PostgreSQL's only; these targets have no Prisma 7 schema source.
 
-A missing list in `defineContract` or the config's entry is a type error. A missing or empty list there is refused at run time with `CONTRACT.ARGUMENT_INVALID` and the line to write with its import.
+A missing list in `defineContract` or the config's entry is a type error. A missing or empty list there is refused at run time with `CONTRACT.ARGUMENT_INVALID` and the line to write with its import. For a Prisma schema given by its path alone:
+
+```text
+A Prisma schema lists the capabilities it requires in the config. Replace contract: './prisma/contract.prisma' with:
+
+contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }
+
+import { mysql8_4, mysqlDriver } from '@prisma/orm-mysql/config';
+```
 
 The checks are PostgreSQL's (see [Where each check happens](#where-each-check-happens)), except how the version is read. Signing and the migration commands read the version with `SELECT VERSION()` on MySQL and MariaDB and `SELECT sqlite_version()` on SQLite, and compare the leading version numbers: MySQL `8.4.3-log` reads as 8.4.3, which reads with the row `'8.4'`. A database older than MySQL 8.4, MariaDB 10.11 or SQLite 3.38 is refused:
 
@@ -154,7 +162,15 @@ The checks are PostgreSQL's (see [Where each check happens](#where-each-check-ha
 This release of Prisma requires MySQL 8.4 or later. This database runs MySQL 8.0.36. Upgrade the database to MySQL 8.4 or later.
 ```
 
-A MySQL-compatible server is judged by the version it reports, so one that reports MySQL 8.0, such as Aurora MySQL 3 or TiDB, is refused. A server behind ProxySQL is refused when ProxySQL answers `SELECT VERSION()` itself, which it does when its `mysql-select_version_forwarding` setting is 0; by default it forwards the statement to the server. [ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) links each vendor's documentation. SQLite's version is that of the SQLite library in the process that runs the command, for Node usually the SQLite it bundles. The client's compile-time and start-up checks of the `conn.` keys run on every SQL client.
+A MySQL-compatible server is judged by the version it reports. These setups are refused, each with its remedy; [ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md#signing-checks-the-database) links each vendor's documentation:
+
+- MySQL 8.0 to 8.3, and MariaDB before 10.11: upgrade the database.
+- Aurora MySQL 3, which reports a MySQL 8.0 version: move to Aurora MySQL 8.4.
+- TiDB, which reports `8.0.11-TiDB-…` by default: set its `server-version` setting to 8.4 or later.
+- Vitess before 23, which reports an older version by default: set `mysql_server_version`, or move to Vitess 23, whose default is 8.4.
+- A server behind ProxySQL when ProxySQL answers `SELECT VERSION()` itself, which it does when `mysql-select_version_forwarding` is 0, or 2 and it cannot forward: set the setting back to its default, 3, which forwards the statement to the server.
+
+SQLite's version is that of the SQLite library in the process that runs the command, for Node usually the SQLite it bundles. The client's compile-time and start-up checks of the `conn.` keys run on every SQL client.
 
 ## MongoDB
 

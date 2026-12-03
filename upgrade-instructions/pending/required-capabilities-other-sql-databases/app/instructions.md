@@ -2,14 +2,14 @@
 changes:
   - id: other-sql-oldest-supported-version-enforced
     summary: |
-      `prisma db sign`, `db verify`, `db migrate`, `db update` and `db init` now refuse a database older than the oldest version Prisma supports: MySQL 8.4, MariaDB 10.11, SQLite 3.38. Every MySQL 8.0 to 8.3 server is refused, and so is a MySQL-compatible server that reports a MySQL 8.0 version, such as Aurora MySQL 3 or TiDB, and a server behind ProxySQL when ProxySQL answers `SELECT VERSION()` itself. No setting relaxes the check. Check the database's version before any other change; on an older database, stay on 8.0.0-rc.28.
+      `prisma db sign`, `db verify`, `db migrate`, `db update` and `db init` now refuse a database older than the oldest version Prisma supports: MySQL 8.4, MariaDB 10.11, SQLite 3.38. Every MySQL 8.0 to 8.3 server is refused, and so is a MySQL-compatible server that reports a MySQL 8.0 version, such as Aurora MySQL 3 or TiDB, and a server behind ProxySQL when ProxySQL answers `SELECT VERSION()` itself. No Prisma setting relaxes the check. Check every database's version before any other change; on an older database, stay on the release you are on.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '@prisma/orm-(?:mysql|mariadb|sqlite)/config[''"]'
   - id: other-sql-contract-lists-required-capabilities
     summary: |
-      A MySQL, MariaDB or SQLite contract now lists every capability it requires, where the contract is written, and the list is required. A TypeScript contract writes it in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ...)`. A Prisma schema's config entry becomes `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`. MariaDB's lists are `mariadb10_11` and `mariadbDriver`, SQLite's `sqlite3_38` and `sqliteDriver`; import them beside `defineContract` or `defineConfig`. A contract without the list is a type error, and is refused when the config is loaded. Then run `prisma contract emit`, commit what it writes, and sign each existing database with `prisma db sign --no-advance-ref` once the new code is deployed against it.
+      A MySQL, MariaDB or SQLite contract now lists every capability it requires, in its own source (`defineContract`, or the config's contract entry for a Prisma schema), and the list is required. A TypeScript contract writes it in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ...)`. A Prisma schema's config entry becomes `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`. MariaDB's lists are `mariadb10_11` and `mariadbDriver`, SQLite's `sqlite3_38` and `sqliteDriver`; import them beside `defineContract` or `defineConfig`. A contract without the list is a type error, and is refused when the config is loaded. Then run `prisma contract emit`, commit what it writes, and sign each existing database with `prisma db sign --no-advance-ref` once the new code is deployed against it.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -30,7 +30,7 @@ changes:
         - '\b(?:mysql|mariadb|sqlite)AdapterCapabilities\b'
   - id: other-sql-capability-keys-removed
     summary: |
-      MySQL, MariaDB and SQLite contracts no longer list `db.limit`, `db.orderBy`, `db.foreignKeys` or `db.enums`. Nothing read them as capabilities. Remove them from any list written by hand. The ORM client's `db.enums` accessor is unrelated and unchanged.
+      MySQL, MariaDB and SQLite contracts no longer list `db.limit`, `db.orderBy`, `db.foreignKeys` or `db.enums`. Nothing read them as capabilities. Remove them from any list written by hand in TypeScript. Never edit `contract.json` by hand: `prisma contract emit` removes them from it. The client's `db.enums` accessor is unrelated and unchanged.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,json}"
       matches:
@@ -62,17 +62,26 @@ Before any other change, check the version of every database the project uses: d
 - **MySQL and MariaDB:** run `SELECT VERSION();` against the database, for example in the `mysql` client. The leading numbers are the version Prisma reads: `8.4.3-log` is 8.4.3, and `10.11.6-MariaDB` is 10.11.6.
 - **SQLite:** the version is that of the SQLite library in the process that runs the command, which for Node is usually the SQLite bundled with Node. Run `node -p process.versions.sqlite` with the Node the project uses. A Node built to use the system's SQLite reports that library's version.
 
-These setups worked before without a check and are now refused:
+If you cannot read the version of a database, such as production, ask the user for it, and stop until you know it.
 
-- MySQL 8.0, 8.1, 8.2 and 8.3, and MariaDB before 10.11.
-- A MySQL-compatible server that reports a MySQL version older than 8.4. Aurora MySQL 3 reports 8.0, and TiDB reports `8.0.11-TiDB-…` unless its `server-version` setting is changed. Vitess reports the version its `mysql_server_version` setting names, older than 8.4 by default before Vitess 23. Run `SELECT VERSION();` to see what a server reports.
-- A server behind ProxySQL when ProxySQL answers `SELECT VERSION()` itself, which it does when its `mysql-select_version_forwarding` setting is 0. By default ProxySQL forwards the statement to the server.
+These setups worked before without a check and are now refused. Each has a remedy:
 
-No setting relaxes the check. If any database is older, do not make the changes below: stay on 8.0.0-rc.28 until the database is upgraded. On this release, every Prisma command that reads or changes that database (`db sign`, `db verify`, `db migrate`, `db update`, `db init`) would refuse it, so the project could not sign the database again after emitting.
+| Setup | What it reports | Remedy |
+| --- | --- | --- |
+| MySQL 8.0, 8.1, 8.2 or 8.3 | Its own version | Upgrade to MySQL 8.4. |
+| MariaDB before 10.11 | Its own version | Upgrade to MariaDB 10.11. |
+| Aurora MySQL 3 | A MySQL 8.0 version | Move to Aurora MySQL 8.4, which reports 8.4 and is accepted. |
+| TiDB | `8.0.11-TiDB-…` by default | Set TiDB's `server-version` setting to report 8.4 or later. |
+| Vitess before 23 | The version its `mysql_server_version` setting names, older than 8.4 by default | Set `mysql_server_version` to the MySQL version of the servers behind it, 8.4 or later, or move to Vitess 23, whose default is 8.4. |
+| A server behind ProxySQL | The server's version by default; ProxySQL's own `mysql-server_version` when `mysql-select_version_forwarding` is 0, or is 2 and cannot forward | Set `mysql-select_version_forwarding` back to its default, 3, which always forwards the statement to the server. |
+
+A setting that makes a server report 8.4 is right only when the server behaves as MySQL 8.4 does for the features in `mysql8_4`. Run `SELECT VERSION();` to see what a server reports. No Prisma setting relaxes the check.
+
+If any database is older and the remedy cannot be applied now, do not make the changes below: stay on the release you are on until the database is upgraded. If the Prisma packages were already bumped to this release, revert the bump, and stop. On the release you are on, the application keeps working against that database as before. On this release, every Prisma command that reads or changes that database (`db sign`, `db verify`, `db migrate`, `db update`, `db init`) refuses it.
 
 ## `other-sql-contract-lists-required-capabilities`
 
-A capability is a fact that a database version or a connection provides, and that a contract requires. Its key names who provides it: `db.` for the database, such as `db.jsonAgg`, and `conn.` for the connection, such as `conn.interactiveTransactions`. A contract's capabilities used to come from the adapter. Now the contract lists every capability it requires, where it is written, and nothing is added to the list.
+A capability is a fact that a database version or a connection provides, and that a contract requires. Its key names who provides it: `db.` for the database, such as `db.jsonAgg`, and `conn.` for the connection, such as `conn.interactiveTransactions`. A contract's capabilities used to come from the adapter. Now the contract lists every capability it requires in its own source, `defineContract` for a TypeScript contract and the config's contract entry for a Prisma schema, and nothing is added to the list.
 
 Each package exports, from `/contract-builder` and from `/config`, the list of its oldest supported version and the list of its driver's connection:
 
@@ -140,7 +149,7 @@ export default definePrismaConfig({
 
 A `contract` that names a `.ts` file stays a string; its list is in `defineContract`.
 
-To stop requiring a capability, filter it out of the list:
+To stop requiring a capability, filter it out of the list. For example, `db.defaultInInsert` lets the ORM write `DEFAULT` as a value in a multi-row insert. A project on a MySQL-compatible server that rejects that syntax leaves it out, and the ORM then splits such an insert into one insert per set of columns:
 
 ```ts
 requiredCapabilities: [...mysql8_4.filter((capability) => capability !== 'db.defaultInInsert'), ...mysqlDriver],
@@ -150,16 +159,27 @@ A TypeScript contract or config without the list fails to type-check, and the er
 
 ### Emit, commit and sign
 
-1. Run `prisma contract emit`. The emitted `contract.json` and `contract.d.ts` now list exactly the keys written, sorted. Commit them. If the project has a migration snapshot of the current contract, under `migrations/snapshots/<hash>/`, emit rewrites its list and its profile hash (the hash of the contract's capability list, which a database's signature records) and reports the snapshot it rewrote; commit those files too. Leave every other snapshot as it is: emit does not change them, and no command needs them changed. The tables and columns the contract describes do not change, so no migration is needed.
-2. Deploy the new code to each environment, then sign each database that existed before that deploy, development and test databases included:
+1. Run `prisma contract emit`. The emitted `contract.json` and `contract.d.ts` now list exactly the keys written, sorted. Commit them. The tables and columns the contract describes do not change, so no migration is needed.
+2. Check emit's output for a rewritten migration snapshot. A migration snapshot is the copy of a contract that the migration history keeps, under `migrations/snapshots/<hash>/` (`contract.json` and `contract.d.ts`). When the project has a snapshot of the current contract, emit rewrites its list and its profile hash (the hash of the contract's capability list) and names the snapshot in its output; commit those files. If emit warns `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`, it could not rewrite the snapshot; follow the warning's next step, which is to restore the snapshot from version control, or bring it to this release's form, and run emit again. Run emit with the CLI: the Vite plugin's emit does not rewrite snapshots. Leave every other snapshot as it is: emit does not change them, and no command needs them changed.
+3. Deploy the new code to each environment, then sign each database that existed before that deploy, development and test databases included.
 
-   ```sh
-   prisma db sign --no-advance-ref
-   ```
+A database's signature records which contract it was last checked against, and the client and `prisma db verify` compare it with the contract the code carries. Sign after the deploy: signed before it, the old code still running would see a signature that does not match its contract.
 
-   `db sign` checks the database's version and schema against the emitted contract, then records the new list in the database's signature. It changes no table. `--no-advance-ref` keeps it from writing files into the checkout it runs from. A database whose change policy permits only migrations, usually production, refuses `db sign`; for it, add `--force`, which overrides only that refusal and still checks the schema.
+```sh
+prisma db sign --no-advance-ref
+```
 
-A database created after the deploy needs no `db sign`: `prisma db migrate` creates and signs it. Do not run `db sign` on an empty database; it checks the contract against the empty schema, which does not match.
+`db sign` checks the database's version and schema against the emitted contract, then records the new list in the database's signature. It changes none of the application's tables. `--no-advance-ref` keeps it from moving the `db` ref, the file under `migrations/` that records which contract each database was last moved to, so it writes no files into the checkout the deploy runs from.
+
+A database's change policy says which commands may change it. A database whose change policy permits only migrations, usually production, refuses `db sign`. For it, run:
+
+```sh
+prisma db sign --no-advance-ref --force
+```
+
+`--force` overrides only that refusal; `db sign` still checks the schema and leaves the policy as it was.
+
+`prisma db migrate` does not sign an existing database for the new list, so a deploy that runs `db migrate` on start still needs the `db sign` line. A database created after the deploy (for MySQL and MariaDB, one whose tables `db migrate` creates in an empty database; for SQLite, a new database file) needs no `db sign`: `prisma db migrate` creates its tables and signs it. Do not run `db sign` on an empty database; it checks the contract against the empty schema, which does not match.
 
 Until a database is signed again, `prisma db verify` fails on it with `CONTRACT.SIGNATURE_MISMATCH`, and a client given a `log` option logs one `CONTRACT.SIGNATURE_MISMATCH` warning. Queries still run.
 
@@ -176,7 +196,7 @@ prismaContract('./prisma/contract.prisma', {
 });
 ```
 
-Without it, the contract now requires nothing, and nothing refuses it: every feature that needs a capability, such as `transaction()`, is refused. Then emit, commit and sign as above.
+Without it, the contract now requires nothing. Loading the config accepts it, and each feature that needs a capability, such as `transaction()`, is refused when it is used. Then emit, commit and sign as above.
 
 A PostgreSQL config that does this is covered by the change `postgres-config-without-define-config-passes-capabilities` in the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade instructions; leave it as it is.
 

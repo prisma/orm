@@ -1,6 +1,11 @@
 # ADR 222 — Version support policy for Prisma Next
 
-**Status:** Accepted — PostgreSQL floor amended by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md); the CLI's copy of the server floors removed by [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md); when a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30; MySQL, MariaDB and SQLite floors added and enforced by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), 2026-12-04
+**Status:** Accepted. Amended since:
+
+- PostgreSQL floor lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md).
+- The CLI's copy of the server floors removed by [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md).
+- When a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30.
+- MySQL, MariaDB and SQLite floors added, and enforced by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), 2026-12-04.
 **Date:** 2026-05-31
 **Linear:** TML-1810, TML-1809
 
@@ -16,10 +21,10 @@ Some floors depart from this principle:
 
 - **MongoDB:** the floor is 8.0, and the tests run 8.2.
 - **Bun and Deno:** CI does not run them.
-- **SQLite:** the floor is 3.38, the version whose `->` operator Prisma's own tables use, and CI's Node bundles a newer SQLite. A floor at the tested version would refuse the older SQLite that earlier Node 24 releases may bundle, which Prisma supports.
-- **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature the capability tables need, as [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) records for PostgreSQL 15.
+- **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Node 24.0 and 24.1 bundle a SQLite older than 3.50.0, which Node 24.2.0 brought in ([Node 24 changelog](https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md), the `deps: update sqlite` entries). A floor at the tested version would refuse the SQLite those earlier Node 24 releases bundle, and Prisma supports them.
+- **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
 
-The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these departures yet. Each must be settled before those packages become Generally Available.
+The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these departures yet. Each of those four must be settled before its package becomes Generally Available. Bun and Deno are a separate gap: CI does not run them, and closing it means adding them to CI.
 
 The ratified floor table:
 
@@ -100,8 +105,19 @@ Each target package is the authoritative source of truth for its database server
 
 The correct sequence for raising a DB floor:
 
-1. Update the constant: `src/core/server-version-range.ts` in a SQL target, `src/core/server-version.ts` in MongoDB's.
-2. On a SQL target, make the capability table's first row the new floor, in the target's `src/core/server-version.ts`. The test that pins the table then fails until its expected first row is updated too. A raised floor removes the rows below it and their exported lists, such as `postgres15`, which is a breaking change.
+Where each SQL target keeps its floor and its table, in its target package:
+
+| Target | Floor constant (`src/core/server-version-range.ts`) | Capability table (`src/core/server-version.ts`) |
+| --- | --- | --- |
+| PostgreSQL | `POSTGRES_MIN_SERVER_VERSION`, the first entry of `postgresVersions` | `postgresCapabilitiesByVersion` |
+| MySQL | `MYSQL_MIN_SERVER_VERSION` | `mysqlCapabilitiesByVersion` |
+| MariaDB | `MARIADB_MIN_SERVER_VERSION` | `mariadbCapabilitiesByVersion` |
+| SQLite | `SQLITE_MIN_VERSION` | `sqliteCapabilitiesByVersion` |
+
+MongoDB's constant, `MONGO_MIN_SERVER_VERSION`, is in its target's `src/core/server-version.ts`.
+
+1. Update the floor. On PostgreSQL, remove the versions below the new floor from `postgresVersions`, whose first entry is the constant. On MySQL, MariaDB and SQLite, change the constant. On MongoDB, change its constant.
+2. On a SQL target, make the capability table's first row the new floor. The test that pins the table then fails until its expected rows are updated too. A raised floor removes the rows below it and their exported lists, such as `postgres15`, which is a breaking change. When no row exists at the new floor, add one: raising MySQL from 8.4 to 9.4 replaces the row `'8.4'` with `'9.4'`, holding at least what `'8.4'` held, and the facade's `mysql8_4` with `mysql9_4`.
 3. Update the test infrastructure to match the new floor. For PostgreSQL, MySQL and MariaDB, that is the service-container image tags in `.github/workflows/ci.yml` and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so set the version it downloads to the new floor. SQLite has no container: its tests use the SQLite of the Node CI runs, which must be at least the new floor.
 
 ---
@@ -109,7 +125,7 @@ The correct sequence for raising a DB floor:
 ## Consequences
 
 - The `prisma-next init` scaffold's `.env.example` and the "Requirements" section of `prisma-next.md` reflect accurate, tested server floors (PostgreSQL 15 per [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), MongoDB 8.0) rather than the out-of-date values that preceded this ADR.
-- Consumers running PostgreSQL 14 or older, or MongoDB 6.x–7.x, are outside our supported range; PostgreSQL 15 and 16 are supported.
-- Consumers running MySQL 8.0 to 8.3, MariaDB before 10.11, or a MySQL-compatible server that reports a MySQL 8.0 version, such as Aurora MySQL 3 or TiDB, are refused by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists the cases, ProxySQL among them). Given that PostgreSQL 14 reaches end of life in November 2026 and MongoDB 6.x is well behind the current release, this is an acceptable trade-off.
+- Consumers running PostgreSQL 14 or older, or MongoDB 6.x–7.x, are outside our supported range; PostgreSQL 15 and 16 are supported. Given that PostgreSQL 14 reaches end of life in November 2026 and MongoDB 6.x is well behind the current release, this is an acceptable trade-off.
+- Consumers running MySQL 8.0 to 8.3, MariaDB before 10.11, or a MySQL-compatible server that reports a MySQL 8.0 version, such as Aurora MySQL 3 or TiDB, are refused by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists the cases and their remedies). These packages are Early Access, and the capability tables are built on what MySQL 8.4 and MariaDB 10.11 provide, so a server below them would have been checked against features it may lack.
 - The TypeScript optional peer declaration allows downstream tooling (IDEs, LSPs, type-checking pipelines) to surface correct minimum version requirements without forcing a hard install dependency.
 - Raising any floor in the future requires updating the corresponding source-of-truth field (see the sequences above). The TypeScript drift check makes silent drift impossible in CI; the server floors have one source each.
