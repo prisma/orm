@@ -57,9 +57,18 @@ A comparison method on a field of the model accessor returns `FunctionCondition<
 | any of the three with a node among the operands | a node, as today (`AndExpr`, `OrExpr`, `AnyExpression`) |
 | `and()`, `or()` with no operand; `all()` | a node, as today |
 
+Those rows state the value at run time. The type agrees with them when the declared operand types decide the row:
+
+| Declared operands | Result type |
+|---|---|
+| a list of one or more operands, each declared a typed expression | the typed expression of the first two rows above |
+| every operand declared a node, or no operand | `AndExpr`, `OrExpr`, `AnyExpression` |
+| anything else: a spread of an array (`and(...conds)`), or an operand declared `Condition<Contract>` | the node type, or an expression with the codec id of the operands' typed members |
+
 - The functions have no contract, so they take the codec id from their operands (project spec, decision 17). `and(p.title)` compiles and returns an expression of the text codec; `where` rejects it.
 - At run time the result's `returnType.codecId` is the first operand's.
-- The signature that takes nodes is declared last and accepts a node or an expression of any codec that is not a list. `Parameters<typeof and>[number]`, which `@prisma/orm-better-auth` uses, reads that signature.
+- In the third row of the second table the types cannot tell which value the call returns: the array may be empty, and a `Condition<Contract>` may be a node. The result is typed as either, so `and(...conds).not()` and a read of `.exprs` stop compiling; `not(and(...conds))` is written instead. `where`, a relation filter and the three functions accept the result when the operands are conditions of the contract.
+- The last declared signature accepts a node or an expression of any codec that is not a list. `Parameters<typeof and>[number]`, which `@prisma/orm-better-auth` uses, reads that signature.
 
 ### `Condition` and what `where` accepts
 
@@ -92,7 +101,7 @@ All in `@prisma/orm-family-sql`, path `./orm-client`. Each is named in the pull 
 |---|---|
 | `ComparisonMethods` | two optional type parameters; with them the methods return typed conditions |
 | `ModelAccessor`, `CodecField`, `CodecListField` and the exports whose types contain them | a comparison on a field returns a typed condition |
-| `and`, `or`, `not` | return a typed condition when every operand is typed |
+| `and`, `or`, `not` | return a typed condition when every operand is typed; return a node or a typed condition when the operand types do not tell which |
 | `Condition`, `WhereCallbackResult` | take the contract; a use without a type argument stops compiling |
 | `RelationPredicate`, `RelationPredicateInput`, `RelationFilterAccessor`, `ToOneRelationAccessor`, `ToManyRelationAccessor`, the `where` of `Collection` and of a declared-fields fragment | the callback returns the condition type of the contract; an expression of another codec is rejected |
 
@@ -152,6 +161,10 @@ None. Three choices in this spec are not stated in the project spec or the plan.
 - `Condition` and `WhereCallbackResult` take the contract, and a bare use is a recorded break with an upgrade instruction. Not chosen: leaving `where` to accept any codec, and a type parameter for the callback's result on each callback position.
 - Lines of `api-breaks.json` do not count toward the limit of 1,000.
 - `having` comparisons stay nodes.
+
+The operator made a fourth on 2026-12-03, after the review of dispatch 2 (finding F3 in `code-review.md`):
+
+- A call of `and`, `or` or `not` whose operand types do not tell a node from a typed expression is typed as either. Not chosen: keeping it typed as a node, which lets `and(...conds).not()` compile and fail at run time. Not possible in this slice: always returning an expression, because the functions have no codec id when no operand is typed.
 
 ## References
 
