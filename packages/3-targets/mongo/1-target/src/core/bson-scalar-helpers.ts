@@ -384,7 +384,6 @@ const DECIMAL128_SIGNIFICANT_DIGITS = 34;
 const DECIMAL128_LARGEST_PLACE = 6144;
 const DECIMAL128_SMALLEST_PLACE = -6176;
 
-/** The refusal of the decimal text of a BigDecimal that `decimal128Encode` refused, naming each limit of a Decimal128 the value breaks. */
 export function refuseBigDecimalOutsideDecimal128(codecId: string, text: string): never {
   const { digits, exponent } = decimalTextSignificand(text);
   const broken = [

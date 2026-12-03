@@ -141,6 +141,7 @@ describe('mongo/decimal128-bigdecimal@1', () => {
       await expect(codec.toWire(new BigDecimal(value), {})).rejects.toMatchObject({
         code: 'RUNTIME.ENCODE_FAILED',
         message: `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${shown} as a Decimal128: ${broken}.`,
+        why: 'A Decimal128 holds at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144, and the codec writes the BigDecimal only as a Decimal128.',
         fix: 'Pass a BigDecimal of at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144.',
         meta: { codecId: MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, received: shown },
       });
