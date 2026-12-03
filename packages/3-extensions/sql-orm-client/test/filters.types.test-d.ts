@@ -8,6 +8,7 @@ import type { Contract } from './fixtures/generated/contract';
 
 declare const users: Collection<Contract, 'User'>;
 declare const user: ModelAccessor<Contract, 'User', 'public'>;
+declare const condition: Condition<Contract>;
 
 type BooleanCondition<N extends boolean> = Expression<{ codecId: 'pg/bool@1'; nullable: N }>;
 
@@ -30,6 +31,25 @@ describe('and, or and not', () => {
     expectTypeOf(and()).toEqualTypeOf<AndExpr>();
     expectTypeOf(or()).toEqualTypeOf<OrExpr>();
     expectTypeOf(all()).toEqualTypeOf<AnyExpression>();
+  });
+
+  test('of a spread of comparisons are a node or a condition, accepted by where', () => {
+    users.where((u) => {
+      const comparisons = [u.id.eq(1), u.name.eq('a')];
+      expectTypeOf(and(...comparisons)).toEqualTypeOf<AndExpr | BooleanCondition<boolean>>();
+      expectTypeOf(or(...comparisons)).toEqualTypeOf<OrExpr | BooleanCondition<boolean>>();
+      // @ts-expect-error
+      and(...comparisons).not();
+      return not(and(or(...comparisons), and(...comparisons)));
+    });
+  });
+  test('of operands declared Condition are a node or a condition, accepted by where', () => {
+    expectTypeOf(and(...[condition])).toEqualTypeOf<AndExpr | BooleanCondition<boolean>>();
+    expectTypeOf(or(condition, condition)).toEqualTypeOf<OrExpr | BooleanCondition<boolean>>();
+    expectTypeOf(not(condition)).toEqualTypeOf<AnyExpression | BooleanCondition<boolean>>();
+    // @ts-expect-error
+    not(condition).kind;
+    users.where(() => and(not(condition), or(condition)));
   });
 });
 
