@@ -172,7 +172,7 @@ Your other lines keep their carets, and you update as usual. This works where th
 
 The `prisma` tool has version numbers of its own, because it brings together several tools and the ORM is only one of them. `init` installs it, and its line in `package.json` is not one of the lines above.
 
-The tool depends on the ORM's packages at one exact version, and runs the ORM's commands from them. When you run an ORM command, your application's ORM packages must be that version. The tool is being changed to stop before an ORM command when your application has its own, separate copy of the ORM packages, naming both versions and where each is installed. It stops even when the two are the same version installed twice. Until it does, a mismatch shows up as an error that does not name the versions. If an ORM command starts failing after you update `prisma`, either move your application's Prisma lines to the version the tool carries, or install the `prisma` version you had before.
+The tool depends on the ORM's packages at one exact version, and runs the ORM's commands from them. When you run an ORM command, your application's ORM packages must be that version. Since `prisma` 8.0.0-rc.37, the tool stops before an ORM command when your application has its own, separate copy of the ORM packages, naming both versions and where each is installed. It stops even when the two are the same version installed twice. If an ORM command starts failing after you update `prisma`, either move your application's Prisma lines to the version the tool carries, or install the `prisma` version you had before.
 
 ## Installing a version that is not the newest stable one
 
