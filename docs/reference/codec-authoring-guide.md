@@ -446,6 +446,7 @@ The PSL name, TS helper, BSON storage types and application type of every Mongo 
 | `mongo/duration-string@1` | the ISO 8601 duration as written, `PT1H30M` |
 | `mongo/int64@1` | decimal text; a safe-integer `number` is accepted on the way in |
 | `mongo/int64Number@1` | decimal text, as `mongo/int64@1` writes it |
+| `mongo/decimal128-bigdecimal@1` | decimal text without an exponent, or `NaN`, `Infinity` or `-Infinity`, as `mongo/decimal128@1` stores it: the `BigDecimal`'s `toString()`, which has no trailing zeros |
 | `mongo/binary@1` | unwrapped base64 |
 | `mongo/bson@1` | canonical Extended JSON v2 (`EJSON.serialize(value, { relaxed: false })`), after writing each JavaScript number and `Uint8Array` as the BSON type the driver would store: an integer outside the int32 range as `double`, bytes as `binData` |
 
