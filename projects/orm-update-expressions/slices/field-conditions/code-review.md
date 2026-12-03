@@ -14,8 +14,8 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 | 4 | `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile unchanged | met | After the rebase: no file under either in `git diff origin/main HEAD`; implementer reports workspace typecheck 202 of 203 (known `prisma7-adoption`), the demo's `declaration-emit.test.ts`, and better-auth tests (1293). |
 | 5 | Whole integration suite run locally | open | Refused by a hook; with the operator. By path after the rebase: `test/sql-orm-client`, `test/ports`, `test/sql-builder`, `test/contract-builder.test.ts` pass (implementer), including the two contract-builder tests that failed on the old base. |
 | 6 | `pnpm api:check` and upgrade coverage pass | met, records open | After the rebase: `api:update` then `api:check`, `check:upgrade-coverage --mode pr --prev origin/main`, `api:break-reasons` pass (implementer). `pnpm api:compat` still cannot install the last release; no `api-breaks.json` record; with the operator. |
-| 7 | Diff under 1,000 hand-written lines | met | 847 changed lines (758 added, 89 removed) against the merge base with `origin/main` (`git diff origin/main...HEAD`, excluding `projects/`, `api.txt`, `api-breaks.json`). |
-| 8 | Type tests of a field comparison as an update value; stored value on each target whose update-callback tests run locally | partly met (D5); F5 open | Type tests: `boolean-sqlite.test-d.ts` (accepted and rejected by nullability, `and`/`not` value), `mysql/conditions.test-d.ts` (one accepted case). Stored value: SQLite only (`boolean-sqlite.test.ts`). Postgres, whose update-callback tests run locally on PGlite (`update-callback.test.ts`), has none: F5. |
+| 7 | Diff under 1,000 hand-written lines | met | 878 changed lines (788 added, 90 removed) against the merge base with `origin/main`, excluding `projects/`, `api.txt`, `api-breaks.json`. |
+| 8 | Type tests of a field comparison as an update value; stored value on each target whose update-callback tests run locally | met; F7 open (placement) | Type tests: `boolean-sqlite.test-d.ts`, `mysql/conditions.test-d.ts`. Stored value: SQLite (`boolean-sqlite.test.ts`) and Postgres on PGlite (`ports/prisma/functional/blog-update/update-all-comparison.test.ts`, 1 of 1 by the implementer). MySQL live tests need a server. |
 
 ## Subagent IDs
 
@@ -35,6 +35,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 - 2026-12-03, dispatch 4: verdict SATISFIED accepted as it stands.
 - 2026-12-03: the operator decided that a field comparison as an update value is tested in this slice, not left to slice 8. Dispatch 5 (`dispatches/05-update-value-tests.md`) adds the tests. A relation condition as an update value stays in slice 8. The project `plan.md` is not edited; the operator is asked whether slice 8's entry should lose the `popular: p.views.gt(100)` test.
 - 2026-12-03, dispatch 5, round 1: verdict ANOTHER ROUND NEEDED accepted. F5: the operator asked for the test in this slice, so the done condition is not narrowed; the implementer adds a stored-value test on Postgres with an existing fixture that has a boolean column and runs on PGlite (the reviewer's option a), with no new or re-emitted fixture. F6 goes to the implementer as filed.
+- 2026-12-03, dispatch 5, round 2: verdict ANOTHER ROUND NEEDED accepted. F7 goes to the implementer as filed: the Postgres test moves out of `ports/` to the ORM client's integration tests and keeps using the port's fixture.
 
 ## Findings log
 
@@ -75,7 +76,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 
 ### F5 — should-fix — the stored value of a comparison as an update value is not tested on Postgres
 
-**Status: open (dispatch 5, round 1).**
+**Status: resolved in ff7fff5e30430 (placement: F7).**
 
 - **Where:** the spec's done condition "An integration test on each target whose update-callback tests run locally shows the stored value"; tests added only in `test/integration/test/sql-orm-client/boolean-sqlite.test.ts:257-274`.
 - **What is wrong:** Postgres is such a target: main's `test/integration/test/sql-orm-client/update-callback.test.ts` runs the update callback against PGlite. The implementer's reason, that no Postgres fixture that runs against a database has a boolean field, holds for `test/integration/test/sql-orm-client/fixtures/` (only `collection-methods` has one, and only type tests import it), but not for the integration package: Postgres port fixtures with a boolean column run against PGlite through `withPostgresPort`, for example `test/ports/prisma/functional/blog-update/_fixture` (`Post.published`, not nullable) and `test/ports/engines/queries/data_types/bool/_fixture` (`bool`, nullable). So the condition is met for SQLite only.
@@ -83,11 +84,19 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 
 ### F6 — low — the new README bullet omits `isNull`/`isNotNull`, and a comparison is not refused for a Boolean list field
 
-**Status: open (dispatch 5, round 1).**
+**Status: resolved in c5feb1a9039d3.**
 
 - **Where:** `packages/3-extensions/sql-orm-client/README.md:161` (the new bullet) and the list "These are not checked" below it.
 - **What is wrong:** (1) "A comparison is nullable when its field or its argument is nullable (`eq(null)` and `neq(null)` never are)" is false for `isNull()` and `isNotNull()` on a nullable field: `{ active: a.admin.isNull() }` is accepted for the non-null `active` (probe), as the spec's table says. The `fns` bullet of the same README (line 124) names all four. (2) The bullet scopes comparisons to "a Boolean field that is not a list", but a list field does not refuse one: on the port fixture `list_filters/_fixture/base` (`TestModel.bool: boolean[]`), `updateAll((m) => ({ bool: m.id.gt(1) }))` compiles (probe), and Postgres refuses `boolean` for a `boolean[]` column at run time. Main's "These are not checked" list states the same gap for `.returns(...)` only.
 - **Change:** name `isNull()` and `isNotNull()` beside `eq(null)` and `neq(null)`; add to "These are not checked" that a comparison, like a `.returns(...)` of the element codec, is not refused for a Boolean list field.
+
+### F7 — low — the Postgres test is placed in the ported-test corpus, which holds only ports
+
+**Status: open (dispatch 5, round 2).**
+
+- **Where:** `test/integration/test/ports/prisma/functional/blog-update/update-all-comparison.test.ts`.
+- **What is wrong:** `test/integration/test/ports/README.md` defines `ports/` as the behavioral-compatibility corpus "ported faithfully" from two pinned upstream suites, with an accounting invariant (every in-scope upstream test lands in exactly one bucket) and a layout in which a suite directory holds `<suite>.test.ts`, "the port", beside its `_fixture/`. The new file is not a port, has no upstream source and no ledger line in `projects/port-all-tests/checklists/`, and its `describe` title (`ports/prisma/functional/blog-update, …`) presents it as part of the port. No script or lint checks this (searched `scripts/`, `test/integration/scripts/`, the vitest config and the ports README's commands), so nothing fails; the documented rule is what it breaks. That no other test outside `ports/` queries a port's fixture is not a rule: the harness lives at `test/integration/test/_harness/postgres.ts`, outside `ports/`, and the `psl-print` tests already read port fixtures.
+- **Change:** move the test beside main's `test/integration/test/sql-orm-client/update-callback.test.ts`, importing `withPostgresPort` and `timeouts` from `../_harness/postgres` and the `Contract` and JSON from `../ports/prisma/functional/blog-update/_fixture/generated/…`, with a title that does not name the port.
 
 ## Round notes
 
@@ -217,4 +226,16 @@ Diff reviewed: `cde77ab8a0d5a..HEAD` outside `projects/` (9061bc435e127, 57fccce
 **3. README.** The bullet's codec and refusal statements are true (a nullable comparison or combination is refused for a non-null field; a relation filter and an operation result are not offered as values and stay refused, probe: `{ active: a.memberships.some() }` and a node are rejected). It makes no claim about relation conditions or operation results. Two inaccuracies: F6. One more precision, not filed: "a combination … with `and`, `or` and `not`" holds for the first row of that section's table; a combination over a spread or `Condition<Contract>` operands is typed node-or-expression and is refused as a value, which the reader can derive from the section above. The neighbouring sentence change ("an operation of the target or an extension called as a method on a field") is needed: with a comparison now a value, main's "an operation called as a method on a field" would read as refusing comparisons too. It is true: such a method returns a node or a value with comparison methods, both refused. Keep it.
 
 **4. Scope and size.** Only the four files changed; no source. Row 8 added to the scoreboard for the new done condition; 847 lines against the merge base with `origin/main`.
+
+### Dispatch 5, round 2
+
+Diff reviewed: `527c4aae7c5ae..HEAD` outside `projects/` (ff7fff5e30430, c5feb1a9039d3): one new test file and the README.
+
+**F5.** Resolved in substance: the new test runs `updateAll((p) => ({ published: p.title.eq('a') }))` on PGlite and reads back `[{ title: 'a', published: true }, { title: 'b', published: false }]` with an explicit `select` and `orderBy`, a whole-shape assertion. Both rows flip from their created values, so a constant or an unchanged column fails it. `withPostgresPort` creates a dev database per call and closes it (`_harness/postgres.ts`), so the test needs no cleanup, as the port's own tests do not. Its imports and timeout follow `blog-update.test.ts`. Its placement: F7.
+
+**F6.** Resolved. Every statement of the changed bullet is true against the code: nullable when the field, the argument or an element of the list `in`/`notIn` takes is nullable (a prepared list parameter is never nullable, so the field decides there); `isNull()`, `isNotNull()`, `eq(null)`, `neq(null)` never; a combination when an operand is (a wide `boolean` counts as nullable); a nullable one is a type error for a non-null field. Dropping "that is not a list" matches the new last bullet of "These are not checked". On that bullet: my round-1 text said Postgres refuses a `boolean` for a `boolean[]` column at run time. That was my reading of Postgres's assignment rules (it has no assignment cast from `boolean` to `boolean[]`), not something I ran; my probe showed only that the update compiles. The README's "Postgres then decides whether the single boolean fits the column" is true, matches the wording of the `.returns(...)` bullet above it, and tells the reader the type check does not cover the case, which is what F6 asked. Sufficient.
+
+**Ports directory.** F7: no check fails, but the ports README's purpose, accounting invariant and layout make the directory a corpus of ports only.
+
+**Size.** 878 lines against the merge base with `origin/main`.
 
