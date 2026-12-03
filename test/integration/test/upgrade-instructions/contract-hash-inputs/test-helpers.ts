@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
 
 export const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/contract-hash-inputs/app/scripts/contract-hash-inputs/contract-hash-inputs.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-hash-inputs/contract-hash-inputs.ts',
   extension:
-    'upgrade-instructions/pending/contract-hash-inputs/extension/scripts/contract-hash-inputs/contract-hash-inputs.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-hash-inputs/contract-hash-inputs.ts',
 } as const;
 
 export type Audience = keyof typeof SCRIPT_PATHS;

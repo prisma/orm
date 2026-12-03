@@ -122,7 +122,7 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
       await readUserOne(db.orm.public.User);
       events.length = 0;
 
-      await db.orm.public.User.where({ name: 'Alice' }).update({ name: 'Alicia' }, (meta) =>
+      await db.orm.public.User.where({ name: 'Alice' }).updateFirst({ name: 'Alicia' }, (meta) =>
         meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
       );
       const lastTwoEvents = events.slice(-2);
@@ -142,7 +142,7 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
       await readUserOne(db.orm.public.User);
       events.length = 0;
 
-      await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+      await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
         meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
       );
       const writeEvents = [...events];
@@ -162,7 +162,7 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
       events.length = 0;
 
       const duringTransaction = await db.transaction(async (tx) => {
-        await tx.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+        await tx.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
           meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
         );
         const statementsBeforeRead = events.length;
@@ -186,7 +186,7 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
 
       await expect(
         db.transaction(async (tx) => {
-          await tx.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+          await tx.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
             meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
           );
           throw new Error('abort');
@@ -206,10 +206,10 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
   it('invalidates once for each annotated write in db.transaction(fn), after the commit', async () => {
     await withFacade(async ({ db, events }) => {
       const unsetsDuringTransaction = await db.transaction(async (tx) => {
-        await tx.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+        await tx.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
           meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
         );
-        await tx.orm.public.User.where({ id: 2 }).update({ name: 'Robert' }, (meta) =>
+        await tx.orm.public.User.where({ id: 2 }).updateFirst({ name: 'Robert' }, (meta) =>
           meta.annotate(invalidateAnnotation({ keys: ['user-2'] })),
         );
         return unsetsIn(events);
@@ -253,8 +253,10 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
     await withFacade(async ({ db, events, log }) => {
       await readUserOne(db.orm.public.User);
 
-      const updated = await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
-        meta.annotate(invalidateAnnotation({ keys: ['user-1'], meta: { tags: ['users'] } })),
+      const updated = await db.orm.public.User.where({ id: 1 }).updateFirst(
+        { name: 'Alicia' },
+        (meta) =>
+          meta.annotate(invalidateAnnotation({ keys: ['user-1'], meta: { tags: ['users'] } })),
       );
       const eventsBeforeRead = events.length;
       const read = await readUserOne(db.orm.public.User);
@@ -296,7 +298,7 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
     await withFacade(async ({ db, events }) => {
       await readUserOne(db.orm.public.User);
 
-      await db.orm.public.User.where({ id: 1 }).update(
+      await db.orm.public.User.where({ id: 1 }).updateFirst(
         {
           name: 'Alicia',
           posts: (posts) => posts.create([{ id: 900, title: 'Nested', views: 0 }]),
@@ -334,7 +336,7 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
     const failure = new Error('store down');
     await withFacade(
       async ({ db, log }) => {
-        const updated = await db.orm.public.User.where({ id: 1 }).update(
+        const updated = await db.orm.public.User.where({ id: 1 }).updateFirst(
           { name: 'Alicia' },
           (meta) => meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
         );

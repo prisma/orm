@@ -53,10 +53,10 @@ describe('whereUnique', () => {
     expect(unique?.plan.ast).not.toEqual(unfiltered?.plan.ast);
   });
 
-  it('delete writes with the same plan as where with the same object', async () => {
+  it('deleteFirst writes with the same plan as where with the same object', async () => {
     const { db, runtime } = createChainingOrm();
-    await db.Post.whereUnique({ id: 1 }).delete();
-    await db.Post.where({ id: 1 }).delete();
+    await db.Post.whereUnique({ id: 1 }).deleteFirst();
+    await db.Post.where({ id: 1 }).deleteFirst();
     expect(runtime.executions).toHaveLength(2);
     const [unique, filtered] = runtime.executions;
     expect(unique?.plan.ast).toBeDefined();
@@ -425,10 +425,10 @@ describe('whereUnique where a statement names its tables through the scope', () 
     expect(first).toEqual(second);
   });
 
-  it('update writes with the same plans as after where', async () => {
+  it('updateFirst writes with the same plans as after where', async () => {
     const { db, runtime } = createChainingOrm();
-    await db.Post.whereUnique({ id: 1 }).update({ title: 'y' });
-    await db.Post.where({ id: 1 }).update({ title: 'y' });
+    await db.Post.whereUnique({ id: 1 }).updateFirst({ title: 'y' });
+    await db.Post.where({ id: 1 }).updateFirst({ title: 'y' });
     const { first, second, count } = plans(runtime);
     expect(count).toBeGreaterThanOrEqual(2);
     expect(first).toEqual(second);

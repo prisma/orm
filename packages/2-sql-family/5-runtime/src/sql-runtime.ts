@@ -87,6 +87,7 @@ import { runBeforeCompileChain } from './middleware/before-compile-chain';
 import type { SqlMiddleware, SqlMiddlewareContext } from './middleware/sql-middleware';
 import { buildBindSiteParams } from './prepared/bind-site-params';
 import { encodePreparedParams, resolvePreparedSlotValues } from './prepared/encode-prepared';
+import { assertListParametersAvailable } from './prepared/list-parameters';
 import {
   type PreparedStatementExecuteTarget,
   preparedStatementExecute,
@@ -1178,6 +1179,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     callback: PrepareCallback<D, Row>,
   ): Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>> {
     this.ensureCodecRegistryValidated();
+    assertListParametersAvailable(declaration, this.contract);
 
     const bindSiteParams = buildBindSiteParams(declaration);
 

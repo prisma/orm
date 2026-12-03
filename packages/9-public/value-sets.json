@@ -1421,6 +1421,12 @@
       "type": "VerifierInput.mode",
       "status": "input",
       "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "PrismaViteDevServerPayload.type",
+      "status": "input",
+      "reason": "The messages the Vite plugin sends to Vite's dev server; Vite reads them, and nothing hands a value of it to users."
     }
   ]
 }

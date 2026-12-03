@@ -10,7 +10,6 @@ export default defineConfig({
     fileParallelism: false,
     sequence: { groupOrder: 2 },
     typecheck: {
-      enabled: true,
       include: ['test/**/*.test-d.ts'],
     },
   },

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
 
-const APP_GUIDE = 'upgrade-instructions/pending/db-init-db-update-ref-rule/app/instructions.md';
+const APP_GUIDE =
+  'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md';
 
 describe('the db-init-db-update-ref-rule detection', () => {
   const matches = (content: string) =>

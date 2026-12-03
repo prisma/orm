@@ -123,7 +123,9 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OneToOneContract>({ contractJson: oneToOneJson }, async ({ db }) => {
         await seedOneToOne(db, null);
 
-        await db.public.Parent.where({ p: 'p2' }).update({ childOpt: (child) => child.delete() });
+        await db.public.Parent.where({ p: 'p2' }).updateFirst({
+          childOpt: (child) => child.deleteFirst(),
+        });
 
         expect(await parentsOf(db)).toEqual([
           { p: 'p1', childOpt: { c: 'existingChild' } },
@@ -140,8 +142,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OneToOneContract>({ contractJson: oneToOneJson }, async ({ db }) => {
         await seedOneToOne(db, '0');
 
-        await db.public.Parent.where({ p: 'p2' }).update({
-          childOpt: (child) => child.where({ non_unique: '0' }).delete(),
+        await db.public.Parent.where({ p: 'p2' }).updateFirst({
+          childOpt: (child) => child.where({ non_unique: '0' }).deleteFirst(),
         });
 
         expect(await parentsOf(db)).toEqual([
@@ -160,7 +162,9 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
         await db.public.Parent.create({ p: 'p1', p_1: 'p', p_2: '1' });
         await db.public.Child.create({ c: 'c1', c_1: 'c', c_2: '1' });
 
-        await db.public.Parent.where({ p: 'p1' }).update({ childOpt: (child) => child.delete() });
+        await db.public.Parent.where({ p: 'p1' }).updateFirst({
+          childOpt: (child) => child.deleteFirst(),
+        });
 
         expect(await parentsOf(db)).toEqual([{ p: 'p1', childOpt: null }]);
         expect(await db.public.Child.select('c').all()).toEqual([{ c: 'c1' }]);
@@ -174,8 +178,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OneToOneContract>({ contractJson: oneToOneJson }, async ({ db }) => {
         await seedOneToOne(db, '0');
 
-        await db.public.Parent.where({ p: 'p1' }).update({
-          childOpt: (child) => child.where({ non_unique: '1' }).delete(),
+        await db.public.Parent.where({ p: 'p1' }).updateFirst({
+          childOpt: (child) => child.where({ non_unique: '1' }).deleteFirst(),
         });
 
         expect(await parentsOf(db)).toEqual([
@@ -195,8 +199,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OptionalChildContract>({ contractJson }, async ({ db }) => {
         await seedTwoChildren(db);
 
-        await db.public.Parent.where({ p: 'p1' }).update({
-          childrenOpt: (children) => children.where({ c: 'c1' }).delete(),
+        await db.public.Parent.where({ p: 'p1' }).updateFirst({
+          childrenOpt: (children) => children.where({ c: 'c1' }).deleteFirst(),
         });
 
         expect(await childrenOf(db)).toEqual([{ p: 'p1', childrenOpt: [{ c: 'c2' }] }]);
@@ -214,8 +218,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OptionalChildContract>({ contractJson }, async ({ db }) => {
         await seedTwoChildren(db);
 
-        await db.public.Parent.where({ p: 'p1' }).update({
-          childrenOpt: (children) => children.where({ c: 'c1', non_unique: '0' }).delete(),
+        await db.public.Parent.where({ p: 'p1' }).updateFirst({
+          childrenOpt: (children) => children.where({ c: 'c1', non_unique: '0' }).deleteFirst(),
         });
 
         expect(await childrenOf(db)).toEqual([{ p: 'p1', childrenOpt: [{ c: 'c2' }] }]);
@@ -233,8 +237,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OptionalChildContract>({ contractJson }, async ({ db }) => {
         await seedTwoChildren(db);
 
-        await db.public.Parent.where({ p: 'p1' }).update({
-          childrenOpt: (children) => children.where({ c: 'c1', non_unique: '1' }).delete(),
+        await db.public.Parent.where({ p: 'p1' }).updateFirst({
+          childrenOpt: (children) => children.where({ c: 'c1', non_unique: '1' }).deleteFirst(),
         });
 
         expect(await childrenOf(db)).toEqual([
@@ -258,14 +262,14 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
           });
 
           await expect(
-            db.public.Child.where({ c: 'c1' }).update({
+            db.public.Child.where({ c: 'c1' }).updateFirst({
               // @ts-expect-error
-              parentReq: (parent) => parent.delete(),
+              parentReq: (parent) => parent.deleteFirst(),
             }),
           ).rejects.toMatchObject({
             code: 'ORM.OPERATION_UNSUPPORTED',
             meta: {
-              kind: 'delete',
+              kind: 'deleteFirst',
               relation: 'parentReq',
               reason: 'required-foreign-key',
               model: 'Child',
@@ -290,8 +294,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
         async ({ db }) => {
           await seedLinkedParents(db, null);
 
-          await db.public.Child.where({ c: 'c1' }).update({
-            parentOpt: (parent) => parent.delete(),
+          await db.public.Child.where({ c: 'c1' }).updateFirst({
+            parentOpt: (parent) => parent.deleteFirst(),
           });
 
           expect(await linkedParentsOf(db)).toEqual([{ c: 'c1', parentOpt: null }]);
@@ -309,8 +313,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
         async ({ db }) => {
           await seedLinkedParents(db, '0');
 
-          await db.public.Child.where({ c: 'c1' }).update({
-            parentOpt: (parent) => parent.where({ non_unique: '0' }).delete(),
+          await db.public.Child.where({ c: 'c1' }).updateFirst({
+            parentOpt: (parent) => parent.where({ non_unique: '0' }).deleteFirst(),
           });
 
           expect(await linkedParentsOf(db)).toEqual([{ c: 'c1', parentOpt: null }]);
@@ -329,8 +333,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
           await db.public.Parent.create({ p: 'p1', p_1: 'p', p_2: '1' });
           await db.public.Child.create({ c: 'c1', c_1: 'c', c_2: '1' });
 
-          await db.public.Child.where({ c: 'c1' }).update({
-            parentOpt: (parent) => parent.delete(),
+          await db.public.Child.where({ c: 'c1' }).updateFirst({
+            parentOpt: (parent) => parent.deleteFirst(),
           });
 
           expect(await linkedParentsOf(db)).toEqual([{ c: 'c1', parentOpt: null }]);
@@ -348,8 +352,8 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
         async ({ db }) => {
           await seedLinkedParents(db, '0');
 
-          await db.public.Child.where({ c: 'c1' }).update({
-            parentOpt: (parent) => parent.where({ non_unique: '1' }).delete(),
+          await db.public.Child.where({ c: 'c1' }).updateFirst({
+            parentOpt: (parent) => parent.where({ non_unique: '1' }).deleteFirst(),
           });
 
           expect(await linkedParentsOf(db)).toEqual([{ c: 'c1', parentOpt: { p: 'p1' } }]);
@@ -369,15 +373,15 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OptionalChildContract>({ contractJson: manyToManyJson }, async ({ db }) => {
         await seedManyToMany(db);
 
-        await db.public.Parent.where({ p: 'p2' }).update({
+        await db.public.Parent.where({ p: 'p2' }).updateFirst({
           childrenOpt: (children) => [
-            children.where({ c: 'otherChild' }).delete(),
-            children.where({ c: 'c2' }).delete(),
+            children.where({ c: 'otherChild' }).deleteFirst(),
+            children.where({ c: 'c2' }).deleteFirst(),
           ],
         });
         const afterDelete = await childrenOf(db);
-        await db.public.Parent.where({ p: 'p2' }).update({
-          childrenOpt: (children) => children.where({ c: 'c2' }).delete(),
+        await db.public.Parent.where({ p: 'p2' }).updateFirst({
+          childrenOpt: (children) => children.where({ c: 'c2' }).deleteFirst(),
         });
 
         expect(afterDelete).toEqual(manyToManyAfterDeletingC2);
@@ -393,14 +397,14 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OptionalChildContract>({ contractJson: manyToManyJson }, async ({ db }) => {
         await seedManyToMany(db);
 
-        await db.public.Parent.where({ p: 'p2' }).update({
+        await db.public.Parent.where({ p: 'p2' }).updateFirst({
           childrenOpt: (children) => [
-            children.where({ c: 'otherChild', non_unique: '0' }).delete(),
-            children.where({ c: 'c2', non_unique: '0' }).delete(),
+            children.where({ c: 'otherChild', non_unique: '0' }).deleteFirst(),
+            children.where({ c: 'c2', non_unique: '0' }).deleteFirst(),
           ],
         });
-        await db.public.Parent.where({ p: 'p2' }).update({
-          childrenOpt: (children) => children.where({ c: 'c3', non_unique: '1' }).delete(),
+        await db.public.Parent.where({ p: 'p2' }).updateFirst({
+          childrenOpt: (children) => children.where({ c: 'c3', non_unique: '1' }).deleteFirst(),
         });
 
         expect(await childrenOf(db)).toEqual(manyToManyAfterDeletingC2);
@@ -415,10 +419,10 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
       withPostgresPort<OptionalChildContract>({ contractJson: manyToManyJson }, async ({ db }) => {
         await seedManyToMany(db);
 
-        await db.public.Parent.where({ p: 'p2' }).update({
+        await db.public.Parent.where({ p: 'p2' }).updateFirst({
           childrenOpt: (children) => [
-            children.where({ c: 'c2' }).delete(),
-            children.where({ c: 'c3' }).delete(),
+            children.where({ c: 'c2' }).deleteFirst(),
+            children.where({ c: 'c3' }).deleteFirst(),
           ],
         });
 

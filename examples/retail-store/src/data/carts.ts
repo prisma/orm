@@ -17,7 +17,7 @@ export function upsertCart(db: Db, userId: string, items: ReadonlyArray<CartItem
 }
 
 export function clearCart(db: Db, userId: string) {
-  return db.orm.carts.where({ userId }).update({ items: [] });
+  return db.orm.carts.where({ userId }).updateFirst({ items: [] });
 }
 
 export function addToCart(db: Db, userId: string, item: CartItemInput) {
@@ -28,5 +28,5 @@ export function addToCart(db: Db, userId: string, item: CartItemInput) {
 }
 
 export function removeFromCart(db: Db, userId: string, productId: string) {
-  return db.orm.carts.where({ userId }).update((u) => [u.items.pull({ productId })]);
+  return db.orm.carts.where({ userId }).updateFirst((u) => [u.items.pull({ productId })]);
 }

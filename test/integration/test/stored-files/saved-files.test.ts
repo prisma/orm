@@ -151,6 +151,10 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     path: 'packages/2-mongo-family/7-runtime/test/fixtures/contract.json',
     why: 'a type test fixture: only its contract.d.ts is used',
   },
+  ...['mixed', 'upgraded'].map((project) => ({
+    path: `packages/1-framework/3-tooling/migration/test/fixtures/mixed-format-versions/${project}/migrations/snapshots/`,
+    why: 'snapshots in contract shapes an earlier release wrote, kept so the loader test reads a project holding files of both format versions',
+  })),
 ];
 
 function savedFiles(name: string): readonly string[] {
@@ -223,6 +227,10 @@ const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why:
   {
     path: 'test/integration/test/release-candidate-projects/fixtures/',
     why: 'projects as release candidates wrote them',
+  },
+  {
+    path: 'packages/1-framework/3-tooling/migration/test/fixtures/mixed-format-versions/mixed/',
+    why: 'a project before the format version script, as a release candidate wrote it',
   },
 ];
 

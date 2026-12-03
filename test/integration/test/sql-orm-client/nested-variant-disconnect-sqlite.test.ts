@@ -139,7 +139,7 @@ describe('integration/nested variant disconnect on SQLite', () => {
           'taskId' as never,
         );
         const disconnect = (task: Disconnect) =>
-          comments.where({ id: 1 } as never).update({ task } as never);
+          comments.where({ id: 1 } as never).updateFirst({ task } as never);
         const relink = (taskId: number) => {
           const writer = new DatabaseSync(path);
           try {

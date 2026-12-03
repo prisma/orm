@@ -39,6 +39,7 @@ import {
   aliasOf,
   installRelease,
   peerDependencies,
+  releasePeerDependencies,
   supplyChainSettings,
   thirdPartyVersions,
 } from './compat-install.mjs';
@@ -537,19 +538,24 @@ export async function main({
     stderr.write(`api:compat: ${key} is installed at ${all.join(' and ')}, so it is not pinned\n`);
   }
   try {
-    install({
+    const settings = supplyChainSettings(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8'));
+    const peers = peerDependencies(
+      inRepository.map(({ dir }) => dir),
+      ownNames,
+      thirdParty,
+    );
+    const options = {
       dir: installDir,
       packages: toCheck,
       released,
       thirdParty,
-      peers: peerDependencies(
-        inRepository.map(({ dir }) => dir),
-        ownNames,
-        thirdParty,
-      ),
       ownNames,
-      settings: supplyChainSettings(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')),
-    });
+      settings,
+    };
+    install({ ...options, peers });
+    const releasePeers = releasePeerDependencies(installDir, toCheck, ownNames, peers);
+    if (Object.keys(releasePeers).length > 0)
+      install({ ...options, peers: { ...peers, ...releasePeers } });
   } catch (error) {
     return fail(`installing the last release failed: ${error.message}`);
   }

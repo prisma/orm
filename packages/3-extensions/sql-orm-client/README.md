@@ -70,7 +70,7 @@ flowchart LR
 
 ## Calls are activities
 
-Every terminal method (`all`, `first`, `firstOrThrow`, `aggregate`, `groupBy().aggregate`, `create`, `createAll`, `createAndCount`, `upsert`, `update`, `updateAll`, `updateAndCount`, `delete`, `deleteAll`, `deleteAndCount`, and each execution of a prepared collection) runs as one `orm-call` activity, started with `startActivityOn` on the queryable the client holds:
+Every terminal method (`all`, `first`, `firstOrThrow`, `aggregate`, `groupBy().aggregate`, `create`, `createAll`, `createAndCount`, `upsert`, `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll`, `deleteAndCount`, and each execution of a prepared collection) runs as one `orm-call` activity, started with `startActivityOn` on the queryable the client holds:
 
 ```ts
 const audit: SqlMiddleware = {
@@ -119,7 +119,14 @@ db.Post
   .all();
 ```
 
-- `fns` is the SQL query builder's function surface for the contract: `eq`, `and`, `or`, `in`, `exists`, `raw` and every query operation the target and extensions register. It accepts ORM fields as expressions. Conditions combine in both directions: `and`, `or` and `not` from this package take ORM conditions such as `p.title.ilike('%x%')` and conditions from `fns`, and `fns.and` and `fns.or` take both too. `fns` has no `not`; use the package's `not`. A condition from `fns` also goes straight to `where`. A value it returns, and the result of `fns.raw`, has `asc()` and `desc()` for `orderBy`; a value keeps its own methods. `fns.raw` renders an interpolated field as its column and binds an interpolated plain value through the adapter's codec inferer, which the execution context carries when it is built from an execution stack, as a database client's `db.context` is.
+- `fns` is the SQL query builder's function surface for the contract: `eq`, `and`, `or`, `in`, `exists`, `raw` and every query operation the target and extensions register. It accepts ORM fields as expressions, as in `fns.eq(p.title, 'x')`. For conditions:
+  - Conditions combine in both directions. The package's `and`, `or` and `not` take ORM conditions such as `p.title.ilike('%x%')` and conditions from `fns`. `fns.and` and `fns.or` take both too, as in `fns.or(p.title.ilike('%x%'), fns.eq(p.id, 1))`. `fns` has no `not`; use the package's `not`.
+  - A condition from `fns` is an expression of the contract's boolean codec. It is nullable only when an operand is. An ORM condition, whose nullability is not known, counts as a nullable operand of `fns.and` or `fns.or`.
+  - A `where` callback can return a condition from `fns` as it is, and a boolean field too, such as `where((p) => p.published)`, on every target.
+
+  For `orderBy`, a value that a query operation returns and that is not a condition has `asc()` and `desc()`, beside the methods it already has. Every result of `fns.raw` has them too.
+
+  `fns.raw` renders an interpolated field as its column and binds an interpolated plain value through the adapter's codec inferer, which the execution context carries when it is built from an execution stack, as a database client's `db.context` is. Without one, interpolating a bare value throws `ORM.ARGUMENT_INVALID`; wrap the value with `param(value, { codecId })` instead.
 - `indexes` holds the indexes of the model's table, keyed by the name the contract source gave each, as the SQL query builder's `table.indexes` gives them. Each index's columns are bound to the table reference the query uses, so inside an include refinement or a relation filter they follow the alias the ORM gives the related table. A name that more than one index shares is left out of the type; at run time it is a key whose getter throws `ORM.ARGUMENT_INVALID` when read. On a collection narrowed by `variant`, `indexes` is the base model's table's indexes. The body of a fragment for any model receives an `indexes` with no members, since it does not know its model.
 
 A reusable condition types its second parameter as `ModelCallbackTools<Contract, 'Post'>`, beside `ModelAccessor<Contract, 'Post'>` for the first. `OrmFunctions<Contract>` and `ModelIndexReferences<Contract, 'Post'>` name its two members.
@@ -128,7 +135,7 @@ Naming the index makes the query search the document the index was built over, s
 
 ## Updating with expressions
 
-`updateAll` and `updateAndCount` take either an object of values or a callback that returns one. The callback receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`. It runs once per call, not once per row, and the values it returns go into one `UPDATE`; the other statements the call sends are the same as for the object form. The callback runs when the method is called, before any statement is sent, so an error thrown inside it is thrown by the `updateAll` call itself and rejects the promise `updateAndCount` returns. When it returns no values, no `UPDATE` is sent: `updateAll` returns the matching rows unchanged and `updateAndCount` returns 0. `update`, `upsert` and the nested writes of a relation take the object form only.
+`updateAll` and `updateAndCount` take either an object of values or a callback that returns one. The callback receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`. It runs once per call, not once per row, and the values it returns go into one `UPDATE`; the other statements the call sends are the same as for the object form. The callback runs when the method is called, before any statement is sent, so an error thrown inside it is thrown by the `updateAll` call itself and rejects the promise `updateAndCount` returns. When it returns no values, no `UPDATE` is sent: `updateAll` returns the matching rows unchanged and `updateAndCount` returns 0. `updateFirst`, `upsert` and the nested writes of a relation take the object form only.
 
 ```ts
 await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
@@ -230,7 +237,7 @@ Inside a class body, a class method called on the result of another call loses w
 
 `with(fn)` calls `fn` with the collection and returns its result. `fn` is a query fragment, described in [Query fragments](#query-fragments) below, of type `QueryFragment<In, Out>`: `db.Post.with((posts) => posts.withTitle('orm'))` has the same type as `db.Post.withTitle('orm')`.
 
-The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not been established is `boolean`; a method that establishes it sets it to `true`. `update`, `updateAll`, `updateAndCount`, `delete`, `deleteAll` and `deleteAndCount` need `hasWhere: true`; `cursor` and `distinctOn` need `hasOrderBy: true`. Because `true` is a subtype of `boolean`, a filtered collection is a subtype of an unfiltered one: `search ? db.Post.withTitle(search) : db.Post` is a `PostCollection` that may have no filter, and `deleteAll()` on it does not compile. Each fact has three names: the flag `hasWhere` is set to `true` by the interface `HasWhere`, which is what `Filtered<C>` adds and what error messages print; `hasOrderBy`, `HasOrderBy` and `Ordered<C>` are the same for an order. `variant` needs a collection with no variant selected: the type-state field `variantValue` must be `undefined`, which error messages print as `HasNoVariant`. Read a collection's type state and row with `CollectionTypeStateOf<C>` and `CollectionRowOf<C>`. The row includes the relations and values `include` adds. See [ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md).
+The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not been established is `boolean`; a method that establishes it sets it to `true`. `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` need `hasWhere: true`; `cursor` and `distinctOn` need `hasOrderBy: true`. Because `true` is a subtype of `boolean`, a filtered collection is a subtype of an unfiltered one: `search ? db.Post.withTitle(search) : db.Post` is a `PostCollection` that may have no filter, and `deleteAll()` on it does not compile. Each fact has three names: the flag `hasWhere` is set to `true` by the interface `HasWhere`, which is what `Filtered<C>` adds and what error messages print; `hasOrderBy`, `HasOrderBy` and `Ordered<C>` are the same for an order. `variant` needs a collection with no variant selected: the type-state field `variantValue` must be `undefined`, which error messages print as `HasNoVariant`. Read a collection's type state and row with `CollectionTypeStateOf<C>` and `CollectionRowOf<C>`. The row includes the relations and values `include` adds. See [ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md).
 
 `examples/prisma-8-demo/test/declaration-emit.test.ts` checks that a library exporting collection classes emits declarations with these names and that a consumer can use them. It runs in the demo's `pnpm test`, not in `pnpm test:packages`.
 
@@ -253,7 +260,7 @@ db.orm.public.Comment.with(notDeleted);
 db.orm.public.Tag.with(notDeleted);    // error: Tag has no deletedAt
 ```
 
-Declare each field with the builders the schema uses: the facade's `contract-builder` entry exports `field` and `type`, the same builders and type constructors the `defineContract` callback receives (`field.column(type.String())`, `field.column(type.TimestamptzTemporal())`, `field.column(type.Char(36))`, …), and `field.column(columnType)` with a column type from `adapter/column-types` is the explicit form. A package that offers a fragment and has no facade to import from declares a field as `{ codecId: 'pg/timestamptz-temporal@1', nullable: true }`. A list field is declared as the contract records it: a `String[]` with `.many()` on the builder or `many: { elementNullable: false }` in the object, and a `String?[]`, whose elements may be null, with `.many({ elementsNullable: true })` or `many: { elementNullable: true }`. A declaration without it does not match a list field, and one with it matches only a list field whose elements have the declared nullability. A list of value objects, such as `Address[]`, is a list field although it is stored as one `jsonb` value: declare it as `field.column(jsonbColumn).many()`. The codec must be one of the contract's codecs. A builder that names no column type, such as `field.namedType(...)`, throws `ORM.ARGUMENT_INVALID`. The body sees only the declared fields, each typed as a `CodecField` (for a list, a `CodecListField`, whose value is a list of the codec's values, with `null` among them when the elements may be null), and may call `where`, `orderBy`, `limit` and `offset`; `select` and `include` are not available. The fragment accepts a collection of any model whose fields include the declared ones with the same codec and nullability: a root collection, a custom class, a chained or narrowed collection, an include refinement, `this` in a class. It returns the receiver's own type plus what the body established, `Filtered<C>` after a `where` and `Ordered<C>` after an `orderBy`, so `update` is allowed after a fragment that filters. A write refuses what it would ignore. `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, so they throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`, which their statement cannot apply; this includes a limit a fragment added. `update` and `delete` change one row, the one `first()` returns, so the order, the offset, the cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`, and they refuse a limit that a read refuses, such as `limit(-1)`. Of `update` and `delete`, only `update` with a relation callback, which finds its row by the filter alone, throws on a collection with an order, a limit, an offset, a cursor, `distinct` or `distinctOn`. A model that lacks a field, or has it with another codec or nullability, is a compile error that names the field. When the model cannot be read from the receiver's type, as for `fragment.call(undefined, collection)` or a `Collection<Contract, string>`, the error says that instead. `with` accepts a union of two fragments only when both establish the same filter and order. A field matches on its codec and nullability; type parameters of the column type are not compared, so `field.column(type.Char(36))`, a `char(36)` column, matches a field of any `char(n)`. The field is matched by its name in the model, not its column name, and a relation or a field that only a variant has does not match. A collection whose type carries no namespace, such as a custom collection class, is matched against the model of that name in every namespace at compile time; in a contract with the same model name in several namespaces it is checked against its real namespace only at run time. What the body established is part of the type of the collection it works on, so a body that may or may not filter, such as one that reassigns a `let`, gives a fragment that is not known to filter. At run time the fragment checks the fields before the body runs and throws `ORM.FIELD_UNKNOWN` for a model that does not match, and checks that the body returned a collection of the receiver's model, namespace and class, throwing `ORM.ARGUMENT_INVALID` otherwise. A fragment that needs a value is a function that returns a fragment: `const forTenant = (id: string) => db.fragment({ tenantId: field.column(type.Char(36)) }, (rows) => rows.where((r) => r.tenantId.eq(id)))`.
+Declare each field with the builders the schema uses: the facade's `contract-builder` entry exports `field` and `type`, the same builders and type constructors the `defineContract` callback receives (`field.column(type.String())`, `field.column(type.TimestamptzTemporal())`, `field.column(type.Char(36))`, …), and `field.column(columnType)` with a column type from `adapter/column-types` is the explicit form. A package that offers a fragment and has no facade to import from declares a field as `{ codecId: 'pg/timestamptz-temporal@1', nullable: true }`. A list field is declared as the contract records it: a `String[]` with `.many()` on the builder or `many: { elementNullable: false }` in the object, and a `String?[]`, whose elements may be null, with `.many({ elementsNullable: true })` or `many: { elementNullable: true }`. A declaration without it does not match a list field, and one with it matches only a list field whose elements have the declared nullability. A list of value objects, such as `Address[]`, is a list field although it is stored as one `jsonb` value: declare it as `field.column(jsonbColumn).many()`. The codec must be one of the contract's codecs. A builder that names no column type, such as `field.namedType(...)`, throws `ORM.ARGUMENT_INVALID`. The body sees only the declared fields, each typed as a `CodecField` (for a list, a `CodecListField`, whose value is a list of the codec's values, with `null` among them when the elements may be null), and may call `where`, `orderBy`, `limit` and `offset`; `select` and `include` are not available. The fragment accepts a collection of any model whose fields include the declared ones with the same codec and nullability: a root collection, a custom class, a chained or narrowed collection, an include refinement, `this` in a class. It returns the receiver's own type plus what the body established, `Filtered<C>` after a `where` and `Ordered<C>` after an `orderBy`, so `updateFirst` is allowed after a fragment that filters. A write refuses what it would ignore. `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, so they throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`, which their statement cannot apply; this includes a limit a fragment added. `updateFirst` and `deleteFirst` change one row, the one `first()` returns, so the order, the offset, the cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`, and they refuse a limit that a read refuses, such as `limit(-1)`. Of `updateFirst` and `deleteFirst`, only `updateFirst` with a relation callback, which finds its row by the filter alone, throws on a collection with an order, a limit, an offset, a cursor, `distinct` or `distinctOn`. A model that lacks a field, or has it with another codec or nullability, is a compile error that names the field. When the model cannot be read from the receiver's type, as for `fragment.call(undefined, collection)` or a `Collection<Contract, string>`, the error says that instead. `with` accepts a union of two fragments only when both establish the same filter and order. A field matches on its codec and nullability; type parameters of the column type are not compared, so `field.column(type.Char(36))`, a `char(36)` column, matches a field of any `char(n)`. The field is matched by its name in the model, not its column name, and a relation or a field that only a variant has does not match. A collection whose type carries no namespace, such as a custom collection class, is matched against the model of that name in every namespace at compile time; in a contract with the same model name in several namespaces it is checked against its real namespace only at run time. What the body established is part of the type of the collection it works on, so a body that may or may not filter, such as one that reassigns a `let`, gives a fragment that is not known to filter. At run time the fragment checks the fields before the body runs and throws `ORM.FIELD_UNKNOWN` for a model that does not match, and checks that the body returned a collection of the receiver's model, namespace and class, throwing `ORM.ARGUMENT_INVALID` otherwise. A fragment that needs a value is a function that returns a fragment: `const forTenant = (id: string) => db.fragment({ tenantId: field.column(type.Char(36)) }, (rows) => rows.where((r) => r.tenantId.eq(id)))`.
 
 **A filter for every model with a field, as a row fragment.** `CodecField<Contract, CodecId, Nullable>` is the model accessor's type for any field with that codec and nullability. A row fragment whose parameter asks for that one field fits every model that has it:
 
@@ -283,7 +290,7 @@ db.Post.select('id').with(summary); // error: the rows no longer have every Post
 
 Define a fragment on the model's root collection, such as `db.Post`. The fragment is built from the model alone, so calls chained before `.fragment(...)` would be ignored: on a collection with chained calls, such as `db.Post.where(...)`, `fragment` throws `ORM.ARGUMENT_INVALID`. The type check catches part of this. A collection whose type records a filter, an order or an include is a compile error, and so is a collection typed by a type parameter, such as `this` in a class method or `C` in a generic function, because it may be chained. The type check does not see `limit`, `offset`, `select`, `cursor`, `distinct`, `variant` or a lock, a union with a root collection, or a value typed as the plain collection; the run-time check does. Inside a class method, chain on `this` directly instead of defining a fragment from it.
 
-The body receives the plain collection of the model, in the namespace of the collection `fragment` is called on, even when that is a custom class, so the class's methods are not available in it. A fragment can be applied, with `with`, to a root, filtered, ordered or included collection of the model, a custom class, an include refinement, or `this` in a custom class: `this.with(summary)` works, while `this.fragment(...)` does not compile. A fragment made from a collection in one namespace refuses a collection of the same model name in another. It refuses a collection of another model, one narrowed by `select`, whose rows lack fields the body's result would claim, and one narrowed by `variant`. Its result is always the body's result on the plain collection, even when the body keeps the row: a custom class's methods and a filter or order applied before it are not in the result's type, although they still run. So `update` and `cursor` are refused after it unless the body itself calls `where` or `orderBy`, which the result records. Use a class method or a fragment for any model for a filter on one model. At run time the fragment refuses a collection of another model or namespace with `ORM.ARGUMENT_INVALID`. A custom collection class carries no namespace in its type, so with the same model name in several namespaces it is checked only at run time.
+The body receives the plain collection of the model, in the namespace of the collection `fragment` is called on, even when that is a custom class, so the class's methods are not available in it. A fragment can be applied, with `with`, to a root, filtered, ordered or included collection of the model, a custom class, an include refinement, or `this` in a custom class: `this.with(summary)` works, while `this.fragment(...)` does not compile. A fragment made from a collection in one namespace refuses a collection of the same model name in another. It refuses a collection of another model, one narrowed by `select`, whose rows lack fields the body's result would claim, and one narrowed by `variant`. Its result is always the body's result on the plain collection, even when the body keeps the row: a custom class's methods and a filter or order applied before it are not in the result's type, although they still run. So `updateFirst` and `cursor` are refused after it unless the body itself calls `where` or `orderBy`, which the result records. Use a class method or a fragment for any model for a filter on one model. At run time the fragment refuses a collection of another model or namespace with `ORM.ARGUMENT_INVALID`. A custom collection class carries no namespace in its type, so with the same model name in several namespaces it is checked only at run time.
 
 **A field to order by, from a request.** `orderByField(collection, name, direction, allowed)` returns an `orderBy` selector:
 
@@ -301,11 +308,11 @@ db.Post.orderBy(orderByField(db.Post, input.orderBy, input.direction, ['title', 
 const post = await db.Post.whereUnique({ id }).first();
 const membership = await db.Membership.whereUnique({ tenantId, userId }).first();
 
-const renamed = await db.Post.whereUnique({ id }).where({ userId }).update({ title });
-const removed = await db.User.whereUnique({ email }).delete();
+const renamed = await db.Post.whereUnique({ id }).where({ userId }).updateFirst({ title });
+const removed = await db.User.whereUnique({ email }).deleteFirst();
 ```
 
-It applies the same filter as `where` with the same object, and returns the collection it was called on, so a custom collection class keeps its methods. `first()`, `update()` and `delete()` return the record or `null`; `firstOrThrow()` returns the record, or rejects with `RUNTIME.NO_ROWS` when no record has the key. A following `where` narrows further: `whereUnique({ id }).where({ userId })` is the record with that `id` if it also has that `userId`.
+It applies the same filter as `where` with the same object, and returns the collection it was called on, so a custom collection class keeps its methods. `first()`, `updateFirst()` and `deleteFirst()` return the record or `null`; `firstOrThrow()` returns the record, or rejects with `RUNTIME.NO_ROWS` when no record has the key. A following `where` narrows further: `whereUnique({ id }).where({ userId })` is the record with that `id` if it also has that `userId`.
 
 The argument is checked at compile time. These are refused:
 
@@ -322,7 +329,7 @@ After `whereUnique`:
 
 | Calls | |
 | --- | --- |
-| `where`, `variant`, `include`, `select`, `with`, `first`, `firstOrThrow`, `update`, `delete`, `prepared.first`, `prepared.firstOrThrow`, `forUpdate`, `forNoKeyUpdate`, `forShare`, `forKeyShare` | available |
+| `where`, `variant`, `include`, `select`, `with`, `first`, `firstOrThrow`, `updateFirst`, `deleteFirst`, `prepared.first`, `prepared.firstOrThrow`, `forUpdate`, `forNoKeyUpdate`, `forShare`, `forKeyShare` | available |
 | `create`, `createAll`, `createAndCount`, `upsert` | unchanged; they do not use the filter |
 | `orderBy`, `limit`, `offset`, `cursor`, `distinct`, `distinctOn`, `all`, `aggregate`, `groupBy`, `updateAll`, `updateAndCount`, `deleteAll`, `deleteAndCount`, `prepared.all`, `prepared.aggregate` | compile error |
 
@@ -373,10 +380,10 @@ The optional `configure` callback may still be passed in second position when th
 
 ### In a nested create
 
-A nested `create` takes `onConflict` in `create()` and `update()`: `'skip'` on a one-to-many relation, `'connect'` on every relation.
+A nested `create` takes `onConflict` in `create()` and `updateFirst()`: `'skip'` on a one-to-many relation, `'connect'` on every relation.
 
 ```ts
-await db.User.where({ id: 1 }).update({
+await db.User.where({ id: 1 }).updateFirst({
   posts: (posts) => posts.create(rows, { onConflict: 'skip', conflictOn: ['slug'] }),
 });
 ```
@@ -393,9 +400,9 @@ On a polymorphic target, `variant(value).create(rows, options)` takes either opt
 
 A write that returns rows is built the same way on every database: the write, then a `SELECT` that reads the written rows back by their key. When the contract requires `db.returning`, the ORM merges that `SELECT` into the write, so the write is one statement with `RETURNING`. These calls still read their rows with a separate `SELECT` on such a database, before or after the write:
 
-- `create()`, `createAll()`, `upsert()`, `update()` and `updateAll()` whose rows load includes or the variant tables of a polymorphic base model, and `update()` and `updateAll()` on a variant stored in its own table, write with `RETURNING` of the columns they read the rows back by (the key, or for `upsert()` the conflict columns), then read the rows back by them, because the write cannot return those rows. For `update()` and `updateAll()` the rows are the rows the `UPDATE` changed, with their new values.
-- `update()` whose filter names no unique key, or that has an `offset` or a `cursor`, first selects the key of the row `first()` returns with `LIMIT 1`, then updates the row with that key alone. It takes no row lock, so a row another transaction changed between the two statements so that it no longer matches the filter is still updated and returned. `update()` with `distinct` or `distinctOn` whose filter names a unique key, and that has no `offset` or `cursor`, also selects the key first, then updates the row with that key and the caller's filter, so such a row is not updated.
-- `delete()` whose filter names no unique key, or that has an `offset`, a `cursor`, `distinct` or `distinctOn`, and `delete()` and `deleteAll()` whose rows load includes or the variant tables of a polymorphic model, read their rows with a `SELECT` first: `delete()` to choose its row, and both because a `DELETE` cannot return included rows or the columns of another table. The `DELETE` is limited to the keys it read and the caller's filter (`delete()` that chose its row with `LIMIT 1` deletes by that key alone), and returns the rows it removed. The call returns only the rows it read that the `DELETE` removed, with the values the `DELETE` returned for the model's own table, so `delete()` returns `null` when another transaction deleted its row first. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll()` deletes by the caller's filter alone and returns the rows it read.
+- `create()`, `createAll()`, `upsert()`, `updateFirst()` and `updateAll()` whose rows load includes or the variant tables of a polymorphic base model, and `updateFirst()` and `updateAll()` on a variant stored in its own table, write with `RETURNING` of the columns they read the rows back by (the key, or for `upsert()` the conflict columns), then read the rows back by them, because the write cannot return those rows. For `updateFirst()` and `updateAll()` the rows are the rows the `UPDATE` changed, with their new values.
+- `updateFirst()` whose filter names no unique key, or that has an `offset` or a `cursor`, first selects the key of the row `first()` returns with `LIMIT 1`, then updates the row with that key alone. It takes no row lock, so a row another transaction changed between the two statements so that it no longer matches the filter is still updated and returned. `updateFirst()` with `distinct` or `distinctOn` whose filter names a unique key, and that has no `offset` or `cursor`, also selects the key first, then updates the row with that key and the caller's filter, so such a row is not updated.
+- `deleteFirst()` whose filter names no unique key, or that has an `offset`, a `cursor`, `distinct` or `distinctOn`, and `deleteFirst()` and `deleteAll()` whose rows load includes or the variant tables of a polymorphic model, read their rows with a `SELECT` first: `deleteFirst()` to choose its row, and both because a `DELETE` cannot return included rows or the columns of another table. The `DELETE` is limited to the keys it read and the caller's filter (`deleteFirst()` that chose its row with `LIMIT 1` deletes by that key alone), and returns the rows it removed. The call returns only the rows it read that the `DELETE` removed, with the values the `DELETE` returned for the model's own table, so `deleteFirst()` returns `null` when another transaction deleted its row first. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll()` deletes by the caller's filter alone and returns the rows it read.
 
 When the contract does not require `db.returning`, as on MySQL and MariaDB, the write runs without `RETURNING` inside a transaction, and the ORM reads the rows back by their key with a `SELECT`. The rows come back in no particular order. A write the ORM cannot read back is refused before any statement runs, as a rejection of the call:
 
@@ -406,19 +413,19 @@ const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
 ```
 
 - **`create`, `createAll`, nested creates another write reads:** the key is the values the client writes, from the call or a client-side default. A key column the client leaves out must be the auto-increment column: its value is the `insertId` the driver reports for a one-row insert, decoded with the column's codec. `create` is refused with `ORM.CAPABILITY_MISSING` when a key column the client leaves out has another database default, such as a UUID function, because the database does not report that value. `createAll` of several rows whose keys the database generates is refused the same way, because the database reports a generated value only for a one-row insert; `createAndCount` takes them. `createAll` with `onConflict: 'skip'` is refused, because reading back by key would find a skipped row's existing match; `createAndCount` takes it. A nested create of child rows that no other write reads is inserted whatever fills its key. When the driver reports no `insertId` where one is needed, for example because a middleware answered the insert, the call fails with `ORM.MUTATION_ROW_MISSING` (`phase: 'insert-id'`) and the transaction rolls back.
-- **`update`:** finds the row's key, updates it, and reads it back by the key, or by the new key when the update sets a key column.
+- **`updateFirst`:** finds the row's key, updates it, and reads it back by the key, or by the new key when the update sets a key column.
 - **`updateAll`:** selects the keys of the rows the filter matches, updates the rows that have those keys and still match the caller's filter, and reads the rows back by the selected keys, or by the new key when the update sets a key column. It takes no row lock, so a row another transaction changed between the two statements may be returned as it now is. A [callback](#updating-with-expressions) that sets a key column by an expression is refused with `ORM.CAPABILITY_MISSING`.
-- **`delete`, `deleteAll`:** select the rows, then delete them: `deleteAll` by the caller's filter and the selected keys, `delete` by the key of the row it selected, and by the caller's filter too when the filter names a unique key and the call has no `offset` or `cursor`. They return the selected rows and take no row lock. A row another transaction deleted between the two statements is returned without being deleted by this call. A row another transaction changed so that it no longer matches the filter is returned without being deleted when the `DELETE` has the caller's filter, and is still deleted and returned when `delete` deletes by the key alone. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll` deletes by the caller's filter alone, so a row can also be deleted without being returned.
+- **`deleteFirst`, `deleteAll`:** select the rows, then delete them: `deleteAll` by the caller's filter and the selected keys, `deleteFirst` by the key of the row it selected, and by the caller's filter too when the filter names a unique key and the call has no `offset` or `cursor`. They return the selected rows and take no row lock. A row another transaction deleted between the two statements is returned without being deleted by this call. A row another transaction changed so that it no longer matches the filter is returned without being deleted when the `DELETE` has the caller's filter, and is still deleted and returned when `deleteFirst` deletes by the key alone. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll` deletes by the caller's filter alone, so a row can also be deleted without being returned.
 - **`upsert`:** without `insertOnConflictTarget`, the database's conflict clause fires on any unique key. The ORM then allows `upsert` only when the contract shows the named columns are the only unique key the create values can collide on: every other primary key or unique constraint contains an auto-increment column the create values leave out. Otherwise it refuses with `ORM.CAPABILITY_MISSING`. It sends no conflict columns and reads the row back by the create's values for the conflict columns, so it also refuses an upsert whose update sets a conflict column or whose create leaves one out. This is correct only when the contract lists every unique index of the table. When the insert collides on an index the contract does not list and no row has the conflict values, the read-back finds no row, the call fails with `ORM.MUTATION_ROW_MISSING` and the transaction rolls back. When a row with the conflict values also exists, the database can update the row the unlisted index matched, and the call returns the conflict values' row unchanged, with no error. `db verify --strict` reports unique indexes the contract does not list.
 
 The count variants (`createAndCount`, `updateAndCount`, `deleteAndCount`) send one statement either way. MTI variant collections still need `returning` to create rows.
 
 ## Nested writes
 
-A relation field in `create()` or `update()` data takes a callback. The callback receives a mutator for that relation and returns the operation to apply to it.
+A relation field in `create()` or `updateFirst()` data takes a callback. The callback receives a mutator for that relation and returns the operation to apply to it.
 
 ```ts
-await db.User.where({ id: 1 }).update({
+await db.User.where({ id: 1 }).updateFirst({
   name: 'Alice',
   posts: (posts) => posts.create({ title: 'Hello' }),
 });
@@ -426,15 +433,15 @@ await db.User.where({ id: 1 }).update({
 
 | Operation | Available in | Relations |
 | --- | --- | --- |
-| `r.create(data)` | `create()`, `update()` | all; on a polymorphic target, `r.variant(value).create(data)` |
-| `r.connect(criteria)` | `create()`, `update()` | all |
-| `r.disconnect(criteria?)` | `update()` | all |
-| `r.where(w).updateAll(data)`, `r.updateAll(data)` | `update()` | to-many |
-| `r.where(w).deleteAll()`, `r.deleteAll()` | `update()` | to-many |
-| `r.where(w).update(data)`, `r.where(w).delete()` | `update()` | all |
-| `r.update(data)`, `r.delete()` | `update()` | to-one |
+| `r.create(data)` | `create()`, `updateFirst()` | all; on a polymorphic target, `r.variant(value).create(data)` |
+| `r.connect(criteria)` | `create()`, `updateFirst()` | all |
+| `r.disconnect(criteria?)` | `updateFirst()` | all |
+| `r.where(w).updateAll(data)`, `r.updateAll(data)` | `updateFirst()` | to-many |
+| `r.where(w).deleteAll()`, `r.deleteAll()` | `updateFirst()` | to-many |
+| `r.where(w).updateFirst(data)`, `r.where(w).deleteFirst()` | `updateFirst()` | all |
+| `r.updateFirst(data)`, `r.deleteFirst()` | `updateFirst()` | to-one |
 
-An operation used where the table does not list it is refused with `ORM.OPERATION_UNSUPPORTED`; with an emitted `contract.d.ts` it is also a type error. The exception is `update` and `delete` on a to-many relation without a `where` that filters, which is refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`).
+An operation used where the table does not list it is refused with `ORM.OPERATION_UNSUPPORTED`; with an emitted `contract.d.ts` it is also a type error. The exception is `updateFirst` and `deleteFirst` on a to-many relation without a `where` that filters, which is refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`).
 
 `r.disconnect()` sets the foreign key of the relation to null: on a relation the record holds the key for, the record's key; on a relation the related rows hold the key for, theirs. When that key is required, `disconnect` is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`, with the model and fields of the key in `model` and `fields`) before any statement runs, and is a type error, also when it would have changed no row. When `model` is the model being updated, the record holds the key (a many-to-one relation, such as `Post.author`): link it to another row with `connect`, or delete the record. Otherwise the related rows hold the key (one-to-many, or one-to-one from the side without the key): connect them to another record, or delete them. Or make the key optional.
 
@@ -449,7 +456,7 @@ On a runtime that provides transactions, a write that takes more than one statem
 A callback may return an array of operations. They are applied in array order, each after the previous one has been written. An empty array applies no operation.
 
 ```ts
-await db.User.where({ id: 1 }).update({
+await db.User.where({ id: 1 }).updateFirst({
   posts: (posts) => [
     posts.where({ published: false }).deleteAll(),
     posts.create({ title: 'Fresh start' }),
@@ -462,14 +469,14 @@ A to-one relation takes at most one operation: an array of two or more is refuse
 
 ### Nested writes on a polymorphic model
 
-On a relation whose target is a polymorphic base model, the mutator has `variant(value)`, which takes a discriminator value the model declares. `r.variant(value)` has `create`, `connect`, `disconnect`, `where`, `updateAll`, `deleteAll`, `update` and `delete`, available where the same operation is available on `r`, and each acts only on rows of that variant: for a variant stored in the base table, the rows whose discriminator is the variant's value; for a variant stored in its own table, the base rows with that discriminator value that have a row in the variant table.
+On a relation whose target is a polymorphic base model, the mutator has `variant(value)`, which takes a discriminator value the model declares. `r.variant(value)` has `create`, `connect`, `disconnect`, `where`, `updateAll`, `deleteAll`, `updateFirst` and `deleteFirst`, available where the same operation is available on `r`, and each acts only on rows of that variant: for a variant stored in the base table, the rows whose discriminator is the variant's value; for a variant stored in its own table, the base rows with that discriminator value that have a row in the variant table.
 
 #### Creating rows
 
-`r.variant(value).create(data)` creates rows of that variant, in `create()` and `update()`, with one row or an array. The data is the base model's fields and the variant's own fields, without the discriminator, which the ORM sets.
+`r.variant(value).create(data)` creates rows of that variant, in `create()` and `updateFirst()`, with one row or an array. The data is the base model's fields and the variant's own fields, without the discriminator, which the ORM sets.
 
 ```ts
-await db.Project.where({ id: 1 }).update({
+await db.Project.where({ id: 1 }).updateFirst({
   tasks: (tasks) => [
     tasks.variant('bug').create({ title: 'Crash on login', severity: 'high' }),
     tasks.variant('feature').create([{ title: 'Dark mode', priority: 1 }]),
@@ -484,17 +491,17 @@ await db.Project.where({ id: 1 }).update({
 `r.variant(value).connect(criteria)` and `r.variant(value).disconnect(criteria?)` find only rows of the variant. A row of another variant is treated as a row that does not exist: `connect` on a relation the record holds the key for, and `connect` and `disconnect` on a many-to-many relation, refuse it with `ORM.RELATION_ROW_MISSING`; on a relation the related rows hold the key for, `connect` links nothing and `disconnect` unlinks nothing, with no error. On a relation the record holds the key for, `disconnect` unlinks the record only when the row it is linked to is of the variant, and matches one of the criteria when they are given; otherwise it changes nothing, with no error.
 
 ```ts
-await db.Project.where({ id: 1 }).update({
+await db.Project.where({ id: 1 }).updateFirst({
   tasks: (tasks) => [tasks.variant('bug').connect({ id: 7 }), tasks.variant('feature').disconnect()],
 });
 ```
 
 #### Updating and deleting rows of a variant
 
-`r.variant(value).where(w).updateAll(data)`, `.deleteAll()`, and both without `where`, change only the related rows of the variant, on a one-to-many and a many-to-many relation, in `update()`. `updateAll` data takes the base model's fields only: a field of the variant is a type error and is refused with `ORM.FIELD_UNKNOWN`. Update data on a polymorphic model never takes the discriminator: setting it is a type error and is refused with `ORM.FIELD_IMMUTABLE`.
+`r.variant(value).where(w).updateAll(data)`, `.deleteAll()`, and both without `where`, change only the related rows of the variant, on a one-to-many and a many-to-many relation, in `updateFirst()`. `updateAll` data takes the base model's fields only: a field of the variant is a type error and is refused with `ORM.FIELD_UNKNOWN`. Update data on a polymorphic model never takes the discriminator: setting it is a type error and is refused with `ORM.FIELD_IMMUTABLE`.
 
 ```ts
-await db.Project.where({ id: 1 }).update({
+await db.Project.where({ id: 1 }).updateFirst({
   tasks: (tasks) => [
     tasks.variant('bug').where((bug) => bug.severity.eq('low')).updateAll({ title: 'Later' }),
     tasks.variant('feature').where((feature) => feature.priority.gt(3)).deleteAll(),
@@ -509,11 +516,11 @@ await db.Project.where({ id: 1 }).update({
 `updateAll` and `deleteAll` change or delete only rows related to the record being updated. On a one-to-many relation, a row is related when its foreign key holds that record's key. On a many-to-many relation, a row is related when the junction table has a row that links it to that record. A row that matches the filter but is related only to another record is not changed; a row related to this record and to other records is.
 
 ```ts
-await db.User.where({ id: 1 }).update({
+await db.User.where({ id: 1 }).updateFirst({
   posts: (posts) => posts.where({ published: false }).updateAll({ published: true }),
 });
 
-await db.User.where({ id: 1 }).update({
+await db.User.where({ id: 1 }).updateFirst({
   posts: (posts) => posts.where((post) => post.title.like('Draft%')).deleteAll(),
 });
 ```
@@ -523,38 +530,38 @@ await db.User.where({ id: 1 }).update({
 Unlike a collection's `updateAll` and `deleteAll`, which need a preceding `where`, the nested forms do not: without `where` they apply to every row related to the record.
 
 ```ts
-await db.User.where({ id: 1 }).update({
+await db.User.where({ id: 1 }).updateFirst({
   posts: (posts) => posts.deleteAll(),
 });
 ```
 
 `updateAll` data is the related model's own fields, and the related model's update defaults apply as they do for a collection's `updateAll`. On a one-to-many relation neither the data nor an update default may set the fields that link the related rows to the record; that is refused with `ORM.ARGUMENT_INVALID` (`problem: 'parent-link-column'`, with the fields in `fields`), and setting them in the data is a type error. `updateAll` with no fields to set changes no rows. Neither operation is an error when no row matches.
 
-Both operations are available only in `update()` and only on a to-many relation. Inside `create()`, or on a to-one relation, they are refused with `ORM.OPERATION_UNSUPPORTED` and are type errors.
+Both operations are available only in `updateFirst()` and only on a to-many relation. Inside `create()`, or on a to-one relation, they are refused with `ORM.OPERATION_UNSUPPORTED` and are type errors.
 
-On a many-to-many relation, `deleteAll` deletes the related rows and does not delete or change junction rows itself. What happens to the junction rows that link them is decided by the foreign-key action in your schema: with a cascading foreign key they are removed, and with a restricting one the database refuses the delete and the whole `update()` is rolled back. When the junction table has no foreign key to the related table, the junction rows remain and hold keys of rows that no longer exist; declare a foreign key with a cascading delete on the junction table to remove them with the rows they refer to.
+On a many-to-many relation, `deleteAll` deletes the related rows and does not delete or change junction rows itself. What happens to the junction rows that link them is decided by the foreign-key action in your schema: with a cascading foreign key they are removed, and with a restricting one the database refuses the delete and the whole `updateFirst()` is rolled back. When the junction table has no foreign key to the related table, the junction rows remain and hold keys of rows that no longer exist; declare a foreign key with a cascading delete on the junction table to remove them with the rows they refer to.
 
 ### Updating or deleting one related row
 
-`r.where(w).update(data)` and `r.where(w).delete()` change or delete the first related row the filter matches; on a to-one relation, `r.update(data)` and `r.delete()` change or delete the linked row, and `where` narrows it. Which row among several matching rows is first is unspecified, as for a collection's `update` and `delete` without `orderBy`. The `UPDATE` or `DELETE` re-checks that the row is still related to the record, so a row that another transaction linked to a different record in the meantime is left unchanged. A row is related as for `updateAll` and `deleteAll`; on a relation the record holds the key for, the related row is the one its foreign key points at after the record's own update, and when that update matches no row, for example because another transaction deleted the record, nothing changes.
+`r.where(w).updateFirst(data)` and `r.where(w).deleteFirst()` change or delete the first related row the filter matches; on a to-one relation, `r.updateFirst(data)` and `r.deleteFirst()` change or delete the linked row, and `where` narrows it. Which row among several matching rows is first is unspecified, as for a collection's `updateFirst` and `deleteFirst` without `orderBy`. The `UPDATE` or `DELETE` re-checks that the row is still related to the record, so a row that another transaction linked to a different record in the meantime is left unchanged. A row is related as for `updateAll` and `deleteAll`; on a relation the record holds the key for, the related row is the one its foreign key points at after the record's own update, and when that update matches no row, for example because another transaction deleted the record, nothing changes.
 
 ```ts
-await db.User.where({ id: 1 }).update({
-  profile: (profile) => profile.update({ bio: 'New' }),
+await db.User.where({ id: 1 }).updateFirst({
+  profile: (profile) => profile.updateFirst({ bio: 'New' }),
   posts: (posts) => [
-    posts.where({ id: 3 }).update({ title: 'Renamed' }),
-    posts.where({ published: false }).delete(),
+    posts.where({ id: 3 }).updateFirst({ title: 'Renamed' }),
+    posts.where({ published: false }).deleteFirst(),
   ],
 });
 ```
 
 - When no related row matches, or a to-one relation links no row, nothing changes and no error is raised.
-- On a to-many relation, `update` and `delete` need a `where` that filters. Without `where()` they are a type error. An empty filter, such as `where({})` or a filter whose fields are all `undefined`, type-checks but is refused at run time. Both are refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`). A collection's own `where({}).update()` is not refused.
-- `update` data is the related model's own fields, with its update defaults, and on a one-to-many and one-to-one relation the same `parent-link-column` refusal as `updateAll`.
-- `update()` data that sets a field of the foreign key the record holds for a relation and also has a callback on that relation, such as `{ authorId: 2, author: (author) => author.update({ name: 'Ada' }) }`, is refused with `ORM.ARGUMENT_INVALID` (`problem: 'foreign-key-with-relation-mutation'`, with the relation in `relation` and the fields in `fields`) before any statement runs, whatever operation the callback returns. The key and the callback name different rows; set the key or use the callback. It is not a type error.
-- On a relation the record holds the key for, `delete` sets the record's foreign key to null and then deletes the row it pointed at; when that key is required, `delete` is a type error and is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`).
-- On a many-to-many relation, `delete` deletes the related row and leaves the junction rows that link it to the database's foreign-key action, as `deleteAll` does.
-- `r.variant(value).where(w).update(data)` and `.delete()` act only on a row of the variant. For a variant stored in its own table, `delete` deletes the base row and leaves the variant row to the database's foreign-key action.
+- On a to-many relation, `updateFirst` and `deleteFirst` need a `where` that filters. Without `where()` they are a type error. An empty filter, such as `where({})` or a filter whose fields are all `undefined`, type-checks but is refused at run time. Both are refused with `ORM.ARGUMENT_INVALID` (`problem: 'missing-where'`). A collection's own `where({}).updateFirst()` is not refused.
+- `updateFirst` data is the related model's own fields, with its update defaults, and on a one-to-many and one-to-one relation the same `parent-link-column` refusal as `updateAll`.
+- `updateFirst()` data that sets a field of the foreign key the record holds for a relation and also has a callback on that relation, such as `{ authorId: 2, author: (author) => author.updateFirst({ name: 'Ada' }) }`, is refused with `ORM.ARGUMENT_INVALID` (`problem: 'foreign-key-with-relation-mutation'`, with the relation in `relation` and the fields in `fields`) before any statement runs, whatever operation the callback returns. The key and the callback name different rows; set the key or use the callback. It is not a type error.
+- On a relation the record holds the key for, `deleteFirst` sets the record's foreign key to null and then deletes the row it pointed at; when that key is required, `deleteFirst` is a type error and is refused with `ORM.OPERATION_UNSUPPORTED` (`reason: 'required-foreign-key'`).
+- On a many-to-many relation, `deleteFirst` deletes the related row and leaves the junction rows that link it to the database's foreign-key action, as `deleteAll` does.
+- `r.variant(value).where(w).updateFirst(data)` and `.deleteFirst()` act only on a row of the variant. For a variant stored in its own table, `deleteFirst` deletes the base row and leaves the variant row to the database's foreign-key action.
 
 ## Prepared row descriptions
 
@@ -578,6 +585,22 @@ for await (const row of rows) {
 
 The [Postgres](../../3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) and [SQLite](../../3-targets/sqlite/9-facade/README.md#prepared-sql-and-orm-rows) facades compose this surface through `db.prepare({}, () => db.orm.public.Post.select('title').prepared.all())` (SQLite uses `db.orm.Post`). SQL callbacks capture `db.sql` and receive only params. Non-nullable scalar placeholders work in shorthand filters, callback comparisons, relation/include predicates, `prepared.first` filters and fixed lists such as `user.id.in([params.first, 42, params.second])`. Repeated placeholders retain their bind identity; each target keeps its stable slot layout across invocations. Comparisons retain codec identity, existing literal types and field trait requirements.
 
+On PostgreSQL, `in` and `notIn` on a scalar field also take one list parameter in place of a fixed list, so one statement serves every list length. The contract must require `db.scalarList` (every list from `postgres15` to `postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`. The [PostgreSQL client README](../../3-targets/postgres/9-facade/README.md#prepared-sql-and-orm-rows) gives the rules for both lanes:
+
+```ts
+const byIds = await db.prepare(
+  { ids: { codecId: 'pg/int4@1', many: { elementNullable: false } } },
+  (params) => db.orm.public.User.where((user) => user.id.in(params.ids)).select('id').prepared.all(),
+);
+```
+
+- The list parameter must have the field's codec. The types check this; nothing checks it at run time.
+- Neither the list nor its elements may be null: a `null` element makes `notIn` exclude every row, and a `null` list makes the filter match nothing.
+- A list field does not take one, because its `in` compares whole lists. No comparison other than `in` and `notIn` takes one, and neither does an item of a fixed list (`user.id.in([params.ids])`).
+- The types refuse all of these. At run time the comparison refuses each of them except a codec mismatch with `ORM.FILTER_UNSUPPORTED`.
+- The values passed to `query` are checked at run time only for being an array: a value that is neither an array nor `null` fails when the statement runs, with `RUNTIME.ENCODE_FAILED`. `null` is not checked at run time, as for a single-value parameter: it binds SQL `NULL` and the filter matches no row.
+- The list parameter also works in relation filters such as `user.posts.some((post) => post.id.in(params.ids))`.
+
 ORM equality and inequality accept nullable prepared parameters: two nulls compare equal, and null differs from every non-null value. Declaration nullability selects the null-safe operator when the ORM callback or shorthand comparison is created, so the SQL stays fixed across invocations. Ordering, pattern and list comparisons still reject nullable prepared operands with `ORM.FILTER_UNSUPPORTED`. Ordering comparisons accept a nullable column of the same codec as the operand, such as `user.id.gt(user.invitedById)`; they render plain SQL `>`/`<`/`>=`/`<=`, so a row where either side is NULL does not match. A nullable column can still be compared to a non-nullable parameter; literal-null filters retain their existing null checks. Raw SQL remains opaque, including its interpolations: ORM does not parse, rewrite or reject raw SQL based on parameter nullability. Hand-authored structured ASTs and SQL-builder comparisons retain their explicit operators; ORM does not rewrite them.
 
 Root and nested `.limit(params.take).offset(params.skip)` accept SQL's non-nullable numeric expression operands, including paginated row/scalar/combine include refinements and distinct wrappers. Prepared executions keep SQL and binding slots fixed while pagination values change. `prepared.first()` replaces an earlier limit with `1`; a placeholder used only by that replaced limit remains subject to unused-declaration validation.
@@ -588,7 +611,7 @@ Grouped collections expose the same `.prepared.aggregate(selector, configure?)` 
 
 Prepared HAVING comparands must use the selected aggregate's output codec (for example, Postgres `count()` uses `pg/int8number@1`, not the counted column's codec). Equality and inequality select null-safe operators for nullable prepared parameters at construction; ordered comparisons reject nullable parameters. Literal HAVING comparisons retain their existing numeric types. Projection-only aggregate operations remain unavailable in HAVING. After grouping, `.limit(params.take).offset(params.skip)` requires a prior group-key `.orderBy(...)` and accepts non-nullable numeric expressions. Pre-group pagination limits input rows; post-group pagination limits groups.
 
-Mutation preparation, custom helper preparation and dynamic parameter lists are not supported.
+Mutation preparation and custom helper preparation are not supported.
 
 ## Pagination
 

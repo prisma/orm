@@ -16,7 +16,7 @@ import type { TestContract } from './helpers';
  *    callback whose `meta.annotate(...)` admits read-applicable
  *    annotations and rejects write-only ones at the type level.
  *  - Write terminals (`create`, `createAll`, `createAndCount`, `upsert`,
- *    `update`, `updateAll`, `updateAndCount`, `delete`, `deleteAll`,
+ *    `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll`,
  *    `deleteAndCount`) accept a configurator whose `meta.annotate(...)`
  *    admits write-applicable annotations and rejects read-only ones.
  *  - The configurator does not widen the terminal's return type.
@@ -280,18 +280,18 @@ describe('Collection.upsert (write-typed)', () => {
   });
 });
 
-describe('Collection.update / .updateAll / .updateAndCount (write-typed)', () => {
+describe('Collection.updateFirst / .updateAll / .updateAndCount (write-typed)', () => {
   // Update terminals require the receiver to satisfy the
   // `State['hasWhere'] extends true` gate, so we use a separately-
   // declared `userCollectionWithWhere` whose State is post-where.
-  test('update accepts a configurator that applies a write-only annotation', () => {
-    userCollectionWithWhere.update({ name: 'Alice' }, (meta) =>
+  test('updateFirst accepts a configurator that applies a write-only annotation', () => {
+    userCollectionWithWhere.updateFirst({ name: 'Alice' }, (meta) =>
       meta.annotate(auditAnnotation({ actor: 'system' })),
     );
   });
 
-  test('update rejects a configurator that applies a read-only annotation (negative)', () => {
-    userCollectionWithWhere.update({ name: 'Alice' }, (meta) =>
+  test('updateFirst rejects a configurator that applies a read-only annotation (negative)', () => {
+    userCollectionWithWhere.updateFirst({ name: 'Alice' }, (meta) =>
       // @ts-expect-error - cache declares applicableTo: ['read'], not 'write'
       meta.annotate(cacheAnnotation({ ttl: 60 })),
     );
@@ -331,13 +331,15 @@ describe('Collection.update / .updateAll / .updateAndCount (write-typed)', () =>
   });
 });
 
-describe('Collection.delete / .deleteAll / .deleteAndCount (write-typed)', () => {
-  test('delete accepts a configurator that applies a write-only annotation', () => {
-    userCollectionWithWhere.delete((meta) => meta.annotate(auditAnnotation({ actor: 'system' })));
+describe('Collection.deleteFirst / .deleteAll / .deleteAndCount (write-typed)', () => {
+  test('deleteFirst accepts a configurator that applies a write-only annotation', () => {
+    userCollectionWithWhere.deleteFirst((meta) =>
+      meta.annotate(auditAnnotation({ actor: 'system' })),
+    );
   });
 
-  test('delete rejects a configurator that applies a read-only annotation (negative)', () => {
-    userCollectionWithWhere.delete((meta) =>
+  test('deleteFirst rejects a configurator that applies a read-only annotation (negative)', () => {
+    userCollectionWithWhere.deleteFirst((meta) =>
       // @ts-expect-error - cache declares applicableTo: ['read'], not 'write'
       meta.annotate(cacheAnnotation({ ttl: 60 })),
     );
