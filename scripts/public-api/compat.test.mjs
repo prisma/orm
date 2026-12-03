@@ -310,6 +310,18 @@ describe('checkPackage, with the release treated as GA', () => {
     ]);
   });
 
+  it('reports a structural failure the last release also has against its own copy as undecided, not as a break', () => {
+    const result = check('callable-changed', {
+      release: 'callable-release',
+      twinDeclarations: 'callable-changed',
+    });
+    deepStrictEqual(brokenExports(result), []);
+    deepStrictEqual(
+      result.undecided.map(({ name, test, stage }) => ({ name, test, stage })),
+      [{ name: 'Format', test: 'type', stage: 'structural' }],
+    );
+  });
+
   it('reports a type with a member TypeScript cannot relate between two copies as undecided at the structural stage', () => {
     const result = check('members-release', { release: 'members-release' });
     deepStrictEqual(brokenExports(result), []);

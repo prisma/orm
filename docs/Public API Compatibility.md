@@ -125,7 +125,7 @@ Besides breaks, the report lists these entries. Only `problem` fails the job.
 | | Why it is undecided |
 | --- | --- |
 | `undecided (native)` | The type is too deep for TypeScript to compare, or it came after such a type and there was no time to compile it again |
-| `undecided (structural)` | TypeScript cannot relate two copies of this type, and the check's fallback, called the structural comparison, could not settle it either. The type cannot be compared member by member (it is a function, a union or a generic type alias), or one of its members cannot be related |
+| `undecided (structural)` | TypeScript cannot relate two copies of this type, and the check's fallback, called the structural comparison, could not settle it either: it passed, which proves nothing, or it was too deep, or it failed between the last release and a copy of it too. The type cannot be compared member by member (it is a function, a union or a generic type alias), or one of its members cannot be related |
 | `undecided (member)` | Its members passed one by one, but it also has call, construct or index signatures or symbol keys, which that comparison leaves out. Or a member was too deep, or the package's ten minutes ran out |
 | `undecided (shared marker)` | The export uses one of two classes or unique symbols that have the same name in one package, which the check cannot tell apart. Renaming one of the two restores the comparison |
 
