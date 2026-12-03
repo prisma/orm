@@ -24,7 +24,7 @@ changes:
         - '(?<!\b(?:import|export)\s+(?:type\s+)?\{[^}]*)\b(?:Condition|WhereCallbackResult)\b(?!\s*<)'
   - id: where-takes-only-boolean-conditions
     summary: |
-      A `where` callback, the predicate of `some`, `every`, `none` and `count`, the `where` of a fragment body and the `where` of a nested relation write return a syntax-tree node or an expression of the contract's boolean codec; an expression of another codec, such as a text field, does not compile.
+      A `where` callback, the filter callback of `first` and `firstOrThrow`, the predicate of `some`, `every`, `none` and `count`, the `where` of a fragment body and the `where` of a nested relation write return a syntax-tree node or an expression of the contract's boolean codec; an expression of another codec, such as a text field, does not compile.
   - id: fns-and-or-typed-by-comparisons
     summary: |
       `fns.and` and `fns.or` count a field comparison among their operands with the comparison's own nullability, so their result may be typed not nullable.
@@ -58,7 +58,7 @@ What `and`, `or` and `not` return depends on the types TypeScript gives their op
 | --- | --- |
 | Each operand written as its own argument and typed as an expression, as in `and(p.views.gt(1), p.id.eq(2))` | An expression of the operands' codec, nullable when an operand is. `not(x)` has the codec and nullability of `x`. |
 | An operand typed as a node, as in `and(p.posts.some(), p.id.eq(2))`, or no operand | A node: `AndExpr`, `OrExpr`, or `AnyExpression` for `not`, as before. |
-| Otherwise: a spread of an array of comparisons or conditions, as in `and(...conditions)`, or operands typed `Condition<Contract>`, with no operand typed as a node | A node or an expression, since either can be the value. |
+| Otherwise: a spread of an array variable of comparisons or conditions with no typed operand before it, as in `and(...conditions)`, or operands typed `Condition<Contract>`, with no operand typed as a node | A node or an expression, since either can be the value. |
 
 - For the first row, an annotation of the result as `AndExpr`, `OrExpr` or `AnyExpression`, a read of `.exprs` or `.kind`, and `.not()` no longer compile; write `not(and(a, b))` for `and(a, b).not()`. Leave the type to inference and call `.buildAst()` on the result to read the node, or annotate it as `Condition<Contract>` where the code only passes it on.
 - For the third row, a method or member of a node on the result no longer compiles, and `.buildAst()` does not compile on it either. Write `not(and(...conditions))`, not `and(...conditions).not()`, and pass the result to `where`, a relation filter, `and`, `or` or `not`, which accept it as it is. Code that needs the node, and has a fixed number of operands typed as expressions, passes them as separate arguments, so the first row applies, and calls `.buildAst()` on the result.
@@ -72,6 +72,7 @@ What `and`, `or` and `not` return depends on the types TypeScript gives their op
 These callbacks must return a node or an expression of the contract's boolean codec:
 
 - a `where` callback;
+- the filter callback of `first` and `firstOrThrow`, and of `prepared.first` and `prepared.firstOrThrow`;
 - the predicate of a relation's `some`, `every`, `none` and `count`;
 - the `where` of a fragment body;
 - the `where` of a nested relation write.
