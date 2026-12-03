@@ -37,10 +37,10 @@ function updateUser(input: UserUpdate, withContext: ExecutionContext<TestContrac
   const users = new Collection({ runtime, context: withContext }, 'User', {
     namespaceId: 'public',
   });
-  return { runtime, result: users.where({ id: 1 }).update(input) };
+  return { runtime, result: users.where({ id: 1 }).updateFirst(input) };
 }
 
-describe('update and updateAll with a callback in a relation callback', () => {
+describe('updateFirst and updateAll with a callback in a relation callback', () => {
   it.each<[string, UserUpdate, { sql: string; params: unknown[] }[]]>([
     [
       'updateAll on a one-to-many relation',
@@ -59,10 +59,12 @@ describe('update and updateAll with a callback in a relation callback', () => {
       ],
     ],
     [
-      'update of one row of a one-to-many relation',
+      'updateFirst of one row of a one-to-many relation',
       {
         posts: (posts) =>
-          posts.where({ id: 3 }).update((post) => ({ title: 'Published', views: post.userId })),
+          posts
+            .where({ id: 3 })
+            .updateFirst((post) => ({ title: 'Published', views: post.userId })),
       },
       [
         {
@@ -76,9 +78,9 @@ describe('update and updateAll with a callback in a relation callback', () => {
       ],
     ],
     [
-      'update on a relation the record holds the key for',
+      'updateFirst on a relation the record holds the key for',
       {
-        invitedBy: (inviter) => inviter.update((user) => ({ name: user.email, email: 'x' })),
+        invitedBy: (inviter) => inviter.updateFirst((user) => ({ name: user.email, email: 'x' })),
       },
       [
         {
@@ -107,8 +109,8 @@ describe('update and updateAll with a callback in a relation callback', () => {
       ],
     ],
     [
-      'update of one row of a many-to-many relation',
-      { tags: (tags) => tags.where({ name: 'Go' }).update(() => ({ name: 'Golang' })) },
+      'updateFirst of one row of a many-to-many relation',
+      { tags: (tags) => tags.where({ name: 'Go' }).updateFirst(() => ({ name: 'Golang' })) },
       [
         {
           sql: 'SELECT "tags"."id" AS "id" FROM "public"."tags" WHERE ("tags"."name" = $1 AND "tags"."id" IN (SELECT "user_tags"."tag_id" AS "tag_id" FROM "public"."user_tags" WHERE "user_tags"."user_id" = $2)) LIMIT 1',

@@ -477,7 +477,7 @@ export function describeOrmWrites(server: LiveServer): void {
       });
     });
 
-    it("a relation's updateAll and update set a plain value, a column and raw SQL from a callback in one UPDATE", async () => {
+    it("a relation's updateAll and updateFirst set a plain value, a column and raw SQL from a callback in one UPDATE", async () => {
       await withSeededDatabase(server, [...notes, ...authors], async (url) => {
         const statements: string[] = [];
         await using db = server.client({
@@ -486,7 +486,7 @@ export function describeOrmWrites(server: LiveServer): void {
           middleware: [recorder(statements)],
         });
         const author = db.orm.Author.where({ id: 1 });
-        const updatedAll = await author.update({
+        const updatedAll = await author.updateFirst({
           notes: (notes) =>
             notes.where({ body: 'a' }).updateAll((note, { fns }) => ({
               summary: note.body,
@@ -494,9 +494,9 @@ export function describeOrmWrites(server: LiveServer): void {
               id: fns.raw`${note.id} + 10`.returns('mysql/int@1'),
             })),
         });
-        const updated = await author.update({
+        const updated = await author.updateFirst({
           notes: (notes) =>
-            notes.where({ id: 2 }).update((note, { fns }) => ({
+            notes.where({ id: 2 }).updateFirst((note, { fns }) => ({
               summary: note.body,
               body: 'Edited',
               id: fns.raw`${note.id} + 10`.returns('mysql/int@1'),
