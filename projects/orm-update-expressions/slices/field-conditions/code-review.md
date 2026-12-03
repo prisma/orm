@@ -9,12 +9,12 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 | # | Condition | Status | Evidence |
 |---|---|---|---|
 | 1 | Type tests of the nullability table; codec id and `where` rejection on three contracts | met (D2) | Nullability table: `sql-orm-client/test/field-conditions.types.test-d.ts`, every row both sides, discriminating. Codec id of a field comparison and `where` rejecting a field that is not boolean: Postgres (`test/integration/test/sql-orm-client/conditions.test-d.ts`, and `sql-orm-client/test/filters.types.test-d.ts`), MySQL (`mysql/3-live-tests/test/mysql/conditions.test-d.ts`), SQLite (`boolean-sqlite.test-d.ts`); each also accepts a boolean field and a node. |
-| 2 | Type tests of `Condition<Contract>` acceptance and of `and`, `or`, `not` | met for the tested rows; F3 open | `filters.types.test-d.ts`: typed operands both nullability sides, node operand, no operand; `Condition<Contract>` callbacks accepted by `where`, `some`, `every`, `none` there and in `boolean-sqlite.test-d.ts`. The spread / `Condition<Contract>`-typed operand row is wrong in the source (F3) and has no test. |
+| 2 | Type tests of `Condition<Contract>` acceptance and of `and`, `or`, `not` | met (D2 round 2) | `filters.types.test-d.ts`: typed operands both nullability sides; a node operand and no operand → node; a spread of comparisons and operands declared `Condition<Contract>` → node or condition, with node methods rejected and `where` accepting the result; `Condition<Contract>` callbacks accepted by `where`, `some`, `every`, `none` there and in `boolean-sqlite.test-d.ts`. |
 | 3 | Unit tests of the run-time `returnType` | met (D2) | Comparisons: `model-accessor.test.ts`. Helpers: `filters.test.ts` "and, or and not of typed conditions" (returnType both sides, node with a node operand and with no operand). |
-| 4 | `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile unchanged | holds after D2 | No file under either in the diff. `.turbo/turbo-typecheck.log` of both at 11:13, after HEAD (11:08), show `tsc --noEmit` with no error. Implementer reports `declaration-emit.test.ts` 4 of 4. Re-check after the F3 fix. |
+| 4 | `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile unchanged | holds after D2 round 2 | No file under either in the diff. Implementer's `wip/r2-gates.txt`: workspace typecheck 202 of 203 (only `prisma7-adoption`, known), better-auth tests 1293 passed; it reports the demo's `declaration-emit.test.ts` 4 of 4. `Parameters<typeof and>[number]` is `Condition<Contract<SqlStorage>>` (probe). |
 | 5 | Whole integration suite run locally | open | |
 | 6 | `pnpm api:check` and upgrade coverage pass | open | |
-| 7 | Diff under 1,000 hand-written lines | on track | After D2: 569 changed lines (486 added, 83 removed) against `0deb4904c360a` outside `projects/`; no `api.txt` or `api-breaks.json` yet. D1 344; D2 and the F1/F2 fixes 225 (199 added, 50 removed in `ef2fba5ff6f65..HEAD`, minus about 24 of F1/F2). |
+| 7 | Diff under 1,000 hand-written lines | on track | After D2 round 2: 601 changed lines (518 added, 83 removed) against `0deb4904c360a` outside `projects/`; no `api.txt` or `api-breaks.json` yet. D3 adds README and upgrade instructions. |
 
 ## Subagent IDs
 
@@ -47,7 +47,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 
 ### F3 — must-fix — `and`, `or` and `not` are typed as nodes for calls that return an expression at run time
 
-**Status: open (dispatch 2, round 1).**
+**Status: resolved in b17ab29114415 and 985458a50cf96, with the operator's decision of 2026-12-03 (the expression half carries the codec id of the operands' typed members).**
 
 - **Where:** `packages/3-extensions/sql-orm-client/src/filters.ts:105-126` (the node signatures `and(...exprs: AnyCondition[]): AndExpr`, `or(...exprs: AnyCondition[]): OrExpr`, `not(expr: AnyCondition): AnyExpression`, and the run-time choice `allTyped(exprs) ? combined(exprs, ast) : ast`).
 - **What is wrong:** The run-time result depends on the operand values; the type depends on the declared operand types. The typed signature matches only a non-empty tuple whose every element is declared a typed expression. Every other call resolves to the node signature, including two the public API produces with operands that are all expressions at run time:
@@ -105,3 +105,23 @@ Diff reviewed: `ef2fba5ff6f65..HEAD` outside `projects/` (0b2ffcf365781, 9b2420f
 **8. Rules and size.** No new comments; the edited JSDoc of `Condition` and `WhereCallbackResult` is accurate. No casts added. Test names fine. 569 lines after D2; D3 adds README and upgrade instructions (spec estimate about 140). The F3 fix should cost about 10 lines.
 
 **For the orchestrator / dispatch 3.** (a) F3 changes the published signatures of `and`, `or`, `not` that the operator approved only in the node-result row; the change keeps the approved typed and node rows and widens the result where the operand types cannot tell. If you read that as a change to the approved shape, take it to the operator. (b) D3's upgrade instructions should say that a result of `and`/`or`/`not` over `Condition<Contract>` values or an array spread is not a node. (c) D3's whole integration run should include `@prisma/orm-better-auth`'s tests and `declaration-emit.test.ts` again after the F3 fix.
+
+### Dispatch 2, round 2
+
+Diff reviewed: `668d7500029d0..985458a50cf96` outside `projects/` (`src/filters.ts`, `test/filters.types.test-d.ts`, +35/−3), against the spec's second table and the orchestrator note of 2026-12-03. Probe: a temporary `wip/review-probe/` (a `tsconfig.json` extending the package's, and a probe file importing `src/` by relative path and the relational-core and contract declarations by their real `dist` path), compiled with `pnpm --filter @internal/sql-orm-client exec tsc --noEmit -p …`; a deliberate mismatch line confirmed that a wrong type fails. Removed afterwards.
+
+**1. Both tables, row by row.** Declared type against run-time value, all probed:
+- Non-empty tuple of typed operands → the typed condition (`and(u.id.eq(1), u.invitedById.eq(1))` → `nullable: true`; `or(u.id.eq(1))` → `false`). Includes `and(u.id.eq(1), ...cmps)`, which matches the typed signature because the first element is declared typed; the value is always an expression there, and nullability is `true` when any element type admits it, so the type is right and not wider.
+- An operand declared a node, or no operand → node: `and(...nodes)`, `and(...([] as const))`, `and(node, cond)`, `and(cond, node)`, `and(node, ...conds)`, `and(...conds, node)`, `and(u.id.eq(1), u.posts.some())`, `and(not(cond), all())`, `not(node)`, `not(u.posts.some())`. At run time each has a node operand or none, so `allTyped` is false and the value is a node.
+- Anything else → node or condition with the typed members' codec id: `and(...cmps)` and `and(...conds)` → `AndExpr | Expression<{ codecId: 'pg/bool@1'; nullable: boolean }>`; `or(...conds)` likewise with `OrExpr`; `and(...([] as Condition<Contract>[]))` the same (the empty spread is a node at run time, inside the union); `and(text, cond)` → codec id `'pg/text@1' | 'pg/bool@1'`, rejected by `where`; nested `and(and(...conds), or(cond))` and `not(and(...conds))` stay in this row; `not(cond)` → `AnyExpression | Expression<…pg/bool@1…>`. `where`, `some` and the helpers accept these results; `and(...conds).not()` is a compile error. In code generic over `C`, `and(...c)` with `c: Condition<C>[]` gives the deferred `BooleanCodecId<…C…>` and `Collection<C, 'User'>.where` accepts it and `not(c[0]!)`.
+
+**2. The last signature.** No call resolves to it: spreads, tuples, nested calls, calls inside a `map` callback, an arrow returning `and(...args)` and a generic wrapper `wrap(() => and(...conds))` all resolve to the first or second signature. It is reached only when `and`/`or` is used as a value: `ReturnType<typeof and>` and `[cond].map(and)` (and `and.apply`) read it as `AndExpr | Expression<{ codecId: string; … }>`. That type contains every run-time value, so it is sound; `where` rejects it, which only affects passing `and` itself as a callback, already wrong at run time because `map` passes the index and array as operands.
+
+**3. `not`.** A typed operand still resolves to the first signature: `not(u.id.eq(1))` → `false`, `not(u.invitedById.eq(1))` → `true`, a wide `boolean` stays `boolean`, `not(u.id)` keeps `pg/int4@1`. The `T & AnyCondition` signature only receives operands the first one rejects.
+
+**4. Published surface.** Three declared signatures of `and` and `or` in `api.txt`: typed tuple, generic `NodeOrCondition`, and the non-generic last one for `Parameters<>` (needed: `Parameters<>` of the generic one reads `unknown`, the implementer reports, and better-auth's typecheck and 1293 tests pass with it). The helper aliases `TypedCodecId`, `NodeOrCondition`, `TypedOperand` are unexported and will show as "(not exported)" like the other helper aliases. I see no defect; D3's `api.txt` and upgrade instructions should describe the three rows of the second table, not the overloads.
+
+**5. Tests.** The two new type tests discriminate: a node-only result, or an expression half with `codecId: string`, fails both (`toEqualTypeOf` of the union, and `where` accepting `not(and(or(...), and(...)))` / `and(not(condition), or(condition))`); removing the "declared node decides" branch fails the existing `and(user.id.eq(1), user.posts.some())` → `AndExpr` assertion; removing the empty-tuple branch fails `and()` → `AndExpr`. 20 lines; within the brief. A spread of nodes is not asserted on its own; it goes through the same branch as the mixed tuple, so I did not file it.
+
+**Verdict.** F3 resolved; no new finding. Dispatch 2 is complete against its brief.
+

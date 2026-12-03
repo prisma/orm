@@ -13,6 +13,7 @@ Make the documents and the records of the public API say what dispatches 1 and 2
   - a field comparison returns a typed condition, so an annotation as `AnyExpression`, and a node method or member read on the result (`p.id.eq(1).not()`, `.kind`, `.left`), stop compiling; what to write instead (`not(...)`, `buildAst()`);
   - `and`, `or`, `not` return a typed condition for typed operands, so an annotation as `AndExpr`, `OrExpr` or `AnyExpression` and a read of `.exprs` stop compiling;
   - `and`, `or`, `not` called with a spread of an array or with operands declared `Condition<Contract>` are typed as a node or a typed condition, so `and(...conds).not()` stops compiling and is written `not(and(...conds))`;
+    The README and the instructions describe these by the three rows of the second table in the slice spec's section "`and`, `or`, `not`", not by the declared overloads.
   - `Condition` and `WhereCallbackResult` take the contract;
   - `where` and the relation filters reject an expression that is not of the contract's boolean codec;
   - `fns.and` and `fns.or` with a field comparison as an operand are typed by that comparison's nullability, where they were typed nullable.
