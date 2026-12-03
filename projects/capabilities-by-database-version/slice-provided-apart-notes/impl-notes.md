@@ -50,7 +50,7 @@ Built: decisions 3, 5, 6, 8, 9, 10, 11, 12, 13 and 14, with their tests. Upgrade
 
 Paths are under `packages/3-targets/` unless they start with `test/`.
 
-1. **Value.** `mysql/1-mysql/9-facade/test/config/required-capabilities.test.ts`, `mysql/2-mariadb/9-facade/test/required-capabilities.test.ts` and `sqlite/9-facade/test/config/required-capabilities.test.ts`, "contract emit writes exactly the list the author states": the adapters declare `[]` and the driver its key, and emit stores the author's list only, for a TypeScript and a Prisma schema contract. PostgreSQL's in phase 1.
+1. **Value.** `mysql/1-mysql/9-facade/test/config/required-capabilities.test.ts`, `mysql/2-mariadb/9-facade/test/required-capabilities.test.ts` and `sqlite/9-facade/test/config/required-capabilities.test.ts`, "contract emit writes exactly the list the author states … leaving out what the stack provides": the author lists only the version's keys, the driver provides `conn.interactiveTransactions`, and the stored list leaves it out, for a TypeScript and a Prisma schema contract. PostgreSQL's in phase 1.
 2. **Types.** Phase 1.
 3. **PostgreSQL's stopgap.** Phase 1.
 4. **Declarations.** Rows and range constants: `test/server-version.test.ts` in `mysql/1-mysql/1-target`, `mysql/2-mariadb/1-target` and `sqlite/1-target`. Drivers: `test/capabilities.test.ts` in `mysql/1-mysql/3-driver` and `sqlite/3-driver` (descriptor and instance). Adapters: `test/capabilities.test.ts` in `mysql/1-mysql/2-adapter` and `sqlite/2-adapter`; MariaDB's `2-adapter/test/descriptor.test.ts` and `runtime-adapter.test.ts`.
@@ -59,15 +59,25 @@ Paths are under `packages/3-targets/` unless they start with `test/`.
 7. **Refusals.** Run time: the `required-capabilities.test.ts` of each facade, every case of decision 10 with its message; the `.mts` refusal in MySQL's `config/create-define-config.test.ts` and MariaDB's `config.test.ts`. Types: the `required-capabilities.types.test-d.ts` of each facade (missing list, path alone, entry without list, `.ts` entry with a list).
 8. **Version reading.** Parsing: phase 1's tests of the shared comparison. Introspection: `sqlite/2-adapter/test/control-adapter.test.ts` ("records the version of the SQLite library") and `mysql/1-mysql/2-adapter/test/control-adapter-target.test.ts`. Rebuilt trees: `sqlite/1-target/test/migrations/database-version-kept.test.ts`. Unreadable MySQL text: `mysql/1-mysql/1-target/test/migrations/runner-branches.test.ts` ("refuses a version it cannot read, naming the statement").
 9. **Shared comparison.** Phase 1.
-10. **Signing and migrating.** SQLite against a real database file: `sqlite/2-adapter/test/migrations/runner.database-capabilities.test.ts` (`db migrate` refused before any change, `db sign`'s verification refused with the `older-than-supported` text, and `unrecognized-capabilities` with the real table). MySQL with a stub server reporting 8.0.36: `mysql/1-mysql/1-target/test/migrations/runner-branches.test.ts`, and the version read inside the lock before anything else in `runner.test.ts`. No live MySQL or MariaDB test of this was added; see "Not done".
+10. **Signing and migrating.** SQLite against a real database file: `sqlite/2-adapter/test/migrations/runner.database-capabilities.test.ts` (`db migrate` refused before any change, `db sign`'s verification refused with the `older-than-supported` text, and `unrecognized-capabilities` with the real table). MySQL with a stub server reporting 8.0.36: `mysql/1-mysql/1-target/test/migrations/runner-branches.test.ts`, and the version read inside the lock before anything else in `runner.test.ts`. The signing hook and the runner through each descriptor, with no server: `mysql/1-mysql/1-target/test/migrations/database-capabilities.test.ts` and `mysql/2-mariadb/9-facade/test/database-capabilities.test.ts` (MariaDB 10.6 refused as MariaDB against MariaDB's table, so they fail if MariaDB's descriptor stops passing its table). Against live servers, in CI only: `mysql/1-mysql/9-facade/test/migrations/database-capabilities.live.test.ts` and `mysql/2-mariadb/9-facade/test/database-capabilities.live.test.ts`, which build the descriptor with a table whose only row is 99.0, so the real server is older than the floor; and the real table with `db.notAThing`.
 11. **PostgreSQL unchanged.** Phase 2 changes no file under `postgres/`, `packages/1-framework` or the Mongo packages.
 12. **Init.** `test/integration/test/cli.init-templates.e2e.test.ts` (the starters emit, with the new profile hashes of the row-and-driver list) and the facades' `test/init` tests.
 13. **Client.** Types: the `required-capabilities.types.test-d.ts` of each facade (`conn.notProvided` refused by the client factory and named by `<Database>StackProvides`; a stub driver without interactive transactions named by `StackProvides`). Run time, no warning with the facade's own driver: `runtime/stack-capabilities.test.ts` in MySQL's and MariaDB's facades, `stack-capabilities.test.ts` in SQLite's.
 14. **Editor.** `test/integration/test/authoring/lsp-mysql-required-capabilities.integration.test.ts`.
 15. **Repository.** `pnpm fixtures:check`; every re-emitted MySQL, MariaDB and SQLite contract keeps its storage hash.
 
-### Not done
+### Not done in phase 2
 
-- **Live MySQL and MariaDB tests of the refusals** (acceptance criterion 10 says they run in CI). Neither server runs on this machine, so a live test could not be run before handing over. The runner's refusal is covered with a stub server, and the hook is shared with SQLite's, which is tested against a real file.
-- `sqlite/1-target/test/fixtures/sqlite-contract.json` is a hand-written test fixture, not an emitted contract, and still lists the four removed keys; nothing reads its list.
-- Phase 3: upgrade instructions, API reports and docs.
+Phase 3 did each of these.
+
+## Phase 3: records, docs and the phase 2 review
+
+Built: the live MySQL and MariaDB refusal tests, the SQLite fixture without the four removed keys, the upgrade instructions (`upgrade-instructions/pending/required-capabilities-other-sql-databases/`), the API reports, and the docs of decision 16. Fixes from the phase 2 code review: signing and runner tests on MySQL's and MariaDB's descriptors, emit tests that can fail, a refusal for a `contract` that is neither a path nor an entry (`contractNeitherPathNorEntry`), `MariadbContractEntry` exported, `blindCast` in SQLite's control target, the MySQL adapter's doc comment, a test that the list names `init` and the refusals print are the exports, and the runners' loop shared as `checkSpacesDatabaseCapabilities` in the SQL family.
+
+### Departures from the design, with reasons
+
+- **The runner loop is shared, PostgreSQL's is not moved to it.** MySQL's and SQLite's runner checks call `checkSpacesDatabaseCapabilities` from `@internal/family-sql/control`. PostgreSQL's runner keeps its own copy, because acceptance criterion 11 keeps PostgreSQL unchanged in this slice.
+- **MariaDB's signing and runner tests are in its facade,** not its target package, because the target package does not depend on the schema tree package and the facade does. Adding the dependency would change the lockfile for a test.
+- **`deferred.md` keeps "A driver instance that does not declare its capabilities".** Decision 16 removes it, but only its last sentence (MySQL, MariaDB and SQLite drivers declaring none) was made false by this slice. Its point, that a third-party driver's instance may omit the optional `capabilities` field, still holds. That sentence is removed and the entry kept.
+- **The SQLite fixture's profile hash** is recomputed with `computeProfileHash` from `@internal/contract/hashing`, after checking it reproduces the old hash from the old list.
+- **The upgrade instructions were checked against the example diffs, not executed.** See "Not done".
