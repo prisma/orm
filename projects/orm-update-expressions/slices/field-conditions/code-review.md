@@ -14,8 +14,8 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 | 4 | `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile unchanged | met | After the rebase: no file under either in `git diff origin/main HEAD`; implementer reports workspace typecheck 202 of 203 (known `prisma7-adoption`), the demo's `declaration-emit.test.ts`, and better-auth tests (1293). |
 | 5 | Whole integration suite run locally | open | Refused by a hook; with the operator. By path after the rebase: `test/sql-orm-client`, `test/ports`, `test/sql-builder`, `test/contract-builder.test.ts` pass (implementer), including the two contract-builder tests that failed on the old base. |
 | 6 | `pnpm api:check` and upgrade coverage pass | met, records open | After the rebase: `api:update` then `api:check`, `check:upgrade-coverage --mode pr --prev origin/main`, `api:break-reasons` pass (implementer). `pnpm api:compat` still cannot install the last release; no `api-breaks.json` record; with the operator. |
-| 7 | Diff under 1,000 hand-written lines | met | 878 changed lines (788 added, 90 removed) against the merge base with `origin/main`, excluding `projects/`, `api.txt`, `api-breaks.json`. |
-| 8 | Type tests of a field comparison as an update value; stored value on each target whose update-callback tests run locally | met; F7 open (placement) | Type tests: `boolean-sqlite.test-d.ts`, `mysql/conditions.test-d.ts`. Stored value: SQLite (`boolean-sqlite.test.ts`) and Postgres on PGlite (`ports/prisma/functional/blog-update/update-all-comparison.test.ts`, 1 of 1 by the implementer). MySQL live tests need a server. |
+| 7 | Diff under 1,000 hand-written lines | met | 880 changed lines (790 added, 90 removed) against the merge base with `origin/main`, excluding `projects/`, `api.txt`, `api-breaks.json`. |
+| 8 | Type tests of a field comparison as an update value; stored value on each target whose update-callback tests run locally | met | Type tests: `boolean-sqlite.test-d.ts`, `mysql/conditions.test-d.ts`. Stored value: SQLite (`test/integration/test/sql-orm-client/boolean-sqlite.test.ts`) and Postgres on PGlite (`test/integration/test/sql-orm-client/update-all-comparison.test.ts`). MySQL live tests need a server. |
 
 ## Subagent IDs
 
@@ -76,7 +76,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 
 ### F5 — should-fix — the stored value of a comparison as an update value is not tested on Postgres
 
-**Status: resolved in ff7fff5e30430 (placement: F7).**
+**Status: resolved in ff7fff5e30430; placed by fea25cecd81f0 (F7).**
 
 - **Where:** the spec's done condition "An integration test on each target whose update-callback tests run locally shows the stored value"; tests added only in `test/integration/test/sql-orm-client/boolean-sqlite.test.ts:257-274`.
 - **What is wrong:** Postgres is such a target: main's `test/integration/test/sql-orm-client/update-callback.test.ts` runs the update callback against PGlite. The implementer's reason, that no Postgres fixture that runs against a database has a boolean field, holds for `test/integration/test/sql-orm-client/fixtures/` (only `collection-methods` has one, and only type tests import it), but not for the integration package: Postgres port fixtures with a boolean column run against PGlite through `withPostgresPort`, for example `test/ports/prisma/functional/blog-update/_fixture` (`Post.published`, not nullable) and `test/ports/engines/queries/data_types/bool/_fixture` (`bool`, nullable). So the condition is met for SQLite only.
@@ -92,7 +92,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 
 ### F7 — low — the Postgres test is placed in the ported-test corpus, which holds only ports
 
-**Status: open (dispatch 5, round 2).**
+**Status: resolved in fea25cecd81f0.**
 
 - **Where:** `test/integration/test/ports/prisma/functional/blog-update/update-all-comparison.test.ts`.
 - **What is wrong:** `test/integration/test/ports/README.md` defines `ports/` as the behavioral-compatibility corpus "ported faithfully" from two pinned upstream suites, with an accounting invariant (every in-scope upstream test lands in exactly one bucket) and a layout in which a suite directory holds `<suite>.test.ts`, "the port", beside its `_fixture/`. The new file is not a port, has no upstream source and no ledger line in `projects/port-all-tests/checklists/`, and its `describe` title (`ports/prisma/functional/blog-update, …`) presents it as part of the port. No script or lint checks this (searched `scripts/`, `test/integration/scripts/`, the vitest config and the ports README's commands), so nothing fails; the documented rule is what it breaks. That no other test outside `ports/` queries a port's fixture is not a rule: the harness lives at `test/integration/test/_harness/postgres.ts`, outside `ports/`, and the `psl-print` tests already read port fixtures.
@@ -238,4 +238,10 @@ Diff reviewed: `527c4aae7c5ae..HEAD` outside `projects/` (ff7fff5e30430, c5feb1a
 **Ports directory.** F7: no check fails, but the ports README's purpose, accounting invariant and layout make the directory a corpus of ports only.
 
 **Size.** 878 lines against the merge base with `origin/main`.
+
+### Dispatch 5, round 3
+
+Diff reviewed: fea25cecd81f0, the only commit after the round-2 review besides `projects/`. It renames the Postgres test to `test/integration/test/sql-orm-client/update-all-comparison.test.ts` (similarity 67 %, the remainder is imports), with the harness from `../_harness/postgres`, the fixture from `../ports/prisma/functional/blog-update/_fixture/generated/…`, and the title `integration/updateAll with a field comparison on Postgres`. The `it` title, body, assertion and timeout are unchanged. `ports/prisma/functional/blog-update/` again holds only `blog-update.test.ts` and `_fixture/`. No other file changed. F7 resolved.
+
+**Final state of the scoreboard.** Met: 1, 2, 3, 4, 7 (880 lines), 8. Row 6 is met for `pnpm api:check` and upgrade coverage. Two items are outside this review and with the operator: row 5, the whole integration suite, which a hook refuses locally (run by path instead), and the `api-breaks.json` records under row 6, because `pnpm api:compat` cannot install the last release on this machine. No finding is open.
 
