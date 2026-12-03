@@ -46,8 +46,6 @@ describe('emitter + postgres target descriptor', () => {
     expect(types).toContain(
       "import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types'",
     );
-    expect(types).toContain(
-      'export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes> & PgTargetQueryOps<CodecTypes>;',
-    );
+    expect(types).toContain('export type QueryOperationTypes = PgTargetQueryOps');
   });
 });

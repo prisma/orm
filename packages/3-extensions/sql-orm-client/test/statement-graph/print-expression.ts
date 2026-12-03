@@ -19,6 +19,11 @@ const binaryOperators: Record<BinaryOp, string> = {
   like: 'like',
   in: 'in',
   notIn: 'not in',
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+  integerDivide: 'div',
 };
 
 function printValue(value: unknown): string {

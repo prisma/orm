@@ -13,6 +13,9 @@ type IntegerCodecId = 'sqlite/integer@1' | 'sqlite/bigint@1' | 'sqlite/bigintnum
 export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
   CT,
   {
+    readonly add: NumericOperationEntry<CT>;
+    readonly subtract: NumericOperationEntry<CT>;
+    readonly multiply: NumericOperationEntry<CT>;
     readonly divide: NumericOperationEntry<
       CT,
       { readonly [K in IntegerCodecId | 'sqlite/real@1']: 'sqlite/real@1' }

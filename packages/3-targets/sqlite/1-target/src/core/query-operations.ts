@@ -1,19 +1,27 @@
+import { BinaryExpr, CastExpr } from '@internal/sql-relational-core/ast';
 import {
+  type NumericOperationRuntimeEntry,
   numericOperationEntry,
-  type SqlFamilyQueryOperationEntry,
 } from '@internal/sql-relational-core/query-operations';
 import { SQLITE_REAL_CODEC_ID } from './codec-ids';
 
 export function sqliteQueryOperations(): {
-  readonly divide: SqlFamilyQueryOperationEntry;
-  readonly integerDivide: SqlFamilyQueryOperationEntry;
+  readonly add: NumericOperationRuntimeEntry;
+  readonly subtract: NumericOperationRuntimeEntry;
+  readonly multiply: NumericOperationRuntimeEntry;
+  readonly divide: NumericOperationRuntimeEntry;
+  readonly integerDivide: NumericOperationRuntimeEntry;
 } {
   return {
+    add: numericOperationEntry((self, other) => new BinaryExpr('add', self, other)),
+    subtract: numericOperationEntry((self, other) => new BinaryExpr('subtract', self, other)),
+    multiply: numericOperationEntry((self, other) => new BinaryExpr('multiply', self, other)),
     divide: numericOperationEntry(
-      'divide',
-      '(CAST({{self}} AS REAL) / {{arg0}})',
+      (self, other) => new BinaryExpr('divide', CastExpr.as(self, 'REAL'), other),
       () => SQLITE_REAL_CODEC_ID,
     ),
-    integerDivide: numericOperationEntry('integerDivide', '({{self}} / CAST({{arg0}} AS INTEGER))'),
+    integerDivide: numericOperationEntry(
+      (self, other) => new BinaryExpr('divide', self, CastExpr.as(other, 'INTEGER')),
+    ),
   };
 }

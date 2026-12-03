@@ -195,7 +195,7 @@ export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown
   readonly raw: RawSqlTag;
 };
 
-/** The functions a query's callbacks receive: the built-in ones and every query operation the SQL family, the contract's target and its extensions register. */
+/** The functions a query's callbacks receive: the built-in ones and every query operation the contract's target and extensions register. */
 export type Functions<QC extends FunctionsContext> = BuiltinFunctions<QC['codecTypes']> &
   DeriveExtFunctions<QC['queryOperationTypes']>;
 

@@ -1,7 +1,7 @@
 import type { Expression } from '@internal/sql-relational-core/expression';
 import type { Functions } from '@internal/sql-relational-core/functions';
-import type { SqlFamilyQueryOperationTypes } from '@internal/sql-relational-core/query-operations';
 import type { CodecTypes } from '@internal/target-postgres/codec-types';
+import type { QueryOperationTypes } from '@internal/target-postgres/operation-types';
 import { expectTypeOf, test } from 'vitest';
 import type { WhereFilter } from '../../src/exports/types';
 import type { Contract } from '../fixtures/generated/contract';
@@ -13,7 +13,7 @@ type Column<CodecId extends string, Nullable extends boolean> = Expression<{
 
 declare const fns: Functions<{
   codecTypes: CodecTypes;
-  queryOperationTypes: SqlFamilyQueryOperationTypes<CodecTypes>;
+  queryOperationTypes: QueryOperationTypes<CodecTypes>;
 }>;
 declare const views: Column<'pg/int4@1', false>;
 declare const bonus: Column<'pg/int4@1', true>;

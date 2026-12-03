@@ -234,44 +234,6 @@ describe('the execution context', () => {
   });
 });
 
-describe('the SQL family operations', () => {
-  const familyOperations = ['add', 'subtract', 'multiply'];
-
-  it('are registered before the operations of the stack, with no self', () => {
-    const target: SqlRuntimeTargetDescriptor<'postgres'> = {
-      ...createTestTargetDescriptor(),
-      queryOperations: () => ({ targetOp: { impl: () => undefined as never } }),
-    };
-    const context = createExecutionContext({
-      contract: testContract,
-      stack: { ...createStack(), target },
-    });
-
-    const entries = context.queryOperations.entries();
-    expect(Object.keys(entries)).toEqual([...familyOperations, 'targetOp']);
-    for (const name of familyOperations) {
-      expect(entries[name]?.impl).toBeTypeOf('function');
-      expect(entries[name]).not.toHaveProperty('self');
-    }
-  });
-
-  it('refuse a target that contributes an operation of the same name', () => {
-    const target: SqlRuntimeTargetDescriptor<'postgres'> = {
-      ...createTestTargetDescriptor(),
-      queryOperations: () => ({ add: { impl: () => undefined as never } }),
-    };
-
-    expect(() =>
-      createExecutionContext({ contract: testContract, stack: { ...createStack(), target } }),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        meta: { operation: 'add' },
-      }),
-    );
-  });
-});
-
 describe('contract/stack validation errors', () => {
   it('throws RUNTIME.CONTRACT_FAMILY_MISMATCH when contract targetFamily differs from stack', () => {
     const mismatchedFamilyContract = {

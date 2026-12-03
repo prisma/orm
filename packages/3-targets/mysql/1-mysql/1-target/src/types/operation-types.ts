@@ -19,6 +19,9 @@ type QuotientCodecIds = {
 export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
   CT,
   {
+    readonly add: NumericOperationEntry<CT>;
+    readonly subtract: NumericOperationEntry<CT>;
+    readonly multiply: NumericOperationEntry<CT>;
     readonly divide: NumericOperationEntry<CT, QuotientCodecIds>;
     readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>;
   }

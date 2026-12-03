@@ -45,7 +45,6 @@ import type {
   CodecDescriptorRegistry,
   ExecutionContext,
 } from '@internal/sql-relational-core/query-lane-context';
-import { sqlFamilyQueryOperations } from '@internal/sql-relational-core/query-operations';
 import { blindCast } from '@internal/utils/casts';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
 
@@ -539,11 +538,8 @@ export function createExecutionContext<
     collectCodecDescriptors(contributors);
 
   const queryOperationRegistry = createSqlOperationRegistry();
-  const operationSets: SqlOperationDescriptors[] = [
-    sqlFamilyQueryOperations(),
-    ...contributors.map((contributor) => contributor.queryOperations?.() ?? {}),
-  ];
-  for (const ops of operationSets) {
+  for (const contributor of contributors) {
+    const ops = contributor.queryOperations?.() ?? {};
     for (const [name, op] of Object.entries(ops)) {
       queryOperationRegistry.register(name, op);
     }

@@ -119,7 +119,7 @@ db.Post
   .all();
 ```
 
-- `fns` is the SQL query builder's function surface for the contract: `eq`, `and`, `or`, `in`, `exists`, `raw` and every query operation the SQL family, the target and the extensions register. It accepts ORM fields as expressions, as in `fns.eq(p.title, 'x')`. For conditions:
+- `fns` is the SQL query builder's function surface for the contract: `eq`, `and`, `or`, `in`, `exists`, `raw` and every query operation the target and extensions register. It accepts ORM fields as expressions, as in `fns.eq(p.title, 'x')`. For conditions:
   - Conditions combine in both directions. The package's `and`, `or` and `not` take ORM conditions such as `p.title.ilike('%x%')` and conditions from `fns`. `fns.and` and `fns.or` take both too, as in `fns.or(p.title.ilike('%x%'), fns.eq(p.id, 1))`. `fns` has no `not`; use the package's `not`.
   - A condition from `fns` is an expression of the contract's boolean codec. It is nullable only when an operand is. An ORM condition, whose nullability is not known, counts as a nullable operand of `fns.and` or `fns.or`.
   - A `where` callback can return a condition from `fns` as it is, and a boolean field too, such as `where((p) => p.published)`, on every target.

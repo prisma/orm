@@ -809,9 +809,8 @@ describe('sql-target-family-hook', () => {
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE, {
       queryOperationTypeImports,
     });
-    expect(types).toContain(
-      'export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes> & TestQueryOps<CodecTypes>;',
-    );
+    expect(types).toContain('export type QueryOperationTypes = TestQueryOps');
+    expect(types).not.toContain('export type QueryOperationTypes = TestQueryOps & Other');
   });
 
   it('generates contract types with extension-owned index config in storage', () => {

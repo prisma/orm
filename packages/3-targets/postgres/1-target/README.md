@@ -138,7 +138,7 @@ Pack refs are pure JSON-friendly objects that make TypeScript contract authoring
 
 ### Query operations
 
-This package contributes the built-in Postgres query operations — `divide`, `ilike`, and the three full-text search operations below — through `queryOperations` on its runtime descriptor, with their types on `./operation-types`. Emitted `contract.d.ts` files import them from there.
+This package contributes the built-in Postgres query operations — `add`, `subtract`, `multiply`, `divide`, `ilike`, and the three full-text search operations below — through `queryOperations` on its runtime descriptor, with their types on `./operation-types`. Emitted `contract.d.ts` files import them from there.
 
 ### Full-text search
 

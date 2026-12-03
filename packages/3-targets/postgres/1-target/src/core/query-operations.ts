@@ -1,8 +1,8 @@
-import type { AnyExpression } from '@internal/sql-relational-core/ast';
+import { type AnyExpression, BinaryExpr } from '@internal/sql-relational-core/ast';
 import { buildOperation, isExpression, toExpr } from '@internal/sql-relational-core/expression';
 import {
+  type NumericOperationRuntimeEntry,
   numericOperationEntry,
-  type SqlFamilyQueryOperationEntry,
 } from '@internal/sql-relational-core/query-operations';
 import { assertDefined } from '@internal/utils/assertions';
 import { type } from 'arktype';
@@ -173,10 +173,18 @@ function searchDocument(
 
 export function postgresQueryOperations<CT extends CodecTypesBase>(): Omit<
   QueryOperationTypes<CT>,
-  'divide'
-> & { readonly divide: SqlFamilyQueryOperationEntry } {
+  'add' | 'subtract' | 'multiply' | 'divide'
+> & {
+  readonly add: NumericOperationRuntimeEntry;
+  readonly subtract: NumericOperationRuntimeEntry;
+  readonly multiply: NumericOperationRuntimeEntry;
+  readonly divide: NumericOperationRuntimeEntry;
+} {
   return {
-    divide: numericOperationEntry('divide', '({{self}} / {{arg0}})'),
+    add: numericOperationEntry((self, other) => new BinaryExpr('add', self, other)),
+    subtract: numericOperationEntry((self, other) => new BinaryExpr('subtract', self, other)),
+    multiply: numericOperationEntry((self, other) => new BinaryExpr('multiply', self, other)),
+    divide: numericOperationEntry((self, other) => new BinaryExpr('divide', self, other)),
     ilike: {
       self: { traits: ['textual'] },
       impl: (self, pattern) =>

@@ -118,6 +118,9 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
         options?: FullTextHeadlineOptions,
       ) => Expression<{ codecId: 'pg/text@1'; nullable: false }>;
     };
+    readonly add: NumericOperationEntry<CT>;
+    readonly subtract: NumericOperationEntry<CT>;
+    readonly multiply: NumericOperationEntry<CT>;
     readonly divide: NumericOperationEntry<CT>;
     readonly websearchToTsquery: TsqueryParserOperation;
     readonly toTsquery: TsqueryParserOperation;

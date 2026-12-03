@@ -599,6 +599,13 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
   if (isMembershipInArray(expr)) {
     return renderListOperandMembership(expr, contract, pim);
   }
+  if (expr.op === 'integerDivide') {
+    throw adapterError(
+      'RUNTIME.AST_UNSUPPORTED',
+      'Postgres has no integer division operator, so an integerDivide node cannot be rendered',
+      { meta: { target: 'postgres', feature: 'integer-divide' } },
+    );
+  }
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, contract, pim);
@@ -635,7 +642,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     }
   }
 
-  const operatorMap: Record<BinaryExpr['op'], string> = {
+  const operatorMap: Record<Exclude<BinaryExpr['op'], 'integerDivide'>, string> = {
     eq: '=',
     neq: '!=',
     isNotDistinctFrom: 'IS NOT DISTINCT FROM',
@@ -647,6 +654,10 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     like: 'LIKE',
     in: 'IN',
     notIn: 'NOT IN',
+    add: '+',
+    subtract: '-',
+    multiply: '*',
+    divide: '/',
   };
 
   return `${leftRendered} ${operatorMap[expr.op]} ${right}`;

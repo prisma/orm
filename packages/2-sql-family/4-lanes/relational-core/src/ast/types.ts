@@ -29,7 +29,12 @@ export type BinaryOp =
   | 'lte'
   | 'like'
   | 'in'
-  | 'notIn';
+  | 'notIn'
+  | 'add'
+  | 'subtract'
+  | 'multiply'
+  | 'divide'
+  | 'integerDivide';
 
 export type AggregateCountFn = 'count';
 export type AggregateOpFn = 'sum' | 'avg' | 'min' | 'max';

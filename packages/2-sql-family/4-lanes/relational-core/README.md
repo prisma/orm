@@ -173,7 +173,7 @@ See [ADR 204 — Single-Path Async Codec Runtime](../../../../docs/architecture%
 - `createIndexReferences` builds a table's index references, keyed by authored name, with columns supplied by the lane so they are bound to the table reference the query uses. `TableIndexReferences<Table>` types them from the contract's storage table. A name more than one index shares throws `ORM.ARGUMENT_INVALID` when read.
 
 ### Query operations (`exports/query-operations.ts`)
-- `sqlFamilyQueryOperations` returns the SQL family's `add`, `subtract` and `multiply`, which every SQL execution context registers, and `SqlFamilyQueryOperationTypes<CT>` types them. `NumericOperationEntry<CT, ResultCodecIds>` is the type of each of these entries, and of a target's numeric operation. Its `impl` takes a first argument whose codec id is a key of `ResultCodecIds`, and a second argument of the same codec id, either an expression or a plain value. The result's codec id is the one `ResultCodecIds` maps the first argument's codec id to, and the result is nullable when either argument is. Without `ResultCodecIds`, the entry accepts every numeric codec of `CT` and keeps it, as `add` does; `SameCodecIds<CodecId>` keeps the codec for a narrower set. A target declares its own operation with this type, such as `divide`, and builds the run-time entry with `numericOperationEntry(method, template, resultCodecId?)`, where `resultCodecId` maps the first argument's codec id to the result's.
+- `NumericOperationEntry<CT, ResultCodecIds>` is the type of a target's numeric operation, such as `add` or `divide`. Each SQL target declares its own beside its other query operations; MariaDB uses MySQL's. Its `impl` takes a first argument whose codec id is a key of `ResultCodecIds`, and a second argument of the same codec id, either an expression or a plain value. The result's codec id is the one `ResultCodecIds` maps the first argument's codec id to, and the result is nullable when either argument is. Without `ResultCodecIds`, the entry accepts every numeric codec of `CT` and keeps it, as `add` does; `SameCodecIds<CodecId>` keeps the codec for a narrower set. `numericOperationEntry(node, resultCodecId?)` builds the run-time entry, a `NumericOperationRuntimeEntry`. `node` receives the AST of both arguments, with a plain second argument already bound as a parameter of the first argument's codec, and returns the node the adapter renders, such as `new BinaryExpr('add', self, other)`; a target that needs a cast builds it there. `resultCodecId` maps the first argument's codec id to the result's.
 
 ### Type Definitions (`types.ts`)
 - Defines TypeScript types for column builders, operations, projections
@@ -193,7 +193,7 @@ This package follows the standard `exports/` directory pattern:
 - `src/exports/ast.ts` - Re-exports SQL AST types
 - `src/exports/expression.ts` - Re-exports expression types and helpers, and `ExpressionImpl`
 - `src/exports/functions.ts` - Re-exports the function surface
-- `src/exports/query-operations.ts` - Re-exports the SQL family's query operations and the types a target declares its own with
+- `src/exports/query-operations.ts` - Re-exports the types a target declares its numeric operations with, and the factory of their run-time entries
 - `src/exports/index-reference.ts` - Re-exports index reference types and construction
 - `src/index.ts` - Main entry point that re-exports from `exports/`
 

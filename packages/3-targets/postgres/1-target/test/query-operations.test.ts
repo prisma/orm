@@ -388,15 +388,20 @@ describe('postgres target query operations', () => {
     }
   });
 
-  it('the runtime target descriptor contributes exactly these nine operations', () => {
-    expect(Object.keys(operations()).sort()).toEqual([
-      'divide',
-      'fullTextHeadline',
-      'fullTextMatches',
-      'fullTextRank',
-      'ilike',
-      ...PARSERS,
-    ]);
+  it('the runtime target descriptor contributes exactly these twelve operations', () => {
+    expect(Object.keys(operations()).sort()).toEqual(
+      [
+        'add',
+        'divide',
+        'fullTextHeadline',
+        'fullTextMatches',
+        'fullTextRank',
+        'ilike',
+        'multiply',
+        'subtract',
+        ...PARSERS,
+      ].sort(),
+    );
   });
 
   describe.each(PARSERS)('%s as a query operation', (method) => {

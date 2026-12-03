@@ -1,24 +1,17 @@
-import type {
-  QueryOperationTypesFunction,
-  SqlQueryOperationTypes,
-} from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
+import type { AnyExpression } from './ast/types';
+import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import {
-  buildOperation,
   type CodecTypesBase,
   type CodecValue,
   codecOf,
   type Expression,
   isExpression,
   type ScopeField,
-  type TraitExpression,
   toExpr,
 } from './expression';
 
-type NumericCodecId<CT extends CodecTypesBase> = Extract<
-  TraitExpression<readonly ['numeric'], false, CT>,
-  Expression<ScopeField>
->['returnType']['codecId'];
+type NumericCodecId<CT extends CodecTypesBase> = CodecIdsWithTrait<CT, ['numeric']>;
 
 export type SameCodecIds<CodecId extends string> = { readonly [K in CodecId]: K };
 
@@ -41,51 +34,26 @@ export type NumericOperationEntry<
   };
 };
 
-export type SqlFamilyQueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
-  CT,
-  {
-    readonly add: NumericOperationEntry<CT>;
-    readonly subtract: NumericOperationEntry<CT>;
-    readonly multiply: NumericOperationEntry<CT>;
-  }
->;
-
-export interface SqlFamilyQueryOperationTypesForCodecs extends QueryOperationTypesFunction {
-  readonly queryOperationTypes: SqlFamilyQueryOperationTypes<this['codecTypes']>;
-}
-
-export type SqlFamilyQueryOperationEntry = {
+export type NumericOperationRuntimeEntry = {
   readonly impl: (self: Expression<ScopeField>, other: unknown) => Expression<ScopeField>;
 };
 
 export function numericOperationEntry(
-  method: string,
-  template: string,
+  node: (self: AnyExpression, other: AnyExpression) => AnyExpression,
   resultCodecId?: (codecId: string) => string,
-): SqlFamilyQueryOperationEntry {
+): NumericOperationRuntimeEntry {
   return {
     impl: (self, other) => {
       const codecId = resultCodecId?.(self.returnType.codecId);
-      return buildOperation({
-        method,
-        args: [self.buildAst(), toExpr(other, codecOf(self))],
-        returns: {
+      const ast = node(self.buildAst(), toExpr(other, codecOf(self)));
+      return {
+        returnType: {
           codecId: codecId ?? self.returnType.codecId,
           nullable: self.returnType.nullable || (isExpression(other) && other.returnType.nullable),
           ...ifDefined('codec', codecId === undefined ? self.returnType.codec : { codecId }),
         },
-        lowering: { targetFamily: 'sql', template },
-      });
+        buildAst: () => ast,
+      };
     },
-  };
-}
-
-export function sqlFamilyQueryOperations(): Readonly<
-  Record<keyof SqlFamilyQueryOperationTypes<CodecTypesBase>, SqlFamilyQueryOperationEntry>
-> {
-  return {
-    add: numericOperationEntry('add', '({{self}} + {{arg0}})'),
-    subtract: numericOperationEntry('subtract', '({{self}} - {{arg0}})'),
-    multiply: numericOperationEntry('multiply', '({{self}} * {{arg0}})'),
   };
 }

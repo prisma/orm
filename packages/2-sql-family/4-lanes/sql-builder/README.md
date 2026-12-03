@@ -105,7 +105,7 @@ An index's columns are bound to the alias of the proxy it was read from, so read
 
 ### Numeric functions
 
-On every SQL contract emitted with this release, the SQL family adds `fns.add`, `fns.subtract` and `fns.multiply`. The Postgres, SQLite and MySQL targets add `fns.divide`, and the SQLite and MySQL targets add `fns.integerDivide`; MariaDB uses MySQL's. Until a contract emitted before this release is re-emitted, `fns.add`, `fns.subtract` and `fns.multiply` are not in its types, and on SQLite, MySQL and MariaDB neither are `fns.divide` and `fns.integerDivide`; on Postgres it already has `fns.divide`. In the examples, `db` is a Prisma 8 client and `db.sql` its query builder. A column's codec is the type that identifies its values, such as `pg/int4@1`.
+The Postgres, SQLite and MySQL targets each add `fns.add`, `fns.subtract`, `fns.multiply` and `fns.divide`, and the SQLite and MySQL targets add `fns.integerDivide`; MariaDB uses MySQL's. A Postgres contract has them in its types without being emitted again, because it imports the Postgres target's operation types. A SQLite, MySQL or MariaDB contract emitted before this release does not have them in its types until it is emitted again. In the examples, `db` is a Prisma 8 client and `db.sql` its query builder. A column's codec is the type that identifies its values, such as `pg/int4@1`.
 
 - The first argument is a numeric column or expression: an integer, decimal or floating-point column, or a `BigInt` field, which is a 64-bit integer column.
 - The second argument is an expression of the same codec, or a plain value of the type that codec takes in a write: a `number` for an integer column, a decimal string for a decimal column.

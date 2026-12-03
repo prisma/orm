@@ -128,17 +128,13 @@ type ExtractQueryOperationTypesFromPack<
     : Record<never, never>
   : Record<never, never>;
 
-type QueryOperationPacks<Definition> = AllPacks<Definition> & {
-  readonly __family: Definition extends { readonly family: infer Family } ? Family : never;
-};
-
 type PackQueryOperationTypes<Definition> = UnionToIntersection<
   {
-    [K in keyof QueryOperationPacks<Definition>]: ExtractQueryOperationTypesFromPack<
-      QueryOperationPacks<Definition>[K],
+    [K in keyof AllPacks<Definition>]: ExtractQueryOperationTypesFromPack<
+      AllPacks<Definition>[K],
       CodecTypesFromDefinition<Definition>
     >;
-  }[keyof QueryOperationPacks<Definition>]
+  }[keyof AllPacks<Definition>]
 >;
 
 type QueryOperationTypesFromDefinition<Definition> =
