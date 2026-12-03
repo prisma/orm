@@ -1,5 +1,4 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import pgvectorPack from '@internal/extension-pgvector/pack';
@@ -23,7 +22,11 @@ import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import postgresControl, { postgresScalarTypes } from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -61,7 +64,7 @@ function interpretWithSqlitePacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -415,21 +418,24 @@ ${calls.map((call) => `  ${call.column} ${pslFieldType(call)}`).join('\n')}
 
   it('give the same column for every SQLite constructor and the same arguments', () => {
     const calls = constructorCalls(sqliteScalarTypeConstructors);
-    const tsContract = defineSqliteContract({}, ({ type, field, model }) => ({
-      models: {
-        Sample: model('Sample', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            ...Object.fromEntries(
-              calls.map((call) => [
-                call.column,
-                field.column(typeHelperOf(type, call.name)(...call.args)),
-              ]),
-            ),
-          },
-        }).sql({ table: 'Sample' }),
-      },
-    }));
+    const tsContract = defineSqliteContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      ({ type, field, model }) => ({
+        models: {
+          Sample: model('Sample', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              ...Object.fromEntries(
+                calls.map((call) => [
+                  call.column,
+                  field.column(typeHelperOf(type, call.name)(...call.args)),
+                ]),
+              ),
+            },
+          }).sql({ table: 'Sample' }),
+        },
+      }),
+    );
 
     const interpreted = interpretWithSqlitePacks(`model Sample {
   id Int @id

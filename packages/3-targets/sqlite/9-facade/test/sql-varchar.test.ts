@@ -1,4 +1,3 @@
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import sqliteDriver from '@internal/driver-sqlite/control';
@@ -12,7 +11,11 @@ import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -33,7 +36,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriverCapabilities]),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
       reportWarning: (diagnostic) => {
@@ -101,41 +104,53 @@ describe('sql.Varchar on SQLite', () => {
   });
 
   it('gives the type and contract the deprecated sql.String gives, from the TypeScript builder', () => {
-    const throughString = defineContract({}, ({ field, model, type }) => {
-      expectTypeOf(type.sql.String(50)).toEqualTypeOf(type.sql.Varchar(50));
-      return {
+    const throughString = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ field, model, type }) => {
+        expectTypeOf(type.sql.String(50)).toEqualTypeOf(type.sql.Varchar(50));
+        return {
+          models: {
+            Label: model('Label', {
+              fields: {
+                id: field.column(type.Int()).id(),
+                name: field.column(type.sql.String(50)),
+              },
+            }),
+          },
+        };
+      },
+    );
+    const throughVarchar = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ field, model, type }) => ({
         models: {
           Label: model('Label', {
-            fields: { id: field.column(type.Int()).id(), name: field.column(type.sql.String(50)) },
+            fields: { id: field.column(type.Int()).id(), name: field.column(type.sql.Varchar(50)) },
           }),
         },
-      };
-    });
-    const throughVarchar = defineContract({}, ({ field, model, type }) => ({
-      models: {
-        Label: model('Label', {
-          fields: { id: field.column(type.Int()).id(), name: field.column(type.sql.Varchar(50)) },
-        }),
-      },
-    }));
+      }),
+    );
     expect(throughString).toEqual(throughVarchar);
   });
 
   it('gives the same parameters from the TypeScript builder', () => {
-    const contract = defineContract({}, ({ field, model, type, gen }) => {
-      const name = type.sql.Varchar(50);
-      expectTypeOf(name.typeParams).toEqualTypeOf<{ readonly length: 50 }>();
-      return {
-        models: {
-          Label: model('Label', {
-            fields: {
-              id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
-              name: field.column(name),
-            },
-          }),
-        },
-      };
-    });
+    const contract = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ field, model, type, gen }) => {
+        const name = type.sql.Varchar(50);
+        expectTypeOf(name.typeParams).toEqualTypeOf<{ readonly length: 50 }>();
+        return {
+          models: {
+            Label: model('Label', {
+              fields: {
+                id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
+                name: field.column(name),
+              },
+            }),
+          },
+        };
+      },
+    );
     const [namespace] = Object.values(contract.storage.namespaces);
     expect(namespace?.entries.table?.['Label']?.columns['name']).toMatchObject({
       codecId: 'sql/varchar@1',

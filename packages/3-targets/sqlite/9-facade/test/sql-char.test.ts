@@ -1,4 +1,3 @@
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import sqliteDriver from '@internal/driver-sqlite/control';
 import sql from '@internal/family-sql/control';
@@ -11,7 +10,11 @@ import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -31,7 +34,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriverCapabilities]),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -59,17 +62,20 @@ describe('sql.Char on SQLite', () => {
   });
 
   it('stores the same column from the TypeScript builder', () => {
-    const contract = defineContract({}, ({ field, model, type }) => {
-      const code = type.sql.Char(36);
-      expectTypeOf(code.typeParams).toEqualTypeOf<{ readonly length: 36 }>();
-      return {
-        models: {
-          Token: model('Token', {
-            fields: { id: field.column(type.Int()).id(), code: field.column(code) },
-          }).sql({ table: 'Token' }),
-        },
-      };
-    });
+    const contract = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ field, model, type }) => {
+        const code = type.sql.Char(36);
+        expectTypeOf(code.typeParams).toEqualTypeOf<{ readonly length: 36 }>();
+        return {
+          models: {
+            Token: model('Token', {
+              fields: { id: field.column(type.Int()).id(), code: field.column(code) },
+            }).sql({ table: 'Token' }),
+          },
+        };
+      },
+    );
     expect(contract.storage).toEqual(interpret(tokenSchema).storage);
   });
 

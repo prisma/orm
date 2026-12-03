@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteControlAdapter from '@internal/adapter-sqlite/control';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import { enrichContract } from '@internal/cli/control-api';
@@ -14,6 +13,10 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTargetControl from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
@@ -69,7 +72,7 @@ async function authorContract(directory: string) {
   const result = await prismaContract(schemaPath, {
     target: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
-    requiredCapabilities: sqliteAdapterCapabilities,
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   }).source.load({
     composedExtensions: [],
     defaultNamespaceId: stack.target.defaultNamespaceId,

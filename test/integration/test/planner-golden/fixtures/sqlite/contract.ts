@@ -13,7 +13,14 @@ import {
   realColumn,
   textColumn,
 } from '@internal/adapter-sqlite/column-types';
-import { autoincrement, defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  autoincrement,
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 
 const bigintNumber = { codecId: 'sqlite/bigintnumber@1' } as const;
 const sqlInt = { codecId: 'sql/int@1' } as const;
@@ -31,6 +38,7 @@ const varcharLength = {
 const ShortText = field.column(varcharLength);
 
 export const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
   models: {
     Scalar: model('Scalar', {
       fields: {

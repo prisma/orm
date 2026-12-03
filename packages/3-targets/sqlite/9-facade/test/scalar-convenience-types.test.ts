@@ -1,4 +1,3 @@
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import sqliteDriver from '@internal/driver-sqlite/control';
@@ -12,7 +11,11 @@ import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -37,7 +40,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriverCapabilities]),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -274,48 +277,54 @@ model Owner {
 
 describe('the SQLite scalar convenience types in a TypeScript contract', () => {
   it('emit the contract their explicit types emit', () => {
-    const convenience = defineContract({}, ({ type, field, model: m }) => ({
-      models: {
-        Event: m('Event', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            stored: field.column(type.Int({ storage: 'integer' })),
-            total: field.column(type.BigInt()),
-            rank: field.column(type.BigInt({ as: 'number' })),
-            ratio: field.column(type.Float()),
-            price: field.column(type.Decimal()),
-            storedPrice: field.column(type.Decimal({ storage: 'text' })),
-            name: field.column(type.String()),
-            active: field.column(type.Boolean()).default(true),
-            storedActive: field.column(type.Boolean({ storage: 'integer' })),
-            avatar: field.column(type.Bytes()),
-            payload: field.column(type.Json()),
-            document: field.column(type.Json({ storage: 'text' })),
-          },
-        }).sql({ table: 'event' }),
-      },
-    }));
-    const explicit = defineContract({}, ({ type, field, model: m }) => ({
-      models: {
-        Event: m('Event', {
-          fields: {
-            id: field.column(type.IntegerNumber()).id(),
-            stored: field.column(type.IntegerNumber()),
-            total: field.column(type.IntegerBigInt()),
-            rank: field.column(type.IntegerNumber()),
-            ratio: field.column(type.Real()),
-            price: field.column(type.DecimalString()),
-            storedPrice: field.column(type.DecimalString()),
-            name: field.column(type.Text()),
-            active: field.column(type.IntegerBoolean()).default(true),
-            storedActive: field.column(type.IntegerBoolean()),
-            avatar: field.column(type.Blob()),
-            payload: field.column(type.PlainJson()),
-            document: field.column(type.PlainJson()),
-          },
-        }).sql({ table: 'event' }),
-      },
-    }));
+    const convenience = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ type, field, model: m }) => ({
+        models: {
+          Event: m('Event', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              stored: field.column(type.Int({ storage: 'integer' })),
+              total: field.column(type.BigInt()),
+              rank: field.column(type.BigInt({ as: 'number' })),
+              ratio: field.column(type.Float()),
+              price: field.column(type.Decimal()),
+              storedPrice: field.column(type.Decimal({ storage: 'text' })),
+              name: field.column(type.String()),
+              active: field.column(type.Boolean()).default(true),
+              storedActive: field.column(type.Boolean({ storage: 'integer' })),
+              avatar: field.column(type.Bytes()),
+              payload: field.column(type.Json()),
+              document: field.column(type.Json({ storage: 'text' })),
+            },
+          }).sql({ table: 'event' }),
+        },
+      }),
+    );
+    const explicit = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ type, field, model: m }) => ({
+        models: {
+          Event: m('Event', {
+            fields: {
+              id: field.column(type.IntegerNumber()).id(),
+              stored: field.column(type.IntegerNumber()),
+              total: field.column(type.IntegerBigInt()),
+              rank: field.column(type.IntegerNumber()),
+              ratio: field.column(type.Real()),
+              price: field.column(type.DecimalString()),
+              storedPrice: field.column(type.DecimalString()),
+              name: field.column(type.Text()),
+              active: field.column(type.IntegerBoolean()).default(true),
+              storedActive: field.column(type.IntegerBoolean()),
+              avatar: field.column(type.Blob()),
+              payload: field.column(type.PlainJson()),
+              document: field.column(type.PlainJson()),
+            },
+          }).sql({ table: 'event' }),
+        },
+      }),
+    );
 
     expect(JSON.stringify(convenience)).toBe(JSON.stringify(explicit));
     expect(convenience).toMatchObject(
@@ -351,11 +360,14 @@ describe('the SQLite scalar convenience types in a TypeScript contract', () => {
     ],
   ])('refuses %s(%o) at its argument', (name, written, message) => {
     expect(() =>
-      defineContract({}, ({ type }) => {
-        const helper = Reflect.get(type, name);
-        if (typeof helper === 'function') helper(written);
-        return { models: {} };
-      }),
+      defineContract(
+        { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+        ({ type }) => {
+          const helper = Reflect.get(type, name);
+          if (typeof helper === 'function') helper(written);
+          return { models: {} };
+        },
+      ),
     ).toThrow(message);
   });
 });

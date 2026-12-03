@@ -1,12 +1,11 @@
-import { mysqlAdapterCapabilities } from '@internal/adapter-mysql/adapter';
 import mysqlAdapter from '@internal/adapter-mysql/control';
 import mariadbDriver from '@internal/driver-mariadb/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import mariadbTarget from '@internal/target-mariadb/control';
 import { describe, expect, it } from 'vitest';
-import { mariadbAdapterCapabilities } from '../src/core/capabilities';
 import mariadbAdapter from '../src/exports/control';
+import mariadbRuntimeAdapter from '../src/exports/runtime';
 
 const stack = createControlStack({
   family: sql,
@@ -16,22 +15,19 @@ const stack = createControlStack({
 });
 
 describe('the MariaDB control adapter descriptor', () => {
-  it('names MariaDB and its own codec types module, declares no capabilities, and its adapter provides MySQL’s without the one-query include', () => {
+  it('names MariaDB and its own codec types module, and declares no capabilities, on the control or the runtime descriptor', () => {
     expect({
       targetId: mariadbAdapter.targetId,
       id: mariadbAdapter.id,
       declaresCapabilities: Object.hasOwn(mariadbAdapter, 'capabilities'),
-      capabilities: mariadbAdapterCapabilities,
+      runtimeCapabilities: mariadbRuntimeAdapter.capabilities,
       codecTypesImport: mariadbAdapter.types?.codecTypes?.import,
       adapterTargetId: mariadbAdapter.create(stack).targetId,
     }).toEqual({
       targetId: 'mariadb',
       id: 'mariadb',
       declaresCapabilities: false,
-      capabilities: mysqlAdapterCapabilities.filter(
-        (key) =>
-          key !== 'db.outerReferencesInDerivedTables' && key !== 'db.jsonAggWithoutTruncation',
-      ),
+      runtimeCapabilities: [],
       codecTypesImport: {
         package: '@internal/adapter-mariadb/codec-types',
         named: 'CodecTypes',

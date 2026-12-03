@@ -9,7 +9,6 @@ import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer as SqlContractSerializer } from '../../../../2-sql-family/9-family/test/test-sql-contract-serializer';
 import { createSqliteAdapter } from '../src/core/adapter';
-import { sqliteAdapterCapabilities } from '../src/core/capabilities';
 import type { SqliteContract } from '../src/core/types';
 
 const contract = new SqlContractSerializer().deserializeContract({
@@ -73,6 +72,5 @@ describe('SQLite adapter row locking', () => {
     ['postgres', 'forKeyShare'],
   ])('does not report %s.%s', (group, flag) => {
     expect(adapter.profile.capabilities).not.toHaveProperty([group, flag]);
-    expect(sqliteAdapterCapabilities).not.toHaveProperty([group, flag]);
   });
 });

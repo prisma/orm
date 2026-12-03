@@ -5,12 +5,19 @@ import mariadb from '@internal/target-mariadb/control';
 import { restateTypeDeclarations } from '@internal/target-package-config/type-declarations';
 import { describe, expect, it } from 'vitest';
 import { defineConfig } from '../src/config/define-config';
+import {
+  mariadb10_11,
+  mariadbDriver as mariadbDriverCapabilities,
+} from '../src/contract/contract-capabilities';
 import { emitFixture } from './emit';
 
 describe('defineConfig for MariaDB', () => {
   it('wires the MariaDB target, adapter and driver', () => {
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities],
+      },
       db: { connection: 'mysql://root@localhost:3306/app' },
       migrations: { dir: './migrations' },
     });
@@ -41,7 +48,12 @@ describe('defineConfig for MariaDB', () => {
     ['a glob', './prisma/**', './prisma/contract.json'],
     ['a folder', './prisma', './prisma.json'],
   ])('builds %s contract path through the Prisma schema provider', (_kind, contract, output) => {
-    const config = defineConfig({ contract });
+    const config = defineConfig({
+      contract: {
+        path: contract,
+        requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities],
+      },
+    });
     expect({ output: config.contract?.output, inputs: config.contract?.source.inputs }).toEqual({
       output,
       inputs: [contract],
@@ -59,7 +71,14 @@ describe('defineConfig for MariaDB', () => {
   it.each(['./prisma/contract.mts', './prisma/contract.cts', './prisma/contract.tsx'])(
     'refuses the TypeScript contract %s, which is not a .ts file',
     (contract) => {
-      expect(() => defineConfig({ contract })).toThrow(
+      expect(() =>
+        defineConfig({
+          contract: {
+            path: contract,
+            requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities],
+          },
+        }),
+      ).toThrow(
         expect.objectContaining({
           name: 'StructuredError',
           code: 'CONFIG.VALIDATION_FAILED',
@@ -99,7 +118,12 @@ describe('defineConfig for MariaDB', () => {
 
 describe('the modules generated files import from', () => {
   it('names its own contract-types and migration modules', () => {
-    const config = defineConfig({ contract: './prisma/contract.prisma' });
+    const config = defineConfig({
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities],
+      },
+    });
 
     expect([config.contract?.typesModule, config.migrations]).toEqual([
       '@internal/mariadb/contract-types',

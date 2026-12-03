@@ -1,4 +1,3 @@
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import sqliteDriver from '@internal/driver-sqlite/control';
 import sql from '@internal/family-sql/control';
@@ -11,7 +10,11 @@ import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -31,7 +34,7 @@ function emit(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context, sqliteAdapterCapabilities),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriverCapabilities]),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -168,20 +171,23 @@ describe('a SQLite convenience date and time type', () => {
 
 describe('a SQLite convenience date and time type in the TypeScript builder', () => {
   it('chooses the codec of the explicit type it becomes', () => {
-    const contract = defineContract({}, ({ type, field, model }) => ({
-      models: {
-        Event: model('Event', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            at: field.column(type.DateTime()),
-            exactAt: field.column(type.DateTime({ as: 'temporal' })),
-            day: field.column(type.Date()),
-            opensAt: field.column(type.Time({ as: 'temporal' })),
-            lasts: field.column(type.Duration()),
-          },
-        }).sql({ table: 'event' }),
-      },
-    }));
+    const contract = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ type, field, model }) => ({
+        models: {
+          Event: model('Event', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              at: field.column(type.DateTime()),
+              exactAt: field.column(type.DateTime({ as: 'temporal' })),
+              day: field.column(type.Date()),
+              opensAt: field.column(type.Time({ as: 'temporal' })),
+              lasts: field.column(type.Duration()),
+            },
+          }).sql({ table: 'event' }),
+        },
+      }),
+    );
     const columns = contract.storage.namespaces['__unbound__']?.entries.table?.['event']?.columns;
     expect({
       at: columns?.['at']?.codecId,

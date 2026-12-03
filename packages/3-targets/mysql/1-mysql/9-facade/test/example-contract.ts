@@ -9,6 +9,8 @@ import {
   defineContract,
   enumType,
   member,
+  mysql8_4,
+  mysqlDriver,
   rel,
 } from '../src/exports/contract-builder';
 import contractJson from './fixtures/generated/contract.json' with { type: 'json' };
@@ -40,32 +42,35 @@ export function exampleContractFromTypeScript() {
     member('USER', 'USER'),
     member('ADMIN', 'ADMIN'),
   );
-  return defineContract({ enums: { Role } }, ({ field, model, type }) => {
-    const User = model('User', {
-      fields: {
-        id: field.column(type.Int()).id().default(autoincrement()),
-        email: field.column(type.String()).unique(),
-        role: field.namedType(Role),
-      },
-    });
-    const Post = model('Post', {
-      fields: {
-        id: field.column(type.Int()).id().default(autoincrement()),
-        title: field.column(type.String()),
-        authorId: field.column(type.Int()),
-      },
-    });
-    return {
-      models: {
-        User: User.relations({ posts: rel.hasMany(Post, { by: 'authorId' }) }),
-        Post: Post.relations({ author: rel.belongsTo(User, { from: 'authorId', to: 'id' }) }).sql(
-          ({ cols, constraints }) => ({
-            foreignKeys: [constraints.foreignKey(cols.authorId, User.refs.id)],
-          }),
-        ),
-      },
-    };
-  });
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriver], enums: { Role } },
+    ({ field, model, type }) => {
+      const User = model('User', {
+        fields: {
+          id: field.column(type.Int()).id().default(autoincrement()),
+          email: field.column(type.String()).unique(),
+          role: field.namedType(Role),
+        },
+      });
+      const Post = model('Post', {
+        fields: {
+          id: field.column(type.Int()).id().default(autoincrement()),
+          title: field.column(type.String()),
+          authorId: field.column(type.Int()),
+        },
+      });
+      return {
+        models: {
+          User: User.relations({ posts: rel.hasMany(Post, { by: 'authorId' }) }),
+          Post: Post.relations({ author: rel.belongsTo(User, { from: 'authorId', to: 'id' }) }).sql(
+            ({ cols, constraints }) => ({
+              foreignKeys: [constraints.foreignKey(cols.authorId, User.refs.id)],
+            }),
+          ),
+        },
+      };
+    },
+  );
 }
 
 /** The tables of the example contract, written by hand as a MySQL user would create them. */
