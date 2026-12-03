@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ContractSourceContext } from '@internal/config/config-types';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
-import {
-  assembleAuthoringContributions,
-  assembleControlMutationDefaults,
-} from '@internal/framework-components/control';
+import { assembleAuthoringContributions } from '@internal/framework-components/control';
+import { assembleControlMutationDefaults } from '@internal/framework-components/control-stack';
 import {
   buildSymbolTable,
   createBinder,

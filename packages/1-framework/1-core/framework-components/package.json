@@ -43,15 +43,22 @@
   ],
   "exports": {
     "./authoring": "./dist/authoring.mjs",
+    "./authoring-namespaces": "./dist/authoring-namespaces.mjs",
     "./codec": "./dist/codec.mjs",
     "./components": "./dist/components.mjs",
     "./control": "./dist/control.mjs",
+    "./control-stack": "./dist/control-stack.mjs",
     "./emission": "./dist/emission.mjs",
     "./execution": "./dist/execution.mjs",
+    "./execution-stack": "./dist/execution-stack.mjs",
     "./ir": "./dist/ir.mjs",
+    "./number-classifier": "./dist/number-classifier.mjs",
     "./psl-ast": "./dist/psl-ast.mjs",
+    "./psl-parsing": "./dist/psl-parsing.mjs",
     "./runtime": "./dist/runtime.mjs",
+    "./runtime-abort": "./dist/runtime-abort.mjs",
     "./utils": "./dist/utils.mjs",
+    "./written-value": "./dist/written-value.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

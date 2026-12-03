@@ -9,7 +9,7 @@ import { createTestContract, emit } from '@internal/emitter/test/utils';
 import {
   extractCodecTypeImports,
   extractComponentIds,
-} from '@internal/framework-components/control';
+} from '@internal/framework-components/control-stack';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { timeouts } from '@repo/test-utils';

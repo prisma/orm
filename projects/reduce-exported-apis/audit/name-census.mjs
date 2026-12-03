@@ -239,17 +239,14 @@ function resolve(specifier, name, seen = new Set()) {
   return found;
 }
 
-/** Every name an import of the whole of `specifier` reaches. */
+/** Every name an import of the whole of `specifier` reached at the baseline, whether or not the path still publishes it. */
 function namesOf(specifier, seen = new Set()) {
   if (seen.has(specifier)) return [];
   seen.add(specifier);
   const shell = shellOfSpecifier(specifier);
   const entry = shell === undefined ? undefined : apis.get(shell).paths.get(specifier);
   if (entry === undefined) return [];
-  return [
-    ...[...entry.names].filter(([, named]) => named.published).map(([name]) => name),
-    ...entry.everything.flatMap((source) => namesOf(source, seen)),
-  ];
+  return [...entry.names.keys(), ...entry.everything.flatMap((source) => namesOf(source, seen))];
 }
 
 // ---------------------------------------------------------------- files
@@ -555,17 +552,31 @@ function record(file, text) {
 }
 
 const scanned = /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx|md|mdx|mdc|hbs|tmpl|vue|svelte|astro)$/;
-const tracked = execFileSync('git', ['ls-files'], {
+/** The repository's files at the baseline commit: the census counts the users the names had before this project removed any. */
+const tracked = execFileSync('git', ['ls-tree', '-r', '--name-only', baseline], {
   cwd: root,
   encoding: 'utf8',
   maxBuffer: 1 << 28,
 })
   .split('\n')
   .filter((file) => scanned.test(file) && !file.startsWith('projects/') && file !== 'CHANGELOG.md');
+const baselineText = new Map();
+{
+  const output = execFileSync('git', ['cat-file', '--batch'], {
+    cwd: root,
+    input: tracked.map((file) => `${baseline}:${file}`).join('\n'),
+    maxBuffer: 1 << 30,
+  });
+  let at = 0;
+  for (const file of tracked) {
+    const headerEnd = output.indexOf(10, at);
+    const size = Number(output.subarray(at, headerEnd).toString('utf8').split(' ')[2]);
+    baselineText.set(file, output.subarray(headerEnd + 1, headerEnd + 1 + size).toString('utf8'));
+    at = headerEnd + 1 + size + 1;
+  }
+}
 for (const file of tracked) {
-  const abs = join(root, file);
-  if (!existsSync(abs)) continue;
-  const text = readFileSync(abs, 'utf8');
+  const text = baselineText.get(file);
   if (!/@(prisma\/orm|internal)/.test(text)) continue;
   record(file, text);
 }
@@ -603,7 +614,7 @@ for (const [name, owner] of workspaces) {
     if (!/\.(ts|tsx|mts|cts)$/.test(file)) continue;
     const sourceFile = ts.createSourceFile(
       file,
-      readFileSync(join(root, file), 'utf8'),
+      baselineText.get(file),
       ts.ScriptTarget.Latest,
       true,
     );

@@ -92,6 +92,45 @@ describe('publicShells', () => {
     expect(dangling).toEqual([]);
   });
 
+  it('publishes every subpath of the framework packages except those that hold wiring for other workspace packages', () => {
+    const unpublished: Record<string, readonly string[]> = {
+      '@internal/contract': ['enum-maps', 'execution-hash', 'resolve-domain-model'],
+      '@internal/errors': ['enum-codec-errors'],
+      '@internal/framework-components': [
+        'authoring-namespaces',
+        'control-stack',
+        'execution-stack',
+        'number-classifier',
+        'psl-parsing',
+        'runtime-abort',
+        'written-value',
+      ],
+      '@internal/psl-parser': ['test', 'tokenizer'],
+      '@internal/ts-render': ['ts-template-text'],
+      '@internal/utils': ['result-combinators'],
+    };
+    const framework = publicShells.get('@prisma/orm-framework');
+    const differences = Object.entries(unpublished).flatMap(([name, wiring]) => {
+      const pkg = framework?.packages.find((candidate) => candidate.name === name);
+      if (pkg === undefined) return [`${name}: not in @prisma/orm-framework`];
+      const manifest: unknown = JSON.parse(
+        readFileSync(join(repoRoot, pkg.dir, 'package.json'), 'utf8'),
+      );
+      const exported = Object.keys(
+        (manifest as { exports?: Record<string, unknown> }).exports ?? {},
+      )
+        .filter((subpath) => subpath !== './package.json' && subpath !== '.')
+        .map((subpath) => subpath.slice(2));
+      const expected = exported.filter((subpath) => !wiring.includes(subpath));
+      const listed = (pkg.subpaths ?? []).filter((subpath) => subpath !== '.').sort();
+      return JSON.stringify(listed) === JSON.stringify(expected.sort())
+        ? []
+        : [`${name}: lists ${listed.join(', ')}; expected ${expected.join(', ')}`];
+    });
+
+    expect(differences).toEqual([]);
+  });
+
   it('publishes each contrib module only through its per-plane entrypoints', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(

@@ -2,6 +2,8 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: {
+    'enum-maps': 'src/exports/enum-maps.ts',
+    'execution-hash': 'src/exports/execution-hash.ts',
     'apply-specifier-default-control-policy':
       'src/exports/apply-specifier-default-control-policy.ts',
     'default-namespace': 'src/exports/default-namespace.ts',

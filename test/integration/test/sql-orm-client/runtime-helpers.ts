@@ -2,7 +2,7 @@ import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvectorRuntime from '@internal/extension-pgvector/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
 import type {
   AsyncIterableResult,
   RuntimeExecuteOptions,

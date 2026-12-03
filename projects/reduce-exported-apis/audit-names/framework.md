@@ -6,13 +6,13 @@ Each name is kept by the first test of [the slice contract](../slices/5-framewor
 
 Names on paths the build makes by re-exporting a package's subpaths are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1285, ea 0, remove 137.
+Totals, without those paths: keep 1288, ea 0, remove 134.
 
-### `components` (keep 657, ea 0, remove 55)
+### `components` (keep 659, ea 0, remove 53)
 
-The build makes this path by re-exporting `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission`, so each name follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslDiagnostic`, `PslDiagnosticCode`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `typeChoiceCombinationText`, `unknownTypeChoiceArgumentMessage`.
+The build makes this path by re-exporting `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission`, so each name follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslDiagnostic`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `typeChoiceCombinationText`.
 
-### `components/authoring` (keep 130, ea 0, remove 18)
+### `components/authoring` (keep 131, ea 0, remove 17)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `typeChoiceCombinationText` | remove | nothing imports it | nobody |
 | `typeConstructorLookup` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `TypedLiteralOptions` | keep | 5: `writeTypedLiteral` names it | nobody |
-| `unknownTypeChoiceArgumentMessage` | remove | only other workspace packages of this package use it | inside this package: @internal/psl-parser |
+| `unknownTypeChoiceArgumentMessage` | keep | the Postgres facade bundles a copy of psl-parser's `interpret` module, which imports it, so the facade's build needs it on a published path | nobody |
 | `validateAuthoringHelperArguments` | keep | 3 | our packages: family-mongo (ea), family-sql, target-postgres |
 | `validateAuthoringTypeChoiceParams` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `validateAuthoringTypeParams` | keep | 3 | our packages: family-mongo (ea), family-sql |
@@ -640,7 +640,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `StorageType` | keep | 3 | our packages: family-sql |
 | `UNBOUND_NAMESPACE_ID` | keep | 2 | example apps (prisma-8-demo); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 7 more |
 
-### `components/psl-ast` (keep 29, ea 0, remove 13)
+### `components/psl-ast` (keep 30, ea 0, remove 12)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -663,7 +663,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `PslDefaultLiteralValue` | remove | only other workspace packages of this package use it | inside this package: @internal/psl-parser |
 | `PslDefaultValue` | remove | only other workspace packages of this package use it | inside this package: @internal/psl-parser |
 | `PslDiagnostic` | remove | nothing imports it | nobody |
-| `PslDiagnosticCode` | remove | only other workspace packages of this package use it | inside this package: @internal/psl-parser |
+| `PslDiagnosticCode` | keep | 5: psl-parser's published declaration files import the module that declares it, so the module must stay on a published path | nobody |
 | `PslDocumentAst` | keep | 3 | our packages: toolchain, family-sql, extension-supabase (ea), target-postgres |
 | `PslExtensionBlock` | keep | 3 | our packages: extension-supabase (ea), target-postgres |
 | `PslExtensionBlockAttribute` | keep | 5: `PslExtensionBlock` names it | nobody |
@@ -1333,7 +1333,7 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `PslDefaultLiteralValue` | remove | nothing imports it | nobody |
 | `PslDefaultValue` | remove | nothing imports it | nobody |
 | `PslDiagnostic` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
-| `PslDiagnosticCode` | remove | nothing imports it | nobody |
+| `PslDiagnosticCode` | remove | nothing imports it | the same declaration stays on `components/psl-ast` |
 | `PslDiagnosticCollector` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `PslDocumentAst` | remove | nothing imports it | the same declaration stays on `components/psl-ast` |
 | `PslExtensionBlock` | remove | nothing imports it | the same declaration stays on `components/psl-ast` |
@@ -1755,14 +1755,14 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `utf8ByteLength` | keep | 3 | our packages: family-sql, target-postgres |
 | `withoutTrailing` | keep | 3 | our packages: family-sql, target-postgres |
 
-### `utils/types` (keep 3, ea 0, remove 1)
+### `utils/types` (keep 4, ea 0, remove 0)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `FutureCase` | keep | 2 | docs (1); our packages: toolchain, family-mongo (ea), family-sql, extension-postgis and 6 more; the control plane |
 | `NonExhaustive` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql, extension-postgis and 3 more; the control plane |
 | `Simplify` | keep | 3 | our packages: family-sql |
-| `UnionToIntersection` | remove | only other workspace packages of this package use it | inside this package: @internal/psl-parser |
+| `UnionToIntersection` | keep | 5: psl-parser's published declarations name it through a type they do not export (`PosOut`), which the census does not see | nobody |
 
 ### `utils/upgrade-guides` (keep 2, ea 0, remove 0)
 

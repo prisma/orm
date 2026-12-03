@@ -5,7 +5,7 @@ import type {
   ControlExtensionDescriptor,
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
-import { extractCodecTypeImports } from '@internal/framework-components/control';
+import { extractCodecTypeImports } from '@internal/framework-components/control-stack';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';

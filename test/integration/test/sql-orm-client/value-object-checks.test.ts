@@ -7,7 +7,7 @@ import postgresDriverControl from '@internal/driver-postgres/control';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import sqlFamilyControl, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';

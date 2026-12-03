@@ -1,6 +1,7 @@
 import { enumType } from '@internal/contract-authoring';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
-import { jsonValue, mapBlock } from '@internal/psl-parser';
+import { mapBlock } from '@internal/psl-parser';
+import { jsonValue } from '@internal/psl-parser/test';
 import { describe, expect, it } from 'vitest';
 import { interpretMongoContract } from './interpreter-test-helpers';
 import { mongoDataTypeSupport } from './mongo-type-lookups';

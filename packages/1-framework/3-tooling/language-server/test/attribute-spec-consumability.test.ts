@@ -1,10 +1,8 @@
 import type { PrismaConfig } from '@internal/config-loader';
 import * as configLoader from '@internal/config-loader';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
-import {
-  assembleAuthoringContributions,
-  assembleControlMutationDefaults,
-} from '@internal/framework-components/control';
+import { assembleAuthoringContributions } from '@internal/framework-components/control';
+import { assembleControlMutationDefaults } from '@internal/framework-components/control-stack';
 import type { AttributeSpecContext, AttributeSpecNamespace } from '@internal/psl-parser';
 import {
   assembleAttributeSpecs,

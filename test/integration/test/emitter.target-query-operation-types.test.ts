@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
-import { extractQueryOperationTypeImports } from '@internal/framework-components/control';
+import { extractQueryOperationTypeImports } from '@internal/framework-components/control-stack';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';

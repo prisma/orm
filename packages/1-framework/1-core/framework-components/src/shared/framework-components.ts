@@ -256,26 +256,12 @@ export type TargetPackRef<
   readonly displayName?: string;
 };
 
-export type AdapterPackRef<
-  TFamilyId extends string = string,
-  TTargetId extends string = string,
-> = PackRefBase<'adapter', TFamilyId> & {
-  readonly targetId: TTargetId;
-};
-
 export type ExtensionPackRef<
   TFamilyId extends string = string,
   TTargetId extends string = string,
 > = PackRefBase<'extension', TFamilyId> & {
   readonly targetId: TTargetId;
   readonly capabilities?: never;
-};
-
-export type DriverPackRef<
-  TFamilyId extends string = string,
-  TTargetId extends string = string,
-> = PackRefBase<'driver', TFamilyId> & {
-  readonly targetId: TTargetId;
 };
 
 /**

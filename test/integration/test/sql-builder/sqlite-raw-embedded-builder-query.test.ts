@@ -5,7 +5,7 @@ import { sqliteRawCodecInferer } from '@internal/adapter-sqlite/adapter';
 import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createRawLane, sql } from '@internal/sql-builder/runtime';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';

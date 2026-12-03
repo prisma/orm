@@ -324,11 +324,29 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           ],
         },
         { dir: 'packages/1-framework/1-core/config', name: '@internal/config', entry: 'config' },
-        { dir: 'packages/1-framework/1-core/errors', name: '@internal/errors', entry: 'errors' },
+        {
+          dir: 'packages/1-framework/1-core/errors',
+          name: '@internal/errors',
+          entry: 'errors',
+          subpaths: ['.', 'control', 'execution', 'migration'],
+        },
         {
           dir: 'packages/1-framework/1-core/framework-components',
           name: '@internal/framework-components',
           entry: 'components',
+          subpaths: [
+            '.',
+            'authoring',
+            'codec',
+            'components',
+            'control',
+            'emission',
+            'execution',
+            'ir',
+            'psl-ast',
+            'runtime',
+            'utils',
+          ],
         },
         {
           dir: 'packages/1-framework/1-core/operations',
@@ -339,6 +357,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/1-core/ts-render',
           name: '@internal/ts-render',
           entry: 'ts-render',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/1-framework/2-authoring/contract',

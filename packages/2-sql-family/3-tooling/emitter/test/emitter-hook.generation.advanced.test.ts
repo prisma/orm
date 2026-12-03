@@ -2,7 +2,7 @@ import type { ContractRelation } from '@internal/contract/types';
 import { crossRef } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import { extractCodecTypeImports } from '@internal/framework-components/control';
+import { extractCodecTypeImports } from '@internal/framework-components/control-stack';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
 import { createEmitterTestContract as createContract } from './create-emitter-test-contract';

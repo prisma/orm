@@ -1,8 +1,24 @@
 // Decisions about names that the census cannot make. `build-name-audit.mjs` applies them before the tests of the slice contract.
 // Each key is `<published path>#<name>`; each value gives a decision (`keep`, `remove` or `ea`) and the reason the table shows.
 
-/** Early Access seams: names whose only users outside their package are below-GA packages, and which exist only for that package's seam. */
-export const nameOverrides = {};
+/** Names the five tests decide wrongly, each with the reason the table shows. */
+export const nameOverrides = {
+  '@prisma/orm-framework/utils/types#UnionToIntersection': {
+    decision: 'keep',
+    reason:
+      "5: psl-parser's published declarations name it through a type they do not export (`PosOut`), which the census does not see",
+  },
+  '@prisma/orm-framework/components/authoring#unknownTypeChoiceArgumentMessage': {
+    decision: 'keep',
+    reason:
+      "the Postgres facade bundles a copy of psl-parser's `interpret` module, which imports it, so the facade's build needs it on a published path",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslDiagnosticCode': {
+    decision: 'keep',
+    reason:
+      "5: psl-parser's published declaration files import the module that declares it, so the module must stay on a published path",
+  },
+};
 
 /**
  * An `export *` of a whole path by another package's entrypoint, such as a facade's `contract-types` module re-exporting `@internal/contract/types`, does not by itself keep every name on the path.

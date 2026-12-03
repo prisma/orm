@@ -1,4 +1,5 @@
-import { and, notOk, ok, okVoid, type Result } from '@internal/utils/result';
+import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
+import { and } from '@internal/utils/result-combinators';
 import type { PslDiagnostic } from '../../diagnostic';
 import { ObjectLiteralExprAst } from '../../syntax/ast/expressions';
 import type { ArgType, AttributeCtx, RecordArgType } from '../types';

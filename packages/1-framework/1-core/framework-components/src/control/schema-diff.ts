@@ -31,15 +31,6 @@ export interface SchemaDiffIssue<TNode extends DiffableNode = DiffableNode> {
   readonly explanation?: MismatchExplanation;
 }
 
-/**
- * The cause of a mismatch the expected node can name: the two sides hold different values
- * (`differs`), the database may hold the expected value in a form of its own, so the two may
- * mean the same (`possibly-equivalent`), or the database does not provide what the contract
- * requires of it, which no change to its schema fixes (`database-capabilities-not-provided`). A tool that
- * chooses actions from the cause maps every value.
- */
-export type MismatchCause = MismatchExplanation['cause'];
-
 /** Why an actual node is not equal to the expected one, as the expected node explains it. */
 export interface NodeMismatchExplanation {
   /** The explanation as text for people. */

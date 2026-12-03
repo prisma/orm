@@ -9,10 +9,8 @@ import {
 import type { CodecDescriptor, CodecTrait } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import {
-  instantiateExecutionStack,
-  type RuntimeDriverDescriptor,
-} from '@internal/framework-components/execution';
+import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { ResultType } from '@internal/framework-components/runtime';
 import { runtimeError } from '@internal/framework-components/runtime';

@@ -45,6 +45,8 @@
     "./contract-validation-error": "./dist/contract-validation-error.mjs",
     "./default-namespace": "./dist/default-namespace.mjs",
     "./enum-accessor": "./dist/enum-accessor.mjs",
+    "./enum-maps": "./dist/enum-maps.mjs",
+    "./execution-hash": "./dist/execution-hash.mjs",
     "./format-version": "./dist/format-version.mjs",
     "./hashing": "./dist/hashing.mjs",
     "./hashing-utils": "./dist/hashing-utils.mjs",

@@ -8,7 +8,7 @@ import { soleDomainNamespaceId } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
 import type { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { Collection, createPreparedRowQuery } from '@internal/sql-orm-client';

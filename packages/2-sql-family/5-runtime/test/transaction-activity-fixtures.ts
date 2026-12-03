@@ -1,4 +1,4 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
 import type {
   Activity,
   ActivityFinalizedResult,
