@@ -36,7 +36,14 @@ type BindSiteReturnType = ScopeField | ListParameterReturnType;
 
 function returnTypeOf({ codec, nullable, elementNullable }: NormalizedSpec): BindSiteReturnType {
   if (codec.many !== true) return { codecId: codec.codecId, nullable };
-  return { codecId: codec.codecId, nullable, many: true, elementNullable, codec };
+  const list: ListParameterReturnType = {
+    codecId: codec.codecId,
+    nullable,
+    many: true,
+    elementNullable,
+    codec,
+  };
+  return list;
 }
 
 /** Whether `expression` is a list expression whose elements may be `null`; a list that does not say reads as one whose elements may be. */

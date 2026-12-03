@@ -178,6 +178,19 @@ test('a field made nullable by an outer join keeps every key but its nullability
   }>();
 });
 
+test('a field made nullable by an outer join keeps a required codec required', () => {
+  type Joined = NullableScopeTable<{
+    ids: ListScopeField<'pg/int4@1', false, false> & { codec: CodecRef };
+  }>;
+  expectTypeOf<Expand<Joined['ids']>>().toEqualTypeOf<{
+    codecId: 'pg/int4@1';
+    nullable: true;
+    many: true;
+    elementNullable: false;
+    codec: CodecRef;
+  }>();
+});
+
 test('a list field whose element nullability is not stated reads as elements that may be null', () => {
   type Row = ResolveRow<{ tags: { codecId: 'pg/text@1'; nullable: false; many: true } }, CT>;
   expectTypeOf<Row>().toEqualTypeOf<{ tags: (string | null)[] }>();

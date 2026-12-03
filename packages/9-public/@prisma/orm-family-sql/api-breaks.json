@@ -5063,7 +5063,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "251f4bebdb767510",
+    "fingerprint": "765c22edef466624",
     "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -5072,7 +5072,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "251f4bebdb767510",
+    "fingerprint": "765c22edef466624",
     "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -5081,7 +5081,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f8dd56dfba745209",
+    "fingerprint": "34665ed614a00aa3",
     "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -5090,7 +5090,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f8dd56dfba745209",
+    "fingerprint": "34665ed614a00aa3",
     "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -5099,7 +5099,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9ed277b37c6b7a2b",
+    "fingerprint": "b9bf7055c4a2b56d",
     "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   }
 ]

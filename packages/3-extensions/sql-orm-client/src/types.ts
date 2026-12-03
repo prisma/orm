@@ -506,9 +506,11 @@ function listComparisonMethod(op: BinaryOp) {
     }
     if (listParameterElementsMayBeNull(values)) {
       const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
+      const operand =
+        parameter === undefined ? 'a list expression' : `list parameter "${parameter}",`;
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} does not take list parameter "${parameter ?? 'unnamed'}", whose elements may be null: a null element makes notIn exclude every row`,
+        `ORM ${op} does not take ${operand} whose elements may be null: a null element makes notIn exclude every row`,
         { meta: { op, ...ifDefined('parameter', parameter) } },
       );
     }

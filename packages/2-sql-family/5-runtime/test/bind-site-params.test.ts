@@ -1,4 +1,5 @@
-import type { PreparedParamRef } from '@internal/sql-relational-core/ast';
+import { PreparedParamRef } from '@internal/sql-relational-core/ast';
+import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import { expect, it } from 'vitest';
 import {
@@ -70,6 +71,14 @@ it('reports whether a list parameter may hold null elements', () => {
     listParameterElementsMayBeNull(params.withNulls),
     listParameterElementsMayBeNull(params.one),
   ]).toEqual([false, true, false]);
+});
+
+it('reads a list expression that does not say whether its elements may be null as one whose elements may be', () => {
+  const unstated: Expression<ScopeField> = {
+    returnType: { codecId: 'pg/int8@1', nullable: false, many: true },
+    buildAst: () => PreparedParamRef.of('ids', { codecId: 'pg/int8@1', many: true }, false),
+  };
+  expect(listParameterElementsMayBeNull(unstated)).toBe(true);
 });
 
 it('types an array compared with a list parameter as a list of the element codec', () => {
