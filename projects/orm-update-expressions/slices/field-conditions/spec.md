@@ -63,7 +63,7 @@ Those rows state the value at run time. The type agrees with them when the decla
 |---|---|
 | a list of one or more operands, each declared a typed expression | the typed expression of the first two rows above |
 | an operand declared a node, or no operand | `AndExpr`, `OrExpr`, `AnyExpression` |
-| anything else: a spread of an array (`and(...conds)`), or an operand declared `Condition<Contract>` | the node type, or an expression with the codec id of the operands' typed members |
+| anything else: a spread of an array variable with no typed operand before it (`and(...conds)`), or an operand declared `Condition<Contract>` | the node type, or an expression with the codec id of the operands' typed members |
 
 - The functions have no contract, so they take the codec id from their operands (project spec, decision 17). `and(p.title)` compiles and returns an expression of the text codec; `where` rejects it.
 - At run time the result's `returnType.codecId` is the first operand's.
@@ -103,7 +103,7 @@ All in `@prisma/orm-family-sql`, path `./orm-client`. Each is named in the pull 
 | `ModelAccessor`, `CodecField`, `CodecListField` and the exports whose types contain them | a comparison on a field returns a typed condition |
 | `and`, `or`, `not` | return a typed condition when every operand is typed; return a node or a typed condition when the operand types do not tell which |
 | `Condition`, `WhereCallbackResult` | take the contract; a use without a type argument stops compiling |
-| `RelationPredicate`, `RelationPredicateInput`, `RelationFilterAccessor`, `ToOneRelationAccessor`, `ToManyRelationAccessor`, the `where` of `Collection` and of a declared-fields fragment | the callback returns the condition type of the contract; an expression of another codec is rejected |
+| `RelationPredicate`, `RelationPredicateInput`, `RelationFilterAccessor`, `ToOneRelationAccessor`, `ToManyRelationAccessor`, the `where` of `Collection` and of a declared-fields fragment, the filter callback of `first` and `firstOrThrow` | the callback returns the condition type of the contract; an expression of another codec is rejected |
 
 ## Coherence rationale
 
