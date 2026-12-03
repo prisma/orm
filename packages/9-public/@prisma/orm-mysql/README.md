@@ -37,7 +37,7 @@ It supports MySQL 8.4 and later. The package covers contracts and migrations (`p
 | `/contract-types` | the types a generated `contract.d.ts` imports |
 | `/contract-builder` | `defineContract` and MySQL contract authoring |
 | `/migration`, `/control` | migration planning and the control client |
-| `/runtime` | `mysql({ contract, url })`, the query client |
+| `/runtime` | `mysql({ contract, url })`, the query client; `BigDecimal`, the value a bare `Decimal` field reads |
 | `/static` | `contractFromJson` and the statically composed runtime |
 | `/init` | the init contribution `prisma orm init --target @prisma/orm-mysql` writes a project from |
 
