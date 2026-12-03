@@ -18,7 +18,7 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4f1cf2c0716407cf600fd8f9cfa97c4cdc2ef711c4b5e9491e77b3fdd346a8b9'>;
+  StorageHashBase<'aa58c9d10b8b3d406772c7c40481b2220d4f1ccac17d063cbc5e4c16f38a4403'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
@@ -338,12 +338,19 @@ export namespace Models {
     invoice: public_Invoice;
     readonly [RelationKeys]?: 'invoice';
   };
+  export type public_Price = {
+    amount: FieldOutputTypes['public']['Price']['amount'];
+    history: FieldOutputTypes['public']['Price']['history'];
+    id: FieldOutputTypes['public']['Price']['id'];
+    readonly [RelationKeys]?: never;
+  };
 }
 
 export declare const models: {
   public: {
     Invoice: Models.public_Invoice;
     InvoiceLine: Models.public_InvoiceLine;
+    Price: Models.public_Price;
   };
 };
 
@@ -443,6 +450,32 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly decimal_price: {
+              columns: {
+                readonly amount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly history: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly nullable: false;
+                  readonly many: { readonly elementNullable: false };
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['amount'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
           };
         };
       };
@@ -462,6 +495,7 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'InvoiceLine';
     };
+    readonly decimal_price: { readonly namespace: 'public' & NamespaceId; readonly model: 'Price' };
   };
   readonly domain: {
     readonly namespaces: {
@@ -555,6 +589,39 @@ type ContractBase = Omit<
                 readonly amount: { readonly column: 'amount' };
                 readonly id: { readonly column: 'id' };
                 readonly invoiceId: { readonly column: 'invoice_id' };
+              };
+            };
+          };
+          readonly Price: {
+            readonly fields: {
+              readonly amount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                };
+              };
+              readonly history: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                };
+                readonly many: { readonly elementNullable: false };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'decimal_price';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly amount: { readonly column: 'amount' };
+                readonly history: { readonly column: 'history' };
+                readonly id: { readonly column: 'id' };
               };
             };
           };
