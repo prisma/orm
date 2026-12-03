@@ -259,13 +259,13 @@ describe('integration/updateFirst with a callback on SQLite', () => {
   );
 });
 
-describe("integration/a relation's updateAll and update with a callback on SQLite", () => {
+describe("integration/a relation's updateAll and updateFirst with a callback on SQLite", () => {
   it(
     'set a plain value, a column and raw SQL in one UPDATE of the related rows',
     async () => {
       await withSqlite(async ({ users, statements, database }) => {
         const selected = users.select('id', 'name');
-        const updatedAll = await selected.where({ id: 1 }).update({
+        const updatedAll = await selected.where({ id: 1 }).updateFirst({
           posts: (posts) =>
             posts.where({ views: 1 }).updateAll((post, { fns }) => ({
               title: 'Edited',
@@ -273,9 +273,9 @@ describe("integration/a relation's updateAll and update with a callback on SQLit
               id: fns.raw`${post.id} + 100`.returns('sqlite/integer@1'),
             })),
         });
-        const updated = await selected.where({ id: 1 }).update({
+        const updated = await selected.where({ id: 1 }).updateFirst({
           posts: (posts) =>
-            posts.where({ id: 11 }).update((post, { fns }) => ({
+            posts.where({ id: 11 }).updateFirst((post, { fns }) => ({
               title: 'Edited',
               views: post.id,
               id: fns.raw`${post.id} + 100`.returns('sqlite/integer@1'),
