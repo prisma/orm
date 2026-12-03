@@ -19,6 +19,7 @@
     "clean": "rm -rf dist src-gen skills"
   },
   "dependencies": {
+    "@formatjs/bigdecimal": "0.2.12",
     "arktype": "catalog:",
     "pathe": "^2.0.3",
     "temporal-spec": "1.0.1"

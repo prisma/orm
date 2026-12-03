@@ -4345,6 +4345,9 @@ importers:
 
   packages/3-targets/mysql/1-mysql/1-target:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/cli':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../../1-framework/3-tooling/cli
@@ -4525,6 +4528,9 @@ importers:
 
   packages/3-targets/mysql/1-mysql/9-facade:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/adapter-mysql':
         specifier: workspace:8.0.0-rc.25
         version: link:../2-adapter
@@ -4757,6 +4763,9 @@ importers:
 
   packages/3-targets/mysql/2-mariadb/9-facade:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/adapter-mariadb':
         specifier: workspace:8.0.0-rc.25
         version: link:../2-adapter
@@ -6230,6 +6239,9 @@ importers:
 
   packages/9-public/@prisma/orm-mariadb:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6322,6 +6334,9 @@ importers:
 
   packages/9-public/@prisma/orm-mysql:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
@@ -6594,6 +6609,9 @@ importers:
 
   packages/9-public/@prisma/orm-target-mysql:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@standard-schema/spec':
         specifier: 1.1.0
         version: 1.1.0

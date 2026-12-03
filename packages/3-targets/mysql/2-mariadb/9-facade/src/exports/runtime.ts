@@ -1,3 +1,4 @@
+export { BigDecimal } from '@formatjs/bigdecimal';
 export {
   IsolationLevel,
   isStructuredError,
