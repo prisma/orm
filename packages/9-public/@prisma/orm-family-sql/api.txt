@@ -2410,7 +2410,6 @@
 ./family/control: function prismaTablesFromEarlierRelease(space: string | undefined, releaseCandidateTablesExist: () => Promise<boolean>): Promise<boolean>
 ./family/control: function prismaTablesMissingSummary(missing: readonly string[]): string
 ./family/control: function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
-./family/control: function prismaTablesMoveUnfinishedWhy(locations: PrismaTablesLocations): string
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>

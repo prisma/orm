@@ -143,7 +143,10 @@ describe('the MySQL runtime adapter', () => {
       read: present.requests.at(-1),
     }).toEqual({
       noTable: { kind: 'no-table' },
-      releaseCandidate: { kind: 'earlier-release' },
+      releaseCandidate: {
+        kind: 'earlier-release',
+        move: { left: ['_prisma_marker'], stoppedPartWay: false },
+      },
       absent: { kind: 'absent' },
       present: {
         kind: 'present',

@@ -29,6 +29,7 @@ function recorder(options: RecorderOptions = {}) {
             .map((name) => ({ name })),
         };
       }
+      if (/^SELECT 1 FROM `\w+` LIMIT 0$/.test(sql)) return { rows: [] };
       const name = sql.startsWith('SELECT GET_LOCK')
         ? 'GET_LOCK'
         : sql.startsWith('SELECT RELEASE_LOCK')

@@ -6,7 +6,6 @@ import {
 } from '@internal/errors/execution';
 import {
   contractColumns,
-  errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
   readColumnDefault,
 } from '@internal/family-sql/control';
@@ -33,21 +32,17 @@ import {
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { assembleMysqlCodecRegistry, type MysqlCodecRegistry } from '@internal/target-mysql/codecs';
 import {
+  errorUnfinishedMove,
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_LOCATIONS,
+  prismaTableExists,
   unfinishedMove,
 } from '@internal/target-mysql/contract-free';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { mysqlQueryNotYetSupported } from '@internal/target-mysql/errors';
 import { withSignatureLock } from '@internal/target-mysql/signature-lock';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
-import {
-  decodeMysqlSignatureRow,
-  errorUnfinishedMove,
-  readSignatureResult,
-  readSignatureRows,
-  tableExists,
-} from '../signature-read';
+import { decodeMysqlSignatureRow, readSignatureResult, readSignatureRows } from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';
 import { buildMysqlSchemaIR, type MysqlCatalogRows } from './introspection';
@@ -145,17 +140,12 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await readSignatureResult(driver, space);
-    if (result.kind === 'earlier-release') {
-      const move = await unfinishedMove(driver);
-      throw move === undefined
-        ? errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS)
-        : errorUnfinishedMove(move);
-    }
+    if (result.kind === 'earlier-release') throw errorUnfinishedMove(result.move);
     return result.kind === 'present' ? result.record : null;
   }
 
   /**
-   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies. A database that still has a release candidate's tables, wholly or beside the new ones after a move that stopped part way, is behind, and a command that changes the database brings it up to date first. A read that fails, such as one the role may not make, fails closed.
+   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies, which only the server's answer that the table does not exist shows: `information_schema` also hides a table the role holds no grant on. A database that still has a release candidate's tables, wholly or beside the new ones after a move that stopped part way, is behind, and a command that changes the database brings it up to date first. A read that fails, such as one the role may not make, fails closed.
    */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<TargetId>,
@@ -163,7 +153,9 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     try {
       const move = await unfinishedMove(driver);
       if (move !== undefined) throw errorUnfinishedMove(move);
-      if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) return { policies: undefined };
+      if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.config))) {
+        return { policies: undefined };
+      }
       return { policies: await readStoredPolicies(driver) };
     } catch (error) {
       if (isStructuredError(error)) throw error;
@@ -220,7 +212,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     space: string,
     destination: ContractSignatureInsert,
   ): Promise<void> {
-    if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
       throw errorPrismaTablesMissing({
         missing: [PRISMA_TABLE_NAMES.signatures],
         locations: PRISMA_TABLES_LOCATIONS,

@@ -1,17 +1,14 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
-import type { CliStructuredError } from '@internal/errors/control';
 import { withSignatureReadErrorHandling } from '@internal/errors/execution';
-import { errorPrismaTablesFromEarlierRelease } from '@internal/family-sql/control';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
 import { isPrismaSpace } from '@internal/framework-components/control';
 import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
 import {
+  PRISMA_SPACE_SIGNATURE_COLUMNS,
   PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
-  type RELEASE_CANDIDATE_TABLE_NAMES,
-  releaseCandidateTablesNamed,
+  prismaTableExists,
   type UnfinishedMove,
   unfinishedMove,
 } from '@internal/target-mysql/contract-free';
@@ -26,33 +23,12 @@ export interface ContractSignatureQuery {
   ): Promise<{ readonly rows: Row[] }>;
 }
 
-/**
- * The columns every release of Prisma 8 reads the Prisma space's own row through. A later release may add columns to `prisma_signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
- */
-export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
-  'space',
-  'core_hash',
-  'profile_hash',
-  'invariants',
-] as const;
-
 const SIGNATURE_COLUMNS = [...PRISMA_SPACE_SIGNATURE_COLUMNS, 'signed_at'] as const;
 
-type TableName =
-  | PrismaTableName
-  | (typeof RELEASE_CANDIDATE_TABLE_NAMES)[keyof typeof RELEASE_CANDIDATE_TABLE_NAMES];
-
-/** Whether the connection's database has the table `name`, compared as the server compares table names. */
-export async function tableExists(
-  driver: ContractSignatureQuery,
-  name: TableName,
-): Promise<boolean> {
-  const { rows } = await driver.query(
-    "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
-    [name],
-  );
-  return rows.length > 0;
-}
+/** A read of a space's signature, which for a move from the release candidates' tables that has not finished carries the move it found, so its error names what that one look saw. */
+export type MysqlSignatureReadResult =
+  | Exclude<ContractSignatureReadResult, { readonly kind: 'earlier-release' }>
+  | { readonly kind: 'earlier-release'; readonly move: UnfinishedMove };
 
 /** Whether one of Prisma's own tables has every column in `columns`, compared without regard to letter case, as MySQL compares column names. */
 export async function prismaTableHasColumns(
@@ -66,17 +42,6 @@ export async function prismaTableHasColumns(
   );
   const present = new Set(rows.map((row) => String(row.name).toLowerCase()));
   return columns.every((column) => present.has(column.toLowerCase()));
-}
-
-/** `CONTRACT.PRISMA_SPACE_BEHIND` for a move that has not finished, naming only the release candidates' tables still there. */
-export function errorUnfinishedMove(move: UnfinishedMove): CliStructuredError {
-  return errorPrismaTablesFromEarlierRelease(
-    {
-      ...PRISMA_TABLES_LOCATIONS,
-      releaseCandidateLocation: releaseCandidateTablesNamed(move.left),
-    },
-    { stoppedPartWay: move.stoppedPartWay },
-  );
 }
 
 export function parseJsonColumn(column: string, text: unknown): unknown {
@@ -114,7 +79,7 @@ export async function readSignatureRows(
   driver: ContractSignatureQuery,
   space: string | undefined,
 ): Promise<readonly Readonly<Record<string, unknown>>[] | undefined> {
-  if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) return undefined;
+  if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) return undefined;
   const columns =
     space === undefined || isPrismaSpace(space)
       ? PRISMA_SPACE_SIGNATURE_COLUMNS
@@ -135,13 +100,14 @@ export async function readSignatureRows(
 export async function readSignatureResult(
   driver: ContractSignatureQuery,
   space: string,
-): Promise<ContractSignatureReadResult> {
+): Promise<MysqlSignatureReadResult> {
   return withSignatureReadErrorHandling(
-    async () => {
-      if (!isPrismaSpace(space) && (await unfinishedMove(driver)) !== undefined) {
-        return { kind: 'earlier-release' };
+    async (): Promise<MysqlSignatureReadResult> => {
+      const move = isPrismaSpace(space) ? undefined : await unfinishedMove(driver);
+      if (move !== undefined) return { kind: 'earlier-release', move };
+      if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+        return { kind: 'no-table' };
       }
-      if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) return { kind: 'no-table' };
       if (
         isPrismaSpace(space) &&
         !(await prismaTableHasColumns(

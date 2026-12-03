@@ -23,6 +23,15 @@ interface Scenario {
   readonly prismaTables?: readonly string[];
   /** Whether `prisma_signatures` has the `_prisma` space's row, which the space's first migration writes last. */
   readonly prismaRow?: boolean;
+  /** Prisma's own tables the role holds no grant on, which `information_schema` hides and the server refuses to open. */
+  readonly ungranted?: readonly string[];
+  /** Rows for a statement, before the defaults answer it. */
+  readonly answer?: (sql: string) => readonly Record<string, unknown>[] | undefined;
+}
+
+/** An error as the MySQL driver reports a failed statement: the server's error, with its number, as the cause. */
+function serverError(errno: number, message: string): Error {
+  return new Error(message, { cause: Object.assign(new Error(message), { errno }) });
 }
 
 const PRISMA_TABLES = ['prisma_signatures', 'prisma_config', 'prisma_ledger'];
@@ -48,13 +57,24 @@ function setup(scenario: Scenario) {
     async query(sql: string, params: readonly unknown[] = []) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
+      const tables = (scenario.prismaTables ?? PRISMA_TABLES).filter(
+        (name) => !scenario.ungranted?.includes(name),
+      );
+      const probed = /^SELECT 1 FROM `(\w+)` LIMIT 0$/.exec(sql)?.[1];
+      if (probed !== undefined) {
+        if (scenario.ungranted?.includes(probed)) {
+          throw serverError(1142, `SELECT command denied to user 'app'@'%' for table '${probed}'`);
+        }
+        if (!tables.includes(probed)) throw serverError(1146, `Table 'db.${probed}' doesn't exist`);
+        return { rows: [] };
+      }
       if (sql.includes('information_schema.TABLES')) {
         return {
-          rows: (scenario.prismaTables ?? PRISMA_TABLES)
-            .filter((name) => params.includes(name))
-            .map((name) => ({ name })),
+          rows: tables.filter((name) => params.includes(name)).map((name) => ({ name })),
         };
       }
+      const answered = scenario.answer?.(sql);
+      if (answered !== undefined) return { rows: answered };
       if (sql.includes('FROM `prisma_signatures`')) {
         return { rows: [{ result: scenario.prismaRow === true ? '1' : '0' }] };
       }
@@ -275,25 +295,68 @@ describe('the MySQL migration runner, refusing an apply', () => {
   );
 
   it.each(['_prisma_marker', '_prisma_ledger'])(
-    "refuses to apply the application's space while the release candidates' %s is left, so a stopped move is never taken as finished",
+    "refuses to apply the application's space while the release candidates' %s is left, saying the records are behind, as a read does, so a stopped move is never taken as finished",
     async (left) => {
       const applied = run({ prismaTables: [...PRISMA_TABLES, left] });
-      const result = await applied.execute();
-      expect({
-        code: result.ok ? undefined : result.failure.code,
-        names: result.ok ? undefined : result.failure.message.includes(left),
-        why: result.ok ? undefined : result.failure.why,
-        ran: applied.events.includes('EXEC'),
-      }).toEqual({
-        code: 'MIGRATION.PRISMA_TABLES_MISSING',
-        names: true,
-        why: expect.stringContaining(
-          `from the table \`${left}\`, where the release candidates of Prisma 8 kept them, into \`prisma_signatures\`, \`prisma_config\` and \`prisma_ledger\`, and a run of it stopped part way.`,
-        ),
+      const error = await applied.execute().catch((thrown: unknown) => thrown);
+      expect({ error, ran: applied.events.includes('EXEC') }).toEqual({
+        error: expect.objectContaining({
+          code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+          why: `They were being moved from the table \`${left}\`, where the release candidates of Prisma 8 kept them, into \`prisma_signatures\`, \`prisma_config\` and \`prisma_ledger\`, and the move stopped part way, so this release cannot read which contract the database matches until it has finished.`,
+          meta: expect.objectContaining({ failingSpace: 'app', databaseUnchanged: true }),
+        }),
         ran: false,
       });
     },
   );
+
+  it("does not say Prisma's tables are missing when the role holds no grant on one, which information_schema then hides", async () => {
+    const applied = run({ ungranted: ['prisma_config'] });
+    const result = await applied.execute();
+    expect({
+      failure: result.ok
+        ? undefined
+        : { code: result.failure.code, message: result.failure.message },
+      ran: applied.events.includes('EXEC'),
+    }).toEqual({
+      failure: {
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: "SELECT command denied to user 'app'@'%' for table 'prisma_config'",
+      },
+      ran: false,
+    });
+  });
+
+  it("names what depends on a table only when that table's own check fails, so a release candidate's table that does not exist is never named", async () => {
+    const nothingDependsOn = (table: string, sql: string) => ({
+      description: `nothing depends on ${table}`,
+      sql,
+      meta: { tableDependents: { table } },
+    });
+    const operation = op({
+      id: '_prisma.drop-release-candidate-tables',
+      precheck: [
+        nothingDependsOn('_prisma_marker', 'MARKER_FREE'),
+        nothingDependsOn('_prisma_ledger', 'LEDGER_FREE'),
+      ],
+    });
+    const result = await run(
+      {
+        holds: (sql) => sql !== 'MARKER_FREE' && sql !== 'POST',
+        answer: (sql) =>
+          sql.includes('information_schema.VIEWS') ? [{ kind: 'procedure', name: 'p' }] : undefined,
+      },
+      { operations: [operation], spaceId: '_prisma' },
+    ).execute();
+    expect(
+      result.ok
+        ? undefined
+        : { message: result.failure.message, blocking: result.failure.meta.blockingObjects },
+    ).toEqual({
+      message: expect.not.stringContaining('_prisma_ledger'),
+      blocking: [{ kind: 'procedure', name: '`p`' }],
+    });
+  });
 
   it("refuses a release candidate's database that nothing has moved, saying Prisma's tables are missing, not that a move stopped", async () => {
     const result = await run({ prismaTables: ['_prisma_marker', '_prisma_ledger'] }).execute();

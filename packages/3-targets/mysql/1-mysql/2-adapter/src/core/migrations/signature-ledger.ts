@@ -7,9 +7,9 @@ import {
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
-import { PRISMA_TABLE_NAMES } from '@internal/target-mysql/contract-free';
+import { PRISMA_TABLE_NAMES, prismaTableExists } from '@internal/target-mysql/contract-free';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
-import { parseJsonColumn, tableExists } from '../signature-read';
+import { parseJsonColumn } from '../signature-read';
 
 type Driver = SqlControlDriverInstance<string>;
 
@@ -46,7 +46,7 @@ export async function readLedgerEntries(
   driver: Driver,
   space: string | undefined,
 ): Promise<readonly LedgerEntryRecord[] | undefined> {
-  if (!(await tableExists(driver, PRISMA_TABLE_NAMES.ledger))) return undefined;
+  if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.ledger))) return undefined;
   const select = `SELECT ${LEDGER_COLUMNS} FROM ${LEDGER}`;
   const { rows } =
     space === undefined

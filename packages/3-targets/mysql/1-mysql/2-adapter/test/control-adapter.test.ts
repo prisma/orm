@@ -41,8 +41,26 @@ const ledgerRow = {
   created_at: '2024-01-02 03:04:05.678',
 };
 
+/** An error as the MySQL driver reports a failed statement: the server's error, with its number, as the cause. */
+function serverError(errno: number, message: string): Error {
+  return new Error(message, { cause: Object.assign(new Error(message), { errno }) });
+}
+
+const ER_NO_SUCH_TABLE = 1146;
+const ER_TABLEACCESS_DENIED_ERROR = 1142;
+
+/** The table a statement that only checks the role can open one names. */
+function probedTable(sql: string): string | undefined {
+  return /^SELECT 1 FROM `(\w+)` LIMIT 0$/.exec(sql)?.[1];
+}
+
 function catalogDriver(tables: readonly string[], rows: readonly Record<string, unknown>[]) {
   return recordingDriver((sql, params) => {
+    const probed = probedTable(sql);
+    if (probed !== undefined) {
+      if (tables.includes(probed)) return [];
+      throw serverError(ER_NO_SUCH_TABLE, `Table 'db.${probed}' doesn't exist`);
+    }
     if (sql.includes('information_schema.TABLES')) {
       return tables.includes(String(params[0])) ? [{ TABLE_NAME: params[0] }] : [];
     }
@@ -174,6 +192,54 @@ describe('MysqlControlAdapter', () => {
     },
   );
 
+  it('explains a behind database by the release candidate tables it found, reading them once', async () => {
+    let markerAsked = 0;
+    const driver = recordingDriver((sql, params) => {
+      if (sql.includes('information_schema.TABLES') && params[0] === '_prisma_marker') {
+        markerAsked += 1;
+        return markerAsked === 1 ? [{ TABLE_NAME: '_prisma_marker' }] : [];
+      }
+      return [];
+    });
+    const error = await createAdapter()
+      .readSignature(driver, 'app')
+      .catch((thrown: unknown) => thrown);
+    expect({ error, markerAsked }).toEqual({
+      error: expect.objectContaining({
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        why: expect.stringMatching(/^They are in the table `_prisma_marker`,/),
+      }),
+      markerAsked: 1,
+    });
+  });
+
+  it.each([
+    [
+      'has the columns every release reads the _prisma row through',
+      '1',
+      'the move stopped part way',
+    ],
+    ['is a project table without them', '0', 'They are in the table `_prisma_marker`,'],
+  ])(
+    "says whether a move stopped part way by whether prisma_signatures beside the release candidates' _prisma_marker %s",
+    async (_name, hasColumns, why) => {
+      const driver = recordingDriver((sql, params) => {
+        if (sql.includes('information_schema.TABLES')) {
+          return ['_prisma_marker', 'prisma_signatures'].includes(String(params[0]))
+            ? [{ TABLE_NAME: params[0] }]
+            : [];
+        }
+        if (sql.includes('information_schema.COLUMNS')) return [{ result: hasColumns }];
+        if (sql.includes('FROM `prisma_signatures`')) return [{ result: '0' }];
+        return [];
+      });
+      await expect(createAdapter().readSignature(driver, 'app')).rejects.toMatchObject({
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        why: expect.stringContaining(why),
+      });
+    },
+  );
+
   it('names prisma_config as where the policies are recorded', () => {
     expect(createAdapter().databaseConfigLocation).toBe('the table prisma_config');
   });
@@ -208,6 +274,41 @@ describe('MysqlControlAdapter', () => {
     await expect(createAdapter().readDatabaseConfig(driver)).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
     });
+  });
+
+  it('fails closed, naming prisma_config, when the role has no grant on prisma_config, which information_schema then hides', async () => {
+    const driver = recordingDriver((sql) => {
+      if (probedTable(sql) === 'prisma_config') {
+        throw serverError(
+          ER_TABLEACCESS_DENIED_ERROR,
+          "SELECT command denied to user 'app'@'%' for table 'prisma_config'",
+        );
+      }
+      return [];
+    });
+    await expect(createAdapter().readDatabaseConfig(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+      why: expect.stringContaining('SELECT command denied'),
+    });
+  });
+
+  it('fails, not reading an unsigned database, when the role has no grant on prisma_signatures', async () => {
+    const driver = recordingDriver((sql) => {
+      if (probedTable(sql) === 'prisma_signatures') {
+        throw serverError(
+          ER_TABLEACCESS_DENIED_ERROR,
+          "SELECT command denied to user 'app'@'%' for table 'prisma_signatures'",
+        );
+      }
+      return [];
+    });
+    const adapter = createAdapter();
+    const failed = {
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      why: expect.stringContaining('SELECT command denied'),
+    };
+    await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(failed);
+    await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(failed);
   });
 
   it('records the policies as the one row of prisma_config', async () => {

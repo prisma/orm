@@ -1149,11 +1149,14 @@
 ./target/codecs: function mysqlCurrentValueFor(dataTypeId: string | undefined): CurrentValue | undefined
 ./target/codecs: function mysqlNowExpression(current: CurrentValue, precision: number | undefined): string
 ./target/codecs: type MysqlCodecRegistry = CodecRegistry & MysqlCodecDescriptorRegistry
+./target/contract-free: const PRISMA_SPACE_SIGNATURE_COLUMNS: readonly ["space", "core_hash", "profile_hash", "invariants"]
 ./target/contract-free: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
 ./target/contract-free: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target/contract-free: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }
 ./target/contract-free: function createTable(options: { readonly table: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): MysqlCreateTable
+./target/contract-free: function errorUnfinishedMove(move: UnfinishedMove): CliStructuredError
 ./target/contract-free: function isReservedTableName(table: string): boolean
+./target/contract-free: function prismaTableExists(driver: UnfinishedMoveQuery, table: PrismaTableName): Promise<boolean>
 ./target/contract-free: function releaseCandidateTablesNamed(tables: readonly string[]): string
 ./target/contract-free: function unfinishedMove(driver: UnfinishedMoveQuery): Promise<UnfinishedMove | undefined>
 ./target/contract-free: interface UnfinishedMove
@@ -1610,6 +1613,7 @@
 ./target: const MYSQL_TIME_STRING_CODEC_ID: "mysql/time-string@1"
 ./target: const MYSQL_TIME_TEMPORAL_CODEC_ID: "mysql/time-temporal@1"
 ./target: const MYSQL_WIDEST_DECIMAL: { readonly precision: 65; readonly scale: 30; }
+./target: const PRISMA_SPACE_SIGNATURE_COLUMNS: readonly ["space", "core_hash", "profile_hash", "invariants"]
 ./target: const PRISMA_TABLES_LOCATIONS: { readonly releaseCandidateLocation: "the tables `_prisma_marker` and `_prisma_ledger`"; readonly location: "`prisma_signatures`, `prisma_config` and `prisma_ledger`"; }
 ./target: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }
@@ -1671,6 +1675,7 @@
 ./target: function decimalTextInColumn(text: string, column: { readonly precision: number; readonly scale: number; }): string
 ./target: function decodeMysqlDatetime(wire: string): Date
 ./target: function encodeMysqlDatetime(value: Date): string
+./target: function errorUnfinishedMove(move: UnfinishedMove): CliStructuredError
 ./target: function escapeLiteral(value: string): string
 ./target: function isMysqlBlobColumnType(columnType: string): boolean
 ./target: function isMysqlBytesColumnType(columnType: string): boolean
@@ -1693,6 +1698,7 @@
 ./target: function mysqlResolveDefault(def: ColumnDefault, column: DefaultResolverColumn): ColumnDefault
 ./target: function mysqlTimeText(text: string): string
 ./target: function mysqlTimestampText(text: string): string
+./target: function prismaTableExists(driver: UnfinishedMoveQuery, table: PrismaTableName): Promise<boolean>
 ./target: function quoteIdentifier(identifier: string): string
 ./target: function quoteLiteral(value: string): string
 ./target: function rawSql(op: Op): Op

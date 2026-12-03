@@ -4,7 +4,6 @@ import {
   type MigrationOperationPolicy,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
-  prismaTablesMoveUnfinishedWhy,
   runnerFailure,
   runnerSuccess,
   type SqlControlFamilyInstance,
@@ -35,9 +34,10 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
+import { prismaTableExists } from '../prisma-table-exists';
 import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '../prisma-tables';
 import { withSignatureLock } from '../signature-lock';
-import { releaseCandidateTablesNamed, unfinishedMove } from '../unfinished-move';
+import { errorUnfinishedMove, unfinishedMove } from '../unfinished-move';
 import {
   blockingObjects,
   CONSTRAINT_NAME_TAKEN_SQL,
@@ -107,12 +107,6 @@ function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Optio
       meta: { space, table },
     });
   }
-}
-
-function releaseCandidateTablesLeftSummary(left: readonly string[]): string {
-  const listed =
-    left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left.at(-1)}` : (left[0] ?? '');
-  return `Prisma's own tables are not up to date in this database: the release candidates' ${listed} ${left.length > 1 ? 'are' : 'is'} still there, so moving them into Prisma's tables has not finished.`;
 }
 
 function stepHolds(rows: readonly Record<string, unknown>[]): boolean {
@@ -298,35 +292,19 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /**
-   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. A release candidate's table left beside them means the space's first migration stopped part way, MySQL having committed each statement it ran, so the rows the runner would read may not have moved yet.
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. A release candidate's table left beside them means the space's first migration stopped part way, MySQL having committed each statement it ran, so the rows the runner would read may not have moved yet: the records are behind, as a read reports them.
    */
   async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
-    const meta = { signatureLocation: this.family.signatureLocation };
     const move = await unfinishedMove(driver);
-    if (move?.stoppedPartWay === true) {
-      return runnerFailure(
-        'MIGRATION.PRISMA_TABLES_MISSING',
-        releaseCandidateTablesLeftSummary(move.left),
-        {
-          why: prismaTablesMoveUnfinishedWhy({
-            ...PRISMA_TABLES_LOCATIONS,
-            releaseCandidateLocation: releaseCandidateTablesNamed(move.left),
-          }),
-          meta,
-        },
-      );
+    if (move?.stoppedPartWay === true) throw errorUnfinishedMove(move);
+    const missing: string[] = [];
+    for (const table of Object.values(PRISMA_TABLE_NAMES)) {
+      if (!(await prismaTableExists(driver, table))) missing.push(table);
     }
-    const tables: readonly string[] = Object.values(PRISMA_TABLE_NAMES);
-    const { rows } = await driver.query<{ readonly name: string }>(
-      `SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN (${tables.map(() => '?').join(', ')})`,
-      tables,
-    );
-    const found = new Set(rows.map((row) => String(row.name)));
-    const missing = tables.filter((table) => !found.has(table));
     if (missing.length === 0) return okVoid();
     return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
       why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
-      meta,
+      meta: { signatureLocation: this.family.signatureLocation },
     });
   }
 
@@ -470,7 +448,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return undefined;
   }
 
-  /** What depends on each table a check of `operation` guards against dropping, so one failed run names them all. */
+  /** What depends on each table whose own check of `operation` against dropping it fails, so one failed run names them all, and never a table the check passes, such as one that does not exist. */
   async #dependentsOfEveryTable(
     driver: Driver,
     operation: Op,
@@ -479,6 +457,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     for (const check of operation.precheck) {
       const dependedOn = tableDependentsOf(check);
       if (dependedOn === undefined) continue;
+      if (stepHolds((await driver.query(check.sql, check.params ?? [])).rows)) continue;
       const { rows } = await driver.query<BlockingObject>(
         TABLE_DEPENDENTS_SQL,
         tableDependentsParams(dependedOn.table),
