@@ -14,7 +14,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 | 4 | `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile unchanged | met | No file under either in the slice diff; D3 changed no source; better-auth tests 1293 passed after D3 (implementer). |
 | 5 | Whole integration suite run locally | open | A hook refused the whole suite; run by path instead: `test/sql-orm-client` and `test/ports` (1877 passed, after the last source change), `test/sql-builder` and `test/contract-builder.test.ts` (269 passed, the 2 known base failures). The operator decides. |
 | 6 | `pnpm api:check` and upgrade coverage pass | met, records open | Implementer: `api:update` then `api:check` (21 lists match), `check:upgrade-coverage --mode pr --prev 0deb4904c360a --head HEAD`, `api:break-reasons` pass. Open: `pnpm api:compat` failed installing rc.28 (`ERR_PNPM_TRUST_DOWNGRADE`), so `api-breaks.json` has no record; the spec's edge-case row sends the records to the pull request's `API compatibility` job. |
-| 7 | Diff under 1,000 hand-written lines | met | 775 changed lines (690 added, 85 removed) against `0deb4904c360a`, excluding `projects/`, `api.txt` and `api-breaks.json`; D3 174. |
+| 7 | Diff under 1,000 hand-written lines | met | 777 changed lines against `0deb4904c360a`, excluding `projects/`, `api.txt` and `api-breaks.json` (implementer, after D3 round 2). |
 
 ## Subagent IDs
 
@@ -60,7 +60,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 
 ### F4 — low — the upgrade entry `where-takes-only-boolean-conditions` omits the filter callback of `first` and `firstOrThrow`
 
-**Status: open (dispatch 3, round 1).**
+**Status: resolved in 93bca8ae69122.**
 
 - **Where:** `upgrade-instructions/pending/field-conditions/app/instructions.md:27` (summary) and `:72-77` (the list), and the same lines of `extension/instructions.md`.
 - **What is wrong:** `first(filter?)` and `firstOrThrow(filter?)` of `Collection` and of `PreparedCollection` take a `WhereInput`, whose callback now returns `WhereCallbackResult<TContract>` (`collection-internal-types.ts:161`). `posts.first((p) => p.title)` compiled on the base and on `v8.0.0-rc.28` and is now a compile error (probe). The entry lists four positions as "These callbacks" and does not name this one, so a reader of the guide is not told about it.
@@ -150,4 +150,16 @@ Diff reviewed: `67794518613f5..HEAD` outside `projects/` (e058da7a4e9ba, 737287b
 **5. Form.** No `@internal/*` in the new prose; no artificial line wraps; no metaphors. Frontmatter (`changes`, `id`, `summary`, `detection` with `glob` and `matches`), title and one section per id follow `typed-fns-conditions`; one entry without detection says so, as slice 1's does. The detection patterns match what they claim; they also match some node uses (`BinaryExpr.eq(a, b).not()`, `x.not().kind`, a local type named `Condition`), which only produces extra hits for a reader to dismiss.
 
 **6. Slice done conditions.** Met: 1, 2, 3, 4, 7, and 6 for `api:check` and upgrade coverage. Open only because of outside causes: 5 (the whole integration suite, refused by a hook; the operator decides) and the `api-breaks.json` records under 6 (`pnpm api:compat` cannot install rc.28 here). Open because of this review: F4.
+
+### Dispatch 3, round 2
+
+Diff reviewed: `cdb9ce4b564f3..HEAD` (93bca8ae69122), +8/−6 in the README of the ORM client and the two instruction files, which are still byte-identical (`cmp`).
+
+**F4.** Resolved. The summary and the list of `where-takes-only-boolean-conditions` name the filter callback of `first` and `firstOrThrow` and of `prepared.first` and `prepared.firstOrThrow` (the form the tests use: `collection.select('id').prepared.first((user) => …)`); the README bullet names the filter of `first` and `firstOrThrow`.
+
+**Class check.** Holds. Every position in `src` that takes one of the callback types: `WhereCallbackResult<TContract>` in `Collection.where` (`collection.ts:469,487`), `WhereInput` (`collection-internal-types.ts:161`) and the declared-fields fragment's `where` (`fragments.ts:135`); `WhereInput` in `first`/`firstOrThrow` of `Collection` (`collection.ts:1743-1774`, with their private helper at `:1680`) and of `PreparedCollection` (`prepared-collection.ts:30,34`); `RelationMutationFilter` in the `where` of a nested relation write (`types.ts:2371,2396`, `relation-mutator.ts:26,38`); `RelationPredicateInput` in `some`, `every`, `none`, `count` (`types.ts:641-643,689`; `model-accessor.ts:541,602,694,785`). Each is in the guide's list (an include refinement and a variant collection use `Collection.where`).
+
+**Wording.** "a spread of an array variable of comparisons or conditions with no typed operand before it" is true of the cases I probed in round 1: `and(...cmps)` and `and(...cmps, x)` are typed as a node or an expression; `and(x, ...cmps)` (a typed operand before the spread) and `and(...[a, b])` (an array literal, not a variable) are now outside the third row, as they are in the types. They are not named by the first row either ("each operand written as its own argument"), which leaves them undescribed rather than misdescribed. One remaining edge: a variable declared as a tuple, `const pair = [a, b] as const; and(...pair)`, is typed as the first row, while the wording puts it in the third; the only difference a reader would see is that `.buildAst()` compiles on it. Not filed. The front-matter summary of `and-or-not-return-conditions` ("a node or an expression when the operands are a spread or typed `Condition<Contract>`") is a summary of the third row; for `and(x, ...cmps)` the result is an expression, which that sentence still admits, and its consequence ("`AndExpr`, `OrExpr` and node methods or members on such a result no longer compile") is true of every spread. Nothing it states is false.
+
+**Verdict.** No open finding. The slice's remaining open items are outside this review: the whole integration suite and the `api-breaks.json` records, both with the operator.
 
