@@ -1,6 +1,12 @@
 import { BigDecimal } from '@formatjs/bigdecimal';
 import { describe, expect, it } from 'vitest';
-import { bigDecimalFromText, bigDecimalToText, isBigDecimal } from '../src/big-decimal';
+import {
+  bigDecimalFromText,
+  bigDecimalToText,
+  decimalTextSignificand,
+  isBigDecimal,
+  shownDecimalText,
+} from '../src/big-decimal';
 
 class BigDecimalOfAnotherCopy {
   readonly _mantissa = 1250n;
@@ -102,5 +108,48 @@ describe('bigDecimalToText', () => {
     ['a object', { value: '12.5' }],
   ])('refuses %s as a value of the wrong type', (received, value) => {
     expect(bigDecimalToText(value)).toEqual({ kind: 'wrong-type', received });
+  });
+});
+
+describe('decimalTextSignificand', () => {
+  it.each([
+    ['12.50', { negative: false, digits: '125', exponent: -1 }],
+    ['-0.00120', { negative: true, digits: '12', exponent: -4 }],
+    ['1200', { negative: false, digits: '12', exponent: 2 }],
+    ['0', { negative: false, digits: '0', exponent: 0 }],
+    [`1${'0'.repeat(6145)}`, { negative: false, digits: '1', exponent: 6145 }],
+    [`0.${'0'.repeat(6176)}15`, { negative: false, digits: '15', exponent: -6178 }],
+  ])('reads %s as its significant digits and the exponent of the last one', (text, significand) => {
+    expect(decimalTextSignificand(text)).toEqual(significand);
+  });
+});
+
+describe('shownDecimalText', () => {
+  it.each([
+    ['12.50', '12.50'],
+    ['NaN', 'NaN'],
+    ['-Infinity', '-Infinity'],
+    ['1234567890123456789012345678901234567890', '1234567890123456789012345678901234567890'],
+  ])('shows text of at most 40 characters as it is: %s', (text, shown) => {
+    expect(shownDecimalText(text)).toBe(shown);
+  });
+
+  it.each([
+    [`1${'0'.repeat(6145)}`, '1E+6145'],
+    [`-0.${'0'.repeat(6176)}1`, '-1E-6177'],
+    [
+      `9999999999999999999999999999999999${'0'.repeat(6112)}`,
+      '9.999999999999999999999999999999999E+6145',
+    ],
+    [
+      '12345678901234567890123456789012345678901234567890',
+      '1.2345678901234567890123456789012345…E+49',
+    ],
+    [
+      '-12345678901234567890.12345678901234567890123456',
+      '-1.2345678901234567890123456789012345…E+19',
+    ],
+  ])('shows longer text in exponent form with at most 35 significant digits', (text, shown) => {
+    expect(shownDecimalText(text)).toBe(shown);
   });
 });

@@ -63,17 +63,21 @@ describe('a bare Decimal on MongoDB', () => {
   );
 
   it(
-    'refuses a value of 35 digits with the refusal Decimal(as: string) gives for its text',
+    'refuses a value of 35 digits as Decimal(as: string) refuses its text, saying which limit of a Decimal128 it breaks',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const refusal = (field: string, codecId: string) =>
-          `Failed to encode field ${field} in collection 'purses' with codec '${codecId}': ${codecId} value cannot be stored as a Decimal128 exactly: "${THIRTY_FIVE_DIGITS}" is not a valid Decimal128 string - inexact rounding`;
+        const failed = (field: string, codecId: string) =>
+          `Failed to encode field ${field} in collection 'purses' with codec '${codecId}': `;
         await expect(
           db.purses.create({ ...purse('1', '1'), printed: THIRTY_FIVE_DIGITS }),
-        ).rejects.toThrow(refusal('printed', 'mongo/decimal128@1'));
+        ).rejects.toThrow(
+          `${failed('printed', 'mongo/decimal128@1')}mongo/decimal128@1 value cannot be stored as a Decimal128 exactly: "${THIRTY_FIVE_DIGITS}" is not a valid Decimal128 string - inexact rounding`,
+        );
         await expect(
           db.purses.create({ ...purse('1', '1'), amount: new BigDecimal(THIRTY_FIVE_DIGITS) }),
-        ).rejects.toThrow(refusal('amount', 'mongo/decimal128-bigdecimal@1'));
+        ).rejects.toThrow(
+          `${failed('amount', 'mongo/decimal128-bigdecimal@1')}Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${THIRTY_FIVE_DIGITS} as a Decimal128: it has 35 significant digits, and a Decimal128 holds at most 34.`,
+        );
       }),
     timeouts.spinUpMongoMemoryServer,
   );

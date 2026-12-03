@@ -34,3 +34,31 @@ function isBigDecimalOfAnotherCopy(value: unknown): boolean {
     typeof Reflect.get(value, '_mantissa') === 'bigint'
   );
 }
+
+export interface DecimalSignificand {
+  readonly negative: boolean;
+  readonly digits: string;
+  readonly exponent: number;
+}
+
+const SHOWN_TEXT_LIMIT = 40;
+const SHOWN_SIGNIFICANT_DIGITS = 35;
+
+export function decimalTextSignificand(text: string): DecimalSignificand {
+  const negative = text.startsWith('-');
+  const [integer = '', fraction = ''] = (negative ? text.slice(1) : text).split('.');
+  const written = `${integer}${fraction}`.replace(/^0+/, '');
+  const digits = written.replace(/0+$/, '');
+  if (digits === '') return { negative: false, digits: '0', exponent: 0 };
+  return { negative, digits, exponent: written.length - digits.length - fraction.length };
+}
+
+export function shownDecimalText(text: string): string {
+  if (text.length <= SHOWN_TEXT_LIMIT) return text;
+  const { negative, digits, exponent } = decimalTextSignificand(text);
+  const largest = exponent + digits.length - 1;
+  const shown = digits.slice(0, SHOWN_SIGNIFICANT_DIGITS);
+  const afterPoint = shown.length > 1 ? `.${shown.slice(1)}` : '';
+  const cut = digits.length > SHOWN_SIGNIFICANT_DIGITS ? '…' : '';
+  return `${negative ? '-' : ''}${shown[0]}${afterPoint}${cut}E${largest < 0 ? '-' : '+'}${Math.abs(largest)}`;
+}

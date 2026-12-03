@@ -44,6 +44,7 @@ import {
   int64ToJson,
   objectIdEncode,
   objectIdToJson,
+  refuseBigDecimalOutsideDecimal128,
   stringEncode,
   vectorEncode,
 } from './bson-scalar-helpers';
@@ -227,7 +228,12 @@ export const mongoDecimal128BigDecimalCodec = mongoCodec({
   fromWire: (wire: Decimal128): BigDecimal =>
     bigDecimalOfStoredText(decimal128Decode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, wire)),
   toWire: (value: BigDecimal) =>
-    decimal128Encode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value)),
+    decimal128Encode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value), () =>
+      refuseBigDecimalOutsideDecimal128(
+        MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+        bigDecimalText(value),
+      ),
+    ),
   toDataTypeValue: (value: BigDecimal) =>
     mongoDecimal128.valueFrom(
       decimal128ToJson(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value)),
