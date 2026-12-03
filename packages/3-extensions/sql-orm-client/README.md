@@ -158,6 +158,7 @@ The model's fields and the results of `fns` are expressions. A returned expressi
 - a plain value, such as `'Draft'`;
 - another field of the model with the same codec, such as `p.title`;
 - the result of an `fns` function whose result has the field's codec, such as `fns.fullTextHeadline(p.title, q)` for a field whose codec is `pg/text@1`;
+- for a Boolean field that is not a list, a comparison on a field, such as `{ published: p.views.gt(100) }`, or a combination of comparisons and Boolean fields with `and`, `or` and `not`. A comparison is nullable when its field or its argument is nullable (`eq(null)` and `neq(null)` never are), a combination when one of its operands is, and a nullable one is refused for a field that is not nullable;
 - `fns.raw` with `.returns(codecId)` naming the field's codec. Without `.returns(...)` the value is a type error. `.returns('pg/int4@1')` types the value as not nullable; `.returns({ codecId: 'pg/int4@1', nullable: true })` declares a nullable one. A field interpolated into `fns.raw`, such as `${p.views}`, is rendered as its column, and an interpolated plain value is bound. The ORM has no arithmetic functions, so an increment is written with `fns.raw`, as in the example.
 
 A field's codec id is the `codecId` of its column in the emitted `contract.d.ts` and `contract.json`. It differs per target: an `Int` field is `pg/int4@1` on Postgres, `sqlite/integer@1` on SQLite and `mysql/int@1` on MySQL and MariaDB.
@@ -169,7 +170,7 @@ These are type errors:
 - another field of the model whose input type is not assignable to the input type of the field it sets. The input type is the type of the values the contract lets a field accept, from its `FieldInputTypes` (see [Codec Roundtrip](#codec-roundtrip)); for an enum field, it is the union of its members. With two enum fields that share a codec id, `{ status: p.role }` is refused when a member of `role` is not a member of `status`. The check compares the members' values, not the enums: an enum whose members are all members of the enum of the field it sets is accepted, and two enums with the same members are not told apart;
 - a property that is not a scalar field of the model, such as a misspelled field or a relation callback;
 - a relation's `count()`, such as `{ views: p.comments.count() }`, which is [an ordering value for `orderBy`](#ordering-by-a-relation), not an expression;
-- an operation called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;
+- an operation of the target or an extension called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;
 - the discriminator, the field whose value names a polymorphic model's variant. It is also refused at run time with `ORM.FIELD_IMMUTABLE`, as in the object form.
 
 These are not checked:
