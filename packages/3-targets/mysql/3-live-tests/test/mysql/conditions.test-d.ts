@@ -30,6 +30,7 @@ test('a MySQL condition in the ORM is of the boolean codec, a field comparison t
   });
   db.orm.Item.where((item) => item.on);
   db.orm.Item.where(() => all());
+  db.orm.Item.where({ id: 1 }).updateAll((item) => ({ on: item.id.gt(1) }));
   // @ts-expect-error
   db.orm.Item.where((item) => item.id);
 });

@@ -1,4 +1,10 @@
-import { and, type Collection, type Condition, type ModelAccessor } from '@internal/sql-orm-client';
+import {
+  and,
+  type Collection,
+  type Condition,
+  type ModelAccessor,
+  not,
+} from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Contract } from './fixtures/boolean-sqlite/generated/contract';
@@ -54,6 +60,16 @@ describe('a SQLite Boolean field', () => {
     matching.updateAll((account, { fns }) => ({
       active: fns.and(account.active, account.memberships.some()),
     }));
+  });
+
+  test('takes a field comparison as the value of a Boolean field in updateAll when the nullability fits', () => {
+    const matching = accounts.where({ id: 1 });
+    matching.updateAll((a) => ({ active: a.id.gt(1), admin: a.admin.eq(true) }));
+    matching.updateAll((a) => ({ active: and(a.id.gt(1), not(a.active)) }));
+    // @ts-expect-error
+    matching.updateAll((a) => ({ active: a.admin.eq(true) }));
+    // @ts-expect-error
+    matching.updateAll((a) => ({ active: a.active.eq(a.admin) }));
   });
 
   test('accepts a callback typed as returning Condition in where and in a relation filter', () => {
