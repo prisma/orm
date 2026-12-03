@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { computeExecutionHash } from '@internal/contract/execution-hash';
-import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
+import {
+  computeExecutionHash,
+  computeProfileHash,
+  computeStorageHash,
+} from '@internal/contract/hashing';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';

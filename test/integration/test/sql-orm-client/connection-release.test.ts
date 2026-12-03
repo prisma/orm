@@ -1,7 +1,7 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriverDescriptor from '@internal/driver-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import {
   defineContract,
   field,

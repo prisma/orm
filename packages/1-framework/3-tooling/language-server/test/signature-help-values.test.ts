@@ -1,6 +1,6 @@
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { assembleAuthoringContributions } from '@internal/framework-components/control';
-import { assembleControlMutationDefaults } from '@internal/framework-components/control-stack';
+import { assembleControlMutationDefaults } from '@internal/framework-components/test/control';
 import {
   buildSymbolTable,
   entityRef,

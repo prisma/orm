@@ -15,7 +15,7 @@ import {
   assembleAuthoringContributions,
   type ControlMutationDefaultRegistry,
 } from '@internal/framework-components/control';
-import { assembleControlMutationDefaults } from '@internal/framework-components/control-stack';
+import { assembleControlMutationDefaults } from '@internal/framework-components/test/control';
 import {
   type AttributeSpecNamespace,
   blockAttribute,

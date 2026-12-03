@@ -7,7 +7,7 @@ import type {
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-} from '@internal/framework-components/execution-stack';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,

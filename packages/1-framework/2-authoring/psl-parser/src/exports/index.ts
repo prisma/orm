@@ -2,7 +2,13 @@ export type {
   ParsedPslExtensionBlock,
   PslExtensionBlockParsedAttribute,
 } from '@internal/framework-components/authoring';
-export type { PslPosition, PslSpan } from '@internal/framework-components/psl-ast';
+export type {
+  PslDefaultFunctionValue,
+  PslDefaultLiteralValue,
+  PslDefaultValue,
+  PslPosition,
+  PslSpan,
+} from '@internal/framework-components/psl-ast';
 
 export { parseQuotedStringLiteral } from '../attribute-helpers';
 export type { AssembledAttributeSpecs } from '../attribute-spec/assemble';
@@ -43,8 +49,11 @@ export {
   nodeSourceText,
   typeGeneratorAttributeSpec,
 } from '../attribute-spec/generator-attribute';
-
-export { interpretAttribute } from '../attribute-spec/interpret';
+export type { ArgBindingSpec } from '../attribute-spec/interpret';
+export {
+  interpretArgs,
+  interpretAttribute,
+} from '../attribute-spec/interpret';
 export { modelAttribute } from '../attribute-spec/model-attribute';
 export { optional } from '../attribute-spec/optional';
 export type {
@@ -65,6 +74,7 @@ export {
 export { groupedTypeLabel } from '../attribute-spec/type-label';
 export type {
   ArgType,
+  ArgTypeKind,
   AttributeCtx,
   AttributeLevel,
   AttributeOut,
@@ -78,6 +88,7 @@ export type {
   FuncCallSig,
   IdentifierArgType,
   InferAttr,
+  InspectableArgType,
   IntArgType,
   ModelAttributeCtx,
   NamedOut,
@@ -122,8 +133,16 @@ export {
 export { mapBlock, structBlock } from '../block-spec/constructors';
 export type { PslBlockSpecDescriptor } from '../block-spec/descriptor';
 export { blockSpecFactoryOf } from '../block-spec/descriptor';
-export type { InterpretExtensionBlocksResult } from '../block-spec/interpret';
-export { interpretExtensionBlocks } from '../block-spec/interpret';
+export type {
+  InterpretExtensionBlockAttributesInput,
+  InterpretExtensionBlockInput,
+  InterpretExtensionBlocksResult,
+} from '../block-spec/interpret';
+export {
+  interpretExtensionBlock,
+  interpretExtensionBlockAttributes,
+  interpretExtensionBlocks,
+} from '../block-spec/interpret';
 export { blockSpecContext } from '../block-spec/spec-context';
 export type {
   BlockEntryValueSpec,
@@ -164,7 +183,6 @@ export type {
 export { entityReference, matchesSelector } from '../entity-reference';
 export { findBlockDescriptor } from '../extension-block';
 export { NAME_THE_PSL_SOURCE_LOSES } from '../name-the-psl-source-loses';
-
 export {
   keywordPslSpan,
   nodePslSpan,
@@ -200,3 +218,5 @@ export {
   typeAliasAttributeNames,
   typeAliasSpecContext,
 } from '../type-aliases';
+export type { WrittenScalarResult } from '../written-scalar';
+export { readWrittenScalar } from '../written-scalar';

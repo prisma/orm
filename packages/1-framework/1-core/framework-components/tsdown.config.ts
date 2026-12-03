@@ -2,13 +2,10 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
-    'src/exports/written-value.ts',
-    'src/exports/number-classifier.ts',
-    'src/exports/runtime-abort.ts',
-    'src/exports/control-stack.ts',
-    'src/exports/execution-stack.ts',
-    'src/exports/psl-parsing.ts',
     'src/exports/authoring-namespaces.ts',
+    'src/exports/tagged-literal.ts',
+    'src/exports/test/control.ts',
+    'src/exports/test/execution.ts',
     'src/exports/codec.ts',
     'src/exports/components.ts',
     'src/exports/authoring.ts',

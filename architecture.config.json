@@ -109,37 +109,19 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/1-framework/1-core/framework-components/src/exports/control-stack.ts",
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/test/control.ts",
       "domain": "framework",
       "layer": "core",
       "plane": "migration"
     },
     {
-      "glob": "packages/1-framework/1-core/framework-components/src/exports/execution-stack.ts",
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/test/execution.ts",
       "domain": "framework",
       "layer": "core",
       "plane": "runtime"
     },
     {
-      "glob": "packages/1-framework/1-core/framework-components/src/exports/number-classifier.ts",
-      "domain": "framework",
-      "layer": "core",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/1-framework/1-core/framework-components/src/exports/psl-parsing.ts",
-      "domain": "framework",
-      "layer": "core",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/1-framework/1-core/framework-components/src/exports/runtime-abort.ts",
-      "domain": "framework",
-      "layer": "core",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/1-framework/1-core/framework-components/src/exports/written-value.ts",
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/tagged-literal.ts",
       "domain": "framework",
       "layer": "core",
       "plane": "shared"

@@ -1,4 +1,4 @@
-import { storedNumeralText } from '@internal/framework-components/number-classifier';
+import { storedNumeralText } from '@internal/framework-components/codec';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import { describe, expect, it } from 'vitest';
 

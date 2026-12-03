@@ -1,4 +1,4 @@
-import { computeExecutionHash } from '@internal/contract/execution-hash';
+import { computeExecutionHash } from '@internal/contract/hashing';
 import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import { singleGeneratorBinding } from '@internal/framework-components/components';

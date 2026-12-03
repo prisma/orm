@@ -1,4 +1,4 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import type { SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import {
   BinaryExpr,

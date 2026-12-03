@@ -1,4 +1,4 @@
-import { buildEnumsMapForNamespace } from '@internal/contract/enum-maps';
+import { buildEnumsMapForNamespace } from '@internal/contract/enum-accessor';
 import type {
   Codec,
   CodecLookupWithDescriptors,

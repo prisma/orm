@@ -126,11 +126,13 @@ export type {
   AssembledAuthoringContributions,
   ControlStack,
   CreateControlStackInput,
+  HelperCodecInvariantInput,
 } from '../control/control-stack';
 export {
   assembleAuthoringContributions,
   assertUniqueCodecOwner,
   createControlStack,
+  enforceHelperCodecInvariants,
   extractCodecLookup,
 } from '../control/control-stack';
 export type {
@@ -237,6 +239,7 @@ export type {
 export {
   diffSchemas,
   issueOutcome,
+  SchemaDiff,
 } from '../control/schema-diff';
 export type {
   SchemaVerifier,

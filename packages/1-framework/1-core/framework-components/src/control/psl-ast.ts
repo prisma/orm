@@ -38,6 +38,21 @@ export interface PslDiagnostic {
   readonly span: PslSpan;
 }
 
+export interface PslDefaultFunctionValue {
+  readonly kind: 'function';
+  readonly name: NonExhaustive<'autoincrement' | 'now'>;
+}
+
+export interface PslDefaultLiteralValue {
+  readonly kind: 'literal';
+  readonly value: string | number | boolean;
+}
+
+export type PslDefaultValue = NonExhaustive<
+  PslDefaultFunctionValue | PslDefaultLiteralValue,
+  'kind'
+>;
+
 export type PslAttributeTarget = NonExhaustive<'field' | 'model' | 'enum' | 'namedType'>;
 
 export interface PslAttributePositionalArgument {

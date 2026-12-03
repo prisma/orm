@@ -51,6 +51,7 @@ function evidenceOf(row) {
     siblings: new Map(),
     self: [],
     tests: [],
+    otherTests: [],
     other: [],
   };
   for (const [category, files] of Object.entries(row.importers)) {
@@ -67,6 +68,7 @@ function evidenceOf(row) {
     else if (kind === 'sibling') found.siblings.set(detail, files);
     else if (kind === 'self') found.self.push(...files);
     else if (kind === 'tests') found.tests.push(...files);
+    else if (kind === 'other-tests') found.otherTests.push(...files);
     else found.other.push(...files);
   }
   if (wholesaleReexportKeeps)
@@ -96,16 +98,20 @@ const weakKeep = (decided) =>
     !decided.found.docs.length &&
     !decided.found.docsSite.length);
 
-/** How a removed name stops being published: the slice contract's three cases. */
+/** How a removed name stops being published: the slice contract's four cases. */
 function mechanismOf(row, found) {
   if (found.siblings.size) return { kind: 'sibling', workspaces: [...found.siblings.keys()] };
+  if (found.otherTests.length) return { kind: 'test-subpath' };
   if (found.self.length || row.relativeUsers.length) return { kind: 'own-package' };
   return { kind: 'nothing' };
 }
 const mechanismText = {
   nothing: 'nothing imports it',
   'own-package': 'only its own workspace package uses it',
-  sibling: 'only other workspace packages of this package use it',
+  sibling:
+    'only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module',
+  'test-subpath':
+    "only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath",
 };
 
 const decisions = new Map();
@@ -114,7 +120,12 @@ for (const row of rows) {
   const found = evidenceOf(row);
   const override = nameOverrides[keyOf(row)];
   if (override) {
-    decisions.set(keyOf(row), { ...override, test: 'override', found });
+    decisions.set(keyOf(row), {
+      ...override,
+      test: 'override',
+      found,
+      mechanism: override.decision === 'remove' ? mechanismOf(row, found) : undefined,
+    });
     continue;
   }
   const test = testFor(found);
@@ -129,29 +140,49 @@ for (const row of rows) {
 // Test 5: a type a kept declaration's signature names stays, on the same path when it has one there.
 const notExported = census.signatures[packageName].notExported;
 const namedByOthers = census.signatures[packageName].namedByOtherPackages;
+/**
+ * A signature names a type by its word, which can belong to several declarations of the package (two `UnionToIntersection` types, say). The census cannot tell which one a declaration file imports, so each declaration by that word keeps a path.
+ */
 function keepForSignature(name, path, because) {
   const candidates = (byName.get(name) ?? []).filter((row) => !row.aggregateOf);
-  if (candidates.length === 0) return [];
-  if (candidates.some((row) => decisions.get(keyOf(row)).decision !== 'remove')) {
-    const same = candidates.find((row) => row.path === path);
-    if (same === undefined || decisions.get(keyOf(same)).decision !== 'remove') return [];
-    return keep(same, because);
+  const declarations = new Map();
+  for (const row of candidates) {
+    const text = JSON.stringify(row.lines);
+    declarations.set(text, [...(declarations.get(text) ?? []), row]);
   }
-  const same = candidates.find((row) => row.path === path);
-  return (same ? [same] : candidates).flatMap((row) => keep(row, because));
+  return [...declarations.values()].flatMap((group) => {
+    const same = group.find((row) => row.path === path);
+    if (group.some((row) => decisions.get(keyOf(row)).decision !== 'remove'))
+      return same === undefined || decisions.get(keyOf(same)).decision !== 'remove'
+        ? []
+        : keep(same, because);
+    return (same ? [same] : group).flatMap((row) => keep(row, because));
+  });
 }
 function keep(row, because) {
   const decided = decisions.get(keyOf(row));
+  if (decided.test === 'override') return [];
   decisions.set(keyOf(row), { decision: 'keep', test: 5, namedBy: because, found: decided.found });
   return [row];
 }
 const queue = rows.filter(
   (row) => !row.aggregateOf && decisions.get(keyOf(row)).decision !== 'remove',
 );
-for (const [name, packages] of Object.entries(namedByOthers))
+/** Another package's declaration files import the name from these paths; a package-level path stands for the modules it re-exports. */
+function keepImportedFrom(name, paths, because) {
+  const modules = paths.flatMap((path) => byKey.get(`${path}#${name}`)?.aggregateOf ?? [path]);
+  return (byName.get(name) ?? [])
+    .filter((row) => modules.includes(row.path) && decisions.get(keyOf(row)).decision === 'remove')
+    .flatMap((row) => keep(row, because));
+}
+for (const [name, { packages, paths }] of Object.entries(namedByOthers)) {
+  const because = packages.map((shell) => `\`${shell}\``).join(', ');
   queue.push(
-    ...keepForSignature(name, undefined, packages.map((shell) => `\`${shell}\``).join(', ')),
+    ...(paths.length
+      ? keepImportedFrom(name, paths, because)
+      : keepForSignature(name, undefined, because)),
   );
+}
 const seenHidden = new Set();
 function referencesFrom(names, path, because) {
   const reached = [];
@@ -263,7 +294,8 @@ function evidenceText(row, decided) {
       parts.push('its own workspace package');
     if (found.wholesale.size)
       parts.push(`passed on whole by ${list(levelNote([...found.wholesale.keys()]), 3)}`);
-    if (found.tests.length) parts.push(`tests (${found.tests.length})`);
+    if (found.tests.length) parts.push(`its own tests (${found.tests.length})`);
+    if (found.otherTests.length) parts.push(`other packages' tests (${found.otherTests.length})`);
     const kept = sameDeclarationOn(row);
     if (kept.length) parts.push(`the same declaration stays on ${list(kept, 3)}`);
   }
@@ -271,7 +303,10 @@ function evidenceText(row, decided) {
 }
 
 function testText(decided) {
-  if (decided.test === 'override') return decided.reason;
+  if (decided.test === 'override')
+    return decided.mechanism
+      ? `${decided.reason}; ${mechanismText[decided.mechanism.kind]}`
+      : decided.reason;
   if (decided.test === 5) return `5: ${decided.namedBy} names it`;
   const also = decided.alsoTest5 ? '; 5 also holds' : '';
   if (decided.test === 3 && weakKeep(decided)) return `3 (below-GA packages only${also})`;
@@ -317,7 +352,13 @@ const table = `# The names of \`${packageName}\`
 
 Generated by \`projects/reduce-exported-apis/audit/build-name-audit.mjs\` from the name census (\`name-census.mjs\`) and the decisions in \`name-dispositions.mjs\`. Do not edit by hand.
 
-Each name is kept by the first test of [the slice contract](../slices/5-framework-names.md) that holds: 1, a generator writes it; 2, an application, the user documentation, the docs site or an upgrade guide uses it; 3, another published package of ours imports it; 4, an outside product imports it; 5, a kept declaration's signature names it. A name with none is removed, and the "Test" column then says how: nothing imports it; only its own workspace package uses it; or other workspace packages of this package use it, so it moves to a path the package does not publish. Imports are followed through re-exports, so a name an application imports from its facade counts here.
+Each name is kept by the first test of [the slice contract](../slices/5-framework-names.md) that holds: 1, a generator writes it; 2, an application, the user documentation, the docs site or an upgrade guide uses it; 3, another published package of ours imports it; 4, an outside product imports it; 5, a kept declaration's signature names it. A name with none is removed, and the "Test" column then says how: nothing imports it; only its own workspace package uses it; other workspace packages of this package use it, so it moves to an unpublished subpath named for its module; or only tests outside its workspace package use it, so it moves to that package's unpublished \`test\` subpath. Imports are followed through re-exports, so a name an application imports from its facade counts here. Documents count where they name a path and, in the same paragraph or the code block after it, the name.
+
+The census read this repository at \`${census.baseline}\` and the outside repositories at: ${Object.entries(
+  census.outsideCommits,
+)
+  .map(([repo, commit]) => `${repo} \`${commit}\``)
+  .join(', ')}.
 
 Names on paths the build makes by re-exporting a package's subpaths are summarised per path; their rows are the modules'.
 
@@ -356,7 +397,9 @@ for (const [, decided] of own) {
   const label =
     decided.decision === 'remove'
       ? `remove: ${decided.mechanism.kind}`
-      : `${decided.decision}: ${testText(decided)}`;
+      : decided.test === 'override'
+        ? `${decided.decision}: ${decided.reason.split(/[:(]/)[0].trim()} (override)`
+        : `${decided.decision}: ${testText(decided)}`;
   const key = label.replace(/^keep: 5: .*/, 'keep: 5');
   byTest[key] = (byTest[key] ?? 0) + 1;
 }

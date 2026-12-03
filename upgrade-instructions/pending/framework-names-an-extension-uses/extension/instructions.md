@@ -2,11 +2,37 @@
 changes:
   - id: framework-names-an-extension-uses
     summary: |
-      `@prisma/orm-framework` no longer publishes 134 names on 23 of its paths: the ones nothing outside the framework imported. 30 of them stay published on another path of `@prisma/orm-framework` with the same declaration, such as `PslDocumentAst`, which `psl-parser` no longer exports and `components/psl-ast` still does; import those from that path. The others are no longer published anywhere. The package-level paths `@prisma/orm-framework/components`, `/contract`, `/config` and `/errors` lose the same names as the paths they combine. No path is removed, and nothing else changes.
+      `@prisma/orm-framework` no longer publishes 105 names on 22 of its paths: the ones nothing outside the framework imported. 30 of them stay published on another path of `@prisma/orm-framework` with the same declaration, such as `PslExtensionBlock`, which `components/authoring` no longer exports and `components/psl-ast` still does; import those from that path. The others are no longer published anywhere. The package-level paths `@prisma/orm-framework/components`, `/contract`, `/config` and `/errors` lose the same names as the paths they combine, and each facade's `components/runtime` path loses `ActivityStateStore`, `createStateStore`, `RUNTIME_ABORTED`, `runtimeAborted`. No path is removed, and nothing else changes.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - "(?<![\\w$])(?:assertRuntimeContractRequirementsSatisfied|assertResolvableTypeConstructorTemplates|InterpretExtensionBlockAttributesInput|extractParameterizedOutputTypeImports|AuthoringPslBlockDescriptorNamespace|CONTRACT_CODEC_DESCRIPTOR_MISSING|interpretExtensionBlockAttributes|extractQueryOperationTypeImports|PslExtensionBlockParsedAttribute|assembleControlMutationDefaults|assertNoAuthoringFieldNamespace|AUTHORING_TYPE_DESCRIPTOR_KINDS|PslAttributePositionalArgument|PslExtensionBlockAttributeArg|resolveAuthoringTemplateValue|enforceHelperCodecInvariants|errorEnumCodecNotInPackStack|InterpretExtensionBlockInput|errorJsonFormatNotSupported|namespacePslExtensionBlocks|PslExtensionBlockPrintEntry|assembleAuthoringDataTypes|PslExtensionBlockAttribute|TYPE_ALIAS_ATTRIBUTE_NAMES|buildEnumsMapForNamespace|HelperCodecInvariantInput|instantiateExecutionStack|PslAttributeNamedArgument|readWrittenValueIntoCodec|resolvePslBacktickEscapes|resolveTemplateTagEscapes|typeChoiceCombinationText|AuthoringDescriptorKinds|domainElementCoordinates|mergeAuthoringNamespaces|PSL_UNRESOLVED_REFERENCE|TAGGED_LITERAL_MAX_BYTES|buildExtensionLoadOrder|extractCodecTypeImports|interpretExtensionBlock|normalizeContractConfig|ParsedPslExtensionBlock|PslDefaultFunctionValue|PslNamedTypeDeclaration|classifyEnumMemberType|duplicateStoredMembers|ExecutionStackInstance|IntrospectSchemaResult|PslDefaultLiteralValue|PslTypeConstructorCall|readResolvedAttributes|BUILTIN_PSL_KIND_KEYS|compareByNameProperty|flatPslCompositeTypes|getPositionalArgument|soleDomainNamespaceId|canonicalizeContract|computeExecutionHash|ContributedTypeScope|DataTypeValueRefusal|PslAttributeArgument|PslReferentialAction|AggregateInputMatch|DOCS_ERRORS_VERSION|extractComponentIds|promoteBuiltinKinds|PslUniqueConstraint|WrittenScalarResult|ActivityStateStore|diagnosticFromSpan|EmitContractResult|InspectableArgType|PslAttributeTarget|PslIndexConstraint|contributedTypeAt|isAuthoringArgRef|PslDiagnosticCode|PslExtensionBlock|PslFieldAttribute|PslModelAttribute|readWrittenScalar|storedNumeralText|writtenPresetType|createStateStore|createSyntaxTree|DomainModelShape|GreenNodeBuilder|JsonValueArgType|PslCompositeType|readExpressionAs|StoredEnumMember|typeAliasOfField|EnumMemberNames|PslDefaultValue|RUNTIME_ABORTED|AdapterPackRef|ArgBindingSpec|castExpression|findChildToken|findFirstChild|isRuntimeError|PslDocumentAst|runtimeAborted|tsTemplateText|DriverPackRef|entryForPlain|flatPslModels|interpretArgs|isNumeralText|MismatchCause|PslDiagnostic|PslTypesBlock|isTriviaKind|PslAttribute|PslNamespace|ArgTypeKind|greenToken|JsonObject|ReturnSpec|SchemaDiff|greenNode|jsonValue|JsonValue|knownTags|IndexDef|PslField|PslModel|and|or)(?![\\w$])[^;]*?\\bfrom\\s*['\"`]@prisma/orm-framework/"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:assertRuntimeContractRequirementsSatisfied|assertResolvableTypeConstructorTemplates|extractParameterizedOutputTypeImports|CONTRACT_CODEC_DESCRIPTOR_MISSING|extractQueryOperationTypeImports|assembleControlMutationDefaults|assertNoAuthoringFieldNamespace|AUTHORING_TYPE_DESCRIPTOR_KINDS|resolveAuthoringTemplateValue|instantiateExecutionStack|resolvePslBacktickEscapes|typeChoiceCombinationText|AuthoringDescriptorKinds|domainElementCoordinates|mergeAuthoringNamespaces|TAGGED_LITERAL_MAX_BYTES|buildExtensionLoadOrder|extractCodecTypeImports|classifyEnumMemberType|duplicateStoredMembers|ExecutionStackInstance|IntrospectSchemaResult|BUILTIN_PSL_KIND_KEYS|flatPslCompositeTypes|PslReferentialAction|AggregateInputMatch|extractComponentIds|promoteBuiltinKinds|PslUniqueConstraint|ActivityStateStore|EmitContractResult|PslIndexConstraint|isAuthoringArgRef|createStateStore|StoredEnumMember|RUNTIME_ABORTED|AdapterPackRef|runtimeAborted|DriverPackRef|MismatchCause)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:assertResolvableTypeConstructorTemplates|assertNoAuthoringFieldNamespace|AUTHORING_TYPE_DESCRIPTOR_KINDS|resolveAuthoringTemplateValue|PslExtensionBlockPrintEntry|typeChoiceCombinationText|AuthoringDescriptorKinds|mergeAuthoringNamespaces|classifyEnumMemberType|duplicateStoredMembers|isAuthoringArgRef|PslExtensionBlock|StoredEnumMember)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/authoring['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:CONTRACT_CODEC_DESCRIPTOR_MISSING)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/codec['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:AggregateInputMatch|AdapterPackRef|isRuntimeError|DriverPackRef)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/components['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:extractParameterizedOutputTypeImports|extractQueryOperationTypeImports|assembleControlMutationDefaults|resolvePslBacktickEscapes|resolveTemplateTagEscapes|TAGGED_LITERAL_MAX_BYTES|buildExtensionLoadOrder|extractCodecTypeImports|IntrospectSchemaResult|extractComponentIds|EmitContractResult|MismatchCause)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/control['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:assertRuntimeContractRequirementsSatisfied|instantiateExecutionStack|ExecutionStackInstance)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/execution['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:domainElementCoordinates|promoteBuiltinKinds)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/ir['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:AuthoringPslBlockDescriptorNamespace|PslExtensionBlockParsedAttribute|ParsedPslExtensionBlock|BUILTIN_PSL_KIND_KEYS|flatPslCompositeTypes|PslReferentialAction|PslUniqueConstraint|PslIndexConstraint)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/psl-ast['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:ActivityStateStore|createStateStore|RUNTIME_ABORTED|runtimeAborted)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/components/runtime['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:normalizeContractConfig)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/config['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:normalizeContractConfig)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/config/config-types['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:compareByNameProperty|DomainModelShape|EnumMemberNames)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/contract['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:IndexDef)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/contract-authoring['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:soleDomainNamespaceId)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/contract/default-namespace['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:EnumMemberNames)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/contract/enum-accessor['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:compareByNameProperty)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/contract/hashing-utils['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:DomainModelShape)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/contract/validate-domain['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:errorEnumCodecNotInPackStack|errorJsonFormatNotSupported)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/errors['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:errorEnumCodecNotInPackStack|errorJsonFormatNotSupported)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/errors/control['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:ReturnSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/operations['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:PslAttributePositionalArgument|PslExtensionBlockAttributeArg|namespacePslExtensionBlocks|PslExtensionBlockPrintEntry|PslExtensionBlockAttribute|TYPE_ALIAS_ATTRIBUTE_NAMES|PslAttributeNamedArgument|PSL_UNRESOLVED_REFERENCE|PslNamedTypeDeclaration|PslTypeConstructorCall|readResolvedAttributes|getPositionalArgument|ContributedTypeScope|DataTypeValueRefusal|PslAttributeArgument|diagnosticFromSpan|PslAttributeTarget|contributedTypeAt|PslDiagnosticCode|PslExtensionBlock|PslFieldAttribute|PslModelAttribute|JsonValueArgType|PslCompositeType|readExpressionAs|typeAliasOfField|PslDocumentAst|flatPslModels|PslTypesBlock|PslAttribute|PslNamespace|jsonValue|PslField|PslModel)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/psl-parser['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:writtenPresetType)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/psl-parser/interpret['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:createSyntaxTree|GreenNodeBuilder|castExpression|findChildToken|findFirstChild|isTriviaKind|greenToken|greenNode)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/psl-parser/syntax['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:tsTemplateText|JsonObject|JsonValue)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/ts-render['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:and|or)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/utils/result['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:DOCS_ERRORS_VERSION)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/utils/structured-error['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:ActivityStateStore|createStateStore|RUNTIME_ABORTED|runtimeAborted)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:postgres|mysql|mariadb|sqlite|mongo)/components/runtime['\"`]"
 ---
 
 # `@prisma/orm-framework` publishes only the names extensions use
@@ -21,10 +47,10 @@ Each of these names stays published on another path, with the same declaration. 
 
 ```ts
 // Before
-import type { PslDocumentAst } from '@prisma/orm-framework/psl-parser';
+import type { PslExtensionBlock } from '@prisma/orm-framework/components/authoring';
 
 // After
-import type { PslDocumentAst } from '@prisma/orm-framework/components/psl-ast';
+import type { PslExtensionBlock } from '@prisma/orm-framework/components/psl-ast';
 ```
 
 | Name | Before | After |
@@ -68,25 +94,28 @@ The package-level path that combines a path's names, such as `@prisma/orm-framew
 
 | Path | Names |
 | --- | --- |
-| `@prisma/orm-framework/components/authoring` | `assembleAuthoringDataTypes`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `classifyEnumMemberType`, `duplicateStoredMembers`, `entryForPlain`, `isAuthoringArgRef`, `knownTags`, `mergeAuthoringNamespaces`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `StoredEnumMember`, `typeChoiceCombinationText` |
-| `@prisma/orm-framework/components/codec` | `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `isNumeralText`, `storedNumeralText` |
+| `@prisma/orm-framework/components/authoring` | `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `classifyEnumMemberType`, `duplicateStoredMembers`, `isAuthoringArgRef`, `mergeAuthoringNamespaces`, `resolveAuthoringTemplateValue`, `StoredEnumMember`, `typeChoiceCombinationText` |
+| `@prisma/orm-framework/components/codec` | `CONTRACT_CODEC_DESCRIPTOR_MISSING` |
 | `@prisma/orm-framework/components/components` | `AdapterPackRef`, `AggregateInputMatch`, `DriverPackRef` |
-| `@prisma/orm-framework/components/control` | `assembleControlMutationDefaults`, `buildExtensionLoadOrder`, `EmitContractResult`, `enforceHelperCodecInvariants`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `HelperCodecInvariantInput`, `IntrospectSchemaResult`, `MismatchCause`, `resolvePslBacktickEscapes`, `SchemaDiff`, `TAGGED_LITERAL_MAX_BYTES` |
+| `@prisma/orm-framework/components/control` | `assembleControlMutationDefaults`, `buildExtensionLoadOrder`, `EmitContractResult`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `IntrospectSchemaResult`, `MismatchCause`, `resolvePslBacktickEscapes`, `TAGGED_LITERAL_MAX_BYTES` |
 | `@prisma/orm-framework/components/execution` | `assertRuntimeContractRequirementsSatisfied`, `ExecutionStackInstance`, `instantiateExecutionStack` |
 | `@prisma/orm-framework/components/ir` | `domainElementCoordinates`, `promoteBuiltinKinds` |
-| `@prisma/orm-framework/components/psl-ast` | `BUILTIN_PSL_KIND_KEYS`, `flatPslCompositeTypes`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslDiagnostic`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint` |
+| `@prisma/orm-framework/components/psl-ast` | `BUILTIN_PSL_KIND_KEYS`, `flatPslCompositeTypes`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint` |
 | `@prisma/orm-framework/components/runtime` | `ActivityStateStore`, `createStateStore`, `RUNTIME_ABORTED`, `runtimeAborted` |
 | `@prisma/orm-framework/config/config-types` | `normalizeContractConfig` |
 | `@prisma/orm-framework/contract-authoring` | `IndexDef` |
-| `@prisma/orm-framework/contract/enum-accessor` | `buildEnumsMapForNamespace`, `EnumMemberNames` |
-| `@prisma/orm-framework/contract/hashing` | `canonicalizeContract`, `computeExecutionHash` |
+| `@prisma/orm-framework/contract/enum-accessor` | `EnumMemberNames` |
 | `@prisma/orm-framework/contract/hashing-utils` | `compareByNameProperty` |
 | `@prisma/orm-framework/contract/validate-domain` | `DomainModelShape` |
 | `@prisma/orm-framework/errors/control` | `errorEnumCodecNotInPackStack`, `errorJsonFormatNotSupported` |
 | `@prisma/orm-framework/operations` | `ReturnSpec` |
-| `@prisma/orm-framework/psl-parser` | `ArgBindingSpec`, `ArgTypeKind`, `contributedTypeAt`, `ContributedTypeScope`, `DataTypeValueRefusal`, `diagnosticFromSpan`, `getPositionalArgument`, `InspectableArgType`, `interpretArgs`, `interpretExtensionBlock`, `interpretExtensionBlockAttributes`, `InterpretExtensionBlockAttributesInput`, `InterpretExtensionBlockInput`, `jsonValue`, `JsonValueArgType`, `PSL_UNRESOLVED_REFERENCE`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `readExpressionAs`, `readResolvedAttributes`, `readWrittenScalar`, `TYPE_ALIAS_ATTRIBUTE_NAMES`, `typeAliasOfField`, `WrittenScalarResult` |
+| `@prisma/orm-framework/psl-parser` | `contributedTypeAt`, `ContributedTypeScope`, `DataTypeValueRefusal`, `diagnosticFromSpan`, `getPositionalArgument`, `jsonValue`, `JsonValueArgType`, `PSL_UNRESOLVED_REFERENCE`, `readExpressionAs`, `readResolvedAttributes`, `TYPE_ALIAS_ATTRIBUTE_NAMES`, `typeAliasOfField` |
 | `@prisma/orm-framework/psl-parser/interpret` | `writtenPresetType` |
 | `@prisma/orm-framework/psl-parser/syntax` | `castExpression`, `createSyntaxTree`, `findChildToken`, `findFirstChild`, `greenNode`, `GreenNodeBuilder`, `greenToken`, `isTriviaKind` |
 | `@prisma/orm-framework/ts-render` | `JsonObject`, `JsonValue`, `tsTemplateText` |
 | `@prisma/orm-framework/utils/result` | `and`, `or` |
 | `@prisma/orm-framework/utils/structured-error` | `DOCS_ERRORS_VERSION` |
+
+### Each facade's `components/runtime` path
+
+Each facade (`@prisma/orm-postgres`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-sqlite` and `@prisma/orm-mongo`) forwards `@prisma/orm-framework/components/runtime` whole, so its own `components/runtime` path no longer exports `ActivityStateStore`, `createStateStore`, `RUNTIME_ABORTED`, `runtimeAborted` either. No other path publishes them.

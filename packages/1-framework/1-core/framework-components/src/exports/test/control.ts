@@ -4,4 +4,4 @@ export {
   extractComponentIds,
   extractParameterizedOutputTypeImports,
   extractQueryOperationTypeImports,
-} from '../control/control-stack';
+} from '../../control/control-stack';

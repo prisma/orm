@@ -2,6 +2,8 @@
 // Run from the repository root: node projects/reduce-exported-apis/audit/name-census.mjs
 // Reads each package's committed api.txt for the names, this repository's tracked files, and the outside products and the documentation site (prisma/web) from shallow clones under wip/repos/. Writes wip/ga5/name-census.json.
 //
+// It also reads each GA package's built declaration files (`dist/*.d.mts`) to learn which path another package's declarations import a type from, so run `pnpm build` first. The shell build remains the final check that no published declaration names an unpublished path.
+//
 // An import is followed through re-exports to the module that declares the name: a facade's forwarded path, a facade module's `export … from`, and a package-level path the build makes from its subpaths. An import by workspace name (`@internal/contract/types`) counts for the path the build publishes it as.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -23,6 +25,7 @@ export const targetShells = [
   '@prisma/orm-toolchain',
 ];
 const ALL = '*';
+const identifier = /[A-Za-z_$][\w$]*/g;
 
 // ---------------------------------------------------------------- api.txt
 
@@ -266,9 +269,11 @@ const isCode = (file) => /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(file);
  * `ours:<shell>` (rule 3); `outside:<repo>` (rule 4). The others decide nothing: `self` and
  * `sibling:<workspace>` are imports from inside the row's own published package, which say how a
  * removal is done; `wholesale:<shell>` is an `export *` of the whole path by another package's
- * entrypoint, which the names it passes on are judged through.
+ * entrypoint, which the names it passes on are judged through. `tests` are the tests of the row's
+ * own workspace package and `other-tests` are tests anywhere else; they decide where a removed name
+ * moves.
  */
-function categoryOf(file, row, specifier, how) {
+function categoryOf(file, row, specifier, how, whole) {
   const outside = /^wip\/repos\/([^/]+)\//.exec(file);
   if (outside) {
     if (outside[1] === 'web') return 'docs-site';
@@ -284,10 +289,19 @@ function categoryOf(file, row, specifier, how) {
   }
   if (file.startsWith('upgrade-instructions/')) return 'change-record';
   if (!file.startsWith('packages/'))
-    return isTestFile(file) || file.startsWith('test/') ? 'tests' : 'tooling';
+    return isTestFile(file) || file.startsWith('test/')
+      ? whole
+        ? 'whole-path-tests'
+        : 'other-tests'
+      : 'tooling';
   if (how === 'generator') return 'generator';
-  if (isTestFile(file)) return 'tests';
   const place = placeOf(file);
+  // A test that mocks or imports a whole path uses none of its names in particular.
+  if (isTestFile(file) && whole) return 'whole-path-tests';
+  if (isTestFile(file))
+    return place?.workspace !== undefined && place.workspace === row.workspace
+      ? 'tests'
+      : 'other-tests';
   if (place === undefined) return 'tooling';
   if (place.shell === row.package)
     return place.workspace === row.workspace || place.workspace === undefined
@@ -457,6 +471,43 @@ function importsInText(text, how) {
 }
 
 const fence = /^(\s*)(```|~~~)\s*([\w-]*)[^\n]*\n([\s\S]*?)^\1\2\s*$/gm;
+const pathMention =
+  /@(?:prisma\/orm-[a-z0-9-]+|internal\/[a-z0-9-]+)(?:\/[a-z0-9](?:[a-z0-9/_-]*[a-z0-9])?)?/g;
+const backticked = /`([A-Za-z_$][\w$]*)[^`\n]*`/g;
+
+/**
+ * Names a document mentions without an import: a backticked name, or a name in a code block, in a paragraph that also names a published path (or the workspace package the build maps to one), with the code block that follows the paragraph.
+ * An upgrade guide that tells an extension author to call `readWrittenValueIntoCodec` from a path is a use of the name there, as an import in a code block is.
+ */
+function mentionsInDocument(text) {
+  const found = [];
+  const units = [];
+  let at = 0;
+  for (const block of text.matchAll(fence)) {
+    const paragraphs = text.slice(at, block.index).split(/\n\s*\n/);
+    const last = paragraphs.pop() ?? '';
+    units.push(...paragraphs.map((prose) => ({ prose, code: '' })));
+    units.push({ prose: last, code: block[4] });
+    at = block.index + block[0].length;
+  }
+  units.push(
+    ...text
+      .slice(at)
+      .split(/\n\s*\n/)
+      .map((prose) => ({ prose, code: '' })),
+  );
+  for (const { prose, code } of units) {
+    const specifiers = new Set(
+      [...`${prose}\n${code}`.matchAll(pathMention)].map((match) => match[0]),
+    );
+    if (specifiers.size === 0) continue;
+    const names = new Set([...prose.matchAll(backticked)].map((match) => match[1]));
+    for (const match of code.matchAll(identifier)) names.add(match[0]);
+    for (const specifier of specifiers) found.push({ specifier, names: [...names], how: 'prose' });
+  }
+  return found;
+}
+
 function importsOfFile(file, text) {
   const ext = file.split('.').pop();
   if (/^(md|mdx|mdc)$/.test(ext)) {
@@ -467,6 +518,7 @@ function importsOfFile(file, text) {
         ...importsOf(ts.createSourceFile('block.tsx', block[4], ts.ScriptTarget.Latest, true)),
       );
     }
+    found.push(...mentionsInDocument(text));
     return found;
   }
   if (!/^(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(ext)) return importsInText(text, 'import');
@@ -535,14 +587,14 @@ function record(file, text) {
     for (const name of new Set(list)) {
       const reached = resolve(published, name);
       if (reached.length === 0) {
-        if (names !== ALL && targetShells.includes(shell)) {
+        if (names !== ALL && how !== 'prose' && targetShells.includes(shell)) {
           const key = `${published}#${name}`;
           unresolved.set(key, [...new Set([...(unresolved.get(key) ?? []), file])]);
         }
         continue;
       }
       for (const row of new Set(reached)) {
-        const category = categoryOf(file, row, specifier, how);
+        const category = categoryOf(file, row, specifier, how, names === ALL);
         const files = row.importers[category] ?? [];
         row.importers[category] = files;
         if (!files.includes(file)) files.push(file);
@@ -630,7 +682,6 @@ for (const [name, owner] of workspaces) {
 
 // ---------------------------------------------------------------- signatures
 
-const identifier = /[A-Za-z_$][\w$]*/g;
 /** The names a declaration's lines refer to: not its own name, member and parameter names, or string literals. */
 function referencesOf(lines, own) {
   const names = new Set();
@@ -660,26 +711,73 @@ for (const shell of targetShells) {
     if (row.package === shell && !row.reexportOf)
       row.references = referencesOf(row.lines, row.name);
 }
-/** Names of a target package that a GA package's own signatures name, where that package declares no name of its own by that word. */
+/**
+ * Names of a target package that a GA package's published declarations name, where that package declares no name of its own by that word. They are followed through the declarations that package does not export, since its declaration files carry those too. Its built declaration files say which path each word is imported from; a word they do not import is recorded without a path.
+ */
+/** A package's built declaration files: each word they import, with the name and path it imports it as. */
+function declarationImports(shell) {
+  const imports = new Map();
+  const visit = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) visit(full);
+      else if (entry.name.endsWith('.d.mts'))
+        for (const match of readFileSync(full, 'utf8').matchAll(
+          /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)"/g,
+        ))
+          for (const part of match[1].split(',')) {
+            const [name, alias] = part
+              .trim()
+              .replace(/^type\s+/, '')
+              .split(/\s+as\s+/);
+            if (!name) continue;
+            const word = alias ?? name;
+            imports.set(word, [...(imports.get(word) ?? []), { name, path: match[2] }]);
+          }
+    }
+  };
+  visit(join(root, publicDir, shell.replace('@prisma/', ''), 'dist'));
+  return imports;
+}
 const gaShells = [...packageLevels].filter(([, level]) => level === 'ga').map(([name]) => name);
 for (const shell of targetShells) {
   const exported = new Set(
     [...rows.values()].filter((row) => row.package === shell).map((row) => row.name),
   );
   const namedBy = {};
+  const add = (name, other, path) => {
+    const entry = namedBy[name] ?? { packages: [], paths: [] };
+    if (!entry.packages.includes(other)) entry.packages.push(other);
+    if (path !== undefined && !entry.paths.includes(path)) entry.paths.push(path);
+    namedBy[name] = entry;
+  };
   for (const other of gaShells) {
     if (other === shell || !apis.has(other)) continue;
     const api = apis.get(other);
+    const imported = declarationImports(other);
     const own = new Set([...api.notExported.keys()]);
     for (const entry of api.paths.values())
       for (const [name, named] of entry.names) if (!named.reexport) own.add(name);
+    const pending = [];
     for (const entry of api.paths.values())
-      for (const [name, named] of entry.names) {
-        if (named.reexport) continue;
-        for (const reference of referencesOf(named.lines, name))
-          if (exported.has(reference) && !own.has(reference))
-            namedBy[reference] = [...new Set([...(namedBy[reference] ?? []), other])];
+      for (const [name, named] of entry.names)
+        if (!named.reexport) pending.push(...referencesOf(named.lines, name));
+    const followed = new Set();
+    while (pending.length) {
+      const reference = pending.pop();
+      if (own.has(reference)) {
+        if (!api.notExported.has(reference) || followed.has(reference)) continue;
+        followed.add(reference);
+        pending.push(...referencesOf(api.notExported.get(reference), reference));
+        continue;
       }
+      const sources = (imported.get(reference) ?? []).filter(
+        (source) => shellOfSpecifier(source.path) === shell,
+      );
+      if (sources.length) for (const source of sources) add(source.name, other, source.path);
+      else if (exported.has(reference)) add(reference, other, undefined);
+    }
   }
   signatures[shell].namedByOtherPackages = namedBy;
 }
@@ -687,8 +785,19 @@ for (const shell of targetShells) {
 // ---------------------------------------------------------------- output
 
 mkdirSync(join(root, 'wip/ga5'), { recursive: true });
+const outsideCommits = Object.fromEntries(
+  outsideRepos
+    .filter((repo) => !missingRepos.includes(repo))
+    .map((repo) => [
+      repo,
+      execFileSync('git', ['-C', join(root, 'wip/repos', repo), 'rev-parse', 'HEAD'], {
+        encoding: 'utf8',
+      }).trim(),
+    ]),
+);
 const out = {
   baseline,
+  outsideCommits,
   apiHashes: Object.fromEntries(
     targetShells.map((shell) => [
       shell,

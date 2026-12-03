@@ -6,7 +6,7 @@ import type { RuntimeDriverInstance } from '@internal/framework-components/execu
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-} from '@internal/framework-components/execution-stack';
+} from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import { param } from '@internal/sql-relational-core/expression';

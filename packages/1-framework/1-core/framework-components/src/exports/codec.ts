@@ -101,7 +101,9 @@ export type {
 } from '../shared/number-classifier';
 export {
   createNumberClassifier,
+  isNumeralText,
   signedRange,
+  storedNumeralText,
 } from '../shared/number-classifier';
 export { numeralText } from '../shared/numeral-text';
 export {

@@ -10,10 +10,10 @@ import type { CodecDescriptor, CodecTrait } from '@internal/framework-components
 import { dataTypeId } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
-import { instantiateExecutionStack } from '@internal/framework-components/execution-stack';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { ResultType } from '@internal/framework-components/runtime';
 import { runtimeError } from '@internal/framework-components/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { builtinGeneratorIds } from '@internal/ids';
 import { generateId } from '@internal/ids/runtime';

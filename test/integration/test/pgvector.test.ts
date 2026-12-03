@@ -2,7 +2,7 @@ import pgvector from '@internal/extension-pgvector/runtime';
 import {
   extractCodecTypeImports,
   extractParameterizedOutputTypeImports,
-} from '@internal/framework-components/control-stack';
+} from '@internal/framework-components/test/control';
 import { describe, expect, it } from 'vitest';
 import { getSqlDescriptorBundle, pgvectorExtensionDescriptor } from '../utils/framework-components';
 
