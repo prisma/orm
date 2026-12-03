@@ -5,9 +5,9 @@
 
 ## At a glance
 
-Eleven slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
+Twelve slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
 
-The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are eleven slices and not the two to four a project usually has.
+The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are twelve slices and not the two to four a project usually has.
 
 | # | Slice | Thread | Builds on | Estimate (changed lines) |
 |---|---|---|---|---|
@@ -22,8 +22,9 @@ The operator set the slice size: about 500 changed lines, 1000 at most. That is 
 | 9 | `numeric-fns` | operations | none | 600 |
 | 10 | `numeric-field-methods` | operations | 3, 4, 9 | 600 |
 | 11 | `relation-count-value` | update | 4 | 400 |
+| 12 | `having-conditions` | conditions | 2, 3 | 400 |
 
-The total is about 5,950 lines, before the close-out pull request with its two ADRs.
+The total is about 6,350 lines, before the close-out pull request with its two ADRs.
 
 ### How the estimates were made
 
@@ -41,7 +42,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 
 ## Composition
 
-### Thread A — typed conditions (slices 1, 2 and 8, in that order)
+### Thread A — typed conditions (slices 1, 2, 8 and 12, in that order)
 
 - **Slice 1, `fns-conditions`** — `projects/orm-update-expressions/slices/fns-conditions/`
    - **Outcome:** In the SQL query builder and in the ORM's `fns`, a condition is an expression of the contract's boolean codec, and its nullability follows its operands. On a MySQL or SQLite contract, `where`, join `on` and `having` accept a boolean column, and `fns.and` accepts one as an operand.
@@ -54,7 +55,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
    - **Outcome:** A comparison on an ORM field (`eq` … `isNotNull`) returns a typed condition, and the exported `and`, `or` and `not` return one when their operands are typed.
    - **Builds on:** Slice 1's condition type.
    - **Carried over from slice 1:** Slice 1 left the ORM's `Condition`, `WhereCallbackResult` and the operands of the exported `and`, `or` and `not` accepting an expression of any codec, so `where((p) => p.title)` compiles in the ORM. This slice narrows `Condition` and `WhereCallbackResult` to an expression of the contract's boolean codec. Both take the contract (`Condition<Contract>`), because a `Condition` without a contract has to accept the boolean codec of every target, which is any codec; a bare `Condition` is a recorded break (operator, 2026-12-02). The exported `and`, `or` and `not` have no contract and take the codec from their operands; `where` rejects a result of another codec. Node operands stay accepted (decision 17). A callback annotated as returning `Condition<Contract>` must be accepted by `where`, `some`, `every` and `none`.
-   - **Not covered by any slice:** the comparisons of `groupBy().having(...)` return a node and `having` accepts only a node. The operator decided on 2026-12-02 that slice 2 leaves them.
+   - **Left to slice 12:** the comparisons of `groupBy().having(...)` return a node and `having` accepts only a node. The operator decided on 2026-12-02 that slice 2 leaves them, and on 2026-12-03 that slice 12 types them. Until then `ComparisonMethods` has two forms: without a condition codec id its methods return nodes (`NodeMethodFns`), with one they return typed conditions.
    - **Field comparisons as update values (operator, 2026-12-03):** slice 4 merged before this slice, so this slice tests `updateAll((p) => ({ popular: p.views.gt(100) }))`: type tests on a SQLite and a MySQL contract, including the rejection of a nullable comparison by a column that is not nullable, and the stored value on SQLite and on Postgres. MySQL has no run-time test of it, because its live tests need a server.
    - **Hands to:** Field conditions that carry a codec and a nullability, which a value position can accept.
    - **Focus:** `ComparisonMethodFns` and `COMPARISON_METHODS_META` in the ORM client, `filters.ts`, the existing tests that compare a comparison with a node (`model-accessor.test.ts` uses the accessor 59 times), and upgrade instructions for the changed return types. Operations on fields are slice 3; relation conditions are slice 8. Spec decisions 16 and 17.
@@ -67,6 +68,15 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
    - **Hands to:** Every condition a callback can produce is typed, and conditions are tested as update values.
    - **Focus:** `RelationFilterAccessor` types and `createRelationFilterAccessor`, integration tests of `hasPosts: u.posts.some()`. The rejection test for a nullable condition in a non-null column and the tests of `popular: p.views.gt(100)` are in slice 2; a run-time test of a field condition as an update value on MySQL is not. Spec decisions 3 and 17.
    - **Estimate:** 450 — source 80, tests 300, README and upgrade instructions 70.
+
+- **Slice 12, `having-conditions`** — `projects/orm-update-expressions/slices/having-conditions/`
+   - **Added:** by the operator on 2026-12-03, during the review of slice 2, so that the node form of the comparison methods has a slice that removes it.
+   - **Outcome:** A comparison in `groupBy().having(...)` returns a typed condition, `having` accepts a node or a condition of the contract's boolean codec, and `ComparisonMethods` has one form: `NodeMethodFns`, the conditional in `ComparisonMethodFns` and the `never` default of its condition codec id are removed.
+   - **Builds on:** Slice 2's condition methods; slice 3, after which the result of an operation no longer uses the node form.
+   - **Hands to:** Every comparison method in the ORM returns a typed condition.
+   - **Needs a decision first:** the project spec's decision 17 does not name `having`, and decision 16 does not say when a comparison on an aggregate is nullable (`count` is never `NULL`; `sum`, `avg`, `min` and `max` are `NULL` for an empty group). The operator decides both before the slice is specified.
+   - **Focus:** `HavingComparisonMethods` and the code that builds the `having` comparisons, the check of a `having` expression in `query-plan-aggregate.ts`, which takes a node, the tests of grouped collections, and upgrade instructions for the changed return types.
+   - **Estimate:** 400 — source 100, tests 250, README, upgrade instructions and public API record 50. Made from a search for the `having` code and its tests, not from reading them.
 
 ### Thread B — the callback form of update (slice 4, then 5, 6, 7 and 11 in parallel)
 
@@ -145,7 +155,7 @@ The first call in the spec combines a column copy, a numeric operation and a con
 - **Slice 4 after the open `update()` pull requests are merged or closed.** Slices 4 to 7 change code that #31152, #31153 and #31119 change and that the draft design #31232 would rebuild. Slice 4 can run in parallel with threads A and C once that is settled.
 - **Slices 5, 6, 7 and 11 in parallel after 4.** They change different files: `collection.ts` and the read-back, `relation-mutator.ts` and `nested-mutations.ts`, the variant subquery, and the relation accessor's `count()`.
 - **Slices 2 and 3 in parallel after 1.** Both change `types.ts` and `model-accessor.ts` in the ORM client, in different declarations: comparison methods in slice 2, operation methods in slice 3.
-- **Eleven slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
+- **Twelve slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
 
 ## Close-out
 
