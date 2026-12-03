@@ -137,7 +137,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
   );
 
   it(
-    'update() changes and returns only the row the key names',
+    'updateFirst() changes and returns only the row the key names',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy).select(
@@ -147,7 +147,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
         );
         await seedTwoUsers(runtime);
 
-        const updated = await users.whereUnique({ id: 2 }).update({ name: 'Robert' });
+        const updated = await users.whereUnique({ id: 2 }).updateFirst({ name: 'Robert' });
 
         expect(updated).toEqual({ id: 2, name: 'Robert', email: 'bob@example.com' });
         expect(await readUsers(runtime)).toEqual([
@@ -160,7 +160,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
   );
 
   it(
-    'delete() removes and returns only the row the key names',
+    'deleteFirst() removes and returns only the row the key names',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy).select(
@@ -170,7 +170,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
         );
         await seedTwoUsers(runtime);
 
-        const deleted = await users.whereUnique({ email: 'bob@example.com' }).delete();
+        const deleted = await users.whereUnique({ email: 'bob@example.com' }).deleteFirst();
 
         expect(deleted).toEqual({ id: 2, name: 'Bob', email: 'bob@example.com' });
         expect(await readUsers(runtime)).toEqual([{ id: 1, name: 'Alice' }]);
@@ -200,7 +200,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
   );
 
   it(
-    'update() changes and returns only the row a compound key names',
+    'updateFirst() changes and returns only the row a compound key names',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const userRoles = createReturningUserRolesCollection(runtime, strategy).select(
@@ -212,7 +212,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
 
         const updated = await userRoles
           .whereUnique({ userId: 1, roleId: ROLE_ADMIN })
-          .update({ level: 99 });
+          .updateFirst({ level: 99 });
 
         expect(updated).toEqual({ userId: 1, roleId: ROLE_ADMIN, level: 99 });
         expect(await readUserRoles(runtime)).toEqual([
@@ -226,7 +226,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
   );
 
   it(
-    'delete() removes and returns only the row a compound key names',
+    'deleteFirst() removes and returns only the row a compound key names',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const userRoles = createReturningUserRolesCollection(runtime, strategy).select(
@@ -236,7 +236,9 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
         );
         await seedUserRoleRows(runtime);
 
-        const deleted = await userRoles.whereUnique({ userId: 2, roleId: ROLE_ADMIN }).delete();
+        const deleted = await userRoles
+          .whereUnique({ userId: 2, roleId: ROLE_ADMIN })
+          .deleteFirst();
 
         expect(deleted).toEqual({ userId: 2, roleId: ROLE_ADMIN, level: 30 });
         expect(await readUserRoles(runtime)).toEqual([
@@ -261,8 +263,8 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
         const excluded = users.whereUnique({ id: 1 }).where({ name: 'Bob' });
 
         expect(await excluded.first()).toBeNull();
-        expect(await excluded.update({ name: 'Changed' })).toBeNull();
-        expect(await excluded.delete()).toBeNull();
+        expect(await excluded.updateFirst({ name: 'Changed' })).toBeNull();
+        expect(await excluded.deleteFirst()).toBeNull();
         expect(await readUsers(runtime)).toEqual([
           { id: 1, name: 'Alice' },
           { id: 2, name: 'Bob' },
@@ -350,7 +352,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
   );
 
   it(
-    'delete() after a key whose value is undefined rejects and removes nothing',
+    'deleteFirst() after a key whose value is undefined rejects and removes nothing',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy).select(
@@ -371,15 +373,15 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
         };
         const incompleteKey = { code: 'ORM.ARGUMENT_INVALID' };
 
-        await expect(async () => users.whereUnique(noId).delete()).rejects.toMatchObject(
+        await expect(async () => users.whereUnique(noId).deleteFirst()).rejects.toMatchObject(
           incompleteKey,
         );
         await expect(async () =>
-          userRoles.whereUnique(noRoleId).update({ level: 1 }),
+          userRoles.whereUnique(noRoleId).updateFirst({ level: 1 }),
         ).rejects.toMatchObject(incompleteKey);
-        await expect(async () => userRoles.whereUnique(noRoleId).delete()).rejects.toMatchObject(
-          incompleteKey,
-        );
+        await expect(async () =>
+          userRoles.whereUnique(noRoleId).deleteFirst(),
+        ).rejects.toMatchObject(incompleteKey);
 
         expect(await readUsers(runtime)).toEqual([
           { id: 1, name: 'Alice' },
@@ -396,7 +398,7 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
   );
 
   it(
-    'delete() after a key whose value is a query expression rejects and removes nothing',
+    'deleteFirst() after a key whose value is a query expression rejects and removes nothing',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy).select(
@@ -429,14 +431,14 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
         };
         const incompleteKey = { code: 'ORM.ARGUMENT_INVALID' };
 
-        await expect(async () => users.whereUnique(idIsId).delete()).rejects.toMatchObject(
+        await expect(async () => users.whereUnique(idIsId).deleteFirst()).rejects.toMatchObject(
           incompleteKey,
         );
         await expect(async () =>
-          userRoles.whereUnique(roleIdIsRoleId).update({ level: 1 }),
+          userRoles.whereUnique(roleIdIsRoleId).updateFirst({ level: 1 }),
         ).rejects.toMatchObject(incompleteKey);
         await expect(async () =>
-          userRoles.whereUnique(roleIdIsRoleId).delete(),
+          userRoles.whereUnique(roleIdIsRoleId).deleteFirst(),
         ).rejects.toMatchObject(incompleteKey);
 
         expect(await readUsers(runtime)).toEqual([
@@ -472,11 +474,11 @@ describe.each(includeStrategies)('integration/whereUnique (%s)', (strategy) => {
         const missingUserRole = userRoles.whereUnique({ userId: 2, roleId: ROLE_EDITOR });
 
         expect(await missingUser.first()).toBeNull();
-        expect(await missingUser.update({ name: 'Changed' })).toBeNull();
-        expect(await missingUser.delete()).toBeNull();
+        expect(await missingUser.updateFirst({ name: 'Changed' })).toBeNull();
+        expect(await missingUser.deleteFirst()).toBeNull();
         expect(await missingUserRole.first()).toBeNull();
-        expect(await missingUserRole.update({ level: 1 })).toBeNull();
-        expect(await missingUserRole.delete()).toBeNull();
+        expect(await missingUserRole.updateFirst({ level: 1 })).toBeNull();
+        expect(await missingUserRole.deleteFirst()).toBeNull();
         expect(await readUsers(runtime)).toEqual([
           { id: 1, name: 'Alice' },
           { id: 2, name: 'Bob' },

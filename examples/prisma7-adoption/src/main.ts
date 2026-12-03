@@ -39,7 +39,7 @@ console.log(
   `Created post ${created.id} through Prisma 8, tagged ${created.tags.map((tag) => tag.name).join(', ')}`,
 );
 
-const renamed = await db.orm.public.User.where({ id: alice.id }).update({
+const renamed = await db.orm.public.User.where({ id: alice.id }).updateFirst({
   name: `Alice (renamed by Prisma 8 at ${new Date().toISOString()})`,
 });
 console.log(

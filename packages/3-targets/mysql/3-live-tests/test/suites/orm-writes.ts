@@ -183,8 +183,8 @@ export function describeOrmWrites(server: LiveServer): void {
             conflictOn: { email: 'a@example.com' },
           });
         expect({
-          updated: await db.orm.User.where({ id: user.id }).update({ role: 'ADMIN' }),
-          missing: await db.orm.User.where({ id: 99 }).update({ role: 'ADMIN' }),
+          updated: await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' }),
+          missing: await db.orm.User.where({ id: 99 }).updateFirst({ role: 'ADMIN' }),
           upserted: await upsertAdmin(),
           created: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'USER' },
@@ -197,7 +197,7 @@ export function describeOrmWrites(server: LiveServer): void {
             conflictOn: { email: 'b@example.com' },
           }),
           counted: await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' }),
-          deleted: await db.orm.User.where({ id: user.id }).delete(),
+          deleted: await db.orm.User.where({ id: user.id }).deleteFirst(),
           remaining: await db.orm.User.select('email', 'role').all(),
         }).toEqual({
           updated: { id: 1, email: 'a@example.com', role: 'ADMIN' },
@@ -298,7 +298,7 @@ export function describeOrmWrites(server: LiveServer): void {
           verifyContractSignature: false,
           middleware: [otherSessionSetsAdmin],
         });
-        expect(await db.orm.User.where({ id: 3 }).update({ role: 'ADMIN' })).toEqual({
+        expect(await db.orm.User.where({ id: 3 }).updateFirst({ role: 'ADMIN' })).toEqual({
           id: 3,
           email: 'c@example.com',
           role: 'ADMIN',

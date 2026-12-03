@@ -44,7 +44,7 @@ describe('temporal default presets', () => {
       withReadings(async ({ db }) => {
         const created = await db.public.Reading.create({ id: 1, label: 'a' });
 
-        const updated = await db.public.Reading.where({ id: 1 }).update({ label: 'b' });
+        const updated = await db.public.Reading.where({ id: 1 }).updateFirst({ label: 'b' });
 
         expect(updated?.label).toBe('b');
         expect(Temporal.Instant.compare(updated!.updatedAt, created.updatedAt)).toBeGreaterThan(0);

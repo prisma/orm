@@ -62,7 +62,9 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [delete]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await expect(db.public.PostManyToMany.where({ id: '1' }).delete()).rejects.toThrow();
+            await expect(
+              db.public.PostManyToMany.where({ id: '1' }).deleteFirst(),
+            ).rejects.toThrow();
 
             expect(await allPosts(db)).toEqual(expectedPostsIfNoChange);
             expect(await allCategories(db)).toEqual(expectedCategoriesIfNoChange);
@@ -78,7 +80,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [delete]', () => {
             await seedTwoPostsWithTwoCategories(db);
 
             await expect(
-              db.public.CategoryManyToMany.where({ id: '1-cat-a' }).delete(),
+              db.public.CategoryManyToMany.where({ id: '1-cat-a' }).deleteFirst(),
             ).rejects.toThrow();
 
             expect(await allPosts(db)).toEqual(expectedPostsIfNoChange);
@@ -99,7 +101,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [delete]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.PostManyToMany.where({ id: '1' }).delete();
+            await db.public.PostManyToMany.where({ id: '1' }).deleteFirst();
 
             expect(await allPosts(db)).toEqual([{ id: '2', published: null }]);
             expect(await allCategories(db)).toEqual(expectedCategoriesIfNoChange);
@@ -117,7 +119,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [delete]', () => {
           withPostgresPort<RepresentativeContract>({ contractJson }, async ({ db }) => {
             await seedTwoPostsWithTwoCategories(db);
 
-            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).delete();
+            await db.public.CategoryManyToMany.where({ id: '1-cat-a' }).deleteFirst();
 
             expect(await allPosts(db)).toEqual(expectedPostsIfNoChange);
             expect(await allCategories(db)).toEqual([
@@ -148,7 +150,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › [delete]', () => {
             await db.public.CategoriesOnPostsManyToMany.where({
               postId: '1',
               categoryId: '1-cat-a',
-            }).delete();
+            }).deleteFirst();
 
             expect(await allPosts(db)).toEqual(expectedPostsIfNoChange);
             expect(await allCategories(db)).toEqual(expectedCategoriesIfNoChange);

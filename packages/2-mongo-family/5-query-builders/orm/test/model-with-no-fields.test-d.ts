@@ -62,7 +62,7 @@ test('a row of a model with no fields has no keys', () => {
 
 test('every update of a model with no fields rejects a key', () => {
   // @ts-expect-error a model with no fields has no key to write
-  legacy.update(unknownKey);
+  legacy.updateFirst(unknownKey);
   // @ts-expect-error a model with no fields has no key to write
   legacy.updateAll(unknownKey);
   // @ts-expect-error a model with no fields has no key to write
@@ -72,7 +72,7 @@ test('every update of a model with no fields rejects a key', () => {
 });
 
 test('every update of a model with no fields accepts an empty input', () => {
-  legacy.update({});
+  legacy.updateFirst({});
   legacy.updateAll({});
   legacy.updateAndCount({});
   legacy.upsert({ create: {}, update: {} });

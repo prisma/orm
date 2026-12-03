@@ -1237,7 +1237,7 @@ An aggregate was invoked for an operation/input pair the composed target declare
 
 ### ORM.ARGUMENT_INVALID
 
-An argument to an ORM client or query-builder method, including the input of a nested relation mutation, is malformed or missing a required part. `problem: 'missing-where'` means a nested `update()` or `delete()` on a to-many relation has no `where` that filters, `problem: 'parent-link-column'` that the data or update defaults of a nested `updateAll()` or `update()` set a field linking the related rows to their parent, and `problem: 'foreign-key-with-relation-mutation'` that `update()` data sets a field of the foreign key the record holds for a relation (`fields`) and also has a callback on that relation (`relation`). The SQL builder's `fns.in` and `fns.notIn` raise it for a right operand that is an expression of one value, not an array, a subquery or an expression holding an array (payload `op`).
+An argument to an ORM client or query-builder method, including the input of a nested relation mutation, is malformed or missing a required part. `problem: 'missing-where'` means a nested `updateFirst()` or `deleteFirst()` on a to-many relation has no `where` that filters, `problem: 'parent-link-column'` that the data or update defaults of a nested `updateAll()` or `updateFirst()` set a field linking the related rows to their parent, and `problem: 'foreign-key-with-relation-mutation'` that `updateFirst()` data sets a field of the foreign key the record holds for a relation (`fields`) and also has a callback on that relation (`relation`). The SQL builder's `fns.in` and `fns.notIn` raise it for a right operand that is an expression of one value, not an array, a subquery or an expression holding an array (payload `op`).
 
 ### ORM.CAPABILITY_MISSING
 
@@ -1289,11 +1289,11 @@ The include is well-formed but not supported in this position: scalar aggregatio
 
 ### ORM.INTERCEPTED_RESULT_INVALID
 
-An `intercept.onActivity` handler answered an `orm-call` activity with a value of the wrong shape for its terminal method: not an array for `all()`, `createAll()`, `updateAll()`, `deleteAll()` or `groupBy().aggregate()`; not an object for `create()`, `upsert()`, `firstOrThrow()` or `aggregate()`; neither an object nor `null` for `first()`, `update()` or `delete()`; or not a number for `createAndCount()`, `updateAndCount()` or `deleteAndCount()`. The SQL ORM ends the call `failed` and returns nothing. Payload: `method`.
+An `intercept.onActivity` handler answered an `orm-call` activity with a value of the wrong shape for its terminal method: not an array for `all()`, `createAll()`, `updateAll()`, `deleteAll()` or `groupBy().aggregate()`; not an object for `create()`, `upsert()`, `firstOrThrow()` or `aggregate()`; neither an object nor `null` for `first()`, `updateFirst()` or `deleteFirst()`; or not a number for `createAndCount()`, `updateAndCount()` or `deleteAndCount()`. The SQL ORM ends the call `failed` and returns nothing. Payload: `method`.
 
 ### ORM.LOCK_INCOMPATIBLE
 
-A row-locking method (`forUpdate()`, `forNoKeyUpdate()`, `forShare()`, `forKeyShare()`) was combined with something that cannot be locked. Raised by the SQL builder: at `build()` when the select also has `distinct`, `distinctOn`, `groupBy` or `having`, or an aggregate or window function in the projection; and when a locked select is turned into a subquery through `.as()` or passed where a subquery is expected. Raised by the ORM client: when a locked collection is compiled with `include()`, `distinct()` or `distinctOn()`; when a row-locking method is called inside an `include()` refinement callback, or when a collection compiled with `include()` has a lock anywhere in its included rows (`includeRefinement`); when `groupBy()` or `aggregate()` is called on a locked collection; and when a mutation terminal (`create`, `createAll`, `createAndCount`, `upsert`, `update`, `updateAll`, `updateAndCount`, `delete`, `deleteAll`, `deleteAndCount`) is called on a locked collection, which already locks the rows it changes. Payload: `conflict` (`distinct`, `distinctOn`, `groupBy`, `having`, `aggregate`, `subquery`, `include`, `includeRefinement` or `mutation`).
+A row-locking method (`forUpdate()`, `forNoKeyUpdate()`, `forShare()`, `forKeyShare()`) was combined with something that cannot be locked. Raised by the SQL builder: at `build()` when the select also has `distinct`, `distinctOn`, `groupBy` or `having`, or an aggregate or window function in the projection; and when a locked select is turned into a subquery through `.as()` or passed where a subquery is expected. Raised by the ORM client: when a locked collection is compiled with `include()`, `distinct()` or `distinctOn()`; when a row-locking method is called inside an `include()` refinement callback, or when a collection compiled with `include()` has a lock anywhere in its included rows (`includeRefinement`); when `groupBy()` or `aggregate()` is called on a locked collection; and when a mutation terminal (`create`, `createAll`, `createAndCount`, `upsert`, `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll`, `deleteAndCount`) is called on a locked collection, which already locks the rows it changes. Payload: `conflict` (`distinct`, `distinctOn`, `groupBy`, `having`, `aggregate`, `subquery`, `include`, `includeRefinement` or `mutation`).
 
 ### ORM.MODEL_UNKNOWN
 
@@ -1309,7 +1309,7 @@ A mutation that expected the database to return a row got none: `create()`/`upse
 
 ### ORM.OPERATION_UNSUPPORTED
 
-A valid ORM operation, including a nested relation mutation, is used where it is not supported; `reason`, when set, says why. `reason: 'required-foreign-key'` means the operation would set a foreign key that is not nullable to null, such as `disconnect()` on a required relation or `delete()` on a relation the record holds a required key for; `model` and `fields` name that key.
+A valid ORM operation, including a nested relation mutation, is used where it is not supported; `reason`, when set, says why. `reason: 'required-foreign-key'` means the operation would set a foreign key that is not nullable to null, such as `disconnect()` on a required relation or `deleteFirst()` on a relation the record holds a required key for; `model` and `fields` name that key.
 
 ### ORM.RELATION_ROW_MISSING
 
@@ -1321,7 +1321,7 @@ A referenced relation name does not exist on the model, in `include()` (SQL and 
 
 ### ORM.ROW_IDENTITY_MISSING
 
-The operation needs a primary key or unique constraint the table does not have: `update()`/`delete()` targeting a single row, an `update()` with nested relation mutations (which updates the row by that key), keying the include read-back after a mutation, or, on a contract without the `returning` capability, reading the written rows back by key after `create()`, `createAll()` or `updateAll()`. Payload: `model`, `table`.
+The operation needs a primary key or unique constraint the table does not have: `updateFirst()`/`deleteFirst()` targeting a single row, an `updateFirst()` with nested relation mutations (which updates the row by that key), keying the include read-back after a mutation, or, on a contract without the `returning` capability, reading the written rows back by key after `create()`, `createAll()` or `updateAll()`. Payload: `model`, `table`.
 
 ### ORM.TABLE_UNKNOWN
 

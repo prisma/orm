@@ -925,7 +925,7 @@ export type DefaultModelRow<
 };
 
 /**
- * The values a filter, `create` or `update` accepts for each of a model's own fields. A field whose read type is refined by its type parameters, such as `Char<36>`, accepts its codec's input type, such as `string`.
+ * The values a filter, a create or an update accepts for each of a model's own fields. A field whose read type is refined by its type parameters, such as `Char<36>`, accepts its codec's input type, such as `string`.
  */
 export type DefaultModelInputRow<
   TContract extends Contract<SqlStorage>,
@@ -2143,18 +2143,18 @@ export interface RelationMutationDeleteAll {
   readonly state: CollectionState;
 }
 
-export interface RelationMutationUpdate<
+export interface RelationMutationUpdateFirst<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
 > {
-  readonly kind: 'update';
+  readonly kind: 'updateFirst';
   readonly state: CollectionState;
   readonly data: RelationMutationUpdateAllData<TContract, ModelName, never, NsId>;
 }
 
-export interface RelationMutationDelete {
-  readonly kind: 'delete';
+export interface RelationMutationDeleteFirst {
+  readonly kind: 'deleteFirst';
   readonly state: CollectionState;
 }
 
@@ -2168,8 +2168,8 @@ export type RelationMutation<
   | RelationMutationDisconnect<TContract, ModelName, NsId>
   | RelationMutationUpdateAll<TContract, ModelName, NsId>
   | RelationMutationDeleteAll
-  | RelationMutationUpdate<TContract, ModelName, NsId>
-  | RelationMutationDelete;
+  | RelationMutationUpdateFirst<TContract, ModelName, NsId>
+  | RelationMutationDeleteFirst;
 
 type RelationThrough<
   TContract extends Contract<SqlStorage>,
@@ -2387,12 +2387,12 @@ export interface SingleRowRelationMutator<
     NsId,
     DeleteDisabled
   >;
-  update(
+  updateFirst(
     data: RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>,
-  ): RelationMutationUpdate<TContract, ModelName, NsId>;
-  delete: DeleteDisabled extends true
-    ? (unavailable: never) => RelationMutationDelete
-    : () => RelationMutationDelete;
+  ): RelationMutationUpdateFirst<TContract, ModelName, NsId>;
+  deleteFirst: DeleteDisabled extends true
+    ? (unavailable: never) => RelationMutationDeleteFirst
+    : () => RelationMutationDeleteFirst;
 }
 
 export interface FilteredRelationMutator<
@@ -2498,10 +2498,16 @@ export interface RelationMutator<
   readonly deleteAll: Writes extends 'many'
     ? FilteredRelationMutator<TContract, ModelName, ParentLinkFields, undefined, NsId>['deleteAll']
     : (unavailable: never) => RelationMutationDeleteAll;
-  readonly update: Writes extends 'one'
-    ? SingleRowRelationMutator<TContract, ModelName, ParentLinkFields, undefined, NsId>['update']
-    : (data: never) => RelationMutationUpdate<TContract, ModelName, NsId>;
-  readonly delete: Writes extends 'one'
+  readonly updateFirst: Writes extends 'one'
+    ? SingleRowRelationMutator<
+        TContract,
+        ModelName,
+        ParentLinkFields,
+        undefined,
+        NsId
+      >['updateFirst']
+    : (data: never) => RelationMutationUpdateFirst<TContract, ModelName, NsId>;
+  readonly deleteFirst: Writes extends 'one'
     ? SingleRowRelationMutator<
         TContract,
         ModelName,
@@ -2509,8 +2515,8 @@ export interface RelationMutator<
         undefined,
         NsId,
         DeleteDisabled
-      >['delete']
-    : (unavailable: never) => RelationMutationDelete;
+      >['deleteFirst']
+    : (unavailable: never) => RelationMutationDeleteFirst;
 }
 
 type CreateDisabled<
@@ -2610,7 +2616,7 @@ export interface VariantRelationMutator<
       ConflictActions,
       DeleteDisabled
     >,
-    'connect' | 'disconnect' | 'updateAll' | 'deleteAll' | 'update' | 'delete'
+    'connect' | 'disconnect' | 'updateAll' | 'deleteAll' | 'updateFirst' | 'deleteFirst'
   > {
   readonly where: Writes extends 'none'
     ? (

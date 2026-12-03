@@ -96,7 +96,7 @@ describe('ports/prisma/functional/referentialActions-setDefault-1to1', () => {
           withSetDefault1to1(async (ctx) => {
             await createTemplate(ctx);
 
-            await ctx.db.public.UserOneToOne.where({ id: 1 }).update({ id: 2 });
+            await ctx.db.public.UserOneToOne.where({ id: 1 }).updateFirst({ id: 2 });
 
             const users = await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all();
             expect(users).toMatchObject([{ id: 2 }, { id: DEFAULT_USER_ID }]);
@@ -118,11 +118,11 @@ describe('ports/prisma/functional/referentialActions-setDefault-1to1', () => {
           withSetDefault1to1(async (ctx) => {
             await createTemplate(ctx);
 
-            await ctx.db.public.UserOneToOne.where({ id: DEFAULT_USER_ID }).delete();
+            await ctx.db.public.UserOneToOne.where({ id: DEFAULT_USER_ID }).deleteFirst();
 
             // profileModel cannot fall back to { userId: defaultUserId }, as no user with that id exists
             await expect(
-              ctx.db.public.UserOneToOne.where({ id: 1 }).update({ id: 2 }),
+              ctx.db.public.UserOneToOne.where({ id: 1 }).updateFirst({ id: 2 }),
             ).rejects.toThrow();
           }),
         timeouts.spinUpPpgDev,
@@ -136,7 +136,7 @@ describe('ports/prisma/functional/referentialActions-setDefault-1to1', () => {
           withSetDefault1to1(async (ctx) => {
             await createTemplate(ctx);
 
-            await ctx.db.public.UserOneToOne.where({ id: 1 }).delete();
+            await ctx.db.public.UserOneToOne.where({ id: 1 }).deleteFirst();
 
             const users = await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all();
             expect(users).toMatchObject([{ id: DEFAULT_USER_ID }]);
@@ -160,10 +160,12 @@ describe('ports/prisma/functional/referentialActions-setDefault-1to1', () => {
           withSetDefault1to1(async (ctx) => {
             await createTemplate(ctx);
 
-            await ctx.db.public.UserOneToOne.where({ id: DEFAULT_USER_ID }).delete();
+            await ctx.db.public.UserOneToOne.where({ id: DEFAULT_USER_ID }).deleteFirst();
 
             // profileModel cannot fall back to { userId: defaultUserId }, as no user with that id exists
-            await expect(ctx.db.public.UserOneToOne.where({ id: 1 }).delete()).rejects.toThrow();
+            await expect(
+              ctx.db.public.UserOneToOne.where({ id: 1 }).deleteFirst(),
+            ).rejects.toThrow();
           }),
         timeouts.spinUpPpgDev,
       );

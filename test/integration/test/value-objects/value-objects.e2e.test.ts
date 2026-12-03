@@ -88,7 +88,7 @@ describeWithMongoDB('value objects e2e: Mongo → real DB → typed ORM', (ctx) 
     const { MongoFieldFilter } = await import('@internal/mongo-query-ast/execution');
     const updated = await shopCollection
       .where(MongoFieldFilter.eq('name', 'Updated Store'))
-      .update({
+      .updateFirst({
         location: { street: '99 New Blvd', city: 'Metropolis', zip: '99999' },
         notes: null,
       });

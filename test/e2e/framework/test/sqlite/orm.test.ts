@@ -211,12 +211,12 @@ describe('e2e: ORM on SQLite', { timeout: timeouts.databaseOperation }, () => {
   describe('update', () => {
     it('updates and returns updated row', async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ ormClient }) => {
-        const updated = await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 2 }).update({
+        const updated = await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 2 }).updateFirst({
           name: 'Bob Updated',
         });
         expect(updated!.name).toBe('Bob Updated');
 
-        await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 2 }).update({ name: 'Bob' });
+        await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 2 }).updateFirst({ name: 'Bob' });
       });
     });
   });
@@ -235,10 +235,12 @@ describe('e2e: ORM on SQLite', { timeout: timeouts.databaseOperation }, () => {
           email: 'updb@example.com',
         });
 
-        const updated = await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 600 }).update({
+        const updated = await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 600 }).updateFirst({
           name: 'Updated',
         });
-        await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 601 }).update({ name: 'Updated' });
+        await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 601 }).updateFirst({
+          name: 'Updated',
+        });
         expect(updated!.name).toBe('Updated');
 
         await ormClient[UNBOUND_NAMESPACE_ID].User.where({ id: 600 }).deleteAndCount();

@@ -33,7 +33,7 @@ describe('ports/prisma/functional/blog-update', () => {
 
         const response = await db.public.User.select('email')
           .where({ id: user!.id })
-          .update({ email: newEmail });
+          .updateFirst({ email: newEmail });
 
         expect(response).not.toBeNull();
         expect(response!.email).toEqual(newEmail);
@@ -60,7 +60,7 @@ describe('ports/prisma/functional/blog-update', () => {
         const response = await db.public.User.select('id', 'name', 'email')
           .include('posts', (posts) => posts.select('id', 'title', 'published'))
           .where({ id: user.id })
-          .update({ posts: (p) => p.connect([{ id: post.id }]) });
+          .updateFirst({ posts: (p) => p.connect([{ id: post.id }]) });
 
         expect(response).not.toBeNull();
         expect(response).toMatchObject({
@@ -100,7 +100,7 @@ describe('ports/prisma/functional/blog-update', () => {
         const response = await db.public.User.select('id', 'name', 'email')
           .include('posts', (posts) => posts.select('id', 'title', 'published'))
           .where({ id: user.id })
-          .update({ posts: (p) => p.disconnect([{ id: postId }]) });
+          .updateFirst({ posts: (p) => p.disconnect([{ id: postId }]) });
 
         expect(response).not.toBeNull();
         expect(response!.posts).toEqual([]);
@@ -147,13 +147,13 @@ describe('ports/prisma/functional/blog-update', () => {
           .include('profile', (profile) => profile.select('bio', 'goesToBedAt'))
           .include('posts', (posts) => posts.select('content', 'title', 'published', 'optional'))
           .where({ id: user.id })
-          .update({
+          .updateFirst({
             email: 'dave2@example.com',
             name: null,
             wakesUpAt: null,
             lastLoginAt: null,
             profile: (profile) =>
-              profile.update({
+              profile.updateFirst({
                 notrequired: null,
                 bio: null,
                 goesToBedAt: null,
