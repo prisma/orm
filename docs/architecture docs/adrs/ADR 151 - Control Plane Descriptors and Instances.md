@@ -135,7 +135,7 @@ Note: All control-plane descriptors extend `ComponentDescriptor<Kind>` which pro
 - `id`: Unique identifier
 - `version`: Component version (semver)
 - `targets?`: Target compatibility metadata
-- `capabilities?`: Capability declarations
+- `capabilities?`: what the component provides (targets, adapters, drivers; never extensions)
 - `types?`: Type import specifications for contract.d.ts
 - `operations?`: Operation manifests for building registries
 
@@ -306,7 +306,7 @@ Non-goals for this ADR:
 
 - [ADR 005 - Thin Core Fat Targets](./ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)
 - [ADR 011 - Unified Plan Model](./ADR%20011%20-%20Unified%20Plan%20Model.md)
-- [ADR 065 - Adapter capability schema & negotiation v1](./ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+- [ADR 335 - A contract lists the capabilities it requires](./ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - [ADR 112 - Target Extension Packs](./ADR%20112%20-%20Target%20Extension%20Packs.md)
 - [ADR 150 - Family-Agnostic CLI and Pack Entry Points](./ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)
 

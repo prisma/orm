@@ -1,116 +1,35 @@
 # ADR 008 — Dev Auto-Emit, CI Explicit Emit
 
-## Context
+## At a glance
 
-- Prisma 7 forces an explicit generate step and ships native binaries, slowing inner loops
-- Our contract-first design needs deterministic artifacts for hashing, migrations, and PPg preflight
-- Developers want "it just works" in dev, while CI needs reproducible, auditable outputs
+| Where | Who emits `contract.json` and `contract.d.ts` | Which copy is trusted |
+| --- | --- | --- |
+| Development | A build-tool plugin, automatically, whenever the contract's source changes | None: what the plugin writes is a convenience for the inner loop |
+| CI | An explicit `prisma contract emit` step, which fails when its output differs from the committed files | The committed files, once CI has checked them |
 
 ## Decision
 
-- **Development**: auto-emit `contract.json` and `contract.d.ts` on import and file change via build-tool plugins
-- **CI**: require an explicit `prisma-next contract emit` step that verifies determinism and fails on drift
-- Auto-emit is non-authoritative and may be skipped in production builds where contracts are frozen
-- CI is authoritative and publishes hashes used by downstream steps
+- **Development:** the emitted files follow the contract's source without a manual step. A plugin for the developer's build tool emits them when the dev server starts and whenever a file the contract is built from changes, and shows an emit error in the dev server's error display.
+- **CI:** emitting is an explicit step. CI does not trust the committed copies: it emits again from the contract source and fails the build on any difference.
+- **Authority:** the committed files that CI has checked are the authority. What a plugin writes in development is never trusted on its own.
 
-## Details
+## Why
 
-### What auto-emit does in dev
+Prisma 7 made every developer run `prisma generate` by hand, and a forgotten run meant types that no longer matched the schema. Developers want the emitted files to follow their edits without a manual step. CI wants the opposite: a reproducible result that does not depend on what happened to be on a developer's machine. Splitting the two keeps the inner loop fast and the merged files trustworthy.
 
-- Watches the authoritative source declared in config (`authoring: 'psl' | 'ts'`)
-- Re-emits on changes to the PSL file, TS builder, or config that affects naming, target, or capabilities
-- Writes to a single `outDir` and updates both `contract.json` and `.d.ts`
-- Surfaces errors inline in the terminal and as overlay where supported
-- Debounces and caches parsed ASTs to keep feedback <200ms for small schemas
+A plugin emits through the same operation as `prisma contract emit`, so development and CI produce the same files from the same source. A plugin must also never leave a mismatched pair on disk, because the application imports both files.
 
-### What explicit emit does in CI
-
-- Runs `prisma-next contract emit` once in a clean environment
-- Canonicalizes and computes coreHash and profileHash
-- Optionally re-emits and byte-compares to enforce determinism
-- Produces a `contract.report.json` containing hashes, emitter version, target profile, and summary diagnostics
-- Fails the pipeline on non-determinism, dual-source drift, or validation errors
-
-### Frozen contract mode
-
-- Production and release builds may run with `PRISMA_NEXT_FROZEN=1`
-- The emitter is disabled and the runtime requires a present `contract.json` whose coreHash matches the database's contract signature
-- Any attempt to re-emit or to compile without a contract fails fast
-
-### Tooling integrations
-
-- Official plugins for Vite, Next.js, and esbuild
-- Auto-emit is triggered on the first import of `@prisma/sql` or `contract.d.ts` types, and on subsequent file changes
-- Plugins respect the project's authoring mode from ADR 006
-- Plugins never write outside `outDir` and never commit files
-
-### Change detection and invalidation
-
-- Re-emit triggers when any of the following change:
-  - PSL file or TS builder entry
-  - `prisma.config.ts` fields that affect naming, target, or capabilities
-  - Adapter version that changes capability flags
-- Derived artifacts are replaced atomically to avoid partial reads
-
-### Provenance and guardrails
-
-- `contract.json.meta` records authoring mode, source paths, emitter version, and adapter versions
-- If both PSL and TS builder are present and modified, dev warns; CI fails
-- Auto-emit never overwrites a newer `contract.json` whose coreHash differs without re-parsing the source
-
-### Security notes for TS-first mode
-
-- Dev executes the builder in the app's Node process
-- CI can require `--sandbox` to evaluate the builder in a restricted VM
-- PPg preflight never executes project code; it consumes `contract.json` only
-
-## Alternatives considered
-
-- **Always explicit emit**: Consistent but slows inner loop and regresses DX
-- **Always auto-emit, including CI**: Hides determinism issues and weakens auditability
-- **Ship a long-running emitter daemon**: Adds operational complexity with little benefit over build-tool plugins
+A TypeScript contract can also be passed straight to the client without emitting ([ADR 274](ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md)). The emitted `contract.json` is still what tools outside the application read, such as the migration commands, so CI still emits and checks it.
 
 ## Consequences
 
-### Positive
+- A developer whose build tool has a plugin never runs an emit by hand; on a build tool without one, they run `prisma contract emit` themselves or in a watch script.
+- A pull request whose committed contract files are stale fails in CI, not in production.
+- Each build tool needs its own plugin.
+- [ADR 100](ADR%20100%20-%20CI%20contract%20emission%20trust%20model.md) records how the CI emit should treat the contract source as untrusted input.
 
-- Fast feedback in dev without manual steps
-- Strong determinism in CI with clear provenance and reproducibility
-- Reduced production risk via frozen contract mode
-- Consistent artifacts for migrations, runtime verification, and PPg
+## Alternatives considered
 
-### Trade-offs
-
-- Slight plugin complexity across build tools
-- Two mental models to document: auto-emit in dev, explicit emit in CI
-- TS-first mode needs sandboxing considerations in CI
-
-## Scope and non-goals
-
-### In scope for MVP
-
-- Vite and Next.js plugins for auto-emit
-- `prisma-next contract emit` CLI with determinism checks
-- Frozen contract mode and runtime enforcement
-
-### Out of scope for MVP
-
-- Watch mode in CI
-- IDE extensions beyond standard TypeScript behavior
-
-## Backwards compatibility and migration
-
-- PSL-first projects adopt auto-emit without changing authoring flow
-- TS-first projects add a builder entry and gain the same DX
-- CI replaces `prisma generate` with `prisma-next contract emit` and updates downstream steps to read `contract.report.json`
-
-## Open questions
-
-- Whether to require `--verify` on CI emit by default to enforce byte-identical output across OSes
-- Standardizing a precommit hook to block staged changes to `contract.json` that don't match the source
-- How strict frozen mode should be in staging environments
-
-## Decision record
-
-- Use auto-emit in development for great DX and explicit emit in CI for determinism and auditability
-- Support a frozen contract mode in production builds to prevent accidental re-emission and mismatches
+- **Always emit explicitly, also in development.** Consistent, but it brings back the forgotten manual step that Prisma 7 users suffered from.
+- **Emit automatically in CI too.** CI would then check its own output against itself, and a stale committed file would never be caught.
+- **A long-running emitter daemon instead of build-tool plugins.** One more process to start and keep alive, for no gain over a plugin that the dev server already runs.

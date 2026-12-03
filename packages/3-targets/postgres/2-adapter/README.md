@@ -10,11 +10,11 @@ PostgreSQL adapter for Prisma 8.
 
 ## Overview
 
-The PostgreSQL adapter implements the adapter SPI for PostgreSQL databases. It provides SQL lowering, capability discovery, codec definitions, and error mapping for PostgreSQL-specific behavior. It also exports both control-plane and runtime-plane adapter descriptors for config wiring.
+The PostgreSQL adapter implements the adapter SPI for PostgreSQL databases. It provides SQL lowering, codec definitions, and error mapping for PostgreSQL-specific behavior. It also exports both control-plane and runtime-plane adapter descriptors for config wiring.
 
 ## Purpose
 
-Provide PostgreSQL-specific adapter implementation, codecs, and capabilities. Enable PostgreSQL dialect support in Prisma 8 through the adapter SPI.
+Provide the PostgreSQL-specific adapter implementation and codecs. Enable PostgreSQL dialect support in Prisma 8 through the adapter SPI.
 
 ## Responsibilities
 
@@ -30,7 +30,7 @@ Provide PostgreSQL-specific adapter implementation, codecs, and capabilities. En
 - **Storage Type Control Hooks**: Provide control-plane hooks for contract-defined storage types (e.g., enums)
 - **Control-plane Array Reads**: Parse raw Postgres array text for contract signature invariants, enum-member aggregation, policy roles, and index reloptions before shared validation or IR construction; native JS arrays are not accepted as a second framing representation.
 - **Codec Types**: Export TypeScript types for PostgreSQL codecs
-- **Descriptors**: Provide adapter descriptors declaring capabilities and codec type imports
+- **Descriptors**: Provide adapter descriptors declaring codec type imports (and an empty capability list)
 
 **Non-goals:**
 
@@ -156,7 +156,7 @@ flowchart TD
 - [ADR 005 - Thin Core Fat Targets](../../../../docs/architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)
 - [ADR 016 - Adapter SPI for Lowering](../../../../docs/architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)
 - [ADR 030 - Result decoding & codecs registry](../../../../docs/architecture%20docs/adrs/ADR%20030%20-%20Result%20decoding%20&%20codecs%20registry.md)
-- [ADR 065 - Adapter capability schema & negotiation v1](../../../../docs/architecture%20docs/adrs/ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+- [ADR 335 - A contract lists the capabilities it requires](../../../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - [ADR 068 - Error mapping to RuntimeError](../../../../docs/architecture%20docs/adrs/ADR%20068%20-%20Error%20mapping%20to%20RuntimeError.md)
 - [ADR 112 - Target Extension Packs](../../../../docs/architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)
 - [ADR 114 - Extension codecs & branded types](../../../../docs/architecture%20docs/adrs/ADR%20114%20-%20Extension%20codecs%20&%20branded%20types.md)
@@ -240,7 +240,7 @@ The adapter supports RETURNING clauses for DML operations (INSERT, UPDATE, DELET
 
 **Capability Required:**
 
-- `returning: true` - Enables RETURNING clause support
+- `db.returning`, in the contract's `requiredCapabilities` - Enables RETURNING clause support
 
 **Example SQL Output:**
 

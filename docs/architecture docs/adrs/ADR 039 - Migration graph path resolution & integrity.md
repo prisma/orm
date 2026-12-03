@@ -139,7 +139,7 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 
 ## Alternatives considered
 
-- **Pure reconstruction on every run (chosen as default)**: Works well with squash-first hygiene (ADR 102). Small migration graphs make reconstruction negligible. Committed index available as opt-in for scale/compliance.
+- **Pure reconstruction on every run (chosen as default)**: Works well with squash-first hygiene (ADR 102). Small migration graphs make reconstruction negligible. A committed index is planned as opt-in for scale/compliance; it is not implemented (see [Implementation notes](#implementation-notes)).
 - **Timestamp-only tie-breaking**: Sensitive to clock skew and FS semantics. Rejected in favor of multi-key deterministic sort.
 - **Always require committed index**: Adds complexity for teams that don't need it. Index remains available as performance optimization.
 

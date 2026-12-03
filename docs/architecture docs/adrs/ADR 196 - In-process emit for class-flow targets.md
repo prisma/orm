@@ -66,7 +66,7 @@ const migrationId = computeMigrationId(manifest, operations);
 await writeMigrationPackage(dir, { ...manifest, migrationId }, operations);
 ```
 
-Both shapes funnel through `plan()` — the class path instantiates and calls `plan()`, the factory path calls the function, validates the result has `plan()`, then calls it. The guards in this pipeline throw structured errors: `PN-MIG-2002` if `migration.ts` is missing, `PN-MIG-2003` if the default export is not a valid migration shape, and `PN-MIG-2004` if `plan()` returns a non-array (see [ADR 027](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md)).
+Both shapes funnel through `plan()` — the class path instantiates and calls `plan()`, the factory path calls the function, validates the result has `plan()`, then calls it. The guards in this pipeline throw structured errors: `MIGRATION.FILE_MISSING` if `migration.ts` is missing, `MIGRATION.INVALID_DEFAULT_EXPORT` if the default export is not a valid migration shape, and `MIGRATION.PLAN_NOT_ARRAY` if `plan()` returns a non-array (see [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)).
 
 This is transitional infrastructure: it bridges the CLI to the descriptor flow (where evaluating `migration.ts` produces a descriptor list rather than a self-emitting class) and gives `migration plan` a single in-process dispatch path it can use against either flow. Once the descriptor flow is removed, `migration emit` disappears entirely ([ADR 193](ADR%20193%20-%20Class-flow%20as%20the%20canonical%20migration%20authoring%20strategy.md)) and shebang execution becomes the only emit path that matters for class-flow targets.
 
@@ -87,15 +87,15 @@ The framework's `emitMigration` helper doesn't know whether a target uses descri
 - **Descriptor flow** (e.g. Postgres, transitional): `resolveDescriptors` is present. The framework evaluates `migration.ts` to obtain operation descriptors, passes them to the target's resolver, writes `ops.json`, and attests.
 - **Class flow** (e.g. Mongo, canonical): `emit` is present. The target owns the load → instantiate → serialize pipeline; the framework attests after.
 
-The two are mutually exclusive in practice — a target implements one or the other. If a target registers a migrations capability but provides neither method, the dispatch throws `PN-MIG-2011` (see [ADR 027](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md)). The capability dispatch and the CLI's class-flow `emit` path both exist to support the descriptor-flow bridge during the migration to class-flow as canonical ([ADR 193](ADR%20193%20-%20Class-flow%20as%20the%20canonical%20migration%20authoring%20strategy.md)).
+The two are mutually exclusive in practice — a target implements one or the other. The capability dispatch and the CLI's class-flow `emit` path both exist to support the descriptor-flow bridge during the migration to class-flow as canonical ([ADR 193](ADR%20193%20-%20Class-flow%20as%20the%20canonical%20migration%20authoring%20strategy.md)).
 
 ## Why not subprocess
 
 The straightforward alternative is to fork a child process, run `node migration.ts`, and capture the output. We chose in-process import because:
 
-**Structured errors propagate as real exceptions.** A migration with unfilled placeholders throws `errorUnfilledPlaceholder` with error code `PN-MIG-2001`. In-process, that exception reaches the CLI's error envelope directly — full error code, structured metadata, stack trace. In a subprocess, the error would have to be serialized to stderr (JSON envelope or plain text), re-parsed by the parent, and reconstructed into a structured error. Any error that doesn't follow the serialization protocol is lost or degraded to a generic "subprocess failed" message.
+**Structured errors propagate as real exceptions.** A migration with unfilled placeholders throws `errorUnfilledPlaceholder` with error code `MIGRATION.UNFILLED_PLACEHOLDER`. In-process, that exception reaches the CLI's error envelope directly — full error code, structured metadata, stack trace. In a subprocess, the error would have to be serialized to stderr (JSON envelope or plain text), re-parsed by the parent, and reconstructed into a structured error. Any error that doesn't follow the serialization protocol is lost or degraded to a generic "subprocess failed" message.
 
-**No exit-code translation.** The CLI's error codes are string discriminants (`PN-MIG-2001`, `PN-MIG-1003`). A subprocess collapses them to a numeric exit code. The parent would need a mapping table or a side-channel to recover the original code.
+**No exit-code translation.** The CLI's error codes are string discriminants (`MIGRATION.UNFILLED_PLACEHOLDER`, `MIGRATION.FILE_MISSING`). A subprocess collapses them to a numeric exit code. The parent would need a mapping table or a side-channel to recover the original code.
 
 **No fork overhead.** Each emit would pay the cost of spawning a Node process, loading the TypeScript toolchain, and importing the migration's dependencies — on every `migration plan` and `migration emit` invocation. In-process, the module is loaded once into the existing process.
 

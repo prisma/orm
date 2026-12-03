@@ -20,7 +20,7 @@ Four things follow from this.
 
 1. **One list has to fit every supported version.** The list can only name what the oldest supported version provides. A feature that needs a newer server, such as `MERGE … RETURNING` on PostgreSQL 17, cannot be offered at all. The minimum server version (`POSTGRES_MIN_SERVER_VERSION`, [ADR 222](../../docs/architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md)) stands in for a statement of which version provides which capability.
 2. **Nothing checks the running database.** `db sign` and `db verify` check the schema and the hashes. They do not check that the database provides the contract's capabilities. A PostgreSQL 13 database can be signed, and it fails later with a raw SQL error. Only `orm init --probe-db` compares the server version with the minimum, and it only warns.
-3. **The profile hash in the marker proves nothing about the database.** The profile hash is a hash of the capability list. Signing records it, and the runtime compares it at connect time. Since the list comes from the adapter package and not from the database, a match shows only that the same list was signed.
+3. **The profile hash in the contract signature proves nothing about the database.** The profile hash is a hash of the capability list. Signing records it, and the runtime compares it at connect time. Since the list comes from the adapter package and not from the database, a match shows only that the same list was signed.
 4. **The runtime ignores the contract's list.** `createExecutionContext` (`packages/2-sql-family/5-runtime/src/sql-context.ts`) merges the capabilities of the target, the adapter, the driver and the extensions over the contract's capabilities. The stack wins. A runtime stack with more capabilities than the contract was emitted with turns them on.
 
 This matters most for MySQL and MariaDB, where behaviour changes between versions, and not only by addition.
@@ -104,7 +104,7 @@ A database older than the table's first row is refused whatever the contract req
 
 ### The signature is the one check of the database
 
-The runtime only compares the hashes in the contract with those in the database's marker. The client does not read the database's capabilities at connect time. A database changed after signing is found by `db verify`.
+The runtime only compares the hashes in the contract with those in the database's contract signature. The client does not read the database's capabilities at connect time. A database changed after signing is found by `db verify`.
 
 ### The assembled stack is checked against the contract
 

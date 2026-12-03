@@ -14,9 +14,9 @@ export interface ComponentMetadata {
   readonly version: string;
 
   /**
-   * The keys of the capabilities this component provides, such as `db.returning`.
+   * The keys of the capabilities this component provides, such as `conn.interactiveTransactions`.
    *
-   * For adapters, capabilities must be declared on the adapter descriptor (so they are emitted into the contract) and also exposed in runtime adapter code (e.g. `adapter.profile.capabilities`); keep these declarations in sync. Targets are identifiers/descriptors and typically do not declare capabilities. Extensions declare none: a contract's required capabilities are what its author writes and its target and adapter provide.
+   * Emit merges the target's and the adapter's keys into the contract's `requiredCapabilities`; extensions declare none. An adapter that declares keys here exposes the same keys at run time as `profile.capabilities`.
    */
   readonly capabilities?: readonly string[];
 
@@ -192,7 +192,7 @@ export interface FamilyDescriptor<TFamilyId extends string> extends ComponentDes
  *
  * A "target" represents a specific database or data store within a family (e.g., Postgres, MySQL, MongoDB). Targets define:
  * - Native type mappings (e.g., Postgres int4 → TypeScript number)
- * - Target-specific capabilities (e.g., RETURNING, LATERAL joins)
+ * - Capabilities the database provides (e.g., `db.returning`, `db.lateral`), when the target is the component that declares them
  *
  * Targets are bound to a family and provide the target-specific implementation details that adapters and drivers use.
  *
@@ -352,10 +352,10 @@ export interface DriverDescriptor<TFamilyId extends string, TTargetId extends st
 /**
  * Descriptor for an extension component.
  *
- * An "extension" adds optional capabilities to a target. Extensions can provide:
+ * An "extension" adds optional features to a target. Extensions can provide:
  * - Additional operations (e.g., vector similarity search with pgvector)
  * - Custom types and codecs (e.g., vector type)
- * - Extended query capabilities
+ * - Extended query operations
  *
  * Extensions are bound to a specific family+target and are registered in the config alongside the core components. Multiple extensions can be used together.
  *

@@ -8,10 +8,10 @@
 
 ## Decision
 
-- All result types are `AsyncIterable<T>` where `T` is inferred from the query projection (per ADR 037)
+- All result types are `AsyncIterable<T>` where `T` is inferred from the query projection (per [ADR 124](ADR%20124%20-%20Unified%20Async%20Iterable%20Execution%20Surface.md))
 - Standardize how the SQL DSL and ORM compute element type `T` from projections and joins
 - Define nullability propagation rules for LEFT JOIN, RIGHT JOIN, FULL OUTER JOIN, and common aggregates
-- Push dialect-specific edge cases behind adapter capabilities so the type rules remain stable while allowing adapters to refine details
+- Leave dialect-specific edge cases to the adapters so the type rules remain stable while allowing adapters to refine details
 
 ## Scope
 
@@ -32,7 +32,7 @@
 1. Projection alias types when explicitly annotated in the builder API or via codecs
 2. Column types from the data contract for fields accessed via the `(f, fns) => ...` callback proxy
 3. Expression typing rules defined below
-4. Adapter refinements where the adapter declares more precise behaviors via capabilities
+4. Adapter refinements where the adapter guarantees more precise behaviors
 
 If multiple sources disagree, the more specific one wins and the less specific is widened.
 
@@ -97,11 +97,8 @@ Assume no FILTER and no DISTINCT unless specified:
 - **SUM(float\*)**, **SUM(numeric)**, and **SUM(unbounded integer)** stay in the column's own family with the same nullability: `number | null`, decimal `string | null`, and `bigint | null` respectively
 - **AVG(int\*)** yields `number | null` on both targets. PostgreSQL computes the exact `numeric` mean and casts the *result* to `float8`, so the mean is rounded once; `avgDecimal` yields that `numeric` unrounded as a decimal `string | null`. SQLite's average is natively real and contributes no `avgDecimal`, having no exact decimal result codec
 - **MIN(expr)** and **MAX(expr)** yield `T | null` where `T` is the expression's own type, except where the database widens it: PostgreSQL's extremum over `varchar` returns `text`
-- **ARRAY_AGG(T)** yields `T[] | null` by default
-  - Adapters may flip to `T[]` if they guarantee `COALESCE(array_agg(...), '{}')` and must advertise `arrayAggCoalescesEmpty` capability
-- **JSON_AGG(T)** yields `unknown[] | null` by default
-  - With a typed child projection and `jsonAggTypedChildren` capability, adapters may refine to `ChildRow[] | null`
-  - Adapters may coalesce to `ChildRow[]` if they lower with `COALESCE(json_agg(...), '[]'::json)` and declare `jsonAggCoalescesEmpty`
+- **ARRAY_AGG(T)** yields `T[] | null`
+- **JSON_AGG(T)** yields `unknown[] | null`
 - **includeMany**: The SQL DSL's `includeMany` feature uses `json_agg` to return nested arrays. The runtime converts `NULL` json_agg results to empty arrays `[]` for consistency, ensuring the result type is always `Array<ChildShape>` rather than `Array<ChildShape> | null`. Include aliases are marked in plan meta with `include:alias` to enable special JSON array decoding. The builder tracks includes at the type level, maintaining a map of include aliases to their child projection types, allowing `InferNestedProjectionRow` to infer `Array<ChildShape>` instead of `Array<unknown>`.
 
 ### The defaults policy
@@ -177,7 +174,6 @@ For core traversal nodes lowered by adapters:
 
 - **nestArray (1:N and M:N)**
   - Yields `{ alias: ChildRow[] | null }` by default
-  - If the adapter declares `jsonAggCoalescesEmpty` (or equivalent), and the node sets `coalesceEmpty`, yields `{ alias: ChildRow[] }`
   - Child `where`, `orderBy`, and `limit` do not affect parent row nullability
 
 - **joinFlat (N:1)**
@@ -195,7 +191,7 @@ For core traversal nodes lowered by adapters:
 Adapters can narrow types only when they guarantee a specific lowering behavior:
 - Coalesced aggregates may drop `| null`
 - Known scalar function result widths may be refined to narrower branded types via codecs
-- Explicit capabilities must be documented and covered by golden tests
+- Refinements must be documented and covered by golden tests
 
 ## Examples
 
@@ -270,7 +266,7 @@ See [the aggregate descriptor guide](../../reference/aggregate-descriptor-guide.
 ## Testing
 
 - Golden typing tests mapping representative projections and joins to expected TS types
-- Adapter conformance tests asserting capability-driven refinements do not widen types unexpectedly
+- Adapter conformance tests asserting refinements do not widen types unexpectedly
 - A contributed operation exercised end to end — a descriptor with a lowering hook, a real query, a result decoded through the declared output codec — and, against a stack the contribution is absent from, no such method at all
 - Cross-lane equivalence tests ensuring ORM-lowered plans produce the same result types as hand-written DSL with equivalent SQL
 - Regression tests for LEFT/RIGHT/FULL join nullability and aggregate nullability
@@ -278,14 +274,14 @@ See [the aggregate descriptor guide](../../reference/aggregate-descriptor-guide.
 ## Backwards compatibility and evolution
 
 - These rules define typing v1 for result inference
-- Adapters may add refinements behind explicit capabilities without breaking v1
+- Adapters may add refinements without breaking v1
 - Any change that widens a type must be considered breaking at the typing level and coordinated with a major adapter version bump or a new typing profile
 
 ## Rationale
 
 - Users and agents need a small set of stable rules to predict shapes without reading adapter internals
 - Join and aggregate nullability are the primary sources of confusion; codifying them reduces surprises
-- Keeping refinements behind capabilities preserves a thin core while allowing high-fidelity adapters to improve precision
+- Keeping refinements in the adapters preserves a thin core while allowing high-fidelity adapters to improve precision
 
 ## Open questions
 

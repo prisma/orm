@@ -51,7 +51,7 @@ _Note: the original Non-goal "auto-synthesised junction models" still holds for 
 
 ## Place in the larger world
 
-- **sql-orm-client** (`packages/3-extensions/sql-orm-client`) is an optional extension over the SQL contract + query lane — ADR 015 (ORM as Optional Extension).
+- **sql-orm-client** (`packages/3-extensions/sql-orm-client`) is an optional layer over the SQL family that builds the same relational AST — ADR 015 (ORM as Optional Extension), ADR 164 (Repository Layer).
 - **Contract surface.** The `through` extension lives in the SQL domain relation format — ADR 172 (Contract domain-storage separation) and ADR 121 (Contract.d.ts structure and relation typing) constrain its shape. The cast at `build-contract.ts` flagged "until the contract type is extended to cover many-to-many" is the seam this project closes.
 - **Builds on** the correlated-only read path (TML-2729) and the single-query mutation read-back (TML-2657) — there is no LATERAL or multi-query fallback to extend.
 - **Primary downstream consumer:** the Pothos plugin, which today rejects M:N at schema build. The runtime callback shapes must match what plugin-prisma users expect so the plugin can do the obvious wiring.
@@ -117,5 +117,5 @@ _Resolved during shaping (2026-06-01): project slug is `sql-orm-many-to-many`; p
 
 - Linear Project: [SQL ORM: Many-to-Many End to End](https://linear.app/prisma-company/project/sql-orm-many-to-many-end-to-end-c178df40ca3a) · planning record TML-2597 · slices TML-2784 (0) / TML-2785 (1) / TML-2786 (2) / TML-2787 (3)
 - Related / deferred: [TML-2781](https://linear.app/prisma-company/issue/TML-2781) (new nested-write kinds), [TML-2729](https://linear.app/prisma-company/issue/TML-2729) (correlated-only reads), [TML-2657](https://linear.app/prisma-company/issue/TML-2657) (single-query mutation read-back)
-- ADRs: ADR 015 (ORM as Optional Extension), ADR 121 (Contract.d.ts structure and relation typing), ADR 172 (Contract domain-storage separation)
+- ADRs: ADR 015 (ORM as Optional Extension), ADR 164 (Repository Layer), ADR 121 (Contract.d.ts structure and relation typing), ADR 172 (Contract domain-storage separation)
 - Design-discussion record: this session (`drive-discussion`, 2026-06-01) — Option A representation, 4-slice shape, write scope + required-payload guard

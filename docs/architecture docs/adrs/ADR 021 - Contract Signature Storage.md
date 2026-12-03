@@ -9,7 +9,7 @@ The runtime and the migration runner must know which data contract a database cu
 ## Decision
 
 Store the current contract identity in a small, reserved table, `prisma.signatures` on PostgreSQL, in each database:
-- The contract signature records the core hash of the data contract and the profile hash pinned by the contract (declared capability profile)
+- The contract signature records the core hash of the data contract and the profile hash of the capabilities the contract requires
 - The runtime implements three verification modes: startup, onFirstUse, and always
 - Cross-environment drift is reported with structured errors and remediation guidance, never auto-patched
 
@@ -54,7 +54,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 ### Notes
 - `signatures` has one row per loaded contract space, primary-keyed by `space`. The application has one row (`space = 'app'`); each loaded extension has one row; the Prisma space has one row (`space = '_prisma'`), which records the form these tables themselves are in.
 - core_hash is the canonical hash of contract.json after canonicalization
-- profile_hash mirrors the contract-pinned capability profile and is used to enforce equality at verification time
+- profile_hash records the contract's required capabilities the database was signed for; `prisma db verify` reports a mismatch and the runtime warns
 - invariants is the set-semantic, monotonic record of `invariantId`s that have been applied to this database at least once in its history. Populated by server-side union on every successful `migrate`; never shrinks. The reading is "applied-at-least-once," not "currently true of the data" — the data transform's `check` is the authority for the latter. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the full semantics.
 - signed_at is when the row was last written
 - A contract is never stored in these tables. On PostgreSQL the ledger's contracts are kept in `prisma.contract`, keyed by hash.
@@ -66,14 +66,14 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - On PostgreSQL and SQLite the tables are created and changed only by the migrations of the target's Prisma space. MySQL and MongoDB still create them themselves: MySQL's adapter supplies `CREATE TABLE IF NOT EXISTS` statements that the runner and `db sign` run, and MongoDB creates its collection on first write.
 
 ## Ownership and lifecycle
-- The migration runner is the only component that updates the contract signature
+- The migration runner and `prisma db sign` are the only components that update the contract signature
 - It writes `core_hash`, `profile_hash`, and the `invariants` union at the end of a successful edge apply, in the same transaction when transactional DDL is available
 - It also writes an entry to the migration ledger for audit
-- For profile-only updates (no DDL), the runner updates `profile_hash` after a successful verification that the database satisfies the contract-declared capabilities (core_hash remains unchanged)
+- For a change to the profile only, `prisma db sign` writes `profile_hash` after verification confirms the database provides the contract's `db.` capabilities (core_hash remains unchanged)
 - The `invariants` field is merged server-side, atomically. Postgres uses a self-referential expression `invariants = array(select distinct unnest(invariants || $N::text[]) order by 1)`; Mongo uses an aggregation pipeline (`$setUnion + $sortArray`); SQLite merges the set inside `BEGIN EXCLUSIVE` together with signature read/write paths. The server-side path means a single statement (or document operation, or exclusive transaction) reads the existing set, unions in the incoming ids, dedupes, and writes — eliminating the read-then-write race that two concurrent runners would otherwise expose if they each unioned client-side and wrote back. `invariants: []` is a no-op merge (preserves existing set), not a clobber. See [ADR 208 §"Server-side merge for invariants"](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the rationale.
 - The runtime reads but never mutates the signature
 - Reads are cheap, cached per process, and invalidated by configurable TTLs or explicit cache busting
-- If the signature is missing, the runtime reports contract/signature-missing and refuses to execute in strict mode
+- If the signature is missing, the runtime warns with `CONTRACT.SIGNATURE_MISSING` and goes on ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md))
 
 ## Namespacing and multi-tenant
 - Default behavior is per schema for Postgres
@@ -89,7 +89,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 ### startup
 - Verify once when the runtime starts
 - Read the contract signature, compare contract coreHash/profileHash to signature values, cache the result
-- On mismatch, throw contract/hash-mismatch or contract/target-mismatch and refuse to start in strict mode
+- On a mismatch of the storage hash, or of the profile hash when the contract has one, warn with `CONTRACT.SIGNATURE_MISMATCH` and go on
 - Intended for stable production processes and long-lived workers
 
 ### onFirstUse
@@ -106,23 +106,19 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 ## Drift handling
 
 ### Error taxonomy
-- contract/signature-missing when the contract signature table or row is absent
-- contract/hash-mismatch when DB core_hash and Plan coreHash differ
-- contract/target-mismatch when DB profile_hash and contract profileHash differ (run a profile-only verify if the contract intentionally changed capability profile)
+- `CONTRACT.SIGNATURE_MISSING` when the contract signature table or row is absent
+- `CONTRACT.SIGNATURE_MISMATCH` when DB core_hash and the contract's storage hash differ, or the contract has a profileHash and DB profile_hash differs from it (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
-- In strict mode these are blocking errors
-- In permissive mode contract signature-missing may be downgraded to a warning in dev if configured, but hash-mismatch remains an error
-- Errors include a remediation hint:
-  - run migration planner to build an edge from contract signature to app contract
-  - or re-emit types and Plans against the DB's current contract if the app is outdated
+- A missing or mismatched contract signature makes the runtime warn, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)). `prisma db verify` fails on either
+- `prisma db verify`'s failures say what to run: `prisma db sign`, or a migration when the database differs from the contract
 
 ### Minor drift tolerances
 - Only comment and description changes are considered minor and may be ignored if the profile declares them non-material
 - Column default differences, index method changes, and nullability are material and must be reconciled by a migration
 
 ### Cross-environment examples
-- Dev DB on Hdev, app built against Hhead → runtime refuses and instructs to plan and apply path Hdev → Hhead
+- Dev DB on Hdev, app built against Hhead → the runtime warns, and `prisma db verify` fails and says to migrate the database from Hdev to Hhead
 - Prod DB on Hprod, CI planning Hprod → Hnew → preflight succeeds if path exists; release gates promotion on this status
 
 ## Concurrency and locks

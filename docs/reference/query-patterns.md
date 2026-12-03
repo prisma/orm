@@ -198,9 +198,9 @@ Each method takes an optional object:
 - `skipLocked: true` renders `SKIP LOCKED`: locked rows are left out of the result. `nowait` and `skipLocked` exclude each other.
 - `of: ['c']` renders `OF "c"`: only the rows of the named tables or aliases are locked, when the select joins several. The names are the tables or aliases in scope, never schema-qualified.
 
-Each method and each option exists only when the adapter reports its capability (see [Capabilities](capabilities.md)). Postgres reports all of them; SQLite reports none, because SQLite has no row locks.
+Each method and each option exists only when the contract requires its capability (see [Capabilities](capabilities.md)). Every PostgreSQL version provides all of them; SQLite's list has none, because SQLite has no row locks.
 
-The ORM client has the same four methods with `nowait` and `skipLocked`, but no `of`: it always renders `OF` the model's own table, so only the model's rows are locked, even when a polymorphic model joins its variant tables. Its methods therefore also need the `sql.lockOf` capability.
+The ORM client has the same four methods with `nowait` and `skipLocked`, but no `of`: it always renders `OF` the model's own table, so only the model's rows are locked, even when a polymorphic model joins its variant tables. Its methods therefore also need the `db.lockOf` capability.
 
 **What to know:**
 - A lock lasts until the transaction ends, so use it inside `db.transaction(...)`. Outside a transaction the lock is released as soon as the statement ends.

@@ -2,7 +2,7 @@
 
 ## Context
 
-ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. ADR 015 extends this guarantee to the ORM lane, which compiles each call to a single Plan. This constraint is fundamental to verification, guardrails, budgets, and agent ergonomics.
+ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. This constraint is fundamental to verification, guardrails, budgets, and agent ergonomics.
 
 However, a high-level user-facing API needs to support operations that inherently require multiple database round-trips:
 
@@ -10,7 +10,7 @@ However, a high-level user-facing API needs to support operations that inherentl
 - **Nested mutations**: creating a parent and its children requires multiple INSERT statements for most databases (even though can often be lowered to CTEs for Postgres)
 Rather than weaken the lane-level guarantee, we introduce a **Repository Layer** (layer 6) above lanes and runtime that is explicitly permitted to orchestrate multiple Plans per user-facing operation. Each individual Plan still obeys ADR 003. The repository layer orchestrates *sequences* of single-statement Plans.
 
-The existing ORM lane (ADR 015) will eventually be deprecated and removed; the repository layer is its successor.
+The repository layer replaces the earlier design of an ORM lane that compiled each call to one Plan, which was never built.
 
 ## Decision
 
@@ -61,12 +61,7 @@ Repository operations compose these primitives to implement multi-query workflow
 
 ### 7) Relationship to ORM lane
 
-The repository layer is the **successor** to the ORM lane, not an extension of it:
-
-- The ORM lane (ADR 015) compiles to a single Plan per call and is limited to what a single statement can express
-- The repository layer lifts this limitation by orchestrating multiple Plans
-- The ORM lane will be deprecated once the repository layer reaches feature parity
-- During the transition period, both may coexist; the repository layer may internally use ORM lane or DSL lane to build individual Plans
+An ORM lane that compiled each call to one Plan was designed and never built, so there is nothing to deprecate: the repository layer is the ORM. It builds each Plan's relational AST with `@internal/sql-relational-core`, the same AST the SQL query builder builds. That the ORM is a separate, optional layer over the SQL family is [ADR 015](ADR%20015%20-%20ORM%20as%20Optional%20Extension.md).
 
 ### 8) Observability
 
@@ -77,11 +72,11 @@ The repository layer is the **successor** to the ORM lane, not an extension of i
 
 ### 9) Capability-driven strategy selection
 
-The repository layer reads **contract capabilities** (ADR 031) to choose between single-query and multi-query strategies:
+The repository layer reads the capabilities the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)) to choose between single-query and multi-query strategies:
 
 - When `RETURNING` is available, a CREATE can be lowered to a single statement; when absent, the repository issues INSERT + SELECT. A database without `RETURNING` reports at most one generated value per statement, so an operation that would need several generated keys back (a multi-row create returning rows) is refused before it runs
 - When CTE-based nested mutations are feasible (e.g., writable CTEs on Postgres), prefer single-statement lowering via the lane; otherwise, fall back to multi-statement orchestration
-- Includes load with the one-query include, a correlated subquery per include that aggregates the related rows into JSON, when the contract's `sql` group reports `jsonAgg`, `outerReferencesInDerivedTables` and `jsonAggWithoutTruncation`. When it lacks any of them, includes load with one query per relation, and a prepared read with includes is refused, because a prepared read is one statement. There is no user switch between the two (ADR 296)
+- Includes load with the one-query include, a correlated subquery per include that aggregates the related rows into JSON, when the contract requires `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. When it lacks any of them, includes load with one query per relation, and a prepared read with includes is refused, because a prepared read is one statement. There is no user switch between the two (ADR 296)
 - Strategy selection is deterministic given the same contract and capabilities — no runtime feature detection
 
 ## Consequences
@@ -126,9 +121,9 @@ For includes on a database that cannot run the one-query include:
 
 - **ADR 003** — One Query → One Statement (lane-level guarantee this layer builds above)
 - **ADR 011** — Unified Plan Model (Plan structure used by dispatched queries)
+- **ADR 015** — ORM as Optional Extension (the ORM is a separate, optional layer; this record says how it runs a call)
 - **ADR 014** — Runtime Hook API (telemetry and lifecycle hooks for individual Plans)
-- **ADR 015** — ORM as Optional Extension (predecessor this layer supersedes)
-- **ADR 031** — Adapter capability discovery & negotiation (capability-driven strategy selection)
+- **ADR 335** — A contract lists the capabilities it requires (the capabilities strategy selection reads)
 - **ADR 140** — Package Layering & Target-Family Namespacing (layer ordering and dependency rules)
 - **ADR 155** — Driver/Codec boundary and lowering responsibilities (codec and driver boundary for Plan execution)
 - **ADR 158** — Execution mutation defaults (execution-plane semantics consumed by repository operations)

@@ -46,7 +46,6 @@ Rules below are listed by bare filename; the canonical file is `.agents/rules/<n
 - `optimize-for-human-time-on-prs.mdc` — Optimize for reviewer time; default to fewer, larger PRs
 - `prefer-psl-in-design-docs.mdc` — Prefer PSL snippets when illustrating schema in design docs
 - `explicit-opt-in-over-diagnostics.mdc` — Prefer explicit opt-in over emitting diagnostics for unsupported usage
-- `namespace-diagnostic-wording.mdc` — User-facing wording for unrecognized/unavailable PSL namespaces
 - `avoid-cleavage-in-prose.mdc` — Don't use "cleavage" as a metaphor in prose; prefer split/boundary/distinction
 - `git-staging.mdc` — Git commit best practices: stage files explicitly, avoid `git add -A`, sign off
 - `running-tests.mdc` — How to run tests (and other slow verification commands): save output to a file once, read the file; don't re-run to grep different lines

@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-18
 **Domain:** Adapters / Targets
-**Related:** [ADR 278 — Each database's packages live in one folder](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md), [ADR 164 — Repository Layer](ADR%20164%20-%20Repository%20Layer.md), [ADR 242 — Public npm surface: single @prisma scope with consolidated publish packages](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md), [ADR 065 — Adapter capability schema & negotiation v1](ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+**Related:** [ADR 278 — Each database's packages live in one folder](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md), [ADR 164 — Repository Layer](ADR%20164%20-%20Repository%20Layer.md), [ADR 242 — Public npm surface: single @prisma scope with consolidated publish packages](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md), [ADR 335 — A contract lists the capabilities it requires](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 
 ---
 
@@ -103,9 +103,9 @@ MariaDB's metadata is MySQL's, spread, with its own `targetId`, `id` and `displa
 | Difference | MySQL 8.4 | MariaDB 10.11 | Where it lives |
 | --- | --- | --- | --- |
 | Upsert syntax | Declares the proposed row `AS new` and reads `` `new`.`column` `` | Has no row alias; reads `VALUES(column)` | `proposedRow()` in `MariadbSqlRenderer` |
-| `RETURNING` | None | On `INSERT` and `DELETE`, not `UPDATE` | Both adapters report `returning: false`, because the capability covers every statement kind. `returningRefusal()` says why on each. |
-| Outer reference inside a derived table | Resolved | Not resolved | MariaDB's adapter reports `outerReferencesInDerivedTables: false` |
-| An oversized JSON array aggregate | Fails | Cut short, with only a warning | MariaDB's adapter reports `jsonAggWithoutTruncation: false` |
+| `RETURNING` | None | On `INSERT` and `DELETE`, not `UPDATE` | Neither adapter's list has `db.returning`, because the capability covers every statement kind. `returningRefusal()` says why on each. |
+| Outer reference inside a derived table | Resolved | Not resolved | MariaDB's adapter leaves `db.outerReferencesInDerivedTables` out of its list |
+| An oversized JSON array aggregate | Fails | Cut short, with only a warning | MariaDB's adapter leaves `db.jsonAggWithoutTruncation` out of its list |
 | Ordered JSON arrays for includes | Built with `GROUP_CONCAT` and an optimizer hint | Not built: MariaDB reads the hint as a comment and lacks the JSON cast | `orderedJsonArrayRefusal()` in `MariadbSqlRenderer` |
 | An update or delete whose filter or values read the table it writes | Refused by the server (error 1093); the only form it accepts copies and locks the whole table, so concurrent writes can deadlock | Runs | `writtenTableReadRefusal()`: MySQL's renderer refuses the statement with `RUNTIME.AST_UNSUPPORTED`; MariaDB's returns `undefined` and writes it |
 | CHECK violation error number | 3819 | 4025 | `checkViolationErrors` passed to the driver factories; both are reported as SQLSTATE 23514 |

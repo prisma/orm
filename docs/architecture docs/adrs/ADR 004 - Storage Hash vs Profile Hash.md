@@ -11,10 +11,10 @@
 
 - Split hashing into two layers
 - **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section, in its family’s normal form
-- **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), the sorted list of their keys
+- **profileHash**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), the sorted list of their keys
 - Store both in artifacts and in the database's contract signature
 - Use storageHash for applicability of migrations and plan verification
-- Use profileHash to enforce capability parity with the database's contract signature; runtime compares equality to the signature, not a freshly computed runtime profile
+- The runtime compares the contract signature's `profile_hash` with the contract's `profileHash` and warns when they differ; `prisma db verify` reports the difference. The runtime never computes a profile of its own
 
 ## Details
 
@@ -30,18 +30,18 @@
 - Contract signature stores both hashes (plus optional diagnostic JSON and metadata)
   - Note: the Postgres signature table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
-- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads signature `profile_hash` and enforces equality with the contract's `profileHash`
+- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads the contract signature's `profile_hash`, compares it with the contract's `profileHash` and warns when they differ
 - Preflight surfaces differences in both hashes with actionable guidance
 
 ### Behavior on mismatch
 
 #### storageHash mismatch
 - **Migrations**: edge is inapplicable and must be re-planned
-- **Runtime**: block or warn per environment policy
+- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH` ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)); `prisma db verify` fails on it
 
 #### profileHash mismatch
-- **Runtime**: blocking error by default (contract/target-mismatch). The app must re-verify against the database (or update the contract) so the contract signature reflects the pinned profile.
-- **Advisors**: suggest reconciliation steps (enable required capabilities, install extensions, or update contract/pins)
+- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH`. Run `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash.
+- **Advisors**: suggest upgrading the database, or removing the capability from the contract's required capabilities
 - **PPg**: can surface remediation instructions
 
 ### Example changes and their effects
@@ -68,7 +68,6 @@
 ### Trade-offs
 
 - Slightly more complexity in artifacts and contract signature schema
-- Requires careful classification of fields into core vs profile
 
 ## Scope and non-goals
 
@@ -76,7 +75,7 @@
 
 - Define canonicalization rules and implement both hashes in emitter
 - Persist both hashes in the database's contract signature and artifacts
-- Runtime verification against storageHash and errors for profileHash drift
+- Runtime comparison of both hashes with the contract signature, with a warning on a mismatch (`CONTRACT.SIGNATURE_MISMATCH`)
 - Preflight diagnostics for both categories
 
 ### Out of scope for MVP
@@ -92,12 +91,10 @@
 
 ## Open questions
 
-- Exact boundary for collations and encodings between core and profile
-- Future: a "floating mode" could compute a runtime profile from discovered capabilities and check only that it satisfies contract requirements rather than equality. This would be an additive mode; the default remains pinned and contract-derived.
 - How to report combined core/profile diffs in a single, readable diagnostic for CI and PPg
 
 ## Decision record
 
-- Adopt a two-layer hashing scheme with storageHash for storage identity and profileHash for pinned capability profile
+- Adopt a two-layer hashing scheme with storageHash for storage identity and profileHash for the capabilities the contract requires
 - Verify storageHash for applicability and safety, surface profileHash drift with advisor guidance
 - Persist both in artifacts and contract signatures to support deterministic planning, safe execution, and platform insights

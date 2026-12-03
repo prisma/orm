@@ -53,6 +53,14 @@ These affect the contract signature — the source of truth for database state.
 - **Recoverability:** Depends on which is true
 - **Recovery:** See transaction/signature-update-failed below
 
+**profile/mismatch**
+- **Description:** The contract signature's `profile_hash` differs from the contract's `profileHash`: the database was signed for another list of required capabilities
+- **Detection:** At startup the runtime compares the contract signature's profile hash with the contract's and warns (`CONTRACT.SIGNATURE_MISMATCH`); `prisma db verify` reports it
+- **Cause:** The contract's required capabilities changed since the database was signed
+- **Recoverability:** Recoverable
+- **Implications:** The database has not been checked against the contract's current list
+- **Recovery:** `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash
+
 ### Schema-Level Drifts
 
 These affect the actual database schema structure.
@@ -124,34 +132,6 @@ These affect the migration graph and reachability.
 - **Implications:** Pathfinding algorithm may fail or behave unexpectedly
 - **Recovery:** Remove or redefine edges to break cycle
 
-### Capability Drifts
-
-These affect feature availability.
-
-**capability/missing**
-- **Description:** Required capability unavailable (extension not installed)
-- **Detection:** At startup or on query execution
-- **Cause:** Extension not installed; database doesn't support capability
-- **Recoverability:** Requires admin action
-- **Implications:** Queries using capability will fail; application may not function
-- **Recovery:** Install extension or upgrade database version
-
-**capability/downgrade**
-- **Description:** Adapter no longer supports required capability
-- **Detection:** At startup during adapter negotiation
-- **Cause:** Adapter downgrade; old Prisma code against new database
-- **Recoverability:** Requires upgrade
-- **Implications:** Cannot execute queries; application fails
-- **Recovery:** Upgrade adapter or downgrade database
-
-**profile/mismatch**
-- **Description:** Database profileHash differs from expected (capabilities mismatch)
-- **Detection:** At startup; compare contract signature profileHash to contract profileHash
-- **Cause:** Database extensions differ; adapter capabilities changed
-- **Recoverability:** Depends on differences
-- **Implications:** Queries might fail if relying on unavailable capabilities
-- **Recovery:** Align extensions or contract capabilities
-
 ### Transactional Drifts
 
 These occur when atomic operations fail mid-way.
@@ -203,6 +183,12 @@ These affect schema versioning and compatibility.
 - **Recoverability:** Depends on backward compatibility
 - **Implications:** May not be able to interpret or apply old migrations
 - **Recovery:** Update signature version or recompute contracts with current rules
+
+## Refusals that are not drift
+
+A database that lacks a capability the contract requires is not drift: no change to its tables can add the capability. Every command that checks the database against the contract, or changes it, refuses such a database with an error of its own that names each missing capability, and the CLI gives no drift advice for it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). Recovery: upgrade the database, or remove the capabilities from the contract's required capabilities and emit the contract again, then run `prisma db sign`.
+
+A connection that lacks a `conn.` capability the contract requires is not database drift either. It is a type error when the client is created, and a `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning when its runtime is created. A missing PostgreSQL extension is a storage difference that schema verification reports.
 
 ## Detection Mechanisms
 
@@ -399,29 +385,6 @@ Developers can manually run introspection:
    - Preflight new migration
    - Apply via runner
    - Signature updated to target
-
-### capability/missing Recovery
-
-**Status:** Requires admin action
-
-**Workflow:**
-
-1. **Identify Missing Capability**
-   - Error message specifies missing extension/feature
-   - Check adapter documentation
-
-2. **Install Extension** (Postgres example)
-   ```sql
-   CREATE EXTENSION IF NOT EXISTS pg_trgm;
-   ```
-
-3. **Update Contract** (optional)
-   - If contract already specifies capability: no change needed
-   - If capability newly available: can update contract to use it
-
-4. **Verify**
-   - Re-run startup verification
-   - Capability detected and available
 
 ## Idempotency and Drift Recovery
 

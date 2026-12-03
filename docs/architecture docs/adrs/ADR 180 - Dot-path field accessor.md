@@ -151,9 +151,9 @@ db.users.where({ id }).update(u => [
 
 This resolves the inherent ambiguity of omitted fields in mutations (don't change? set to null? apply default?) by making each form's semantics explicit and unambiguous.
 
-### Capability-gated mutation operators
+### Mutation operators differ by family
 
-The mutation operators available through the field accessor are **capability-gated by target**, using the same mechanism as query operators:
+The mutation operators available through the field accessor differ by family: each family's accessor offers the operators its database has.
 
 | Target | Available operators |
 |---|---|
@@ -188,7 +188,7 @@ The dot-path accessor translates to family-native syntax:
 The accessor serves three roles across the API:
 
 1. **Querying**: `u("homeAddress.city").eq("NYC")` — filter expressions with trait-gated operators
-2. **Mutation operations**: `u("stats.loginCount").inc(1)` — targeted field operations with capability-gated operators
+2. **Mutation operations**: `u("stats.loginCount").inc(1)` — targeted field operations with the family's own operators
 3. **Type-safe path references**: for anything else that needs to name a nested field (e.g., sorting, projection, indexing hints)
 
 ## Consequences

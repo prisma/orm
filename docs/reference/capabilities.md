@@ -21,7 +21,7 @@ On PostgreSQL, each capability is declared by the component that knows the fact:
 | Target | What the database provides, by version | `db.lateral` on PostgreSQL 15 to 18 |
 | Driver | What the connection provides | `conn.interactiveTransactions` |
 
-No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, the target and the driver declare none, and no client check runs yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
+No PostgreSQL capability is declared by the adapter, and extension packs declare none. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, and the target and the driver declare none. The client's runtime still checks the contract's `conn.` keys against the adapter and the driver. That check cannot fail, because the contract's list is the adapter's own list. There is no compile-time check yet. MongoDB's components declare none (see [MySQL, MariaDB, SQLite and MongoDB](#mysql-mariadb-sqlite-and-mongodb)).
 
 A key's prefix says who must provide it: `db.` the database, `conn.` the connection. Signing checks the `db.` keys and the client checks the `conn.` keys. Every SQL target uses the same two prefixes. They only select what each check compares: any string is a capability key, and a key with another prefix is stored like any other and no check selects it.
 
@@ -111,7 +111,8 @@ Every `db.` key the contract requires is checked against the database. A server 
 Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
 Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.
 ```
- The CLI offers no `db update` for it, since that cannot upgrade a server. [Error reference](./error-reference.md) has each code.
+
+The CLI offers no `db update` for this refusal, since that cannot upgrade a server. [Error reference](./error-reference.md) has each code.
 
 ## MySQL, MariaDB, SQLite and MongoDB
 
@@ -128,18 +129,18 @@ Each of the SQL lists holds `db.` keys and `conn.interactiveTransactions`. Each 
 
 The ORM client loads includes with one query, a correlated subquery per include that aggregates the related rows into JSON, only when the contract requires all three of `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. When any of the three is missing, the client loads includes with one query per relation: it reads the parent rows, then the related rows of all those parents in one statement per include, and joins them in memory. A very large set of parents is split: each statement carries at most 10 000 bound parameters and about 1 MiB of key values. Every parent table in the include tree needs a primary key or a unique key with no nullable column; without one the read fails with `ORM.ROW_IDENTITY_MISSING`. There is no user switch between the two ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). PostgreSQL, SQLite and MySQL contracts have all three. MariaDB contracts have only `jsonAgg`.
 
-## Extension capability keys
+## Extensions
 
-Extensions declare no capabilities, and the extension descriptor has no field for them ([ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The namespacing rule of [ADR 117](../architecture%20docs/adrs/ADR%20117%20-%20Extension%20capability%20keys.md), under which an extension's keys would go under its own namespace such as `pgvector`, is background only.
+Extensions declare no capabilities, and the extension descriptor has no field for them. Nothing an extension declares enters a contract's `requiredCapabilities`. An extension's operations and types go through the operation registry and the codecs ([ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 ## Maturity and versioning of keys
 
 - A capability has no maturity level of its own. It has the level of the package that publishes it ([ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)).
 - There are no feature flags. A capability that is not ready ships in a package below Generally Available, or under a name that starts with its level, such as `preview_`.
-- A capability key is immutable once published. A new capability can be added in any release, as a new version's list on PostgreSQL. Changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
+- A capability key is immutable once published. Changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
+- A published list, whether a database version's, a driver's or an adapter's, does not change within a major version. A change would alter what every contract built from that list requires, and with it each contract's profile hash. A new capability arrives in a minor release only in a new list, such as the list for a newly supported PostgreSQL version.
 
 ## References
 
 - [ADR 335: A contract lists the capabilities it requires](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - [Capability gating](../architecture%20docs/patterns/capability-gating.md)
-- [Extensions Glossary](./extensions-glossary.md)

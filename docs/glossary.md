@@ -289,7 +289,7 @@ Whether a change to a database may lose data or widen who can read or write rows
 
 ### Namespace
 
-A unique name that identifies an extension. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`), in the contract (`extensions.pgvector`), and in capability names (`pgvector.ivfflat`).
+A unique name that identifies an extension. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
 
 ### Naming Mode
 
@@ -353,6 +353,14 @@ Divergence between contract and database. Taxonomy includes drift in the contrac
 ### Storage Hash
 
 The deterministic hash over a contract's `storage` section. The identity of a *contract* in the migration graph; when the CLI says "hash" without qualification, this is what it means. Formerly `coreHash`.
+
+### Profile Hash
+
+The deterministic hash over the sorted list of capability keys in a contract's `requiredCapabilities` section, such as `db.returning`. The contract signature records it beside the storage hash, and the runtime and `prisma db verify` compare it when the contract has one. A change to the listed capabilities changes it without changing the storage hash, so it needs no migration; the database is signed again with `prisma db sign`. See [ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
+
+### Execution Hash
+
+The deterministic hash over a contract's `execution` section: the defaults the client applies when it writes rows, such as an `id` it generates. It is recorded only in files, never in a database. Nothing compares it; a test in this repository checks only that the rules for computing it do not change within a major version. See [ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
 
 ### Migration Hash
 

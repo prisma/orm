@@ -1,6 +1,6 @@
 # Package Layering & Naming Conventions
 
-This document describes the package layering structure and naming conventions for Prisma 8, as defined in [ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md).
+This document describes the package layering structure and naming conventions for Prisma 8, as decided in [ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md). [ADR 278](adrs/ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md) records why each database's packages share one folder.
 
 ## Overview
 
@@ -238,7 +238,7 @@ Plane import constraints are enforced declaratively via `planeRules` in `archite
 The innermost layer containing target-family agnostic types and utilities.
 
 - `packages/1-framework/0-foundation/contract/` → `@internal/contract` - Core contract types + plan metadata
-- `packages/1-framework/1-core/operations/` → `@internal/operations` - Target-neutral operation registry + capability helpers
+- `packages/1-framework/1-core/operations/` → `@internal/operations` - Target-neutral operation registry
 - `packages/1-framework/1-core/framework-components/` → `@internal/framework-components` - Component descriptors, control-plane types (`./control`), execution-plane types (`./execution`), emission SPI types (`./emission`)
 - `packages/1-framework/1-core/errors/` → `@internal/errors` - CLI/runtime error factories and error types (`./control`)
 - `packages/1-framework/1-core/config/` → `@internal/config` - Config authoring types and validation

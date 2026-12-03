@@ -7,7 +7,7 @@
 
 PostgreSQL and SQLite support `RETURNING` on `INSERT`. MySQL doesn't. The framework can't pretend the feature is universal, but it also can't write `if (target === 'postgres')` everywhere `RETURNING` might apply. Instead, the framework asks whether the contract requires `db.returning` at the consumption site: if true, build the `RETURNING` clause; if false, fall back to a separate `SELECT`.
 
-The pattern: declare optional or target-varying features as **capabilities**, each key prefixed by who provides it (`db.` the database, `conn.` the connection) and declared by the component that knows the fact (on PostgreSQL, the target for what a database version provides and the driver for what the connection provides). The contract lists the ones it requires, fixed at emit. On PostgreSQL, signing checks the database for the `db.` flags, and the client checks its connection for the `conn.` flags against the driver's set. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, and no client check runs yet; MongoDB's components declare none. Gate at every consumption site — the gate names a capability, never a target. When a capability is absent, the framework degrades, falls back, or refuses honestly; it never silently assumes.
+The pattern: declare optional or target-varying features as **capabilities**, each key prefixed by who provides it (`db.` the database, `conn.` the connection) and declared by the component that knows the fact: the target, the adapter or the driver. The contract lists the ones it requires, fixed at emit. Where the target declares what each database version provides, signing checks the database against the `db.` keys. The client checks its connection against the `conn.` keys. The [capabilities reference](../../reference/capabilities.md) says which component declares what on each database. Gate at every consumption site — the gate names a capability, never a target. When a capability is absent, the framework degrades, falls back, or refuses honestly; it never silently assumes.
 
 ## When to use
 
@@ -19,7 +19,7 @@ The pattern: declare optional or target-varying features as **capabilities**, ea
 
 - **Universally supported features.** A capability that every target the framework currently models supports adds noise without signal — gating it is performative. Surface as debt and remove the gate.
 - **Features whose absence is a build error, not a runtime degradation.** If "no capability X" means the contract is broken rather than "X is unavailable", model it in the contract type instead of as a runtime capability.
-- **Implementation toggles disguised as capabilities.** A capability key that gates an internal implementation choice (cursor vs full-fetch, JSON_AGG vs LATERAL) belongs on the adapter as a configuration option, not as a contract capability.
+- **Implementation toggles disguised as capabilities.** A key that gates an internal implementation choice with no fact about the database or connection behind it (cursor vs full-fetch) belongs on the adapter as a configuration option. A choice that follows from such a fact is a capability: the one-query include needs `db.jsonAgg`, and leaving it out is how an author turns that strategy off.
 
 ## Structure
 
@@ -43,7 +43,7 @@ if (contract.requiredCapabilities.includes('db.returning')) {
 return insertThenSelect(rows);
 ```
 
-The capability is **a key, not a code path** — gates are explicit, prefixed by who provides them (`db.distinctOn`, not `distinctOn`), and live next to the consumption site, not buried in a target check. Family-instance views project the cross-cutting capability profile onto family-shaped surfaces so consumers see only the capabilities relevant to them — see [ADR 207](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md).
+The capability is **a key, not a code path** — gates are explicit, prefixed by who provides them (`db.distinctOn`, not `distinctOn`), and live next to the consumption site, not buried in a target check.
 
 ## Reference implementations
 
@@ -60,10 +60,6 @@ The capability is **a key, not a code path** — gates are explicit, prefixed by
 
 - [ADR 335 — A contract lists the capabilities it requires](../adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) — who declares which capability, how a PostgreSQL contract gets its list, and where each check happens.
 - [ADR 005 — Thin Core Fat Targets](../adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md) — the framing principle; capabilities are how a thin core composes with fat targets.
-- [ADR 031 — Adapter capability discovery & negotiation](../adrs/ADR%20031%20-%20Adapter%20capability%20discovery%20&%20negotiation.md) — the earlier negotiation design; ADR 335 says how capabilities reach the contract and are checked today.
-- [ADR 065 — Adapter capability schema & negotiation v1](../adrs/ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md) — the shape of a capability set.
-- [ADR 117 — Extension capability keys](../adrs/ADR%20117%20-%20Extension%20capability%20keys.md) — an earlier design in which extension packs declared capability keys; extension packs now declare none.
-- [ADR 207 — Family-instance capability views for the framework CLI](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md) — the family-instance projection over the cross-cutting profile.
 - [ADR 210 — Prepared Statements: Author Surface and Driver SPI](../adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) — a concrete example of a capability-gated runtime feature.
 
 ## Related patterns
