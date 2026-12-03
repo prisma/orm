@@ -133,6 +133,37 @@ describe('integration/Boolean on sqlite', () => {
     });
   });
 
+  it('filters through the query builder by a Boolean column, alone and in fns.and', async () => {
+    const account = client!.sql.account;
+    const active = await client!.query(
+      account
+        .select('id')
+        .where((f) => f.active)
+        .orderBy('id')
+        .build(),
+    );
+    const activeAfterOne = await client!.query(
+      account
+        .select('id')
+        .where((f, fns) => fns.and(f.active, fns.gt(f.id, 1)))
+        .build(),
+    );
+    expect({ active, activeAfterOne }).toEqual({
+      active: [{ id: 1 }, { id: 3 }],
+      activeAfterOne: [{ id: 3 }],
+    });
+  });
+
+  it("builds the ORM's fns.and with a filter operand as a nullable condition of SQLite's boolean codec", () => {
+    let returnType: unknown;
+    accounts().where((account, { fns }) => {
+      const condition = fns.and(account.active, account.id.eq(1));
+      returnType = condition.returnType;
+      return condition;
+    });
+    expect(returnType).toEqual({ codecId: 'sqlite/boolean@1', nullable: true });
+  });
+
   it('refuses to write a value that is not a boolean', async () => {
     const shape = await rejectionShape(
       accounts().create({ id: 4, active: 1 as unknown as boolean, admin: null }),

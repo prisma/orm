@@ -1,10 +1,13 @@
 import type { CodecDescriptor } from '@internal/framework-components/codec';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import type { AnyCodecDescriptor } from '../src/ast/codec-types';
 import { buildCodecDescriptorRegistry } from '../src/codec-descriptor-registry';
+import { booleanCodecIdOf } from '../src/functions';
+import type { CodecDescriptorRegistry, ExecutionContext } from '../src/query-lane-context';
 
 const DATA_TYPE_OF_CODEC: Readonly<Record<string, string>> = {
   'lib/a@1': 'lib/a',
@@ -212,5 +215,23 @@ describe('buildCodecDescriptorRegistry — codecRefForColumn namespace coordinat
     // the resolution honours the coordinate rather than first-matching by name.
     expect(registry.codecRefForColumn('public', 'users', 'token')).toBeUndefined();
     expect(registry.codecRefForColumn('auth', 'users', 'email')).toBeUndefined();
+  });
+});
+
+const contextWith = (codecDescriptors: CodecDescriptorRegistry) =>
+  ({ codecDescriptors }) as unknown as ExecutionContext;
+
+describe('booleanCodecIdOf', () => {
+  it('names the first registered codec with the boolean trait', () => {
+    const bool = { ...stub('lib/bool@1'), traits: ['equality', 'boolean'] } as AnyCodecDescriptor;
+    expect(
+      booleanCodecIdOf(contextWith(buildCodecDescriptorRegistry([stub('lib/a@1'), bool]))),
+    ).toBe('lib/bool@1');
+  });
+
+  it('fails with an invariant error when no codec has the boolean trait', () => {
+    expect(() =>
+      booleanCodecIdOf(contextWith(buildCodecDescriptorRegistry([stub('lib/a@1')]))),
+    ).toThrow(InvariantError);
   });
 });

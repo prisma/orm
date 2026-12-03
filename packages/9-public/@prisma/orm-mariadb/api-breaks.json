@@ -1008,6 +1008,33 @@
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
+    "path": "./runtime",
+    "export": "MariadbQueryMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "b7ce74b4e2bdf3e5",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "a0a1dfa1d6096d43",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "c2d3c1874bcbfae6",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
     "path": "./contract-types",
     "export": "ContractExecutionSectionSchema",
     "test": "exists",
@@ -1548,6 +1575,15 @@
     "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
   },
   {
+    "path": "./orm-client",
+    "export": "FunctionCondition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `FunctionCondition<CodecTypes>`, so a use without type arguments no longer compiles."
+  },
+  {
     "path": "./relational-core/ast",
     "export": "CapabilityRequirement",
     "test": "exists",
@@ -1573,5 +1609,32 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`MysqlOpFactoryCall` is no longer published: nothing published refers to it, and the MySQL target's planner already hands out the framework's `OpFactoryCall` from `@prisma/orm-framework/components/control`, which code should use instead."
+  },
+  {
+    "path": "./builder/types",
+    "export": "BooleanCodecType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `BooleanCodecType<CodecTypes>`, so a use without type arguments no longer compiles."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createAggregateFunctions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createFunctions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
   }
 ]

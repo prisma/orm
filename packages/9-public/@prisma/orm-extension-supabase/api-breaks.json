@@ -169,5 +169,59 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "192a7de67f01c3fd",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "ServiceRoleDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "8db29057989793af",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "0574186aacc47977",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseSchemasDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "104e7a571f55dfe5",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "RoleBoundDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "bb7347288fc8a354",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.27",
+    "fingerprint": "0574186aacc47977",
+    "reason": "Not a change in this release: the check reports these members missing against 8.0.0-rc.27 as it did against 8.0.0-rc.26, with the same fingerprint, though 8.0.0-rc.28 changes nothing in this package or in the types it uses. Both sides print the same type, with `any` where the check could not resolve the codec types, so the comparison is one the check cannot make."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseSchemasDb",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.27",
+    "fingerprint": "104e7a571f55dfe5",
+    "reason": "Not a change in this release: the check reports these members missing against 8.0.0-rc.27 as it did against 8.0.0-rc.26, with the same fingerprint, though 8.0.0-rc.28 changes nothing in this package or in the types it uses. Both sides print the same type, with `any` where the check could not resolve the codec types, so the comparison is one the check cannot make."
   }
 ]
