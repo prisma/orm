@@ -95,7 +95,7 @@ function buildExtensionContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -258,8 +258,8 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     tmpDirCleanup = undefined;
   });
 
-  function createTmpDir(): string {
-    const db = createTestDatabase();
+  async function createTmpDir(): Promise<string> {
+    const db = await createTestDatabase();
     testDb = db;
     tmpDirCleanup = undefined;
     return db.path.replace(/\/test\.db$/, '');
@@ -280,7 +280,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
   }
 
   it('initialises both spaces atomically on a fresh database (locks AM9, AM11 prerequisites)', async () => {
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const { migrationsDir } = await setupBaseline(tmpDir);
 
     const result = await executeDbInit({
@@ -308,7 +308,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(result.ok).toBe(true);
 
     const signatures = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
     expect(signatures.rows.map((r) => r.space).sort()).toEqual(['app', EXT_SPACE_ID].sort());
     expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
@@ -330,7 +330,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
   });
 
   it('advances only the bumped extension space when re-running with a new head (locks AM10)', async () => {
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const baseline = await setupBaseline(tmpDir);
 
     const initResult = await executeDbInit({
@@ -409,7 +409,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(updateResult.ok).toBe(true);
 
     const signatures = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
     expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
       appContract.storage.storageHash,
@@ -429,7 +429,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
   });
 
   it('fires the codec onFieldEvent hook on app-space field add through the aggregate pipeline (M2 R1 wiring still flows through the synth strategy)', async () => {
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const { migrationsDir } = await setupBaseline(tmpDir);
 
     const HOOKED_CODEC = 'cs/string@1';
@@ -552,7 +552,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     // pack; this one exercises the empty-extensions path through
     // the aggregate loader / planner / runner so a future refactor
     // that breaks app-only SQLite does not slip past CI.
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const migrationsDir = join(tmpDir, 'migrations');
     await mkdir(migrationsDir, { recursive: true });
 
@@ -577,7 +577,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     }
 
     const signatures = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
     expect(signatures.rows.map((r) => r.space)).toEqual(['app']);
     expect(signatures.rows[0]!.core_hash).toBe(appContract.storage.storageHash);
@@ -624,13 +624,13 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(updateResult.value.execution!.operationsExecuted).toBe(0);
 
     const signaturesAfter = await testDb!.driver.query<{ space: string }>(
-      'SELECT space FROM _prisma_marker ORDER BY space',
+      "SELECT space FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
     expect(signaturesAfter.rows.map((r) => r.space)).toEqual(['app']);
   });
 
   it('rolls back ALL spaces and preserves pre-execution signatures when any space fails (locks AM4-rollback CLI half)', async () => {
-    const tmpDir = createTmpDir();
+    const tmpDir = await createTmpDir();
     const baseline = await setupBaseline(tmpDir);
 
     const initResult = await executeDbInit({
@@ -654,7 +654,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(initResult.ok).toBe(true);
 
     const signaturesBefore = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
     const appHashBefore = signaturesBefore.rows.find((r) => r.space === 'app')!.core_hash;
     const extHashBefore = signaturesBefore.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash;
@@ -711,7 +711,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     expect(updateResult.failure.meta).toMatchObject({ failingSpace: EXT_SPACE_ID });
 
     const signaturesAfter = await testDb!.driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
     expect(signaturesAfter.rows.find((r) => r.space === 'app')!.core_hash).toBe(appHashBefore);
     expect(signaturesAfter.rows.find((r) => r.space === EXT_SPACE_ID)!.core_hash).toBe(

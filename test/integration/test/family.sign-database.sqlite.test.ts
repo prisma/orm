@@ -4,11 +4,16 @@ import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import sqliteDriver from '@internal/driver-sqlite/control';
 import sql from '@internal/family-sql/control';
-import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
+import {
+  APP_SPACE_ID,
+  createControlStack,
+  PRISMA_SPACE_ID,
+} from '@internal/framework-components/control';
 import { defineContract, field, model } from '@internal/sqlite/contract-builder';
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from './sqlite-bootstrap';
 
 const familyInstance = sql.create(
   createControlStack({
@@ -61,12 +66,13 @@ describe('family instance signSpaces on SQLite', () => {
   it('leaves every signature as it was when a later signature write fails', async () => {
     const driver = await sqliteDriver.create(join(directory, 'test.db'));
     try {
+      await createSqlitePrismaTables(driver);
       await familyInstance.signSpaces({
         driver,
         spaces: [{ space: APP_SPACE_ID, contract: firstContract, expected: null }],
       });
       await driver.query(`
-        CREATE TRIGGER refuse_extension_marker BEFORE INSERT ON _prisma_marker
+        CREATE TRIGGER refuse_extension_signature BEFORE INSERT ON prisma_signatures
         WHEN NEW.space = 'ext'
         BEGIN SELECT RAISE(ABORT, 'signature write refused'); END
       `);
@@ -89,9 +95,11 @@ describe('family instance signSpaces on SQLite', () => {
       ).rejects.toThrow(/signature write refused/);
 
       const signatures = await familyInstance.readAllSignatures({ driver });
-      expect([...signatures].map(([space, signature]) => [space, signature.storageHash])).toEqual([
-        [APP_SPACE_ID, firstContract.storage.storageHash],
-      ]);
+      expect(
+        [...signatures]
+          .filter(([space]) => space !== PRISMA_SPACE_ID)
+          .map(([space, signature]) => [space, signature.storageHash]),
+      ).toEqual([[APP_SPACE_ID, firstContract.storage.storageHash]]);
       expect(secondContract.storage.storageHash).not.toBe(firstContract.storage.storageHash);
     } finally {
       await driver.close();

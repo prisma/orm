@@ -70,7 +70,7 @@ const usersWithPlan = {
   target: 'mongo',
   targetFamily: 'mongo',
   profileHash: 'p1',
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   roots: {},

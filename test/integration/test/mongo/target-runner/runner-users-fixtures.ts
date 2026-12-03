@@ -35,7 +35,7 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},

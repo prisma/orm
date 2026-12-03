@@ -308,7 +308,7 @@ function createStubAdapter(): Adapter<SelectAst, SqlContract<SqlStorage>, Lowere
     profile: {
       target: 'postgres',
       targetFamily: 'sql',
-      capabilities: {},
+      capabilities: [],
       codecs: emptyCodecRegistry(),
     },
     lower: () => ({ sql: '', params: [] }),
@@ -526,7 +526,7 @@ const contract: Contract = {
   roots: {},
   models: {},
   storage: { tables: {} } as Contract['storage'],
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'stub' as Contract['profileHash'],
   meta: {},
@@ -535,7 +535,7 @@ const contract: Contract = {
 
 **Why?** Factory functions ensure required fields (including nested hashes such as `storage.storageHash`) are present with proper defaults, making tests more maintainable and less error-prone.
 
-**Note:** The `requiredCapabilities` field in `Contract` is typed as `Record<string, Record<string, boolean>>`, not `Record<string, unknown>`. Extension pack metadata is represented as a simple object map (`contract.extensions`) keyed by descriptor ID—there is no manifest/path wrapper in tests.
+**Note:** The `requiredCapabilities` field in `Contract` is typed as `readonly string[]`, a list of capability keys such as `db.returning`. Extension pack metadata is represented as a simple object map (`contract.extensions`) keyed by descriptor ID—there is no manifest/path wrapper in tests.
 
 See `.cursor/rules/use-contract-ir-factories.mdc` for detailed guidelines.
 

@@ -740,7 +740,9 @@ describe('referential actions integration', () => {
           const { deleteError, childRows } = await setupAndDeleteParent(client, 'RESTRICT');
 
           expect(deleteError).not.toBeNull();
-          expect(deleteError!.message).toContain('violates foreign key constraint');
+          expect(deleteError!.message).toMatch(
+            /violates (?:RESTRICT setting of )?foreign key constraint/,
+          );
           expect(childRows).toHaveLength(2);
           expect(childRows[0]!.parent_id).toBe(1);
         });
@@ -821,7 +823,7 @@ describe('referential actions integration', () => {
           const { deleteError, childRows } = await setupAndDeleteParent(client, 'NO ACTION');
 
           expect(deleteError).not.toBeNull();
-          expect(deleteError!.message).toContain('violates foreign key constraint');
+          expect(deleteError!.message).toMatch(/violates foreign key constraint/);
           expect(childRows).toHaveLength(2);
           expect(childRows[0]!.parent_id).toBe(1);
         });

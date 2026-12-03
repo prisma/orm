@@ -6,7 +6,7 @@ export function mysqlDriverDescriptorMetaFor<TargetId extends string>(targetId: 
     targetId,
     id: targetId,
     version: '0.0.1',
-    capabilities: {},
+    capabilities: [],
   } as const;
 }
 

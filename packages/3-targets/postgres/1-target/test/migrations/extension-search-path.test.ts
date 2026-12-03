@@ -57,7 +57,7 @@ function contractDeclaring(extensions: Readonly<Record<string, string>>): Postgr
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

@@ -72,7 +72,7 @@ async function emitContract(ctx: JourneyContext, psl: string, label: string): Pr
 function signatureHash(dbPath: string): unknown {
   const db = new DatabaseSync(dbPath);
   try {
-    return db.prepare(`SELECT core_hash FROM "_prisma_marker" WHERE space = 'app'`).get()?.[
+    return db.prepare(`SELECT core_hash FROM "prisma_signatures" WHERE space = 'app'`).get()?.[
       'core_hash'
     ];
   } finally {

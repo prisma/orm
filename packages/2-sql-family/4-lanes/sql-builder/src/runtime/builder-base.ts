@@ -65,7 +65,7 @@ export class BuilderBase<Capabilities = unknown> {
     this.ctx = ctx;
   }
 
-  protected _gate<Req extends Record<string, Record<string, boolean>>, Args extends unknown[], R>(
+  protected _gate<Req extends string, Args extends unknown[], R>(
     required: Req,
     methodName: string,
     method: (...args: Args) => R,
@@ -101,7 +101,7 @@ export interface BuilderState {
 }
 
 export interface BuilderContext {
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly capabilities: readonly string[];
   readonly queryOperationTypes: Readonly<Record<string, SqlOperationEntry>>;
   readonly target: string;
   readonly storageHash: string;
@@ -124,6 +124,7 @@ export interface BuilderContext {
    * Whether the composed stack can build the codec from its id alone: a descriptor is registered and needs no type parameters. A computed result names its codec id but no codec ref; the lane stamps a ref from that id only when the runtime can resolve it.
    */
   readonly materializesWithoutTypeParams: (codecId: string) => boolean;
+  readonly booleanCodecId: string;
 }
 
 /**
@@ -377,11 +378,7 @@ export function nullableScope<S extends Scope>(scope: S): NullableScope<S> {
   const toNullable = (field: ScopeField): ScopeField => {
     const existing = nullableFields.get(field);
     if (existing) return existing;
-    const nullable: ScopeField = {
-      codecId: field.codecId,
-      nullable: true,
-      ...(field.codec !== undefined ? { codec: field.codec } : {}),
-    };
+    const nullable: ScopeField = { ...field, nullable: true };
     nullableFields.set(field, nullable);
     return nullable;
   };
@@ -413,22 +410,13 @@ export function orderByScopeOf<S extends Scope, R extends Record<string, ScopeFi
   };
 }
 
-export function assertCapability(
-  ctx: BuilderContext,
-  required: Record<string, Record<string, boolean>>,
-  methodName: string,
-): void {
-  for (const [ns, keys] of Object.entries(required)) {
-    for (const key of Object.keys(keys)) {
-      if (!ctx.capabilities[ns]?.[key]) {
-        throw structuredError(
-          'ORM.CAPABILITY_MISSING',
-          capabilityUnavailableMessage(`\`${methodName}()\``, [`${ns}.${key}`]),
-          { meta: { method: methodName, capability: `${ns}.${key}` } },
-        );
-      }
-    }
-  }
+export function assertCapability(ctx: BuilderContext, required: string, methodName: string): void {
+  if (ctx.capabilities.includes(required)) return;
+  throw structuredError(
+    'ORM.CAPABILITY_MISSING',
+    capabilityUnavailableMessage(`\`${methodName}()\``, [required]),
+    { meta: { method: methodName, capability: required } },
+  );
 }
 
 export function codecRefOf(field: ScopeField, ctx: BuilderContext): CodecRef | undefined {
@@ -468,6 +456,7 @@ export function resolveSelectArgs(
       ctx.queryOperationTypes,
       ctx.rawCodecInferer,
       ctx.aggregates,
+      ctx.booleanCodecId,
     );
     refuseReservedResultColumn(alias, 'select');
     const result = exprFn(createFieldProxy(scope), fns);
@@ -486,6 +475,7 @@ export function resolveSelectArgs(
       ctx.queryOperationTypes,
       ctx.rawCodecInferer,
       ctx.aggregates,
+      ctx.booleanCodecId,
     );
     const record = callbackFn(createFieldProxy(scope), fns);
     for (const [key, expr] of Object.entries(record)) {
@@ -532,8 +522,13 @@ export function resolveOrderBy(
   if (typeof arg === 'function') {
     const combined = orderByScopeOf(scope, rowFields);
     const fns = useAggregateFns
-      ? createAggregateFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.aggregates)
-      : createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer);
+      ? createAggregateFunctions(
+          ctx.queryOperationTypes,
+          ctx.rawCodecInferer,
+          ctx.aggregates,
+          ctx.booleanCodecId,
+        )
+      : createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.booleanCodecId);
     const result = (arg as ExprCallback)(createFieldProxy(combined), fns);
     return toOrderByItem(result.buildAst());
   }
@@ -558,7 +553,7 @@ export function resolveGroupBy(
 
   if (typeof args[0] === 'function') {
     const combined = orderByScopeOf(scope, rowFields);
-    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer);
+    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.booleanCodecId);
     const result = (args[0] as ExprCallback)(createFieldProxy(combined), fns);
     return [result.buildAst()];
   }
@@ -574,7 +569,7 @@ export function resolveDistinctOn(
 ): AstExpression[] {
   if (args.length === 1 && typeof args[0] === 'function') {
     const combined = orderByScopeOf(scope, rowFields);
-    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer);
+    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.booleanCodecId);
     const result = (args[0] as ExprCallback)(createFieldProxy(combined), fns);
     return [result.buildAst()];
   }

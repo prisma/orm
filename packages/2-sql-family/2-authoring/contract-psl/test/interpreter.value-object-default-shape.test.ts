@@ -78,7 +78,7 @@ ${fields}
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    requiredCapabilities: { db: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   });
   const lines = schema.split('\n');

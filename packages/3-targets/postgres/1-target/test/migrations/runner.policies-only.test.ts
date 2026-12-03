@@ -33,7 +33,7 @@ const contract: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -89,7 +89,7 @@ const driver: SqlControlDriverInstance<string> = {
 describe('the PostgreSQL runner on a run that changes only the policies', () => {
   it('records them through the family, and signs nothing and writes no ledger entry', async () => {
     const { family, writes } = familyAtDestination();
-    const runner = createPostgresMigrationRunner(family, { 17: { db: {} } });
+    const runner = createPostgresMigrationRunner(family, { 17: [] });
 
     const result = await runner.execute({
       driver,

@@ -23,7 +23,7 @@ function interpretSchema(schema: string) {
     controlMutationDefaults: builtinControlMutationDefaults,
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    requiredCapabilities: { db: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
   });
 }
 

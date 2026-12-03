@@ -7,7 +7,5 @@ export default defineConfig({
     setupFiles: ['./test/setup-temporal.ts'],
     testTimeout: timeouts.spinUpMongoMemoryServer,
     hookTimeout: timeouts.spinUpMongoMemoryServer,
-    fileParallelism: false,
-    sequence: { groupOrder: 4 },
   },
 });

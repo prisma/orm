@@ -26,7 +26,7 @@ sequenceDiagram
     participant R as Runtime
     participant M as Middleware
     participant D as Database
-    App->>ORM: User.update(data) with invalidateAnnotation
+    App->>ORM: User.updateFirst(data) with invalidateAnnotation
     ORM->>R: startActivity(kind orm-call, annotations)
     R->>M: activityStarted(call)
     ORM->>R: call.transaction(fn)
@@ -99,7 +99,7 @@ The runtime executes statements and nothing else, so three of the four intercept
 | Interceptor | When it runs | What it can do |
 |---|---|---|
 | `beforeCompile` | before the query tree becomes SQL (SQL family only) | return a rewritten query tree, for example to add a soft-delete filter |
-| `beforeEncode` | after lowering, before parameter values are encoded by codecs | throw to block the statement; change parameter values through the mutator, for example to encrypt them |
+| `beforeEncode` | after lowering, before parameter values are encoded by codecs | throw to block the statement; change parameter values through the mutator, for example to encrypt them. A prepared list parameter is one entry holding the whole array, under the element codec ([ADR 210](<./ADR 210 - Prepared Statements - Author Surface and Driver SPI.md#list-parameters>)) |
 | `intercept` | instead of running the activity | supply the result, so the work never runs |
 | `onRow` | for each row the database returns | observe the row, or throw to stop the stream |
 
@@ -205,7 +205,7 @@ The cache neither serves nor stores an activity for which `ctx.inTransaction()` 
 
 The middleware lifecycle is defined per statement. Each need to reason about something other than the statement was answered by hand: ADR 160 decided a `groupingKey` on each plan of an ORM call (never built); ADR 220 added `planExecutionId` per execution; ADR 260 added `afterTransaction`, where the runtime walks from each statement to its transaction on the statement's behalf; transaction begin and end hooks were agreed for later. A convention copying the call's annotations onto each statement was discussed and rejected.
 
-Most ORM calls send several statements. A single-row `update()` sends a `SELECT` then an `UPDATE` in a transaction the ORM opens. The user annotates the call, and the ORM puts the annotation on the `UPDATE` only. For a write with a relation callback, or a create on a model with multi-table inheritance, the annotation reaches no statement. No statement represents the call, so nothing can observe it, cache it, or act once it has committed.
+Most ORM calls send several statements. A single-row `updateFirst()` sends a `SELECT` then an `UPDATE` in a transaction the ORM opens. The user annotates the call, and the ORM puts the annotation on the `UPDATE` only. For a write with a relation callback, or a create on a model with multi-table inheritance, the annotation reaches no statement. No statement represents the call, so nothing can observe it, cache it, or act once it has committed.
 
 The per-statement hooks also mix two jobs. Some only observe (`afterQuery` for a slow-query warning); some change or stop the statement (`beforeQuery` for lints, `interceptQuery` for the cache). Each was split again by operation, so `query()` and `execute()` had a full set each.
 
@@ -300,7 +300,7 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
 - **The cache reads a statement's annotations, then its parent's.** Would cache the same work twice when both are annotated. The cache acts only on the activity in hand. Rejected.
 - **Parent pointers only, no child list.** The runtime needs the child list to finalize a transaction's activities. Rejected.
 - **End a parent's open children automatically when the parent ends.** An open child at that point is a client bug, and ending it quietly would hide the bug. Rejected for a runtime error.
-- **The cache walks a transaction's children when the transaction ends, to find annotated writes.** It fails when the transaction is the ORM call's child, as for a single-row `update()`, and makes the cache know about transactions. Rejected for `activityFinalized` on the annotated activity.
+- **The cache walks a transaction's children when the transaction ends, to find annotated writes.** It fails when the transaction is the ORM call's child, as for a single-row `updateFirst()`, and makes the cache know about transactions. Rejected for `activityFinalized` on the annotated activity.
 - **Keep the per-statement hooks beside the activity hooks.** Two interfaces for the same moments, kept for compatibility. The release-candidate period is the time to change the interface, and there are few middleware to rewrite, first-party or external. Rejected.
 - **Put the activity on the plan, as a field of `PlanMeta`.** ADR 220 rejected per-execution facts on the plan: the runtime would have to wrap the plan, the plan reference would no longer flow through unchanged, and content hashing would have to exclude the field. Rejected for the activity's own `ctx`.
 - **One wrapping hook around execution, with a `next()` to call.** ADR 014 rejected it because it is harder to keep compile-time work, run-time work and budgets apart, and it mixes observing with changing. Rejected again.

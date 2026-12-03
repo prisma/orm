@@ -100,7 +100,7 @@ function userContract(
         },
       },
     }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

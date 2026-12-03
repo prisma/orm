@@ -40,7 +40,7 @@ const storage = {
 } as const;
 const enumContract = {
   ...base,
-  requiredCapabilities: { conn: { interactiveTransactions: true } },
+  requiredCapabilities: ['conn.interactiveTransactions'],
   domain: {
     namespaces: {
       public: {

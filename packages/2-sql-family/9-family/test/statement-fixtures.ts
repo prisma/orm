@@ -141,7 +141,7 @@ export function contractOf(models: Record<string, ModelSpec>): Contract<SqlStora
       ),
     },
     roots: {},
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

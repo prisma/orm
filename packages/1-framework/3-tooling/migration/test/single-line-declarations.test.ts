@@ -52,12 +52,7 @@ type ContractBase = Omit<
 > & {
   readonly target: 'postgres';
   readonly default: DefaultLiteralValue<'sqlite/json@1', '"it\\'s" // not a comment'>;
-  readonly requiredCapabilities: {
-    readonly db: {
-      readonly lateral: true;
-      readonly returning: true;
-    };
-  };
+  readonly requiredCapabilities: readonly ('db.lateral' | 'db.returning')[];
   readonly meta: {};
 
   readonly profileHash: ProfileHash;

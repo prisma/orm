@@ -15,12 +15,7 @@ import { ormError } from './orm-errors';
 import { predicateComparison } from './predicate-comparison';
 import { predicateExpression } from './predicate-expression';
 import type { AliasedTable } from './table-scope';
-import type {
-  Condition,
-  FunctionCondition,
-  ShorthandWhereFilter,
-  WhereCallbackResult,
-} from './types';
+import type { Condition, ShorthandWhereFilter } from './types';
 import { paramRefForStorageColumn } from './where-binding';
 
 /** The filter expression of a condition: a condition from `fns` becomes its AST. */
@@ -29,11 +24,13 @@ export function conditionExpr(condition: Condition): AnyExpression {
 }
 
 /** A `where` callback's result as a filter: a condition from `fns` becomes its AST. */
-export function whereArgOf(result: WhereCallbackResult): WhereArg {
+export function whereArgOf(result: WhereArg | Condition): WhereArg {
   return isFunctionCondition(result) ? result.buildAst() : result;
 }
 
-function isFunctionCondition(value: Condition | WhereCallbackResult): value is FunctionCondition {
+function isFunctionCondition(
+  value: Condition | WhereArg,
+): value is Exclude<Condition, AnyExpression> {
   return isExpression(value);
 }
 

@@ -208,7 +208,7 @@ export async function inferPostgresNamespacePsl(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

@@ -15,7 +15,7 @@ const baseInput = {
   scalarColumnDescriptors: postgresScalarTypeDescriptors,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  requiredCapabilities: { db: { scalarList: true } },
+  requiredCapabilities: ['db.scalarList'],
 } as const;
 
 type RelationModels = Record<string, { relations?: Record<string, unknown> }>;

@@ -433,9 +433,13 @@ export function createStubAdapter(): StubAdapter {
       toWire: (value: string | number | boolean | null) => value,
       fromWire: (wire: string | number | boolean | null) => wire,
     });
+  const booleanCodec: Codec<string> & { readonly traits: readonly CodecTrait[] } = {
+    ...passthroughCodec('pg/bool@1'),
+    traits: ['equality', 'boolean'],
+  };
   const codecs: ReadonlyArray<Codec<string>> = [
     passthroughCodec('pg/bit@1'),
-    passthroughCodec('pg/bool@1'),
+    booleanCodec,
     passthroughCodec('pg/bytea@1'),
     passthroughCodec('pg/float4@1'),
     passthroughCodec('pg/float8@1'),
@@ -489,7 +493,7 @@ export function createStubAdapter(): StubAdapter {
     profile: {
       id: 'stub-profile',
       target: 'postgres',
-      capabilities: {},
+      capabilities: [],
       readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst, _ctx: { contract: Contract<SqlStorage>; params?: readonly unknown[] }) {
@@ -546,7 +550,7 @@ export function createTestContract(
         }),
     domain: rest['domain'] ?? applicationDomainOf({ models: rest['models'] ?? {} }),
     roots: rest['roots'] ?? {},
-    requiredCapabilities: rest['requiredCapabilities'] ?? {},
+    requiredCapabilities: rest['requiredCapabilities'] ?? [],
     extensions: rest['extensions'] ?? {},
     meta: rest['meta'] ?? {},
     ...(execution ? { execution } : {}),

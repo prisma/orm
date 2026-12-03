@@ -22,17 +22,7 @@ const baseContract = blindCast<
   Contract,
   'enum filter fixture JSON is deserialized at the generated-contract boundary'
 >(serializer.deserializeContract(contractJson));
-const returningContract: Contract & {
-  readonly requiredCapabilities: Contract['requiredCapabilities'] & {
-    readonly db: { readonly returning: true };
-  };
-} = {
-  ...baseContract,
-  requiredCapabilities: {
-    ...baseContract.requiredCapabilities,
-    db: { ...baseContract.requiredCapabilities['db'], returning: true },
-  },
-};
+const returningContract: Contract = baseContract;
 
 function withEnumFieldReference(fn: Parameters<typeof withPostgresPort<Contract>>[1]) {
   return withPostgresPort<Contract>({ contractJson }, async (ctx) => {

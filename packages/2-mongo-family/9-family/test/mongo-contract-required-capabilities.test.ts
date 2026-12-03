@@ -24,15 +24,15 @@ const writtenByEarlierRelease = expect.objectContaining({
 });
 
 describe('the required capabilities of a stored MongoDB contract', () => {
-  it('are read from requiredCapabilities, in a file of either format version', () => {
+  it('are read from requiredCapabilities as a list, in a file of either format version', () => {
     for (const version of [{ formatVersion: 1 }, { schemaVersion: '1' }]) {
       expect(
         serializer.deserializeContract({
           ...withoutRequiredCapabilities,
           ...version,
-          requiredCapabilities: {},
+          requiredCapabilities: ['db.transactions'],
         }).requiredCapabilities,
-      ).toEqual({});
+      ).toEqual(['db.transactions']);
     }
   });
 
@@ -46,19 +46,23 @@ describe('the required capabilities of a stored MongoDB contract', () => {
     ).toThrow(writtenByEarlierRelease);
   });
 
-  it('are refused, naming the namespace, when they use one other than db and conn', () => {
+  it('are refused, with what to run, when the file groups them by provider', () => {
     expect(() =>
       serializer.deserializeContract({
         ...withoutRequiredCapabilities,
         formatVersion: 1,
-        requiredCapabilities: { mongo: { changeStreams: true } },
+        requiredCapabilities: {},
       }),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.VALIDATION_FAILED',
-        message:
-          "This contract's required capabilities use the namespace `mongo`, which names no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.",
-      }),
-    );
+    ).toThrow(writtenByEarlierRelease);
+  });
+
+  it('are read as written when a key has a prefix no check selects', () => {
+    expect(
+      serializer.deserializeContract({
+        ...withoutRequiredCapabilities,
+        formatVersion: 1,
+        requiredCapabilities: ['mongo.changeStreams'],
+      }).requiredCapabilities,
+    ).toEqual(['mongo.changeStreams']);
   });
 });

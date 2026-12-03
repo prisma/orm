@@ -46,14 +46,11 @@ interface Harness {
   readonly statements: string[];
 }
 
-const {
-  returning: _returning,
-  insertOnConflictTarget: _target,
-  ...databaseCapabilities
-} = sqliteAdapterCapabilities.db;
 const adapterWithoutReturning = {
   ...sqliteAdapter,
-  capabilities: { ...sqliteAdapterCapabilities, db: databaseCapabilities },
+  capabilities: sqliteAdapterCapabilities.filter(
+    (capability) => capability !== 'db.returning' && capability !== 'db.insertOnConflictTarget',
+  ),
 };
 
 async function withDatabase(
@@ -247,7 +244,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         await db.User.create({ ...ada, badges: (badges) => badges.create([{ label: 'First' }]) }),
       ).toEqual({ id: 1, ...ada });
       expect(
-        await db.User.where({ id: 1 }).update({
+        await db.User.where({ id: 1 }).updateFirst({
           badges: (badges) => badges.create([{ label: 'Second' }]),
         }),
       ).toEqual({ id: 1, ...ada });
@@ -287,22 +284,22 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     });
   });
 
-  it('update() runs without RETURNING and reads the row back by its key', async () => {
+  it('updateFirst() runs without RETURNING and reads the row back by its key', async () => {
     await withDatabase(async ({ db }) => {
       const { id } = await db.User.create(ada);
-      expect(await db.User.where({ id }).update({ name: 'Ada L.' })).toEqual({
+      expect(await db.User.where({ id }).updateFirst({ name: 'Ada L.' })).toEqual({
         id,
         email: ada.email,
         name: 'Ada L.',
       });
-      expect(await db.User.where({ id: 99 }).update({ name: 'Nobody' })).toBeNull();
+      expect(await db.User.where({ id: 99 }).updateFirst({ name: 'Nobody' })).toBeNull();
     });
   });
 
-  it('update() that sets a key column reads the row back by its new key', async () => {
+  it('updateFirst() that sets a key column reads the row back by its new key', async () => {
     await withDatabase(async ({ db }) => {
       await db.Tag.create({ code: 'old', label: 'Old' });
-      expect(await db.Tag.where({ code: 'old' }).update({ code: 'new' })).toEqual({
+      expect(await db.Tag.where({ code: 'old' }).updateFirst({ code: 'new' })).toEqual({
         code: 'new',
         label: 'Old',
       });
@@ -315,7 +312,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       expect(
         await db.User.where({ id })
           .include('posts', (post) => post.select('title'))
-          .update({ name: 'Ada L.', posts: (posts) => posts.create([{ title: 'Note' }]) }),
+          .updateFirst({ name: 'Ada L.', posts: (posts) => posts.create([{ title: 'Note' }]) }),
       ).toEqual({ id, email: ada.email, name: 'Ada L.', posts: [{ title: 'Note' }] });
     });
   });
@@ -324,9 +321,9 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     await withDatabase(async ({ db, database }) => {
       const post = await db.Post.create({ title: 'Hello', author: (author) => author.create(ada) });
       expect(
-        await db.Post.where({ id: post.id }).update({
+        await db.Post.where({ id: post.id }).updateFirst({
           title: 'Hello again',
-          author: (author) => author.update({ name: 'Ada L.' }),
+          author: (author) => author.updateFirst({ name: 'Ada L.' }),
         }),
       ).toEqual({ id: post.id, title: 'Hello again', authorId: post.authorId });
       expect(rowsOf(database, 'users')).toEqual([{ id: post.authorId, ...ada, name: 'Ada L.' }]);
@@ -362,9 +359,9 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       );
       const bugs = db.Task.variant('bug');
       expect({
-        updated: await bugs.where({ id: 1 }).update({ title: 'Crash!' }),
+        updated: await bugs.where({ id: 1 }).updateFirst({ title: 'Crash!' }),
         updatedAll: await bugs.where({ title: 'Leak' }).updateAll({ title: 'Leak!' }),
-        deleted: await bugs.where({ id: 1 }).delete(),
+        deleted: await bugs.where({ id: 1 }).deleteFirst(),
         deletedAll: await bugs.where({ id: 2 }).deleteAll(),
         remaining: rowsOf(database, 'tasks'),
       }).toEqual({
@@ -399,9 +396,9 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       );
       const features = db.Task.variant('feature');
       expect({
-        updated: await features.where({ id: 1 }).update({ title: 'Dark mode v2' }),
+        updated: await features.where({ id: 1 }).updateFirst({ title: 'Dark mode v2' }),
         updatedAll: await features.where({ id: 2 }).updateAll({ title: 'Sync v2' }),
-        deleted: await features.where({ id: 1 }).delete(),
+        deleted: await features.where({ id: 1 }).deleteFirst(),
         tasks: rowsOf(database, 'tasks'),
       }).toEqual({
         updated: { id: 1, title: 'Dark mode v2', type: 'feature', priority: 1 },
@@ -412,16 +409,16 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
     });
   });
 
-  it('delete() and deleteAll() read the rows before deleting them', async () => {
+  it('deleteFirst() and deleteAll() read the rows before deleting them', async () => {
     await withDatabase(async ({ db, database }) => {
       await db.User.createAndCount([ada, grace, { email: 'edsger@example.com', name: 'Edsger' }]);
-      expect(await db.User.where({ id: 1 }).delete()).toEqual({ id: 1, ...ada });
+      expect(await db.User.where({ id: 1 }).deleteFirst()).toEqual({ id: 1, ...ada });
       expect(await db.User.where((user) => user.id.gte(2)).deleteAll()).toEqual([
         { id: 2, ...grace },
         { id: 3, email: 'edsger@example.com', name: 'Edsger' },
       ]);
       expect(rowsOf(database, 'users')).toEqual([]);
-      expect(await db.User.where({ id: 1 }).delete()).toBeNull();
+      expect(await db.User.where({ id: 1 }).deleteFirst()).toBeNull();
     });
   });
 

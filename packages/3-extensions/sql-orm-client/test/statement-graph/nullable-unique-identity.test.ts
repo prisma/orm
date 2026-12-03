@@ -63,14 +63,16 @@ describe('a table whose only unique key has a nullable column', () => {
   it('refuses an update that needs a row identity, as for a table with no key', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.update({ message: 'bye' })).rejects.toThrow(refusal('update()'));
+    await expect(collection.updateFirst({ message: 'bye' })).rejects.toThrow(
+      refusal('updateFirst()'),
+    );
     expect(runtime.executions).toEqual([]);
   });
 
   it('refuses a delete that needs a row identity, as for a table with no key', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.delete()).rejects.toThrow(refusal('delete()'));
+    await expect(collection.deleteFirst()).rejects.toThrow(refusal('deleteFirst()'));
     expect(runtime.executions).toEqual([]);
   });
 

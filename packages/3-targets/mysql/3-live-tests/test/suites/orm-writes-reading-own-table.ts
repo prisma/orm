@@ -144,14 +144,14 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
             db.orm.Task.where((task) => task.subtasks.none())
               .where({ type: 'feature' })
               .select('id', 'title')
-              .update({ title: 'Leaf' }),
+              .updateFirst({ title: 'Leaf' }),
           ),
           pinned: await outcome(
             sent,
             db.orm.Task.where((task) => task.subtasks.none())
               .where({ id: 4 })
               .select('id', 'title')
-              .update({ title: 'Pinned' }),
+              .updateFirst({ title: 'Pinned' }),
           ),
           stored: await db.orm.Task.select('id', 'title')
             .orderBy((task) => task.id.asc())
@@ -198,7 +198,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
             db.orm.Task.where((task) => task.subtasks.none())
               .where({ id: 5 })
               .select('id')
-              .delete(),
+              .deleteFirst(),
           ),
           deleted: await outcome(
             sent,
@@ -217,7 +217,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
             db.orm.Task.where((task) => task.subtasks.none())
               .select('id', 'title')
               .orderBy((task) => task.id.asc())
-              .delete(),
+              .deleteFirst(),
           ),
           remaining: await db.orm.Task.orderBy((task) => task.id.asc()).all(),
           features: await db.orm.Task.variant('feature')
@@ -287,7 +287,7 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
           ),
           first: await outcome(
             sent,
-            db.orm.Task.variant('feature').where({ id: 2 }).update({ title: 'Second' }),
+            db.orm.Task.variant('feature').where({ id: 2 }).updateFirst({ title: 'Second' }),
           ),
           stored: await db.orm.Task.orderBy((task) => task.id.asc()).all(),
         }).toEqual(
@@ -350,17 +350,20 @@ export function describeOrmWritesReadingOwnTable(server: LiveServer): void {
           ),
           byKey: await outcome(
             sent,
-            db.orm.Task.variant('feature').where({ id: 1 }).select('id', 'title', 'type').delete(),
+            db.orm.Task.variant('feature')
+              .where({ id: 1 })
+              .select('id', 'title', 'type')
+              .deleteFirst(),
           ),
           first: await outcome(
             sent,
             db.orm.Task.variant('feature')
               .orderBy((task) => task.id.asc())
-              .delete(),
+              .deleteFirst(),
           ),
           second: await db.orm.Task.variant('feature')
             .orderBy((task) => task.id.asc())
-            .delete(),
+            .deleteFirst(),
           remaining: await db.orm.Task.orderBy((task) => task.id.asc()).all(),
         }).toEqual(
           runs

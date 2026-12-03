@@ -143,6 +143,12 @@ describe('contract emit', () => {
     });
   });
 
+  it('asks the operation to give the snapshot of this contract the emitted profile', async () => {
+    await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+
+    expect(executeContractEmit.mock.calls[0]?.[0]).toMatchObject({ updateSnapshotProfile: true });
+  });
+
   it('resolves relative config paths against the --config file, not the working directory', async () => {
     const configDir = join(PROJECT_DIR, 'sub');
     const config = ormConfig({
@@ -324,6 +330,169 @@ describe('contract emit', () => {
 
       expect(run.presented?.data).toMatchObject({ pinnedFiles });
     });
+  });
+
+  describe('a snapshot it gives the emitted profile', () => {
+    const rewrittenSnapshot = {
+      dir: join(PROJECT_DIR, 'migrations', 'snapshots', 'c'.repeat(64)),
+      previousProfileHash: 'stale-profile-hash',
+      profileHash: 'profile-hash',
+    };
+
+    beforeEach(() => {
+      executeContractEmit.mockResolvedValue(emitResult({ rewrittenSnapshot }));
+    });
+
+    it('says so after the hashes, naming the snapshot and its old profile hash', async () => {
+      const run = await harness().run(['contract', 'emit'], {
+        cwd: PROJECT_DIR,
+        isTty: { stdout: true },
+      });
+
+      expect(run.presented?.presentation.human.slice(-2)).toEqual([
+        {
+          kind: 'summary',
+          status: 'ok',
+          text: 'Updated the required capabilities and profile hash in the snapshot of this contract. Commit it: db migrate --to <ref> signs databases with it.',
+        },
+        {
+          kind: 'fields',
+          rows: [
+            { label: 'snapshot', value: `migrations/snapshots/${'c'.repeat(64)}` },
+            {
+              label: 'old profileHash',
+              value: [{ text: 'stale-profile-hash', tone: 'identifier' }],
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('writes its path to stdout after the contract files', async () => {
+      const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
+
+      expect(run.stdout).toBe(
+        [
+          'generated/contract.json',
+          'generated/contract.d.ts',
+          `migrations/snapshots/${'c'.repeat(64)}`,
+          '',
+        ].join('\n'),
+      );
+    });
+
+    it('carries it in the JSON document', async () => {
+      const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+
+      expect(run.presented?.data).toMatchObject({ rewrittenSnapshot });
+    });
+  });
+
+  describe('a snapshot it could not give the emitted profile', () => {
+    const reason =
+      'It fails validation: execution.mutations.defaults[0].ref.table must be removed.';
+    const dir = join(PROJECT_DIR, 'migrations', 'snapshots', 'c'.repeat(64));
+    const snapshotLeftAlone = {
+      dir,
+      kind: 'fails-validation',
+      reason,
+      refusedByReaders: true,
+    } as const;
+    const snapshot = `migrations/snapshots/${'c'.repeat(64)}`;
+    const REFUSED = 'Commands that read the snapshot, such as db migrate --to <ref>, refuse it.';
+    const SIGNED_WITH_ITS_PROFILE =
+      'Commands that read the snapshot, such as db migrate --to <ref>, read it as it is and sign new databases with its profile, not the emitted one.';
+    const BRING_UP_TO_DATE =
+      "Bring the snapshot to this release's form, with the upgrade guide's steps for the release it was written by, or restore it from version control, then run contract emit again.";
+    const RESTORE = 'Restore the snapshot from version control, then run contract emit again.';
+    const warning = {
+      code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
+      severity: 'warn',
+      summary: `contract emit did not give the snapshot ${snapshot} the emitted required capabilities and profile hash`,
+      why: `${reason} ${REFUSED}`,
+      nextActions: [{ kind: 'user-choice', label: BRING_UP_TO_DATE }],
+      meta: { snapshot, kind: 'fails-validation', reason },
+    };
+
+    beforeEach(() => {
+      executeContractEmit.mockResolvedValue(emitResult({ snapshotLeftAlone }));
+    });
+
+    async function warningFor(left: ContractEmitResult['snapshotLeftAlone']) {
+      executeContractEmit.mockResolvedValue(emitResult({ snapshotLeftAlone: left }));
+      const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+      const terminal = run.json.at(-1);
+      const diagnostic =
+        terminal?.kind === 'result' && terminal.envelope.ok
+          ? terminal.envelope.diagnostics?.[0]
+          : undefined;
+      return { why: diagnostic?.why, fix: diagnostic?.nextActions?.[0]?.label };
+    }
+
+    it('is a warning of the result in --json, and the command still succeeds', async () => {
+      const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
+
+      expect(run.exitCode).toBe(0);
+      const terminal = run.json.at(-1);
+      expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+        ok: true,
+        diagnostics: [warning],
+      });
+    });
+
+    it('is printed to a person, naming the snapshot, the reason and what reading it does', async () => {
+      const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
+
+      expect(run.exitCode).toBe(0);
+      const printed = stripAnsi(run.stderr).replace(/\s+/g, ' ');
+      expect({
+        snapshot: printed.includes(snapshot),
+        reason: printed.includes(reason),
+        refused: printed.includes(REFUSED),
+      }).toEqual({ snapshot: true, reason: true, refused: true });
+    });
+
+    it.each([
+      ['unreadable', 'It cannot be read: Unexpected end of JSON input.', RESTORE],
+      [
+        'content-mismatch',
+        'Its content fails the hash check: it recomputes to another hash.',
+        RESTORE,
+      ],
+    ] as const)(
+      'says commands refuse a snapshot that is %s, and to restore it',
+      async (kind, why, fix) => {
+        expect(await warningFor({ dir, kind, reason: why, refusedByReaders: true })).toEqual({
+          why: `${why} ${REFUSED}`,
+          fix,
+        });
+      },
+    );
+
+    it.each([
+      [
+        'other-target',
+        'It is a contract for the target "sqlite", and the emitted contract is for "postgres".',
+        RESTORE,
+      ],
+      [
+        'no-profile',
+        'It has no list of required capabilities or no profile hash: requiredCapabilities must be an array.',
+        BRING_UP_TO_DATE,
+      ],
+    ] as const)(
+      'says what commands do with a snapshot of kind %s, by whether they refuse it',
+      async (kind, why, fix) => {
+        expect(await warningFor({ dir, kind, reason: why, refusedByReaders: false })).toEqual({
+          why: `${why} ${SIGNED_WITH_ITS_PROFILE}`,
+          fix,
+        });
+        expect(await warningFor({ dir, kind, reason: why, refusedByReaders: true })).toEqual({
+          why: `${why} ${REFUSED}`,
+          fix,
+        });
+      },
+    );
   });
 
   it('omits the execution hash the emitter did not produce', async () => {

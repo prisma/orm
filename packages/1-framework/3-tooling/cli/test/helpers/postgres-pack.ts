@@ -6,6 +6,6 @@ export const postgresPack: TargetPackRef<'sql', 'postgres'> = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
 };

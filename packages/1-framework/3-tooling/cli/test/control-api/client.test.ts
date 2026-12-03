@@ -9,6 +9,7 @@ import type {
   ControlTargetDescriptor,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
+import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import { notOk, ok } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
 import { createContract, timeouts } from '@repo/test-utils';
@@ -928,6 +929,99 @@ describe('ControlClient progress emission', () => {
 
       expect(capturedSpace).toBeUndefined();
       expect(entries).toEqual(expectedEntries);
+    });
+  });
+
+  describe('the Prisma space', () => {
+    const prismaRow = {
+      storageHash: 'prisma-head',
+      profileHash: 'profile',
+      contractJson: null,
+      canonicalVersion: null,
+      updatedAt: new Date('2026-12-02T00:00:00.000Z'),
+      appTag: null,
+      meta: {},
+      invariants: [],
+    };
+    const appRow = { ...prismaRow, storageHash: 'app-head' };
+
+    it('is not among the signatures readAllSignatures returns', async () => {
+      const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
+        createMockComponents();
+      mockFamilyInstance.readAllSignatures = async () =>
+        new Map([
+          [PRISMA_SPACE_ID, prismaRow],
+          ['app', appRow],
+        ]);
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+        driver: mockDriverDescriptor,
+      });
+
+      await client.connect('postgres://test');
+      const signatures = await client.readAllSignatures();
+      await client.close();
+
+      expect([...signatures]).toEqual([['app', appRow]]);
+    });
+
+    it('is not among the ledger entries readLedger returns for every space', async () => {
+      const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
+        createMockComponents();
+      const entry = {
+        migrationName: '001_init',
+        migrationHash: 'mig',
+        from: null,
+        to: 'dest',
+        appliedAt: new Date('2026-12-02T00:00:00.000Z'),
+        operationCount: 1,
+      };
+      mockFamilyInstance.readLedger = async () => [
+        { ...entry, space: PRISMA_SPACE_ID },
+        { ...entry, space: 'app' },
+      ];
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+        driver: mockDriverDescriptor,
+      });
+
+      await client.connect('postgres://test');
+      const entries = await client.readLedger();
+      await client.close();
+
+      expect(entries).toEqual([{ ...entry, space: 'app' }]);
+    });
+
+    it('returns its own ledger entries when asked for it by name', async () => {
+      const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
+        createMockComponents();
+      const entry = {
+        space: PRISMA_SPACE_ID,
+        migrationName: '20261126T1200_create_prisma_tables',
+        migrationHash: 'mig',
+        from: null,
+        to: 'dest',
+        appliedAt: new Date('2026-12-02T00:00:00.000Z'),
+        operationCount: 1,
+      };
+      mockFamilyInstance.readLedger = async ({ space }) =>
+        space === PRISMA_SPACE_ID ? [entry] : [];
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+        driver: mockDriverDescriptor,
+      });
+
+      await client.connect('postgres://test');
+      const entries = await client.readLedger(PRISMA_SPACE_ID);
+      await client.close();
+
+      expect(entries).toEqual([entry]);
     });
   });
 

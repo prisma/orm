@@ -8,7 +8,11 @@ import { createMockRuntime, getTestContext, withCapabilities } from './helpers';
 
 const flags = baseContract.requiredCapabilities;
 
-function postsWith<Caps extends Record<string, Record<string, boolean>>>(capabilities: Caps) {
+function without<const Removed extends string>(removed: Removed) {
+  return flags.filter((key): key is Exclude<(typeof flags)[number], Removed> => key !== removed);
+}
+
+function postsWith<Caps extends readonly string[]>(capabilities: Caps) {
   const contract = withCapabilities(baseContract, capabilities);
   return new Collection(
     { runtime: createMockRuntime(), context: { ...getTestContext(), contract } },
@@ -29,16 +33,10 @@ test('the four methods take options on a contract with every flag', () => {
 });
 
 test('each method is unusable without its flag', () => {
-  const noForUpdate = postsWith({ ...flags, db: { ...flags.db, forUpdate: false } });
-  const noForShare = postsWith({ ...flags, db: { ...flags.db, forShare: false } });
-  const noForNoKeyUpdate = postsWith({
-    ...flags,
-    db: { ...flags.db, forNoKeyUpdate: false },
-  });
-  const noForKeyShare = postsWith({
-    ...flags,
-    db: { ...flags.db, forKeyShare: false },
-  });
+  const noForUpdate = postsWith(without('db.forUpdate'));
+  const noForShare = postsWith(without('db.forShare'));
+  const noForNoKeyUpdate = postsWith(without('db.forNoKeyUpdate'));
+  const noForKeyShare = postsWith(without('db.forKeyShare'));
 
   // @ts-expect-error forUpdate needs db.forUpdate
   noForUpdate.forUpdate();
@@ -53,7 +51,7 @@ test('each method is unusable without its flag', () => {
 });
 
 test('every method is unusable without db.lockOf', () => {
-  const noLockOf = postsWith({ ...flags, db: { ...flags.db, lockOf: false } });
+  const noLockOf = postsWith(without('db.lockOf'));
 
   // @ts-expect-error forUpdate needs db.lockOf
   noLockOf.forUpdate();
@@ -68,8 +66,8 @@ test('every method is unusable without db.lockOf', () => {
 });
 
 test('each option is absent without its flag', () => {
-  const noNowait = postsWith({ ...flags, db: { ...flags.db, lockNowait: false } });
-  const noSkipLocked = postsWith({ ...flags, db: { ...flags.db, lockSkipLocked: false } });
+  const noNowait = postsWith(without('db.lockNowait'));
+  const noSkipLocked = postsWith(without('db.lockSkipLocked'));
 
   // @ts-expect-error nowait needs db.lockNowait
   noNowait.forUpdate({ nowait: true });
@@ -111,5 +109,5 @@ test('a filtered collection stays filtered after each method', () => {
   expectTypeOf(filtered.forNoKeyUpdate()).toEqualTypeOf<Filtered<PostCollection>>();
   expectTypeOf(filtered.forShare()).toEqualTypeOf<Filtered<PostCollection>>();
   expectTypeOf(filtered.forKeyShare()).toEqualTypeOf<Filtered<PostCollection>>();
-  filtered.forUpdate().update({ title: 'x' });
+  filtered.forUpdate().updateFirst({ title: 'x' });
 });

@@ -212,7 +212,7 @@ describe('on a custom class, every conditional form reduces to the class', () =>
     // @ts-expect-error cursor needs an orderBy on every branch
     posts.cursor({ id: 1 });
     // @ts-expect-error update needs a where on every branch
-    posts.update({ title: 'x' });
+    posts.updateFirst({ title: 'x' });
   });
 });
 

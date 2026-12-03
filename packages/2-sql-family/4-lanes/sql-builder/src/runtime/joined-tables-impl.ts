@@ -54,7 +54,7 @@ export class JoinedTablesImpl<QC extends QueryContext, AvailableScope extends Sc
   }
 
   lateralJoin = this._gate(
-    { db: { lateral: true } },
+    'db.lateral',
     'lateralJoin',
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,
@@ -73,7 +73,7 @@ export class JoinedTablesImpl<QC extends QueryContext, AvailableScope extends Sc
   ) as JoinedTables<QC, AvailableScope>['lateralJoin'];
 
   outerLateralJoin = this._gate(
-    { db: { lateral: true } },
+    'db.lateral',
     'outerLateralJoin',
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,
@@ -176,7 +176,11 @@ export class JoinedTablesImpl<QC extends QueryContext, AvailableScope extends Sc
         other.getJoinOuterScope() as Other[typeof JoinOuterScope],
       ),
     ) as FieldProxy<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>>;
-    const fns = createFunctions<QC>(this.ctx.queryOperationTypes, this.ctx.rawCodecInferer);
+    const fns = createFunctions<QC>(
+      this.ctx.queryOperationTypes,
+      this.ctx.rawCodecInferer,
+      this.ctx.booleanCodecId,
+    );
     const onResult = onExpr(fieldProxy, fns);
     const joinAst = new JoinAst(joinType, other.buildAst(), onResult.buildAst());
 

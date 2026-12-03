@@ -178,13 +178,13 @@ export function addUpdateFirst(
   set: Readonly<Record<string, unknown>>,
   keyFilters: KeyFilters,
 ): void {
-  const find = addFindOfFirstRelated(b, collection, 'update()', keyFilters);
+  const find = addFindOfFirstRelated(b, collection, 'updateFirst()', keyFilters);
   updateRows(b, modelOf(collection), set, {
     where: whereOf(collection),
     filters: [{ from: find, columns: sameRowColumns(collection) }, ...keyFilters.filters],
     links: keyFilters.links,
     payloads: [],
-    owner: { operation: 'update', modelName: collection.modelName },
+    owner: { operation: 'updateFirst', modelName: collection.modelName },
     returns: 'count',
     shape: shapeOf(collection),
     afterWrite: undefined,
@@ -197,7 +197,7 @@ export function addDeleteFirst(
   keyFilters: KeyFilters,
   unlinkFound?: (found: NodeId) => void,
 ): void {
-  const find = addFindOfFirstRelated(b, collection, 'delete()', keyFilters);
+  const find = addFindOfFirstRelated(b, collection, 'deleteFirst()', keyFilters);
   unlinkFound?.(find);
   const byFoundKey = [{ from: find, columns: sameRowColumns(collection) }];
   deleteRows(
@@ -238,7 +238,7 @@ export function updateFirstGraph(
   const set = mappedUpdateRow(collection, data);
   const bare = Object.keys(set).length === 0 && relationMutations.length === 0;
   if (!bare) {
-    requireIdentityColumns(collection, 'update()');
+    requireIdentityColumns(collection, 'updateFirst()');
     requireIdentityColumnsForIncludes(collection);
   }
   const first = addFindOfFirstRow(b, collection, bare ? selectRowsAst : selectIdentityAst);
@@ -255,7 +255,7 @@ export function updateFirstGraph(
   const parent: ParentRow = { rowBeforeWrite: find, setValues: set };
   const before = addBeforeWrite(b, model, parent, relationMutations);
   const values = withUpdateDefaults(collection, set, before);
-  const owner = { operation: 'update', modelName: collection.modelName };
+  const owner = { operation: 'updateFirst', modelName: collection.modelName };
   if (Object.keys(values).length === 0 && before.keys.length === 0) {
     addAfterWrite(b, model, { ...parent, node: find }, relationMutations);
     b.graph.setResult(
@@ -289,7 +289,7 @@ export function updateFirstGraph(
 export function deleteFirstGraph(collection: DescribeCollectionRowsOptions): Graph {
   const { state } = collection;
   const b = builderOf(collection);
-  requireIdentityColumns(collection, 'delete()');
+  requireIdentityColumns(collection, 'deleteFirst()');
   const first = addFindOfFirstRow(b, collection, selectRowsAst);
   if (first === undefined) {
     return b.graph;
@@ -319,7 +319,7 @@ function keepRowsTheDeleteRemoved(
   const { graph } = b;
   if (
     graph.result === deleted ||
-    !hasContractCapability(collection.context.contract, 'returning')
+    !hasContractCapability(collection.context.contract, 'db.returning')
   ) {
     return;
   }
@@ -511,7 +511,7 @@ export function upsertGraph(
   const { root } = state.tables;
   const b = builderOf(collection);
   requireIdentityColumnsForIncludes(collection);
-  const targeted = hasContractCapability(contract, 'insertOnConflictTarget');
+  const targeted = hasContractCapability(contract, 'db.insertOnConflictTarget');
   if (!targeted) {
     requireOnlyCollidingKey(context, modelOf(collection), create, conflictColumns, 'upsert()');
   }

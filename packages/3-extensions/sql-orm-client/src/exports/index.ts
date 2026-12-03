@@ -1,3 +1,4 @@
+export type { FunctionCondition } from '@internal/sql-relational-core/functions';
 export { Collection } from '../collection';
 export type {
   CollectionMethodNameClash,
@@ -69,7 +70,6 @@ export type {
   CreateInput,
   DefaultCollectionTypeState,
   DefaultModelRow,
-  FunctionCondition,
   IncludeExpr,
   IncludeScalar,
   ModelAccessor,
@@ -93,6 +93,7 @@ export type {
   RelationsOf,
   RuntimeQueryable,
   ScalarUpdateInput,
+  ScalarUpdateValues,
   ShorthandWhereFilter,
   ToManyRelationAccessor,
   ToOneRelationAccessor,

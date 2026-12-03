@@ -13,7 +13,7 @@ type EnumContract = {
   readonly targetFamily: 'sql';
   readonly roots: Record<string, never>;
   readonly storage: StorageBase<'abc'>;
-  readonly requiredCapabilities: Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities: readonly string[];
   readonly extensions: Record<string, never>;
   readonly profileHash: ProfileHashBase<'def'>;
   readonly meta: Record<string, never>;

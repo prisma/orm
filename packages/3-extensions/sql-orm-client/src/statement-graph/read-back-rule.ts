@@ -17,7 +17,7 @@ import { Update } from './update';
 type Write = Insert | Update | Delete;
 
 /**
- * Writes that return rows (`create()`, `createAll()`, `update()`, `updateAll()`, `upsert()`) read the rows back after writing them, because on a database without `RETURNING` a write does not report what it wrote.
+ * Writes that return rows (`create()`, `createAll()`, `updateFirst()`, `updateAll()`, `upsert()`) read the rows back after writing them, because on a database without `RETURNING` a write does not report what it wrote.
  *
  * With `RETURNING` the write reports those rows itself, so the read-back is not needed. A read-back that loads includes stays, since `RETURNING` cannot load related rows.
  */

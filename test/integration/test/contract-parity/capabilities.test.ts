@@ -46,7 +46,7 @@ describe('the capabilities of a defineContract contract are those of the emitted
   });
 
   it('includes the capabilities its type claims', () => {
-    expect(postgresParitySource.requiredCapabilities.db.distinctOn).toBe(true);
-    expect(sqliteParitySource.requiredCapabilities.db.returning).toBe(true);
+    expect(postgresParitySource.requiredCapabilities).toContain('db.distinctOn');
+    expect(sqliteParitySource.requiredCapabilities).toContain('db.returning');
   });
 });

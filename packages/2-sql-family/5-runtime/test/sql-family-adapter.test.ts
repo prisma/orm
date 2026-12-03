@@ -23,14 +23,14 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
 const testProfile: AdapterProfile = {
   id: 'test/default@1',
   target: 'postgres',
-  capabilities: {},
+  capabilities: [],
   readSignature: async () => ({ kind: 'absent' }),
 };
 

@@ -32,6 +32,7 @@ import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { SignJWT } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { supabase } from '../src/exports/runtime';
+import { grantDevDatabaseSchema } from './fixtures/dev-database-grants';
 import type { Contract } from './fixtures/example-app/contract';
 import contractJson from './fixtures/example-app/contract.json' with { type: 'json' };
 import { createDb, fixtureJwt } from './fixtures/example-app/db';
@@ -67,23 +68,7 @@ async function applyGrantsFixture(connectionString: string): Promise<void> {
     // No public.profile grants: the restored fixture carries real Supabase's
     // default privileges for the postgres role, so tables dbInit creates in
     // public already grant the platform roles — RLS scopes the rows.
-
-    // PGlite uses a single connection, so the @prisma/dev WAL drain query
-    // (DELETE FROM "_prisma_dev_wal"."events" RETURNING ...) can fire while one
-    // of our role-bound transactions is active. Each role therefore needs full
-    // rights on the WAL schema — not just INSERT for the capture trigger, but
-    // also DELETE for the drain, EXECUTE for the capture function, and USAGE on
-    // the sequence.
-    await pg.query('GRANT USAGE ON SCHEMA _prisma_dev_wal TO anon, authenticated, service_role');
-    await pg.query(
-      'GRANT ALL ON ALL TABLES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-    );
-    await pg.query(
-      'GRANT ALL ON ALL SEQUENCES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-    );
-    await pg.query(
-      'GRANT EXECUTE ON FUNCTION _prisma_dev_wal.capture_event() TO anon, authenticated, service_role',
-    );
+    await grantDevDatabaseSchema(pg);
   });
 }
 

@@ -11,7 +11,7 @@ ADR 335 decides that a contract lists the capabilities it requires, that signing
 
 ## A contract source given no capabilities is not refused
 
-A config built without the PostgreSQL package's `defineConfig` that forgets `postgresRequiredCapabilities` emits a contract with no database capabilities, and nothing refuses it. Refusing it needs the SQL family to know that a target expects some. Done is a refusal at emit that names the missing call.
+A config built without the PostgreSQL package's `defineConfig` that forgets `requiredCapabilities` in the source options, or gives an empty list, emits a contract with no capabilities, and nothing refuses it. Refusing it needs the SQL family to know that a target expects some. Done is a refusal at emit that names the missing option.
 
 ## What the ORM client does without interactive transactions
 
@@ -39,7 +39,7 @@ ADR 207 calls an optional method on a family instance a capability (`SchemaViewC
 
 ## ADR 065's schema and the subsystem docs' older capability examples
 
-ADR 065's "Capability schema" section and its profile hash formula describe an earlier design: a versioned schema with `schemaVersion` and enum and number values. A contract stores `Record<string, Record<string, boolean>>`, and the profile hash is ADR 004's. `5. Adapters & Targets.md` still lists keys that exist nowhere (`join.lateral`, `index.partial` and others, in its examples after the capability list) and a "Capability stability contract" with reserved namespaces that the code does not have. Done is each describing what the code does, edited in place. Found by the review of this project's documentation; outside what this project changes.
+ADR 065's "Capability schema" section and its profile hash formula describe an earlier design: a versioned schema with `schemaVersion` and enum and number values. A contract stores a sorted list of capability keys, and the profile hash is ADR 004's. `5. Adapters & Targets.md` still lists keys that exist nowhere (`join.lateral`, `index.partial` and others, in its examples after the capability list) and a "Capability stability contract" with reserved namespaces that the code does not have. Done is each describing what the code does, edited in place. Found by the review of this project's documentation; outside what this project changes.
 
 ## A driver instance that does not declare its capabilities
 

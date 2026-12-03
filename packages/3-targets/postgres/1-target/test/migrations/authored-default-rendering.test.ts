@@ -47,7 +47,7 @@ function expectedColumn(dataType: string, codecId: string, expression: string): 
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

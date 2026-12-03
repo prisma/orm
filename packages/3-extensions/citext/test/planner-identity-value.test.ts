@@ -64,7 +64,7 @@ async function planAddingNotNullEmailToPopulatedUserTable() {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   } as const;

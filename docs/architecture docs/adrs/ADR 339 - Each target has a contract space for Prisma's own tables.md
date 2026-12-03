@@ -52,7 +52,7 @@ Three things differ from an extension's space:
 - **It is applied before anything is read.** Every command reads the rows of all spaces and the policies before the runner starts, and plans from what it read. A migration of these tables that ran inside the same runner call would move the rows after the plans were made.
 - **It is not part of the list of spaces built from the repository.** So no command lists it and no folder under `migrations/` is written for it. The checks for rows of undeclared spaces count it as declared. `migration log` does not show its ledger rows; a user can read them in the table.
 
-The phase is run by the control client, the programmatic interface the commands are built on, so a program that uses the client gets it too. Code that reaches the runner or the sign path without the client does not, so a program that does that calls `bringPrismaSpaceUpToDate` on the client first. On PostgreSQL such a caller is refused before anything runs when the tables do not exist in `prisma`, which includes a database still in a release candidate's schema, with `MIGRATION.PRISMA_TABLES_MISSING`. A caller whose tables exist but are at an older contract of the space is not refused; it runs against tables that lack only what later releases added.
+The phase is run by the control client, the programmatic interface the commands are built on, so a program that uses the client gets it too. Code that reaches the runner or the sign path without the client does not, so a program that does that calls `bringPrismaSpaceUpToDate` on the client first. On PostgreSQL such a caller is refused before anything runs when the tables do not exist in `prisma`, which includes a database still in a release candidate's schema, with `MIGRATION.PRISMA_TABLES_MISSING`. A caller whose tables exist but are at an older contract of the space is not refused; it runs against tables that lack only what later releases added. The client's lists, `readAllSignatures()` and `readLedger()` with no space, leave out the Prisma space's rows, so a program that reads them sees every other space the database records but never Prisma's own; the commands read those rows from the family instance, below the client.
 
 ### The phase commits before the command's own checks
 
@@ -115,7 +115,7 @@ The runner takes its lock before it applies anything, and the phase read the spa
 
 ## Where this stands
 
-PostgreSQL follows this record. SQLite, MySQL, MariaDB and MongoDB still create their tables with `CREATE … IF NOT EXISTS` or on first write, and their descriptors carry no space, so the phase does nothing for them. They move to it in a later change, and this section is removed when they have.
+PostgreSQL and SQLite follow this record. MySQL, MariaDB and MongoDB still create their tables with `CREATE … IF NOT EXISTS` or on first write, and their descriptors carry no space, so the phase does nothing for them. They move to it in a later change, and this section is removed when they have.
 
 ## Consequences
 
