@@ -2334,6 +2334,9 @@ importers:
 
   packages/2-mongo-family/2-authoring/contract-ts:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/config':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../1-framework/1-core/config
@@ -3996,6 +3999,9 @@ importers:
 
   packages/3-targets/mongo/1-target:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/cli':
         specifier: workspace:8.0.0-rc.25
         version: link:../../../1-framework/3-tooling/cli
@@ -4236,6 +4242,9 @@ importers:
 
   packages/3-targets/mongo/9-facade:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/adapter-mongo':
         specifier: workspace:8.0.0-rc.25
         version: link:../2-adapter
@@ -5999,6 +6008,9 @@ importers:
 
   packages/9-public/@prisma/orm-family-mongo:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
@@ -6285,6 +6297,9 @@ importers:
 
   packages/9-public/@prisma/orm-mongo:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       mongodb:
         specifier: ^7.0.0
         version: 7.5.0(socks@2.8.9)
@@ -6554,6 +6569,9 @@ importers:
 
   packages/9-public/@prisma/orm-target-mongo:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10

@@ -19,6 +19,7 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
+    "@formatjs/bigdecimal": "0.2.12",
     "@internal/adapter-mongo": "workspace:8.0.0-rc.25",
     "@internal/cli": "workspace:8.0.0-rc.25",
     "@internal/config": "workspace:8.0.0-rc.25",
