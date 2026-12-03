@@ -64,7 +64,7 @@ The callback form of `updateAll` and `updateAndCount`, released in `8.0.0-rc.26`
 
 ## `orm-update-input-scalar-field-expression`
 
-The object form of `updateFirst`, `updateAll` and `updateAndCount` now takes the values their callback returns: for each scalar field, a plain value or an expression, with the same checks. A call that passes an object to one of them compiles as before. `MutationUpdateInput`, the type of the object `updateFirst` takes, changed with it: the type of each scalar field includes `Expression`. With `data: MutationUpdateInput<Contract, 'Post'>`, these no longer compile:
+The object form of `updateFirst`, `updateAll` and `updateAndCount` now takes the values their callback returns: for each scalar field, a plain value or an expression, with the same checks. A call that passes an object to one of them compiles as before, except in the case `orm-update-function-on-model-without-relations` describes. `MutationUpdateInput`, the type of the object `updateFirst` takes, changed with it: the type of each scalar field includes `Expression`. With `data: MutationUpdateInput<Contract, 'Post'>`, these no longer compile:
 
 - reading a scalar field as a plain value, such as `const title: string | undefined = data.title`;
 - passing `data` as the `update` part of `upsert`, which takes plain values only.
