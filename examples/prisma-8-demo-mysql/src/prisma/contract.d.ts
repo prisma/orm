@@ -10,7 +10,9 @@ import type {
   FieldTypesFromDomain,
   NamespaceId,
   ProfileHashBase,
+  QueryOperationTypes as MysqlTargetQueryOps,
   RelationKeys,
+  SqlFamilyQueryOperationTypes,
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '@prisma/orm-mysql/contract-types';
@@ -23,7 +25,8 @@ export type ProfileHash =
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = Record<string, never>;
+export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes> &
+  MysqlTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {

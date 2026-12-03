@@ -107,9 +107,11 @@
 ./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-sqlite/adapter/codec-types, as types
+./contract-types: everything from @prisma/orm-target-sqlite/target/operation-types, as types
 ./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type JsonValue from @prisma/orm-target-sqlite/adapter/codec-types
 ./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
+./contract-types: export type SqlFamilyQueryOperationTypes from @prisma/orm-family-sql/relational-core/query-operations
 ./contract/types: everything from @prisma/orm-framework/contract/types
 ./contract/types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract/types: export type NonExhaustive from @prisma/orm-framework/utils/types

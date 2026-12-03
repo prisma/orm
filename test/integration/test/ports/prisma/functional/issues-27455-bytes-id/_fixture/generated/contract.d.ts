@@ -13,6 +13,7 @@ import type {
   ProfileHashBase,
   QueryOperationTypes as PgTargetQueryOps,
   RelationKeys,
+  SqlFamilyQueryOperationTypes,
   StorageHashBase,
   TypeMaps as TypeMapsType,
 } from '@internal/postgres/contract-types';
@@ -25,7 +26,8 @@ export type ProfileHash =
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = PgTargetQueryOps<CodecTypes>;
+export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes> &
+  PgTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
