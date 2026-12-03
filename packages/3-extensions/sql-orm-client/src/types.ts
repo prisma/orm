@@ -300,8 +300,10 @@ type MembershipCondition<
   ConditionCodecId extends string,
   FieldNullable extends boolean,
   ListOperand,
-> =  {
-  method(values: readonly Exclude<T, null>[] | ListOperand): FieldCondition<ConditionCodecId, FieldNullable>;
+> = {
+  method(
+    values: readonly Exclude<T, null>[] | ListOperand,
+  ): FieldCondition<ConditionCodecId, FieldNullable>;
   method(values: readonly T[]): FieldCondition<ConditionCodecId, true>;
 }['method'];
 
