@@ -1,10 +1,15 @@
 import type { PrismaConfig } from '@internal/config/config-types';
+import { sqliteDriverCapabilities } from '@internal/driver-sqlite/capabilities';
 import { sqliteCapabilitiesByVersion } from '@internal/target-sqlite/server-version';
+import { SQLITE_NEWEST_VERSION } from '@internal/target-sqlite/server-version-range';
 import { resolve } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { defineConfig } from '../../src/config/define-config';
 import { defineContract } from '../../src/contract/define-contract';
-import { sqlite3_38, sqliteDriver } from '../../src/exports/contract-builder';
+import { requiredCapabilityLists } from '../../src/contract/required-capability-lists';
+import * as configExports from '../../src/exports/config';
+import * as contractBuilderExports from '../../src/exports/contract-builder';
+import { sqlite3_38 } from '../../src/exports/contract-builder';
 import { createSqliteControlClient } from '../../src/exports/control';
 
 const schemaPath = resolve(import.meta.dirname, '../fixtures/contract.prisma');
@@ -30,12 +35,9 @@ async function emittedCapabilities(config: PrismaConfig<'sql', 'sqlite'>): Promi
   }
 }
 
-const theAuthorsList = [
-  'conn.interactiveTransactions',
-  ...sqliteCapabilitiesByVersion['3.38'],
-].sort();
+const theAuthorsList = [...sqliteCapabilitiesByVersion['3.38']].sort();
 
-describe('contract emit writes exactly the list the author states, sorted', () => {
+describe('contract emit writes exactly the list the author states, sorted, leaving out what the stack provides that the author did not list', () => {
   it('for a TypeScript contract', async () => {
     const config = defineConfig({
       contract: `${resolve(import.meta.dirname, '../fixtures/required-list-contract')}.ts`,
@@ -45,7 +47,7 @@ describe('contract emit writes exactly the list the author states, sorted', () =
 
   it('for a Prisma schema contract', async () => {
     const config = defineConfig({
-      contract: { path: schemaPath, requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      contract: { path: schemaPath, requiredCapabilities: [...sqlite3_38] },
     });
     expect(await emittedCapabilities(config)).toEqual(theAuthorsList);
   });
@@ -103,6 +105,14 @@ describe('the contract entry of the config', () => {
     );
   });
 
+  it('refuses a contract that is neither a path nor an entry', () => {
+    expect(() => defineConfig({ contract: undefined } as never)).toThrow(
+      invalidArgument(
+        "The config names no contract. Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or to a Prisma schema's entry:\n\ncontract: { path: './prisma/contract.prisma', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }\n\nimport { sqlite3_38, sqliteDriver } from '@internal/sqlite/config';",
+      ),
+    );
+  });
+
   it('refuses a Prisma schema entry with no list or an empty one', () => {
     expect(() => defineConfig({ contract: { path: schemaPath } } as never)).toThrow(
       invalidArgument(
@@ -140,5 +150,18 @@ describe('the contract entry of the config', () => {
         'The TypeScript contract "./prisma/contract.ts" lists the capabilities it requires in defineContract. Remove requiredCapabilities from its contract entry in the config.',
       ),
     );
+  });
+});
+
+describe('the lists init writes and refusals show', () => {
+  it('are the newest version and the driver, by the names /config and /contract-builder export them under', () => {
+    const [newestRow, driver] = requiredCapabilityLists;
+    for (const exported of [configExports, contractBuilderExports]) {
+      const byName = new Map<string, unknown>(Object.entries(exported));
+      expect([byName.get(newestRow ?? ''), byName.get(driver ?? '')]).toEqual([
+        sqliteCapabilitiesByVersion[SQLITE_NEWEST_VERSION],
+        sqliteDriverCapabilities,
+      ]);
+    }
   });
 });

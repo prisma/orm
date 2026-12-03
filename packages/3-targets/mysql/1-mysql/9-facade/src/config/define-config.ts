@@ -7,6 +7,7 @@ import type { TargetPackRef } from '@internal/framework-components/components';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
+  contractNeitherPathNorEntry,
   prismaSchemaPathWithoutCapabilities,
   type RequiredCapabilitiesFix,
   requiredCapabilitiesFix,
@@ -97,7 +98,7 @@ function contractEntryOf(contract: unknown, fix: RequiredCapabilitiesFix): Untyp
     const entry = blindCast<UntypedEntry, 'an object with a path is a contract entry'>(contract);
     if (typeof entry.path === 'string') return entry;
   }
-  throw prismaSchemaPathWithoutCapabilities(String(contract), fix);
+  throw contractNeitherPathNorEntry(contract, fix);
 }
 
 const otherTypescriptExtensions: ReadonlySet<string> = new Set(['.mts', '.cts', '.tsx']);

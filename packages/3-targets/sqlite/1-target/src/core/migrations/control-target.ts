@@ -12,6 +12,7 @@ import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-pr
 import { SqlStorage } from '@internal/sql-contract/types';
 import { relationalNodeEntityKind, relationalNodeGranularity } from '@internal/sql-schema-ir/types';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
+import { blindCast } from '@internal/utils/casts';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
 import createTablesMetadata from '../../../migrations/20261201T1200_create_prisma_tables/migration.json' with {
   type: 'json',
@@ -76,10 +77,10 @@ export function createSqliteControlTargetDescriptor(
         return createSqliteMigrationPlanner(adapter);
       },
       createRunner(family) {
-        return createSqliteMigrationRunner(family, capabilitiesByVersion) as MigrationRunner<
-          'sql',
-          'sqlite'
-        >;
+        return blindCast<
+          MigrationRunner<'sql', 'sqlite'>,
+          'the SQL runner takes SQL per-space options; the framework types them as the generic MigrationRunnerPerSpaceOptions'
+        >(createSqliteMigrationRunner(family, capabilitiesByVersion));
       },
       contractToSchema(contract, frameworkComponents) {
         // The framework SPI types `contract` as the generic

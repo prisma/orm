@@ -1,4 +1,5 @@
 export {
+  contractNeitherPathNorEntry,
   prismaSchemaPathWithoutCapabilities,
   type RequiredCapabilitiesFix,
   requiredCapabilitiesFix,

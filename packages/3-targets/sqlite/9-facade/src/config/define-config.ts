@@ -6,6 +6,7 @@ import {
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
+  contractNeitherPathNorEntry,
   prismaSchemaPathWithoutCapabilities,
   requiredCapabilitiesFix,
   requiredCapabilitiesFor,
@@ -68,7 +69,7 @@ function contractEntryOf(contract: unknown): UntypedEntry {
     const entry = blindCast<UntypedEntry, 'an object with a path is a contract entry'>(contract);
     if (typeof entry.path === 'string') return entry;
   }
-  throw prismaSchemaPathWithoutCapabilities(String(contract), fix);
+  throw contractNeitherPathNorEntry(contract, fix);
 }
 
 /** The SQLite `defineConfig`. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema's entry: a `.prisma` file, a folder of them, or a glob, with the capabilities the contract requires. */
