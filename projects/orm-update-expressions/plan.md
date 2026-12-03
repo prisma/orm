@@ -20,10 +20,10 @@ The operator set the slice size: about 500 changed lines, 1000 at most. That is 
 | 7 | `variant-field-reads` | update | 4 | 450 |
 | 8 | `relation-conditions` | conditions | 2, 4 | 450 |
 | 9 | `numeric-fns` | operations | none | 600 |
-| 10 | `numeric-field-methods` | operations | 3, 4, 9 | 600 |
+| 10 | `numeric-field-methods` | operations | 3, 4, 9 | 800 |
 | 11 | `relation-count-value` | update | 4 | 400 |
 
-The total is about 5,950 lines, before the close-out pull request with its two ADRs.
+The total is about 6,150 lines, before the close-out pull request with its two ADRs.
 
 ### How the estimates were made
 
@@ -108,9 +108,9 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 - **Slice 9, `numeric-fns`** — `projects/orm-update-expressions/slices/numeric-fns/`
    - **Outcome:** `fns.add`, `fns.subtract` and `fns.multiply` exist in the SQL query builder on every SQL target, typed to return the codec of their first argument, with nullability from both arguments. `fns.divide` exists on Postgres, SQLite, MySQL and MariaDB with the result codec spec decision 13 names for each, and `fns.integerDivide` on SQLite, MySQL and MariaDB. The operator added division per target to this slice on 2026-11-30.
    - **Builds on:** None.
-   - **Hands to:** The operations in the registry of every SQL execution context, their declarations as type functions of the receiving field, the family's operation type in the `QueryOperationTypes` of every SQL contract, and the division operations of the Postgres, SQLite and MySQL targets with their declarations in the target's operation types.
-   - **Focus:** The operations and their declarations in `relational-core`, the optional member on `QueryOperationTypeEntry`, registration in `createExecutionContext`, the SQL emitter, the types of a contract authored in TypeScript, the re-export in each SQL target package, and the regenerated `contract.d.ts` files. The ORM's field methods and the ORM's `fns` are slice 10. Spec decisions 9, 11, 12, 13 and 14.
-   - **Estimate:** 600 — source 300, tests 260, README 40. About 350 regenerated `contract.d.ts` files come on top and are not counted. Delivered at about 1,500 hand-written changed lines and about 300 regenerated files, after division per target joined the slice; the operator accepted the size.
+   - **Hands to:** The operations in the registry of every SQL execution context, their `impl` types as generic functions written directly, the family's operation type in the `QueryOperationTypes` of every SQL contract, and the division operations of the Postgres, SQLite and MySQL targets with their declarations in the target's operation types.
+   - **Focus:** The operations and their `impl` types in `relational-core`, registration in `createExecutionContext`, the SQL emitter, the types of a contract authored in TypeScript, the re-export in each SQL target package, and the regenerated `contract.d.ts` files. The ORM's field methods and the ORM's `fns` are slice 10. Spec decisions 9, 11, 12, 13 and 14.
+   - **Estimate:** 600 — source 300, tests 260, README 40. About 350 regenerated `contract.d.ts` files come on top and are not counted. Delivered at about 1,350 hand-written changed lines and about 300 regenerated files, after division per target joined the slice; the operator accepted the size. The field-method declarations the estimate counted are not delivered: the operator moved them to slice 10 on 2026-12-03 (spec decision 12).
 
 - **Slice 3, `operation-results`** — `projects/orm-update-expressions/slices/operation-results/`
    - **Outcome:** The result of an operation called as a method on an ORM field is an expression. A predicate operation returns a typed condition; any other operation returns what a field of its return codec has. The result is nullable when the field is.
@@ -121,10 +121,10 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 
 - **Slice 10, `numeric-field-methods`** — `projects/orm-update-expressions/slices/numeric-field-methods/`
     - **Outcome:** In the ORM, `p.views.add(1)` is typed with the field's codec and nullability, chains with other operations, and works in `where`, `orderBy` and as an update value on Postgres, MySQL and SQLite. `fns.add` in an ORM callback has the same types. `divide` and `integerDivide` are methods of the fields whose codec the target's operation accepts, with the result codec of spec decision 13: `p.views.divide(3)` on an integer field is a real on SQLite and a decimal on MySQL and MariaDB, so it is not a value for `views` in an update there, and `p.views.integerDivide(3)` is.
-    - **Builds on:** Slice 9's operations and declarations, of the family and of the Postgres, SQLite and MySQL targets; slice 3's operation results; slice 4's callback form.
+    - **Builds on:** Slice 9's operations and their `impl` types, of the family and of the Postgres, SQLite and MySQL targets; slice 3's operation results; slice 4's callback form.
     - **Hands to:** The numeric operations in every place the spec names.
-    - **Focus:** Applying the type function in the ORM's field-method type and in the ORM's `fns` type (`OrmOperation` reads a generic signature at its constraints today), integration tests, the README section including division on each database, and the scorecard rows for atomic number operations. Spec decisions 12, 13 and 14.
-    - **Estimate:** 600 — source 160, tests 340, README and scorecard 100.
+    - **Focus:** The optional `method` member on `QueryOperationTypeEntry` and the method signatures of the numeric operations, in `relational-core` and in the Postgres, SQLite and MySQL targets, with `self` on their entries; putting `method` on an ORM field unchanged and using `impl` unchanged in the ORM's `fns` (`OrmOperation` reads a generic signature at its constraints today); the question spec decision 12 leaves open, which the operator answers before the first dispatch; integration tests, the README section including division on each database, and the scorecard rows for atomic number operations. Spec decisions 12, 13 and 14.
+    - **Estimate:** 800 — source 320, tests 380, README and scorecard 100. Raised from 600 on 2026-12-03: the method signatures of the family and of the three targets, which slice 9 was to hand over, are written in this slice (spec decision 12).
 
 ### The first "At a glance" call
 

@@ -4,6 +4,8 @@ _Parent project: `projects/orm-update-expressions/`. This is slice 9 of its plan
 
 > **Amended 2026-11-30 by the operator's decision.** The first version of this spec defined `divide` in the family with the template `({{self}} / {{arg0}})`. Tests on real databases showed that this cannot be read on MySQL for an integer column (MySQL returns a decimal, and the integer codec refuses it) and that on SQLite a plain-number divisor gives a fraction that an update stores in an integer column. The operator decided: `divide` moves out of the family into each target, returns a float on SQLite and a decimal on MySQL and MariaDB, and MySQL, MariaDB and SQLite gain integer division as a separate operation. Section 4 holds the design. This departs from decisions 11, 13 and 14 of the project spec as written; the operator amends `projects/orm-update-expressions/spec.md`, and the sentences that no longer match are listed at the end of section 4.
 
+> **Amended 2026-12-03 by the operator's decision.** The slice first declared each operation's field method as a type function of the field (`OperationMethod`, `ApplyOperationMethod` and an optional `fieldMethod` member in `@internal/sql-contract`) and derived `impl` from it. In the review of the pull request the operator decided that an operation's `impl` is a generic function written directly, and that the method form is a second generic signature in an optional `method` member, added in slice 10 (project spec, decision 12). The declaration and the helper types were removed. Sections 1, 2 and 4 and "What a spike found" describe the result.
+
 ## At a glance
 
 The SQL query builder's `fns` gains `add`, `subtract`, `multiply` and `divide` on Postgres, MySQL, MariaDB and SQLite, and integer division on MySQL, MariaDB and SQLite. `add`, `subtract` and `multiply` return an expression of their first argument's codec, nullable when either argument is; the SQL family contributes them itself. Each target contributes `divide` with the result type its database computes.
@@ -25,35 +27,18 @@ The snippets in this spec are illustrative. Before a dispatch treats one as fact
 
 The slice implements decisions 9 and 11 to 14 of the project spec, except for `divide`, which follows section 4. Two places where the spec's sketch cannot be written literally are listed under "What a spike found".
 
-### 1. The declaration: a type function of the receiving field (decision 12)
+### 1. The declaration: `impl` written directly (decision 12)
 
-`@internal/sql-contract/types` gains the base interface and its application, beside `QueryOperationTypesFunction` and `ApplyQueryOperationTypes`, which use the same pattern:
-
-```ts
-export interface OperationMethod {
-  readonly codecId: string;
-  readonly nullable: boolean;
-  readonly method: (...args: never[]) => QueryOperationReturn;
-}
-
-export type ApplyOperationMethod<
-  Declaration extends OperationMethod,
-  CodecId extends string,
-  Nullable extends boolean,
-> = (Declaration & { readonly codecId: CodecId; readonly nullable: Nullable })['method'];
-```
-
-`QueryOperationTypeEntry` gains one optional member that holds a declaration. It is type-only and never set at run time, like `input` on `ScopeField`:
+This slice adds nothing to `@internal/sql-contract`. `QueryOperationTypeEntry` is what it is on main:
 
 ```ts
 export type QueryOperationTypeEntry = {
   readonly self?: QueryOperationSelfSpec;
   readonly impl: (...args: never[]) => QueryOperationReturn;
-  readonly fieldMethod?: OperationMethod;
 };
 ```
 
-Slice 10 reads `fieldMethod` in the ORM. This slice only declares it.
+A numeric operation's `impl` is a generic function type with two overloads (section 2). Slice 10 adds the optional `method` member that decision 12 describes, and the method signatures of the numeric operations.
 
 ### 2. The numeric operations of the family (decisions 9, 13, 14)
 
@@ -62,25 +47,31 @@ Slice 10 reads `fieldMethod` in the ORM. This slice only declares it.
 The names this slice adds to `@internal/sql-relational-core` are exported from the path `query-operations`, published as `@prisma/orm-family-sql/relational-core/query-operations`. The operator decided this on 2026-12-01, after main stopped publishing the `functions` path (#31276); `functions` stays unpublished and keeps the names it has on main.
 
 ```ts
-type NumericMethod<CodecId extends string, Nullable extends boolean, CT extends CodecTypesBase> = {
-  (
-    other:
-      | Expression<{ codecId: CodecId; nullable: false; many?: never }>
-      | CodecValue<CodecId, false, CT>,
-  ): Expression<{ codecId: CodecId; nullable: Nullable }>;
-  (
-    other: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
-  ): Expression<{ codecId: CodecId; nullable: true }>;
-};
+export type SameCodecIds<CodecId extends string> = { readonly [K in CodecId]: K };
 
-interface NumericOperation<CT extends CodecTypesBase> extends OperationMethod {
-  readonly method: NumericMethod<this['codecId'], this['nullable'], CT>;
-}
+export type NumericOperationEntry<
+  CT extends CodecTypesBase,
+  ResultCodecIds extends Readonly<Record<string, string>> = SameCodecIds<NumericCodecId<CT>>,
+> = {
+  readonly impl: {
+    <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(
+      self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never }>,
+      other: NoInfer<
+        | Expression<{ codecId: CodecId; nullable: false; many?: never }>
+        | CodecValue<CodecId, false, CT>
+      >,
+    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: Nullable }>;
+    <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(
+      self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never }>,
+      other: NoInfer<Expression<{ codecId: CodecId; nullable: boolean; many?: never }>>,
+    ): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: true }>;
+  };
+};
 ```
 
-- The argument is a plain value of the codec's input type, or an expression of the same codec id as the field. An expression of another numeric codec, a value of another type and a plain `null` are compile errors.
-- The result has the field's codec id. It is nullable when the field is nullable or the argument is a nullable expression.
-- A helper type derives the generic `impl` behind `fns.add(self, other)` from the same declaration: `self` is an expression whose codec has the `numeric` trait in the contract's codec types, and the other parameters and the result are the declaration applied to `self`'s codec id and nullability. The signature is written once.
+- `ResultCodecIds` maps each codec id the operation accepts to the codec id of its result. The default maps every codec with the `numeric` trait in the contract's codec types to itself, which is what `add`, `subtract` and `multiply` use.
+- The argument is a plain value of the codec's input type, or an expression of the same codec id as the first argument. An expression of another numeric codec, a value of another type and a plain `null` are compile errors. `NoInfer` keeps TypeScript from inferring the union of two codec ids from the two parameters, which would accept an expression of another numeric codec.
+- The result is nullable when the first argument is nullable or the other argument is a nullable expression.
 
 The family's operation type and its form for a contract written in TypeScript:
 
@@ -96,9 +87,7 @@ export interface SqlFamilyQueryOperationTypesForCodecs extends QueryOperationTyp
 }
 ```
 
-where each entry is `{ impl: <derived>; fieldMethod?: NumericOperation<CT> }`.
-
-**The entries carry no `self` in this slice**, and neither do the targets' entries of section 4. The operator decided this on 2026-11-27. The ORM puts every operation registered with a `self` trait on matching fields, at run time (`model-accessor.ts`, the loop over `context.queryOperations.entries()`) and in its types (`FieldOperations`), and it would type these operations wrongly until slice 10 applies `fieldMethod`. An operation registered without `self` is put on no ORM field, the pattern ADR 206 describes for the `tsquery` parsers. Slice 10 adds `self` to the entries together with the ORM types. This changes what the plan's slice 9 entry hands over: the dispatch on the `numeric` trait for ORM fields (decision 9) arrives with slice 10. In the SQL query builder the restriction to numeric codecs does not depend on `self`; it is the type of `impl`'s first parameter.
+**The entries carry no `self` in this slice**, and neither do the targets' entries of section 4. The operator decided this on 2026-11-27. The ORM puts every operation registered with a `self` trait on matching fields, at run time (`model-accessor.ts`, the loop over `context.queryOperations.entries()`) and in its types (`FieldOperations`), and it would type these operations wrongly until slice 10 adds `method`. An operation registered without `self` is put on no ORM field, the pattern ADR 206 describes for the `tsquery` parsers. Slice 10 adds `self` to the entries together with the ORM types. This changes what the plan's slice 9 entry hands over: the dispatch on the `numeric` trait for ORM fields (decision 9) arrives with slice 10. In the SQL query builder the restriction to numeric codecs does not depend on `self`; it is the type of `impl`'s first parameter.
 
 At run time one factory returns the three entries. Each `impl` calls `buildOperation` with:
 
@@ -106,7 +95,7 @@ At run time one factory returns the three entries. Each `impl` calls `buildOpera
 - `returns`: `self`'s codec id, with `nullable` true when `self` or an expression argument is nullable.
 - `lowering`: one template per operation, the same on every target: `({{self}} + {{arg0}})`, `({{self}} - {{arg0}})`, `({{self}} * {{arg0}})`. The three SQL adapters render a template by substituting `{{self}}` and `{{argN}}` and add no parentheses of their own, so the template carries them.
 
-`@internal/sql-relational-core` exports what a target needs to declare an operation of the same form: the declaration `NumericOperation`, the helper that derives `impl` from a declaration, and the run-time builder of one entry from a name and a template.
+`@internal/sql-relational-core` exports what a target needs to declare an operation of the same form: the entry type `NumericOperationEntry` with its result codec map, `SameCodecIds`, and the run-time builder of one entry from a name and a template.
 
 ### 3. How the operations reach a stack (decision 11)
 
@@ -158,7 +147,7 @@ Rules that hold for every row above:
 
 - The other argument is typed as for `add`: a plain value of `self`'s codec input, or an expression of `self`'s codec id. Nullability follows decision 14.
 - A plain argument is bound with `self`'s codec reference.
-- Each target declares its own `fieldMethod` for slice 10, as a declaration whose result codec is computed from `this['codecId']`. No entry carries `self` in this slice.
+- Each target states a map from each codec id its operation accepts to the result's codec id and passes it to `NumericOperationEntry`. No target repeats the two overloads, and no entry carries `self` in this slice.
 - A target lists its integer codecs by id. No codec trait is added, because traits are declared under `packages/1-framework`.
 - When the result is `mysql/decimal@1`, the codec reference carries no precision and scale of the column, because MySQL widens the scale of a quotient. If the decimal codec cannot be referenced without them, the dispatch stops and reports.
 
@@ -178,10 +167,12 @@ Sentences of `projects/orm-update-expressions/spec.md` that no longer match and 
 
 ### What a spike found
 
-A type spike against the real Postgres codec types confirmed that decisions 12 to 14 can be written, with two changes of notation that keep the decisions as they are:
+A type spike against the real Postgres codec types, made for the first version of this slice, found two things about the declaration as a type function. They are kept as a record; the declaration was removed on 2026-12-03.
 
-- The sketch in decision 12 writes `this['codecId']` inside an object type (`Expression<{ codecId: this['codecId'] … }>`). TypeScript refuses that with TS2526. Passing `this['codecId']` and `this['nullable']` as type arguments to an alias (`NumericMethod` above) compiles and behaves as the decision describes.
-- Decision 14 makes the result depend on the argument's nullability. A generic `method` would do that, and then the helper that derives `impl` reads it at its constraints, which is the problem decision 12 names. Two non-generic overloads do it instead, and the helper reads both.
+- `this['codecId']` inside an object type is refused with TS2526, and passing it as a type argument to an alias compiles.
+- A helper that derives `impl` from a generic method reads the method at its constraints, so the dependence of the result on the argument's nullability (decision 14) was written as two overloads that are not generic.
+
+With `impl` written directly the two overloads are generic over the first argument's codec id and nullability, and the second parameter is wrapped in `NoInfer` (section 2).
 
 ### Contract impact
 
@@ -203,7 +194,6 @@ One vertical addition: the numeric operations, their declaration, and the places
 
 **In:**
 
-- `OperationMethod`, `ApplyOperationMethod` and the optional `fieldMethod` member in `@internal/sql-contract`.
 - The numeric operations, their types and their run-time entries in `@internal/sql-relational-core`.
 - Registration in `createExecutionContext`.
 - The SQL emitter, the family pack's type, `QueryOperationTypesFromDefinition`, and the re-export in every `contract-types` module a tracked contract is emitted against.
@@ -216,6 +206,7 @@ One vertical addition: the numeric operations, their declaration, and the places
 
 - The ORM's field methods (`p.views.add(1)`) and the ORM's `fns` types: slice 10. This slice changes no file under `packages/3-extensions/sql-orm-client/src`, and its entries carry no `self`, so no ORM field gains a method. The ORM's `fns` lists every registered operation, so `fns.add` and its siblings appear there, typed over any pair of numeric codecs until slice 10; this slice does not document or test them in the ORM.
 - `self: { traits: ['numeric'] }` on the four entries: slice 10.
+- The optional `method` member of an entry and the method signatures of the numeric operations (project spec, decision 12): slice 10. This slice changes no file under `packages/2-sql-family/1-core/contract/src`.
 - The callback form of ORM updates: slices 4 to 7.
 - Typed conditions: slices 1, 2, 3 and 8. `fns.gt(fns.add(…), 1)` returns whatever `fns.gt` returns on the branch.
 - Text operations, and any operation other than the four.

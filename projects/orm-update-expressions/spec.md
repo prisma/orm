@@ -98,21 +98,34 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
     - Accepted consequence: the registry refuses a second operation with a registered name (`CONTRACT.PACK_CONTRIBUTION_INVALID`), so a target or extension that registers an operation named like a family one fails when the execution context is created.
     - Rejected for `add`, `subtract` and `multiply`: each target's descriptor includes the operations in its `queryOperations` and `queryOperationTypes` slots. Every SQL target would have to repeat the declaration.
 
-12. **An operation whose result depends on the field it is called on declares its method as a type function of that field.** The declaration is an interface whose `method` member reads `this['codecId']` and `this['nullable']`, the pattern `QueryOperationTypesFunction` uses for codec types:
+12. **An operation whose result depends on the field it is called on declares its method form as a second generic signature.** The operator decided this on 2026-12-03, in the review of slice 9's pull request. The `impl` of such an operation is a generic function type written directly, as any other entry's `impl` is. `QueryOperationTypeEntry` ([`types.ts`](../../packages/2-sql-family/1-core/contract/src/types.ts)) gains one optional type-only member, `method`: the same signature with a `this` parameter in place of the first argument. One of the two overloads of `add`, as a sketch:
 
     ```ts
-    interface Add<CT> extends OperationMethod {
-      readonly method: (
-        other: CodecExpression<this['codecId'], boolean, CT>,
-      ) => Expression<{ codecId: this['codecId']; nullable: this['nullable'] }>;
-    }
+    type Add<CT> = {
+      readonly impl: <C extends NumericCodecId<CT>, N extends boolean>(
+        self: Expression<{ codecId: C; nullable: N }>,
+        other: CodecExpression<C, false, CT>,
+      ) => Expression<{ codecId: C; nullable: N }>;
+      readonly method?: <C extends NumericCodecId<CT>, N extends boolean>(
+        this: Expression<{ codecId: C; nullable: N }>,
+        other: CodecExpression<C, false, CT>,
+      ) => Expression<{ codecId: C; nullable: N }>;
+    };
     ```
 
-    - `QueryOperationTypeEntry` ([`types.ts`](../../packages/2-sql-family/1-core/contract/src/types.ts)) gains one optional type-only member that holds it.
-    - The ORM's field-method type applies it with the field's codec id and nullability when the member is present, and infers from `impl` as today otherwise, so no existing operation changes.
-    - A helper type derives the generic `impl` behind `fns.add(self, other)` from the same declaration, so the signature is written once.
+    - The ORM puts `method` on a field unchanged. TypeScript infers the codec id and the nullability from the field at the call.
+    - The ORM's `fns` uses the `impl` of such an operation unchanged, as the SQL query builder does.
+    - No lane reads the parameters or the result of a generic signature. An operation without `method` is typed as today, so no existing operation changes.
+    - Slice 9 writes `impl` only. Slice 10 adds `method` to the entry type and to the numeric operations of the family and of the targets.
 
-    Rejected: a generic `impl` that the ORM instantiates with the field's codec. TypeScript 5.9 substitutes each type parameter's constraint when a conditional type reads a generic function's arguments or return type, also when the first argument is fixed, so `p.views.add(1)` would be typed as any numeric codec. Rejected: numeric methods built into the ORM client beside the comparison methods, with `add` in `BuiltinFunctions`. Nothing would be registered, and a later operation that returns the codec of the field it is called on would have the same problem.
+    Open, for the operator at the start of slice 10: decision 5 gives the result of an operation what a field of its return codec has, and a lane cannot add that to the result of a generic signature it uses unchanged. A model of the types shows one way. Both signatures take one more type parameter for the kind of value the first argument is, inferred from a type-only member that ORM fields carry, and the result is a value of that kind: a plain expression in the SQL query builder, an ORM value in the ORM. Without that parameter the result of a numeric operation in the ORM is a plain expression, which is a value for an update but has no `asc()`, `desc()`, comparison or further operation method. The model compiles; it was not checked against the real types.
+
+    - Accepted consequence: the signature is written twice, once for each call form. TypeScript cannot derive one form from the other.
+    - Replaced: the declaration as a type function of the field, an interface whose `method` member reads `this['codecId']` and `this['nullable']`, held in an optional member of the entry, with a helper type that derives the generic `impl` from it. Slice 9 implemented it and removed it in review. The operator's reason: the operation registry holds `impl` as a function type so that an operation can be generic.
+    - Rejected: the ORM derives the field method from a generic `impl`. TypeScript 5.9 substitutes each type parameter's constraint when a conditional type reads a generic function's arguments or return type, also when the first argument is fixed, so `p.views.add(1)` would be typed as any numeric codec.
+    - Rejected: a table of method signatures by codec id, which the ORM would look the field's codec up in.
+    - Rejected: one signature whose call form is a parameter of its type alias, with the first argument written through two helper types.
+    - Rejected: numeric methods built into the ORM client beside the comparison methods, with `add` in `BuiltinFunctions`. Nothing would be registered, and a later operation that returns the codec of the field it is called on would have the same problem.
 
 13. **The numeric operations are `add`, `subtract`, `multiply` and `divide`, and on SQLite, MySQL and MariaDB also `integerDivide`.** They are expressions, so they are also used in `where` and `orderBy`, where `increment` and `decrement` would read as instructions. The Mongo query builder's expression helpers have the names `add`, `subtract`, `multiply` and `divide` too.
     - The argument is a plain value of the codec's input type or an expression of the same codec as the field. `p.price.multiply(p.qty)` with two different numeric codecs is rejected and written with `fns.raw`. Rejected: an expression of any numeric codec. The declared result codec would be wrong whenever the database widens the result, and accepting more later breaks no code while accepting less does.
