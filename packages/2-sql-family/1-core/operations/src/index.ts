@@ -7,6 +7,7 @@ import type {
 import { createOperationRegistry } from '@internal/operations';
 import type { QueryOperationTypeEntry } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
+import { RENAME_ADVICE } from './rename-advice';
 
 export interface SqlLoweringSpec {
   readonly targetFamily: 'sql';
@@ -96,9 +97,6 @@ export const objectMemberNames: ReadonlySet<string> = new Set([
   'then',
 ]);
 
-const RENAME_ADVICE =
-  'Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.';
-
 interface Registered {
   readonly name: string;
   readonly entry: SqlOperationEntry;
@@ -117,7 +115,7 @@ function refuseWithoutCodecToChooseBy(name: string, registered: readonly Registe
         samePackage
           ? `Package "${firstList.contributedBy}" provides the query operation "${name}" twice`
           : `Packages "${firstList.contributedBy}" and "${secondList.contributedBy}" both provide the query operation "${name}"`
-      } for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
+      } for list fields. List fields can have only one operation with a name. ${samePackage ? `Rename one of them in "${firstList.contributedBy}".` : RENAME_ADVICE}`,
       {
         meta: {
           operation: name,
@@ -135,7 +133,7 @@ function refuseWithoutCodecToChooseBy(name: string, registered: readonly Registe
   throw structuredError(
     'CONTRACT.PACK_CONTRIBUTION_INVALID',
     samePackage
-      ? `Package "${first.contributedBy}" provides the query operation "${name}" twice. One of them applies to no field, so it is called only as fns.${name} and must have a name of its own. ${RENAME_ADVICE}`
+      ? `Package "${first.contributedBy}" provides the query operation "${name}" twice. One of them applies to no field, so it is called only as fns.${name} and must have a name of its own. Rename one of them in "${first.contributedBy}".`
       : `Packages "${first.contributedBy}" and "${second.contributedBy}" both provide the query operation "${name}". The one from "${unbound.contributedBy}" applies to no field, so it is called only as fns.${name} and must have a name of its own. ${RENAME_ADVICE}`,
     {
       meta: { operation: name, packIds: [...new Set([first.contributedBy, second.contributedBy])] },

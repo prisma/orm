@@ -152,13 +152,13 @@ describe('SqlOperationRegistry', () => {
 
     expect(() => forLists.settle([], 'postgres')).toThrow(
       expect.objectContaining({
-        message: `Package "postgres" provides the query operation "contains" twice for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
+        message: `Package "postgres" provides the query operation "contains" twice for list fields. List fields can have only one operation with a name. Rename one of them in "postgres".`,
         meta: { operation: 'contains', packIds: ['postgres'] },
       }),
     );
     expect(() => unbound.settle([], 'postgres')).toThrow(
       expect.objectContaining({
-        message: `Package "postgres" provides the query operation "parse" twice. One of them applies to no field, so it is called only as fns.parse and must have a name of its own. ${RENAME_ADVICE}`,
+        message: `Package "postgres" provides the query operation "parse" twice. One of them applies to no field, so it is called only as fns.parse and must have a name of its own. Rename one of them in "postgres".`,
         meta: { operation: 'parse', packIds: ['postgres'] },
       }),
     );

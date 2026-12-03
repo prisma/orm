@@ -12,6 +12,7 @@ import {
   type SqlOperationDescriptors,
   type SqlQueryOperations,
 } from './index';
+import { RENAME_ADVICE } from './rename-advice';
 
 /** What settling reads of a target, adapter or extension descriptor, on either plane. */
 export interface SqlStackComponent {
@@ -25,9 +26,6 @@ export interface SqlStackComponents {
   readonly adapter: SqlStackComponent;
   readonly extensions: readonly SqlStackComponent[];
 }
-
-const RENAME_ADVICE =
-  'Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.';
 
 /**
  * Settles a SQL stack's query operations against its codecs and refuses the operations and aggregate operations that clash, so `contract emit` refuses exactly what the client refuses when it starts, since both call this. The name refusals are `createSqlOperationRegistry`'s; this adds the refusals between query and aggregate operations.
