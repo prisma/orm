@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { timeouts, withPostgresPort } from '../../../../_harness/postgres';
-import type { Contract } from './_fixture/generated/contract';
-import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
+import { timeouts, withPostgresPort } from '../_harness/postgres';
+import type { Contract } from '../ports/prisma/functional/blog-update/_fixture/generated/contract';
+import contractJson from '../ports/prisma/functional/blog-update/_fixture/generated/contract.json' with {
+  type: 'json',
+};
 
-describe('ports/prisma/functional/blog-update, updateAll with a field comparison', () => {
+describe('integration/updateAll with a field comparison on Postgres', () => {
   it(
     'stores the comparison as the value of a Boolean column',
     () =>
