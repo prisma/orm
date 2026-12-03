@@ -5063,8 +5063,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "251f4bebdb767510",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "56394db51d17c50f",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Inside a relation callback of updateFirst(), a relation's updateFirst() and updateAll() also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
     "path": "./orm-client",
@@ -5072,8 +5072,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "251f4bebdb767510",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "56394db51d17c50f",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Inside a relation callback of updateFirst(), a relation's updateFirst() and updateAll() also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
     "path": "./orm-client",
@@ -5081,8 +5081,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3dc9fc8ee7f1157c",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "1794fda08bf45533",
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Inside a relation callback of updateFirst(), a relation's updateFirst() and updateAll() also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
     "path": "./orm-client",
@@ -5090,8 +5090,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3dc9fc8ee7f1157c",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "1794fda08bf45533",
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Inside a relation callback of updateFirst(), a relation's updateFirst() and updateAll() also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
     "path": "./orm-client",
@@ -5099,7 +5099,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9ed277b37c6b7a2b",
-    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "aa06a9957aba71ed",
+    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Inside a relation callback of updateFirst(), a relation's updateFirst() and updateAll() also take a callback that returns the values to set, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   }
 ]
