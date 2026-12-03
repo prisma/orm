@@ -58,15 +58,23 @@ const jf = () => ({
   },
 });
 
-function makeSubquery(): { buildAst(): SelectAst } {
+function makeSubquery(idNullable = false) {
   const ast = SelectAst.from(TableSource.named('posts')).addProjection(
     'id',
     ColumnRef.of('posts', 'id'),
   );
-  return { buildAst: () => ast };
+  return { buildAst: () => ast, getRowFields: () => ({ id: { ...int4, nullable: idNullable } }) };
 }
 
 const stubInferer = { inferCodec: () => 'pg/text@1' };
+const booleanCodecId = 'test/boolean@1';
+
+type BooleanCodecQC = {
+  readonly codecTypes: {
+    readonly 'test/boolean@1': { input: boolean; output: boolean; traits: 'equality' | 'boolean' };
+  };
+  readonly queryOperationTypes: Record<string, never>;
+};
 
 function settled(
   byPackage: Readonly<Record<string, SqlOperationDescriptors>>,
@@ -82,12 +90,13 @@ function settled(
 }
 
 const noOperations = settled({});
+const booleanFns = createFunctions<BooleanCodecQC>(noOperations, stubInferer, booleanCodecId);
 
 describe('createFunctions', () => {
   let fns: ReturnType<typeof createFunctions>;
 
   beforeEach(() => {
-    fns = createFunctions(noOperations, stubInferer);
+    fns = createFunctions(noOperations, stubInferer, booleanCodecId);
   });
 
   describe('comparison operators', () => {
@@ -176,7 +185,7 @@ describe('createFunctions', () => {
 
   describe('logical operators', () => {
     it('and inlines a boolean value as a literal', () => {
-      const ast = fns.and(true, fns.eq(f().id, 1)).buildAst() as AndExpr;
+      const ast = booleanFns.and(true, fns.eq(f().id, 1)).buildAst() as AndExpr;
 
       expect(ast.exprs[0]).toEqual(new LiteralExpr(true));
     });
@@ -366,7 +375,7 @@ describe('createFunctions', () => {
 describe('a name that is neither a built-in function nor a registered operation', () => {
   it('reads as undefined', () => {
     expect(
-      Reflect.get(createFunctions(noOperations, stubInferer), 'unknownFunction'),
+      Reflect.get(createFunctions(noOperations, stubInferer, booleanCodecId), 'unknownFunction'),
     ).toBeUndefined();
   });
 });
@@ -402,7 +411,7 @@ describe('extension functions', () => {
       },
     };
 
-    const fns = createFunctions(settled({ pgvector: operations }), stubInferer);
+    const fns = createFunctions(settled({ pgvector: operations }), stubInferer, booleanCodecId);
 
     const expr1 = new ExpressionImpl(ColumnRef.of('posts', 'embedding'), vectorField);
     const expr2 = new ExpressionImpl(ColumnRef.of('other', 'embedding'), vectorField);
@@ -434,7 +443,7 @@ describe('extension functions', () => {
 
 describe('parameter embedding', () => {
   it('inline literal values are embedded as ParamRef nodes', () => {
-    const fns = createFunctions(noOperations, stubInferer);
+    const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
     const fields = f();
 
     const r1 = fns.eq(fields.id, 42);
@@ -447,7 +456,7 @@ describe('parameter embedding', () => {
   });
 
   it('expression-to-expression comparisons do not create ParamRefs', () => {
-    const fns = createFunctions(noOperations, stubInferer);
+    const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
     const fields = jf();
 
     const result = fns.eq(fields.users.id, fields.posts.user_id);
@@ -489,6 +498,7 @@ describe('one operation name from two packages', () => {
       },
     }),
     stubInferer,
+    booleanCodecId,
   );
   const call = (name: string, ...args: unknown[]) =>
     (Reflect.get(fns, name) as (...args: unknown[]) => ExpressionImpl)(...args).buildAst();
@@ -549,6 +559,7 @@ describe('an extension operation called with a value first, after the target add
   const extensionOnly = createFunctions(
     settled({ acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } } }),
     stubInferer,
+    booleanCodecId,
   );
   const afterTheTargetAddsIt = createFunctions(
     settled({
@@ -556,6 +567,7 @@ describe('an extension operation called with a value first, after the target add
       acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
     }),
     stubInferer,
+    booleanCodecId,
   );
   const similarity = (fns: object) =>
     Reflect.get(fns, 'similarity') as (...args: unknown[]) => { by: string };
@@ -582,6 +594,7 @@ describe('an extension operation called with a value first, after the target add
         other: { similarity: { self: { many: true }, impl: marker('other') } },
       }),
       stubInferer,
+      booleanCodecId,
     );
 
     expect(() => similarity(twoExtensions)(3)).toThrow(
@@ -623,6 +636,7 @@ describe('the refusal of a first argument that chooses no operation', () => {
       other: { similarity: { self: { codecId: 'other/vec@1' }, impl: marker } },
     }),
     stubInferer,
+    booleanCodecId,
   );
   const similarity = Reflect.get(twoCodecs, 'similarity') as (...args: unknown[]) => unknown;
   const textList: ScopeField = { codecId: 'pg/text@1', nullable: false, many: true };
@@ -657,6 +671,7 @@ describe('the refusal of a first argument that chooses no operation', () => {
         fromExtensions: new Map(),
       },
       stubInferer,
+      booleanCodecId,
     );
 
     expect(() => (Reflect.get(fns, 'near') as (first: unknown) => unknown)(3)).toThrow(
@@ -675,6 +690,7 @@ describe('an operation named like a built-in function added after 8.0', () => {
         fromExtensions: new Map([['exists', [{ impl }]]]),
       },
       stubInferer,
+      booleanCodecId,
     );
 
     expect(Reflect.get(fns, 'exists')).toBe(impl);
@@ -711,7 +727,7 @@ const int4Expression = () => new ExpressionImpl(LiteralExpr.of(1), int4);
 
 describe('the names a query operation may not take', () => {
   it('include every built-in function', () => {
-    const fns = createFunctions(noOperations, stubInferer);
+    const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
     const names = Object.keys(builtinFunctionNames);
 
     expect(names.filter((name) => Reflect.get(fns, name) === undefined)).toEqual([]);
@@ -732,5 +748,59 @@ describe('the names a query operation may not take', () => {
         : 'A built-in function added after 8.0.0 must not go on builtinNames in packages/2-sql-family/1-core/operations/src/index.ts: that would refuse every extension that already has an operation with its name, which then wins over the built-in (ADR 342). Add it to builtinFunctionsAddedAfter80 here instead.',
     ).toEqual([]);
     expect(builtinFunctionsAddedAfter80.filter(refusedFromTheTarget)).toEqual([]);
+  });
+});
+
+describe('the returnType of a condition', () => {
+  const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
+  const id = topLevel('id', int4);
+  const maybeId = topLevel('maybe_id', { ...int4, nullable: true });
+  const ids = makeSubquery(false) as never;
+  const maybeIds = makeSubquery(true) as never;
+  const list = (nullable: boolean, elementNullable: boolean) =>
+    new ExpressionImpl(PreparedParamRef.of('ids', { codecId: 'pg/int4@1', many: true }), {
+      codecId: 'pg/int4@1',
+      nullable,
+      many: true,
+      elementNullable,
+    } as const);
+  const intList = list(false, false);
+  const maybeIntList = list(true, false);
+  const listOfMaybeInts = list(false, true);
+
+  it.each([
+    ['eq(id, null)', () => fns.eq(id, null), false],
+    ['eq(maybeId, null)', () => fns.eq(maybeId, null), false],
+    ['ne(null, maybeId)', () => fns.ne(null, maybeId), false],
+    ['eq(id, 1)', () => fns.eq(id, 1), false],
+    ['eq(maybeId, 1)', () => fns.eq(maybeId, 1), true],
+    ['ne(id, maybeId)', () => fns.ne(id, maybeId), true],
+    ['gt(id, 1)', () => fns.gt(id, 1), false],
+    ['lte(maybeId, 1)', () => fns.lte(maybeId, 1), true],
+    ['gte(id, null)', () => fns.gte(id, null), true],
+    ['in(id, [1, 2])', () => fns.in(id, [1, 2]), false],
+    ['in(maybeId, [1])', () => fns.in(maybeId, [1]), true],
+    ['in(id, [1, null])', () => fns.in(id, [1, null]), true],
+    ['notIn(id, [maybeId])', () => fns.notIn(id, [maybeId]), true],
+    ['in(id, ids)', () => fns.in(id, ids), false],
+    ['in(maybeId, ids)', () => fns.in(maybeId, ids), true],
+    ['notIn(id, maybeIds)', () => fns.notIn(id, maybeIds), true],
+    ['in(id, intList)', () => fns.in(id, intList), false],
+    ['in(maybeId, intList)', () => fns.in(maybeId, intList), true],
+    ['notIn(id, maybeIntList)', () => fns.notIn(id, maybeIntList), true],
+    ['in(id, listOfMaybeInts)', () => fns.in(id, listOfMaybeInts), false],
+    ['eq(intList, intList)', () => fns.eq(intList, intList), false],
+    ['ne(intList, maybeIntList)', () => fns.ne(intList, maybeIntList), true],
+    ['eq(intList, [1, null])', () => fns.eq(intList, [1, null]), false],
+    ['eq(maybeIntList, [1])', () => fns.eq(maybeIntList, [1]), true],
+    ['eq(maybeIntList, null)', () => fns.eq(maybeIntList, null), false],
+    ['exists(maybeIds)', () => fns.exists(maybeIds), false],
+    ['notExists(maybeIds)', () => fns.notExists(maybeIds), false],
+    ['and(gt(id, 1), true)', () => booleanFns.and(fns.gt(id, 1), true), false],
+    ['or(gt(id, 1), eq(maybeId, 1))', () => fns.or(fns.gt(id, 1), fns.eq(maybeId, 1)), true],
+    ['and(gt(id, 1), null)', () => fns.and(fns.gt(id, 1), null), true],
+    ['or()', () => fns.or(), false],
+  ])('%s has the boolean codec and nullable %s', (_call, build, nullable) => {
+    expect(build().returnType).toEqual({ codecId: booleanCodecId, nullable });
   });
 });

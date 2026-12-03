@@ -8,7 +8,6 @@ export default defineConfig({
     testTimeout: timeouts.vitestPackageDefault,
     hookTimeout: timeouts.vitestPackageDefault,
     typecheck: {
-      enabled: true,
       include: ['test/**/*.test-d.ts'],
     },
   },

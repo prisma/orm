@@ -9,6 +9,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-
 import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 const DATA_TYPE_OF_CODEC: Readonly<Record<string, string>> = {
   'pg/int4@1': 'pg/int4',
@@ -70,6 +71,7 @@ const twoNamespaceContract = {
 const stubBase = {
   operations: {},
   codecs: {},
+  codecDescriptors: booleanCodecDescriptors,
   queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},

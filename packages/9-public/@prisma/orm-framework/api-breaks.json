@@ -8365,7 +8365,7 @@
     "export": "OperationRegistry",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "32ef73dcf5fa854d",
     "reason": "`register` takes the id of the package that provides the operation (`contributedBy`) and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
   },
@@ -8374,7 +8374,7 @@
     "export": "createOperationRegistry",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "93a745e30cacfe15",
     "reason": "`register` takes the id of the package that provides the operation (`contributedBy`) and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
   }

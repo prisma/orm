@@ -1,0 +1,5 @@
+import { errorSignatureMissing } from '@prisma/orm-framework/errors';
+export { errorSignatureMissing as errorMarkerMissing };
+export { errorSignatureMissing as missing };
+const other = 1;
+export { other as errorMarkerMissing };

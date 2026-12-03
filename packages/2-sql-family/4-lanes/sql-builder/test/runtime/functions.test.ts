@@ -110,6 +110,7 @@ describe('createAggregateFunctions', () => {
       { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       stubInferer,
       testAggregateRegistry(),
+      'pg/bool@1',
     );
   });
 
@@ -237,6 +238,7 @@ describe('an aggregate a later release adds, named like an extension operation',
       { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       stubInferer,
       laterAggregates,
+      'pg/bool@1',
     );
     const withOperation = createAggregateFunctions(
       {
@@ -246,6 +248,7 @@ describe('an aggregate a later release adds, named like an extension operation',
       },
       stubInferer,
       laterAggregates,
+      'pg/bool@1',
     );
 
     expect({

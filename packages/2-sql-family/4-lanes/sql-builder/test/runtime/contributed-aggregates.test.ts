@@ -20,6 +20,7 @@ import { sql } from '../../src/runtime/sql';
 import type { QueryContext, ScopeField } from '../../src/scope';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 import { usersScope } from './test-helpers';
 
 const stubInferer = { inferCodec: () => 'pg/text@1' };
@@ -110,6 +111,7 @@ function fns() {
     { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
     stubInferer,
     contributedRegistry(),
+    'pg/bool@1',
   );
 }
 
@@ -120,6 +122,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
+      codecDescriptors: booleanCodecDescriptors,
       queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       aggregateDescriptors: contributedRegistry(),
       types: {},

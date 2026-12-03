@@ -1,9 +1,5 @@
 import type { Expression, StorageColumnScopeField } from '@internal/sql-relational-core/expression';
-import type {
-  BooleanCodecType,
-  Functions,
-  Subquery,
-} from '@internal/sql-relational-core/functions';
+import type { Functions, Subquery } from '@internal/sql-relational-core/functions';
 import { expectTypeOf, test } from 'vitest';
 import type { FieldProxy } from '../../src/expression';
 import type { ResolveRow } from '../../src/resolve';
@@ -12,10 +8,10 @@ import type { NullableScopeTable, QueryContext, Scope } from '../../src/scope';
 type CT = {
   'pg/int4@1': { input: number; output: number; traits: readonly ['equality', 'order'] };
   'pg/text@1': { input: string; output: string; traits: readonly ['equality', 'textual'] };
-  'pg/bool@1': { input: boolean; output: boolean; traits: readonly ['equality'] };
+  'pg/bool@1': { input: boolean; output: boolean; traits: 'equality' | 'boolean' };
 };
 
-type BoolExpr = Expression<BooleanCodecType>;
+type Condition<N extends boolean> = Expression<{ codecId: 'pg/bool@1'; nullable: N }>;
 
 type PostColumns = {
   id: { codecId: 'pg/int4@1'; nullable: false };
@@ -27,7 +23,7 @@ type PostScope = Scope & {
   namespaces: { Post: PostColumns };
 };
 
-type QC = QueryContext & {
+type QC = Omit<QueryContext, 'codecTypes'> & {
   codecTypes: CT;
   capabilities: readonly string[];
   queryOperationTypes: Record<string, never>;
@@ -46,14 +42,14 @@ declare const p: {
 };
 
 test('in and notIn take a list parameter of the left operand codec', () => {
-  expectTypeOf(fns.in(f.id, p.ids)).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.notIn(f.id, p.ids)).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.in(f.id, p.maybeIds)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.in(f.id, p.ids)).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.notIn(f.id, p.ids)).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.in(f.id, p.maybeIds)).toEqualTypeOf<Condition<true>>();
 });
 
 test('in takes a list column as its right operand', () => {
-  expectTypeOf(fns.in(p.tag, f.tags)).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.notIn(f.name, f.tags)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.in(p.tag, f.tags)).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.notIn(f.name, f.tags)).toEqualTypeOf<Condition<false>>();
 });
 
 test('in refuses a list of another element codec', () => {
@@ -88,8 +84,8 @@ test('in refuses a list on the left in every form', () => {
   fns.in(p.ids, idSubquery);
   // @ts-expect-error -- a list column on the left of a fixed list
   fns.notIn(f.tags, ['a']);
-  expectTypeOf(fns.in(f.id, idSubquery)).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.in(f.id, [1, p.id])).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.in(f.id, idSubquery)).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.in(f.id, [1, p.id])).toEqualTypeOf<Condition<false>>();
 });
 
 test('a fixed list refuses an expression of another codec', () => {
@@ -111,11 +107,11 @@ test('a storage column whose contract entry has many is a list scope field', () 
 });
 
 test('eq and ne compare a list with a list of the same element codec or an array', () => {
-  expectTypeOf(fns.eq(f.tags, ['a', 'b'])).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.eq(f.tags, f.tags)).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.ne(f.tags, p.names)).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.eq(f.tags, null)).toEqualTypeOf<BoolExpr>();
-  expectTypeOf(fns.eq(f.id, 1)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.eq(f.tags, ['a', 'b'])).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.eq(f.tags, f.tags)).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.ne(f.tags, p.names)).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.eq(f.tags, null)).toEqualTypeOf<Condition<false>>();
+  expectTypeOf(fns.eq(f.id, 1)).toEqualTypeOf<Condition<false>>();
 });
 
 test('eq and ne refuse a list compared with one value or with a list of another codec', () => {
@@ -142,7 +138,7 @@ test('eq compares a list column with a raw expression declared as a list', () =>
   expectTypeOf(raw).toEqualTypeOf<
     Expression<{ codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: false }>
   >();
-  expectTypeOf(fns.eq(f.tags, raw)).toEqualTypeOf<BoolExpr>();
+  expectTypeOf(fns.eq(f.tags, raw)).toEqualTypeOf<Condition<false>>();
   // @ts-expect-error -- a raw expression declared as one value is not a list
   fns.eq(f.tags, fns.raw`'a'`.returns('pg/text@1'));
 });

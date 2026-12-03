@@ -29,7 +29,7 @@ describe('fns.<name> on an ORM list field', () => {
       createCollectionTables(contract, 'public', 'Tag'),
     ) as unknown as Record<string, unknown>;
     const size = Reflect.get(
-      createFunctions(queryOperations, { inferCodec: () => 'pg/text@1' }),
+      createFunctions(queryOperations, { inferCodec: () => 'pg/text@1' }, 'pg/bool@1'),
       'size',
     ) as (first: unknown) => unknown;
 

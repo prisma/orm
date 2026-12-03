@@ -160,7 +160,7 @@ async function expectRenamedWithoutLegacy(
        to_regclass('"public"."Profile"') AS profile,
        to_regclass('"public"."Legacy"') AS legacy,
        (SELECT array_agg(conname::text || ':' || contype::text ORDER BY conname) FROM pg_constraint
-         WHERE conrelid = '"public"."User"'::regclass) AS constraints,
+         WHERE conrelid = '"public"."User"'::regclass AND contype <> 'n') AS constraints,
        (SELECT array_agg(indexname::text ORDER BY indexname) FROM pg_indexes
          WHERE schemaname = 'public' AND tablename = 'User') AS indexes,
        (SELECT array_agg(confrelid::regclass::text) FROM pg_constraint

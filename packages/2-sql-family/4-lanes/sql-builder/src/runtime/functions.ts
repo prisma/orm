@@ -116,8 +116,9 @@ export function createAggregateFunctions<QC extends QueryContext>(
   operations: SqlQueryOperations,
   rawCodecInferer: RawCodecInferer,
   aggregateRegistry: SqlAggregateDescriptorRegistry,
+  booleanCodecId: string,
 ): AggregateFunctions<QC> {
-  const baseFns = createFunctions<QC>(operations, rawCodecInferer);
+  const baseFns = createFunctions<QC>(operations, rawCodecInferer, booleanCodecId);
   const aggregates = createAggregateOnlyFunctions(aggregateRegistry);
 
   return new Proxy(

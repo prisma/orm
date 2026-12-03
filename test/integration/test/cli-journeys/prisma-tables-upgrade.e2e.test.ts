@@ -19,6 +19,7 @@ import { releaseCandidatePrismaTables } from '../../../../packages/3-targets/pos
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
   appMigrationsDir,
+  type ContractVariant,
   EMPTY_CONTRACT_HASH,
   engineError,
   type JourneyContext,
@@ -48,6 +49,15 @@ const UPGRADE_INSTRUCTIONS =
   'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
 const BROUGHT_UP_TO_DATE =
   'The records Prisma keeps for itself in this database were brought up to date.';
+const EARLIER_HASH_RULES = 'record the hashes an earlier release computed by other rules';
+const SIGN_AS_THE_UPGRADE_GUIDE_SAYS = [
+  {
+    kind: 'user-choice',
+    label: expect.stringContaining(
+      'under "Sign every database in that release\'s deploy": they say whether the database needs signing, at which contract, and with which command. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26',
+    ),
+  },
+];
 /** A space key in a command's JSON output that names the Prisma space. */
 const LISTS_PRISMA_SPACE = /"(space|spaceId|id)":\s*"_prisma"/;
 
@@ -79,39 +89,41 @@ function emittedProfileHash(ctx: JourneyContext): string {
 }
 
 /**
- * The database a release candidate left after `db migrate` applied `migration`: its tables, the
- * migration's statements, and the signature and ledger rows it wrote in `prisma_contract`.
+ * The database a release candidate left after `db migrate` applied `migrations`: its tables, the
+ * migrations' statements, and the signature and ledger rows it wrote in `prisma_contract`.
  */
 async function buildReleaseCandidateDatabase(
   connectionString: string,
   ctx: JourneyContext,
-  migration: WrittenMigration,
+  migrations: readonly WrittenMigration[],
 ): Promise<void> {
   for (const statement of releaseCandidatePrismaTables) {
     await sql(connectionString, statement);
   }
-  for (const operation of migration.ops) {
-    for (const step of operation.execute ?? []) {
-      await sql(connectionString, step.sql, [...(step.params ?? [])]);
+  for (const migration of migrations) {
+    for (const operation of migration.ops) {
+      for (const step of operation.execute ?? []) {
+        await sql(connectionString, step.sql, [...(step.params ?? [])]);
+      }
     }
+    await sql(
+      connectionString,
+      `INSERT INTO prisma_contract.ledger
+         (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations)
+       VALUES ('app', $1, $2, $3, $4, $5::jsonb)`,
+      [
+        migration.dirName,
+        migration.migrationHash,
+        migration.from ?? EMPTY_CONTRACT_HASH,
+        migration.to,
+        JSON.stringify(migration.ops),
+      ],
+    );
   }
   await sql(
     connectionString,
     `INSERT INTO prisma_contract.marker (space, core_hash, profile_hash) VALUES ('app', $1, $2)`,
-    [migration.to, emittedProfileHash(ctx)],
-  );
-  await sql(
-    connectionString,
-    `INSERT INTO prisma_contract.ledger
-       (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations)
-     VALUES ('app', $1, $2, $3, $4, $5::jsonb)`,
-    [
-      migration.dirName,
-      migration.migrationHash,
-      migration.from ?? EMPTY_CONTRACT_HASH,
-      migration.to,
-      JSON.stringify(migration.ops),
-    ],
+    [migrations.at(-1)?.to, emittedProfileHash(ctx)],
   );
 }
 
@@ -129,6 +141,14 @@ async function signatures(connectionString: string) {
     'SELECT space, core_hash FROM prisma.signatures ORDER BY space',
   );
   return result.rows;
+}
+
+async function publicTables(connectionString: string): Promise<readonly unknown[]> {
+  const result = await sql(
+    connectionString,
+    `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`,
+  );
+  return result.rows.map((row) => row['name']);
 }
 
 async function prismaTables(connectionString: string): Promise<readonly unknown[]> {
@@ -185,11 +205,51 @@ async function releaseCandidateProject(
   createTempDir: () => string,
 ): Promise<{ readonly ctx: JourneyContext; readonly first: WrittenMigration }> {
   const ctx = setupJourney({ connectionString, createTempDir });
-  expect((await runContractEmit(ctx)).exitCode, 'emit base').toBe(0);
-  expect((await planMigrationAndSelfEmit(ctx, ['--name', 'initial'])).exitCode, 'plan').toBe(0);
-  const first = readMigration(ctx, latestMigrationDirName(ctx));
-  await buildReleaseCandidateDatabase(connectionString, ctx, first);
+  const first = await planNext(ctx, 'contract-base', 'initial');
+  await buildReleaseCandidateDatabase(connectionString, ctx, [first]);
   return { ctx, first };
+}
+
+/** Emits `variant` and plans the migration to it from the last one, or from the empty contract. */
+async function planNext(
+  ctx: JourneyContext,
+  variant: ContractVariant,
+  name: string,
+  from?: WrittenMigration,
+): Promise<WrittenMigration> {
+  swapContract(ctx, variant);
+  expect((await runContractEmit(ctx)).exitCode, `emit ${variant}`).toBe(0);
+  const planned = await planMigrationAndSelfEmit(ctx, [
+    '--name',
+    name,
+    ...(from === undefined ? [] : ['--from', from.dirName]),
+  ]);
+  expect(planned.exitCode, `plan ${name}`).toBe(0);
+  return readMigration(ctx, latestMigrationDirName(ctx));
+}
+
+/**
+ * A project with two migrations that a release candidate applied and signed with the hashes it
+ * computed, by other rules than this release's: each ledger row and the signature name those hashes.
+ */
+async function signedByEarlierHashRules(connectionString: string, createTempDir: () => string) {
+  const ctx = setupJourney({ connectionString, createTempDir });
+  const first = await planNext(ctx, 'contract-base', 'initial');
+  const second = await planNext(ctx, 'contract-additive', 'add-name', first);
+  await buildReleaseCandidateDatabase(connectionString, ctx, [first, second]);
+  await recordReleaseCandidatePolicies(connectionString, MIGRATE_ONLY);
+  const earlierHashes = [`sha256:${'1'.repeat(64)}`, `sha256:${'2'.repeat(64)}`] as const;
+  for (const [index, migration] of [first, second].entries()) {
+    await sql(
+      connectionString,
+      'UPDATE prisma_contract.ledger SET destination_core_hash = $1 WHERE migration_name = $2',
+      [earlierHashes[index], migration.dirName],
+    );
+  }
+  await sql(connectionString, 'UPDATE prisma_contract.marker SET core_hash = $1', [
+    earlierHashes[1],
+  ]);
+  return { ctx, first, second, earlierHashes };
 }
 
 withTempDir(({ createTempDir }) => {
@@ -275,6 +335,103 @@ withTempDir(({ createTempDir }) => {
           { space: 'app', name: first.dirName },
           { space: 'app', name: second.dirName },
         ]);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('db migrate on a database a release candidate signed with hashes by its own rules, whose change policy permits only migrations', () => {
+    const db = useDevDatabase();
+
+    it(
+      'moves the tables, then stops and points to the upgrade instructions, and signing as they say works',
+      async () => {
+        const { ctx, second } = await signedByEarlierHashRules(db.connectionString, createTempDir);
+
+        const migrate = await runMigrate(ctx, ['--json']);
+
+        expect(migrate.exitCode, 'db migrate').not.toBe(0);
+        expect(await schemas(db.connectionString)).toEqual(['prisma']);
+        expect(engineError(migrate)).toMatchObject({
+          code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+          why: expect.stringContaining(EARLIER_HASH_RULES),
+          nextActions: SIGN_AS_THE_UPGRADE_GUIDE_SAYS,
+        });
+
+        const sign = await runDbSign(ctx, ['--no-advance-ref', '--force']);
+        expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
+        const again = await runMigrate(ctx);
+        expect(again.exitCode, `db migrate after signing: ${again.stderr}`).toBe(0);
+        expect(await signatures(db.connectionString)).toEqual([
+          { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+          { space: 'app', core_hash: second.to },
+        ]);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('db migrate with a migration pending, on a database a release candidate signed with hashes by its own rules', () => {
+    const db = useDevDatabase();
+
+    it(
+      'points to the upgrade instructions on every run, and signing at the migration the database applied, as they say, applies the pending migration',
+      async () => {
+        const { ctx, first, second, earlierHashes } = await signedByEarlierHashRules(
+          db.connectionString,
+          createTempDir,
+        );
+        const third = await planNext(ctx, 'contract-v3', 'add-post', second);
+        const advice = {
+          code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+          why: expect.stringContaining(EARLIER_HASH_RULES),
+          nextActions: SIGN_AS_THE_UPGRADE_GUIDE_SAYS,
+        };
+
+        const migrate = await runMigrate(ctx, ['--json']);
+        expect(migrate.exitCode, 'db migrate').not.toBe(0);
+        expect(await schemas(db.connectionString)).toEqual(['prisma']);
+        expect(engineError(migrate)).toMatchObject(advice);
+
+        const retried = await runMigrate(ctx, ['--json']);
+        expect(retried.exitCode, 'db migrate again').not.toBe(0);
+        expect(engineError(retried)).toMatchObject(advice);
+
+        const sign = await runDbSign(ctx, [second.dirName, '--no-advance-ref', '--force']);
+        expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
+        const again = await runMigrate(ctx);
+        expect(again.exitCode, `db migrate after signing: ${again.stderr}`).toBe(0);
+        expect({
+          signatures: await signatures(db.connectionString),
+          appLedger: (await ledger(db.connectionString)).filter((row) => row['space'] === 'app'),
+          tables: await publicTables(db.connectionString),
+        }).toEqual({
+          signatures: [
+            { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+            { space: 'app', core_hash: third.to },
+          ],
+          appLedger: [
+            {
+              space: 'app',
+              migration_name: first.dirName,
+              origin_core_hash: EMPTY_CONTRACT_HASH,
+              destination_core_hash: earlierHashes[0],
+            },
+            {
+              space: 'app',
+              migration_name: second.dirName,
+              origin_core_hash: first.to,
+              destination_core_hash: earlierHashes[1],
+            },
+            {
+              space: 'app',
+              migration_name: third.dirName,
+              origin_core_hash: second.to,
+              destination_core_hash: third.to,
+            },
+          ],
+          tables: ['post', 'user'],
+        });
       },
       timeouts.spinUpPpgDev,
     );

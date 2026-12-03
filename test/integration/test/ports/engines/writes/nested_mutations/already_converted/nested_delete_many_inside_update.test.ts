@@ -11,7 +11,9 @@ import requiredChildJson from '../_fixture/parent_to_many_child_to_one_required/
 };
 
 type Db = PortContext<Contract>['db'];
-type ChildrenUpdate = NonNullable<Parameters<Db['public']['Parent']['update']>[0]['childrenOpt']>;
+type ChildrenUpdate = NonNullable<
+  Parameters<Db['public']['Parent']['updateFirst']>[0]['childrenOpt']
+>;
 
 async function updateFirstParent(db: Db, childrenOpt: ChildrenUpdate) {
   const parent = await db.public.Parent.select('id').create({
@@ -35,7 +37,7 @@ async function updateFirstParent(db: Db, childrenOpt: ChildrenUpdate) {
       ]),
   });
 
-  await db.public.Parent.where(parent).update({ childrenOpt });
+  await db.public.Parent.where(parent).updateFirst({ childrenOpt });
 
   return db.public.Parent.select('p')
     .include('childrenOpt', (children) => children.select('c').orderBy((child) => child.c.asc()))
@@ -53,7 +55,7 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_delete_
         const parent = await db.public.Parent.select('id').create({ p: 'p1', p_1: 'p', p_2: '1' });
 
         await expect(
-          db.public.Parent.where(parent).update({
+          db.public.Parent.where(parent).updateFirst({
             p: 'p2',
             // @ts-expect-error
             childOpt: (child) => child.where({ c: 'c' }).deleteAll(),

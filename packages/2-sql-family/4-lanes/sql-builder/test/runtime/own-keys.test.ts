@@ -7,6 +7,7 @@ import { sql } from '../../src/runtime/sql';
 import type { ScopeField } from '../../src/scope';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 const sqlContract = validateSqlContractFully<Contract>(contractJson);
 
@@ -15,6 +16,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
+      codecDescriptors: booleanCodecDescriptors,
       queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
       types: {},

@@ -15,6 +15,13 @@ const APP_DELETED = 'd'.repeat(64);
 const EXT_HEAD = 'e'.repeat(64);
 const EXT_OLD = 'f'.repeat(64);
 const EXT_DELETED = '9'.repeat(64);
+const EXT_MIDDLE = '8'.repeat(64);
+const APP_OLD_A = '1'.repeat(64);
+const APP_OLD_B = '2'.repeat(64);
+const EXT_OLD_MIDDLE = '3'.repeat(64);
+const EXT_OLD_HEAD = '4'.repeat(64);
+const EXT_LATER = '7'.repeat(64);
+const EXT_OLD_LATER = '5'.repeat(64);
 
 const CREATE_TABLE: MigrationPlanOperation = {
   id: 'table.post',
@@ -81,6 +88,23 @@ const pgvector = space({
   packages: [migration(EMPTY_CONTRACT_HASH, EXT_HEAD, '20260101T0000_ext_initial')],
   head: EXT_HEAD,
 });
+const pgvectorTwoMigrations = space({
+  spaceId: 'pgvector',
+  packages: [
+    migration(EMPTY_CONTRACT_HASH, EXT_MIDDLE, '20260101T0000_ext_initial'),
+    migration(EXT_MIDDLE, EXT_HEAD, '20260102T0000_ext_second'),
+  ],
+  head: EXT_HEAD,
+});
+const pgvectorThreeMigrations = space({
+  spaceId: 'pgvector',
+  packages: [
+    migration(EMPTY_CONTRACT_HASH, EXT_MIDDLE, '20260101T0000_ext_initial'),
+    migration(EXT_MIDDLE, EXT_LATER, '20260102T0000_ext_second'),
+    migration(EXT_LATER, EXT_HEAD, '20260103T0000_ext_third'),
+  ],
+  head: EXT_HEAD,
+});
 const supabase = space({ spaceId: 'supabase', packages: [], head: EXT_HEAD, control: 'external' });
 
 function signatureAt(storageHash: string) {
@@ -94,11 +118,16 @@ function planned(args: {
   readonly signatures: ReadonlyMap<string, { storageHash: string; invariants: readonly string[] }>;
   readonly appTargetHash?: string;
   readonly readLedger?: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
+  readonly appTargetRefName?: string;
 }) {
   return planEverySpace({
     aggregate: { targetId: 'postgres', app, extensions: args.extensions },
     signatures: args.signatures,
-    appTarget: { hash: args.appTargetHash ?? APP_B, invariants: undefined, refName: undefined },
+    appTarget: {
+      hash: args.appTargetHash ?? APP_B,
+      invariants: undefined,
+      refName: args.appTargetRefName,
+    },
     storageNameOf: (operation) => operation.id,
     accessChangesOf: () => [],
     migrationsDir: '/work/app/migrations',
@@ -255,6 +284,108 @@ describe('planEverySpace', () => {
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
     });
+  });
+
+  function ledgerRow(space: string, migrationName: string, to: string): LedgerEntryRecord {
+    return {
+      space,
+      migrationName,
+      migrationHash: `sha256:old-${migrationName}`,
+      from: null,
+      to,
+      appliedAt: new Date(0),
+      operationCount: 1,
+    };
+  }
+
+  function commandsOf(result: Awaited<ReturnType<typeof planned>>) {
+    return result.ok
+      ? undefined
+      : result.failure.toEnvelope().nextActions.map((action) => action.command);
+  }
+
+  const appSignedByEarlierRelease = [
+    ledgerRow('app', '20260101T0000_initial', APP_OLD_A),
+    ledgerRow('app', '20260102T0000_second', APP_OLD_B),
+  ];
+  const extensionSignedByEarlierRelease = [
+    ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_MIDDLE),
+    ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_HEAD),
+  ];
+  const extensionInstalledByEarlierRelease = [
+    ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_HEAD),
+  ];
+  const RECONCILE = [`{bin} db update --to ${APP_B} --dry-run`, `{bin} db update --to ${APP_B}`];
+
+  function pointsToTheUpgradeGuide(result: Awaited<ReturnType<typeof planned>>) {
+    const actions = result.ok ? undefined : result.failure.toEnvelope().nextActions;
+    return (
+      actions?.length === 1 &&
+      actions[0]?.kind === 'user-choice' &&
+      actions[0].label.includes('Sign every database in that release') &&
+      !actions[0].label.includes('db sign')
+    );
+  }
+
+  it('points to the upgrade instructions, with no command, when the ledger shows an earlier release applied every migration', async () => {
+    const result = await planned({
+      extensions: [],
+      signatures: new Map([['app', signatureAt(APP_OLD_B)]]),
+      readLedger: async () => appSignedByEarlierRelease,
+    });
+
+    expect(pointsToTheUpgradeGuide(result)).toBe(true);
+  });
+
+  it('points there whatever state the extension spaces are in, since the instructions cover them', async () => {
+    const result = await planned({
+      extensions: [pgvectorTwoMigrations],
+      signatures: new Map([
+        ['app', signatureAt(APP_OLD_B)],
+        ['pgvector', signatureAt(EXT_MIDDLE)],
+      ]),
+      readLedger: async (spaceId) => (spaceId === 'app' ? appSignedByEarlierRelease : []),
+    });
+
+    expect(pointsToTheUpgradeGuide(result)).toBe(true);
+  });
+
+  it.each([
+    ['two migrations put it at its head', pgvectorTwoMigrations, extensionSignedByEarlierRelease],
+    ['the one migration it ships was applied', pgvector, extensionInstalledByEarlierRelease],
+    [
+      'its ledger puts it behind its head',
+      pgvectorThreeMigrations,
+      [
+        ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_MIDDLE),
+        ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_LATER),
+      ],
+    ],
+  ] as const)(
+    'points an extension space an earlier release migrated to the upgrade instructions when %s',
+    async (_, extension, extensionLedger) => {
+      const result = await planned({
+        extensions: [extension],
+        signatures: new Map([
+          ['app', signatureAt(APP_A)],
+          ['pgvector', signatureAt(extensionLedger.at(-1)?.to ?? EXT_OLD_HEAD)],
+        ]),
+        appTargetHash: APP_A,
+        readLedger: async (spaceId) => (spaceId === 'pgvector' ? extensionLedger : []),
+      });
+
+      expect(pointsToTheUpgradeGuide(result)).toBe(true);
+    },
+  );
+
+  it('gives the recovery of a database off its graph when the application ledger records one migration', async () => {
+    const result = await planned({
+      extensions: [],
+      signatures: new Map([['app', signatureAt(APP_OLD_A)]]),
+      readLedger: async () => appSignedByEarlierRelease.slice(0, 1),
+    });
+
+    expect(commandsOf(result)).toEqual(RECONCILE);
   });
 
   it('gives the recovery the change policy of the refused space permits', async () => {

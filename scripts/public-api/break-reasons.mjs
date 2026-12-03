@@ -31,7 +31,7 @@ const NARROWED = /`([^`]+)`, is still published but no longer exports (\d+) of i
 const REMOVED_PATHS =
   'test/integration/test/upgrade-instructions/platform-paths-an-extension-uses/fixtures/removed-paths.json';
 const PLATFORM_SCRIPT =
-  'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';
+  'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';
 
 const splitPath = (specifier) => {
   const [scope, name, ...rest] = specifier.split('/');
