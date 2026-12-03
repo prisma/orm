@@ -121,7 +121,7 @@ One statement, applied to the comparisons on a field and to the three helpers th
 **Out:**
 
 - Results of operations called on a field, including a comparison on such a result: slice 3.
-- Relation conditions, and a condition as an update value: slice 8.
+- Relation conditions, and a condition as an update value: slice 8. Since `updateAll` and `updateAndCount` take a callback on main (pull request 31299, slice 4), a field comparison already compiles as the value of a boolean field after this slice, as `updateAll((a) => ({ active: a.id.gt(1) }))`. That follows from decisions 4 and 16 of the project spec and needs no code here. This slice adds no test, README sentence or upgrade instruction for it: the project plan gives the tests of conditions as update values to slice 8.
 - `having` comparisons.
 - The ORM's wrapper of `fns.and` and `fns.or`: slice 8 removes it.
 - `fns.not`. The project spec rejects it (decision 17).
