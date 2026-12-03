@@ -1,15 +1,17 @@
 import type { AnyExpression as AstExpression, CodecRef } from '@internal/sql-relational-core/ast';
 import { PreparedParamRef } from '@internal/sql-relational-core/ast';
-import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import type {
+  Expression,
+  ListScopeField,
+  ScopeField,
+} from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { BindSiteParams, Declaration, ParamSpec } from './types';
 
-interface NormalizedSpec {
+type NormalizedSpec = Pick<ListScopeField, 'nullable' | 'elementNullable'> & {
   readonly codec: CodecRef;
-  readonly nullable: boolean;
-  readonly elementNullable: boolean;
-}
+};
 
 function normalizeSpec(spec: ParamSpec): NormalizedSpec {
   if (typeof spec === 'string') {
@@ -28,11 +30,7 @@ function normalizeSpec(spec: ParamSpec): NormalizedSpec {
 }
 
 /** The return type of a prepared list parameter's bind-site expression. */
-type ListParameterReturnType = ScopeField & {
-  readonly many: true;
-  readonly elementNullable: boolean;
-  readonly codec: CodecRef;
-};
+type ListParameterReturnType = ListScopeField & { readonly codec: CodecRef };
 
 type BindSiteReturnType = ScopeField | ListParameterReturnType;
 
@@ -41,11 +39,11 @@ function returnTypeOf({ codec, nullable, elementNullable }: NormalizedSpec): Bin
   return { codecId: codec.codecId, nullable, many: true, elementNullable, codec };
 }
 
-/** Whether `expression` is a prepared list parameter declared with `many: { elementNullable: true }`. */
+/** Whether `expression` is a list expression whose elements may be `null`; a list that does not say reads as one whose elements may be. */
 export function listParameterElementsMayBeNull(expression: Expression<ScopeField>): boolean {
-  const returnType: ScopeField & Partial<Pick<ListParameterReturnType, 'elementNullable'>> =
-    expression.returnType;
-  return returnType.many === true && returnType.elementNullable === true;
+  const returnType = expression.returnType;
+  if (returnType.many !== true) return false;
+  return !('elementNullable' in returnType && returnType.elementNullable === false);
 }
 
 class BindSiteExpression implements Expression<BindSiteReturnType> {

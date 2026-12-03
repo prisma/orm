@@ -4,9 +4,10 @@ import type {
   QueryOperationTypesBase,
   StorageTable,
 } from '@internal/sql-contract/types';
-import type { AnyFromSource } from '@internal/sql-relational-core/ast';
+import type { AnyFromSource, CodecRef } from '@internal/sql-relational-core/ast';
 import type {
   CodecTypesBase,
+  ListScopeField,
   ScopeField,
   StorageColumnScopeField,
 } from '@internal/sql-relational-core/expression';
@@ -75,14 +76,22 @@ export type RebindScope<S extends Scope, OldKey extends string, NewKey extends s
   namespaces: Expand<Omit<S['namespaces'], OldKey> & Record<NewKey, S['namespaces'][OldKey]>>;
 };
 
-export type NullableScopeTable<S extends ScopeTable> = {
-  [K in keyof S]: { codecId: S[K]['codecId']; nullable: true } & ('input' extends keyof S[K]
-    ? { input?: Exclude<S[K]['input'], undefined> | null }
+/** A field read through an outer join: every key of `F`, with `nullable` true and `input` also allowing `null`. */
+type NullableScopeField<F extends ScopeField> = {
+  codecId: F['codecId'];
+  nullable: true;
+} & (F extends ListScopeField<string, boolean, infer E>
+  ? Pick<ListScopeField<string, true, E>, 'many' | 'elementNullable'>
+  : F extends { many: true }
+    ? { many: true }
     : Record<never, never>) &
-    (S[K] extends { many: true } ? { many: true } : Record<never, never>) &
-    (S[K] extends { elementNullable: infer E extends boolean }
-      ? { elementNullable: E }
-      : Record<never, never>);
+  ('codec' extends keyof F ? { codec?: CodecRef } : Record<never, never>) &
+  ('input' extends keyof F
+    ? { input?: Exclude<F['input'], undefined> | null }
+    : Record<never, never>);
+
+export type NullableScopeTable<S extends ScopeTable> = {
+  [K in keyof S]: NullableScopeField<S[K]>;
 };
 
 export type NullableScope<S extends Scope> = {

@@ -31,6 +31,7 @@ import {
   type CodecExpression,
   type Expression,
   isExpression,
+  type ListScopeField,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
 import type {
@@ -238,12 +239,9 @@ type NullableColumnOperand<CodecId extends string> = Expression<{
   HasComparisonMethods;
 
 /** A prepared list parameter that `in` and `notIn` on a scalar field accept: of the field's codec, and neither the list nor its elements null. */
-export type ListParameterOperand<CodecId extends string> = Expression<{
-  codecId: CodecId;
-  nullable: false;
-  many: true;
-  elementNullable: false;
-}>;
+export type ListParameterOperand<CodecId extends string> = Expression<
+  ListScopeField<CodecId, false, false>
+>;
 
 export type ComparisonMethodFns<T, CodecId extends string = never, ListOperand = never> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
