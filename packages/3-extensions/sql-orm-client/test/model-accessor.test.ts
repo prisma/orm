@@ -13,6 +13,7 @@ import {
   OperationExpr,
   OrderByItem,
   ParamRef,
+  PreparedParamRef,
   ProjectionItem,
   SelectAst,
   TableSource,
@@ -223,6 +224,12 @@ describe('createModelAccessor', () => {
       expect(nullable(post.views.notIn([1, 2]))).toBe(false);
       expect(nullable(user.invitedById.in([1]))).toBe(true);
       expect(nullable(user.invitedById.notIn([1]))).toBe(true);
+      const ids = {
+        returnType: { codecId: 'pg/int4@1', nullable: false, many: true, elementNullable: false },
+        buildAst: () => PreparedParamRef.of('ids', { codecId: 'pg/int4@1', many: true }, false),
+      } as const;
+      expect(nullable(post.views.in(ids))).toBe(false);
+      expect(nullable(user.invitedById.notIn(ids))).toBe(true);
     });
   });
 

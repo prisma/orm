@@ -1,5 +1,6 @@
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { Expression } from '@internal/sql-relational-core/expression';
+import type { BindSiteParams } from '@internal/sql-runtime';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { ComparisonMethods, ModelAccessor } from '../src/types';
 import type { Contract } from './fixtures/generated/contract';
@@ -8,6 +9,9 @@ declare const user: ModelAccessor<Contract, 'User', 'public'>;
 declare const post: ModelAccessor<Contract, 'Post', 'public'>;
 declare const userTag: ModelAccessor<Contract, 'UserTag', 'public'>;
 declare const wideInt: Expression<{ codecId: 'pg/int4@1'; nullable: boolean }>;
+declare const lists: BindSiteParams<{
+  ids: { codecId: 'pg/int4@1'; many: { elementNullable: false } };
+}>;
 
 type BooleanCondition<N extends boolean> = Expression<{ codecId: 'pg/bool@1'; nullable: N }>;
 
@@ -38,6 +42,8 @@ describe('a comparison on a field is a condition of the boolean codec', () => {
     expectTypeOf(post.views.lt(user.invitedById)).toEqualTypeOf<BooleanCondition<true>>();
     expectTypeOf(post.views.in([1, 2])).toEqualTypeOf<BooleanCondition<false>>();
     expectTypeOf(user.invitedById.notIn([1])).toEqualTypeOf<BooleanCondition<true>>();
+    expectTypeOf(post.views.in(lists.ids)).toEqualTypeOf<BooleanCondition<false>>();
+    expectTypeOf(user.invitedById.notIn(lists.ids)).toEqualTypeOf<BooleanCondition<true>>();
   });
 
   test('ComparisonMethods without a condition codec returns nodes', () => {
