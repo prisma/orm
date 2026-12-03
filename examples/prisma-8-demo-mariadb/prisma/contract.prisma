@@ -26,7 +26,7 @@ model Event {
 model Product {
   id        Int                              @id @default(autoincrement())
   name      String
-  price     Decimal(precision: 10, scale: 2)
+  price     Decimal(as: string, precision: 10, scale: 2)
   rating    Float
   sold      BigInt(as: number)               @default(0)
   inStock   Boolean                          @default(true)
