@@ -101,7 +101,6 @@ function errorDecimalUnsendable(
   );
 }
 
-/** The text the codec sends for an application value: decimal text without leading zeros or a minus sign on zero, which the parameter's cast holds exactly. */
 export interface NotDecimalRefusal {
   readonly received: (value: unknown) => string;
   readonly holds: string;
@@ -114,6 +113,7 @@ const NOT_DECIMAL_TEXT: NotDecimalRefusal = {
   fix: 'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
 };
 
+/** The text the codec sends for an application value: decimal text without leading zeros or a minus sign on zero, which the parameter's cast holds exactly. */
 export function parameterText(
   codecId: string,
   value: unknown,
