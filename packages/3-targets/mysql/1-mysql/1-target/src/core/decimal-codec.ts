@@ -101,13 +101,13 @@ function errorDecimalUnsendable(
   );
 }
 
-export interface NotDecimalRefusal {
+export interface DecimalRefusalWording {
   readonly received: (value: unknown) => string;
   readonly holds: string;
   readonly fix: string;
 }
 
-const NOT_DECIMAL_TEXT: NotDecimalRefusal = {
+const NOT_DECIMAL_TEXT: DecimalRefusalWording = {
   received: describeReceived,
   holds: EXAMPLE,
   fix: 'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
@@ -119,22 +119,22 @@ export function parameterText(
   value: unknown,
   params: DataTypeParams,
   ctx: SqlCodecCallContext,
-  notDecimal: NotDecimalRefusal = NOT_DECIMAL_TEXT,
+  wording: DecimalRefusalWording = NOT_DECIMAL_TEXT,
 ): string {
   if (typeof value !== 'string' || !isDecimalText(value)) {
     throw errorColumnUnwritable({
       codecId,
-      received: notDecimal.received(value),
+      received: wording.received(value),
       column: ctx.column,
-      holds: notDecimal.holds,
-      fix: notDecimal.fix,
+      holds: wording.holds,
+      fix: wording.fix,
     });
   }
   const printed = printedDecimalText(value);
   const digits = decimalTextDigits(printed);
   const { integer, fraction } = decimalParameterDigits(params);
   if (digits.integer > integer || digits.fraction > fraction) {
-    throw errorDecimalUnsendable(codecId, describeReceived(value), params, ctx);
+    throw errorDecimalUnsendable(codecId, wording.received(value), params, ctx);
   }
   return printed;
 }

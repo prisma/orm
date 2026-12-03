@@ -110,15 +110,50 @@ describe('mysql/decimal-bigdecimal@1', () => {
     },
   );
 
-  it('refuses digits the parameter cast would round, with the refusal mysql/decimal@1 gives', async () => {
+  it('refuses digits the parameter cast would round, as mysql/decimal@1 refuses their text', async () => {
     const tiny = `0.${'0'.repeat(29)}1`;
-    const refusal = `Cannot write "${tiny}" to column "Price"."amount": a decimal(40,2) column holds at most 38 digits before the point and 2 after it, and a value sent for it can have at most 38 digits before the point and 27 after it.`;
+    const holds =
+      'to column "Price"."amount": a decimal(40,2) column holds at most 38 digits before the point and 2 after it, and a value sent for it can have at most 38 digits before the point and 27 after it.';
     await expect(text({ precision: 40, scale: 2 }).toWire(tiny, { column })).rejects.toThrow(
-      refusal,
+      `Cannot write "${tiny}" ${holds}`,
     );
     await expect(
       bigDecimal({ precision: 40, scale: 2 }).toWire(new BigDecimal(tiny), { column }),
-    ).rejects.toThrow(refusal);
+    ).rejects.toThrow(`Cannot write ${tiny} ${holds}`);
+  });
+
+  it('shows a long BigDecimal it cannot send in exponent form, keeping the refusal short', async () => {
+    const huge = new BigDecimal(`1.${'7'.repeat(9999)}e100`);
+    const refusalOf = (params: object, ctx: object) =>
+      bigDecimal(params)
+        .toWire(huge, ctx)
+        .then(
+          () => undefined,
+          (error: Error & { meta?: unknown }) => ({ message: error.message, meta: error.meta }),
+        );
+    const shown = `1.${'7'.repeat(34)}…E+100`;
+    const inColumn = await refusalOf({ precision: 40, scale: 2 }, { column });
+    const withoutPrecision = await refusalOf({}, {});
+    expect({
+      inColumn: inColumn?.message.startsWith(`Cannot write ${shown} to column "Price"."amount": `),
+      inColumnMeta: inColumn?.meta,
+      withoutPrecision: withoutPrecision?.message.startsWith(
+        `Cannot write ${shown} to a mysql/decimal-bigdecimal@1 value declared without a precision`,
+      ),
+      lengths: [inColumn?.message.length, withoutPrecision?.message.length].every(
+        (length) => length !== undefined && length <= 300,
+      ),
+    }).toEqual({
+      inColumn: true,
+      inColumnMeta: {
+        codecId: MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
+        table: 'Price',
+        column: 'amount',
+        received: shown,
+      },
+      withoutPrecision: true,
+      lengths: true,
+    });
   });
 
   it.each([

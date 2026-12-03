@@ -14,7 +14,11 @@ import {
   type ProjectionExpr,
   type SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
-import { bigDecimalFromText, bigDecimalToText } from '@internal/type-implementations/big-decimal';
+import {
+  bigDecimalFromText,
+  bigDecimalToText,
+  shownDecimalText,
+} from '@internal/type-implementations/big-decimal';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { MysqlCodecDescriptor } from './codec-descriptor';
@@ -26,17 +30,17 @@ import {
   mysqlDecimalParams,
 } from './data-types';
 import {
+  type DecimalRefusalWording,
   decimalParameterType,
   decimalTextFromWire,
-  type NotDecimalRefusal,
   parameterText,
 } from './decimal-codec';
 import { errorBigDecimalOfAnotherCopy, errorBigDecimalWrongType } from './errors';
 
 type DecimalParams = typeof mysqlDecimalParams.infer;
 
-const NOT_FINITE: NotDecimalRefusal = {
-  received: String,
+const NOT_FINITE: DecimalRefusalWording = {
+  received: (value) => shownDecimalText(String(value)),
   holds: 'a finite decimal number: a MySQL decimal holds no NaN and no infinity',
   fix: 'Pass a finite BigDecimal.',
 };
