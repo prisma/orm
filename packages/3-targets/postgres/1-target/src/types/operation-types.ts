@@ -5,6 +5,7 @@ import type {
 import type {
   CodecExpression,
   Expression,
+  OperandNullable,
   TraitExpression,
 } from '@internal/sql-relational-core/expression';
 import type { FullTextDocument } from '../core/full-text-document';
@@ -64,10 +65,10 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
   {
     readonly ilike: {
       readonly self: TextualSelfSpec;
-      readonly impl: (
-        self: NullableTextualSelf<CT>,
+      readonly impl: <Self extends NullableTextualSelf<CT>>(
+        self: Self,
         pattern: TextOperand<CT>,
-      ) => Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+      ) => Expression<{ codecId: 'pg/bool@1'; nullable: OperandNullable<Self> }>;
     };
     /**
      * The document is a full-text index from a table's `indexes`, a textual column, or a
@@ -82,11 +83,11 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
           query: TsqueryArgument<CT>,
           options?: WithoutLanguage<FullTextMatchesOptions>,
         ): Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
-        (
-          document: NullableTextualSelf<CT> | FullTextDocument,
+        <Doc extends NullableTextualSelf<CT> | FullTextDocument>(
+          document: Doc,
           query: TsqueryArgument<CT>,
           options?: FullTextMatchesOptions,
-        ): Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+        ): Expression<{ codecId: 'pg/bool@1'; nullable: OperandNullable<Doc> }>;
       };
     };
     /**

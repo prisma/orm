@@ -158,3 +158,23 @@ test('fullTextMatches and fullTextRank search a full-text index, a column or a f
   // @ts-expect-error fullTextHeadline highlights one column, not a document
   headline(fullTextDocument([[title]]), query);
 });
+
+test('ilike and fullTextMatches propagate receiver nullability onto their return type', () => {
+  type Ops = QueryOperationTypes<CodecTypes>;
+  type NonNullBool = Expression<{ codecId: 'pg/bool@1'; nullable: false }>;
+  type NullableBool = Expression<{ codecId: 'pg/bool@1'; nullable: true }>;
+
+  const ilike = null as unknown as Ops['ilike']['impl'];
+  const matches = null as unknown as Ops['fullTextMatches']['impl'];
+  const query = websearchToTsquery('zebra');
+  const nonNullText = null as unknown as TextColumn;
+  const nullableText = null as unknown as Expression<{ codecId: 'pg/text@1'; nullable: true }>;
+
+  expectTypeOf(ilike(nonNullText, '%a%')).toEqualTypeOf<NonNullBool>();
+  expectTypeOf(ilike('literal', '%a%')).toEqualTypeOf<NonNullBool>();
+  expectTypeOf(ilike(nullableText, '%a%')).toEqualTypeOf<NullableBool>();
+
+  expectTypeOf(matches(nonNullText, query)).toEqualTypeOf<NonNullBool>();
+  expectTypeOf(matches(nullableText, query)).toEqualTypeOf<NullableBool>();
+  expectTypeOf(matches(fullTextDocument([[nullableText]]), query)).toEqualTypeOf<NonNullBool>();
+});

@@ -188,6 +188,28 @@ export function isExpression(value: unknown): value is Expression<ScopeField> {
   );
 }
 
+/** Resolves to `true` when any member of a boolean union `N` is `true`, otherwise `false`. */
+export type AnyTrue<N extends boolean> = true extends N ? true : false;
+
+/** Evaluates to `true` if `T` is `null` or an `Expression` whose `returnType.nullable` can be `true`, otherwise `false`. */
+export type OperandNullable<T> = AnyTrue<
+  T extends null
+    ? true
+    : T extends { readonly returnType: { readonly nullable: infer N extends boolean } }
+      ? N
+      : false
+>;
+
+/** Returns `true` when `operand` is `null` or a nullable `Expression`. */
+export function isNullableOperand(operand: unknown): boolean {
+  return operand === null || (isExpression(operand) && operand.returnType.nullable);
+}
+
+/** Returns `true` when any operand in `operands` is `null` or a nullable `Expression`. */
+export function anyNullable(operands: readonly unknown[]): boolean {
+  return operands.some(isNullableOperand);
+}
+
 export interface BuildOperationSpec<R extends ScopeField> {
   readonly method: string;
   /**

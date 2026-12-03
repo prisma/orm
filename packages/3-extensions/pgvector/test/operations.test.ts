@@ -53,6 +53,34 @@ describe('pgvector operations', () => {
     });
   });
 
+  it('propagates nullability from operands to returns', () => {
+    const operations = pgvectorDescriptor.queryOperations!();
+    const vectorCodec: CodecRef = { codecId: 'pg/vector@1', typeParams: { length: 2 } };
+    const nonNull = vectorExpr([1, 2], vectorCodec);
+    const nullable = {
+      ...nonNull,
+      returnType: { codecId: vectorCodec.codecId, nullable: true },
+    };
+
+    for (const method of ['cosineDistance', 'cosineSimilarity'] as const) {
+      const op = operations[method]!;
+      const nnAst = (
+        op.impl(nonNull as never, nonNull as never) as unknown as { buildAst(): OperationExpr }
+      ).buildAst();
+      expect(nnAst.returns).toEqual({ codecId: 'pg/float8@1', nullable: false });
+
+      const nSelfAst = (
+        op.impl(nullable as never, nonNull as never) as unknown as { buildAst(): OperationExpr }
+      ).buildAst();
+      expect(nSelfAst.returns).toEqual({ codecId: 'pg/float8@1', nullable: true });
+
+      const nOtherAst = (
+        op.impl(nonNull as never, nullable as never) as unknown as { buildAst(): OperationExpr }
+      ).buildAst();
+      expect(nOtherAst.returns).toEqual({ codecId: 'pg/float8@1', nullable: true });
+    }
+  });
+
   it('operations can be registered in registry', () => {
     const operations = pgvectorDescriptor.queryOperations!();
 

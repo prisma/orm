@@ -2,7 +2,11 @@ import type {
   QueryOperationTypesFunction,
   SqlQueryOperationTypes,
 } from '@internal/sql-contract/types';
-import type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
+import type {
+  CodecExpression,
+  Expression,
+  OperandNullable,
+} from '@internal/sql-relational-core/expression';
 
 type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
 
@@ -19,17 +23,23 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
   {
     readonly cosineDistance: {
       readonly self: { readonly codecId: 'pg/vector@1' };
-      readonly impl: (
-        self: CodecExpression<'pg/vector@1', boolean, CT>,
-        other: CodecExpression<'pg/vector@1', boolean, CT>,
-      ) => Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+      readonly impl: <
+        Self extends CodecExpression<'pg/vector@1', boolean, CT>,
+        Other extends CodecExpression<'pg/vector@1', boolean, CT>,
+      >(
+        self: Self,
+        other: Other,
+      ) => Expression<{ codecId: 'pg/float8@1'; nullable: OperandNullable<Self | Other> }>;
     };
     readonly cosineSimilarity: {
       readonly self: { readonly codecId: 'pg/vector@1' };
-      readonly impl: (
-        self: CodecExpression<'pg/vector@1', boolean, CT>,
-        other: CodecExpression<'pg/vector@1', boolean, CT>,
-      ) => Expression<{ codecId: 'pg/float8@1'; nullable: false }>;
+      readonly impl: <
+        Self extends CodecExpression<'pg/vector@1', boolean, CT>,
+        Other extends CodecExpression<'pg/vector@1', boolean, CT>,
+      >(
+        self: Self,
+        other: Other,
+      ) => Expression<{ codecId: 'pg/float8@1'; nullable: OperandNullable<Self | Other> }>;
     };
   }
 >;

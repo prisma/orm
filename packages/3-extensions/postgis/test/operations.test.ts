@@ -77,6 +77,64 @@ describe('postgis operations', () => {
     });
   });
 
+  it('propagates nullability from operands to returns', () => {
+    const operations = postgisDescriptor.queryOperations!();
+    const nonNull = geometryExpr({ type: 'Point', coordinates: [0, 0] });
+    const nullable = {
+      ...nonNull,
+      returnType: { codecId: geometryCodec.codecId, nullable: true },
+    };
+
+    const binaryCases: ReadonlyArray<readonly [string, string]> = [
+      ['distance', 'pg/float8@1'],
+      ['distanceSphere', 'pg/float8@1'],
+      ['contains', 'pg/bool@1'],
+      ['within', 'pg/bool@1'],
+      ['intersects', 'pg/bool@1'],
+      ['intersectsBbox', 'pg/bool@1'],
+    ];
+
+    for (const [method, codecId] of binaryCases) {
+      const op = operations[method]!;
+      const nnAst = (
+        op.impl(nonNull as never, nonNull as never) as unknown as { buildAst(): OperationExpr }
+      ).buildAst();
+      expect(nnAst.returns).toEqual({ codecId, nullable: false });
+
+      const nSelfAst = (
+        op.impl(nullable as never, nonNull as never) as unknown as { buildAst(): OperationExpr }
+      ).buildAst();
+      expect(nSelfAst.returns).toEqual({ codecId, nullable: true });
+
+      const nOtherAst = (
+        op.impl(nonNull as never, nullable as never) as unknown as { buildAst(): OperationExpr }
+      ).buildAst();
+      expect(nOtherAst.returns).toEqual({ codecId, nullable: true });
+    }
+
+    const dwithinOp = operations['dwithin']!;
+    const nnDwithin = (
+      dwithinOp.impl(nonNull as never, nonNull as never, 1000 as never) as unknown as {
+        buildAst(): OperationExpr;
+      }
+    ).buildAst();
+    expect(nnDwithin.returns).toEqual({ codecId: 'pg/bool@1', nullable: false });
+
+    const nSelfDwithin = (
+      dwithinOp.impl(nullable as never, nonNull as never, 1000 as never) as unknown as {
+        buildAst(): OperationExpr;
+      }
+    ).buildAst();
+    expect(nSelfDwithin.returns).toEqual({ codecId: 'pg/bool@1', nullable: true });
+
+    const nDistDwithin = (
+      dwithinOp.impl(nonNull as never, nonNull as never, null as never) as unknown as {
+        buildAst(): OperationExpr;
+      }
+    ).buildAst();
+    expect(nDistDwithin.returns).toEqual({ codecId: 'pg/bool@1', nullable: true });
+  });
+
   it('binary impls thread the column codec from self onto the user-value ParamRef', () => {
     const operations = postgisDescriptor.queryOperations!();
     const columnSelf = {
