@@ -48,3 +48,7 @@ The MySQL and MariaDB targets read the leading version numbers of `SELECT VERSIO
 ## MySQL, MariaDB and SQLite `init` set no `serverRequirement`
 
 The PostgreSQL and MongoDB init contributions give `prisma orm init` the oldest supported version as `serverRequirement`, so `init --probe-db` reports a server that is too old. The MySQL, MariaDB and SQLite contributions set none, so `init` does not check their floor; the first check is at `db sign` or the first migration command. Done is each contribution reading `MYSQL_MIN_SERVER_VERSION`, `MARIADB_MIN_SERVER_VERSION` or `SQLITE_MIN_VERSION` for its `serverRequirement`, with a probe where the target has none.
+
+## `db migrate` with nothing to apply keeps the old capability list in the signature
+
+When the database is already at the contract's storage hash, `db migrate` applies nothing and leaves the signature as it is, even when its profile hash differs from the contract's. So a change to the required capabilities alone always needs a separate `db sign`, as the upgrade instructions say. `db migrate` records the new profile hash only when it applies a migration (`runner.ts` of each SQL target). This is behaviour every SQL target already had. Done is `db migrate` recording the contract's profile hash when it differs, with nothing to apply.

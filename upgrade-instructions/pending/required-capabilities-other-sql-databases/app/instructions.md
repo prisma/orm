@@ -60,7 +60,7 @@ This release of Prisma requires MySQL 8.4 or later. This database runs MySQL 8.0
 Before any other change, check the version of every database the project uses: development, test and production.
 
 - **MySQL and MariaDB:** run `SELECT VERSION();` against the database, for example in the `mysql` client. The leading numbers are the version Prisma reads: `8.4.3-log` is 8.4.3, and `10.11.6-MariaDB` is 10.11.6.
-- **SQLite:** the version is that of the SQLite library in the process that runs the command, which for Node is usually the SQLite bundled with Node. Run `node -p process.versions.sqlite` with the Node the project uses. A Node built to use the system's SQLite reports that library's version.
+- **SQLite:** Prisma's SQLite driver uses Node's built-in `node:sqlite`, so the version is that of the SQLite library in the Node process that runs the command or the application, usually the SQLite bundled with Node. Run `node -p process.versions.sqlite` with the Node of each environment: development, CI and production can run different Node builds. A Node built to use the system's SQLite reports that library's version.
 
 If you cannot read the version of a database, such as production, ask the user for it, and stop until you know it.
 
@@ -73,9 +73,16 @@ These setups worked before without a check and are now refused. Each has a remed
 | Aurora MySQL 3 | A MySQL 8.0 version | Move to Aurora MySQL 8.4, which reports 8.4 and is accepted. |
 | TiDB | `8.0.11-TiDB-…` by default | Set TiDB's `server-version` setting to report 8.4 or later. |
 | Vitess before 23 | The version its `mysql_server_version` setting names, older than 8.4 by default | Set `mysql_server_version` to the MySQL version of the servers behind it, 8.4 or later, or move to Vitess 23, whose default is 8.4. |
-| A server behind ProxySQL | The server's version by default; ProxySQL's own `mysql-server_version` when `mysql-select_version_forwarding` is 0, or is 2 and cannot forward | Set `mysql-select_version_forwarding` back to its default, 3, which always forwards the statement to the server. |
+| A server behind ProxySQL | The server's version by default; otherwise ProxySQL's own `mysql-server_version` (see below) | Set `mysql-select_version_forwarding` back to its default, 3, which always forwards the statement to the server. |
 
-A setting that makes a server report 8.4 is right only when the server behaves as MySQL 8.4 does for the features in `mysql8_4`. Run `SELECT VERSION();` to see what a server reports. No Prisma setting relaxes the check.
+ProxySQL answers `SELECT VERSION()` itself when `mysql-select_version_forwarding` is 0. When it is 2, ProxySQL forwards the statement when it can and answers itself when it cannot.
+
+Run `SELECT VERSION();` to see what a server reports. No Prisma setting relaxes the check.
+
+Changing a server's setting, such as TiDB's `server-version` or Vitess's `mysql_server_version`, is the user's decision: ask them before you change one. A server made to report 8.4 is then trusted to provide everything in `mysql8_4`. If it lacks one of those features, leave that key out of the contract's list (see the filter example under `other-sql-contract-lists-required-capabilities`). The keys in `mysql8_4`, and what each lets Prisma do:
+
+- `db.defaultInInsert`: write `DEFAULT` as a value in a multi-row insert. Without it the ORM splits such an insert into one insert per set of columns.
+- `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`: together, load an include with one query that aggregates the related rows into JSON. Without any one of them, the ORM loads includes with one query per relation.
 
 If any database is older and the remedy cannot be applied now, do not make the changes below: stay on the release you are on until the database is upgraded. If the Prisma packages were already bumped to this release, revert the bump, and stop. On the release you are on, the application keeps working against that database as before. On this release, every Prisma command that reads or changes that database (`db sign`, `db verify`, `db migrate`, `db update`, `db init`) refuses it.
 
@@ -149,7 +156,7 @@ export default definePrismaConfig({
 
 A `contract` that names a `.ts` file stays a string; its list is in `defineContract`.
 
-To stop requiring a capability, filter it out of the list. For example, `db.defaultInInsert` lets the ORM write `DEFAULT` as a value in a multi-row insert. A project on a MySQL-compatible server that rejects that syntax leaves it out, and the ORM then splits such an insert into one insert per set of columns:
+To stop requiring a capability, for example one a MySQL-compatible server lacks, filter it out of the list. For example, `db.defaultInInsert` lets the ORM write `DEFAULT` as a value in a multi-row insert. A project on a MySQL-compatible server that rejects that syntax leaves it out, and the ORM then splits such an insert into one insert per set of columns:
 
 ```ts
 requiredCapabilities: [...mysql8_4.filter((capability) => capability !== 'db.defaultInInsert'), ...mysqlDriver],
@@ -160,18 +167,23 @@ A TypeScript contract or config without the list fails to type-check, and the er
 ### Emit, commit and sign
 
 1. Run `prisma contract emit`. The emitted `contract.json` and `contract.d.ts` now list exactly the keys written, sorted. Commit them. The tables and columns the contract describes do not change, so no migration is needed.
-2. Check emit's output for a rewritten migration snapshot. A migration snapshot is the copy of a contract that the migration history keeps, under `migrations/snapshots/<hash>/` (`contract.json` and `contract.d.ts`). When the project has a snapshot of the current contract, emit rewrites its list and its profile hash (the hash of the contract's capability list) and names the snapshot in its output; commit those files. If emit warns `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`, it could not rewrite the snapshot; follow the warning's next step, which is to restore the snapshot from version control, or bring it to this release's form, and run emit again. Run emit with the CLI: the Vite plugin's emit does not rewrite snapshots. Leave every other snapshot as it is: emit does not change them, and no command needs them changed.
-3. Deploy the new code to each environment, then sign each database that existed before that deploy, development and test databases included.
+2. Check emit's output for migration snapshots. A migration snapshot is the copy of a contract that the migration history keeps, under `migrations/snapshots/<hash>/` (`contract.json` and `contract.d.ts`).
+   - If emit names a snapshot it rewrote: that is the snapshot of the current contract, now with the new list and profile hash (the hash of the contract's capability list). Commit those files.
+   - If emit warns `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`: it could not rewrite that snapshot. Restore the snapshot from version control, as the warning's next step says, and run emit again. If the warning still appears, tell the user.
+   - Run emit with the CLI: the Vite plugin's emit does not rewrite snapshots.
+   - Leave every other snapshot as it is: emit does not change them, and no command needs them changed.
+3. Deploy the new code to each environment.
+4. Sign each database that existed before that deploy, once.
 
-A database's signature records which contract it was last checked against, and the client and `prisma db verify` compare it with the contract the code carries. Sign after the deploy: signed before it, the old code still running would see a signature that does not match its contract.
+A database's signature records which contract it was last checked against, and the client and `prisma db verify` compare it with the contract the code carries. Either order of deploying and signing works. Signing after the deploy is the quieter one: a database signed before it makes the old code, while it still runs, log one `CONTRACT.SIGNATURE_MISMATCH` warning per client given a `log` option. Queries still run either way.
 
 ```sh
 prisma db sign --no-advance-ref
 ```
 
-`db sign` checks the database's version and schema against the emitted contract, then records the new list in the database's signature. It changes none of the application's tables. `--no-advance-ref` keeps it from moving the `db` ref, the file under `migrations/` that records which contract each database was last moved to, so it writes no files into the checkout the deploy runs from.
+`db sign` checks the database's version and schema against the emitted contract, then records the new list in the database's signature. It changes none of the application's tables. `--no-advance-ref` stops it from updating `migrations/<space>/refs/db.json`, a file in the project that records the contract the database was last moved to, so it writes nothing into the checkout it runs from. A development database is no different here.
 
-A database's change policy says which commands may change it. A database whose change policy permits only migrations, usually production, refuses `db sign`. For it, run:
+A database's change policy says which commands may change it. Run `db sign` without `--force` first. If it refuses with "This database's change policy permits only migrations", which is usual for production, run:
 
 ```sh
 prisma db sign --no-advance-ref --force
@@ -179,7 +191,11 @@ prisma db sign --no-advance-ref --force
 
 `--force` overrides only that refusal; `db sign` still checks the schema and leaves the policy as it was.
 
-`prisma db migrate` does not sign an existing database for the new list, so a deploy that runs `db migrate` on start still needs the `db sign` line. A database created after the deploy (for MySQL and MariaDB, one whose tables `db migrate` creates in an empty database; for SQLite, a new database file) needs no `db sign`: `prisma db migrate` creates its tables and signs it. Do not run `db sign` on an empty database; it checks the contract against the empty schema, which does not match.
+Which databases need `db sign`:
+
+- **A database that existed before the deploy:** sign it once, by hand or as a one-off job, after the new code is live. `prisma db migrate` signs for the new list only when it applies a migration; with nothing to apply, it leaves the old list in the signature. So a deploy that runs `db migrate` on start still needs this one `db sign`. Do not add `db sign` to the start script: it would run while old instances still serve, and `--force` would override production's change policy on every start.
+- **A database that `db migrate` creates or migrates after the deploy:** `db migrate` signs it. For MySQL and MariaDB, creating means creating its tables in an empty database; for SQLite, a new database file.
+- **An empty database:** never sign it. `db sign` checks the contract against the empty schema, which does not match.
 
 Until a database is signed again, `prisma db verify` fails on it with `CONTRACT.SIGNATURE_MISMATCH`, and a client given a `log` option logs one `CONTRACT.SIGNATURE_MISMATCH` warning. Queries still run.
 
