@@ -36,6 +36,8 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 - 2026-12-03: the operator decided that a field comparison as an update value is tested in this slice, not left to slice 8. Dispatch 5 (`dispatches/05-update-value-tests.md`) adds the tests. A relation condition as an update value stays in slice 8. The project `plan.md` is not edited; the operator is asked whether slice 8's entry should lose the `popular: p.views.gt(100)` test.
 - 2026-12-03, dispatch 5, round 1: verdict ANOTHER ROUND NEEDED accepted. F5: the operator asked for the test in this slice, so the done condition is not narrowed; the implementer adds a stored-value test on Postgres with an existing fixture that has a boolean column and runs on PGlite (the reviewer's option a), with no new or re-emitted fixture. F6 goes to the implementer as filed.
 - 2026-12-03, dispatch 5, round 2: verdict ANOTHER ROUND NEEDED accepted. F7 goes to the implementer as filed: the Postgres test moves out of `ports/` to the ORM client's integration tests and keeps using the port's fixture.
+- 2026-12-03, dispatch 5, round 3: verdict SATISFIED accepted as it stands; no open finding.
+- 2026-12-03: the operator said to open the pull request and to update the project plan. `plan.md`: slice 2's entry names the tests of a field comparison as an update value, and slice 8's entry no longer lists them. The whole integration suite was not run locally (a hook refuses it); the pull request description says so.
 
 ## Findings log
 
