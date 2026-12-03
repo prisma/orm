@@ -37,6 +37,7 @@
     "@internal/target-mongo": "workspace:8.0.0-rc.28",
     "@internal/target-package-config": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
+    "@formatjs/bigdecimal": "0.2.12",
     "mongodb-connection-string-url": "catalog:",
     "pathe": "^2.0.3",
     "temporal-spec": "1.0.1",

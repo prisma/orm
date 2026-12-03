@@ -8,7 +8,8 @@ test('each scalar convenience call has the type of the explicit type helper it c
     expectTypeOf(type.BigInt()).toEqualTypeOf(type.Int64BigInt());
     expectTypeOf(type.BigInt({ as: 'number' })).toEqualTypeOf(type.Int64Number());
     expectTypeOf(type.Float()).toEqualTypeOf(type.Double());
-    expectTypeOf(type.Decimal()).toEqualTypeOf(type.Decimal128());
+    expectTypeOf(type.Decimal()).toEqualTypeOf(type.Decimal128BigDecimal());
+    expectTypeOf(type.Decimal({ as: 'string' })).toEqualTypeOf(type.Decimal128());
     expectTypeOf(type.Boolean()).toEqualTypeOf(type.Bool());
     expectTypeOf(type.Bytes()).toEqualTypeOf(type.Binary());
     expectTypeOf(type.String()).toEqualTypeOf(type.BsonString());
@@ -18,7 +19,8 @@ test('each scalar convenience call has the type of the explicit type helper it c
     expectTypeOf(type.BigInt().codecId).toEqualTypeOf<'mongo/int64@1'>();
     expectTypeOf(type.BigInt({ as: 'number' }).codecId).toEqualTypeOf<'mongo/int64Number@1'>();
     expectTypeOf(type.Float().codecId).toEqualTypeOf<'mongo/double@1'>();
-    expectTypeOf(type.Decimal().codecId).toEqualTypeOf<'mongo/decimal128@1'>();
+    expectTypeOf(type.Decimal().codecId).toEqualTypeOf<'mongo/decimal128-bigdecimal@1'>();
+    expectTypeOf(type.Decimal({ as: 'string' }).codecId).toEqualTypeOf<'mongo/decimal128@1'>();
     expectTypeOf(type.Boolean().codecId).toEqualTypeOf<'mongo/bool@1'>();
     expectTypeOf(type.Bytes().codecId).toEqualTypeOf<'mongo/binary@1'>();
     expectTypeOf(type.String().codecId).toEqualTypeOf<'mongo/string@1'>();

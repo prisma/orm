@@ -14,6 +14,7 @@
     "clean": "rm -rf dist src-gen"
   },
   "dependencies": {
+    "@formatjs/bigdecimal": "0.2.12",
     "arktype": "catalog:",
     "mongodb": "catalog:",
     "pathe": "^2.0.3",
