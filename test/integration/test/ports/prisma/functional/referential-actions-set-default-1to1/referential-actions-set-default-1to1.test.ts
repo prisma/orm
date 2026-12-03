@@ -24,8 +24,8 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 // API mapping:
 //   prisma[model].create(...)   → db.public.Model.create(...)
 //   prisma[model].findMany({include, orderBy}) → db.public.Model.include().orderBy().all()
-//   prisma[model].update({where:{id:X}, data:{id:Y}}) → db.public.Model.where({id:X}).update({id:Y})
-//   prisma[model].delete({where:{id:X}}) → db.public.Model.where({id:X}).delete()
+//   prisma[model].update({where:{id:X}, data:{id:Y}}) → db.public.Model.where({id:X}).updateFirst({id:Y})
+//   prisma[model].delete({where:{id:X}}) → db.public.Model.where({id:X}).deleteFirst()
 //   prisma.$transaction([a.deleteMany(), b.deleteMany()]) → db cleanup via deleteAll()
 //
 // Dispositions:
