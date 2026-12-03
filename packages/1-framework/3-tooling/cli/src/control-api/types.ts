@@ -603,7 +603,7 @@ export interface FailedPrecheckReport {
   /** The check, as the operation describes it. */
   readonly description: string;
   /**
-   * Whether the failing space's plan starts from the contract its signature names. True only for `db migrate` on a database with a signature; `db init` and `db update` plan from no origin, so it is false for them whatever the database holds.
+   * Whether the failing space's plan starts from the contract its signature names. True only for `db migrate` on a database with a signature; the plans of `db init` and `db update` assert no origin, so it is false for them whatever the database holds.
    */
   readonly planStartsFromSignature: boolean;
 }

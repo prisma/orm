@@ -314,9 +314,10 @@ withTempDir(({ createTempDir }) => {
                 'select core_hash from prisma.signatures where space = $1',
                 ['app'],
               );
+              expect(signed.rows).toEqual([{ core_hash: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
               await client.query('drop table public."user" cascade');
               await client.query('update prisma.signatures set core_hash = $1 where space = $2', [
-                `sha256:${'0'.repeat(64)}`,
+                '0'.repeat(64),
                 'app',
               ]);
               return signed.rows[0]?.core_hash;
