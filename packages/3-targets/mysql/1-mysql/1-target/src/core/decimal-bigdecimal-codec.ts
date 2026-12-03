@@ -25,10 +25,21 @@ import {
   mysqlDecimalColumnAsCreated,
   mysqlDecimalParams,
 } from './data-types';
-import { decimalParameterType, decimalTextFromWire, parameterText } from './decimal-codec';
+import {
+  decimalParameterType,
+  decimalTextFromWire,
+  type NotDecimalRefusal,
+  parameterText,
+} from './decimal-codec';
 import { errorBigDecimalOfAnotherCopy, errorBigDecimalWrongType } from './errors';
 
 type DecimalParams = typeof mysqlDecimalParams.infer;
+
+const NOT_FINITE: NotDecimalRefusal = {
+  received: String,
+  holds: 'a finite decimal number: a MySQL decimal holds no NaN and no infinity',
+  fix: 'Pass a finite BigDecimal.',
+};
 
 function bigDecimalText(value: BigDecimal): string {
   const written = bigDecimalToText(value);
@@ -66,6 +77,7 @@ export class MysqlDecimalBigDecimalCodec extends CodecImpl<
       bigDecimalText(value),
       this.dataTypeParams,
       ctx,
+      NOT_FINITE,
     );
   }
   async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<BigDecimal> {

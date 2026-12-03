@@ -97,14 +97,16 @@ describe('mysql/decimal-bigdecimal@1', () => {
   });
 
   it.each(['NaN', 'Infinity', '-Infinity'])(
-    'refuses to write %s with the refusal mysql/decimal@1 gives for its text',
+    'refuses to write %s, which a MySQL decimal does not hold, asking for a finite BigDecimal, while mysql/decimal@1 keeps its refusal of the text',
     async (value) => {
-      const refusal = (codecId: string) =>
-        `Cannot write ${JSON.stringify(value)} to a ${codecId} value, which holds decimal text, such as "12.50".`;
-      await expect(text().toWire(value, {})).rejects.toThrow(refusal('mysql/decimal@1'));
-      await expect(bigDecimal().toWire(new BigDecimal(value), {})).rejects.toThrow(
-        refusal(MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID),
+      await expect(text().toWire(value, {})).rejects.toThrow(
+        `Cannot write ${JSON.stringify(value)} to a mysql/decimal@1 value, which holds decimal text, such as "12.50".`,
       );
+      await expect(bigDecimal().toWire(new BigDecimal(value), {})).rejects.toMatchObject({
+        code: 'RUNTIME.ENCODE_FAILED',
+        message: `Cannot write ${value} to a mysql/decimal-bigdecimal@1 value, which holds a finite decimal number: a MySQL decimal holds no NaN and no infinity.`,
+        fix: 'Pass a finite BigDecimal.',
+      });
     },
   );
 

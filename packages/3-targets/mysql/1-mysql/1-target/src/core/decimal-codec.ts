@@ -102,19 +102,32 @@ function errorDecimalUnsendable(
 }
 
 /** The text the codec sends for an application value: decimal text without leading zeros or a minus sign on zero, which the parameter's cast holds exactly. */
+export interface NotDecimalRefusal {
+  readonly received: (value: unknown) => string;
+  readonly holds: string;
+  readonly fix: string;
+}
+
+const NOT_DECIMAL_TEXT: NotDecimalRefusal = {
+  received: describeReceived,
+  holds: EXAMPLE,
+  fix: 'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
+};
+
 export function parameterText(
   codecId: string,
   value: unknown,
   params: DataTypeParams,
   ctx: SqlCodecCallContext,
+  notDecimal: NotDecimalRefusal = NOT_DECIMAL_TEXT,
 ): string {
   if (typeof value !== 'string' || !isDecimalText(value)) {
     throw errorColumnUnwritable({
       codecId,
-      received: describeReceived(value),
+      received: notDecimal.received(value),
       column: ctx.column,
-      holds: EXAMPLE,
-      fix: 'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
+      holds: notDecimal.holds,
+      fix: notDecimal.fix,
     });
   }
   const printed = printedDecimalText(value);
