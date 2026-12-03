@@ -217,7 +217,7 @@ The required range is the one the installed database package accepts, which is a
 
 Without `--skip-install`, init installs the required version of a package that `package.json` does not list, and warns about one that it lists at another version.
 
-Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `packages` (each with `name`, `found`, `required`, and `listed` when `package.json` lists it at another version), `listedAtRequired`, `installCommand` when some package is not listed, and `restoreCommand`.
+Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `packages` (each with `name`, `found`, `required`, and `listed` when `package.json` lists it at another version), `listedAtRequired`, `installCommand` (the add commands, one per entry, to run in order) when some package is not listed, and `restoreCommand`.
 
 ### CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED
 
@@ -232,7 +232,7 @@ The fix depends on whether `package.json` lists the missing package:
 
 Every fix ends with the same advice. If the package manager refuses the add or the install, or the package stays at the other version, something pins it: an override, a resolution or the lockfile. Remove that and install again. Then run init again.
 
-Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `missing`, `listedMissing`, `installCommand` when some missing package is not listed, and `restoreCommand` when some is.
+Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `missing`, `listedMissing`, `installCommand` (the add commands, one per entry, to run in order) when some missing package is not listed, and `restoreCommand` when some is.
 
 ### CLI.INIT_SKILL_INSTALL_FAILED
 
@@ -263,7 +263,7 @@ When init's install changed `package.json`, the next actions say how to undo the
 
 When the install changed nothing, there is no such action.
 
-Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `installCommand` (absent for a package with no short name under `--skip-install`), `takenAsPackageName: true` for a package with no short name, and `packagesAdded` when init's install changed `package.json`.
+Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `installCommand` (the add commands, one per entry, to run in order; absent for a package with no short name under `--skip-install`), `takenAsPackageName: true` for a package with no short name, and `packagesAdded` when init's install changed `package.json`.
 
 ### CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED
 

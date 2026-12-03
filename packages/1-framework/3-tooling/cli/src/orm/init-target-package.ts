@@ -6,7 +6,7 @@ import { type } from 'arktype';
 import { join, relative } from 'pathe';
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import {
-  formatAddCommand,
+  formatAddCommands,
   formatInstallCommand,
   formatRemoveCommand,
   type PackageManager,
@@ -102,13 +102,6 @@ export function withPackagesAddedAction(
   });
 }
 
-export function installCommand(
-  packageManager: PackageManager,
-  packages: readonly string[],
-): string {
-  return formatAddCommand(packageManager, packages);
-}
-
 /** The facade and the contribution it exports, with what installing it changed. */
 export interface PreparedTargetPackage {
   readonly contribution: InitContribution;
@@ -179,7 +172,7 @@ export function createTargetPackagePreparation(ctx: {
     const warnings: string[] = [];
     let installed: readonly string[] = [];
     let added: PackagesAdded | undefined;
-    let ranCommand: string | undefined;
+    let ranCommand: readonly string[] | undefined;
 
     if (ctx.install) {
       const deps = [
@@ -189,6 +182,7 @@ export function createTargetPackagePreparation(ctx: {
       const installFailure = await installProjectDependencies({
         packages: ctx.packages,
         cwd: ctx.cwd,
+        packageManager: ctx.packageManager,
         deps,
         devDeps: [],
       });
@@ -201,7 +195,7 @@ export function createTargetPackagePreparation(ctx: {
       // A facade already in place counts as installed, so the later install leaves it
       // alone too and the project keeps the version it has.
       installed = installsTarget ? deps : [packageName, ...deps];
-      ranCommand = deps.length === 0 ? undefined : installCommand(ctx.packageManager, deps);
+      ranCommand = deps.length === 0 ? undefined : formatAddCommands(ctx.packageManager, deps);
     }
 
     const manifests = installedManifests(ctx.cwd, packageName);
@@ -217,6 +211,7 @@ export function createTargetPackagePreparation(ctx: {
             installProjectDependencies({
               packages: ctx.packages,
               cwd: ctx.cwd,
+              packageManager: ctx.packageManager,
               deps: specifiers,
               devDeps: [],
             })
@@ -256,7 +251,7 @@ export function createTargetPackagePreparation(ctx: {
         installCommand:
           toAdd.length === 0
             ? undefined
-            : installCommand(ctx.packageManager, toAdd.map(requirementSpecifier)),
+            : formatAddCommands(ctx.packageManager, toAdd.map(requirementSpecifier)),
         listedMissing: missing.filter((peer) => declared.has(peer.name)).map((peer) => peer.name),
         restoreCommand: formatInstallCommand(ctx.packageManager),
       });
@@ -372,8 +367,8 @@ async function checkTargetPackageKeyword(
       : installedKeywords(ctx.cwd, manifestPath);
   const refusal = {
     packageName,
-    installCommand: installCommand(ctx.packageManager, [packageName]),
-    updateCommand: installCommand(ctx.packageManager, [`${packageName}@latest`]),
+    installCommand: formatAddCommands(ctx.packageManager, [packageName]),
+    updateCommand: formatAddCommands(ctx.packageManager, [`${packageName}@latest`]),
   };
   switch (lookup.kind) {
     case 'read':
@@ -432,8 +427,8 @@ async function loadContribution(
     readonly importFromProject: ImportFromProject;
   },
   target: TargetPackage,
-  /** The install command init ran and that exited successfully; `undefined` under `--skip-install`. */
-  ranCommand: string | undefined,
+  /** The install commands init ran and that exited successfully; `undefined` under `--skip-install`. */
+  ranCommand: readonly string[] | undefined,
   /** Required peers of the facade that are not installed, which a failed load names. */
   missing: readonly RequiredPeer[],
 ): Promise<InitContribution> {
@@ -444,7 +439,7 @@ async function loadContribution(
     case 'not-installed':
       throw errorInitTargetPackageNotInstalled({
         packageName,
-        installCommand: installCommand(ctx.packageManager, [
+        installCommand: formatAddCommands(ctx.packageManager, [
           packageName,
           ...firstInstallDrivers(target),
         ]),
@@ -471,7 +466,7 @@ async function loadContribution(
         missingPeersCommand:
           missing.length === 0
             ? undefined
-            : installCommand(ctx.packageManager, missing.map(requirementSpecifier)),
+            : formatAddCommands(ctx.packageManager, missing.map(requirementSpecifier)),
       });
     case 'loaded':
       break;

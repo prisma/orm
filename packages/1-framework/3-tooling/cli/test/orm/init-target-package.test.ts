@@ -195,7 +195,7 @@ describe('init takes the project from the facade', () => {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
           meta: {
             packageName: '@prisma/orm-postgres',
-            installCommand: 'pnpm add @prisma/orm-postgres pg',
+            installCommand: ['pnpm add @prisma/orm-postgres pg'],
           },
           nextActions: expect.arrayContaining([
             expect.objectContaining({

@@ -212,7 +212,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
           meta: {
             packageName: '@prisma/orm-postgres',
             missing: ['temporal-polyfill'],
-            installCommand: 'pnpm add "temporal-polyfill@^1.0.8"',
+            installCommand: ['pnpm add "temporal-polyfill@^1.0.8"'],
           },
           nextActions: expect.arrayContaining([
             expect.objectContaining({
@@ -278,7 +278,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
           code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
           meta: {
             listedMissing: ['temporal-polyfill'],
-            installCommand: 'pnpm add "left-pad@^1.3.0"',
+            installCommand: ['pnpm add "left-pad@^1.3.0"'],
           },
           nextActions: expect.arrayContaining([
             expect.objectContaining({
@@ -359,7 +359,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       expect(run.exitCode).toBe(0);
       expect(initLoads).toBe(1);
       expect(JSON.stringify(run.json)).toContain(
-        `Install the project dependencies with \`pnpm add --save-exact @prisma/orm-postgres@${VERSION} @prisma/orm-framework@${VERSION} && pnpm add dotenv pg \\"temporal-polyfill@^1.0.8\\"\` and`,
+        `Install the project dependencies: run \`pnpm add --save-exact @prisma/orm-postgres@${VERSION} @prisma/orm-framework@${VERSION}\`, then \`pnpm add dotenv pg \\"temporal-polyfill@^1.0.8\\"\`, then \`pnpm add -D`,
       );
     },
     timeouts.coldTransformImport,
@@ -404,7 +404,7 @@ describe('init --skip-install with a required peer installed at another version'
           meta: {
             packageName: '@prisma/orm-postgres',
             packages: [{ name: '@prisma/orm-framework', found: '8.0.0', required: VERSION }],
-            installCommand: `pnpm add --save-exact @prisma/orm-framework@${VERSION}`,
+            installCommand: [`pnpm add --save-exact @prisma/orm-framework@${VERSION}`],
           },
           nextActions: expect.arrayContaining([
             expect.objectContaining({
@@ -617,7 +617,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
             packages: [{ name: '@prisma/orm-framework', found: '8.0.4', required: '~8.1.0' }],
-            installCommand: 'pnpm add "@prisma/orm-framework@~8.1.0"',
+            installCommand: ['pnpm add "@prisma/orm-framework@~8.1.0"'],
           },
         },
       });

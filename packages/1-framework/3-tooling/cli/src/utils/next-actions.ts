@@ -15,6 +15,14 @@ export function runCommandAction(label: string, command: string): NextAction {
   return { kind: 'run-command', label, command };
 }
 
+/** Commands to run in order: one as `command`, several as `commands`. */
+export function runCommandsAction(label: string, commands: readonly string[]): NextAction {
+  const [only, ...rest] = commands;
+  return only !== undefined && rest.length === 0
+    ? runCommandAction(label, only)
+    : { kind: 'run-command', label, commands };
+}
+
 /** Advice the user carries out or decides on themselves, such as changing data in the database or choosing between plans; it has no command to run and edits no file. */
 export function chooseAction(label: string): NextAction {
   return { kind: 'user-choice', label };

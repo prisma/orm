@@ -10,12 +10,12 @@ const PNP =
 
 describe('the fix of CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED', () => {
   it.each([
-    ['after an install', 'yarn add @prisma/orm-postgres pg'],
+    ['after an install', ['yarn add @prisma/orm-postgres pg']],
     ['under --skip-install', undefined],
   ])("says what to do about Yarn Plug'n'Play %s in a Yarn project", (_case, ranCommand) => {
     const error = errorInitTargetPackageNotInstalled({
       packageName: '@prisma/orm-postgres',
-      installCommand: 'yarn add @prisma/orm-postgres pg',
+      installCommand: ['yarn add @prisma/orm-postgres pg'],
       ranCommand,
       unlisted: false,
       packageManager: 'yarn',
@@ -27,8 +27,8 @@ describe('the fix of CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED', () => {
   it('says nothing about Yarn in a project on another package manager', () => {
     const error = errorInitTargetPackageNotInstalled({
       packageName: '@prisma/orm-postgres',
-      installCommand: 'pnpm add @prisma/orm-postgres pg',
-      ranCommand: 'pnpm add @prisma/orm-postgres pg',
+      installCommand: ['pnpm add @prisma/orm-postgres pg'],
+      ranCommand: ['pnpm add @prisma/orm-postgres pg'],
       unlisted: false,
       packageManager: 'pnpm',
     });
@@ -41,7 +41,7 @@ describe('the advice to install what --skip-install left out', () => {
   it('ends the advice to install the database package with what to do if something pins it', () => {
     const error = errorInitTargetPackageNotInstalled({
       packageName: '@prisma/orm-postgres',
-      installCommand: 'pnpm add @prisma/orm-postgres pg',
+      installCommand: ['pnpm add @prisma/orm-postgres pg'],
       ranCommand: undefined,
       unlisted: false,
       packageManager: 'pnpm',
@@ -56,7 +56,7 @@ describe('the advice to install what --skip-install left out', () => {
     const error = errorInitRequiredPeersNotInstalled({
       packageName: '@prisma/orm-postgres',
       missing: ['temporal-polyfill'],
-      installCommand: 'pnpm add temporal-polyfill@^1.0.8',
+      installCommand: ['pnpm add temporal-polyfill@^1.0.8'],
       listedMissing: [],
       restoreCommand: 'pnpm install',
     });

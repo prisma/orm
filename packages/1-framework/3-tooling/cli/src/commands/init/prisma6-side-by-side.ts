@@ -2,7 +2,9 @@ import type { NextAction } from '@prisma/cli-engine/protocol';
 import { extname } from 'pathe';
 import { DB_SIGN_COMMAND, EMIT_COMMAND } from '../../orm/init-diagnostics';
 import { type RequiredPeers, requiredPeerSpecifier } from '../../orm/init-required-peers';
-import { formatAddCommand, type PackageManager } from './detect-package-manager';
+import { runCommandsAction } from '../../utils/next-actions';
+import { formatAddCommands, type PackageManager } from './detect-package-manager';
+
 /**
  * What a Prisma 6 project needs to run Prisma 8 beside Prisma 6 with the Prisma 6 schema as the
  * contract source. Both CLIs are published as `prisma`, and the Prisma 6 CLI reads
@@ -90,10 +92,9 @@ export function prisma6SideBySideSetup(inputs: {
             kind: 'edit-file',
             label: `Write ${prisma6ConfigFile} for the Prisma 6 CLI:\n${prisma6Config.trimEnd()}`,
           },
-      {
-        kind: 'run-command',
-        label: 'Install the Prisma 8 packages',
-        command: formatAddCommand(packageManager, [
+      runCommandsAction(
+        'Install the Prisma 8 packages',
+        formatAddCommands(packageManager, [
           inputs.requiredPeers.facade,
           ...inputs.requiredPeers.packages.map(requiredPeerSpecifier),
           'dotenv',
@@ -101,12 +102,11 @@ export function prisma6SideBySideSetup(inputs: {
             (name) => !inputs.requiredPeers.packages.some((peer) => peer.name === name),
           ),
         ]),
-      },
-      {
-        kind: 'run-command',
-        label: 'Install the Prisma 8 CLI, which now takes the name prisma',
-        command: formatAddCommand(packageManager, ['prisma@latest'], { dev: true }),
-      },
+      ),
+      runCommandsAction(
+        'Install the Prisma 8 CLI, which now takes the name prisma',
+        formatAddCommands(packageManager, ['prisma@latest'], { dev: true }),
+      ),
       {
         kind: 'edit-file',
         label: `Write prisma.config.ts for Prisma 8:\n${prismaConfig.trimEnd()}`,

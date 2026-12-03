@@ -17,13 +17,25 @@ import { createTestProjectDir } from '../utils/test-project-dir';
 
 type InstallRequest = Parameters<PackageOperations['install']>[0];
 
+function engineRemedy(request: InstallRequest) {
+  return {
+    kind: 'run-command' as const,
+    label: 'Run the install yourself',
+    command: request.packages.join(' '),
+  };
+}
+
 function fakePackages(fails: (request: InstallRequest) => boolean = () => false) {
   const calls: InstallRequest[] = [];
   const packages: PackageOperations = {
     install: async (request) => {
       calls.push({ ...request });
       if (fails(request)) {
-        return notOk(new CliStructuredError('CLI.INSTALL_FAILED', 'install failed'));
+        return notOk(
+          new CliStructuredError('CLI.INSTALL_FAILED', 'install failed', {
+            nextActions: [engineRemedy(request)],
+          }),
+        );
       }
       if (request.cwd !== undefined) {
         declareAddedPackages({
@@ -114,8 +126,14 @@ describe('init installs a release candidate', () => {
 
       expect(refusal).toMatchObject({
         code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
+        fix: expect.stringContaining(
+          `Add them with \`npm add --save-exact @prisma/orm-alpha@${RC}\`, then \`npm add "temporal-polyfill@^1.0.8"\`.`,
+        ),
         meta: {
-          installCommand: `npm add --save-exact @prisma/orm-alpha@${RC} && npm add "temporal-polyfill@^1.0.8"`,
+          installCommand: [
+            `npm add --save-exact @prisma/orm-alpha@${RC}`,
+            'npm add "temporal-polyfill@^1.0.8"',
+          ],
         },
       });
     },
@@ -152,6 +170,7 @@ describe('installProjectDependencies', () => {
     const failure = await installProjectDependencies({
       packages,
       cwd: projectDir,
+      packageManager: 'npm',
       deps: [
         `@prisma/orm-postgres@${RC}`,
         `@prisma/orm-framework@${RC}`,
@@ -189,6 +208,7 @@ describe('installProjectDependencies', () => {
     await installProjectDependencies({
       packages,
       cwd: projectDir,
+      packageManager: 'npm',
       deps: [],
       devDeps: [`@prisma/orm-toolchain@${RC}`, '@types/node'],
     });
@@ -210,6 +230,7 @@ describe('installProjectDependencies', () => {
     await installProjectDependencies({
       packages,
       cwd: projectDir,
+      packageManager: 'npm',
       deps: ['@prisma/orm-postgres@~8.1.0', 'dotenv', '@prisma/client@7', 'pg@^8.22.0'],
       devDeps: [],
     });
@@ -222,22 +243,48 @@ describe('installProjectDependencies', () => {
     ]);
   });
 
-  it('stops at the first failed call and returns its failure', async () => {
+  it('stops at the first failed call and names the packages it did not reach', async () => {
     const { packages, calls } = fakePackages((request) => request.packages.includes(`pg@${RC}`));
 
     const failure = await installProjectDependencies({
       packages,
       cwd: projectDir,
-      deps: [`pg@${RC}`, 'dotenv'],
+      packageManager: 'npm',
+      deps: [`pg@${RC}`, 'dotenv', 'temporal-polyfill@^1.0.8'],
       devDeps: ['prisma@latest'],
     });
 
     expect({
       message: failure?.message,
       calls: calls.map((call) => call.packages),
+      nextActions: failure?.nextActions,
     }).toEqual({
       message: 'install failed',
       calls: [[`pg@${RC}`]],
+      nextActions: [
+        { kind: 'run-command', label: 'Run the install yourself', command: `pg@${RC}` },
+        {
+          kind: 'run-command',
+          label: 'Then add the packages init did not reach',
+          commands: ['npm add dotenv "temporal-polyfill@^1.0.8"', 'npm add -D prisma@latest'],
+        },
+      ],
     });
+  });
+
+  it('adds nothing to the failure of the last call', async () => {
+    const { packages } = fakePackages((request) => request.dev === true);
+
+    const failure = await installProjectDependencies({
+      packages,
+      cwd: projectDir,
+      packageManager: 'npm',
+      deps: ['dotenv'],
+      devDeps: ['prisma@latest'],
+    });
+
+    expect(failure?.nextActions).toEqual([
+      { kind: 'run-command', label: 'Run the install yourself', command: 'prisma@latest' },
+    ]);
   });
 });
