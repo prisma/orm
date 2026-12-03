@@ -45,7 +45,7 @@ describe('DRIVER.CONNECTION_FAILED from the postgres control driver', () => {
     'postgresql://postgres:prisma@LOCALHOST:5432/postgres',
     'postgresql://postgres:prisma@127.0.0.1:5432/postgres',
     'postgresql://postgres:prisma@[::1]:5432/postgres',
-  ])('lists ways to get a database when nothing listens at %s', async (url) => {
+  ])('lists ways to get a database when %s refuses the connection', async (url) => {
     expect(await connectionFailure(url)).toMatchObject({
       code: 'DRIVER.CONNECTION_FAILED',
       fix: LOCAL_DATABASE_FIX,
@@ -53,7 +53,9 @@ describe('DRIVER.CONNECTION_FAILED from the postgres control driver', () => {
   });
 
   it('lists them when every address localhost resolves to refuses the connection', async () => {
-    const everyAddressRefused = new AggregateError([refused(), refused()], '');
+    const everyAddressRefused = Object.assign(new AggregateError([refused(), refused()], ''), {
+      code: 'ECONNREFUSED',
+    });
 
     expect(
       await connectionFailure(
@@ -73,10 +75,14 @@ describe('DRIVER.CONNECTION_FAILED from the postgres control driver', () => {
     ['a timeout', new Error('timeout expired')],
     [
       'one address that refuses and one that times out',
-      new AggregateError([
-        refused(),
-        Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }),
-      ]),
+      // Node gives the grouped error the code of its first member.
+      Object.assign(
+        new AggregateError([
+          refused(),
+          Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+        ]),
+        { code: 'ECONNREFUSED' },
+      ),
     ],
   ])('keeps the fix it has today for %s on localhost', async (_name, failure) => {
     expect(

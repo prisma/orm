@@ -11,34 +11,30 @@ const WAYS_TO_GET_A_DATABASE = [
 ];
 
 /**
- * Whether the connection was refused: nothing listens at the address. Node tries each address a
- * name such as `localhost` resolves to, and reports the failures together as one error.
+ * Whether the connection was refused, which usually means nothing listens at the address. Node
+ * tries each address a name such as `localhost` resolves to, and reports the failures together as
+ * one error that carries the code of its first member, so the members decide, not that code.
  */
-function nothingListening(error: unknown): boolean {
+function connectionRefused(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) {
     return false;
   }
-  if ('code' in error && error.code === 'ECONNREFUSED') {
-    return true;
+  if ('errors' in error && Array.isArray(error.errors) && error.errors.length > 0) {
+    return error.errors.every(connectionRefused);
   }
-  return (
-    'errors' in error &&
-    Array.isArray(error.errors) &&
-    error.errors.length > 0 &&
-    error.errors.every(nothingListening)
-  );
+  return 'code' in error && error.code === 'ECONNREFUSED';
 }
 
 /**
- * The `fix` of `DRIVER.CONNECTION_FAILED`. When the URL points at this machine and nothing listens
- * there, the user may have no database yet, so it also lists ways to get one. Any other host, and
- * any other failure (a wrong password, a timeout), gets the general advice only.
+ * The `fix` of `DRIVER.CONNECTION_FAILED`. When the URL points at this machine and the connection
+ * is refused, the user may have no database yet, so it also lists ways to get one. Any other host,
+ * and any other failure (a wrong password, a timeout), gets the general advice only.
  */
 export function connectionFailedFix(host: string | undefined, error: unknown): string {
   if (host === undefined || !THIS_MACHINE_HOSTS.has(host.toLowerCase())) {
     return CONNECTION_FAILED_FIX;
   }
-  if (!nothingListening(error)) {
+  if (!connectionRefused(error)) {
     return CONNECTION_FAILED_FIX;
   }
   return [CONNECTION_FAILED_FIX, ...WAYS_TO_GET_A_DATABASE].join('\n');
