@@ -81,7 +81,7 @@ describe('a name that is not a field of the model', () => {
       ),
     ).rejects.toThrow(notAField);
     await expect(
-      settle(() => collection.where({ id: 1 }).update({ invited_by_id: 2 } as never)),
+      settle(() => collection.where({ id: 1 }).updateFirst({ invited_by_id: 2 } as never)),
     ).rejects.toThrow(notAField);
     await expect(
       settle(() =>

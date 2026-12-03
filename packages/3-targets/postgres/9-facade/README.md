@@ -307,6 +307,29 @@ const rowOrNull = await first.query(db.runtime(), {});
 const sqlRows = await byId.query(db.runtime(), { id: 1 });
 ```
 
+A parameter declared with `many: { elementNullable }` holds a whole list. It is the right operand of `in` and `notIn` in both lanes, and one statement serves every list length:
+
+```ts
+const ids = { codecId: 'pg/int4@1', many: { elementNullable: false } } as const;
+const usersById = await db.prepare({ ids }, (params) =>
+  db.sql.public.users.select('id').where((f, fns) => fns.in(f.id, params.ids)).build(),
+);
+const ormUsersExcept = await db.prepare({ ids }, (params) =>
+  db.orm.public.User.where((user) => user.id.notIn(params.ids)).select('id').prepared.all(),
+);
+await usersById.query(db.runtime(), { ids: [1, 2, 3] }); // WHERE "users"."id" = ANY($1::int4[])
+```
+
+- `in` renders as `= ANY($1::int4[])` and `notIn` as `<> ALL($1::int4[])`, which match `IN` and `NOT IN` row for row. An empty list matches no row for `in` and every row for `notIn`. A `null` list (declared `nullable: true`) matches no row for either.
+- With `elementNullable: true`, a `null` element makes `notIn` match no row, as in `NOT IN`.
+- The SQL builder also takes a list column on the right: with a scalar parameter declared as `{ tag: 'pg/text@1' }`, `fns.in(params.tag, f.tags)` renders `$1 = ANY("posts"."tags")` for a `tags String[]` column of `posts`. The left operand of `in` is always an expression, such as a column or a parameter, never a plain value.
+- The SQL builder's `fns.eq` and `fns.ne` compare a list column with a list parameter, another list of the same element type, or an array: `fns.eq(f.tags, params.tags)`.
+- The ORM takes a list parameter only on a scalar field, and only when neither the list nor its elements may be null; otherwise it refuses with `ORM.FILTER_UNSUPPORTED`.
+- A value that is neither an array nor `null` fails when the statement runs, with `RUNTIME.ENCODE_FAILED`. `null` is not checked at run time, as for a single-value parameter: it binds SQL `NULL` and matches no row.
+- A list of values of a native enum column (`pg/enum@1`) names the enum's database type in `typeParams`, as the column does: for a native enum type `user_role`, `{ codecId: 'pg/enum@1', typeParams: { typeName: 'user_role' }, many: { elementNullable: false } }` renders `= ANY($1::"user_role"[])`. An enum stored as text uses its text codec, such as `pg/text@1`.
+- A list parameter needs `db.scalarList` in the contract's `requiredCapabilities` (every list from `postgres15` to `postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`.
+- A list parameter gives one SQL text for every length. When a list's length or values matter to the query plan, for example when one value is far more common than the others, a literal `IN` list may plan better.
+
 Pass a compatible runtime, connection or transaction explicitly to `query(target, params, options?)`. A prepared statement runs on what it is given, wherever it was prepared: `ps.query(tx, params)` inside `db.transaction(async (tx) => ...)` runs inside the transaction. ORM `all` returns a thenable async row stream; `first` returns a row-or-null promise; `firstOrThrow` returns a row promise that rejects with `RUNTIME.NO_ROWS` when no row matches. For descriptions built with `.prepared.aggregate(selector, configure?)`, `query` returns an aggregate object promise on ungrouped collections (`Promise<AggregateResult<Spec>>`), or an array promise after `groupBy(...)` (`Promise<Array<GroupKeys & AggregateResult<Spec>>>`). See the [ORM composition reference](../../../3-extensions/sql-orm-client/README.md#prepared-row-descriptions) for aggregate examples, HAVING, supported predicates, includes and pagination.
 
 ### `@internal/postgres/contract-builder`

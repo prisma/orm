@@ -16,7 +16,7 @@ describe('ports/engines/queries/filters/filter_unwrap', () => {
         const updated = await db.public.Item.where({ name: 'Top' })
           .select('name')
           .include('subItems', (subItems) => subItems.select('name'))
-          .update({
+          .updateFirst({
             subItems: (subItems) =>
               subItems.where((subItem) => subItem.name.in(['TEST1', 'TEST2'])).deleteAll(),
           });

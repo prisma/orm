@@ -74,7 +74,7 @@ describe('parameters the Mongo ORM builds', () => {
     const { executor, plans } = recordingExecutor();
     const users = createMongoCollection(collectionContext(contract, executor), 'User');
     await users.where({ email: 'a@b.c' }).all().toArray();
-    await users.where({ name: 'Alice' }).delete();
+    await users.where({ name: 'Alice' }).deleteFirst();
 
     expect(labels(plans)).toEqual([
       { name: 'email', collection: 'users', codecId: string },
@@ -86,7 +86,7 @@ describe('parameters the Mongo ORM builds', () => {
     const { executor, plans } = recordingExecutor();
     await createMongoCollection(collectionContext(contract, executor), 'User')
       .where({ email: 'a@b.c' })
-      .update((u) => [
+      .updateFirst((u) => [
         u.name.set('Bob'),
         u.loginCount.inc(1),
         u.tags.push('y'),
@@ -191,10 +191,10 @@ describe('null in the Mongo ORM', () => {
       refused,
     );
     await expect(
-      users.where({ email: 'a@b.c' }).update({ loginCount: null as never }),
+      users.where({ email: 'a@b.c' }).updateFirst({ loginCount: null as never }),
     ).rejects.toMatchObject(refused);
     await expect(
-      users.where({ email: 'a@b.c' }).update((u) => [u.loginCount.set(null as never)]),
+      users.where({ email: 'a@b.c' }).updateFirst((u) => [u.loginCount.set(null as never)]),
     ).rejects.toMatchObject(refused);
     expect(plans).toEqual([]);
   });

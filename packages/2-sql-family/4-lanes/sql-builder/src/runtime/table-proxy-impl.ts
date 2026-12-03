@@ -265,6 +265,7 @@ export class TableProxyImpl<
         this.#scope,
         this.ctx.queryOperationTypes,
         this.ctx.rawCodecInferer,
+        this.ctx.booleanCodecId,
       );
       const setExpressions = buildSetExpressions(
         callbackExprs,

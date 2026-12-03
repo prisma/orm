@@ -1290,9 +1290,9 @@
 ./orm: interface MongoCollection, required method create(data: ResolvedCreateInput<TContract, ModelName, TVariantValue>): Promise<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method createAll(data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method createAndCount(data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>): Promise<number>
-./orm: interface MongoCollection, required method delete(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
 ./orm: interface MongoCollection, required method deleteAll(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method deleteAndCount(): Promise<number>
+./orm: interface MongoCollection, required method deleteFirst(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
 ./orm: interface MongoCollection, required method first(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
 ./orm: interface MongoCollection, required method firstOrThrow(): Promise<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method include<K extends ReferenceRelationKeys<TContract, ModelName> & string>(relationName: K): MongoCollection<TContract, ModelName, TIncludes & Record<K, true>, TVariantValue>
@@ -1300,12 +1300,12 @@
 ./orm: interface MongoCollection, required method offset(n: PagingCount<TContract>): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>
 ./orm: interface MongoCollection, required method orderBy(spec: Partial<Record<ModelFieldKeys<TContract, ModelName>, -1 | 1>>): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>
 ./orm: interface MongoCollection, required method select(...fields: ModelFieldKeys<TContract, ModelName>[]): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>
-./orm: interface MongoCollection, required method update(callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[]): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
-./orm: interface MongoCollection, required method update(data: UpdateInput<TContract, ModelName>): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
 ./orm: interface MongoCollection, required method updateAll(callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[]): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method updateAll(data: UpdateInput<TContract, ModelName>): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method updateAndCount(callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[]): Promise<number>
 ./orm: interface MongoCollection, required method updateAndCount(data: UpdateInput<TContract, ModelName>): Promise<number>
+./orm: interface MongoCollection, required method updateFirst(callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[]): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
+./orm: interface MongoCollection, required method updateFirst(data: UpdateInput<TContract, ModelName>): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
 ./orm: interface MongoCollection, required method upsert(input: { create: ResolvedCreateInput<TContract, ModelName, TVariantValue>; update: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[]; }): Promise<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method upsert(input: { create: ResolvedCreateInput<TContract, ModelName, TVariantValue>; update: UpdateInput<TContract, ModelName>; }): Promise<IncludedRow<TContract, ModelName, TIncludes>>
 ./orm: interface MongoCollection, required method variant<V extends DiscriminatorValues<TContract, ModelName>>(this: VariantSelectable<TVariantValue>, value: V): MongoCollection<TContract, ModelName, TIncludes, V>

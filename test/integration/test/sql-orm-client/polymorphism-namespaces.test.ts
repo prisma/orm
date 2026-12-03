@@ -290,11 +290,11 @@ describe.each(includeStrategies)('integration/polymorphism-namespaces (%s)', (st
   );
 
   it(
-    'default projection: update() and delete() change one row of a variant in another namespace',
+    'default projection: updateFirst() and deleteFirst() change one row of a variant in another namespace',
     async () => {
       await withTasks(strategy, async (runtime, tasks) => {
-        await tasks.variant('chore').where({ id: 3 }).update({ title: 'Dishes again' });
-        await tasks.variant('b-epic').where({ id: 5 }).delete();
+        await tasks.variant('chore').where({ id: 3 }).updateFirst({ title: 'Dishes again' });
+        await tasks.variant('b-epic').where({ id: 5 }).deleteFirst();
 
         expect(await tasks.variant('chore').where({ id: 3 }).first()).toEqual({
           ...dishes,

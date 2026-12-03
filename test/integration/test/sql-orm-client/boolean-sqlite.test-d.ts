@@ -1,4 +1,5 @@
-import type { Collection } from '@internal/sql-orm-client';
+import { and, type Collection, type Condition, type ModelAccessor } from '@internal/sql-orm-client';
+import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Contract } from './fixtures/boolean-sqlite/generated/contract';
 
@@ -21,5 +22,39 @@ describe('a SQLite Boolean field', () => {
 
   test('needs no value on create, because it has a default', () => {
     accounts.create({ id: 1 });
+  });
+
+  test('is a condition in where and in fns.and, which is nullable with a filter operand', () => {
+    accounts.where((account, { fns }) => {
+      expectTypeOf(fns.and(account.active, fns.gt(account.id, 1))).toEqualTypeOf<
+        Expression<{ codecId: 'sqlite/boolean@1'; nullable: false }>
+      >();
+      const condition = fns.and(account.active, account.id.eq(1));
+      expectTypeOf(condition).toEqualTypeOf<
+        Expression<{ codecId: 'sqlite/boolean@1'; nullable: true }>
+      >();
+      return condition;
+    });
+    accounts.where((account) => account.active);
+  });
+
+  test('takes a condition from fns as its value in updateAll when the nullability fits', () => {
+    const matching = accounts.where((account) => account.id.gt(0));
+    matching.updateAll((account, { fns }) => ({
+      active: fns.gt(account.id, 1),
+      admin: fns.and(account.active, account.id.eq(1)),
+    }));
+    // @ts-expect-error active is not nullable, and an ORM condition operand makes the result nullable
+    matching.updateAll((account, { fns }) => ({
+      active: fns.and(account.active, account.id.eq(1)),
+    }));
+  });
+
+  test('accepts a callback typed as returning Condition in where and in a relation filter', () => {
+    const byId = (a: ModelAccessor<Contract, 'Account'>): Condition => and(a.id.eq(1));
+    accounts.where(byId);
+    accounts.where((a) => a.memberships.some((m): Condition => m.accountId.eq(1)));
+    accounts.where((a) => a.memberships.every((m): Condition => m.accountId.eq(1)));
+    accounts.where((a) => a.memberships.none((m): Condition => m.accountId.eq(1)));
   });
 });

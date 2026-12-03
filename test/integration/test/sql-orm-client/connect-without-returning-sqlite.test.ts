@@ -79,13 +79,13 @@ describe('integration/nested create with onConflict connect through variant() wi
   it('refuses a colliding row of another variant and leaves it unlinked, and links a colliding row of the variant', async () => {
     await withDatabase(async (db, tasks) => {
       const wrong = await rejectionShape(
-        db.User.where({ id: 1 }).update({
+        db.User.where({ id: 1 }).updateFirst({
           tasks: (task) =>
             task.variant('bug').create({ id: 1, title: 'Clash' }, { onConflict: 'connect' }),
         }),
       );
       const unchanged = tasks();
-      const linked = await db.User.where({ id: 1 }).update({
+      const linked = await db.User.where({ id: 1 }).updateFirst({
         tasks: (task) =>
           task.variant('bug').create({ id: 2, title: 'Clash' }, { onConflict: 'connect' }),
       });
