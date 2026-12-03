@@ -40,9 +40,11 @@ type IsPromiseLike<T> = T extends Promise<unknown> ? true : false;
 type UserRow = DefaultModelRow<Contract, 'User'>;
 type ValueObjectUserRow = DefaultModelRow<ValueObjectContract, 'User'>;
 type ValueObjectUserCreate = CreateInput<ValueObjectContract, 'User'>;
-type ValueObjectUserUpdate = MutationUpdateInput<ValueObjectContract, 'User'>;
+type PlainValues<T> = { [K in keyof T]: Exclude<T[K], Expression<ScopeField>> };
+
+type ValueObjectUserUpdate = PlainValues<MutationUpdateInput<ValueObjectContract, 'User'>>;
 type UserCreate = CreateInput<Contract, 'User'>;
-type UserUpdate = MutationUpdateInput<Contract, 'User'>;
+type UserUpdate = PlainValues<MutationUpdateInput<Contract, 'User'>>;
 type UserUnique = UniqueConstraintCriterion<Contract, 'User'>;
 type UserWhere = ShorthandWhereFilter<Contract, 'public', 'User'>;
 type UserInferRoot = InferRootRow<Contract, 'User'>;

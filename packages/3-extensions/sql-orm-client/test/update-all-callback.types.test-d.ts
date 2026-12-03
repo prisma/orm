@@ -3,6 +3,7 @@ import type {
   ExtractCodecTypes,
   TypeMapsPhantomKey,
 } from '@internal/sql-contract/types';
+import type { Expression } from '@internal/sql-relational-core/expression';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
@@ -25,6 +26,7 @@ declare const tasks: Collection<PolyContract, 'Task'>;
 declare const twoEnums: Collection<UserValuesContract<'a' | 'b', 'x' | 'y'>, 'User'>;
 declare const lists: Collection<UserValuesContract<string[], string>, 'User'>;
 declare const subset: Collection<UserValuesContract<'a' | 'b' | 'c', 'a' | 'b'>, 'User'>;
+declare const textList: Expression<{ codecId: 'pg/text@1'; nullable: false; many: true }>;
 
 const matching = posts.where({ id: 1 });
 const objectForm = matching.updateAll({ title: 'Draft' });
@@ -204,5 +206,12 @@ describe('updateAndCount with a callback', () => {
     matching.updateAndCount((p) => ({ title: p.views }));
     // @ts-expect-error nope is not a field of Post
     matching.updateAndCount((p) => ({ title: p.title, nope: 1 }));
+  });
+});
+
+describe('updateAll with a callback and list expressions', () => {
+  test('refuses a list expression for a scalar field', () => {
+    // @ts-expect-error title is not a list field
+    matching.updateAll(() => ({ title: textList }));
   });
 });

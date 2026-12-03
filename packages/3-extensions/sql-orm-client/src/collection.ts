@@ -174,7 +174,7 @@ import {
   type DefaultCollectionTypeState,
   type DefaultModelRow,
   type DiscriminatorValues,
-  type ExactUpdateValues,
+  type ExactKeys,
   emptyGroupPagingState,
   emptyState,
   type IncludeCombine,
@@ -194,6 +194,7 @@ import {
   type ResolvedCreateInput,
   type ResolvedScalarCreateInput,
   type ScalarUpdateInput,
+  type ScalarUpdateValues,
   type ShorthandWhereFilter,
   type UniqueConstraintCriterion,
   type VariantAwareIncludeRelationNames,
@@ -2414,13 +2415,25 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
-  async updateFirst<Self extends HasWhere>(
+  async updateFirst<Self extends HasWhere, Values>(
     this: Self,
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | MutationUpdateInput<TContract, ModelName, State['nsId']>
+      | ((
+          model: VariantAwareModelAccessor<
+            TContract,
+            ModelName,
+            State['variantValue'],
+            State['nsId']
+          >,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        ) => ExactKeys<Values, MutationUpdateInput<TContract, ModelName, State['nsId']>>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
   async updateFirst(
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | MutationUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
@@ -2434,12 +2447,14 @@ export class CollectionBase<
 
   async #updateFirst(
     queryable: CollectionQueryable,
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | MutationUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
   ): Promise<Row | null> {
     const input = blindCast<
       MutationUpdateInput<Contract<SqlStorage>, string>,
       'update input is a model-field record whose relation fields are callbacks'
-    >(data);
+    >(this.#updateData(data));
     const parsed = parseMutationInput(
       this.contract,
       this.namespaceId,
@@ -2487,7 +2502,7 @@ export class CollectionBase<
   updateAll<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | ((
           model: VariantAwareModelAccessor<
             TContract,
@@ -2496,12 +2511,12 @@ export class CollectionBase<
             State['nsId']
           >,
           tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
+        ) => ExactKeys<Values, ScalarUpdateValues<TContract, ModelName, State['nsId']>>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   updateAll(
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
@@ -2518,7 +2533,8 @@ export class CollectionBase<
 
   #updateData(
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
+      | MutationUpdateInput<TContract, ModelName, State['nsId']>
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
   ): Readonly<Record<string, unknown>> {
     if (typeof data !== 'function') {
@@ -2571,7 +2587,7 @@ export class CollectionBase<
   async updateAndCount<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | ((
           model: VariantAwareModelAccessor<
             TContract,
@@ -2580,12 +2596,12 @@ export class CollectionBase<
             State['nsId']
           >,
           tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
+        ) => ExactKeys<Values, ScalarUpdateValues<TContract, ModelName, State['nsId']>>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async updateAndCount(
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
