@@ -1,0 +1,7 @@
+// use prisma-8
+
+model Price {
+  id     Int                              @id
+  bare   Decimal                          @default(1.50)
+  scaled Decimal(precision: 10, scale: 2) @default(1.50)
+}

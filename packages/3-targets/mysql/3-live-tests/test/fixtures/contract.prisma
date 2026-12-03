@@ -85,20 +85,34 @@ model Shelf {
 }
 
 model Measure {
-  id      Int                @id
+  id      Int                                          @id
   count   BigInt(as: number)
   ratio   Float
-  amount  Decimal
-  price   Decimal(precision: 10, scale: 2)
+  amount  Decimal(as: string)
+  price   Decimal(as: string, precision: 10, scale: 2)
   label   String(storage: text)
-  shelf   Shelf              @relation(fields: [shelfId], references: [id])
+  shelf   Shelf                                        @relation(fields: [shelfId], references: [id])
   shelfId Int
 }
 
 model Ledger {
-  id    Int                              @id
-  wide  Decimal(precision: 65, scale: 0)
-  cents Decimal(precision: 10, scale: 2)
+  id    Int                                          @id
+  wide  Decimal(as: string, precision: 65, scale: 0)
+  cents Decimal(as: string, precision: 10, scale: 2)
+}
+
+model Wallet {
+  id     Int     @id
+  purses Purse[]
+}
+
+model Purse {
+  id       Int                              @id
+  amount   Decimal
+  printed  Decimal(as: string)
+  code     Decimal(precision: 10, scale: 2) @unique
+  wallet   Wallet                           @relation(fields: [walletId], references: [id])
+  walletId Int
 }
 
 model Drawer {
