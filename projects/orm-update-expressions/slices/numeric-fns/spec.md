@@ -10,6 +10,12 @@ _Parent project: `projects/orm-update-expressions/`. This is slice 9 of its plan
 > - The SQL family contributes no operation. The slice first had the family contribute `add`, `subtract` and `multiply` through a registration in `createExecutionContext`, the family's type in every emitted `contract.d.ts`, a slot on the family pack and a re-export in every types module. All of that was removed; each target declares the three beside its division.
 > - An operation builds a `BinaryExpr`, not an `OperationExpr` with a lowering template. `BinaryOp` gained arithmetic members, each target's entry builds the whole tree of its operation, and the three adapters render the new operators.
 
+> **Amended 2026-12-04 by the operator's decisions in the third review of the pull request** (project spec, decision 11). Sections 2 and 3 describe the result.
+> - The entry factory returns the exact entry type, `NumericOperationEntry<CT, ResultCodecIds>`; the separate run-time entry type is removed.
+> - `BinaryOp` is an open set. A renderer refuses an operator it has no token for.
+> - Every binary expression and every operation template renders inside its own parentheses, in all three adapters. No adapter distinguishes arithmetic from other binary operators.
+> - `main` was merged twice, with #31320, which reserves the target operation names and keys the operation registry by name and codec.
+
 ## At a glance
 
 The SQL query builder's `fns` gains `add`, `subtract`, `multiply` and `divide` on Postgres, MySQL, MariaDB and SQLite, and integer division on MySQL, MariaDB and SQLite. `add`, `subtract` and `multiply` return an expression of their first argument's codec, nullable when either argument is. Each target declares its operations, and `divide` has the result type its database computes.
@@ -81,12 +87,14 @@ export type NumericOperationEntry<
 
 **The entries carry no `self` in this slice.** The operator decided this on 2026-11-27. The ORM puts every operation registered with a `self` trait on matching fields, at run time (`model-accessor.ts`, the loop over `context.queryOperations.entries()`) and in its types (`FieldOperations`), and it would type these operations wrongly until slice 10 adds `method`. An operation registered without `self` is put on no ORM field, the pattern ADR 206 describes for the `tsquery` parsers. Slice 10 adds `self` to the entries together with the ORM types. This changes what the plan's slice 9 entry hands over: the dispatch on the `numeric` trait for ORM fields (decision 9) arrives with slice 10. In the SQL query builder the restriction to numeric codecs does not depend on `self`; it is the type of `impl`'s first parameter.
 
-At run time `numericOperationEntry(node, resultCodecId?)` builds one entry. `node` is a function the target passes; it receives the two arguments as AST and returns the tree of the operation. The entry's `impl`:
+At run time `numericOperationEntry<CT, ResultCodecIds>(node, resultCodecId?)` builds one entry and returns it as `NumericOperationEntry<CT, ResultCodecIds>`, so a target's function that returns its operations is typed by the target's own `QueryOperationTypes<CT>`. `node` is a function the target passes; it receives the two arguments as AST and returns the tree of the operation. The entry's `impl`:
 
 - passes `self`'s AST and the other argument through `toExpr(other, codecOf(self))`, so a plain value is bound as a parameter with the field's codec, type parameters included;
 - returns an expression over the tree `node` built, whose type has `self`'s codec id, or the one `resultCodecId` gives for it, and is nullable when `self` or an expression argument is nullable.
 
-`BinaryOp` (`relational-core/src/ast/types.ts`) stays one union and gains `add`, `subtract`, `multiply`, `divide` and `integerDivide`. The internal helpers that take a `BinaryOp` to build a comparison are not changed.
+One implementation serves both generic overloads, through a single `blindCast` in the factory. Nothing ties `resultCodecId` to `ResultCodecIds`; a target writes the two to agree, and each target's unit test asserts the run-time codec.
+
+`BinaryOp` (`relational-core/src/ast/types.ts`) stays one union, gains `add`, `subtract`, `multiply`, `divide` and `integerDivide`, and is an open set written with `NonExhaustive`. Its `closed` entry in `packages/9-public/value-sets.json` is removed. The internal helpers that take a `BinaryOp` to build a comparison are not changed.
 
 ### 3. How the operations reach a stack, and how they render (decision 11)
 
@@ -107,12 +115,16 @@ export type QueryOperationTypes = SqliteTargetQueryOps<CodecTypes>;
 
 The SQLite, MySQL and MariaDB `contract.d.ts` files are regenerated with `pnpm fixtures:emit` and committed, 18 files. None is edited by hand.
 
-The three adapters render the arithmetic members of `BinaryOp`:
+How the three adapters render:
 
-- `add`, `subtract`, `multiply` and `divide` are `+`, `-`, `*` and `/`. `integerDivide` is `DIV` on MySQL; the Postgres and SQLite adapters refuse a node with that operator (`RUNTIME.AST_UNSUPPORTED`), and their targets never build one.
-- An arithmetic node renders in its own parentheses, `(left op right)`, in every position, so its grouping holds where its text is placed into raw SQL or into another operation's template.
-- An `operation` or raw-expression operand of an arithmetic node is wrapped in parentheses on either side, because the text of either may contain an operator.
-- An adapter adds no cast and decides nothing about division. The SQL of every other node kind is unchanged.
+- Every binary expression is `(left op right)`, comparisons included, and every operation template is wrapped in parentheses, in every position. No position adds grouping of its own for these two kinds, and no adapter distinguishes arithmetic from other binary operators.
+- Each adapter has one table from operator to SQL token. `add`, `subtract`, `multiply` and `divide` are `+`, `-`, `*` and `/`; `integerDivide` is `DIV` on MySQL and has no token on Postgres and SQLite.
+- An operator without a token is refused with `RUNTIME.AST_UNSUPPORTED`, naming the operator. That rule is what refuses an `integerDivide` node on Postgres and SQLite, whose targets never build one.
+- Raw SQL renders as written; whoever writes raw SQL with an operator in it parenthesizes it.
+- A group of conditions joined by `AND` or `OR` keeps its own parentheses, also around a single condition.
+- An adapter adds no cast and decides nothing about division.
+
+The SQL text of comparisons and operations is also what migrations store in their checks. A stored migration still verifies; running an applied migration's `migration.ts` again writes the new text and a new hash. Upgrade instructions under `upgrade-instructions/pending/sql-expressions-in-parentheses/` say so.
 
 ### 4. Division, per target (operator's decisions of 2026-11-30 and 2026-12-03)
 
@@ -171,7 +183,7 @@ With `impl` written directly the two overloads are generic over the first argume
 
 ### Adapter impact
 
-The Postgres, SQLite and MySQL adapters render the arithmetic members of `BinaryOp` as section 3 describes; the SQL of every other node kind is unchanged. The Postgres target gains `add`, `subtract`, `multiply` and `divide` among its operations. The MySQL, MariaDB and SQLite targets gain their first operations, an `operation-types` module, and the entry in their descriptor that names it; the published packages that expose a target's modules gain the same module, and the three facades' types modules export it.
+The Postgres, SQLite and MySQL adapters render as section 3 describes: the SQL text of every comparison and operation gains parentheses, and the SQL of the other node kinds is unchanged. The Postgres target gains `add`, `subtract`, `multiply` and `divide` among its operations. The MySQL, MariaDB and SQLite targets gain their first operations, an `operation-types` module, and the entry in their descriptor that names it; the published packages that expose a target's modules gain the same module, and the three facades' types modules export it.
 
 ### ADR pointer
 
@@ -207,8 +219,9 @@ One vertical addition: the numeric operations, their declaration in each target,
 
 | Edge case | Disposition | Notes |
 | --------- | ----------- | ----- |
-| Nested arithmetic and operator precedence | Handled in the adapters | `fns.multiply(fns.add(a, 1), 2)` renders `((a + 1) * 2)`, and `fns.subtract(a, fns.subtract(b, c))` does not render `a - b - c`: an arithmetic node renders in its own parentheses. Tests render nested calls on each adapter. |
-| An arithmetic node placed into raw SQL or another operation's template; an operation or raw expression as an operand of arithmetic | Tested | Found in review on 2026-12-03. `` fns.raw`${fns.add(f.views, 1)} * 2` `` renders `(views + 1) * 2`, and `fns.divide(a, <an operation that renders a division>)` groups the operand. Rendering tests on each adapter and one test against SQLite that asserts the value. |
+| Nested arithmetic and operator precedence | Handled in the adapters | `fns.multiply(fns.add(a, 1), 2)` renders `((a + 1) * 2)`: every binary expression renders in its own parentheses. Tests render nested calls on each adapter. |
+| An arithmetic call placed into raw SQL or another operation's template; an operation as an operand of arithmetic | Handled in the adapters | Found in review on 2026-12-03. Both follow from the general rule: a binary expression and an operation template each bring their own parentheses. Raw SQL used as an operand is not wrapped. |
+| A test helper that recognises SQL by a pattern | Checked | Found in review on 2026-12-04: a fake MySQL driver stopped matching reads after the SQL gained parentheses, and a regenerated snapshot recorded the resulting failure. Fixed, and every such helper was checked. |
 | A column of a parameterized numeric codec (`numeric(10,2)`, `decimal`) | Tested | The plain argument is bound with the column's codec reference, and the result decodes as the column does. Type parameters are not compared in the types (project spec, decision 4). |
 | `bigint` and `Decimal` values | Tested | The plain argument is typed by the codec's `input`, so a `pg/int8@1` column takes a `bigint`. Nothing converts a value to a JS number. |
 | No ORM field gains a method from this slice | By construction | No entry carries `self`. The test that asserted it on the execution context was removed with the family-level registration, at the operator's request. |
@@ -228,7 +241,7 @@ One vertical addition: the numeric operations, their declaration in each target,
 
 1. **The name of integer division.** Answered by the operator on 2026-11-30: `integerDivide`.
 2. **Integer division on Postgres.** Answered by the operator on 2026-11-30: Postgres gets none. A query that must run on all three databases has no single name for integer division.
-3. **Size.** The slice stood at 834 hand-written lines before section 4. Section 4 is estimated at 350 to 450 lines, and docs at about 120, for a total near 1,350. The operator accepted passing 1,000; the estimate is reported so the number is known. After the decisions of 2026-12-03 the slice stands at 1,691 hand-written changed lines (1,571 without Markdown) and 18 regenerated `contract.d.ts` files: removing the family-level route took lines out, and the binary nodes added rendering and tests in three adapters. The operator accepted that size on 2026-12-03.
+3. **Size.** The slice stood at 834 hand-written lines before section 4. Section 4 is estimated at 350 to 450 lines, and docs at about 120, for a total near 1,350. The operator accepted passing 1,000; the estimate is reported so the number is known. After the decisions of 2026-12-03 the slice stands at 1,691 hand-written changed lines (1,571 without Markdown) and 18 regenerated `contract.d.ts` files: removing the family-level route took lines out, and the binary nodes added rendering and tests in three adapters. The operator accepted that size on 2026-12-03. After the decisions of 2026-12-04 it stands at about 2,900 changed lines, of which about 520 are source; most of the growth is the expected SQL of rendering tests.
 
 Resolved: `divide` on MySQL in a read (the first version's open question 1). A dispatch found that the MySQL integer codec refuses every quotient, and the operator's decision of 2026-11-30 in section 4 replaces the single template.
 

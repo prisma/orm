@@ -90,10 +90,17 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
     - The Postgres, SQLite and MySQL targets each declare `add`, `subtract`, `multiply` and `divide`, and the SQLite and MySQL targets also `integerDivide`, in their own `queryOperations` and `queryOperationTypes` slots. MariaDB uses the MySQL target's definitions. The three shared names are written out in each target.
     - The relational core exports what a target needs to declare one: the entry type of a numeric operation and the function that builds its run-time entry.
     - An operation builds a `BinaryExpr`. `BinaryOp` stays one union and gains `add`, `subtract`, `multiply`, `divide` and `integerDivide`.
+    - `BinaryOp` is an open set of values, written with `NonExhaustive`; the operator decided this on 2026-12-04. Its entry in `packages/9-public/value-sets.json` had declared it closed, with no value added in 8.x. A renderer refuses an operator it has no SQL token for (`RUNTIME.AST_UNSUPPORTED`), and that one rule is what refuses `integerDivide` on Postgres and SQLite.
     - The target's entry builds the whole tree of its operation, casts included: SQLite's `divide` is a `divide` node over a cast of its left side to `REAL`, and SQLite's `integerDivide` a `divide` node over a cast of its right side to `INTEGER`. An adapter maps an operator to its SQL token and renders the nodes it is given; it adds no cast and decides nothing about division.
-    - `integerDivide` in `BinaryOp` is MySQL's `DIV`. The Postgres and SQLite adapters refuse a node with that operator.
+    - `integerDivide` in `BinaryOp` is MySQL's `DIV`.
+    - The three adapters render every binary expression as `(left op right)`, comparisons included, and every operation template inside parentheses; the operator decided this on 2026-12-04. No adapter distinguishes arithmetic from other binary operators, and no position adds grouping of its own for these two kinds. Raw SQL renders as written.
 
     Division differs by target because `/` computes a different kind of result on each database (decision 13).
+
+    - Accepted consequence: the five new members and the open form of `BinaryOp` are breaks of the published API against the last release, because every syntax-tree class reaches `BinaryExpr` through its visitor and rewriter members. They are recorded in the packages' `api-breaks.json`.
+    - Accepted consequence: the SQL of every query with a comparison or an operation changes its text, in queries and in the checks stored in migrations. A stored migration still verifies. Running an applied migration's `migration.ts` again writes the new SQL and a new hash, which the ledger of a database that applied it does not know; the upgrade instructions say to leave applied migrations as they are. The CLI's repair advice for an application migration, in `packages/1-framework`, still says that re-running keeps the hash.
+    - Accepted consequence: an extension's operation named `add`, `subtract`, `multiply`, `divide` or `integerDivide` is refused when the client starts, on any codec. The five are reserved target operation names (#31320), and an entry without `self` is called only as `fns.<name>`.
+    - Postponed by the operator on 2026-12-04: opening the unions of syntax-tree classes (`AnyExpression` and the others). They stay closed, because each kind has a required method on the visitor interfaces users implement.
 
     - Accepted consequence: the `contract.d.ts` of a SQLite, MySQL or MariaDB contract gains its target's operation types, 18 files in this repo, and an application on those targets re-emits its contract to get the types. A Postgres contract does not change.
     - Accepted consequence: a SQL target that does not declare the operations has no arithmetic, and nothing fails to compile.
@@ -197,7 +204,7 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 
 ### Adapter impact
 
-The three SQL adapters render the arithmetic members of `BinaryOp`, each arithmetic node in its own parentheses, and group an operation or raw expression that is an operand of one (decision 11). The SQL they render for every other node does not change.
+The three SQL adapters render the arithmetic members of `BinaryOp`, render every binary expression and every operation template inside its own parentheses, and refuse an operator they have no token for (decision 11). The SQL text of every comparison and operation changes; the SQL of the other node kinds does not.
 
 ### ADR pointer
 
