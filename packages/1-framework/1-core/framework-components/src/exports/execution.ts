@@ -12,5 +12,5 @@ export type {
   RuntimeFamilyInstance,
   RuntimeTargetInstance,
 } from '../execution/execution-instances';
-export type { ExecutionStack, ExecutionStackInstance } from '../execution/execution-stack';
-export { createExecutionStack, instantiateExecutionStack } from '../execution/execution-stack';
+export type { ExecutionStack } from '../execution/execution-stack';
+export { createExecutionStack } from '../execution/execution-stack';

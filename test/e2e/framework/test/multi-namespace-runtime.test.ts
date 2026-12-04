@@ -5,7 +5,6 @@
  * model's namespace coordinate (auth vs public), not only the default namespace.
  */
 
-import { instantiateExecutionStack } from '@prisma/orm-framework/components/execution';
 import {
   asNamespaceId,
   type Contract,
@@ -190,7 +189,6 @@ describe('multi-namespace runtime', () => {
         try {
           const client = postgres({ contract, pg: pool });
           const runtime = await client.connect();
-          const adapter = instantiateExecutionStack(client.stack).adapter;
           const db = client.sql;
 
           // Seed with qualified DDL targets (migration already created auth + public tables).
@@ -201,17 +199,11 @@ describe('multi-namespace runtime', () => {
           );
 
           const userSelect = db['auth']!['user']!.select('id', 'name').build();
-          const userSql = adapter.lower(userSelect.ast, {
-            contract: client.contract,
-            params: userSelect.params,
-          }).sql;
+          const userSql = client.toSql(userSelect).sql;
           expect(userSql).toContain('FROM "auth"."user"');
 
           const noteSelect = db['public']!['note']!.select('id', 'body').build();
-          const noteSql = adapter.lower(noteSelect.ast, {
-            contract: client.contract,
-            params: noteSelect.params,
-          }).sql;
+          const noteSql = client.toSql(noteSelect).sql;
           expect(noteSql).toContain('FROM "public"."note"');
 
           expect([...(await runtime.query(userSelect))]).toEqual([{ id: 1, name: 'Ada' }]);

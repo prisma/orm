@@ -122,7 +122,7 @@ changes:
       `escapePslString`, `isNumeralText`, `isNonFiniteText` and `numeralText` moved from
       `@internal/framework-components/codec` to `@internal/sql-relational-core/ast`.
 
-      Prisma 8.0 no longer publishes `isNumeralText`: test the text with `/^[+-]?\d+(?:\.\d+)?$/`.
+      Prisma 8.0 no longer publishes `isNumeralText`: test the text with `/^[+-]?\d+(?:\.\d+)?$/`, the same text the framework's number readers accept.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -581,18 +581,18 @@ Four helpers moved out of `@internal/framework-components/codec`, because they a
 | Helper | What it does | Now imported from |
 | --- | --- | --- |
 | `escapePslString` | Escapes a string for a PSL double-quoted literal | `@internal/sql-relational-core/ast` |
-| `isNumeralText` | Whether text is a number written out | `@internal/sql-relational-core/ast` |
+| `isNumeralText` | Whether text is a number written out | Not published in Prisma 8.0; see below |
 | `isNonFiniteText` | Whether text is `NaN`, `Infinity` or `-Infinity` | `@internal/sql-relational-core/ast` |
 | `numeralText` | A JS number as digit text, with no exponent | `@internal/sql-relational-core/ast` |
 
-Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, test it with `/^[+-]?\d+(?:\.\d+)?$/`.
+Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, test it with `/^[+-]?\d+(?:\.\d+)?$/`, the same text the framework's number readers accept.
 
 ```diff
 -import { escapePslString, numeralText } from '@internal/framework-components/codec';
 +import { escapePslString, numeralText } from '@internal/sql-relational-core/ast';
 ```
 
-Use them rather than a local regex, so a printed value and the reader that parses it back cannot drift.
+Use `escapePslString`, `isNonFiniteText` and `numeralText` rather than local copies, so a printed value and the reader that parses it back cannot drift.
 
 ## `the-postgres-target-exposes-its-data-types`
 

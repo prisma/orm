@@ -8,11 +8,11 @@ The census read this repository at `f527bedaa5d4acbd4cf89015cf8bf729609f06f1` an
 
 Names on paths the build makes by re-exporting a package's subpaths are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1292, ea 0, remove 132.
+Totals, without those paths: keep 1290, ea 0, remove 134.
 
-### `components` (keep 661, ea 0, remove 51)
+### `components` (keep 659, ea 0, remove 53)
 
-The build makes this path by re-exporting `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission`, so each name follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`.
+The build makes this path by re-exporting `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission`, so each name follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`.
 
 ### `components/authoring` (keep 131, ea 0, remove 17)
 
@@ -202,7 +202,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `ColumnTypeDescriptor` | keep | 3 | upgrade guides and release notes (5); our packages: family-sql, postgres-contrib, extension-pgvector, extension-postgis and 3 more |
 | `CONTRACT_CODEC_DESCRIPTOR_MISSING` | remove | only its own workspace package uses it | its own workspace package |
 | `contributedSchemaIssues` | keep | 3 | our packages: family-sql |
-| `createDataTypeLookup` | keep | 2 | applications and their stand-ins (test/e2e/framework); upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, target-mysql (ea), target-postgres and 1 more |
+| `createDataTypeLookup` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, target-mysql (ea), target-postgres and 1 more |
 | `createNumberClassifier` | keep | 3 | upgrade guides and release notes (2); our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `DATA_TYPE_ID_PATTERN` | keep | 3 | our packages: family-sql |
 | `dataType` | keep | 3 | upgrade guides and release notes (10); our packages: family-mongo (ea), family-sql |
@@ -351,7 +351,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | --- | --- | --- | --- |
 | `ACCESS_WIDENING_LEVELS` | keep | 3 | our packages: toolchain |
 | `AccessWideningLevel` | keep | 3 | our packages: toolchain |
-| `APP_SPACE_ID` | keep | 2 | applications and their stand-ins (test/e2e/framework); upgrade guides and release notes (2); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more; Composer |
+| `APP_SPACE_ID` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more; Composer |
 | `AppliedMigrationStatement` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-sql, target-postgres, target-sqlite (ea) |
 | `assembleAuthoringContributions` | keep | 3 | our packages: family-sql |
 | `assembleControlMutationDefaults` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (8) |
@@ -372,7 +372,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `ContractSignatureInsert` | keep | 3 | our packages: family-sql, target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `contractSnapshotJsonSpecifier` | keep | 3 | our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `contractSnapshotTypesSpecifier` | keep | 3 | our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `ContractSpace` | keep | 2 | applications and their stand-ins (examples/multi-extension-monorepo); our packages: toolchain, family-mongo (ea), family-sql |
+| `ContractSpace` | keep | 2 | applications (examples/multi-extension-monorepo); our packages: toolchain, family-mongo (ea), family-sql |
 | `ContractSpaceHeadRef` | keep | 3 | our packages: toolchain |
 | `ControlAdapterDescriptor` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
 | `ControlAdapterInstance` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
@@ -390,7 +390,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `ControlTargetDescriptor` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain |
 | `ControlTargetInstance` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `CoreSchemaView` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
-| `createControlStack` | keep | 2 | applications and their stand-ins (test/e2e/framework); upgrade guides and release notes (2); our packages: toolchain, extension-supabase (ea) |
+| `createControlStack` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, extension-supabase (ea) |
 | `CreateControlStackInput` | keep | 5: `createControlStack` names it | nobody |
 | `DATA_LOSS_LEVELS` | keep | 3 | our packages: toolchain |
 | `DATA_PROTECTION_KEYS` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, target-mongo (ea) |
@@ -431,7 +431,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `expectAbsent` | keep | 3 | our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `ExpectationFailureReason` | keep | 5: `issueOutcome` names it | upgrade guides and release notes (1) |
 | `expectPresent` | keep | 3 | our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `extractCodecLookup` | keep | 2 | applications and their stand-ins (test/e2e/framework); upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
+| `extractCodecLookup` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
 | `extractCodecTypeImports` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (4) |
 | `extractComponentIds` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (1) |
 | `extractParameterizedOutputTypeImports` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (1) |
@@ -458,7 +458,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `isRenameStatement` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `isStorageHashHex` | keep | 3 | our packages: toolchain |
 | `issueLabel` | keep | 3 | our packages: toolchain |
-| `issueOutcome` | keep | 2 | applications and their stand-ins (test/e2e/framework); upgrade guides and release notes (1); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more |
+| `issueOutcome` | keep | 3 | upgrade guides and release notes (1); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more |
 | `KeepDataEdit` | keep | 3 | upgrade guides and release notes (3); our packages: toolchain, family-sql, target-mongo (ea) |
 | `LoweredDefaultResult` | keep | 3 | our packages: family-sql |
 | `LoweredDefaultValue` | keep | 5: `LoweredDefaultResult` names it | nobody |
@@ -466,11 +466,11 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `MigrationAccessChange` | keep | 3 | upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mysql (ea) and 2 more |
 | `MigrationDataLoss` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
 | `MigrationDataLossKind` | keep | 3 | our packages: toolchain, family-sql, target-postgres, target-sqlite (ea) |
-| `MigrationMetadata` | keep | 2 | applications and their stand-ins (examples/multi-extension-monorepo); our packages: toolchain |
+| `MigrationMetadata` | keep | 2 | applications (examples/multi-extension-monorepo); our packages: toolchain |
 | `MigrationOperationClass` | keep | 3 | upgrade guides and release notes (1); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more |
-| `MigrationOperationPolicy` | keep | 2 | applications and their stand-ins (test/e2e/framework); our packages: toolchain, family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
+| `MigrationOperationPolicy` | keep | 3 | our packages: toolchain, family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
 | `MigrationOperationSubject` | keep | 3 | upgrade guides and release notes (4); our packages: toolchain |
-| `MigrationPackage` | keep | 2 | applications and their stand-ins (examples/multi-extension-monorepo); our packages: toolchain |
+| `MigrationPackage` | keep | 2 | applications (examples/multi-extension-monorepo); our packages: toolchain |
 | `MigrationPlan` | keep | 3 | our packages: toolchain, family-sql, target-mongo (ea) |
 | `MigrationPlanNamespaces` | keep | 3 | our packages: toolchain, target-postgres |
 | `MigrationPlanner` | keep | 3 | upgrade guides and release notes (3); our packages: family-sql, target-mongo (ea), target-mysql (ea), target-postgres and 1 more |
@@ -478,13 +478,13 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `MigrationPlannerFailureResult` | keep | 3 | our packages: family-sql |
 | `MigrationPlannerResult` | keep | 3 | our packages: toolchain, family-sql, target-mongo (ea) |
 | `MigrationPlannerSuccessResult` | keep | 3 | upgrade guides and release notes (5); our packages: family-sql |
-| `MigrationPlanOperation` | keep | 2 | applications and their stand-ins (examples/multi-extension-monorepo); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more |
+| `MigrationPlanOperation` | keep | 2 | applications (examples/multi-extension-monorepo); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more |
 | `MigrationPlanSubjects` | keep | 3 | upgrade guides and release notes (6); our packages: toolchain, family-sql |
 | `MigrationPlanWithAuthoringSurface` | keep | 3 | our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `MigrationRunner` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, target-mongo (ea), target-mysql (ea), target-postgres and 1 more |
 | `MigrationRunnerExecutionChecks` | keep | 3 | our packages: family-sql, target-mongo (ea) |
 | `migrationRunnerFailure` | keep | 3 | our packages: family-sql, target-mongo (ea), target-mysql (ea) |
-| `MigrationRunnerFailure` | keep | 2 | applications and their stand-ins (test/e2e/framework); our packages: toolchain, family-sql, target-mongo (ea), target-mysql (ea) |
+| `MigrationRunnerFailure` | keep | 3 | our packages: toolchain, family-sql, target-mongo (ea), target-mysql (ea) |
 | `MigrationRunnerFailureMeta` | keep | 3 | upgrade guides and release notes (2); our packages: family-sql, target-mongo (ea) |
 | `MigrationRunnerPerSpaceOptions` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-sql, target-mongo (ea) |
 | `MigrationRunnerPerSpaceSuccessValue` | keep | 3 | our packages: family-sql, target-mongo (ea) |
@@ -515,8 +515,8 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `orderIssuesByDependencies` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `parseDeclaredDatabasePolicies` | keep | 3 | our packages: toolchain |
 | `PlanOrigin` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
-| `planOriginOf` | keep | 2 | applications and their stand-ins (test/e2e/framework); upgrade guides and release notes (2); our packages: toolchain |
-| `PRISMA_SPACE_ID` | keep | 2 | applications and their stand-ins (test/e2e/framework, test/integration/test/cli-journeys); our packages: toolchain, target-postgres, target-sqlite (ea) |
+| `planOriginOf` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain |
+| `PRISMA_SPACE_ID` | keep | 3 | our packages: toolchain, target-postgres, target-sqlite (ea) |
 | `PslContractBuildCapable` | keep | 3 | our packages: family-sql |
 | `PslContractDocument` | keep | 3 | our packages: family-sql |
 | `PslContractInferCapable` | keep | 3 | our packages: family-sql |
@@ -594,15 +594,15 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `GenerateContractTypesOptions` | keep | 3 | our packages: toolchain, family-sql |
 | `TypesImportSpec` | keep | 3 | our packages: toolchain, family-sql |
 
-### `components/execution` (keep 14, ea 0, remove 1)
+### `components/execution` (keep 12, ea 0, remove 3)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `assertRuntimeContractRequirementsSatisfied` | remove | nothing imports it | nobody |
 | `createExecutionStack` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ExecutionStack` | keep | 5: `createExecutionStack` names it | nobody |
-| `ExecutionStackInstance` | keep | 5: `instantiateExecutionStack` names it | nobody |
-| `instantiateExecutionStack` | keep | 2 | applications and their stand-ins (test/e2e/framework) |
+| `ExecutionStackInstance` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (14) |
+| `instantiateExecutionStack` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (60) |
 | `RuntimeAdapterDescriptor` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `RuntimeAdapterInstance` | keep | 3 | our packages: family-mongo (ea), family-sql, target-mysql (ea), target-postgres and 1 more |
 | `RuntimeDriverDescriptor` | keep | 3 | our packages: family-mongo (ea), family-sql, target-mongo (ea), target-mysql (ea) and 3 more |
@@ -640,7 +640,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `SingleNamespaceView` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `Storage` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `StorageType` | keep | 3 | our packages: family-sql |
-| `UNBOUND_NAMESPACE_ID` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo, test/e2e/framework); upgrade guides and release notes (1); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 7 more |
+| `UNBOUND_NAMESPACE_ID` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (1); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 7 more |
 
 ### `components/psl-ast` (keep 31, ea 0, remove 11)
 
@@ -712,7 +712,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `applyMutationDefaults` | keep | 3 | upgrade guides and release notes (3); our packages: family-mongo (ea), family-sql |
 | `assertAnnotationsApplicable` | keep | 3 | our packages: family-sql |
 | `assertMutationDefaultGeneratorsAvailable` | keep | 3 | our packages: family-mongo (ea), family-sql |
-| `AsyncIterableResult` | keep | 2 | applications and their stand-ins (test/e2e/framework); our packages: family-mongo (ea), family-sql, extension-supabase (ea), mongo (ea) |
+| `AsyncIterableResult` | keep | 3 | our packages: family-mongo (ea), family-sql, extension-supabase (ea), mongo (ea) |
 | `checkAborted` | keep | 3 | our packages: family-mongo (ea), family-sql, target-mongo (ea) |
 | `checkMiddlewareCompatibility` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ClientActivity` | keep | 2 | docs (1); upgrade guides and release notes (2); our packages: family-sql, extension-middleware-cache |
@@ -728,7 +728,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `createMetaBuilder` | keep | 3 | our packages: family-sql |
 | `createStateStore` | remove | nothing imports it | nobody |
 | `CrossFamilyMiddleware` | keep | 2 | the docs site (2); upgrade guides and release notes (4); our packages: extension-middleware-cache |
-| `defineAnnotation` | keep | 2 | applications and their stand-ins (test/e2e/framework); the docs site (1); our packages: extension-middleware-cache |
+| `defineAnnotation` | keep | 2 | the docs site (1); our packages: extension-middleware-cache |
 | `DefineAnnotationOptions` | keep | 5: `defineAnnotation` names it | nobody |
 | `ExecuteInterceptResult` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `executeStatement` | keep | 3 | our packages: family-mongo (ea), family-sql |
@@ -748,7 +748,7 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `raceAgainstAbort` | keep | 3 | our packages: family-sql, target-mongo (ea) |
 | `RelationKeys` | keep | 1 | generated files (468); a generator's template (packages/2-sql-family/3-tooling/emitter/src/index.ts); docs (2); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql, postgres-contrib, extension-pgvector and 4 more |
 | `RelationNamesOf` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql |
-| `ResultType` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo); docs (4); the docs site (4); upgrade guides and release notes (1); our packages: family-sql |
+| `ResultType` | keep | 2 | applications (examples/prisma-8-demo); docs (4); the docs site (4); upgrade guides and release notes (1); our packages: family-sql |
 | `RUNTIME_ABORTED` | remove | nothing imports it | nobody |
 | `runtimeAborted` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (1) |
 | `RuntimeAbortedPhase` | keep | 5: `checkAborted` names it | nobody |
@@ -758,20 +758,20 @@ The build makes this path by re-exporting `components/control`, `components/runt
 | `RuntimeErrorEnvelope` | keep | 3 | our packages: family-sql |
 | `RuntimeExecuteOptions` | keep | 3 | our packages: family-mongo (ea), family-sql, extension-supabase (ea), mongo (ea) |
 | `RuntimeExecutor` | keep | 5: `RuntimeCore` names it | nobody |
-| `RuntimeLog` | keep | 2 | applications and their stand-ins (test/e2e/framework); docs (4); our packages: family-mongo (ea), family-sql, mongo (ea) |
+| `RuntimeLog` | keep | 2 | docs (4); our packages: family-mongo (ea), family-sql, mongo (ea) |
 | `RuntimeMiddleware` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `RuntimeMode` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, mongo (ea) |
 | `RuntimeMutationDefaultGenerator` | keep | 3 | upgrade guides and release notes (3); our packages: family-mongo (ea), family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
 | `RuntimeStatementStats` | keep | 3, below-GA packages only (the MongoDB family): the statistics a runtime reports for a statement, which any family runtime fills in | our packages: family-mongo (ea) |
-| `Scalars` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql |
-| `Shape` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql |
+| `Scalars` | keep | 2 | applications (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql |
+| `Shape` | keep | 2 | applications (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql |
 | `ShapeSpec` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql |
 | `StartActivity` | keep | 3 | upgrade guides and release notes (2); our packages: family-sql |
 | `startClientActivity` | keep | 3 | our packages: family-sql |
 | `startTransactionActivity` | keep | 3 | our packages: family-sql |
-| `StatementActivity` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo); upgrade guides and release notes (4); our packages: family-sql |
+| `StatementActivity` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (4); our packages: family-sql |
 | `StatementActivityRun` | keep | 3 | our packages: family-mongo (ea), family-sql |
-| `StatementEnded` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo); upgrade guides and release notes (2); our packages: family-sql |
+| `StatementEnded` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (2); our packages: family-sql |
 | `StatementOptions` | keep | 5: `executeStatement` names it | nobody |
 | `streamStatement` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `TransactionActivity` | keep | 3 | our packages: family-sql |
@@ -809,7 +809,7 @@ The build makes this path by re-exporting `config/config-types`, so each name fo
 | `defineConfig` | keep | 2 | docs (1); upgrade guides and release notes (10); our packages: toolchain, postgres-contrib, extension-pgvector, extension-postgis and 7 more |
 | `FormatterConfig` | keep | 3 | our packages: mongo (ea), mysql (ea), postgres, sqlite (ea) |
 | `normalizeContractConfig` | remove | nothing imports it | nobody |
-| `PrismaConfig` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); upgrade guides and release notes (5); our packages: toolchain, mongo (ea), mysql (ea), mariadb (ea) and 2 more |
+| `PrismaConfig` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); upgrade guides and release notes (5); our packages: toolchain, mongo (ea), mysql (ea), mariadb (ea) and 2 more |
 | `PslContractSourceProvider` | keep | 5: `ContractSourceProvider` names it | upgrade guides and release notes (2) |
 | `PslGrammar` | keep | 5: `PslParserOptions` names it | nobody |
 | `PslParserOptions` | keep | 3 | our packages: toolchain |
@@ -851,7 +851,7 @@ The build makes this path by re-exporting `contract/types`, `contract/apply-spec
 | `IndexDef` | remove | only its own workspace package uses it | its own workspace package |
 | `isEnumTypeHandle` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `LocalFieldNullabilityLookup` | keep | 5: `withDerivedToOneRelationNullability` names it | nobody |
-| `member` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo); docs (1); the docs site (1); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql, extension-supabase (ea), mongo (ea) and 4 more |
+| `member` | keep | 2 | applications (examples/prisma-8-demo); docs (1); the docs site (1); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql, extension-supabase (ea), mongo (ea) and 4 more |
 | `MergeExtensionAuthoringNamespaces` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ResolveTemplateValue` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `resolveToOneRelationNullable` | keep | 3 | our packages: family-mongo (ea), family-sql |
@@ -879,7 +879,7 @@ The build makes this path by re-exporting `contract/types`, `contract/apply-spec
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `soleDomainNamespaceId` | remove | only its own workspace package uses it | its own workspace package; the same declaration stays on `contract/types` |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: family-mongo (ea) |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: family-mongo (ea) |
 
 ### `contract/enum-accessor` (keep 10, ea 0, remove 2)
 
@@ -894,8 +894,8 @@ The build makes this path by re-exporting `contract/types`, `contract/apply-spec
 | `EnumMemberCodec` | keep | 5: `createEnumAccessor` names it | nobody |
 | `EnumMemberCodecFor` | keep | 3, below-GA packages only (the MongoDB family): the codec lookup the enum accessors take, which any family that builds enum accessors passes | our packages: family-mongo (ea) |
 | `EnumMemberNames` | remove | nothing imports it | nobody |
-| `EnumValues` | keep | 2 | applications and their stand-ins (examples/mongo-demo) |
-| `NamespacedEnums` | keep | 2 | applications and their stand-ins (examples/mongo-demo); upgrade guides and release notes (2); our packages: extension-supabase (ea), mongo (ea), mysql (ea), postgres and 1 more |
+| `EnumValues` | keep | 2 | applications (examples/mongo-demo) |
+| `NamespacedEnums` | keep | 2 | applications (examples/mongo-demo); upgrade guides and release notes (2); our packages: extension-supabase (ea), mongo (ea), mysql (ea), postgres and 1 more |
 | `NamespaceEnumAccessors` | keep | 5: `NamespacedEnums` names it | nobody |
 
 ### `contract/format-version` (keep 7, ea 0, remove 0)
@@ -921,7 +921,7 @@ The build makes this path by re-exporting `contract/types`, `contract/apply-spec
 | `CanonicalizeContractOptions` | keep | 5: `canonicalizeContractToObject` names it | nobody |
 | `canonicalizeContractToObject` | keep | 3 | upgrade guides and release notes (3); our packages: toolchain |
 | `computeExecutionHash` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | upgrade guides and release notes (2); other packages' tests (5) |
-| `computeProfileHash` | keep | 2 | applications and their stand-ins (test/integration/test/cli-journeys); upgrade guides and release notes (3); our packages: toolchain, family-mongo (ea), family-sql |
+| `computeProfileHash` | keep | 3 | upgrade guides and release notes (3); our packages: toolchain, family-mongo (ea), family-sql |
 | `computeStorageHash` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-mongo (ea), family-sql |
 | `HashedContractSections` | keep | 5: `SavedContractHashes` names it | nobody |
 | `NormalizeStorage` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
@@ -969,26 +969,26 @@ The build makes this path by re-exporting `contract/types`, `contract/apply-spec
 | `ApplicationDomain` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea) |
 | `ApplicationDomainNamespace` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain |
 | `ApplyParameterizedOutputTypes` | keep | 2 | docs (2); upgrade guides and release notes (4) |
-| `asNamespaceId` | keep | 2 | applications and their stand-ins (test/e2e/framework); docs (2); upgrade guides and release notes (4); our packages: toolchain, family-sql, target-mongo (ea) |
+| `asNamespaceId` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-sql, target-mongo (ea) |
 | `Brand` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-sql |
 | `ColumnDefault` | keep | 2 | docs (2); upgrade guides and release notes (5); our packages: family-sql, target-mysql (ea), mysql (ea), mariadb (ea) and 4 more |
 | `ColumnDefaultLiteralInputValue` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-sql, target-postgres |
 | `ColumnDefaultLiteralValue` | keep | 2 | docs (2); upgrade guides and release notes (4) |
-| `Contract` | keep | 1 | generated files (528); a generator's template (packages/3-targets/mongo/1-target/src/core/migrations/render-typescript.ts and 3 more); applications and their stand-ins (examples/multi-extension-monorepo, packages/9-public/@prisma/orm-better-auth and 1 more); docs (5); upgrade guides and release notes (15); our packages: toolchain, family-mongo (ea), family-sql, postgres-contrib and 12 more; Composer |
+| `Contract` | keep | 1 | generated files (528); a generator's template (packages/3-targets/mongo/1-target/src/core/migrations/render-typescript.ts and 3 more); applications (examples/multi-extension-monorepo, packages/9-public/@prisma/orm-better-auth); docs (5); upgrade guides and release notes (15); our packages: toolchain, family-mongo (ea), family-sql, postgres-contrib and 12 more; Composer |
 | `ContractDiscriminator` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-sql |
 | `ContractEmbedRelation` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea) |
 | `ContractEnum` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 1 more |
 | `ContractExecutionSection` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql, mysql (ea), mariadb (ea) and 2 more |
 | `ContractExecutionSectionSchema` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql |
-| `ContractField` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 1 more |
+| `ContractField` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 1 more |
 | `ContractFieldType` | keep | 2 | docs (2); upgrade guides and release notes (5); our packages: toolchain, family-mongo (ea), family-sql |
 | `ContractFieldTypeSchema` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql |
 | `ContractManyToManyRelation` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain |
 | `ContractModel` | keep | 2 | docs (2); the docs site (1); upgrade guides and release notes (8); our packages: family-mongo (ea), family-sql, target-mongo (ea) |
-| `ContractModelBase` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (5); our packages: toolchain, family-mongo (ea), family-sql, target-postgres |
+| `ContractModelBase` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (5); our packages: toolchain, family-mongo (ea), family-sql, target-postgres |
 | `ContractNonJunctionRelation` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `ContractReferenceRelation` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), target-postgres |
-| `ContractRelation` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 1 more |
+| `ContractRelation` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 1 more |
 | `ContractRelationOn` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `ContractRelationThrough` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-sql |
 | `ContractSignatureRecord` | keep | 2 | docs (2); upgrade guides and release notes (6); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more |
@@ -1002,13 +1002,13 @@ The build makes this path by re-exporting `contract/types`, `contract/apply-spec
 | `ContractValueObjectSchema` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea) |
 | `ContractWithDomain` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-sql, target-mongo (ea) |
 | `ControlPolicy` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 3 more |
-| `coreHash` | keep | 2 | applications and their stand-ins (test/e2e/framework); docs (2); the docs site (1); upgrade guides and release notes (8); our packages: family-sql |
+| `coreHash` | keep | 2 | docs (2); the docs site (1); upgrade guides and release notes (8); our packages: family-sql |
 | `crossRef` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql |
 | `CrossReference` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-postgres |
 | `CrossReferenceSchema` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql |
 | `DocCollection` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `DocIndex` | keep | 2 | docs (2); upgrade guides and release notes (4) |
-| `domainModelsAtDefaultNamespace` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo); docs (2); upgrade guides and release notes (5); our packages: family-mongo (ea), family-sql |
+| `domainModelsAtDefaultNamespace` | keep | 2 | applications (examples/prisma-8-demo); docs (2); upgrade guides and release notes (5); our packages: family-mongo (ea), family-sql |
 | `effectiveControlPolicy` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-sql, target-postgres |
 | `EmbedRelationKeys` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `EntityCoordinate` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 1 more |
@@ -1035,7 +1035,7 @@ The build makes this path by re-exporting `contract/types`, `contract/apply-spec
 | `ParameterizedOutputType` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `ParameterizedOutputTypesFunction` | keep | 2 | docs (2); upgrade guides and release notes (7); our packages: family-sql, extension-pgvector, target-mongo (ea), target-postgres |
 | `PlanMeta` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-mongo (ea), family-sql, target-mongo (ea) |
-| `profileHash` | keep | 2 | applications and their stand-ins (test/e2e/framework); docs (3); upgrade guides and release notes (4) |
+| `profileHash` | keep | 2 | docs (3); upgrade guides and release notes (4) |
 | `ProfileHashBase` | keep | 1 | generated files (574); docs (3); upgrade guides and release notes (6); our packages: family-mongo (ea), postgres-contrib, extension-pgvector, extension-postgis and 3 more |
 | `ReferenceRelationKeys` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `ResolvedDomainModel` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-sql |
@@ -1206,7 +1206,7 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `BlockSymbol` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
 | `bool` | keep | 3 | our packages: family-mongo (ea), family-sql, target-postgres |
 | `BoundSpec` | keep | 5: `AttributeSymbol` names it | nobody |
-| `buildSymbolTable` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); docs (1); upgrade guides and release notes (2); our packages: toolchain, family-mongo (ea), family-sql |
+| `buildSymbolTable` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (1); upgrade guides and release notes (2); our packages: toolchain, family-mongo (ea), family-sql |
 | `BuildSymbolTableOptions` | keep | 5: `buildSymbolTable` names it | nobody |
 | `chosenTypeConstructor` | keep | 3 | our packages: toolchain |
 | `CompositeTypeSymbol` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
@@ -1278,7 +1278,7 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `InterpretExtensionBlocksResult` | keep | 5: `interpretExtensionBlocks` names it | nobody |
 | `isContributedTypeChoice` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
 | `isNamespaceLike` | keep | 3 | our packages: toolchain |
-| `isPrisma8Schema` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
+| `isPrisma8Schema` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
 | `isPslIdentifier` | keep | 3 | our packages: toolchain, target-postgres |
 | `json` | keep | 3, below-GA packages only (the MongoDB family): an attribute argument type, one of the combinators any family or extension declares its attribute specs with | upgrade guides and release notes (1); our packages: family-mongo (ea) |
 | `jsonValue` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (12) |
@@ -1458,20 +1458,20 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `BooleanLiteralExprAst` | keep | 3 | our packages: toolchain, family-sql |
 | `BracedBlock` | keep | 3 | our packages: toolchain |
 | `castExpression` | remove | only its own workspace package uses it | its own workspace package |
-| `CompositeTypeDeclarationAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
+| `CompositeTypeDeclarationAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
 | `createSyntaxTree` | remove | only its own workspace package uses it | its own workspace package |
 | `DeclarationAst` | keep | 3 | our packages: toolchain |
 | `Direction` | keep | 5: `nonTriviaSibling` names it | nobody |
-| `DocumentAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
+| `DocumentAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
 | `dottedPathsIn` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ExpressionAst` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
-| `FieldAttributeAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
-| `FieldDeclarationAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
+| `FieldAttributeAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
+| `FieldDeclarationAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
 | `filterChildren` | keep | 3 | our packages: toolchain |
 | `findChildToken` | remove | only its own workspace package uses it | its own workspace package |
 | `findFirstChild` | remove | only its own workspace package uses it | its own workspace package |
 | `FunctionCallAst` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
-| `GenericBlockDeclarationAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
+| `GenericBlockDeclarationAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
 | `GenericBlockMemberAst` | keep | 3 | our packages: toolchain |
 | `GreenElement` | keep | 5: `GreenNode` names it | nobody |
 | `greenNode` | remove | only its own workspace package uses it | its own workspace package |
@@ -1484,18 +1484,18 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `isTrivia` | keep | 3 | our packages: toolchain |
 | `isTriviaKind` | remove | nothing imports it | nobody |
 | `KeyValuePairAst` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
-| `MixinDeclarationAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
+| `MixinDeclarationAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
 | `MixinInclusionAst` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
-| `ModelAttributeAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
-| `ModelDeclarationAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
+| `ModelAttributeAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
+| `ModelDeclarationAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
 | `NamedTypeDeclarationAst` | keep | 3 | our packages: toolchain |
-| `NamespaceDeclarationAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-sql |
+| `NamespaceDeclarationAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-sql |
 | `NamespaceMemberAst` | keep | 3 | our packages: toolchain |
 | `nonTriviaSibling` | keep | 3 | our packages: toolchain |
 | `NumberLiteralExprAst` | keep | 3 | our packages: toolchain, family-sql |
 | `ObjectFieldAst` | keep | 5: `ObjectLiteralExprAst` names it | nobody |
 | `ObjectLiteralExprAst` | keep | 3 | our packages: toolchain |
-| `parse` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
+| `parse` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
 | `ParseDiagnostic` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
 | `ParseResult` | keep | 3 | our packages: toolchain |
 | `PathExprAst` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
@@ -1506,7 +1506,7 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `Range` | keep | 3 | our packages: toolchain |
 | `skipTriviaToken` | keep | 3 | our packages: toolchain |
 | `SourceFile` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
-| `StringLiteralExprAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
+| `StringLiteralExprAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain, family-mongo (ea), family-sql |
 | `StringLiteralQuote` | keep | 5: `StringLiteralExprAst` names it | nobody |
 | `SyntaxElement` | keep | 5: `SyntaxNode` names it | nobody |
 | `SyntaxKind` | keep | 5: `SyntaxNode` names it | nobody |
@@ -1515,7 +1515,7 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 | `TaggedLiteralExprAst` | keep | 3 | our packages: toolchain |
 | `TokenAtOffset` | keep | 3 | our packages: toolchain |
 | `TypeAnnotationAst` | keep | 3 | our packages: toolchain |
-| `TypesBlockAst` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
+| `TypesBlockAst` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: toolchain |
 
 ### `psl-printer` (keep 1, ea 0, remove 0)
 
@@ -1659,7 +1659,7 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `blindCast` | keep | 2 | applications and their stand-ins (examples/prisma-8-demo, packages/9-public/@prisma/orm-better-auth); upgrade guides and release notes (2); our packages: toolchain, family-mongo (ea), family-sql, extension-middleware-cache and 10 more |
+| `blindCast` | keep | 2 | applications (examples/prisma-8-demo, packages/9-public/@prisma/orm-better-auth); upgrade guides and release notes (2); our packages: toolchain, family-mongo (ea), family-sql, extension-middleware-cache and 10 more |
 | `castAs` | keep | 3 | our packages: toolchain, family-sql |
 
 ### `utils/defined` (keep 1, ea 0, remove 0)
@@ -1763,7 +1763,7 @@ The build makes this path by re-exporting `errors/control`, `errors/execution`, 
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `FutureCase` | keep | 2 | applications and their stand-ins (packages/9-public/@prisma/orm-better-auth); docs (3); upgrade guides and release notes (6); our packages: toolchain, family-mongo (ea), family-sql, extension-postgis and 5 more; the control plane |
+| `FutureCase` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (3); upgrade guides and release notes (6); our packages: toolchain, family-mongo (ea), family-sql, extension-postgis and 5 more; the control plane |
 | `NonExhaustive` | keep | 2 | docs (3); upgrade guides and release notes (5); our packages: toolchain, family-mongo (ea), family-sql, extension-postgis and 3 more; the control plane |
 | `Simplify` | keep | 3 | our packages: family-sql |
 | `UnionToIntersection` | keep | 3 | our packages: family-sql |

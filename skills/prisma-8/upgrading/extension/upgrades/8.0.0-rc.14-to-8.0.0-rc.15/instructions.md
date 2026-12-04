@@ -1329,7 +1329,7 @@ import { escapePslString, createNumberClassifier } from '@internal/sql-relationa
 import { createNumberClassifier, escapePslString } from '@internal/sql-contract/data-type-support';
 ```
 
-Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, test it with `/^[+-]?\d+(?:\.\d+)?$/`.
+Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, test it with `/^[+-]?\d+(?:\.\d+)?$/`, the same text the framework's number readers accept.
 
 ## `numeric-limits-removed`
 

@@ -4,7 +4,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { CONSUMER_SCOPES } from '../../../scripts/lint-consumer-internal-imports.mjs';
+import { APPLICATION_SCOPES } from './documents.mjs';
 import { nameOverrides, wholesaleReexportKeeps } from './name-dispositions.mjs';
 
 const args = process.argv.slice(2);
@@ -264,7 +264,7 @@ for (const row of rows) {
 
 const pathLabel = (path) => (path === packageName ? '.' : path.slice(packageName.length + 1));
 const consumerOf = (file) => {
-  const scope = CONSUMER_SCOPES.find((each) => file.startsWith(`${each}/`)) ?? file;
+  const scope = APPLICATION_SCOPES.find((each) => file.startsWith(`${each}/`)) ?? file;
   return scope === 'examples' || scope === 'apps' ? file.split('/').slice(0, 2).join('/') : scope;
 };
 
@@ -289,9 +289,7 @@ function evidenceText(row, decided) {
   if (found.generated.length) parts.push(`generated files (${found.generated.length})`);
   if (found.generator.length) parts.push(`a generator's template (${list(found.generator, 1)})`);
   if (found.app.length)
-    parts.push(
-      `applications and their stand-ins (${list([...new Set(found.app.map(consumerOf))], 2)})`,
-    );
+    parts.push(`applications (${list([...new Set(found.app.map(consumerOf))], 2)})`);
   if (found.docs.length) parts.push(`docs (${found.docs.length})`);
   if (found.docsSite.length) parts.push(`the docs site (${found.docsSite.length})`);
   if (found.changeRecords.length)

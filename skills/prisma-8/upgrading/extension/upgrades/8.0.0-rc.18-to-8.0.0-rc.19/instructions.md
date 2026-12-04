@@ -144,7 +144,7 @@ changes:
     summary: |
       The SQL helpers that read or write a value's stored text say "stored" instead of "canonical": `canonicalDateTime` is `dateTimeStoredText`, `CanonicalDateTimeOptions` is `DateTimeStoredTextOptions`, `canonicalNumeralText` is `storedNumeralText`, `sqlTextFromCanonical` is `sqlTextFromStored`, and `canonicalSqlText` is `storedSqlText`.
 
-      Prisma 8.0 no longer publishes `storedNumeralText`: keep a copy of its rule in the extension (drop a plus sign, leading zeros and the sign of zero; keep trailing zeros).
+      Prisma 8.0 no longer publishes `storedNumeralText`: read a number's stored text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, whose `value` is that text for a type with `form: 'text'`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -1178,7 +1178,7 @@ The text a contract stores for a value is its stored form, and the helpers that 
 | `sqlTextFromCanonical` | `sqlTextFromStored` |
 | `canonicalSqlText` | `storedSqlText` |
 
-They take the same arguments and return the same values. Prisma 8.0 no longer publishes `storedNumeralText`. An extension that used it keeps its own copy of the rule: drop a plus sign, leading zeros and the sign of zero, and keep trailing zeros, so `+007.50` is stored as `7.50` and `-0` as `0`.
+They take the same arguments and return the same values. Prisma 8.0 no longer publishes `storedNumeralText`. Read a number's stored text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, the classifier each target's plain-number entry is built with, so the text cannot drift from what the targets store. For a type with `form: 'text'`, its `value` is the stored text: `createNumberClassifier({ integers: [], largerWhole: { type, form: 'text' }, fraction: { type, form: 'text' } })('+007.50')?.value` is `'7.50'`.
 
 ### `projections-read-by-from-wire`
 
