@@ -870,6 +870,7 @@ describe('getGenerators', () => {
   test('generator with requiresDmmfSchema: false receives an empty dmmf.schema', async () => {
     const receivedPath = path.join(__dirname, 'received-dmmf-schema.json')
     process.env.RECEIVED_DMMF_PATH = receivedPath
+    let generators: Awaited<ReturnType<typeof getGenerators>> = []
     try {
       const noDmmfSchemaGeneratorPath = path.join(__dirname, 'generator-no-dmmf-schema')
       const registry = {
@@ -882,7 +883,7 @@ describe('getGenerators', () => {
       const schemaContext = await loadSchemaContext({
         schemaPath: { cliProvidedPath: path.join(__dirname, 'valid-minimal-schema-no-dmmf-schema.prisma') },
       })
-      const generators = await getGenerators({
+      generators = await getGenerators({
         schemaContext,
         registry,
         cliCommand: 'prisma',
@@ -891,7 +892,6 @@ describe('getGenerators', () => {
       expect(generators[0].manifest?.requiresDmmfSchema).toBe(false)
 
       await generators[0].generate()
-      generators.forEach((g) => g.stop())
 
       const received = JSON.parse(fs.readFileSync(receivedPath, 'utf-8'))
       // The generator opted out of dmmf.schema, so it must receive empty lists (see #31306).
@@ -905,6 +905,7 @@ describe('getGenerators', () => {
       // ... but the rest of the DMMF is still sent
       expect(received.datamodelModels).toEqual(['User'])
     } finally {
+      generators.forEach((g) => g.stop())
       delete process.env.RECEIVED_DMMF_PATH
       if (fs.existsSync(receivedPath)) {
         fs.unlinkSync(receivedPath)
