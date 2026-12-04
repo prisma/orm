@@ -1,41 +1,166 @@
 import { describe, expect, it } from 'vitest';
-import { createSqlOperationRegistry, type SqlOperationDescriptor } from '../src/index';
+import {
+  createSqlOperationRegistry,
+  reservedQueryOperationNames,
+  type SqlOperationDescriptor,
+} from '../src/index';
+
+const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
+
+const descriptor = (overrides?: Partial<SqlOperationDescriptor>): SqlOperationDescriptor => ({
+  self: { codecId: 'pg/vector@1' },
+  impl: noopImpl,
+  ...overrides,
+});
+
+const RENAME_ADVICE =
+  'Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.';
 
 describe('SqlOperationRegistry', () => {
-  const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
-
-  const descriptor = (overrides?: Partial<SqlOperationDescriptor>): SqlOperationDescriptor => ({
-    self: { codecId: 'pg/vector@1' },
-    impl: noopImpl,
-    ...overrides,
-  });
-
-  it('registers and retrieves an operation', () => {
+  it('keys operations by name and codec', () => {
     const registry = createSqlOperationRegistry();
-    registry.register('cosineDistance', descriptor());
+    registry.register('cosineDistance', descriptor(), 'pgvector');
+    registry.register('l2Distance', descriptor({ self: { traits: ['order'] } }), 'pgvector');
 
-    const entry = registry.entries()['cosineDistance'];
-    expect(entry).toEqual({
-      self: { codecId: 'pg/vector@1' },
-      impl: noopImpl,
+    const settled = registry.settle(
+      [{ codecId: 'pg/int4@1', traits: ['equality', 'order'] }],
+      'pgvector',
+    );
+    expect({
+      byCodecId: [...settled.byCodecId].map(([codecId, ops]) => [codecId, [...ops.keys()]]),
+      byName: [...settled.byName.keys()],
+    }).toEqual({
+      byCodecId: [
+        ['pg/vector@1', ['cosineDistance']],
+        ['pg/int4@1', ['l2Distance']],
+      ],
+      byName: ['cosineDistance', 'l2Distance'],
     });
   });
 
-  it('registers multiple operations', () => {
+  it('lists the operations extensions provide apart from those of the target and its adapter', () => {
     const registry = createSqlOperationRegistry();
-    registry.register('cosineDistance', descriptor());
-    registry.register('l2Distance', descriptor({ self: { traits: ['order'] } }));
+    const fromTarget = descriptor({ self: { codecId: 'pg/float8@1' } });
+    const fromExtension = descriptor();
+    registry.register('distance', fromTarget, 'postgres');
+    registry.register('distance', fromExtension, 'pgvector');
 
-    const entries = registry.entries();
-    expect(Object.keys(entries)).toEqual(['cosineDistance', 'l2Distance']);
+    expect([...registry.settle([], 'postgres').fromExtensions]).toEqual([
+      ['distance', [fromExtension]],
+    ]);
   });
 
-  it('throws on duplicate method', () => {
-    const registry = createSqlOperationRegistry();
-    registry.register('cosineDistance', descriptor());
+  const targetOperationNames = [
+    'fullTextHeadline',
+    'fullTextMatches',
+    'fullTextRank',
+    'ilike',
+    'phrasetoTsquery',
+    'plaintoTsquery',
+    'toTsquery',
+    'websearchToTsquery',
+  ];
+  const builtinNames = [...reservedQueryOperationNames].filter(
+    (name) => !targetOperationNames.includes(name),
+  );
 
-    expect(() => registry.register('cosineDistance', descriptor())).toThrow(
-      'Operation "cosineDistance" is already registered',
+  it.each(builtinNames)(
+    'refuses an operation named %s from any package, the target included',
+    (name) => {
+      for (const packId of ['acme', 'postgres']) {
+        expect(() => createSqlOperationRegistry().register(name, descriptor(), packId)).toThrow(
+          expect.objectContaining({
+            code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+            message: `Package "${packId}" provides the query operation "${name}", which is the name of a built-in function, field method or aggregate. Rename the operation in "${packId}"; an extension avoids this by giving its operations a prefix of its own.`,
+            meta: { operation: name, packIds: [packId] },
+          }),
+        );
+      }
+    },
+  );
+
+  it.each(targetOperationNames)(
+    "refuses an extension's operation named %s, a target operation of 8.0",
+    (name) => {
+      const registry = createSqlOperationRegistry();
+      registry.register(name, descriptor(), 'acme');
+
+      expect(() => registry.settle([], 'postgres')).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          message: `Package "acme" provides the query operation "${name}", which is the name of a query operation a SQL target has in 8.0. An extension must not provide an operation its target provides, so these names are kept for the targets: rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
+          meta: { operation: name, packIds: ['acme'] },
+        }),
+      );
+    },
+  );
+
+  it.each(targetOperationNames)("keeps the target's own operation named %s", (name) => {
+    const registry = createSqlOperationRegistry();
+    registry.register(name, descriptor({ self: { traits: ['textual'] } }), 'postgres');
+
+    expect(registry.settle([], 'postgres').byName.get(name)).toHaveLength(1);
+  });
+
+  it.each(['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty', 'then'])(
+    'refuses an operation named %s, which every object or promise has',
+    (name) => {
+      expect(() => createSqlOperationRegistry().register(name, descriptor(), 'acme')).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          message: `Package "acme" provides the query operation "${name}", a name every JavaScript object or promise already has. Rename the operation in "acme"; an extension avoids this by giving its operations a prefix of its own.`,
+        }),
+      );
+    },
+  );
+
+  it('refuses two operations for list fields with one name', () => {
+    const registry = createSqlOperationRegistry();
+    registry.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    registry.register('contains', descriptor({ self: { many: true } }), 'acme');
+
+    expect(() => registry.settle([], 'postgres')).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: `Packages "postgres" and "acme" both provide the query operation "contains" for list fields. List fields can have only one operation with a name. ${RENAME_ADVICE}`,
+        meta: { operation: 'contains', packIds: ['postgres', 'acme'] },
+      }),
+    );
+  });
+
+  it('refuses an operation without self beside another with its name', () => {
+    const registry = createSqlOperationRegistry();
+    registry.register('parse', descriptor({ self: { traits: ['textual'] } }), 'acme');
+    registry.register('parse', { impl: noopImpl }, 'postgres');
+
+    expect(() => registry.settle([], 'postgres')).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message: `Packages "acme" and "postgres" both provide the query operation "parse". The one from "postgres" applies to no field, so it is called only as fns.parse and must have a name of its own. ${RENAME_ADVICE}`,
+        meta: { operation: 'parse', packIds: ['acme', 'postgres'] },
+      }),
+    );
+  });
+
+  it('names one package once when it provides both operations', () => {
+    const forLists = createSqlOperationRegistry();
+    forLists.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    forLists.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    const unbound = createSqlOperationRegistry();
+    unbound.register('parse', descriptor({ self: { traits: ['textual'] } }), 'postgres');
+    unbound.register('parse', { impl: noopImpl }, 'postgres');
+
+    expect(() => forLists.settle([], 'postgres')).toThrow(
+      expect.objectContaining({
+        message: `Package "postgres" provides the query operation "contains" twice for list fields. List fields can have only one operation with a name. Rename one of them in "postgres".`,
+        meta: { operation: 'contains', packIds: ['postgres'] },
+      }),
+    );
+    expect(() => unbound.settle([], 'postgres')).toThrow(
+      expect.objectContaining({
+        message: `Package "postgres" provides the query operation "parse" twice. One of them applies to no field, so it is called only as fns.parse and must have a name of its own. Rename one of them in "postgres".`,
+        meta: { operation: 'parse', packIds: ['postgres'] },
+      }),
     );
   });
 });

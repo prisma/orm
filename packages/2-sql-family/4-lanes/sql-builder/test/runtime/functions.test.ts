@@ -1,4 +1,7 @@
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import {
+  buildSqlAggregateDescriptorRegistry,
+  type SqlAggregateDescriptor,
+} from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr, BinaryExpr, ColumnRef } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
 import { ExpressionImpl } from '@internal/sql-relational-core/expression';
@@ -104,7 +107,7 @@ describe('createAggregateFunctions', () => {
 
   beforeEach(() => {
     fns = createAggregateFunctions<TestAggregateQC>(
-      {},
+      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       stubInferer,
       testAggregateRegistry(),
       'pg/bool@1',
@@ -202,5 +205,55 @@ describe('createAggregateFunctions', () => {
 
     expect(dynamic['toString']).toBeUndefined();
     expect(dynamic['hasOwnProperty']).toBeUndefined();
+  });
+});
+
+describe('an aggregate a later release adds, named like an extension operation', () => {
+  it('gives way to the operation in fns', () => {
+    const median = () =>
+      new ExpressionImpl(ColumnRef.of('users', 'median'), {
+        codecId: 'pg/int4@1',
+        nullable: false,
+      });
+    const laterMedian: SqlAggregateDescriptor = {
+      operation: 'median',
+      input: { kind: 'any' },
+      output: { kind: 'codec', codecId: 'lib/int8@1' },
+      nullable: true,
+      lower: ({ expr }) => new AggregateExpr('avg', expr),
+    };
+    const laterAggregates = buildSqlAggregateDescriptorRegistry(
+      [laterMedian],
+      buildCodecDescriptorRegistry([
+        {
+          codecId: 'lib/int8@1',
+          traits: ['numeric', 'order', 'equality'],
+          isParameterized: false,
+          paramsSchema: undefined,
+          factory: () => () => ({ id: 'lib/int8@1' }),
+        },
+      ] as never),
+    );
+    const withoutOperation = createAggregateFunctions(
+      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+      stubInferer,
+      laterAggregates,
+      'pg/bool@1',
+    );
+    const withOperation = createAggregateFunctions(
+      {
+        byCodecId: new Map(),
+        byName: new Map([['median', [{ impl: median }]]]),
+        fromExtensions: new Map([['median', [{ impl: median }]]]),
+      },
+      stubInferer,
+      laterAggregates,
+      'pg/bool@1',
+    );
+
+    expect({
+      aggregate: typeof Reflect.get(withoutOperation, 'median'),
+      operation: Reflect.get(withOperation, 'median'),
+    }).toEqual({ aggregate: 'function', operation: median });
   });
 });
