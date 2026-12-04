@@ -27,6 +27,7 @@ import {
   binaryFromBase64,
   binaryToBase64,
   booleanEncode,
+  DECIMAL128_LONGEST_TEXT,
   dateEncode,
   dateToJson,
   decimal128Decode,
@@ -45,6 +46,7 @@ import {
   objectIdEncode,
   objectIdToJson,
   refuseBigDecimalOutsideDecimal128,
+  refuseSignificandOutsideDecimal128,
   stringEncode,
   vectorEncode,
 } from './bson-scalar-helpers';
@@ -199,10 +201,12 @@ export const mongoDecimal128Codec = mongoCodec({
 });
 
 function bigDecimalText(value: BigDecimal): string {
-  const written = bigDecimalToText(value);
+  const written = bigDecimalToText(value, DECIMAL128_LONGEST_TEXT);
   switch (written.kind) {
     case 'text':
       return written.text;
+    case 'beyond-bound':
+      return refuseSignificandOutsideDecimal128(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, written);
     case 'another-copy':
       throw errorBigDecimalOfAnotherCopy(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID);
     case 'wrong-type':

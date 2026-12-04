@@ -62,7 +62,7 @@ function digits(count: number): string {
 }
 
 /** The refusal of decimal text the parameter's cast would round or clamp: it says what the column holds and, separately, what can be sent for it. A value declared without a precision has no column, so it says what can be sent and how to send more: a prepared parameter declares its column's precision and scale, and raw SQL casts text itself. */
-function errorDecimalUnsendable(
+export function errorDecimalUnsendable(
   codecId: string,
   received: string,
   params: DataTypeParams,

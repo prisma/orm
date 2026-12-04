@@ -112,6 +112,62 @@ describe('pg/numeric-bigdecimal@1', () => {
     });
   });
 
+  describe('a value longer than a numeric holds', () => {
+    const refusal = (shown: string, integerDigits: number, fractionDigits: number) => ({
+      code: 'RUNTIME.ENCODE_FAILED',
+      message: `Codec 'pg/numeric-bigdecimal@1' cannot write the BigDecimal ${shown}: a PostgreSQL numeric holds at most 131072 digits before the point and 16383 after it, and this value has ${integerDigits} before the point and ${fractionDigits} after it.`,
+      fix: 'Pass a BigDecimal of at most 131072 digits before the point and 16383 after it.',
+    });
+    const huge: readonly (readonly [string, () => BigDecimal, string, number, number])[] = [
+      ['1e100000000', () => new BigDecimal('1e100000000'), '1E+100000000', 100000001, 0],
+      ['1e-100000000', () => new BigDecimal('1e-100000000'), '1E-100000000', 0, 100000000],
+      [
+        '10 to the power 1000000000',
+        () => new BigDecimal(10).pow(1000000000),
+        '1E+1000000000',
+        1000000001,
+        0,
+      ],
+    ];
+
+    it.each(huge)(
+      'refuses %s on write without printing it',
+      async (_label, make, shown, before, after) => {
+        const started = Date.now();
+        const written = codec.toWire(make(), {}).then(
+          () => 'written',
+          (error: Error & { fix?: string; code?: string }) => ({
+            code: error.code,
+            message: error.message,
+            fix: error.fix,
+          }),
+        );
+        expect({ refused: await written, quick: Date.now() - started < 1000 }).toEqual({
+          refused: refusal(shown, before, after),
+          quick: true,
+        });
+        expect(refusal(shown, before, after).message.length).toBeLessThanOrEqual(300);
+      },
+    );
+
+    it.each(huge)(
+      'refuses %s in the contract without printing it',
+      (_label, make, shown, before, after) => {
+        expect(() => toContractJson(codec, make())).toThrow(refusal(shown, before, after).message);
+      },
+    );
+
+    it('writes the longest value a numeric holds, 131072 digits before the point and 16383 after', async () => {
+      const longest = `${'9'.repeat(131072)}.${'9'.repeat(16383)}`;
+      expect(await codec.toWire(new BigDecimal(longest), {})).toBe(longest);
+    });
+
+    it('writes the smallest value a numeric holds, a 1 at the 16383rd place after the point', async () => {
+      const smallest = `0.${'0'.repeat(16382)}1`;
+      expect(await codec.toWire(new BigDecimal(smallest), {})).toBe(smallest);
+    });
+  });
+
   describe('contract JSON', () => {
     it('stores a BigDecimal as the decimal text pg/numeric@1 stores', () => {
       const stringCodec = pgNumericDescriptor.factory({})(instanceCtx);

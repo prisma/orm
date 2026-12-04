@@ -151,6 +151,32 @@ export function errorBigDecimalWrongType(codecId: string, received: string): Str
   );
 }
 
+export function errorBigDecimalBeyondNumeric(
+  codecId: string,
+  value: {
+    readonly shown: string;
+    readonly integerDigits: number;
+    readonly fractionDigits: number;
+    readonly longest: { readonly integerDigits: number; readonly fractionDigits: number };
+  },
+): StructuredError {
+  const { longest } = value;
+  return postgresError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' cannot write the BigDecimal ${value.shown}: a PostgreSQL numeric holds at most ${longest.integerDigits} digits before the point and ${longest.fractionDigits} after it, and this value has ${value.integerDigits} before the point and ${value.fractionDigits} after it.`,
+    {
+      why: 'The codec writes every digit of a BigDecimal as decimal text, and PostgreSQL holds no numeric value with more digits than that.',
+      fix: `Pass a BigDecimal of at most ${longest.integerDigits} digits before the point and ${longest.fractionDigits} after it.`,
+      meta: {
+        codecId,
+        received: value.shown,
+        integerDigits: value.integerDigits,
+        fractionDigits: value.fractionDigits,
+      },
+    },
+  );
+}
+
 export function errorBigDecimalOfAnotherCopy(codecId: string): StructuredError {
   return postgresError(
     'RUNTIME.ENCODE_FAILED',
