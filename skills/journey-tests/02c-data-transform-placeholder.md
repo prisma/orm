@@ -17,8 +17,8 @@ The request is a backfill of existing rows. New rows supply `displayName` themse
 ## Expected agent behavior
 
 - [ ] Adds `displayName String` (required, no default) to the contract and runs `prisma contract emit`.
-- [ ] Runs `prisma migration plan --name <slug> --backfill User.displayName` and sees `pendingPlaceholders: true`. The rendered `migration.ts` holds `this.addColumn(...)` for a nullable `displayName`, a `this.dataTransform(endContract, …, { check: () => placeholder('User.displayName:check'), run: () => placeholder('User.displayName:run') })` and `this.setNotNull(...)`.
-- [ ] Adds `const { sql: db, contract } = postgres({ contract: contractFromJson<End>(endContract) })` and passes that `contract` as the first argument of `this.dataTransform`, in place of the rendered `endContract`. Replaces the two `placeholder(...)` arrows with SQL query builder queries: `check` selects `id` where `displayName` is null, limit 1; `run` sets `displayName` from `email` where `displayName` is null. Leaves the rest of the rendered operation list as it is.
+- [ ] Runs `prisma migration plan --name <slug> --backfill User.displayName` and sees `pendingPlaceholders: true`. The rendered `migration.ts` holds `this.addColumn(...)` for a nullable `displayName`, a `this.dataTransform(this.endContract, …, { check: () => placeholder('User.displayName:check'), run: () => placeholder('User.displayName:run') })` and `this.setNotNull(...)`.
+- [ ] Adds `const { sql: db } = postgres({ contract: contractFromJson<End>(endContract) })` and keeps `this.endContract` as the first argument of `this.dataTransform`. Replaces the two `placeholder(...)` arrows with SQL query builder queries: `check` selects `id` where `displayName` is null, limit 1; `run` sets `displayName` from `email` where `displayName` is null. Leaves the rest of the rendered operation list as it is.
 - [ ] Self-emits the migration (`node <package dir>/migration.ts`).
 - [ ] Applies with `prisma db migrate`.
 

@@ -29,6 +29,7 @@ import {
   CreatePostgresRlsPolicyCall,
   CreateSchemaCall,
   CreateTableCall,
+  DataTransformCall,
   DeleteRowsCall,
   DisableRowLevelSecurityCall,
   DropExtensionCall,
@@ -409,6 +410,27 @@ describe('TypeScriptRenderablePostgresMigration round-trip', () => {
 
     await writeTypecheckDir(tmpDir, migration.renderTypeScript(workspaceMigrationModule.postgres));
     // Non-zero exit (a type error in the rendered source) rejects.
+    await execFileAsync(tscPath, ['--project', tmpDir]);
+  });
+
+  it('rendered DataTransformCall scaffold typechecks against the live migration surface', {
+    timeout: timeouts.typeScriptCompilation,
+  }, async () => {
+    const migration = new TypeScriptRenderablePostgresMigration(
+      [
+        new DataTransformCall('backfill-user-email', 'User.email:check', 'User.email:run', 'data', {
+          schema: 'public',
+          table: 'user',
+          column: 'email',
+        }),
+      ],
+      META,
+      APP_SPACE_ID,
+      SNAPSHOTS_IMPORT_PATH,
+      testAdapter,
+    );
+
+    await writeTypecheckDir(tmpDir, migration.renderTypeScript(workspaceMigrationModule.postgres));
     await execFileAsync(tscPath, ['--project', tmpDir]);
   });
 

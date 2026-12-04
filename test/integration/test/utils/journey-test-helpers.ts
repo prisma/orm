@@ -517,20 +517,13 @@ const END_CONTRACT_JSON_IMPORT_RE =
 const MIGRATION_CLASS_HEADER_RE = /export default class M extends Migration(?:<[^>]*>)? \{/;
 
 /**
- * Planner scaffolds import the end contract from its `migrations/snapshots/<hex>/contract.json`
- * store entry as `endContract` and derive their from/to from it via the
- * `Migration` base. This helper rewrites the scaffold for the journey test's
- * runtime apply: it drops the raw-JSON import, deserializes the contract
- * (runtime SQL qualification needs a hydrated Postgres schema namespace with
- * `qualifyTable`), and wires a `db = sqlBuilder(...)` the filled-in dataTransform
- * closures use. The deserialized contract is bound back to `endContract`, so
- * the scaffold's `endContractJson = endContract` field still resolves (and
- * the base still derives `describe()` from its `storage.storageHash`).
+ * Planner scaffolds import the end contract JSON as `endContract` and expose a
+ * hydrated view on `this.endContract`. This helper leaves `endContract` and
+ * `this.dataTransform(this.endContract, ...)` untouched and injects only the
+ * `db = sqlBuilder(...)` setup the filled-in dataTransform closures use.
  */
 export function injectMigrationSqlDbSetup(scaffold: string): string {
-  const match = END_CONTRACT_JSON_IMPORT_RE.exec(scaffold);
-  const endContractSpecifier = match?.[1];
-  if (endContractSpecifier === undefined) {
+  if (!END_CONTRACT_JSON_IMPORT_RE.test(scaffold)) {
     throw new Error(
       'injectMigrationSqlDbSetup: scaffold does not contain the expected ' +
         '`import endContract from \'<specifier>\' with { type: "json" };` line — ' +
@@ -538,26 +531,21 @@ export function injectMigrationSqlDbSetup(scaffold: string): string {
     );
   }
   const block = [
-    `import endContractJson from '${endContractSpecifier}' with { type: 'json' };`,
     `import { PostgresContractSerializer } from '@internal/target-postgres/runtime';`,
     `import postgresAdapter from '@internal/adapter-postgres/runtime';`,
     `import { sql as sqlBuilder } from '@internal/sql-builder/runtime';`,
     `import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';`,
     `import postgresTarget from '@internal/target-postgres/runtime';`,
     '',
-    'const endContract = new PostgresContractSerializer().deserializeContract(endContractJson);',
-    '',
     'const db = sqlBuilder({',
     '  context: createExecutionContext({',
-    '    contract: endContract,',
+    '    contract: new PostgresContractSerializer().deserializeContract(endContract),',
     '    stack: createSqlExecutionStack({ target: postgresTarget, adapter: postgresAdapter }),',
     '  }),',
     '});',
     '',
   ].join('\n');
-  return scaffold
-    .replace(END_CONTRACT_JSON_IMPORT_RE, '')
-    .replace(MIGRATION_CLASS_HEADER_RE, (header) => `${block}${header}`);
+  return scaffold.replace(MIGRATION_CLASS_HEADER_RE, (header) => `${block}${header}`);
 }
 
 /**
