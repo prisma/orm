@@ -62,6 +62,7 @@ What `and`, `or` and `not` return depends on the types TypeScript gives their op
 
 - For the first row, an annotation of the result as `AndExpr`, `OrExpr` or `AnyExpression`, a read of `.exprs` or `.kind`, and `.not()` no longer compile; write `not(and(a, b))` for `and(a, b).not()`. Leave the type to inference and call `.buildAst()` on the result to read the node, or annotate it as `Condition<Contract>` where the code only passes it on.
 - For the third row, a method or member of a node on the result no longer compiles, and `.buildAst()` does not compile on it either. Write `not(and(...conditions))`, not `and(...conditions).not()`, and pass the result to `where`, a relation filter, `and`, `or` or `not`, which accept it as it is. Code that needs the node, and has a fixed number of operands typed as expressions, passes them as separate arguments, so the first row applies, and calls `.buildAst()` on the result.
+- `Parameters<typeof and>[number]` and `Parameters<typeof or>[number]` are `unknown`, because the last signature of each is generic. Where code used them as the type of a condition, write `Condition<Contract>` instead.
 
 ## `condition-takes-the-contract`
 
