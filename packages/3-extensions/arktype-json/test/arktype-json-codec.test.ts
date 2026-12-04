@@ -188,15 +188,42 @@ describe('arktypeJsonDescriptor.factory(params)', () => {
     expect(arktypeJsonDescriptor).not.toHaveProperty('encodeIsParamsIndependent');
   });
 
-  it('renderOutputType returns the eager-extracted expression', () => {
+  it('renders object properties and optional keys', () => {
     const col = arktypeJsonColumn(productSchema);
     const rendered = arktypeJsonDescriptor.renderOutputType(col.typeParams);
-    expect(rendered).toBe(productSchema.expression);
+    expect(rendered).toBe('{ name: string; price: number; description?: string }');
   });
 
-  it("renderOutputType falls back to 'unknown' when the expression is whitespace-only", () => {
-    expect(arktypeJsonDescriptor.renderOutputType({ expression: '   ', jsonIr: {} })).toBe(
-      'unknown',
+  it('renders an unconstrained schema as unknown', () => {
+    const col = arktypeJsonColumn(type('unknown'));
+    expect(arktypeJsonDescriptor.renderOutputType(col.typeParams)).toBe('unknown');
+  });
+
+  it('renders a record index signature and leaves numeric constraints to runtime', () => {
+    const col = arktypeJsonColumn(type({ '[string]': 'number >= 0' }));
+    expect(arktypeJsonDescriptor.renderOutputType(col.typeParams)).toBe(
+      '{ [key: string]: number }',
+    );
+  });
+
+  it('renders tuples, arrays and literal unions', () => {
+    const col = arktypeJsonColumn(type(['string | null', 'number[]']));
+    expect(arktypeJsonDescriptor.renderOutputType(col.typeParams)).toBe(
+      '[(string | null), number[]]',
+    );
+  });
+
+  it('renders defaulted output properties as required and quotes non-identifier keys', () => {
+    const col = arktypeJsonColumn(type({ 'display-name': 'string = "unknown"' }));
+    expect(arktypeJsonDescriptor.renderOutputType(col.typeParams)).toBe(
+      '{ "display-name": string }',
+    );
+  });
+
+  it('rejects pattern keys that cannot be represented in TypeScript', () => {
+    const col = arktypeJsonColumn(type({ '[/^x/]': 'number' }));
+    expect(() => arktypeJsonDescriptor.renderOutputType(col.typeParams)).toThrow(
+      /patternProperties/,
     );
   });
 
