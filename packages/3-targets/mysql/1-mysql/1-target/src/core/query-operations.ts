@@ -1,17 +1,10 @@
 import { BinaryExpr } from '@internal/sql-relational-core/ast';
-import {
-  type NumericOperationRuntimeEntry,
-  numericOperationEntry,
-} from '@internal/sql-relational-core/query-operations';
+import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
+import { numericOperationEntry } from '@internal/sql-relational-core/query-operations';
+import type { QueryOperationTypes } from '../types/operation-types';
 import { MYSQL_DECIMAL_CODEC_ID, MYSQL_DOUBLE_CODEC_ID } from './codec-ids';
 
-export function mysqlQueryOperations(): {
-  readonly add: NumericOperationRuntimeEntry;
-  readonly subtract: NumericOperationRuntimeEntry;
-  readonly multiply: NumericOperationRuntimeEntry;
-  readonly divide: NumericOperationRuntimeEntry;
-  readonly integerDivide: NumericOperationRuntimeEntry;
-} {
+export function mysqlQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
     add: numericOperationEntry((self, other) => new BinaryExpr('add', self, other)),
     subtract: numericOperationEntry((self, other) => new BinaryExpr('subtract', self, other)),

@@ -1,17 +1,10 @@
 import { BinaryExpr, CastExpr } from '@internal/sql-relational-core/ast';
-import {
-  type NumericOperationRuntimeEntry,
-  numericOperationEntry,
-} from '@internal/sql-relational-core/query-operations';
+import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
+import { numericOperationEntry } from '@internal/sql-relational-core/query-operations';
+import type { QueryOperationTypes } from '../types/operation-types';
 import { SQLITE_REAL_CODEC_ID } from './codec-ids';
 
-export function sqliteQueryOperations(): {
-  readonly add: NumericOperationRuntimeEntry;
-  readonly subtract: NumericOperationRuntimeEntry;
-  readonly multiply: NumericOperationRuntimeEntry;
-  readonly divide: NumericOperationRuntimeEntry;
-  readonly integerDivide: NumericOperationRuntimeEntry;
-} {
+export function sqliteQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
     add: numericOperationEntry((self, other) => new BinaryExpr('add', self, other)),
     subtract: numericOperationEntry((self, other) => new BinaryExpr('subtract', self, other)),

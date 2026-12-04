@@ -3,16 +3,27 @@ import { ExpressionImpl } from '@internal/sql-relational-core/expression';
 import { describe, expect, it } from 'vitest';
 import { postgresQueryOperations } from '../src/core/query-operations';
 
-const int4 = { codecId: 'pg/int4@1', nullable: false, codec: { codecId: 'pg/int4@1' } };
+type CT = {
+  'pg/int4@1': { input: number; output: number; traits: 'equality' | 'order' | 'numeric' };
+};
+
+const int4 = {
+  codecId: 'pg/int4@1' as const,
+  nullable: false as const,
+  codec: { codecId: 'pg/int4@1' },
+};
 const column = (name: string) => new ExpressionImpl(ColumnRef.of('post', name), int4);
+const operations = postgresQueryOperations<CT>();
 
 describe('the Postgres arithmetic operations', () => {
-  it.each(['add', 'subtract', 'multiply', 'divide'] as const)(
+  it.each([
+    ['add', operations.add, operations.add.impl(column('views'), column('bonus'))],
+    ['subtract', operations.subtract, operations.subtract.impl(column('views'), column('bonus'))],
+    ['multiply', operations.multiply, operations.multiply.impl(column('views'), column('bonus'))],
+    ['divide', operations.divide, operations.divide.impl(column('views'), column('bonus'))],
+  ] as const)(
     '%s builds a node of its operator of the first argument codec, with no self',
-    (name) => {
-      const entry = postgresQueryOperations()[name];
-      const result = entry.impl(column('views'), column('bonus'));
-
+    (name, entry, result) => {
       expect(entry).not.toHaveProperty('self');
       expect(result.buildAst()).toEqual(
         new BinaryExpr(name, ColumnRef.of('post', 'views'), ColumnRef.of('post', 'bonus')),

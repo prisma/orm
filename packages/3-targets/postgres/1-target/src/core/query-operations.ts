@@ -1,9 +1,6 @@
 import { type AnyExpression, BinaryExpr } from '@internal/sql-relational-core/ast';
 import { buildOperation, isExpression, toExpr } from '@internal/sql-relational-core/expression';
-import {
-  type NumericOperationRuntimeEntry,
-  numericOperationEntry,
-} from '@internal/sql-relational-core/query-operations';
+import { numericOperationEntry } from '@internal/sql-relational-core/query-operations';
 import { assertDefined } from '@internal/utils/assertions';
 import { type } from 'arktype';
 import type { QueryOperationTypes } from '../types/operation-types';
@@ -171,15 +168,7 @@ function searchDocument(
   return { self, rest, template, language: languageLiteral(method, language) };
 }
 
-export function postgresQueryOperations<CT extends CodecTypesBase>(): Omit<
-  QueryOperationTypes<CT>,
-  'add' | 'subtract' | 'multiply' | 'divide'
-> & {
-  readonly add: NumericOperationRuntimeEntry;
-  readonly subtract: NumericOperationRuntimeEntry;
-  readonly multiply: NumericOperationRuntimeEntry;
-  readonly divide: NumericOperationRuntimeEntry;
-} {
+export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
     add: numericOperationEntry((self, other) => new BinaryExpr('add', self, other)),
     subtract: numericOperationEntry((self, other) => new BinaryExpr('subtract', self, other)),

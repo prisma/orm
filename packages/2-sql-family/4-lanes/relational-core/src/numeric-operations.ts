@@ -1,3 +1,4 @@
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { AnyExpression } from './ast/types';
 import type { CodecIdsWithTrait } from './codec-ids-with-trait';
@@ -34,26 +35,29 @@ export type NumericOperationEntry<
   };
 };
 
-export type NumericOperationRuntimeEntry = {
-  readonly impl: (self: Expression<ScopeField>, other: unknown) => Expression<ScopeField>;
-};
-
-export function numericOperationEntry(
+export function numericOperationEntry<
+  CT extends CodecTypesBase,
+  ResultCodecIds extends Readonly<Record<string, string>> = SameCodecIds<NumericCodecId<CT>>,
+>(
   node: (self: AnyExpression, other: AnyExpression) => AnyExpression,
   resultCodecId?: (codecId: string) => string,
-): NumericOperationRuntimeEntry {
+): NumericOperationEntry<CT, ResultCodecIds> {
+  const impl = (self: Expression<ScopeField>, other: unknown): Expression<ScopeField> => {
+    const codecId = resultCodecId?.(self.returnType.codecId);
+    const ast = node(self.buildAst(), toExpr(other, codecOf(self)));
+    return {
+      returnType: {
+        codecId: codecId ?? self.returnType.codecId,
+        nullable: self.returnType.nullable || (isExpression(other) && other.returnType.nullable),
+        ...ifDefined('codec', codecId === undefined ? self.returnType.codec : { codecId }),
+      },
+      buildAst: () => ast,
+    };
+  };
   return {
-    impl: (self, other) => {
-      const codecId = resultCodecId?.(self.returnType.codecId);
-      const ast = node(self.buildAst(), toExpr(other, codecOf(self)));
-      return {
-        returnType: {
-          codecId: codecId ?? self.returnType.codecId,
-          nullable: self.returnType.nullable || (isExpression(other) && other.returnType.nullable),
-          ...ifDefined('codec', codecId === undefined ? self.returnType.codec : { codecId }),
-        },
-        buildAst: () => ast,
-      };
-    },
+    impl: blindCast<
+      NumericOperationEntry<CT, ResultCodecIds>['impl'],
+      'one implementation serves both generic overloads: it reads the result codec and nullability at run time from the arguments the overloads type'
+    >(impl),
   };
 }
