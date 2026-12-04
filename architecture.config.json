@@ -1645,6 +1645,12 @@
       "plane": "migration"
     },
     {
+      "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/operation-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/pack.ts",
       "domain": "extensions",
       "layer": "targets",
