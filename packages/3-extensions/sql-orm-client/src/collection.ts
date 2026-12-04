@@ -197,6 +197,7 @@ import {
   type ScalarUpdateValues,
   type ShorthandWhereFilter,
   type UniqueConstraintCriterion,
+  type UpdateCallback,
   type VariantAwareIncludeRelationNames,
   type VariantAwareModelAccessor,
   type VariantModelRow,
@@ -250,16 +251,6 @@ function isWhereDirectInput(value: unknown): value is WhereDirectInput {
 }
 
 type WriteConfigure = (meta: MetaBuilder<'write'>) => void;
-
-type UpdateCallback<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  VariantValue extends string | undefined,
-  NsId extends string,
-> = (
-  model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-  tools: ModelCallbackTools<TContract, ModelName, NsId>,
-) => Readonly<Record<string, unknown>>;
 
 /**
  * Ask the database to skip rows that collide with a unique constraint
