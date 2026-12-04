@@ -19,11 +19,26 @@ function patternsOf(audience: keyof typeof GUIDE_PATHS, id: string): readonly Re
 
 const example = (path: string) => readFileSync(join(repoRoot, 'examples', path), 'utf-8');
 
+/** The checks' SQL as a release before checks carried what they expect rendered it. */
+function renderedBefore(content: string): string {
+  return content
+    .replace(
+      /"SELECT \((NOT )?EXISTS \((.*?)\)\) AS \\"result\\""/g,
+      '"SELECT $1EXISTS ($2) AS \\"result\\""',
+    )
+    .replace(
+      /"SELECT \((\(to_regclass\(\$\d+\)\)) IS (NOT )?NULL\) AS/g,
+      '"SELECT $1 IS $2NULL AS',
+    );
+}
+
 /** The file as a release before checks carried what they expect wrote it. */
 function writtenBefore(content: string): string {
-  return content
-    .replace(/,\s*"expectation": \{\s*"expects": "\w+",\s*"object": "(?:[^"\\]|\\.)*"\s*\}/g, '')
-    .replace(/,\s*"object": "(?:[^"\\]|\\.)*"/g, '');
+  return renderedBefore(
+    content
+      .replace(/,\s*"expectation": \{\s*"expects": "\w+",\s*"object": "(?:[^"\\]|\\.)*"\s*\}/g, '')
+      .replace(/,\s*"object": "(?:[^"\\]|\\.)*"/g, ''),
+  );
 }
 
 const sqlOps = example(
@@ -75,7 +90,7 @@ describe.each(['app', 'extension'] as const)('the %s check-expectation detection
               precheck: op.precheck.map(({ expectation: _, ...check }) => check),
             },
           ];
-    const mixed = (ops: unknown[]) => JSON.stringify(ops, null, 2);
+    const mixed = (ops: unknown[]) => renderedBefore(JSON.stringify(ops, null, 2));
     expect([
       matches('check-expectation', mixed([first, ...stripped(second)])),
       matches('check-expectation', mixed([...stripped(first), second])),
