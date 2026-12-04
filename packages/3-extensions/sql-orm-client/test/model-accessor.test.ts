@@ -14,6 +14,7 @@ import {
   OperationExpr,
   OrderByItem,
   ParamRef,
+  PreparedParamRef,
   ProjectionItem,
   SelectAst,
   TableSource,
@@ -45,13 +46,13 @@ describe('createModelAccessor', () => {
   }
 
   function expectBinaryParam(
-    actual: unknown,
+    actual: { buildAst(): unknown },
     table: string,
     column: string,
     op: BinaryExpr['op'],
     value: unknown,
   ) {
-    expect(actual).toEqual(
+    expect(actual.buildAst()).toEqual(
       new BinaryExpr(op, ColumnRef.of(table, column), paramRef(table, column, value)),
     );
   }
@@ -154,7 +155,7 @@ describe('createModelAccessor', () => {
       createCollectionTables(context.contract, 'public', 'Post'),
     );
 
-    expect(accessor['id']!.in([1, 2, 3])).toEqual(
+    expect(accessor['id']!.in([1, 2, 3]).buildAst()).toEqual(
       BinaryExpr.in(
         ColumnRef.of('posts', 'id'),
         ListExpression.of([
@@ -164,7 +165,7 @@ describe('createModelAccessor', () => {
         ]),
       ),
     );
-    expect(accessor['id']!.notIn([4, 5])).toEqual(
+    expect(accessor['id']!.notIn([4, 5]).buildAst()).toEqual(
       BinaryExpr.notIn(
         ColumnRef.of('posts', 'id'),
         ListExpression.of([paramRef('posts', 'id', 4), paramRef('posts', 'id', 5)]),
@@ -179,10 +180,59 @@ describe('createModelAccessor', () => {
       'User',
       createCollectionTables(context.contract, 'public', 'User'),
     );
-    expect(user['email']!.isNull()).toEqual(NullCheckExpr.isNull(ColumnRef.of('users', 'email')));
-    expect(user['email']!.isNotNull()).toEqual(
+    expect(user['email']!.isNull().buildAst()).toEqual(
+      NullCheckExpr.isNull(ColumnRef.of('users', 'email')),
+    );
+    expect(user['email']!.isNotNull().buildAst()).toEqual(
       NullCheckExpr.isNotNull(ColumnRef.of('users', 'email')),
     );
+  });
+
+  describe('a comparison is a condition of the boolean codec', () => {
+    const tables = (model: string) => createCollectionTables(context.contract, 'public', model);
+    const user = createModelAccessor(context, 'public', 'User', tables('User'));
+    const post = createModelAccessor(context, 'public', 'Post', tables('Post'));
+    const userTag = createModelAccessor(context, 'public', 'UserTag', tables('UserTag'));
+    const nullable = (condition: { returnType: { codecId: string; nullable: boolean } }) => {
+      expect(condition.returnType.codecId).toBe('pg/bool@1');
+      return condition.returnType.nullable;
+    };
+
+    it('is never nullable for a null check or an equality with null', () => {
+      expect(nullable(user.invitedById.isNull())).toBe(false);
+      expect(nullable(user.invitedById.isNotNull())).toBe(false);
+      expect(nullable(user.invitedById.eq(null))).toBe(false);
+      expect(nullable(user.invitedById.neq(null))).toBe(false);
+    });
+
+    it('is nullable for eq, neq and like when the field or the operand is nullable', () => {
+      expect(nullable(user.id.eq(1))).toBe(false);
+      expect(nullable(user.id.neq(1))).toBe(false);
+      expect(nullable(user.invitedById.eq(1))).toBe(true);
+      expect(nullable(user.invitedById.neq(1))).toBe(true);
+      expect(nullable(user.id.eq(user.invitedById))).toBe(true);
+      expect(nullable(user.name.like('%a%'))).toBe(false);
+      expect(nullable(userTag.note.like('%a%'))).toBe(true);
+    });
+
+    it('is nullable for an order or membership test when the field or an operand is nullable', () => {
+      expect(nullable(post.views.gt(1))).toBe(false);
+      expect(nullable(post.views.gte(1))).toBe(false);
+      expect(nullable(post.views.lt(1))).toBe(false);
+      expect(nullable(post.views.lte(1))).toBe(false);
+      expect(nullable(user.invitedById.gt(1))).toBe(true);
+      expect(nullable(user.id.lte(user.invitedById))).toBe(true);
+      expect(nullable(post.views.in([1, 2]))).toBe(false);
+      expect(nullable(post.views.notIn([1, 2]))).toBe(false);
+      expect(nullable(user.invitedById.in([1]))).toBe(true);
+      expect(nullable(user.invitedById.notIn([1]))).toBe(true);
+      const ids = {
+        returnType: { codecId: 'pg/int4@1', nullable: false, many: true, elementNullable: false },
+        buildAst: () => PreparedParamRef.of('ids', { codecId: 'pg/int4@1', many: true }, false),
+      } as const;
+      expect(nullable(post.views.in(ids))).toBe(false);
+      expect(nullable(user.invitedById.notIn(ids))).toBe(true);
+    });
   });
 
   it('creates some() relation filters as EXISTS subqueries', () => {
@@ -748,8 +798,8 @@ describe('createModelAccessor', () => {
     // comparison methods so the runtime resolution can be asserted regardless
     // of the static base type.
     interface FieldOps {
-      eq(value: unknown): unknown;
-      gte(value: unknown): unknown;
+      eq(value: unknown): { buildAst(): unknown };
+      gte(value: unknown): { buildAst(): unknown };
     }
     type FieldBag = Record<string, FieldOps | undefined>;
 
@@ -762,7 +812,7 @@ describe('createModelAccessor', () => {
         'feature',
       ) as unknown as FieldBag;
       // `priority` lives on the joined `features` table, not the base `tasks`.
-      expect(feature['priority']!.gte(3)).toEqual(
+      expect(feature['priority']!.gte(3).buildAst()).toEqual(
         new BinaryExpr(
           'gte',
           ColumnRef.of('features', 'priority'),
@@ -779,7 +829,7 @@ describe('createModelAccessor', () => {
         createCollectionTables(polyContext.contract, 'public', 'Task'),
         'feature',
       ) as unknown as FieldBag;
-      expect(feature['title']!.eq('Dark mode')).toEqual(
+      expect(feature['title']!.eq('Dark mode').buildAst()).toEqual(
         new BinaryExpr(
           'eq',
           ColumnRef.of('tasks', 'title'),
@@ -805,7 +855,7 @@ describe('createModelAccessor', () => {
         'bug',
       ) as unknown as FieldBag;
       // Bug is STI — its `severity` rides the base table, never the features join.
-      expect(bug['severity']!.eq('critical')).toEqual(
+      expect(bug['severity']!.eq('critical').buildAst()).toEqual(
         new BinaryExpr(
           'eq',
           ColumnRef.of('tasks', 'severity'),
@@ -823,7 +873,7 @@ describe('createModelAccessor', () => {
         'Task',
         createCollectionTables(polyContext.contract, 'public', 'Task'),
       ) as unknown as FieldBag;
-      expect(task['title']!.eq('x')).toEqual(
+      expect(task['title']!.eq('x').buildAst()).toEqual(
         new BinaryExpr('eq', ColumnRef.of('tasks', 'title'), polyParam('tasks', 'title', 'x')),
       );
       expect(() => task['priority']).toThrow(fieldUnknown('Task', 'priority'));

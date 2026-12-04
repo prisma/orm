@@ -138,7 +138,7 @@ withTempDir(({ createTempDir }) => {
             planningFailure({
               summary:
                 'Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"',
-              why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Status.ACTIVE" would hold "archived" as the rows of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans: first remove enum value "Status.ARCHIVED", and plan and apply that; then give "Status.ACTIVE" the stored value "archived", and plan again. The first plan asks about the rows that hold "archived". If you answer it with --delete Status.ARCHIVED, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
+              why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Status.ACTIVE" would hold "archived" as the rows of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans. First, in the contract source, remove enum value "Status.ARCHIVED"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "archived"; then run `prisma contract emit`; then plan again. The first plan asks about the rows that hold "archived". If you answer it with --delete Status.ARCHIVED, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
             }),
           );
 
@@ -257,7 +257,7 @@ withTempDir(({ createTempDir }) => {
             planningFailure({
               summary:
                 'Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"',
-              why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Status.ACTIVE" would hold "archived" as the rows of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans: first remove enum value "Status.ARCHIVED", and plan and apply that; then give "Status.ACTIVE" the stored value "archived", and plan again. The first plan asks about the rows that hold "archived". If you answer it with --delete Status.ARCHIVED, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
+              why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Status.ACTIVE" would hold "archived" as the rows of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans. First, in the contract source, remove enum value "Status.ARCHIVED"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "archived"; then run `prisma contract emit`; then plan again. The first plan asks about the rows that hold "archived". If you answer it with --delete Status.ARCHIVED, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
             }),
           );
 

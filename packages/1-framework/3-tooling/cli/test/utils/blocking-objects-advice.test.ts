@@ -24,13 +24,13 @@ describe('the advice for an operation that objects in the database block', () =>
         },
       ).fix,
     ).toBe(
-      'Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db update --delete billing`.',
+      'Drop or change view billing.v_paid in the database yourself; then run `{bin} db update --delete billing`.',
     );
   });
 
   it('on db migrate, says the same', () => {
     expect(migrateRunnerFailureError(blocked, {}, undefined, PROJECT, true).fix).toBe(
-      'Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db migrate`.',
+      'Drop or change view billing.v_paid in the database yourself; then run `{bin} db migrate`.',
     );
   });
 
@@ -47,7 +47,7 @@ describe('the advice for an operation that objects in the database block', () =>
         true,
       ).fix,
     ).toBe(
-      'Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db migrate --to c1a2b3`.',
+      'Drop or change view billing.v_paid in the database yourself; then run `{bin} db migrate --to c1a2b3`.',
     );
   });
 });

@@ -19,6 +19,12 @@ export type DataProtectionKey = keyof DatabasePolicies['dataProtection'];
 
 type LevelOf = { readonly [K in DataProtectionKey]: DatabasePolicies['dataProtection'][K] };
 
+/** The statement verb that answers a setting's question: `--delete` consents to losing data, `--allow` to widening access. */
+export const CONSENT_VERB = {
+  dataLoss: 'delete',
+  accessWidening: 'allow',
+} as const satisfies { readonly [K in DataProtectionKey]: string };
+
 export const FORBIDDEN_LEVEL = {
   dataLoss: 'data-loss-forbidden',
   accessWidening: 'access-widening-forbidden',
