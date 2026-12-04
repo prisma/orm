@@ -58,9 +58,9 @@ function schemaCheckFailure(
 }
 
 const CONTRACT_CAUSE = (directory: string, plan: string) =>
-  `If the contract source does not describe the schema you want, change it to resolve the issues listed, re-run \`{bin} contract emit\`, delete ${directory} (copy any code you wrote in its migration.ts first), plan it again with \`${plan}\`, put any code you copied into the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\``;
+  `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run \`{bin} contract emit\`; then copy any code you wrote in the migration.ts of ${directory}; then delete ${directory}; then plan the migration again with \`${plan}\`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\``;
 const MIGRATION_CAUSE = (file: string, run: string) =>
-  `If ${file} does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed, ${run}, and run \`{bin} db migrate\``;
+  `If ${file} does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then ${run}; then run \`{bin} db migrate\``;
 const INITIAL = 'migrations/app/20261015T1200_initial';
 
 const withoutIssues = schemaCheckFailure(undefined);
@@ -129,15 +129,17 @@ describe('a failed schema check after apply', () => {
           directory: `${PROJECT}/migrations/app/20261015T1200_initial`,
           from: EMPTY_CONTRACT_HASH,
         }).fix,
-      ).toContain('plan it again with `{bin} migration plan --from @empty --name initial`,');
+      ).toContain(
+        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20261015T1200_initial`; then delete `migrations/app/20261015T1200_initial`; then plan the migration again with `{bin} migration plan --from @empty --name initial`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`. Or: If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `{bin} db migrate`.',
+      );
     });
 
     it('names no migration directory when the runner names no migration, and points to the commands that find one', () => {
       expect(
         (migrateError(schemaCheckFailure([explained])).nextActions ?? []).map(({ label }) => label),
       ).toEqual([
-        'If the contract source does not describe the schema you want, change it to resolve the issues listed, re-run `{bin} contract emit`, and run `{bin} migration status`. If it prints a `migration plan`, run it, run that migration.ts with the `node` command `migration plan` prints, and run `{bin} db migrate`; otherwise run the command it prints',
-        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`, change its operations to resolve the issues listed, run its migration.ts with `node`, and run `{bin} db migrate`',
+        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then run `{bin} migration status`. If it prints a `migration plan`, run that; then run the migration.ts it writes with the `node` command it prints; then run `{bin} db migrate`. Otherwise run the command it prints',
+        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate`',
       ]);
     });
 
@@ -148,7 +150,7 @@ describe('a failed schema check after apply', () => {
             .nextActions ?? []
         ).map(({ label }) => label),
       ).toEqual([
-        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`, change its operations to resolve the issues listed, run its migration.ts with `node`, and run `{bin} db migrate --to production`',
+        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate --to production`',
       ]);
     });
 
@@ -175,7 +177,7 @@ describe('a failed schema check after apply', () => {
         [contractCause('`{bin} db migrate --advance-ref staging`'), migrationCause],
         [
           contractCause(
-            "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the new one, run `{bin} migration ref set production <contract>` with the contract the new migration ends at",
+            "`{bin} db migrate --advance-ref staging`. That run goes to the emitted contract, not to the one `production` names. `production` still names the contract the failed run was going to. To point it at the emitted contract, run `{bin} migration ref set production <contract>` with the emitted contract's hash. That run records none of `production`'s policies. Once `production` names the emitted contract, run `{bin} db migrate --to production --advance-ref staging --permit-policy-change` to record them",
           ),
           migrationCause,
         ],
@@ -197,7 +199,7 @@ describe('a failed schema check after apply', () => {
           `{bin} migration plan --from ${FROM} --name initial`,
         ).replace(
           /`\{bin\} db migrate`$/,
-          `\`${apply}\`, which goes to the new migration's contract and not to the one \`${ref}\` names, and then moves \`${ref}\` to the new migration's contract`,
+          `\`${apply}\`. That run goes to the emitted contract, not to the one \`${ref}\` names. Once it succeeds, it moves \`${ref}\` to the emitted contract`,
         ),
       );
     });

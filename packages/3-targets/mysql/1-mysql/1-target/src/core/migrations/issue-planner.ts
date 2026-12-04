@@ -1,7 +1,8 @@
-import type {
-  MigrationOperationPolicy,
-  SqlPlannerConflict,
-  SqlPlannerConflictLocation,
+import {
+  changeInContractSource,
+  type MigrationOperationPolicy,
+  type SqlPlannerConflict,
+  type SqlPlannerConflictLocation,
 } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
@@ -399,7 +400,7 @@ function longNameConflicts(call: MysqlOpFactoryCall): readonly SqlPlannerConflic
     .map(({ name, at }) => ({
       kind: 'unsupportedOperation',
       summary: `The name ${name} is longer than the ${MAX_IDENTIFIER_CHARACTERS} characters the database allows (${placeText(at)})`,
-      why: `The database refuses a table, column, index or constraint name longer than ${MAX_IDENTIFIER_CHARACTERS} characters. Give it a shorter name in the contract.`,
+      why: `The database refuses a table, column, index or constraint name longer than ${MAX_IDENTIFIER_CHARACTERS} characters. ${changeInContractSource(`Replace the name ${name} with a shorter one`)}; then run the command again.`,
       location: at,
     }));
 }
