@@ -305,7 +305,7 @@ describe('init lists the packages the facade names as peers', () => {
       expect(run.exitCode).toBe(0);
       expect(installs).toEqual([]);
       expect(JSON.stringify(run.json)).toContain(
-        `Install the project dependencies with your package manager: ${[...POSTGRES_STACK, 'dotenv', '\\"pg@^8.22.0\\"'].join(', ')} (and`,
+        `Install the project dependencies: run \`pnpm add --save-exact ${POSTGRES_STACK.join(' ')}\`, then \`pnpm add dotenv \\"pg@^8.22.0\\"\`, then \`pnpm add -D`,
       );
     },
     timeouts.coldTransformImport,

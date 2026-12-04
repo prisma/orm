@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  commandsInOrder,
   detectPackageManager,
-  formatAddArgs,
-  formatAddDevArgs,
+  formatAddCommands,
   formatRemoveCommand,
   formatRunCommand,
   formatRunScriptCommand,
@@ -156,24 +156,6 @@ describe('formatRunCommand', () => {
   });
 });
 
-describe('formatAddArgs', () => {
-  it('prefixes packages with npm: for deno', () => {
-    expect(formatAddArgs('deno', ['@internal/postgres', 'dotenv'])).toEqual([
-      'add',
-      'npm:@internal/postgres',
-      'npm:dotenv',
-    ]);
-  });
-
-  it('passes packages directly for other managers', () => {
-    expect(formatAddArgs('pnpm', ['@internal/postgres', 'dotenv'])).toEqual([
-      'add',
-      '@internal/postgres',
-      'dotenv',
-    ]);
-  });
-});
-
 describe('quoteSpec', () => {
   it.each([
     [
@@ -188,23 +170,96 @@ describe('quoteSpec', () => {
   ])('quotes %s only when a shell would read it', (_case, spec, quoted) => {
     expect(quoteSpec(spec)).toBe(quoted);
   });
+});
+
+describe('formatAddCommands', () => {
+  const EXACT = ['@prisma/orm-postgres@8.0.0-rc.28', '@prisma/orm-framework@8.0.0-rc.28'];
+
+  it('prefixes packages with npm: for deno', () => {
+    expect(formatAddCommands('deno', ['@internal/postgres', 'dotenv'])).toEqual([
+      'deno add npm:@internal/postgres npm:dotenv',
+    ]);
+  });
+
+  it('passes packages directly for other managers', () => {
+    expect(formatAddCommands('pnpm', ['@internal/postgres', 'dotenv'])).toEqual([
+      'pnpm add @internal/postgres dotenv',
+    ]);
+  });
 
   it('quotes the specs in a printed add command', () => {
-    expect(formatAddArgs('pnpm', ['temporal-polyfill@^1.0.8', 'pg'])).toEqual([
-      'add',
-      '"temporal-polyfill@^1.0.8"',
-      'pg',
+    expect(formatAddCommands('pnpm', ['temporal-polyfill@^1.0.8', 'pg'])).toEqual([
+      'pnpm add "temporal-polyfill@^1.0.8" pg',
     ]);
+  });
+
+  it.each([
+    ['deno', 'deno add --dev npm:prisma'],
+    ['npm', 'npm add -D prisma'],
+  ] as const)('adds development dependencies with %s', (pm, command) => {
+    expect(formatAddCommands(pm, ['prisma'], { dev: true })).toEqual([command]);
+  });
+
+  it.each([
+    ['npm', `npm add --save-exact ${EXACT.join(' ')}`],
+    ['pnpm', `pnpm add --save-exact ${EXACT.join(' ')}`],
+    ['yarn', `yarn add --exact ${EXACT.join(' ')}`],
+    ['bun', `bun add --exact ${EXACT.join(' ')}`],
+    ['deno', `deno add ${EXACT.map((spec) => `npm:${spec}`).join(' ')}`],
+  ] as const)('%s saves exact versions exactly', (pm, command) => {
+    expect(formatAddCommands(pm, EXACT)).toEqual([command]);
+  });
+
+  it.each([
+    ['npm', `npm add -D --save-exact ${EXACT.join(' ')}`],
+    ['pnpm', `pnpm add -D --save-exact ${EXACT.join(' ')}`],
+    ['yarn', `yarn add -D --exact ${EXACT.join(' ')}`],
+    ['bun', `bun add -D --exact ${EXACT.join(' ')}`],
+    ['deno', `deno add --dev ${EXACT.map((spec) => `npm:${spec}`).join(' ')}`],
+  ] as const)('%s saves exact development dependencies exactly', (pm, command) => {
+    expect(formatAddCommands(pm, EXACT, { dev: true })).toEqual([command]);
+  });
+
+  it.each([
+    ['a caret range', 'pg@^8.22.0'],
+    ['a tilde range', '@prisma/orm-postgres@~8.1.0'],
+    ['a bare name', 'dotenv'],
+    ['a dist-tag', 'prisma@latest'],
+    ['a major only', '@prisma/client@7'],
+  ])('adds no flag for %s', (_case, spec) => {
+    expect({
+      add: formatAddCommands('npm', [spec]),
+      dev: formatAddCommands('npm', [spec], { dev: true }),
+    }).toEqual({
+      add: [`npm add ${quoteSpec(spec)}`],
+      dev: [`npm add -D ${quoteSpec(spec)}`],
+    });
+  });
+
+  it('gives exact versions and the rest as separate commands, exact first', () => {
+    expect({
+      npm: formatAddCommands('npm', ['dotenv', ...EXACT, 'pg@^8.22.0']),
+      yarnDev: formatAddCommands('yarn', [...EXACT, '@types/node'], { dev: true }),
+    }).toEqual({
+      npm: [`npm add --save-exact ${EXACT.join(' ')}`, 'npm add dotenv "pg@^8.22.0"'],
+      yarnDev: [`yarn add -D --exact ${EXACT.join(' ')}`, 'yarn add -D @types/node'],
+    });
+  });
+
+  it('gives no command for no packages', () => {
+    expect(formatAddCommands('npm', [])).toEqual([]);
   });
 });
 
-describe('formatAddDevArgs', () => {
-  it('uses --dev for deno with npm: prefix', () => {
-    expect(formatAddDevArgs('deno', ['prisma'])).toEqual(['add', '--dev', 'npm:prisma']);
-  });
-
-  it('uses -D for other managers', () => {
-    expect(formatAddDevArgs('npm', ['prisma'])).toEqual(['add', '-D', 'prisma']);
+describe('commandsInOrder', () => {
+  it('names one command, or several as steps in order', () => {
+    expect({
+      one: commandsInOrder(['pnpm add dotenv']),
+      three: commandsInOrder(['pnpm add a@1.0.0', 'pnpm add b', 'pnpm add -D c']),
+    }).toEqual({
+      one: '`pnpm add dotenv`',
+      three: '`pnpm add a@1.0.0`, then `pnpm add b`, then `pnpm add -D c`',
+    });
   });
 });
 

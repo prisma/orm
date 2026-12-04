@@ -21,6 +21,30 @@ export function exactVersionOf(spec: string): string | undefined {
   return EXACT_VERSION.exec(spec.trim())?.[1];
 }
 
+/** Whether a spec such as `@prisma/orm-postgres@8.0.0-rc.28` names one exact version. */
+export function isExactSpec(spec: string): boolean {
+  const at = spec.lastIndexOf('@');
+  return at > 0 && exactVersionOf(spec.slice(at + 1)) !== undefined;
+}
+
+/** Specs a package manager adds together, and whether it is told to save them exactly. */
+export interface ExactnessGroup {
+  readonly packages: readonly string[];
+  readonly exact: boolean;
+}
+
+/**
+ * Specs split by whether they name one exact version, the exact ones first; an empty group is left
+ * out. A package manager's save-exact flag turns a range into the version it resolves, so only the
+ * exact group may carry it.
+ */
+export function groupByExactness(packages: readonly string[]): readonly ExactnessGroup[] {
+  return [
+    { packages: packages.filter(isExactSpec), exact: true },
+    { packages: packages.filter((spec) => !isExactSpec(spec)), exact: false },
+  ].filter((group) => group.packages.length > 0);
+}
+
 /**
  * A facade that names its `@prisma/orm-*` peers at exact versions, as on the `8.0.0`
  * release candidates and in a development build, gets those versions; inside this repository a

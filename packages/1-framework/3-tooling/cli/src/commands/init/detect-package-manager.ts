@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { detect, getUserAgent } from 'package-manager-detector/detect';
 import { join } from 'pathe';
+import { type ExactnessGroup, groupByExactness } from '../../orm/init-version-lines';
 
 export type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun' | 'deno';
 
@@ -97,18 +98,36 @@ export function quoteSpec(spec: string): string {
   return SHELL_SPECIAL.test(spec) ? `"${spec.replaceAll('"', '\\"')}"` : spec;
 }
 
-/** The arguments of a printed add command; each spec is quoted with {@link quoteSpec}. */
-export function formatAddArgs(pm: PackageManager, packages: string[]): string[] {
-  if (pm === 'deno') {
-    return ['add', ...packages.map((p) => quoteSpec(`npm:${p}`))];
-  }
-  return ['add', ...packages.map(quoteSpec)];
+/** deno writes the spec as given and rejects `--save-exact`. */
+const SAVE_EXACT_FLAG: Record<PackageManager, readonly string[]> = {
+  npm: ['--save-exact'],
+  pnpm: ['--save-exact'],
+  yarn: ['--exact'],
+  bun: ['--exact'],
+  deno: [],
+};
+
+function addCommand(pm: PackageManager, group: ExactnessGroup, dev: boolean): string {
+  const devFlag = dev ? [pm === 'deno' ? '--dev' : '-D'] : [];
+  const exactFlag = group.exact ? SAVE_EXACT_FLAG[pm] : [];
+  const specs = pm === 'deno' ? group.packages.map((p) => `npm:${p}`) : group.packages;
+  return [pm, 'add', ...devFlag, ...exactFlag, ...specs.map(quoteSpec)].join(' ');
 }
 
-/** The arguments of a printed add command for development dependencies, quoted as {@link formatAddArgs} quotes them. */
-export function formatAddDevArgs(pm: PackageManager, packages: string[]): string[] {
-  if (pm === 'deno') {
-    return ['add', '--dev', ...packages.map((p) => quoteSpec(`npm:${p}`))];
-  }
-  return ['add', '-D', ...packages.map(quoteSpec)];
+/**
+ * The printed commands that add `packages` as init's install does: one per group of
+ * {@link groupByExactness}, to run in order, each spec quoted with {@link quoteSpec}. The exact
+ * group carries the package manager's flag to save its versions exactly.
+ */
+export function formatAddCommands(
+  pm: PackageManager,
+  packages: readonly string[],
+  options: { readonly dev?: boolean } = {},
+): readonly string[] {
+  return groupByExactness(packages).map((group) => addCommand(pm, group, options.dev === true));
+}
+
+/** Commands for prose, in the order to run them: `` `a` `` or `` `a`, then `b` ``. */
+export function commandsInOrder(commands: readonly string[]): string {
+  return commands.map((command) => `\`${command}\``).join(', then ');
 }

@@ -61,7 +61,7 @@ export function createPrisma7SourceCheck(ctx: {
         detail: `${contribution.configModule} exports prisma7Schema, but not a defineConfig function`,
         unlisted: false,
         missingPeers: [],
-        missingPeersCommand: undefined,
+        missingPeersCommands: undefined,
       });
       throw broken;
     }
@@ -73,7 +73,7 @@ export function createPrisma7SourceCheck(ctx: {
         detail: `${contribution.configModule} exports prisma7Schema, but the contribution has no prisma7QuickReference`,
         unlisted: false,
         missingPeers: [],
-        missingPeersCommand: undefined,
+        missingPeersCommands: undefined,
       });
       throw missing;
     }

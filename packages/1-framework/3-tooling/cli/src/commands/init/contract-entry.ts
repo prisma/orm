@@ -34,7 +34,7 @@ export function contributedContractEntry(
       detail: `its contractEntry returned no contract entry node with the methods ${NODE_METHODS.join(', ')}`,
       unlisted: owner.unlisted,
       missingPeers: [],
-      missingPeersCommand: undefined,
+      missingPeersCommands: undefined,
     });
   }
   return returned;

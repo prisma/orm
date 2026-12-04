@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { lineStandsFor, requirementAdmits, versionLines } from '../../src/orm/init-version-lines';
+import {
+  groupByExactness,
+  isExactSpec,
+  lineStandsFor,
+  requirementAdmits,
+  versionLines,
+} from '../../src/orm/init-version-lines';
 
 describe('the lines init writes, read from how the facade names its peers', () => {
   it('keeps the versions as they are when every peer is an exact version', () => {
@@ -158,5 +164,35 @@ describe('whether a requirement admits an installed version', () => {
 
   it('cannot tell for a range it does not read', () => {
     expect(requirementAdmits('>=8.1.0 <8.2.0', '8.1.0')).toBeUndefined();
+  });
+});
+
+describe('specs at an exact version', () => {
+  it.each([
+    ['@prisma/orm-postgres@8.0.0-rc.28', true],
+    ['pg@8.22.0', true],
+    ['pg@^8.22.0', false],
+    ['@prisma/orm-postgres@~8.1.0', false],
+    ['prisma@latest', false],
+    ['@prisma/client@7', false],
+    ['dotenv', false],
+    ['@prisma/orm-postgres', false],
+  ])('reads %s as exact: %s', (spec, exact) => {
+    expect(isExactSpec(spec)).toBe(exact);
+  });
+
+  it('groups the exact specs first and leaves out an empty group', () => {
+    expect({
+      mixed: groupByExactness(['dotenv', 'a@1.0.0', 'pg@^8.22.0', 'b@2.0.0']),
+      exactOnly: groupByExactness(['a@1.0.0']),
+      none: groupByExactness([]),
+    }).toEqual({
+      mixed: [
+        { packages: ['a@1.0.0', 'b@2.0.0'], exact: true },
+        { packages: ['dotenv', 'pg@^8.22.0'], exact: false },
+      ],
+      exactOnly: [{ packages: ['a@1.0.0'], exact: true }],
+      none: [],
+    });
   });
 });

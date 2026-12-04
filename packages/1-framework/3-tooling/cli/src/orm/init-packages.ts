@@ -1,5 +1,8 @@
 import type { PackageOperations } from '@prisma/cli-engine';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
+import { formatAddCommands, type PackageManager } from '../commands/init/detect-package-manager';
+import { runCommandsActions, withNextActions } from '../utils/next-actions';
+import { groupByExactness } from './init-version-lines';
 
 /**
  * Packages init never lists in the project, though `@prisma/orm-toolchain` names them as peers. The
@@ -10,29 +13,41 @@ import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 export const PROVIDED_BY_CLI: ReadonlySet<string> = new Set(['@prisma/cli-engine']);
 
 /**
- * Adds the runtime and development dependencies through the engine's package manager. Returns the
- * first failure it reports, or `undefined` when both installs succeed.
+ * Adds the runtime and development dependencies through the engine's package manager, each group
+ * of {@link groupByExactness} in its own call, so a spec at an exact version is saved exactly.
+ * Returns the first failure, with the commands for the calls it did not reach added to its next
+ * actions, or `undefined` when every install succeeds.
  */
 export async function installProjectDependencies(ctx: {
   readonly packages: PackageOperations;
   readonly cwd: string;
+  readonly packageManager: PackageManager;
   readonly deps: readonly string[];
   readonly devDeps: readonly string[];
 }): Promise<CliStructuredError | undefined> {
-  for (const [packages, dev] of [
-    [ctx.deps, false],
-    [ctx.devDeps, true],
-  ] as const) {
-    if (packages.length === 0) {
-      continue;
-    }
+  const calls = [
+    ...groupByExactness(ctx.deps).map((group) => ({ ...group, dev: false })),
+    ...groupByExactness(ctx.devDeps).map((group) => ({ ...group, dev: true })),
+  ];
+  for (const [index, call] of calls.entries()) {
     const installed = await ctx.packages.install({
-      packages,
+      packages: call.packages,
       cwd: ctx.cwd,
-      ...(dev ? { dev } : {}),
+      ...(call.dev ? { dev: true } : {}),
+      ...(call.exact ? { exact: true } : {}),
     });
     if (!installed.ok) {
-      return installed.failure;
+      const notReached = calls
+        .slice(index + 1)
+        .flatMap((later) =>
+          formatAddCommands(ctx.packageManager, later.packages, { dev: later.dev }),
+        );
+      return notReached.length === 0
+        ? installed.failure
+        : withNextActions(
+            installed.failure,
+            runCommandsActions('Then add the packages init did not reach', notReached),
+          );
     }
   }
   return undefined;
