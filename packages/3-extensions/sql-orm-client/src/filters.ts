@@ -70,7 +70,6 @@ function combined(exprs: TypedOperands, ast: AnyExpression) {
 
 export function and<T extends TypedOperands>(...exprs: T): Combined<T>;
 export function and<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, AndExpr>;
-export function and(...exprs: AnyCondition[]): AndExpr | TypedOperand;
 export function and(...exprs: AnyCondition[]): AndExpr | TypedOperand {
   const ast = AndExpr.of(exprs.map(conditionExpr));
   return allTyped(exprs) ? combined(exprs, ast) : ast;
@@ -78,7 +77,6 @@ export function and(...exprs: AnyCondition[]): AndExpr | TypedOperand {
 
 export function or<T extends TypedOperands>(...exprs: T): Combined<T>;
 export function or<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, OrExpr>;
-export function or(...exprs: AnyCondition[]): OrExpr | TypedOperand;
 export function or(...exprs: AnyCondition[]): OrExpr | TypedOperand {
   const ast = OrExpr.of(exprs.map(conditionExpr));
   return allTyped(exprs) ? combined(exprs, ast) : ast;
