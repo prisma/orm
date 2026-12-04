@@ -88,6 +88,33 @@ What the prototype measured, recorded in the [spike](../../spikes/2026-12-01-nes
 
 Slice 5 rewrites the same README sentence and the same skill sentence for single-row `update`. Whichever of the two slices is rebased second resolves that conflict by keeping both statements.
 
+### Amended 2026-12-04: one type for the object form and the callback's result, on top of slice 5
+
+The operator decided on 2026-12-04 that this slice is rebased onto the branch of slice 5 (pull request #31340, tip `deace35a73132`) and that the relation mutator uses the types slice 5 gives the collection. The operator approved the design change this makes to the object form. Where this section and an earlier one disagree, this section holds. The single-row method is `updateFirst` since #31350.
+
+What slice 5 changes that this slice builds on: `ExactUpdateValues` is removed and `ExactKeys<Values, Allowed>` replaces it; the object form of a collection's `updateFirst`, `updateAll` and `updateAndCount` takes `ScalarUpdateValues`, so a scalar field accepts a plain value or an expression; `ScalarUpdateValues` refuses an expression typed as a list for a field that is not a list.
+
+The design of this slice after the change:
+
+- **One allowed-values type per relation.** `RelationMutationUpdateAllData` is `ScalarUpdateValues` of the related model with the parent-link exclusion (`WithoutParentLink`), and no longer its own `Partial<DefaultModelInputRow> & WithoutDiscriminator`. It is the object form of a relation's `updateFirst` and `updateAll`.
+- **The callback returns that same type.** The callback's result is `ExactKeys<Values, RelationMutationUpdateAllData<…>>`. If the parent link's compile error for the callback form, `Type '{ userId: number; }' is not assignable to type '{ userId: never; }'`, cannot be kept with `ExactKeys` alone, the mapping over `Extract<keyof Values, ParentLinkFields>` stays beside it; the implementer measures and reports which.
+- **The nested object form accepts an expression,** with the checks of `ScalarUpdateValues` (codec id, nullability, input type, list). At run time the nested path already renders a value with a `buildAst` method as SQL, through `updateAst`; a unit test shows it for `updateAll` and for `updateFirst`, and shows the run-time refusal of the parent link set by an expression in the object form.
+- **What must still hold:** a function is refused by the object form and taken as the callback form on every relation, with or without a parent link field; the parent link is a compile error in both forms; the discriminator and a key that is not a scalar field are refused; the variant typing is unchanged.
+- **The callback type the implementation reads** (`UpdateCallback` in `collection.ts`, and the function member of this slice's descriptor `data` type) is one declaration in `types.ts`, used by both. This is the one edit to `collection.ts`; the two run-time resolvers (`#updateData` and `updateDataOf`) stay separate.
+
+Statements above that this replaces:
+
+- "The object form on a relation the record holds the key for" called its change the one change to the object form's types. The object form now also accepts expressions.
+- Scope, "Out": "anything in `collection.ts`" and "any change to the object form's types or behaviour beyond …" no longer hold as written; the two exceptions are the ones in this section.
+- Done condition "No existing type test changes": an existing type test that reads a scalar field of the relation's object form as a plain type may change, as slice 5 changed three for `MutationUpdateInput`. Each such change is named in the dispatch report.
+- The line budget is measured against the tip of slice 5's branch, `deace35a73132`, until #31340 merges, then against `origin/main`. The maximum of 1,000 is unchanged.
+
+Done conditions added:
+
+- [ ] A type test shows that the object form of a nested `updateFirst` and `updateAll` accepts a column of the same codec and `fns.raw` with a declared codec for a scalar field, and negative type tests, each failing when its check is removed, show that it refuses a column of another codec, a nullable expression for a non-null field, a list expression for a field that is not a list, and the parent link set by an expression.
+- [ ] Unit tests show the `UPDATE` a nested object form with an expression sends, for `updateAll` and `updateFirst`.
+- [ ] The README, the skill reference, the upgrade instructions and the pull request's "API changes" section say that the nested object form accepts expressions, and no text of slice 5 or of this slice still says it takes plain values only.
+
 ## Coherence rationale
 
 The slice is one user-visible feature on two methods of one interface family, which share their data type and their run-time path. A reviewer reads one changed signature used twice, one function that resolves a callback, two call sites of it, the descriptor guard, and the tests. The two type corrections belong to the slice because the callback form is wrong without them: without the first, a callback on a relation the record holds the key for is not checked at all; without the second, the callback after `variant(v)` is typed with a different accessor than the one it receives.
