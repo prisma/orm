@@ -39,6 +39,7 @@ import {
   type SqlDefaultValue,
   type SqlForeignKeyIRInput,
   type SqlIndexIRInput,
+  type SqlReferentialAction,
   SqlSchemaIR,
   SqlTableIR,
   type SqlUniqueIRInput,
@@ -62,6 +63,7 @@ export interface DefaultResolverColumn {
 }
 
 type DefaultHooks = Pick<ContractToSchemaIROptions, 'resolveDefault'>;
+type TableHooks = Pick<ContractToSchemaIROptions, 'resolveDefault' | 'resolveReferentialAction'>;
 
 function convertColumn(
   name: string,
@@ -287,7 +289,15 @@ function flatColumnDependsOn(
  * after it) plus the FK's own columns (dropped after the FK, since dropping a
  * column auto-drops the FK built on it).
  */
-function convertForeignKey(fk: ForeignKey, storage: SqlStorage): SqlForeignKeyIRInput {
+function convertForeignKey(
+  fk: ForeignKey,
+  storage: SqlStorage,
+  hooks: TableHooks,
+): SqlForeignKeyIRInput {
+  const resolveAction = (action: SqlReferentialAction | undefined) =>
+    action !== undefined && hooks.resolveReferentialAction
+      ? hooks.resolveReferentialAction(action)
+      : action;
   const targetNamespace = storage.namespaces[fk.target.namespaceId];
   const targetIsUnbound = targetNamespace?.isUnbound === true;
   return {
@@ -296,8 +306,8 @@ function convertForeignKey(fk: ForeignKey, storage: SqlStorage): SqlForeignKeyIR
     ...(targetIsUnbound ? {} : { referencedSchema: fk.target.namespaceId }),
     referencedColumns: fk.target.columns,
     ...ifDefined('name', fk.name),
-    ...ifDefined('onDelete', fk.onDelete),
-    ...ifDefined('onUpdate', fk.onUpdate),
+    ...ifDefined('onDelete', resolveAction(fk.onDelete)),
+    ...ifDefined('onUpdate', resolveAction(fk.onUpdate)),
     dependsOn: [
       flatSchemaDependsOn(fk.target.tableName),
       ...flatColumnDependsOn(fk.source.tableName, fk.source.columns),
@@ -328,7 +338,7 @@ function convertTable(
   name: string,
   table: StorageTable,
   types: TypeLookups,
-  hooks: DefaultHooks,
+  hooks: TableHooks,
   storage: SqlStorage,
 ): SqlTableIR {
   const columns: Record<string, SqlColumnIRInput> = Object.fromEntries(
@@ -361,7 +371,7 @@ function convertTable(
     // is now constraint-bearing (no filter) and each FK-backing index is already
     // a `table.indexes[]` entry — it flows through `convertIndex` below, carrying
     // the object→own-column `dependsOn` edge like any other index.
-    foreignKeys: table.foreignKeys.map((fk) => convertForeignKey(fk, storage)),
+    foreignKeys: table.foreignKeys.map((fk) => convertForeignKey(fk, storage, hooks)),
     uniques: table.uniques.map((u) => convertUnique(u, name)),
     indexes: table.indexes.map((i) => convertIndex(i, name, Object.keys(table.columns))),
     ...ifDefined('checks', checks),
@@ -430,6 +440,14 @@ export function detectDestructiveChanges(
 export interface ContractToSchemaIROptions extends TypeLookups {
   readonly annotationNamespace: string;
   readonly resolveDefault?: DefaultResolver;
+  /**
+   * The action a foreign key's declared action stands for on the target, `undefined` for the target's default.
+   * A target whose default enforces the same as a declared action folds that action into it, so the contract
+   * compares equal to what the database reports for either.
+   */
+  readonly resolveReferentialAction?: (
+    action: SqlReferentialAction,
+  ) => SqlReferentialAction | undefined;
 }
 
 /**
