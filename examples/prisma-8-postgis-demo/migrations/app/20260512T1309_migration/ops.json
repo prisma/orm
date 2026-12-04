@@ -15,8 +15,10 @@
     "precheck": [
       {
         "description": "ensure table \"cafe\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": ["\"public\".\"cafe\""],
+        "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
+        "params": [
+          "\"public\".\"cafe\""
+        ],
         "expectation": {
           "expects": "absent",
           "object": "table \"cafe\""
@@ -33,8 +35,12 @@
     "postcheck": [
       {
         "description": "verify table \"cafe\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3)))) AS \"result\"",
-        "params": ["\"public\".\"cafe\"", "r", "p"],
+        "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
+        "params": [
+          "\"public\".\"cafe\"",
+          "r",
+          "p"
+        ],
         "expectation": {
           "expects": "present",
           "object": "table \"cafe\""
@@ -58,8 +64,10 @@
     "precheck": [
       {
         "description": "ensure table \"neighborhood\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": ["\"public\".\"neighborhood\""],
+        "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
+        "params": [
+          "\"public\".\"neighborhood\""
+        ],
         "expectation": {
           "expects": "absent",
           "object": "table \"neighborhood\""
@@ -76,8 +84,12 @@
     "postcheck": [
       {
         "description": "verify table \"neighborhood\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3)))) AS \"result\"",
-        "params": ["\"public\".\"neighborhood\"", "r", "p"],
+        "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
+        "params": [
+          "\"public\".\"neighborhood\"",
+          "r",
+          "p"
+        ],
         "expectation": {
           "expects": "present",
           "object": "table \"neighborhood\""
@@ -101,8 +113,10 @@
     "precheck": [
       {
         "description": "ensure table \"route\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": ["\"public\".\"route\""],
+        "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
+        "params": [
+          "\"public\".\"route\""
+        ],
         "expectation": {
           "expects": "absent",
           "object": "table \"route\""
@@ -119,8 +133,12 @@
     "postcheck": [
       {
         "description": "verify table \"route\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3)))) AS \"result\"",
-        "params": ["\"public\".\"route\"", "r", "p"],
+        "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
+        "params": [
+          "\"public\".\"route\"",
+          "r",
+          "p"
+        ],
         "expectation": {
           "expects": "present",
           "object": "table \"route\""
