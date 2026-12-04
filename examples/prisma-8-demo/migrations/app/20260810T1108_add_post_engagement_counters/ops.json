@@ -15,7 +15,7 @@
     "precheck": [
       {
         "description": "ensure column \"impressionCount\" is missing",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE ((\"table_schema\" = $1) AND (\"table_name\" = $2) AND (\"column_name\" = $3))) AS \"result\"",
         "params": ["public", "post", "impressionCount"],
         "expectation": {
           "expects": "absent",
@@ -32,7 +32,7 @@
     "postcheck": [
       {
         "description": "verify column \"impressionCount\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE ((\"table_schema\" = $1) AND (\"table_name\" = $2) AND (\"column_name\" = $3))) AS \"result\"",
         "params": ["public", "post", "impressionCount"],
         "expectation": {
           "expects": "present",
@@ -41,7 +41,7 @@
       },
       {
         "description": "verify column \"impressionCount\" has type \"bigint\"",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON (\"c\".\"oid\" = \"a\".\"attrelid\") INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"relnamespace\") WHERE ((\"n\".\"nspname\" = $1) AND (\"c\".\"relname\" = $2) AND (\"a\".\"attname\" = $3) AND ((format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
         "params": ["public", "post", "impressionCount", "bigint"]
       }
     ]
@@ -62,7 +62,7 @@
     "precheck": [
       {
         "description": "ensure column \"reachScore\" is missing",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE ((\"table_schema\" = $1) AND (\"table_name\" = $2) AND (\"column_name\" = $3))) AS \"result\"",
         "params": ["public", "post", "reachScore"],
         "expectation": {
           "expects": "absent",
@@ -79,7 +79,7 @@
     "postcheck": [
       {
         "description": "verify column \"reachScore\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE ((\"table_schema\" = $1) AND (\"table_name\" = $2) AND (\"column_name\" = $3))) AS \"result\"",
         "params": ["public", "post", "reachScore"],
         "expectation": {
           "expects": "present",
@@ -88,7 +88,7 @@
       },
       {
         "description": "verify column \"reachScore\" has type \"numeric\"",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON (\"c\".\"oid\" = \"a\".\"attrelid\") INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"relnamespace\") WHERE ((\"n\".\"nspname\" = $1) AND (\"c\".\"relname\" = $2) AND (\"a\".\"attname\" = $3) AND ((format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
         "params": ["public", "post", "reachScore", "numeric"]
       }
     ]
@@ -109,7 +109,7 @@
     "precheck": [
       {
         "description": "ensure column \"viewCount\" is missing",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE ((\"table_schema\" = $1) AND (\"table_name\" = $2) AND (\"column_name\" = $3))) AS \"result\"",
         "params": ["public", "post", "viewCount"],
         "expectation": {
           "expects": "absent",
@@ -126,7 +126,7 @@
     "postcheck": [
       {
         "description": "verify column \"viewCount\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE ((\"table_schema\" = $1) AND (\"table_name\" = $2) AND (\"column_name\" = $3))) AS \"result\"",
         "params": ["public", "post", "viewCount"],
         "expectation": {
           "expects": "present",
@@ -135,7 +135,7 @@
       },
       {
         "description": "verify column \"viewCount\" has type \"bigint\"",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON (\"c\".\"oid\" = \"a\".\"attrelid\") INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"relnamespace\") WHERE ((\"n\".\"nspname\" = $1) AND (\"c\".\"relname\" = $2) AND (\"a\".\"attname\" = $3) AND ((format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
         "params": ["public", "post", "viewCount", "bigint"]
       }
     ]
