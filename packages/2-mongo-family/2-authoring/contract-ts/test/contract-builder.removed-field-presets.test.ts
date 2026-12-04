@@ -42,7 +42,7 @@ describe('a read of a field helper the MongoDB builder does not have', () => {
     ['date', 'field.scalar(type.DateTime())'],
     ['int64', 'field.scalar(type.BigInt())'],
     ['int64Number', "field.scalar(type.BigInt({ as: 'number' }))"],
-    ['decimal128', 'field.scalar(type.Decimal())'],
+    ['decimal128', "field.scalar(type.Decimal({ as: 'string' }))"],
     ['binary', 'field.scalar(type.Bytes())'],
     ['json', 'field.scalar(type.Json())'],
     ['bson', 'field.scalar(type.Bson())'],

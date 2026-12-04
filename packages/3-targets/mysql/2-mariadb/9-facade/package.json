@@ -34,6 +34,7 @@
     "@internal/target-mariadb": "workspace:8.0.0-rc.28",
     "@internal/target-mysql": "workspace:8.0.0-rc.28",
     "@internal/target-package-config": "workspace:8.0.0-rc.28",
+    "@internal/type-implementations": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
     "pathe": "^2.0.3"
   },

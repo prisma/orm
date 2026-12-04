@@ -6,6 +6,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BigDecimal } from '@prisma/orm-postgres/runtime';
 import { withClient } from '@repo/test-utils';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
@@ -136,40 +137,51 @@ withTempDir(({ createTempDir }) => {
           client.query(`insert into "${key}" default values`),
         );
 
-        expect(
-          await selectRows({
-            contractJson,
-            connectionString: db.connectionString,
-            table: key,
-            columns: [
-              'id',
-              'name',
-              'small',
-              'count',
-              'balance',
-              'price',
-              'ratio',
-              'active',
-              'meta',
-              'scores',
-              'docs',
-            ],
-          }),
-        ).toEqual([
-          {
-            id: 1,
-            name: 'anonymous',
-            small: 100,
-            count: 100000,
-            balance: 100000000000000099n,
-            price: '1.50',
-            ratio: Number.NaN,
-            active: true,
-            meta: { plan: 'free', seats: 1 },
-            scores: [1, 2],
-            docs: [{}, []],
-          },
-        ]);
+        const rows = await selectRows({
+          contractJson,
+          connectionString: db.connectionString,
+          table: key,
+          columns: [
+            'id',
+            'name',
+            'small',
+            'count',
+            'balance',
+            'price',
+            'ratio',
+            'active',
+            'meta',
+            'scores',
+            'docs',
+          ],
+        });
+        const prices = rows.map((row) =>
+          typeof row === 'object' && row !== null ? Reflect.get(row, 'price') : undefined,
+        );
+        expect({
+          prices: prices.map((price) => ({
+            bigDecimal: price instanceof BigDecimal,
+            text: String(price),
+          })),
+          rows,
+        }).toEqual({
+          prices: [{ bigDecimal: true, text: '1.5' }],
+          rows: [
+            {
+              id: 1,
+              name: 'anonymous',
+              small: 100,
+              count: 100000,
+              balance: 100000000000000099n,
+              price: prices[0],
+              ratio: Number.NaN,
+              active: true,
+              meta: { plan: 'free', seats: 1 },
+              scores: [1, 2],
+              docs: [{}, []],
+            },
+          ],
+        });
       },
       timeouts.spinUpPpgDev,
     );

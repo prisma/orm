@@ -11,6 +11,10 @@ import {
   SAFE_INTEGER_BIGINT_RANGE,
   SAFE_INTEGER_RANGE,
 } from '@internal/framework-components/codec';
+import {
+  decimalTextSignificand,
+  shownDecimalText,
+} from '@internal/type-implementations/big-decimal';
 import { dateOfThisRealm, isDate, isValidDate } from '@internal/type-implementations/date';
 import {
   decimalTextWithoutExponent,
@@ -18,9 +22,14 @@ import {
   isDecimalText,
   printedDecimalText,
 } from '@internal/type-implementations/decimal';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { counted } from '@internal/utils/text';
 import { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
-import { mongoTargetError } from './mongo-target-errors';
+import {
+  errorBigDecimalNotDecimal128,
+  errorBigDecimalTextTooLong,
+  mongoTargetError,
+} from './mongo-target-errors';
 
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
@@ -361,17 +370,69 @@ function requireStoredDecimalText(codecId: string, value: string): string {
   return value;
 }
 
-export function decimal128Encode(codecId: string, value: string): Decimal128 {
+export function decimal128Encode(
+  codecId: string,
+  value: string,
+  refuseInexact: (reason: string) => never = (reason) =>
+    encodeFailed(codecId, `value cannot be stored as a Decimal128 exactly: ${reason}`, value),
+): Decimal128 {
   requireStoredDecimalText(codecId, value);
   try {
     return Decimal128.fromString(value);
   } catch (error) {
-    return encodeFailed(
-      codecId,
-      `value cannot be stored as a Decimal128 exactly: ${error instanceof Error ? error.message : String(error)}`,
-      value,
-    );
+    return refuseInexact(error instanceof Error ? error.message : String(error));
   }
+}
+
+const DECIMAL128_SIGNIFICANT_DIGITS = 34;
+const DECIMAL128_LARGEST_PLACE = 6144;
+const DECIMAL128_SMALLEST_PLACE = -6176;
+
+export const DECIMAL128_LONGEST_READABLE_TEXT = { kind: 'text-length', longestText: 6999 } as const;
+
+export function refuseBigDecimalTextTooLong(
+  codecId: string,
+  value: { readonly shown: string; readonly textLength: number },
+): never {
+  throw errorBigDecimalTextTooLong(
+    codecId,
+    value.shown,
+    value.textLength,
+    DECIMAL128_LONGEST_READABLE_TEXT.longestText,
+  );
+}
+
+export function refuseBigDecimalOutsideDecimal128(codecId: string, text: string): never {
+  const { digits, exponent } = decimalTextSignificand(text);
+  return refuseSignificandOutsideDecimal128(codecId, {
+    shown: shownDecimalText(text),
+    significantDigits: digits.length,
+    exponent,
+  });
+}
+
+function refuseSignificandOutsideDecimal128(
+  codecId: string,
+  value: { readonly shown: string; readonly significantDigits: number; readonly exponent: number },
+): never {
+  const { significantDigits, exponent } = value;
+  const broken = [
+    ...(significantDigits > DECIMAL128_SIGNIFICANT_DIGITS
+      ? [
+          `it has ${significantDigits} significant digits, more than the ${DECIMAL128_SIGNIFICANT_DIGITS} a Decimal128 holds`,
+        ]
+      : []),
+    ...(exponent + significantDigits - 1 > DECIMAL128_LARGEST_PLACE
+      ? [`its magnitude is 1E+${DECIMAL128_LARGEST_PLACE + 1} or more`]
+      : []),
+    ...(exponent < DECIMAL128_SMALLEST_PLACE
+      ? [`it has a digit at a place below 1E${DECIMAL128_SMALLEST_PLACE}`]
+      : []),
+  ];
+  if (broken.length === 0) {
+    throw new InvariantError(`Decimal128 refused ${value.shown}, which breaks none of its limits.`);
+  }
+  throw errorBigDecimalNotDecimal128(codecId, value.shown, broken);
 }
 
 export function decimal128Decode(codecId: string, wire: Decimal128): string {

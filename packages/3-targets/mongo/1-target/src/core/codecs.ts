@@ -14,7 +14,11 @@ import {
 } from '@internal/framework-components/codec';
 import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
+import type { BigDecimal } from '@internal/type-implementations/big-decimal';
+import { bigDecimalFromText, bigDecimalToText } from '@internal/type-implementations/big-decimal';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
 import { bsonToJson, decodeBsonValue, encodeBsonValue, readBsonJson } from './bson-codec-helpers';
 import {
@@ -23,6 +27,7 @@ import {
   binaryFromBase64,
   binaryToBase64,
   booleanEncode,
+  DECIMAL128_LONGEST_READABLE_TEXT,
   dateEncode,
   dateToJson,
   decimal128Decode,
@@ -40,6 +45,8 @@ import {
   int64ToJson,
   objectIdEncode,
   objectIdToJson,
+  refuseBigDecimalOutsideDecimal128,
+  refuseBigDecimalTextTooLong,
   stringEncode,
   vectorEncode,
 } from './bson-scalar-helpers';
@@ -48,6 +55,7 @@ import {
   MONGO_BOOLEAN_CODEC_ID,
   MONGO_BSON_CODEC_ID,
   MONGO_DATE_CODEC_ID,
+  MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
   MONGO_DECIMAL128_CODEC_ID,
   MONGO_DOUBLE_CODEC_ID,
   MONGO_INT32_CODEC_ID,
@@ -82,6 +90,7 @@ import {
   mongoTimeTemporalCodec,
 } from './date-time-codecs';
 import { decodeJsonValue, encodeJsonValue } from './json-codec-helpers';
+import { errorBigDecimalOfAnotherCopy, errorBigDecimalWrongType } from './mongo-target-errors';
 
 export const mongoObjectIdCodec = mongoCodec({
   typeId: MONGO_OBJECTID_CODEC_ID,
@@ -191,6 +200,52 @@ export const mongoDecimal128Codec = mongoCodec({
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 
+function bigDecimalText(value: BigDecimal): string {
+  const written = bigDecimalToText(value, DECIMAL128_LONGEST_READABLE_TEXT);
+  switch (written.kind) {
+    case 'text':
+      return written.text;
+    case 'beyond-bound':
+      return refuseBigDecimalTextTooLong(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, written);
+    case 'another-copy':
+      throw errorBigDecimalOfAnotherCopy(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID);
+    case 'wrong-type':
+      throw errorBigDecimalWrongType(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, written.received);
+    default: {
+      const later: FutureCase = written.kind;
+      throw new InvariantError(`bigDecimalToText returned a result of kind "${later}".`);
+    }
+  }
+}
+
+function bigDecimalOfStoredText(text: string): BigDecimal {
+  const value = bigDecimalFromText(text);
+  if (value === undefined) {
+    throw new InvariantError(`decimal text ${JSON.stringify(text)} read as no BigDecimal.`);
+  }
+  return value;
+}
+
+export const mongoDecimal128BigDecimalCodec = mongoCodec({
+  typeId: MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+  dataType: mongoDecimal128,
+  fromWire: (wire: Decimal128): BigDecimal =>
+    bigDecimalOfStoredText(decimal128Decode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, wire)),
+  toWire: (value: BigDecimal) =>
+    decimal128Encode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value), () =>
+      refuseBigDecimalOutsideDecimal128(
+        MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+        bigDecimalText(value),
+      ),
+    ),
+  toDataTypeValue: (value: BigDecimal) =>
+    mongoDecimal128.valueFrom(
+      decimal128ToJson(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value)),
+      {},
+    ),
+  fromDataTypeValue: (value: DataTypeValue<string>) => bigDecimalOfStoredText(value.value),
+});
+
 /**
  * BSON `binData`. The application value is a `Uint8Array`; its stored form is unwrapped base64.
  */
@@ -272,6 +327,9 @@ export const mongoCodecDescriptors: ReadonlyArray<CodecDescriptor> = [
   mongoCodecDescriptor(mongoDecimal128Codec, {
     traits: ['equality', 'order', 'numeric'],
     keepsWrittenForm: true,
+  }),
+  mongoCodecDescriptor(mongoDecimal128BigDecimalCodec, {
+    traits: ['equality', 'order', 'numeric'],
   }),
   mongoCodecDescriptor(mongoBinaryCodec, {
     traits: ['equality'],

@@ -37,16 +37,16 @@ model NumberDefault {
   negative            Money    @default(-1.25)
   whole               Money    @default(10)
   scaledTrailingZeros Price    @default(1.50)
-  bareTrailingZeros   Decimal  @default(1.50)
-  bareLong            Decimal  @default(12345678901234567890.123456789)
-  negativeZero        Decimal  @default(-0)
-  leadingZeros        Decimal  @default(007)
-  leadingZeroFraction Decimal  @default(00.10)
+  bareTrailingZeros   Decimal(as: string)  @default(1.50)
+  bareLong            Decimal(as: string)  @default(12345678901234567890.123456789)
+  negativeZero        Decimal(as: string)  @default(-0)
+  leadingZeros        Decimal(as: string)  @default(007)
+  leadingZeroFraction Decimal(as: string)  @default(00.10)
   big                 BigInt   @default(9007199254740993)
   smallestBig         BigInt   @default(-9223372036854775808)
   safeBig             BigInt   @default(42)
   decimals            Money[]  @default([12345678901234567890.123456789, -0.000000000000000001, 1.50])
-  bareDecimals        Decimal[] @default([1.50, -0, 007])
+  bareDecimals        Decimal(as: string)[] @default([1.50, -0, 007])
   bigs                BigInt[] @default([9007199254740993, -1])
   count               Int      @default(-5)
   ratio               Float    @default(1.5)
@@ -190,7 +190,7 @@ describe('PSL number defaults keep every digit', () => {
       const rounded = await authorSqlContractFromPsl(
         schema
           .replace('@default(12345678901234567890.123456789)', '@default(12345678901234567000)')
-          .replace('Decimal  @default(1.50)', 'Decimal  @default(1.5)')
+          .replace('Decimal(as: string)  @default(1.50)', 'Decimal(as: string)  @default(1.5)')
           .replace('@default(9007199254740993)', '@default(9007199254740992)'),
       );
       const roundedContract = rounded.contract;

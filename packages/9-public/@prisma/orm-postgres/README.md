@@ -35,7 +35,7 @@ In a repository with several applications on different Prisma versions, npm work
 
 | Namespace | Surface |
 | --- | --- |
-| `/runtime` | `postgres(url)` — the lazy query client |
+| `/runtime` | `postgres(url)` — the lazy query client; `BigDecimal`, the value a bare `Decimal` field reads |
 | `/serverless` | the serverless runtime variant |
 | `/static` | statically composed runtime for pre-wired deployments |
 | `/config` | `defineConfig` for `prisma.config.ts` |

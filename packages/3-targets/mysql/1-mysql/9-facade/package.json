@@ -20,6 +20,7 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
+    "@formatjs/bigdecimal": "0.2.12",
     "@internal/adapter-mysql": "workspace:8.0.0-rc.28",
     "@internal/cli": "workspace:8.0.0-rc.28",
     "@internal/config": "workspace:8.0.0-rc.28",
@@ -36,6 +37,7 @@
     "@internal/sql-runtime": "workspace:8.0.0-rc.28",
     "@internal/target-mysql": "workspace:8.0.0-rc.28",
     "@internal/target-package-config": "workspace:8.0.0-rc.28",
+    "@internal/type-implementations": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
     "arktype": "catalog:",
     "pathe": "^2.0.3",

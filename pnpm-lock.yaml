@@ -2340,6 +2340,9 @@ importers:
 
   packages/2-mongo-family/2-authoring/contract-ts:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/config
@@ -3977,6 +3980,9 @@ importers:
 
   packages/3-targets/0-shared/type-implementations:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -3984,6 +3990,9 @@ importers:
         specifier: 1.0.1
         version: 1.0.1
     devDependencies:
+      '@repo/test-utils':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../test/utils
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-config/tsconfig
@@ -4296,6 +4305,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -4537,6 +4549,9 @@ importers:
 
   packages/3-targets/mysql/1-mysql/9-facade:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/adapter-mysql':
         specifier: workspace:8.0.0-rc.28
         version: link:../2-adapter
@@ -4585,6 +4600,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
@@ -4814,6 +4832,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
@@ -5236,6 +5257,9 @@ importers:
       '@internal/sql-errors':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-sql-family/1-core/errors
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -5260,6 +5284,9 @@ importers:
 
   packages/3-targets/postgres/9-facade:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../2-adapter
@@ -5314,6 +5341,9 @@ importers:
       '@internal/ts-render':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/ts-render
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -5996,6 +6026,9 @@ importers:
 
   packages/9-public/@prisma/orm-family-mongo:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
@@ -6154,6 +6187,9 @@ importers:
 
   packages/9-public/@prisma/orm-framework:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
@@ -6325,6 +6361,9 @@ importers:
 
   packages/9-public/@prisma/orm-mysql:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
@@ -6368,6 +6407,9 @@ importers:
 
   packages/9-public/@prisma/orm-postgres:
     dependencies:
+      '@formatjs/bigdecimal':
+        specifier: 0.2.12
+        version: 0.2.12
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -9023,6 +9065,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@formatjs/bigdecimal@0.2.12':
+    resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -15794,6 +15839,8 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@formatjs/bigdecimal@0.2.12': {}
 
   '@hexagon/base64@1.1.28': {}
 

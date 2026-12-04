@@ -1,3 +1,4 @@
+import type { BigDecimal } from '@formatjs/bigdecimal';
 import type {
   ContractExecutionSection,
   ContractFieldType,
@@ -165,6 +166,11 @@ type MongoCodecTypes = {
     readonly output: string;
     readonly traits: 'equality' | 'order' | 'numeric';
     readonly keepsWrittenForm: true;
+  };
+  readonly 'mongo/decimal128-bigdecimal@1': {
+    readonly input: BigDecimal;
+    readonly output: BigDecimal;
+    readonly traits: 'equality' | 'order' | 'numeric';
   };
   readonly 'mongo/binary@1': {
     readonly input: Uint8Array;

@@ -3,6 +3,6 @@
 model TestModel {
   id      Int      @id
   string  String?
-  decimal Decimal?
+  decimal Decimal(as: string)?
   @@map("testModel")
 }

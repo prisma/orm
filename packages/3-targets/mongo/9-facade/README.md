@@ -141,7 +141,7 @@ Code that moves from the Prisma 6 client to the Prisma 8 client reads the same d
 - **`Int` stays a `number`.** Prisma 6 stores a plain `Int` (and `Int @db.Long`) as a BSON long and presents it as a `number`. Prisma 8 does the same through `BigInt(as: number)`, the `Int64Number` type (`mongo/int64Number@1`): it reads a stored long as a `number` and writes a `number` back as a long. A value outside ±(2^53 − 1), or a stored fractional number, fails with `RUNTIME.DECODE_FAILED` or `RUNTIME.ENCODE_FAILED` instead of being rounded. `Int @db.Int` is a BSON int (`Int32`), also a `number`.
 - **Native types are read as what they store.** Every native type Prisma 6 accepts on MongoDB gives the field the codec for the BSON type Prisma 6 stores, and most of them store what the plain field stores (`@db.String`, `@db.Bool`, `@db.Double`, `@db.Date`, `@db.BinData`, `@db.Json`, `@db.Long` on `BigInt`). `DateTime @db.Timestamp` is refused: Prisma 8 has no codec for a BSON timestamp.
 - **`Bytes @db.ObjectId` is a hex string.** The field holds an ObjectId, so Prisma 8 reads it as its 24-digit hex string and takes only a hex string (or an ObjectId) when writing it; a 12-byte `Buffer` or `Uint8Array`, which the Prisma 6 client uses, is refused. Convert at the boundary: `Buffer.from(hex, 'hex')` turns the hex string into the 12 bytes, and `bytes.toString('hex')` (or `Buffer.from(bytes).toString('hex')` for a `Uint8Array`) turns the bytes into the hex string.
-- **`Decimal` is a `string`** in Prisma 8, the decimal's text such as `"12.50"`. Prisma 6 refuses `Decimal` on MongoDB, so a schema Prisma 6 accepts has no `Decimal` field.
+- **`Decimal` is a `BigDecimal`** in Prisma 8, and `Decimal(as: string)` the decimal's text such as `"12.50"`. Prisma 6 refuses `Decimal` on MongoDB, so a schema Prisma 6 accepts has no `Decimal` field.
 - **`Json` holds JSON values only.** A `Json` value that contains a BSON type JSON cannot represent (a date, an ObjectId, a long above 2^53, and so on), written by other code or by an older Prisma, fails to read in Prisma 8 with `RUNTIME.DECODE_FAILED`.
 
 ### `@internal/mongo/contract-builder`
@@ -192,7 +192,7 @@ import { ObjectId } from '@internal/mongo/bson';
 const id = new ObjectId();
 ```
 
-Exports: `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`.
+Exports: `BigDecimal`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`.
 
 ### `@internal/mongo/runtime`
 

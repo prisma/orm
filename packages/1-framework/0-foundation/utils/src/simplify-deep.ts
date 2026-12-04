@@ -14,5 +14,7 @@ export type SimplifyDeep<T> = T extends readonly (infer Element)[]
         | ((...args: never[]) => unknown)
     ? T
     : T extends object
-      ? { [K in keyof T]: SimplifyDeep<T[K]> }
+      ? { [K in keyof T]: T[K] } extends T
+        ? { [K in keyof T]: SimplifyDeep<T[K]> }
+        : T
       : T;

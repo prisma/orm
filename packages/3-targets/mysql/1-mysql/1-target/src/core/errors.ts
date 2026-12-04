@@ -112,6 +112,30 @@ function columnMeta(codecId: string, column: SqlColumnRef | undefined, received:
   };
 }
 
+export function errorBigDecimalWrongType(codecId: string, received: string): StructuredError {
+  return mysqlError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' writes a BigDecimal, but received ${received}.`,
+    {
+      why: 'The codec writes the decimal text a BigDecimal prints, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
+      fix: 'Pass a BigDecimal imported from @prisma/orm-mysql/runtime or @prisma/orm-mariadb/runtime, such as new BigDecimal("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+      meta: { codecId, received },
+    },
+  );
+}
+
+export function errorBigDecimalOfAnotherCopy(codecId: string): StructuredError {
+  return mysqlError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' received a BigDecimal from another installed copy of @formatjs/bigdecimal than the one Prisma reads and writes.`,
+    {
+      why: 'Each installed copy of @formatjs/bigdecimal has its own BigDecimal class, and Prisma writes only values of the class it reads values as, so a read value and a written value compare and calculate together.',
+      fix: 'Import BigDecimal from @prisma/orm-mysql/runtime or @prisma/orm-mariadb/runtime and make the value with it.',
+      meta: { codecId },
+    },
+  );
+}
+
 /** A codec read a value from the database that its application value cannot hold, such as an integer past the safe integer range read as a JavaScript number. `reads` says what the codec reads, and `fix` what to change. */
 export function errorColumnUnreadable(options: {
   readonly codecId: string;

@@ -39,7 +39,7 @@ In a repository with several applications on different Prisma versions, npm work
 | `/config` | `defineConfig` for `prisma.config.ts`, and `prisma6Schema` to read a Prisma 6 MongoDB schema as the contract source |
 | `/contract-types` | the types a generated `contract.d.ts` imports |
 | `/contract-builder` | `defineContract` and Mongo contract authoring |
-| `/bson` | BSON value helpers (`ObjectId`, `Decimal128`, …) |
+| `/bson` | BSON value helpers (`ObjectId`, `Decimal128`, …) and `BigDecimal`, the value a bare `Decimal` field reads |
 | `/target`, `/family` | the Mongo target pack and the Mongo family pack |
 | `/migration`, `/control` | migration planning and the control client |
 | `/init` | the init contribution `prisma orm init` writes a project from |

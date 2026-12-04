@@ -12,13 +12,13 @@ function dependencyNames(field: string): readonly string[] {
 }
 
 describe('the package, which depends on no database or family package', () => {
-  it('depends only on temporal-spec and on the framework utilities its published types use', () => {
+  it('depends only on @formatjs/bigdecimal, temporal-spec and the framework utilities its published types use', () => {
     expect({
       dependencies: dependencyNames('dependencies'),
       optionalDependencies: dependencyNames('optionalDependencies'),
       peerDependencies: dependencyNames('peerDependencies'),
     }).toEqual({
-      dependencies: ['@internal/utils', 'temporal-spec'],
+      dependencies: ['@formatjs/bigdecimal', '@internal/utils', 'temporal-spec'],
       optionalDependencies: [],
       peerDependencies: ['typescript'],
     });

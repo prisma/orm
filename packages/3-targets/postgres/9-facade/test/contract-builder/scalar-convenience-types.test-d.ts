@@ -10,8 +10,12 @@ test('each scalar convenience call has the type of the explicit type helper it c
     expectTypeOf(type.BigInt({ storage: 'numeric' })).toEqualTypeOf(type.NumericBigInt());
     expectTypeOf(type.Float()).toEqualTypeOf(type.Float8());
     expectTypeOf(type.Float({ storage: 'float4' })).toEqualTypeOf(type.Float4());
-    expectTypeOf(type.Decimal()).toEqualTypeOf(type.NumericString());
+    expectTypeOf(type.Decimal()).toEqualTypeOf(type.NumericBigDecimal());
     expectTypeOf(type.Decimal({ precision: 10, scale: 2 })).toEqualTypeOf(
+      type.NumericBigDecimal(10, 2),
+    );
+    expectTypeOf(type.Decimal({ as: 'string' })).toEqualTypeOf(type.NumericString());
+    expectTypeOf(type.Decimal({ as: 'string', precision: 10, scale: 2 })).toEqualTypeOf(
       type.NumericString(10, 2),
     );
     expectTypeOf(type.String()).toEqualTypeOf(type.Text());

@@ -1,5 +1,6 @@
 import type { JsonValue, ParameterizedOutputTypesFunction } from '@internal/contract/types';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
+import type { BigDecimal } from '@internal/type-implementations/big-decimal';
 import type { Temporal } from 'temporal-spec';
 
 export type { BsonInputValue, BsonScalar, BsonValue } from '@internal/mongo-value';
@@ -59,6 +60,11 @@ export type CodecTypes = {
     readonly output: string;
     readonly traits: 'equality' | 'order' | 'numeric';
     readonly keepsWrittenForm: true;
+  };
+  readonly 'mongo/decimal128-bigdecimal@1': {
+    readonly input: BigDecimal;
+    readonly output: BigDecimal;
+    readonly traits: 'equality' | 'order' | 'numeric';
   };
   readonly 'mongo/binary@1': {
     readonly input: Uint8Array;

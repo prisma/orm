@@ -139,6 +139,68 @@ export function errorTemporalWrongType(
   );
 }
 
+export function errorBigDecimalWrongType(codecId: string, received: string): StructuredError {
+  return postgresError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' writes a BigDecimal, but received ${received}.`,
+    {
+      why: 'The codec writes the decimal text a BigDecimal prints, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
+      fix: 'Pass a BigDecimal imported from @prisma/orm-postgres/runtime, such as new BigDecimal("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+      meta: { codecId, received },
+    },
+  );
+}
+
+export function errorBigDecimalBeyondNumeric(
+  codecId: string,
+  value: {
+    readonly shown: string;
+    readonly integerDigits: number;
+    readonly fractionDigits: number;
+    readonly longest: { readonly integerDigits: number; readonly fractionDigits: number };
+  },
+): StructuredError {
+  const { longest } = value;
+  return postgresError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' cannot write the BigDecimal ${value.shown}: a PostgreSQL numeric holds at most ${longest.integerDigits} digits before the point and ${longest.fractionDigits} after it, and this value has ${value.integerDigits} before the point and ${value.fractionDigits} after it.`,
+    {
+      why: 'The codec writes every digit of a BigDecimal as decimal text, and PostgreSQL holds no numeric value with more digits than that.',
+      fix: `Pass a BigDecimal of at most ${longest.integerDigits} digits before the point and ${longest.fractionDigits} after it.`,
+      meta: {
+        codecId,
+        received: value.shown,
+        integerDigits: value.integerDigits,
+        fractionDigits: value.fractionDigits,
+      },
+    },
+  );
+}
+
+export function errorBigDecimalOfAnotherCopy(codecId: string): StructuredError {
+  return postgresError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' received a BigDecimal from another installed copy of @formatjs/bigdecimal than the one Prisma reads and writes.`,
+    {
+      why: 'Each installed copy of @formatjs/bigdecimal has its own BigDecimal class, and Prisma writes only values of the class it reads values as, so a read value and a written value compare and calculate together.',
+      fix: 'Import BigDecimal from @prisma/orm-postgres/runtime and make the value with it.',
+      meta: { codecId },
+    },
+  );
+}
+
+export function errorBigDecimalUnreadable(codecId: string, received: string): StructuredError {
+  return postgresError(
+    'RUNTIME.DECODE_FAILED',
+    `Codec '${codecId}' read ${JSON.stringify(received.slice(0, 100))}, which is not a numeric value PostgreSQL prints.`,
+    {
+      why: 'PostgreSQL prints a numeric as decimal text without an exponent, or as NaN, Infinity or -Infinity. Other text means the column is not a numeric column.',
+      fix: 'Check that the column the field names has type numeric in the database, or author the field with the type the column has.',
+      meta: { codecId, received: received.slice(0, 100) },
+    },
+  );
+}
+
 /** A date or time codec read text PostgreSQL printed under a DateStyle other than ISO, which no codec reads. */
 export function errorDateStyleNotIso(codecId: string, received: string): StructuredError {
   return postgresError(

@@ -1,4 +1,8 @@
-import { numericStringColumn, varcharColumn } from '@internal/adapter-postgres/column-types';
+import {
+  numericBigDecimalColumn,
+  numericStringColumn,
+  varcharColumn,
+} from '@internal/adapter-postgres/column-types';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import { describe, expect, it } from 'vitest';
 import { defineContract, postgres18, postgresDriver } from '../../src/exports/contract-builder';
@@ -23,6 +27,7 @@ describe('column type parameters', () => {
   it.each([
     ['varcharColumn(0)', varcharColumn(0), 'pg/varchar', 'length'],
     ['numericStringColumn(2000)', numericStringColumn(2000), 'pg/numeric', 'precision'],
+    ['numericBigDecimalColumn(2000)', numericBigDecimalColumn(2000), 'pg/numeric', 'precision'],
   ])('%s fails when the contract is built', (_, descriptor, dataType, parameter) => {
     expect(() => buildWithColumn(descriptor)).toThrow(
       expect.objectContaining({
@@ -34,5 +39,6 @@ describe('column type parameters', () => {
 
   it('builds a column whose parameters its data type accepts', () => {
     expect(() => buildWithColumn(varcharColumn(255))).not.toThrow();
+    expect(() => buildWithColumn(numericBigDecimalColumn(10, 2))).not.toThrow();
   });
 });

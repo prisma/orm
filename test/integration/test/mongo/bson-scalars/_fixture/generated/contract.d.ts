@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d1479df088f3098d91d20bfc48ed424b4af8de45bafddf8bf31d4342987594a2'>;
+  StorageHashBase<'964c55af7add59ab45d6694e64e4d8f3b8ef756da490d887f9dbc647376bbf57'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -42,6 +42,8 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
 >;
 export type AddressOutput = ValueObjectOutputTypes['__unbound__']['Address'];
 export type AddressInput = ValueObjectInputTypes['__unbound__']['Address'];
+export type LimitOutput = ValueObjectOutputTypes['__unbound__']['Limit'];
+export type LimitInput = ValueObjectInputTypes['__unbound__']['Limit'];
 export type PointOutput = ValueObjectOutputTypes['__unbound__']['Point'];
 export type PointInput = ValueObjectInputTypes['__unbound__']['Point'];
 export type StampOutput = ValueObjectOutputTypes['__unbound__']['Stamp'];
@@ -113,6 +115,15 @@ export namespace Models {
     views: FieldOutputTypes['__unbound__']['Post']['views'];
     readonly [RelationKeys]?: never;
   };
+  export type unbound_Purse = {
+    amount: FieldOutputTypes['__unbound__']['Purse']['amount'];
+    code: FieldOutputTypes['__unbound__']['Purse']['code'];
+    history: FieldOutputTypes['__unbound__']['Purse']['history'];
+    id: FieldOutputTypes['__unbound__']['Purse']['id'];
+    limit: FieldOutputTypes['__unbound__']['Purse']['limit'];
+    printed: FieldOutputTypes['__unbound__']['Purse']['printed'];
+    readonly [RelationKeys]?: never;
+  };
   export type unbound_Reading = {
     count: FieldOutputTypes['__unbound__']['Reading']['count'];
     id: FieldOutputTypes['__unbound__']['Reading']['id'];
@@ -150,6 +161,7 @@ export declare const models: {
     Book: Models.unbound_Book;
     Photo: Models.unbound_Photo;
     Post: Models.unbound_Post;
+    Purse: Models.unbound_Purse;
     Reading: Models.unbound_Reading;
     Series: Models.unbound_Series;
     Tally: Models.unbound_Tally;
@@ -327,6 +339,48 @@ type ContractBase = Omit<
                 readonly validationLevel: 'strict';
               };
             };
+            readonly purses: {
+              readonly indexes: readonly [
+                {
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'code' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'code_1';
+                  readonly unique: true;
+                },
+              ];
+              readonly kind: 'mongo-collection';
+              readonly validator: {
+                readonly jsonSchema: {
+                  readonly additionalProperties: false;
+                  readonly bsonType: 'object';
+                  readonly properties: {
+                    readonly _id: { readonly bsonType: 'objectId' };
+                    readonly amount: { readonly bsonType: 'decimal' };
+                    readonly code: { readonly bsonType: 'decimal' };
+                    readonly history: {
+                      readonly bsonType: 'array';
+                      readonly items: { readonly bsonType: 'decimal' };
+                    };
+                    readonly limit: {
+                      readonly oneOf: readonly [
+                        { readonly bsonType: 'null' },
+                        {
+                          readonly additionalProperties: false;
+                          readonly bsonType: 'object';
+                          readonly properties: { readonly value: { readonly bsonType: 'decimal' } };
+                          readonly required: readonly ['value'];
+                        },
+                      ];
+                    };
+                    readonly printed: { readonly bsonType: 'decimal' };
+                  };
+                  readonly required: readonly ['_id', 'amount', 'code', 'history', 'printed'];
+                };
+                readonly kind: 'mongo-validator';
+                readonly validationAction: 'error';
+                readonly validationLevel: 'strict';
+              };
+            };
             readonly readings: {
               readonly kind: 'mongo-collection';
               readonly validator: {
@@ -457,6 +511,17 @@ type ContractBase = Omit<
                 };
               };
             };
+            readonly Limit: {
+              readonly fields: {
+                readonly value: {
+                  readonly nullable: false;
+                  readonly type: {
+                    readonly kind: 'scalar';
+                    readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                  };
+                };
+              };
+            };
             readonly Point: {
               readonly fields: {
                 readonly tags: {
@@ -493,6 +558,7 @@ type ContractBase = Omit<
     readonly authors: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Author' };
     readonly books: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Book' };
     readonly posts: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
+    readonly purses: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Purse' };
     readonly readings: {
       readonly namespace: '__unbound__' & NamespaceId;
       readonly model: 'Reading';
@@ -705,6 +771,62 @@ type ContractBase = Omit<
                 readonly raw: { readonly field: 'raw' };
                 readonly thumbnail: { readonly field: 'thumbnail' };
                 readonly views: { readonly field: 'views' };
+              };
+            };
+          };
+          readonly Purse: {
+            readonly fields: {
+              readonly amount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                };
+              };
+              readonly code: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                };
+              };
+              readonly history: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                };
+                readonly many: { readonly elementNullable: false };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
+              };
+              readonly limit: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'valueObject';
+                  readonly plane: 'storage';
+                  readonly namespaceId: '__unbound__';
+                  readonly entityKind: 'valueObject';
+                  readonly entityName: 'Limit';
+                };
+              };
+              readonly printed: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/decimal128@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly collection: 'purses';
+              readonly fields: {
+                readonly amount: { readonly field: 'amount' };
+                readonly code: { readonly field: 'code' };
+                readonly history: { readonly field: 'history' };
+                readonly id: { readonly field: '_id' };
+                readonly limit: { readonly field: 'limit' };
+                readonly printed: { readonly field: 'printed' };
               };
             };
           };

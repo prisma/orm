@@ -84,7 +84,7 @@ export const removedSqlFieldPresets: RemovedFieldPresets = {
   int: removedPresetWrittenAs('Int', 'pg/int4@1'),
   bigint: removedPresetWrittenAs('BigInt', 'pg/int8@1'),
   float: removedPresetWrittenAs('Float', 'pg/float8@1'),
-  decimal: removedPresetWrittenAs('Decimal', 'pg/numeric@1'),
+  decimal: removedPresetWrittenAs(presetType('Decimal', { as: 'string' }), 'pg/numeric@1'),
   boolean: removedPresetWrittenAs('Boolean', 'pg/bool@1'),
   json: removedPresetWrittenAs(presetType('Json', { storage: 'jsonb' }), 'pg/jsonb@1'),
   bytes: removedPresetWrittenAs('Bytes', 'pg/bytea@1'),

@@ -193,7 +193,7 @@ describe('a removed field preset in a SQL schema', () => {
       ['int()', 'Write Int.'],
       ['bigint()', 'Write BigInt.'],
       ['float()', 'Write Float.'],
-      ['decimal()', 'Write Decimal.'],
+      ['decimal()', 'Write Decimal(as: string).'],
       ['boolean()', 'Write Boolean.'],
       ['json()', 'Write Json(storage: jsonb).'],
       ['bytes()', 'Write Bytes.'],
