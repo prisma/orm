@@ -359,8 +359,7 @@ const comparisonNullable: ConditionNullability = (fieldNullable, operand) =>
 const equalityNullable: ConditionNullability = (fieldNullable, operand) =>
   operand !== null && comparisonNullable(fieldNullable, operand);
 
-const membershipNullable: ConditionNullability = (fieldNullable, values) =>
-  fieldNullable || (Array.isArray(values) && values.some(isNullableOperand));
+const membershipNullable: ConditionNullability = (fieldNullable) => fieldNullable;
 
 const conditionNullability: Readonly<Record<string, ConditionNullability>> = {
   eq: equalityNullable,
