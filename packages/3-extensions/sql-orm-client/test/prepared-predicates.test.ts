@@ -355,6 +355,23 @@ describe('structured nullable prepared comparisons', () => {
       );
     });
 
+    it('refuses a list expression that does not say whether its elements may be null, without naming a parameter', () => {
+      const tags = ColumnRef.of('users', 'tags');
+      const unstated: Expression<{ codecId: 'pg/int4@1'; nullable: false; many: true }> = {
+        returnType: { codecId: 'pg/int4@1', nullable: false, many: true },
+        buildAst: () => tags,
+      };
+      const comparison = COMPARISON_METHODS_META.notIn.create(column, { codecId: 'pg/int4@1' });
+      expect(() => comparison(unstated)).toThrow(
+        expect.objectContaining({
+          code: 'ORM.FILTER_UNSUPPORTED',
+          message:
+            'ORM notIn does not take a list expression whose elements may be null: a null element makes notIn exclude every row',
+          meta: { op: 'notIn' },
+        }),
+      );
+    });
+
     it.each(['in', 'notIn'] as const)(
       'refuses a list parameter as one item of a fixed list in %s',
       (op) => {

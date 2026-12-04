@@ -32,6 +32,7 @@ import { createPostgresMigrationRunner } from '../core/migrations/runner';
 import { PostgresContractSerializer } from '../core/postgres-contract-serializer';
 import { inferPostgresPslContract } from '../core/psl-infer/infer-psl-contract';
 import { buildPostgresPslContract } from '../core/psl-print/psl-contract';
+import { postgresQueryOperations } from '../core/query-operations';
 import { PostgresDatabaseSchemaNode } from '../core/schema-ir/postgres-database-schema-node';
 import {
   postgresDiffSubjectEntityKind,
@@ -60,6 +61,7 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
     ...postgresTargetDescriptorMeta,
     contractSerializer: new PostgresContractSerializer(),
     contractSpace: prismaTablesSpace,
+    queryOperations: () => postgresQueryOperations(),
     schemaVerifier: new PostgresSchemaVerifier(),
     inferPslContract(schema, context, describedContracts) {
       PostgresDatabaseSchemaNode.assert(schema);

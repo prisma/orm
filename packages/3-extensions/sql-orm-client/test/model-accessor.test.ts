@@ -3,6 +3,7 @@ import { createSqlOperationRegistry } from '@internal/sql-operations';
 import type { CodecTrait } from '@internal/sql-relational-core/ast';
 import {
   AndExpr,
+  type AnyExpression,
   BinaryExpr,
   ColumnRef,
   ExistsExpr,
@@ -18,6 +19,7 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
+import { ExpressionImpl } from '@internal/sql-relational-core/expression';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';
 import { createModelAccessor } from '../src/model-accessor';
@@ -1279,19 +1281,29 @@ describe('createModelAccessor', () => {
   });
 
   describe('extension operations', () => {
-    it('attaches trait-targeted op only when codec traits are a superset of required traits', () => {
-      const queryOperations = createSqlOperationRegistry();
-      queryOperations.register('synthetic', {
-        self: { traits: ['equality', 'textual'] },
-        impl: () => undefined as never,
-      });
+    function settledWith(
+      codecDescriptors: typeof context.codecDescriptors,
+      register: (registry: ReturnType<typeof createSqlOperationRegistry>) => void,
+    ) {
+      const registry = createSqlOperationRegistry();
+      register(registry);
+      return registry.settle(codecDescriptors.values(), 'postgres');
+    }
 
+    it('attaches trait-targeted op only when codec traits are a superset of required traits', () => {
       const traitsByCodec: Record<string, readonly CodecTrait[]> = {
         'pg/text@1': ['equality', 'textual'],
         'pg/int4@1': ['equality'],
         'pg/bool@1': ['equality', 'boolean'],
       };
       const codecDescriptors = makeDescriptors(traitsByCodec);
+      const queryOperations = settledWith(codecDescriptors, (registry) =>
+        registry.register(
+          'synthetic',
+          { self: { traits: ['equality', 'textual'] }, impl: () => undefined as never },
+          'test',
+        ),
+      );
 
       const ctx = { ...context, queryOperations, codecDescriptors };
       const user = createModelAccessor(
@@ -1315,28 +1327,120 @@ describe('createModelAccessor', () => {
     });
 
     it('attaches an operation without self to no field', () => {
-      const queryOperations = createSqlOperationRegistry();
-      queryOperations.register('attached', {
-        self: { traits: ['textual'] },
-        impl: () => undefined as never,
-      });
-      queryOperations.register('selfless', { impl: () => undefined as never });
-
       const codecDescriptors = makeDescriptors({ 'pg/text@1': ['equality', 'textual'] });
+      const queryOperations = settledWith(codecDescriptors, (registry) => {
+        registry.register(
+          'attached',
+          { self: { traits: ['textual'] }, impl: () => undefined as never },
+          'test',
+        );
+        registry.register('selfless', { impl: () => undefined as never }, 'test');
+      });
       const user = createModelAccessor(
         { ...context, queryOperations, codecDescriptors },
         'public',
         'User',
-        createCollectionTables(
-          { ...context, queryOperations, codecDescriptors }.contract,
-          'public',
-          'User',
-        ),
+        createCollectionTables(context.contract, 'public', 'User'),
       );
 
       const name = user['name'] as unknown as Record<string, unknown>;
       expect(typeof name['attached']).toBe('function');
       expect(name['selfless']).toBeUndefined();
+    });
+
+    it('gives an operation precedence over a field method of its name added after 8.0', () => {
+      const codecDescriptors = makeDescriptors({
+        'pg/int4@1': ['equality', 'order', 'numeric'],
+        'pg/bool@1': ['equality', 'boolean'],
+      });
+      const laterMethod = {
+        self: { codecId: 'pg/int4@1' },
+        impl: (self: { buildAst(): AnyExpression }) =>
+          new ExpressionImpl(
+            new OperationExpr({
+              method: 'gt',
+              self: self.buildAst(),
+              args: [],
+              returns: { codecId: 'pg/bool@1', nullable: false },
+              lowering: { targetFamily: 'sql', template: 'acme_gt({{self}})' },
+            }),
+            { codecId: 'pg/bool@1', nullable: false },
+          ),
+      };
+      const post = createModelAccessor(
+        {
+          ...context,
+          codecDescriptors,
+          queryOperations: {
+            byCodecId: new Map([['pg/int4@1', new Map([['gt', laterMethod]])]]),
+            byName: new Map([['gt', [laterMethod]]]),
+            fromExtensions: new Map([['gt', [laterMethod]]]),
+          },
+        },
+        'public',
+        'Post',
+        createCollectionTables(context.contract, 'public', 'Post'),
+      ) as unknown as Record<string, { gt(): unknown }>;
+
+      expect(post['views']!.gt()).toEqual(
+        new OperationExpr({
+          method: 'gt',
+          self: ColumnRef.of('posts', 'views'),
+          args: [],
+          returns: { codecId: 'pg/bool@1', nullable: false },
+          lowering: { targetFamily: 'sql', template: 'acme_gt({{self}})' },
+        }),
+      );
+    });
+
+    it('gives each field the operation two packages provide under one name for its own codec', () => {
+      const codecDescriptors = makeDescriptors({
+        'pg/text@1': ['equality', 'textual'],
+        'pg/int4@1': ['equality', 'numeric'],
+        'pg/bool@1': ['equality', 'boolean'],
+      });
+      const operationOn = (codecId: string, template: string) => ({
+        self: { codecId },
+        impl: (self: { buildAst(): AnyExpression }) =>
+          new ExpressionImpl(
+            new OperationExpr({
+              method: 'near',
+              self: self.buildAst(),
+              args: [],
+              returns: { codecId: 'pg/bool@1', nullable: false },
+              lowering: { targetFamily: 'sql', template },
+            }),
+            { codecId: 'pg/bool@1', nullable: false },
+          ),
+      });
+      const queryOperations = settledWith(codecDescriptors, (registry) => {
+        registry.register('near', operationOn('pg/int4@1', 'abs({{self}})'), 'postgres');
+        registry.register('near', operationOn('pg/text@1', 'length({{self}})'), 'acme');
+      });
+      const tables = createCollectionTables(context.contract, 'public', 'Post');
+      const post = createModelAccessor(
+        { ...context, queryOperations, codecDescriptors },
+        'public',
+        'Post',
+        tables,
+      ) as unknown as Record<string, { near(): unknown }>;
+
+      expect([post['views']!.near(), post['title']!.near()]).toEqual([
+        new OperationExpr({
+          method: 'near',
+          self: ColumnRef.of('posts', 'views'),
+          args: [],
+          returns: { codecId: 'pg/bool@1', nullable: false },
+          lowering: { targetFamily: 'sql', template: 'abs({{self}})' },
+        }),
+        new OperationExpr({
+          method: 'near',
+          self: ColumnRef.of('posts', 'title'),
+          args: [],
+          returns: { codecId: 'pg/bool@1', nullable: false },
+          lowering: { targetFamily: 'sql', template: 'length({{self}})' },
+        }),
+      ]);
     });
   });
 });

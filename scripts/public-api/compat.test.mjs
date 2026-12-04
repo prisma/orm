@@ -310,6 +310,37 @@ describe('checkPackage, with the release treated as GA', () => {
     ]);
   });
 
+  // A twin given the changed declarations fails every comparison the build fails, as a twin does
+  // when TypeScript cannot compare even two copies of one declaration.
+  it('reports a structural failure the last release also has against its own copy as undecided, not as a break', () => {
+    const result = check('format-changed', {
+      release: 'format-release',
+      twinDeclarations: 'format-changed',
+    });
+    deepStrictEqual(brokenExports(result), []);
+    deepStrictEqual(
+      result.undecided.map(({ name, test, stage }) => ({ name, test, stage })),
+      [{ name: 'Format', test: 'type', stage: 'structural' }],
+    );
+    match(result.undecided[0].message, /, and so does the structural comparison$/);
+  });
+
+  it('reports a member whose structural failure the last release also has against its own copy as undecided', () => {
+    const result = check('formatter-changed', {
+      release: 'formatter-release',
+      twinDeclarations: 'formatter-changed',
+    });
+    deepStrictEqual(brokenExports(result), []);
+    deepStrictEqual(
+      result.undecided.map(({ name, test, stage }) => ({ name, test, stage })),
+      [{ name: 'Formatter', test: 'type', stage: 'structural' }],
+    );
+    match(
+      result.undecided[0].message,
+      /^not decided for format: .*, and so does the structural comparison$/,
+    );
+  });
+
   it('reports a type with a member TypeScript cannot relate between two copies as undecided at the structural stage', () => {
     const result = check('members-release', { release: 'members-release' });
     deepStrictEqual(brokenExports(result), []);

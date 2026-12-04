@@ -88,8 +88,6 @@ type RelationFilterPlan =
   | { readonly kind: 'constantTrue' }
   | { readonly kind: 'exists'; readonly notExists: boolean; readonly where: AnyExpression };
 
-type NamedOp = readonly [name: string, entry: SqlOperationEntry];
-
 export function createModelAccessor<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -235,33 +233,6 @@ function createModelAccessorInScope<
     : undefined;
   const variantFieldTable = variantTable ?? table;
 
-  const opsByCodecId = new Map<string, NamedOp[]>();
-
-  function registerOp(codecId: string, op: NamedOp) {
-    let existing = opsByCodecId.get(codecId);
-    if (!existing) {
-      existing = [];
-      opsByCodecId.set(codecId, existing);
-    }
-    existing.push(op);
-  }
-
-  for (const [name, entry] of Object.entries(context.queryOperations.entries())) {
-    const op: NamedOp = [name, entry];
-    const self = entry.self;
-    if (!self) continue;
-    if (self.codecId !== undefined) {
-      registerOp(self.codecId, op);
-    } else if (self.traits !== undefined) {
-      for (const descriptor of context.codecDescriptors.values()) {
-        const descriptorTraits: readonly string[] = descriptor.traits;
-        if (self.traits.every((t) => descriptorTraits.includes(t))) {
-          registerOp(descriptor.codecId, op);
-        }
-      }
-    }
-  }
-
   const accessor = new Proxy(
     {},
     {
@@ -319,7 +290,7 @@ function createModelAccessorInScope<
           );
         }
         const traits = codecTraits(context, column.codecId);
-        const operations = opsByCodecId.get(column.codecId) ?? [];
+        const operations = context.queryOperations.byCodecId.get(column.codecId) ?? new Map();
         const codec = codecRefForStorageColumn(
           contract.storage,
           fieldStorage.namespaceId,
@@ -399,7 +370,7 @@ function createScalarFieldAccessor(
   nullable: boolean,
   codec: CodecRef | undefined,
   traits: readonly string[],
-  operations: readonly NamedOp[],
+  operations: ReadonlyMap<string, SqlOperationEntry>,
   context: ExecutionContext,
 ): FieldConditionMethods {
   const column = table.column(columnName);

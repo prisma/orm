@@ -18,7 +18,7 @@ export function createProduct(db: Db, product: NewProduct) {
 
 /** Sets how many of the product have sold and whether any are left, and returns the updated row. */
 export function updateStock(db: Db, id: number, sold: number, inStock: boolean) {
-  return db.orm.Product.where({ id }).update({ sold, inStock });
+  return db.orm.Product.where({ id }).updateFirst({ sold, inStock });
 }
 
 /** The products in stock at exactly this price, cheapest rating first. */

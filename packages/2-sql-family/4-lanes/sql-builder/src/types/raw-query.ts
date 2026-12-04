@@ -2,6 +2,7 @@ import type { ExtractCodecTypes } from '@internal/sql-contract/types';
 import type { CodecRef } from '@internal/sql-relational-core/ast';
 import type {
   Expression,
+  ListScopeField,
   NoReservedRowColumn,
   RawAffectedCountQuery,
   RawListReturnSpec,
@@ -138,9 +139,7 @@ export interface ContractRawBuilder<CodecTypes extends Record<string, { readonly
     S extends keyof CodecTypes & string,
     N extends boolean = false,
     E extends boolean = false,
-  >(
-    spec: RawListReturnSpec<S, N, E>,
-  ): Expression<{ codecId: S; nullable: N; many: true; elementNullable: E }>;
+  >(spec: RawListReturnSpec<S, N, E>): Expression<ListScopeField<S, N, E>>;
   returns<S extends keyof CodecTypes & string, N extends boolean = false>(spec: {
     readonly codecId: S;
     readonly nullable?: N;

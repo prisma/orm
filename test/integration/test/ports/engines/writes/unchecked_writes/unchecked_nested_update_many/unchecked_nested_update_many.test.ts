@@ -19,7 +19,7 @@ describe('ports/engines/writes/unchecked_writes/unchecked_nested_update_many', (
         await expect(
           db.public.ModelB.where({ id: 1 })
             .select('id')
-            .update({
+            .updateFirst({
               // @ts-expect-error
               a: (a) => a.where({ id: 1 }).updateAll({ b_id: 123 }),
             }),
@@ -60,7 +60,7 @@ describe('ports/engines/writes/unchecked_writes/unchecked_nested_update_many', (
               .orderBy((row) => row.id.asc())
               .include('c', (c) => c.select('uniq_1', 'uniq_2')),
           )
-          .update({
+          .updateFirst({
             a: (a) => a.where((row) => row.id.neq(0)).updateAll({ c_id_1: 'c3_1', c_id_2: 'c3_2' }),
           });
 
@@ -80,7 +80,7 @@ describe('ports/engines/writes/unchecked_writes/unchecked_nested_update_many', (
               .orderBy((row) => row.id.asc())
               .include('c', (c) => c.select('uniq_1', 'uniq_2')),
           )
-          .update({
+          .updateFirst({
             a: (a) => a.where((row) => row.id.neq(0)).updateAll({ c_id_1: null }),
           });
 
@@ -106,7 +106,7 @@ describe('ports/engines/writes/unchecked_writes/unchecked_nested_update_many', (
           const updated = await db.public.ModelB.where({ id: 1 })
             .select('id')
             .include('a', (a) => a.select('id'))
-            .update({
+            .updateFirst({
               a: (a) => a.where((row) => row.id.neq(0)).updateAll({ id: 111 }),
             });
 

@@ -42,7 +42,7 @@ export interface OrmCollection {
     build: (aggregates: { count(): unknown }) => Record<string, unknown>,
   ): Promise<Record<string, unknown>>;
   create(data: Row): Promise<Row>;
-  update(data: Row): Promise<Row | null>;
+  updateFirst(data: Row): Promise<Row | null>;
   updateAndCount(data: Row): Promise<number>;
   deleteAndCount(): Promise<number>;
 }
@@ -58,7 +58,7 @@ const collectionMethods = [
   'all',
   'aggregate',
   'create',
-  'update',
+  'updateFirst',
   'updateAndCount',
   'deleteAndCount',
 ] as const satisfies readonly (keyof OrmCollection)[];

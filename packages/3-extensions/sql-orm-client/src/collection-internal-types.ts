@@ -59,10 +59,10 @@ export type IncludeRefinementTerminals =
   | 'create'
   | 'createAll'
   | 'createAndCount'
-  | 'update'
+  | 'updateFirst'
   | 'updateAll'
   | 'updateAndCount'
-  | 'delete'
+  | 'deleteFirst'
   | 'deleteAll'
   | 'deleteAndCount'
   | 'upsert';
