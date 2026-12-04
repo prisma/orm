@@ -15,7 +15,7 @@ On PostgreSQL, SQLite, MySQL and MariaDB, the SQL Prisma sends now puts each of 
 - an arithmetic expression from `fns.add`, `fns.subtract`, `fns.multiply`, `fns.divide` or `fns.integerDivide`;
 - a query operation: a function a database package or an extension adds, such as `fns.ilike` or PostgreSQL's full-text search, whether called as `fns.ilike(f.title, pattern)` or as a method of a field.
 
-Each expression is wrapped once: an expression that is part of a larger one, such as a comparison inside `AND`, keeps its own pair, and nothing adds a second pair around it (see the `AND` row below). This SQL does not change:
+Each of these expressions gets one pair of its own, also when it is part of a larger expression, such as a comparison inside `AND`. A group of conditions joined by `AND` or `OR` keeps the parentheses it already had around the whole group (see the `AND` row below), also when the group holds a single condition, so `where((f, fns) => fns.and(fns.eq(f.id, id)))` renders `WHERE (("post"."id" = $1))`. This SQL does not change:
 
 - a check for `NULL`, which renders `"post"."title" IS NULL`;
 - an `IN` with an empty list, which renders `FALSE`;
