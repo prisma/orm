@@ -860,7 +860,7 @@ export function columnTypeOidAst(options: {
   const expectedType = cfExpr.fn({
     method: 'to_regtype',
     template: options.many
-      ? 'SELECT "t"."typarray" FROM "pg_catalog"."pg_type" AS "t" WHERE "t"."oid" = to_regtype({{self}})'
+      ? '(SELECT "t"."typarray" FROM "pg_catalog"."pg_type" AS "t" WHERE "t"."oid" = to_regtype({{self}}))'
       : 'to_regtype({{self}})',
     self: cfExpr.param(options.type, PG_TEXT_CODEC_ID),
     returns: { codecId: PG_TEXT_CODEC_ID, nullable: true },

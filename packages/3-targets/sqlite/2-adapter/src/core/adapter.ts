@@ -421,9 +421,7 @@ function renderExpr(expr: AnyExpression, ctx: SqliteRenderContext): string {
     case 'null-check':
       return renderNullCheck(node, ctx);
     case 'not':
-      return node.expr.kind === 'binary' || node.expr.kind === 'operation'
-        ? `NOT ${renderExpr(node.expr, ctx)}`
-        : `NOT (${renderExpr(node.expr, ctx)})`;
+      return `NOT (${renderExpr(node.expr, ctx)})`;
     case 'param-ref':
     case 'prepared-param-ref':
       return renderPlaceholder(node, ctx);
@@ -505,7 +503,7 @@ function renderOperation(expr: OperationExpr, ctx: SqliteRenderContext): string 
   const self = renderExpr(expr.self, ctx);
   const args = expr.args.map((arg) => renderExpr(arg, ctx));
 
-  const rendered = expr.lowering.template.replace(
+  return expr.lowering.template.replace(
     /\{\{self\}\}|\{\{arg(\d+)\}\}/g,
     (token, argIndex: string | undefined) => {
       if (token === '{{self}}') {
@@ -522,7 +520,6 @@ function renderOperation(expr: OperationExpr, ctx: SqliteRenderContext): string 
       return arg;
     },
   );
-  return `(${rendered})`;
 }
 
 function renderSubqueryExpr(expr: SubqueryExpr, ctx: SqliteRenderContext, columns = 1): string {
@@ -543,9 +540,9 @@ function renderSubqueryExpr(expr: SubqueryExpr, ctx: SqliteRenderContext, column
 
 function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
   switch (kind) {
+    case 'operation':
     case 'subquery':
       return true;
-    case 'operation':
     case 'column-ref':
     case 'identifier-ref':
     case 'aggregate':
@@ -568,6 +565,20 @@ function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
     case 'raw-expr':
       return false;
   }
+}
+
+type ArithmeticOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'integerDivide';
+
+const ARITHMETIC_OPERATORS: Readonly<Record<Exclude<ArithmeticOp, 'integerDivide'>, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
+function arithmeticOperand(expr: AnyExpression, ctx: SqliteRenderContext): string {
+  const rendered = renderExpr(expr, ctx);
+  return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
 }
 
 function renderNullCheck(expr: NullCheckExpr, ctx: SqliteRenderContext): string {
@@ -600,10 +611,14 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       { meta: { target: 'sqlite', feature: 'integer-divide' } },
     );
   }
+  if (op === 'add' || op === 'subtract' || op === 'multiply' || op === 'divide') {
+    return `(${arithmeticOperand(expr.left, ctx)} ${ARITHMETIC_OPERATORS[op]} ${arithmeticOperand(expr.right, ctx)})`;
+  }
 
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, ctx);
-  const leftRendered = leftExpr.kind === 'subquery' ? `(${left})` : left;
+  const leftRendered =
+    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' ? `(${left})` : left;
 
   const rightNode = expr.right;
   let right: string;
@@ -633,7 +648,7 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       break;
   }
 
-  const operatorMap: Record<Exclude<BinaryExpr['op'], 'integerDivide'>, string> = {
+  const operatorMap: Record<Exclude<BinaryExpr['op'], ArithmeticOp>, string> = {
     eq: '=',
     neq: '!=',
     isNotDistinctFrom: 'IS',
@@ -645,13 +660,9 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
     like: 'LIKE',
     in: 'IN',
     notIn: 'NOT IN',
-    add: '+',
-    subtract: '-',
-    multiply: '*',
-    divide: '/',
   };
 
-  return `(${leftRendered} ${operatorMap[op]} ${right})`;
+  return `${leftRendered} ${operatorMap[op]} ${right}`;
 }
 
 function renderListLiteral(expr: ListExpression, ctx: SqliteRenderContext): string {

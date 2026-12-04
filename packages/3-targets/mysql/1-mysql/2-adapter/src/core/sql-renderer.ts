@@ -91,7 +91,19 @@ const GROUP_CONCAT_HINT = '/*+ SET_VAR(group_concat_max_len = 4294967295) */';
 /** MySQL's documented way to write an `OFFSET` with no `LIMIT`: the largest row count it takes. */
 const NO_LIMIT = '18446744073709551615';
 
-const BINARY_OPERATORS: Readonly<Record<Exclude<BinaryExpr['op'], 'isDistinctFrom'>, string>> = {
+type ArithmeticOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'integerDivide';
+
+const ARITHMETIC_OPERATORS: Readonly<Record<ArithmeticOp, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+  integerDivide: 'DIV',
+};
+
+const BINARY_OPERATORS: Readonly<
+  Record<Exclude<BinaryExpr['op'], 'isDistinctFrom' | ArithmeticOp>, string>
+> = {
   eq: '=',
   neq: '<>',
   isNotDistinctFrom: '<=>',
@@ -102,11 +114,6 @@ const BINARY_OPERATORS: Readonly<Record<Exclude<BinaryExpr['op'], 'isDistinctFro
   like: 'LIKE',
   in: 'IN',
   notIn: 'NOT IN',
-  add: '+',
-  subtract: '-',
-  multiply: '*',
-  divide: '/',
-  integerDivide: 'DIV',
 };
 
 /** Text that is not JSON, written in place of an array MySQL could not build because it is larger than a packet, so the cast fails. MySQL's error does not show this text: the user sees `Invalid JSON text in argument 1 to function cast_as_json`, which names neither the include nor the packet size. The text counts the rows only so that MySQL evaluates it when it is reached, not while preparing the statement. */
@@ -133,9 +140,9 @@ function invalid(node: string, message: string): Error {
 /** Whether an operand must be parenthesised before an operator is written after it. A new expression kind fails to compile here until someone decides. */
 function needsGrouping(expr: AnyExpression): boolean {
   switch (expr.kind) {
+    case 'operation':
     case 'subquery':
       return true;
-    case 'operation':
     case 'column-ref':
     case 'identifier-ref':
     case 'aggregate':
@@ -507,9 +514,7 @@ export class MysqlSqlRenderer {
       case 'null-check':
         return this.renderNullCheck(expr, ctx);
       case 'not':
-        return expr.expr.kind === 'binary' || expr.expr.kind === 'operation'
-          ? `NOT ${this.renderExpr(expr.expr, ctx)}`
-          : `NOT (${this.renderExpr(expr.expr, ctx)})`;
+        return `NOT (${this.renderExpr(expr.expr, ctx)})`;
       case 'param-ref':
       case 'prepared-param-ref':
         return this.renderParam(expr, ctx);
@@ -604,15 +609,11 @@ export class MysqlSqlRenderer {
 
   /** Renders each `{{self}}` and `{{argN}}` where the template writes it. */
   private renderOperation(expr: OperationExpr, ctx: RenderContext): string {
-    const rendered = expr.lowering.template.replace(
-      /\{\{(self|arg(\d+))\}\}/g,
-      (_match, _name, index) => {
-        if (index === undefined) return this.renderExpr(expr.self, ctx);
-        const arg = expr.args[Number(index)];
-        return arg === undefined ? '' : this.renderExpr(arg, ctx);
-      },
-    );
-    return `(${rendered})`;
+    return expr.lowering.template.replace(/\{\{(self|arg(\d+))\}\}/g, (_match, _name, index) => {
+      if (index === undefined) return this.renderExpr(expr.self, ctx);
+      const arg = expr.args[Number(index)];
+      return arg === undefined ? '' : this.renderExpr(arg, ctx);
+    });
   }
 
   private renderSubquery(expr: SubqueryExpr, ctx: RenderContext, columns = 1): string {
@@ -649,13 +650,27 @@ export class MysqlSqlRenderer {
       );
     }
     const { op } = expr;
+    if (
+      op === 'add' ||
+      op === 'subtract' ||
+      op === 'multiply' ||
+      op === 'divide' ||
+      op === 'integerDivide'
+    ) {
+      return `(${this.arithmeticOperand(expr.left, ctx)} ${ARITHMETIC_OPERATORS[op]} ${this.arithmeticOperand(expr.right, ctx)})`;
+    }
     const left = this.grouped(expr.left, ctx);
     const right =
       expr.right.kind === 'subquery' && expr.left.kind === 'list'
         ? this.renderSubquery(expr.right, ctx, expr.left.values.length)
         : this.renderExpr(expr.right, ctx);
-    if (op === 'isDistinctFrom') return `(NOT (${left} <=> ${right}))`;
-    return `(${left} ${BINARY_OPERATORS[op]} ${right})`;
+    if (op === 'isDistinctFrom') return `NOT (${left} <=> ${right})`;
+    return `${left} ${BINARY_OPERATORS[op]} ${right}`;
+  }
+
+  private arithmeticOperand(expr: AnyExpression, ctx: RenderContext): string {
+    const rendered = this.renderExpr(expr, ctx);
+    return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
   }
 
   private renderList(expr: ListExpression, ctx: RenderContext): string {
