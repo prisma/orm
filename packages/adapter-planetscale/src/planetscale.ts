@@ -167,15 +167,32 @@ class PlanetScaleTransaction extends PlanetScaleQueryable<planetScale.Transactio
   async commit(): Promise<void> {
     debug(`[js::commit]`)
 
-    this.txDeferred.resolve()
-    return await this.txResultPromise
+    // Wait for the in-flight query, if any, before committing: the driver
+    // sends COMMIT with the session from the latest response, and only the
+    // in-flight statement's response carries the session that holds the
+    // transaction (https://github.com/prisma/orm/issues/31354).
+    const release = await this.#mutex.acquire()
+    try {
+      this.txDeferred.resolve()
+      return await this.txResultPromise
+    } finally {
+      release()
+    }
   }
 
   async rollback(): Promise<void> {
     debug(`[js::rollback]`)
 
-    this.txDeferred.reject(new RollbackError())
-    return await this.txResultPromise
+    // See commit(): the driver sends ROLLBACK with the session from the
+    // latest response, so rolling back while a statement is still in flight
+    // would send a stale session and end nothing.
+    const release = await this.#mutex.acquire()
+    try {
+      this.txDeferred.reject(new RollbackError())
+      return await this.txResultPromise
+    } finally {
+      release()
+    }
   }
 
   async createSavepoint(name: string): Promise<void> {
