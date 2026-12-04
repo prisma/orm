@@ -52,3 +52,7 @@ The PostgreSQL and MongoDB init contributions give `prisma orm init` the oldest 
 ## `db migrate` with nothing to apply keeps the old capability list in the signature
 
 When the database is already at the contract's storage hash, `db migrate` applies nothing and leaves the signature as it is, even when its profile hash differs from the contract's. So a change to the required capabilities alone always needs a separate `db sign`, as the upgrade instructions say. `db migrate` records the new profile hash only when it applies a migration (`runner.ts` of each SQL target). This is behaviour every SQL target already had. Done is `db migrate` recording the contract's profile hash when it differs, with nothing to apply.
+
+## Runtime adapters still carry an always-empty `capabilities` member
+
+This slice moved the connection's capabilities to the drivers, so no adapter provides a capability any more. The member stays: `RuntimeAdapterDescriptor.capabilities`, `AdapterProfile.capabilities` and the `<db>AdapterCapabilities` constants (`postgresAdapterCapabilities`, `mysqlAdapterCapabilities`, `sqliteAdapterCapabilities`), each now an empty list. Removing it changes the framework's adapter interfaces, which is outside this slice's design. Done is the member removed, or ADR 335 saying why it stays.

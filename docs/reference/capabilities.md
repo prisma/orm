@@ -168,7 +168,7 @@ A MySQL-compatible server is judged by the version it reports. These setups are 
 - Aurora MySQL 3, which reports a MySQL 8.0 version: move to Aurora MySQL 8.4.
 - TiDB, which reports `8.0.11-TiDB-…` by default: set its `server-version` setting to 8.4 or later.
 - Vitess before 23, which reports an older version by default: set `mysql_server_version`, or move to Vitess 23, whose default is 8.4.
-- A server behind ProxySQL when ProxySQL answers `SELECT VERSION()` itself, which it does when `mysql-select_version_forwarding` is 0, or 2 and it cannot forward: set the setting back to its default, 3, which forwards the statement to the server.
+- A server behind ProxySQL when ProxySQL answers `SELECT VERSION()` itself, which it does when `mysql-select_version_forwarding` is 0, or 2 and it cannot forward: set it to 1, which always forwards the statement to the server, or to its default, 3, which forwards it whenever it can and otherwise still forwards it.
 
 SQLite's version is that of the SQLite library in the process that runs the command, for Node usually the SQLite it bundles. The client's compile-time and start-up checks of the `conn.` keys run on every SQL client.
 

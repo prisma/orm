@@ -46,7 +46,7 @@ export interface RuntimeAdapterDescriptor<
     TTargetId
   >,
 > extends AdapterDescriptor<TFamilyId, TTargetId> {
-  /** The keys of the capabilities this adapter provides, such as `conn.interactiveTransactions`. The client's connection check reads them; they are never added to a contract's required capabilities. */
+  /** The keys of the capabilities this adapter provides. The client's connection check reads them; they are never added to a contract's required capabilities. */
   readonly capabilities?: readonly string[];
 
   /**
