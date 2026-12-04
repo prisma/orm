@@ -1,6 +1,12 @@
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
-import { buildOperation, isExpression, toExpr } from '@internal/sql-relational-core/expression';
+import {
+  buildOperation,
+  isExpression,
+  isNullableOperand,
+  toExpr,
+} from '@internal/sql-relational-core/expression';
 import { assertDefined } from '@internal/utils/assertions';
+import { blindCast } from '@internal/utils/casts';
 import { type } from 'arktype';
 import type { QueryOperationTypes } from '../types/operation-types';
 import {
@@ -162,34 +168,51 @@ function searchDocument(
     column: (index) => (index === 0 ? '{{self}}' : `{{arg${fixedArgs + index - 1}}}`),
     language: '{{arg1}}',
   });
-  const [self, ...rest] = weightGroups.flat().map((column): AnyExpression => toExpr(column));
+  const flatColumns = weightGroups.flat();
+  const [self, ...rest] = flatColumns.map((column): AnyExpression => toExpr(column));
   assertDefined(self, `${method}: a checked document has a first column`);
-  return { self, rest, template, language: languageLiteral(method, language) };
+  return {
+    self,
+    rest,
+    template,
+    language: languageLiteral(method, language),
+    singleNullable: rest.length === 0 && isNullableOperand(flatColumns[0]),
+  };
 }
 
 export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
   return {
     ilike: {
       self: { traits: ['textual'] },
-      impl: (self, pattern) =>
+      impl: blindCast<
+        QueryOperationTypes<CT>['ilike']['impl'],
+        'isNullableOperand computes OperandNullable from self at runtime'
+      >((self: unknown, pattern: unknown) =>
         buildOperation({
           method: 'ilike',
           args: [toExpr(self), toExpr(pattern, TEXT_REF)],
-          returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
+          returns: { codecId: PG_BOOL_CODEC_ID, nullable: isNullableOperand(self) },
           lowering: { targetFamily: 'sql', template: '{{self}} ILIKE {{arg0}}' },
         }),
+      ),
     },
     fullTextMatches: {
       self: { traits: ['textual'] },
-      impl: (document: unknown, query: unknown, options: FullTextMatchesOptions = {}) => {
+      impl: blindCast<
+        QueryOperationTypes<CT>['fullTextMatches']['impl'],
+        'single-column nullability is propagated via searched.rest.length === 0 && isNullableOperand(searched.self)'
+      >((document: unknown, query: unknown, options: FullTextMatchesOptions = {}) => {
         const searched = searchDocument('fullTextMatches', document, options, 2);
         return buildOperation({
           method: 'fullTextMatches',
           args: [searched.self, toExpr(query, TSQUERY_REF), searched.language, ...searched.rest],
-          returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
+          returns: {
+            codecId: PG_BOOL_CODEC_ID,
+            nullable: searched.singleNullable,
+          },
           lowering: { targetFamily: 'sql', template: `${searched.template} @@ {{arg0}}` },
         });
-      },
+      }),
     },
     fullTextRank: {
       self: { traits: ['textual'] },

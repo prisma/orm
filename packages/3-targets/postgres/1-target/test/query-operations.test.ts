@@ -56,6 +56,24 @@ describe('postgres target query operations', () => {
     expect(ast.returns).toEqual({ codecId: 'pg/bool@1', nullable: false });
   });
 
+  it('ilike propagates nullable from a nullable receiver', () => {
+    const nullableCol = {
+      returnType: { codecId: 'pg/text@1', nullable: true },
+      buildAst: () => TEXT_COLUMN_AST,
+    };
+    const ast = buildOpAst('ilike', nullableCol, '%launch%');
+    expect(ast.returns).toEqual({ codecId: 'pg/bool@1', nullable: true });
+  });
+
+  it('fullTextMatches propagates nullable from a nullable single-column receiver', () => {
+    const nullableCol = {
+      returnType: { codecId: 'pg/text@1', nullable: true },
+      buildAst: () => TEXT_COLUMN_AST,
+    };
+    const ast = buildOpAst('fullTextMatches', nullableCol, 'prisma');
+    expect(ast.returns).toEqual({ codecId: 'pg/bool@1', nullable: true });
+  });
+
   const fullTextOps: ReadonlyArray<readonly [string, string, string]> = [
     ['fullTextMatches', 'pg/bool@1', 'to_tsvector({{arg1}}, {{self}}) @@ {{arg0}}'],
     ['fullTextRank', 'pg/float4@1', 'ts_rank(to_tsvector({{arg1}}, {{self}}), {{arg0}})'],
