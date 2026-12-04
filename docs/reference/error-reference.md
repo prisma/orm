@@ -42,7 +42,25 @@ The `contract` section is missing (or incomplete) in `prisma.config.ts` when a c
 
 ### CONFIG.DB_CONNECTION_REQUIRED
 
-A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no database connection available: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. The fix text names the exact retry command when known. Payload: `missingFlags` (optional).
+A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no database connection available: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. `migration log` and `migration status` also use this code when the control-plane driver is missing. The fix text names the exact retry command when known. Payload: `missingFlags` (optional).
+
+First check what is missing:
+
+- **You already have a database:** keep it. Check that `db.connection` reads the intended connection string. If it reads an environment variable, set that variable in the process running the command. A `.env` file must be loaded before the config reads the variable; its presence alone does not set the variable. If the error names a missing driver, configure the driver for your existing database; a connection string alone does not fix a missing driver.
+- **You chose a provider or local database:** finish that setup and use its connection string. A missing setting does not mean you need to choose another host.
+- **Your project needs PostgreSQL and you have no database yet:** follow the options below.
+
+#### Get a PostgreSQL database
+
+If your PostgreSQL project has no database, no chosen provider and no local-only requirement, we recommend [Prisma Postgres](https://www.prisma.io/docs/postgres) as the hosted option. Create a temporary database without an account:
+
+```bash
+pnpm dlx create-db@latest
+```
+
+The command prints a connection string and a claim URL. Set the connection string in the environment variable your `db.connection` reads, often `DATABASE_URL`, using the shell or a `.env` file loaded before the config reads it. Keep credentials out of committed config files. [Connect an existing app](https://www.prisma.io/docs/prisma-orm/quickstart/existing-app/postgresql#2-set-the-connection-string) shows the setup. For a database on your own machine, follow the [local PostgreSQL guide](https://www.prisma.io/docs/prisma-orm/local-database#postgresql-in-docker); another PostgreSQL host works too.
+
+Retry the original command against the intended database. Reuse the database you just created if another step fails; creating another database does not repair configuration or restore existing tables and data. The temporary database is deleted after **72 hours** unless you open its claim URL and claim it with a free Prisma account. If an agent creates it, the agent must show the user the claim URL and deletion time. See [create-db](https://www.prisma.io/docs/postgres/npx-create-db) for the full claim flow.
 
 ### CONFIG.DRIVER_REQUIRED
 
@@ -1699,6 +1717,12 @@ Payload: `bindingKind` (Postgres and SQLite drivers); `extension` (clients). The
 ### DRIVER.CONNECTION_FAILED
 
 A control-plane driver could not establish a database connection (`driver.create(url)` in the SQLite, Postgres, MySQL, and Mongo control drivers), or `connect({ url })` on a serverless Postgres client (`@prisma/orm-postgres/serverless`) could not open its `pg.Client`'s database connection: the database refused the connection, rejected the credentials, or did not answer within the 20 second connect timeout. The `why` carries the underlying driver message and the original error is attached as `cause` (for the serverless client, the driver's connection error, which wraps pg's own); connection URLs in meta are redacted. The MySQL control driver raises it when signing in needs the server's public key: the account uses `caching_sha2_password` or `sha256_password`, the server asks for the full password exchange, and the connection has no TLS, so the `mariadb` package refuses to send the password (its error 45044). This can start after a server restart, when the server no longer has the account cached. The `fix` names the two ways out: `allowPublicKeyRetrieval=true` in the URL, or TLS through `sslmode` or `ssl=true`. The MySQL control driver also raises it when MySQL refuses a session setting the stack passes, which it sets right after connecting. The MySQL runtime driver reports these failures as the Postgres driver reports its own, not with this code: a refused sign-in as the `SqlQueryError` MySQL raised; a missing public key, failing session setup, a refused connection and an unknown or unreachable host as a `SqlConnectionError` that is not transient, failing the statements waiting at that moment at once rather than after `poolOptions.connectionTimeoutMillis`; a later statement waits for the `mariadb` pool's next attempt and fails when that attempt fails: the package retries a refused connection or an unknown host every 500 ms within one attempt, and pauses 200 ms longer after each failed attempt, up to 10 seconds; and a lost connection or a pool that gives no connection in time as a transient `SqlConnectionError`. Payload: `path` (SQLite); `sqlState` plus redacted URL fields (Postgres control driver); redacted URL fields (Mongo, MySQL); `extension: 'postgres'` plus redacted URL fields (serverless `connect`).
+
+For PostgreSQL, read `why` before choosing a recovery step:
+
+- **Connection refused on localhost:** start the PostgreSQL server or container you intended to use and verify its host and port. A stopped local database is not a reason to replace it with a hosted one.
+- **Wrong password, timeout, or an unreachable remote host:** check the existing database's credentials, network access and connection string. Keep the chosen provider and its data.
+- **No PostgreSQL database was ever set up:** if the URL is only the placeholder from setup, choose a database, then replace the placeholder using the environment settings your config or app reads. [Get a PostgreSQL database](#get-a-postgresql-database) explains the hosted Prisma Postgres option, local alternatives and the claim step. This is only for a project that needs a new database; it is not a recovery path for an existing database's data.
 
 ### DRIVER.NOT_CONNECTED
 
