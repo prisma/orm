@@ -1335,6 +1335,15 @@ describe('MongoCollection write methods', () => {
     });
   });
 
+  describe('update and delete', () => {
+    it('are updateFirst and deleteFirst under their deprecated names', () => {
+      const col = createMongoCollection(collectionContext(contract, createMockExecutor()), 'User');
+
+      expect(col.update).toBe(col.updateFirst);
+      expect(col.delete).toBe(col.deleteFirst);
+    });
+  });
+
   describe('deleteAndCount()', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();

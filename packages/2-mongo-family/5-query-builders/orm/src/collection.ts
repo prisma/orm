@@ -207,6 +207,10 @@ export interface MongoCollection<
   ): Promise<number>;
   /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document or `null`. Requires `.where()`. */
   deleteFirst(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
+  /** @deprecated Use `updateFirst`. */
+  readonly update: this['updateFirst'];
+  /** @deprecated Use `deleteFirst`. */
+  readonly delete: this['deleteFirst'];
   /** Non-atomic: reads matching docs then deletes them. Concurrent writes may cause stale results. Requires `.where()`. */
   deleteAll(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>;
   /** Deletes all matching documents and returns the number deleted. Requires `.where()`. */
@@ -751,6 +755,16 @@ export class MongoCollectionImpl<
           IncludedRow<TContract, ModelName, TIncludes>,
           'FindOneAndDeleteCommand plan carries the model resultShape; the runtime decodes the returned document like a read'
         >(this.#rowOf(result));
+  }
+
+  /** @deprecated Use `updateFirst`. */
+  get update(): this['updateFirst'] {
+    return this.updateFirst;
+  }
+
+  /** @deprecated Use `deleteFirst`. */
+  get delete(): this['deleteFirst'] {
+    return this.deleteFirst;
   }
 
   deleteAll(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>> {

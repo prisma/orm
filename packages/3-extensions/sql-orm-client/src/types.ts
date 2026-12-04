@@ -2419,6 +2419,10 @@ export interface SingleRowRelationMutator<
   deleteFirst: DeleteDisabled extends true
     ? (unavailable: never) => RelationMutationDeleteFirst
     : () => RelationMutationDeleteFirst;
+  /** @deprecated Use `updateFirst`. */
+  update: this['updateFirst'];
+  /** @deprecated Use `deleteFirst`. */
+  delete: this['deleteFirst'];
 }
 
 export interface FilteredRelationMutator<
@@ -2543,6 +2547,10 @@ export interface RelationMutator<
         DeleteDisabled
       >['deleteFirst']
     : (unavailable: never) => RelationMutationDeleteFirst;
+  /** @deprecated Use `updateFirst`. */
+  readonly update: this['updateFirst'];
+  /** @deprecated Use `deleteFirst`. */
+  readonly delete: this['deleteFirst'];
 }
 
 type CreateDisabled<
@@ -2642,7 +2650,14 @@ export interface VariantRelationMutator<
       ConflictActions,
       DeleteDisabled
     >,
-    'connect' | 'disconnect' | 'updateAll' | 'deleteAll' | 'updateFirst' | 'deleteFirst'
+    | 'connect'
+    | 'disconnect'
+    | 'updateAll'
+    | 'deleteAll'
+    | 'updateFirst'
+    | 'deleteFirst'
+    | 'update'
+    | 'delete'
   > {
   readonly where: Writes extends 'none'
     ? (

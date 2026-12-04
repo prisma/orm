@@ -33,6 +33,20 @@ test('a to-many relation updates or deletes one row after where()', () => {
   expectTypeOf(update).toExtend<UserUpdate>();
 });
 
+test('update and delete are typed as updateFirst and deleteFirst', () => {
+  const update: UserUpdate = {
+    posts: (posts) => {
+      const one = posts.where({ id: 1 });
+      expectTypeOf(one.update).toEqualTypeOf(one.updateFirst);
+      expectTypeOf(one.delete).toEqualTypeOf(one.deleteFirst);
+      return [one.update({ title: 'New' }), one.delete()];
+    },
+    profile: (profile) => profile.update({ bio: 'New' }),
+  };
+
+  expectTypeOf(update).toExtend<UserUpdate>();
+});
+
 test('a to-many relation refuses updateFirst() and deleteFirst() without where() and data that sets the parent link', () => {
   const bareUpdate: UserUpdate = {
     // @ts-expect-error

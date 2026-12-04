@@ -41,6 +41,8 @@ userCollection.include('posts', (posts) => {
   posts.create({} as never);
   // @ts-expect-error include refinement collection does not expose updateFirst()
   posts.updateFirst({} as never);
+  expectTypeOf(posts).not.toHaveProperty('update');
+  expectTypeOf(posts).not.toHaveProperty('delete');
   return posts.limit(1);
 });
 

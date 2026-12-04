@@ -56,6 +56,16 @@ describe('writes need a filter', () => {
     expectTypeOf(plain.Post.where((p) => p.id.eq(1)).deleteFirst()).not.toBeAny();
     expectTypeOf(plain.Post.where((p) => p.id.eq(1)).prepared).not.toBeAny();
   });
+
+  test('update and delete are typed as updateFirst and deleteFirst', () => {
+    const posts = Post.published().include('author');
+    expectTypeOf(posts.update).toEqualTypeOf(posts.updateFirst);
+    expectTypeOf(posts.delete).toEqualTypeOf(posts.deleteFirst);
+    // @ts-expect-error update needs a where
+    Post.update({ title: 'x' });
+    // @ts-expect-error delete needs a where
+    Post.delete();
+  });
 });
 
 describe('the row a write returns', () => {
