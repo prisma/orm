@@ -2077,5 +2077,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "6f2e890afc1b6361",
     "reason": "A contract lists the capabilities it requires: `defineContract` takes `requiredCapabilities`, such as `[...mysql8_4, ...mysqlDriver]`, and refuses a contract without it. The upgrade instructions add the list."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Condition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "WhereCallbackResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
   }
 ]

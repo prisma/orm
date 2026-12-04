@@ -622,6 +622,7 @@ export function createMigrateCommand(
           invocation: {
             ...cliInvocation(ctx, args.flags.db),
             rerunArgs: rerunFlags(args.flags),
+            ...ifDefined('targetArgument', args.flags.to),
             ...ifDefined('targetRef', target.refName),
             ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },

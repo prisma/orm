@@ -34,6 +34,7 @@ import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
 import {
   ALL_POLICY,
   execute,
+  executeFromMigrationDirectory,
   failureFields,
   makeCheckPlan,
   makeContract,
@@ -787,13 +788,15 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
     const harness = makeHarness();
     harness.driver.failUpdateManyWith(unauthorized());
 
-    const result = await execute(harness, [
-      dataTransform('backfill-status', { run: () => makeRunPlan() }),
-    ]);
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [dataTransform('backfill-status', { run: () => makeRunPlan() })],
+      { dirName: '20261201T0000_backfill' },
+    );
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      why: expect.stringContaining("change it in the migration's migration.ts"),
+      why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
       meta: {
         operationId: 'data_transform.backfill-status',
         mongoCode: 13,
@@ -832,16 +835,46 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
 
-    const result = await execute(harness, [renameCollection('events', 'occasions')]);
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [renameCollection('events', 'occasions')],
+      { dirName: '20261201T0000_occasions' },
+    );
 
     expect(harness.ddlCalls).toEqual([]);
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, in its migration.ts put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation, run node on that migration.ts, and then drop occasions and run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration, give the model another temporary name that the database does not have, and plan again. The failed apply changed nothing.',
+      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then plan again. The failed apply changed nothing.',
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
+  });
+
+  it("names no migration.ts for an extension's migration, whose operations come from its package", async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
+
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [renameCollection('events', 'occasions')],
+      { dirName: '20261201T0000_occasions', spaceId: 'audit' },
+    );
+
+    expect(result.assertNotOk().why).toBe(
+      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The failed apply changed nothing.',
+    );
+  });
+
+  it('names no migration.ts when db update made the rename, which writes none', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
+
+    const result = await execute(harness, [renameCollection('events', 'occasions')]);
+
+    expect(result.assertNotOk().why).toBe(
+      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If occasions is a temporary name that a refused rename suggested, you can instead give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then run the command again. The failed apply changed nothing.',
+    );
   });
 });
 

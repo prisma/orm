@@ -114,7 +114,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     targetId: options.targetId,
     extensions: options.extensions ?? [],
     policy: DB_UPDATE_POLICY,
-    invocation: options.invocation,
+    invocation: { ...options.invocation, dryRun: options.mode === 'plan' },
     action: 'dbUpdate',
     mode: options.mode,
     statements: options.statements ?? [],

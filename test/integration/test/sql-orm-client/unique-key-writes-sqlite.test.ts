@@ -211,6 +211,35 @@ describe('integration/updateAll and updateAndCount with a callback on SQLite', (
   );
 });
 
+describe('integration/updateFirst with a callback on SQLite', () => {
+  it(
+    'sets a plain value, a column and raw SQL in one UPDATE and returns the row',
+    async () => {
+      await withSqlite(async ({ users, statements }) => {
+        const updated = await users
+          .where({ id: 1 })
+          .select('id', 'name', 'email')
+          .updateFirst((u, { fns }) => ({
+            name: 'Edited',
+            email: u.name,
+            id: fns.raw`${u.id} + 10`.returns('sqlite/integer@1'),
+          }));
+        const sent = statements.splice(0);
+
+        expect({ updated, sent, stored: await everyUser(users) }).toEqual({
+          updated: { id: 11, name: 'Edited', email: 'Ada' },
+          sent: [`${callbackSet} RETURNING "id", "name", "email"`],
+          stored: [
+            { id: 2, name: 'Grace', email: 'grace@example.com' },
+            { id: 11, name: 'Edited', email: 'Ada' },
+          ],
+        });
+      });
+    },
+    timeouts.databaseOperation,
+  );
+});
+
 const everyUser = (users: Harness['users']) =>
   users
     .select('id', 'name', 'email')

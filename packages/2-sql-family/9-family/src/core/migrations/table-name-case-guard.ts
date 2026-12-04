@@ -3,6 +3,7 @@ import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { joinedList, thenEmit } from './plan-text';
 import type { TableRename, TableRenameRequest } from './resolve-table-rename';
 import type { SqlPlannerConflict } from './types';
 
@@ -97,7 +98,7 @@ export function detectTableNameCaseChanges(input: {
     conflicts.push({
       kind: 'tableNameCaseChanged',
       summary: `${TABLE_NAME_CASE_CHANGED_CODE}: table "${create.tableName}" would be created and table "${drop.tableName}" dropped. Prisma 8 changed the default table name: a model with no @@map now names its table verbatim, so model ${create.tableName} points at "${create.tableName}" instead of "${drop.tableName}".`,
-      why: `To keep table "${drop.tableName}" and its rows, add @@map("${drop.tableName}") to model ${create.tableName} (or run the add-model-map codemod over the schema) and plan again. To rename the table and keep its rows instead: in a project with migration history, make the rename its own schema change, create its migration with prisma migration new --from <hash of the migration the database is at>, and add ${renameCall} to the migration's operations, which renames the table and the objects named after it; in a project that uses db update, rename it by hand with ${input.renameByHandStatements({ namespaceId: create.namespaceId, from: drop.tableName, to: create.tableName }).join('; ')}, then run db update again.`,
+      why: `To keep table "${drop.tableName}" and its rows, ${thenEmit(`add @@map("${drop.tableName}") to model ${create.tableName} in the contract source, or run the add-model-map codemod over the contract source`)}; then plan again. To rename the table and keep its rows instead, in a project with migration history: ${thenEmit('make the rename its own change of the contract source')}; then create its migration with \`prisma migration new --from <hash of the migration the database is at>\`; then add ${renameCall} to the migration's operations, which renames the table and the objects named after it. In a project that uses db update, rename the table by hand with ${joinedList(input.renameByHandStatements({ namespaceId: create.namespaceId, from: drop.tableName, to: create.tableName }))}; then run \`prisma db update\`.`,
       location: {
         namespaceId: create.namespaceId,
         entityKind: 'table',
