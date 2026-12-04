@@ -518,10 +518,14 @@ Export subpaths: `@prisma/orm-extension-supabase/pack`, `@prisma/orm-extension-s
 
 The concept: pull a contract source out of an existing PostgreSQL database and continue from there. Only PostgreSQL supports `contract infer`; for SQLite, MySQL, MariaDB or MongoDB, follow [existing-engine adoption](quickstart.md#other-existing-database-engines) instead. `prisma contract infer --db <url>` reads the live PostgreSQL schema and writes a `contract.prisma` file. It stops there — follow it with `contract emit` and (when the schema matches a pinned hash) `db sign` as separate steps.
 
+Keep the current project's config and use its configured PSL contract path as `--output`; the example below uses the scaffold default. For a blank TypeScript source, configure a PSL path first using the PostgreSQL entry in [Key Concepts](#key-concepts). Preserve nonempty authored contracts during connection recovery. The [PostgreSQL adoption workflow](quickstart.md#workflow--brownfield-db-existing-database-no-contract) covers review, schema verification and signing without forcing changes to the existing database.
+
 ```bash
-pnpm prisma contract infer --db "$DATABASE_URL" --output ./src/prisma/contract.prisma
+pnpm prisma contract infer --output ./src/prisma/contract.prisma
 pnpm prisma contract emit
 ```
+
+`contract infer` uses the connection from `prisma.config.ts`; load its environment settings as shown in [Key Concepts](#key-concepts). A shell does not load `.env` just because the config does, so omit `--db "$DATABASE_URL"` when the variable exists only in `.env`. An intentional `--db <url>` override requires the URL in the calling process. `contract emit` runs offline.
 
 Infer captures indexes at full fidelity — expression, partial (`where:`), unique non-constraint, `type:`/`options:` — adopting each under `map:` with the live name, except that a name shaped like a wire name whose hash recomputes from the content re-detects as wire-named and emits `name:` with the prefix. RLS surfaces too: `@@rls` on RLS-enabled models, and every policy as a `policy_<operation>` block with `@@map("<live name>")`, verbatim predicate reprints, and `permissive = false` for RESTRICTIVE rows (a policy whose role name can't be spelled as a PSL identifier is skipped with a comment note). Replacing an adopted `map:` with the plain wire spelling later converges via a single rename migration.
 
