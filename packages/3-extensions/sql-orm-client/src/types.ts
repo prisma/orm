@@ -250,7 +250,8 @@ type FieldCondition<ConditionCodecId extends string, N extends boolean> = Expres
   nullable: true extends N ? true : false;
 }>;
 
-type ConditionMethodFns<
+/** The comparison methods that return an expression of the contract's boolean codec, nullable when the field or an operand is, except `isNull`, `isNotNull` and a comparison with `null`, which never are. A field of the model accessor uses these, so its comparison is accepted as a filter and wherever an expression of that codec is. */
+type TypedComparisonMethodFns<
   T,
   CodecId extends string,
   ListOperand,
@@ -314,10 +315,11 @@ export type ComparisonMethodFns<
   ConditionCodecId extends string = never,
   FieldNullable extends boolean = boolean,
 > = [ConditionCodecId] extends [never]
-  ? NodeMethodFns<T, CodecId, ListOperand>
-  : ConditionMethodFns<T, CodecId, ListOperand, ConditionCodecId, FieldNullable>;
+  ? UntypedComparisonMethodFns<T, CodecId, ListOperand>
+  : TypedComparisonMethodFns<T, CodecId, ListOperand, ConditionCodecId, FieldNullable>;
 
-type NodeMethodFns<T, CodecId extends string, ListOperand> = {
+/** The comparison methods that return a syntax-tree node, which has no codec and no nullability and is accepted only as a filter. The result of an operation on a field and the comparisons of `having` use these. */
+type UntypedComparisonMethodFns<T, CodecId extends string, ListOperand> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   neq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   gt(value: T | NullableColumnOperand<CodecId>): AnyExpression;
