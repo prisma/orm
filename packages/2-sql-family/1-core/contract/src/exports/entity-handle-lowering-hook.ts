@@ -1,4 +1,5 @@
 export {
+  belongsToModelTable,
   type EntityHandleLoweringInput,
   type LoweredPackEntity,
   type PackEntityHandle,
@@ -9,6 +10,7 @@ export {
   type ResolvedPslModelRefs,
   requiresNameUniqueAcrossNamespaces,
   type SqlEntityHandleLoweringContribution,
+  type SqlModelTableEntityOutput,
   type SqlNameUniqueAcrossNamespacesOutput,
   type SqlPslEntityPlacementOutput,
 } from '../entity-handle-lowering-hook';

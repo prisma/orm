@@ -116,6 +116,22 @@ export interface SqlNameUniqueAcrossNamespacesOutput {
   readonly nameUniqueAcrossNamespaces: true;
 }
 
+/**
+ * An entity-type output whose entities belong to the table of a model: the model a model attribute is declared on, or a model a block names. The PSL interpreter refuses such an entity for a single-table variant, because the variant shares its table with its base and the other variants, so the entity would apply to their rows too. An entity that only records which model it is about leaves this out.
+ */
+export interface SqlModelTableEntityOutput {
+  readonly onModelTable: true;
+}
+
+export function belongsToModelTable(output: unknown): output is SqlModelTableEntityOutput {
+  return (
+    typeof output === 'object' &&
+    output !== null &&
+    'onModelTable' in output &&
+    output.onModelTable === true
+  );
+}
+
 export function requiresNameUniqueAcrossNamespaces(
   output: unknown,
 ): output is SqlNameUniqueAcrossNamespacesOutput {
