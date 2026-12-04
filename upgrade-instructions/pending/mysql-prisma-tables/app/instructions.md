@@ -31,7 +31,7 @@ SELECT space, core_hash FROM _prisma_marker ORDER BY space;
 SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space;
 ```
 
-A database role that was granted `SELECT` on `_prisma_marker` and `_prisma_ledger` by name, such as an application's runtime role, loses those grants when the first command drops the tables, and has none on the new ones. Until it does, every read it makes of Prisma's tables fails: the application's check on first use warns with `CONTRACT.SIGNATURE_READ_FAILED`, and `db verify`, `migration status` and `migration log` fail with it or with `CONTRACT.DATABASE_POLICIES_READ_FAILED`. Tell the user to grant that role `SELECT` on `prisma_signatures`, `prisma_config` and `prisma_ledger` once the first command has run. Before then, the role is told the database is behind (`CONTRACT.PRISMA_SPACE_BEHIND`).
+A database role that was granted `SELECT` on `_prisma_marker` and `_prisma_ledger` by name, such as an application's runtime role, has no grant on the new tables. Until it gets one, the application's check on first use warns, and `db verify`, `migration status` and `migration log` run as that role fail. Tell the user to grant that role `SELECT` on `prisma_signatures`, `prisma_config` and `prisma_ledger`, and to revoke its grants on `_prisma_marker` and `_prisma_ledger` once the first command has moved them: MySQL and MariaDB keep a grant on a dropped table, and it applies again if a release candidate's tool creates the table again.
 
 While `_prisma_marker` or `_prisma_ledger` exists, the first command checks what depends on them before it drops them.
 

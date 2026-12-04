@@ -179,7 +179,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
         const { signaturesTable, unfinishedMove } = await readPrismaTablesState(driver);
         if (unfinishedMove !== undefined) throw errorUnfinishedMove(unfinishedMove);
         const signatures = new Map<string, ContractSignatureRecord>();
-        if (signaturesTable?.exists !== true) return signatures;
+        if (signaturesTable === 'missing' || signaturesTable === 'refused') return signatures;
         for (const row of await selectSignatureRows(driver, undefined)) {
           const space = String(row['space']);
           signatures.set(

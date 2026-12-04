@@ -11,6 +11,7 @@ export {
 } from '../core/prisma-tables';
 export {
   errorUnfinishedMove,
+  type MoveProgress,
   type PrismaTablesState,
   readPrismaTablesState,
   readSignaturesTable,

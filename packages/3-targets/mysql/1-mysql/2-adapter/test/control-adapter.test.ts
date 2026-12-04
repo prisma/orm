@@ -367,7 +367,11 @@ describe('MysqlControlAdapter', () => {
       const adapter = createAdapter();
       const behind = {
         code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        why: expect.stringMatching(/^They are in the table `_prisma_marker`,/),
+        why: expect.stringMatching(
+          signaturesErrno === ER_NO_SUCH_TABLE
+            ? /^They are in the table `_prisma_marker`, where the release candidates of Prisma 8 kept them\. This release/
+            : /^They are in the table `_prisma_marker`, .* unless a command of this release has already moved them .* grant this role SELECT on `prisma_signatures`, `prisma_config` and `prisma_ledger`, and revoke its grants on the table `_prisma_marker`/,
+        ),
       };
       await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(behind);
       await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(behind);

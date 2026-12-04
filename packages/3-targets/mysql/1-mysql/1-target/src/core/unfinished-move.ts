@@ -10,10 +10,19 @@ import {
 } from './prisma-tables';
 import { quoteIdentifier } from './sql-utils';
 
-/** A move of Prisma's records out of the release candidates' tables that has not finished: the release candidates' tables still there, and whether a run of the move stopped part way, which is so once it has created `prisma_signatures`, its first table, with the columns every release reads. */
+/**
+ * How far a move of Prisma's records out of the release candidates' tables got, as the role reading them can tell:
+ *
+ * - `not-started`: no run has created `prisma_signatures` as Prisma's first migration does;
+ * - `stopped-part-way`: a run created it, its first table, and stopped before it finished;
+ * - `unknown`: the role may not read `prisma_signatures`, so the move may also have finished, and the release candidates' tables seen were created again by a release candidate's tool.
+ */
+export type MoveProgress = 'not-started' | 'stopped-part-way' | 'unknown';
+
+/** A move of Prisma's records out of the release candidates' tables that has not finished, or may not have: the release candidates' tables still there, and how far it got. */
 export interface UnfinishedMove {
   readonly tablesLeft: readonly string[];
-  readonly stoppedPartWay: boolean;
+  readonly progress: MoveProgress;
 }
 
 /** Whether a statement's one value is true, as MySQL and MariaDB return a boolean: a number or its text. */
@@ -33,25 +42,19 @@ const PRISMA_SPACE_SIGNATURE_COLUMN_TYPES: Readonly<
   invariants: 'text',
 };
 
-/** What a database's `prisma_signatures` is: missing, the table Prisma's first migration created, or a table of that name that Prisma did not create. */
-export interface SignaturesTable {
-  readonly exists: boolean;
-  /** Whether the table has the columns, with their data types, that every release reads the Prisma space's row through, as the first migration's own check of the table asks. */
-  readonly isPrismas: boolean;
-}
+/** What a database's `prisma_signatures` is: missing, the table Prisma's first migration created (it has the columns, with their data types, that every release reads the Prisma space's row through, as the migration's own check of the table asks), or a table of that name Prisma did not create. */
+export type SignaturesTable = 'missing' | 'created-by-prisma' | 'other';
 
-/**
- * What Prisma's tables say before a reader reads them: what `prisma_signatures` is, and the move out of the release candidates' tables when it has not finished. `signaturesTable` is `undefined` when the role may not read `prisma_signatures` and a release candidate's table is there: a database not yet brought up to date, read by a role granted only the release candidates' tables.
- */
+/** What Prisma's tables say before a reader reads them: what `prisma_signatures` is, or `refused` when the role may not read it and a release candidate's table is there, and the move out of the release candidates' tables when it has not finished, or may not have. */
 export interface PrismaTablesState {
-  readonly signaturesTable: SignaturesTable | undefined;
+  readonly signaturesTable: SignaturesTable | 'refused';
   readonly unfinishedMove: UnfinishedMove | undefined;
 }
 
 /** What `prisma_signatures` is. A table the role may not read fails the read, as {@link prismaTableExists} does. */
 export async function readSignaturesTable(driver: PrismaTablesQuery): Promise<SignaturesTable> {
   if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-    return { exists: false, isPrismas: false };
+    return 'missing';
   }
   const pairs = PRISMA_SPACE_SIGNATURE_COLUMNS.map(() => '(?, ?)').join(', ');
   const { rows } = await driver.query<Record<string, unknown>>(
@@ -64,7 +67,7 @@ export async function readSignaturesTable(driver: PrismaTablesQuery): Promise<Si
       ]),
     ],
   );
-  return { exists: true, isPrismas: holds(rows) };
+  return holds(rows) ? 'created-by-prisma' : 'other';
 }
 
 async function prismaSpaceRowExists(driver: PrismaTablesQuery): Promise<boolean> {
@@ -93,7 +96,7 @@ async function releaseCandidateTablesLeft(driver: PrismaTablesQuery): Promise<re
 /**
  * What Prisma's tables say before a reader reads them. MySQL commits each statement of the `_prisma` space's first migration as it runs, so a run that stopped part way leaves a release candidate's table beside the new ones. The move has finished once `prisma_signatures` has the `_prisma` space's row, which only the runner writes, after the migration's last statement drops `_prisma_marker`; a release candidate's table seen after that was created again by a release candidate's tool, which creates both tables whenever it changes or signs a database, and holds nothing this release reads, so it is not looked at: a role need not be able to read it.
  *
- * Every table is asked of the server, not of `information_schema`, which hides a table the role holds no grant on, so a role that may not read a table fails instead of taking it as missing. The one exception is a role refused `prisma_signatures` that can see a release candidate's table: that database is behind whatever `prisma_signatures` holds, and saying so names what to run, where the refusal would name a table the user has not heard of. That role is typically one granted the release candidates' tables by name, before the move created the new ones.
+ * Every table is asked of the server, not of `information_schema`, which hides a table the role holds no grant on, so a role that may not read a table fails instead of taking it as missing. The one exception is a role refused `prisma_signatures` that can see a release candidate's table, typically one granted the release candidates' tables by name before the move created the new ones. Its read reports the move with progress `unknown`, whose message says both what to run and what to grant, where the refusal would name a table the user may not have heard of.
  */
 export async function readPrismaTablesState(driver: PrismaTablesQuery): Promise<PrismaTablesState> {
   let signaturesTable: SignaturesTable;
@@ -103,11 +106,12 @@ export async function readPrismaTablesState(driver: PrismaTablesQuery): Promise<
     const left = await releaseCandidateTablesLeft(driver).catch(() => []);
     if (left.length === 0) throw refusal;
     return {
-      signaturesTable: undefined,
-      unfinishedMove: { tablesLeft: left, stoppedPartWay: false },
+      signaturesTable: 'refused',
+      unfinishedMove: { tablesLeft: left, progress: 'unknown' },
     };
   }
-  if (signaturesTable.isPrismas && (await prismaSpaceRowExists(driver))) {
+  const createdByPrisma = signaturesTable === 'created-by-prisma';
+  if (createdByPrisma && (await prismaSpaceRowExists(driver))) {
     return { signaturesTable, unfinishedMove: undefined };
   }
   const left = await releaseCandidateTablesLeft(driver);
@@ -116,7 +120,7 @@ export async function readPrismaTablesState(driver: PrismaTablesQuery): Promise<
     unfinishedMove:
       left.length === 0
         ? undefined
-        : { tablesLeft: left, stoppedPartWay: signaturesTable.isPrismas },
+        : { tablesLeft: left, progress: createdByPrisma ? 'stopped-part-way' : 'not-started' },
   };
 }
 
@@ -128,16 +132,24 @@ export function releaseCandidateTablesNamed(tables: readonly string[]): string {
     : `the tables ${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
 }
 
-/** `CONTRACT.PRISMA_SPACE_BEHIND` for a move that has not finished, naming only the release candidates' tables still there. */
+/** `CONTRACT.PRISMA_SPACE_BEHIND` for a move that has not finished, or may not have, naming only the release candidates' tables still there. */
 export function errorUnfinishedMove(move: UnfinishedMove): CliStructuredError {
-  if (!move.stoppedPartWay) {
-    return errorPrismaTablesFromEarlierRelease({
-      ...PRISMA_TABLES_LOCATIONS,
-      releaseCandidateLocation: releaseCandidateTablesNamed(move.tablesLeft),
-    });
+  const left = releaseCandidateTablesNamed(move.tablesLeft);
+  switch (move.progress) {
+    case 'not-started':
+      return errorPrismaTablesFromEarlierRelease({
+        ...PRISMA_TABLES_LOCATIONS,
+        releaseCandidateLocation: left,
+      });
+    case 'stopped-part-way':
+      return errorPrismaSpaceBehind({
+        why: `They were being moved from ${left}, where the release candidates of Prisma 8 kept them, into ${PRISMA_TABLES_LOCATIONS.location}, and the move stopped part way, so this release cannot read which contract the database matches until it has finished.`,
+        meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+      });
+    case 'unknown':
+      return errorPrismaSpaceBehind({
+        why: `They are in ${left}, where the release candidates of Prisma 8 kept them, unless a command of this release has already moved them into ${PRISMA_TABLES_LOCATIONS.location}: this role may not read \`${PRISMA_TABLE_NAMES.signatures}\`, so this release cannot tell which. If the command that brings the database up to date finds nothing to do, grant this role SELECT on ${PRISMA_TABLES_LOCATIONS.location}, and revoke its grants on ${left}, which a release candidate's tool created again.`,
+        meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+      });
   }
-  return errorPrismaSpaceBehind({
-    why: `They were being moved from ${releaseCandidateTablesNamed(move.tablesLeft)}, where the release candidates of Prisma 8 kept them, into ${PRISMA_TABLES_LOCATIONS.location}, and the move stopped part way, so this release cannot read which contract the database matches until it has finished.`,
-    meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
-  });
 }

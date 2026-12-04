@@ -86,8 +86,10 @@ export async function readSignatureResult(
       if (state.unfinishedMove !== undefined) {
         return { kind: 'earlier-release', move: state.unfinishedMove };
       }
-      if (state.signaturesTable?.exists !== true) return { kind: 'no-table' };
-      if (isPrismaSpace(space) && !state.signaturesTable.isPrismas) return { kind: 'absent' };
+      if (state.signaturesTable !== 'created-by-prisma' && state.signaturesTable !== 'other') {
+        return { kind: 'no-table' };
+      }
+      if (isPrismaSpace(space) && state.signaturesTable === 'other') return { kind: 'absent' };
       const [row] = await selectSignatureRows(driver, space);
       return row === undefined
         ? { kind: 'absent' }

@@ -296,10 +296,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
    */
   async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
     const { signaturesTable, unfinishedMove } = await readPrismaTablesState(driver);
-    if (unfinishedMove !== undefined && (unfinishedMove.stoppedPartWay || !signaturesTable)) {
+    if (unfinishedMove !== undefined && unfinishedMove.progress !== 'not-started') {
       throw errorUnfinishedMove(unfinishedMove);
     }
-    const missing: string[] = signaturesTable?.exists ? [] : [PRISMA_TABLE_NAMES.signatures];
+    const missing: string[] = signaturesTable === 'missing' ? [PRISMA_TABLE_NAMES.signatures] : [];
     for (const table of [PRISMA_TABLE_NAMES.config, PRISMA_TABLE_NAMES.ledger]) {
       if (!(await prismaTableExists(driver, table))) missing.push(table);
     }
