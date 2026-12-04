@@ -57,7 +57,7 @@ export function numericOperationEntry<
   return {
     impl: blindCast<
       NumericOperationEntry<CT, ResultCodecIds>['impl'],
-      'one implementation serves both generic overloads: it reads the result codec and nullability at run time from the arguments the overloads type'
+      'one implementation serves both generic overloads: nullability is read from the arguments, and the result codec from resultCodecId, which the target writes to agree with ResultCodecIds'
     >(impl),
   };
 }
