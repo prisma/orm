@@ -5101,5 +5101,50 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9ed277b37c6b7a2b",
     "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "72bf5ea0ac4eca3f",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6facac51596ef423",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./family/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "00a84dcd755bc654",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "SqlControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a908b1e4c16bee1d",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "SqlControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "72bf5ea0ac4eca3f",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
   }
 ]

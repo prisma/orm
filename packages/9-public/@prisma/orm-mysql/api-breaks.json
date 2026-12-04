@@ -942,7 +942,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/contract-free`, which publishes the same module. That module no longer exports `buildControlTableBootstrapQueries` or `buildSignMarkerBootstrapQueries`: on MySQL and MariaDB the first migration of the target's `_prisma` contract space now creates Prisma's own tables, so code that ran their statements applies the space instead."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/contract-free`, which publishes the same module. That module no longer exports `buildControlTableBootstrapQueries` or `buildSignBootstrapQueries`, which release candidates before `8.0.0-rc.26` called `buildSignMarkerBootstrapQueries`: on MySQL and MariaDB the first migration of the target's `_prisma` contract space now creates Prisma's own tables, so code that ran their statements applies the space instead."
   },
   {
     "path": "./target/control",

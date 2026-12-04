@@ -1309,6 +1309,12 @@
       "reason": "The names of the tables MySQL and MariaDB keep Prisma's own records in. A caller passes them where a table of Prisma's is named; a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
     },
     {
+      "package": "@prisma/orm-target-mysql",
+      "type": "ReleaseCandidateTableName",
+      "status": "closed",
+      "reason": "The names of the tables the release candidates of Prisma 8 kept Prisma's own records in on MySQL and MariaDB. Those releases have shipped, so the set is fixed: no later release adds a name to it."
+    },
+    {
       "package": "@prisma/orm-target-sqlite",
       "type": "PrismaTableName",
       "status": "input",
