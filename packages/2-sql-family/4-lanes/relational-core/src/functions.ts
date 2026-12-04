@@ -46,17 +46,24 @@ type CodecTypes = Record<string, { readonly input: unknown }>;
 
 export type BooleanCodecId<CT extends CodecTypes> = CodecIdsWithTrait<CT, ['boolean']>;
 
+const booleanCodecIds = new WeakMap<ExecutionContext, string>();
+
 export function booleanCodecIdOf<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
 ): BooleanCodecId<ExtractCodecTypes<TContract>> {
-  const descriptor = [...context.codecDescriptors.values()].find(({ traits }) =>
-    traits.includes('boolean'),
-  );
-  assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
+  let codecId = booleanCodecIds.get(context);
+  if (codecId === undefined) {
+    const descriptor = [...context.codecDescriptors.values()].find(({ traits }) =>
+      traits.includes('boolean'),
+    );
+    assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
+    codecId = descriptor.codecId;
+    booleanCodecIds.set(context, codecId);
+  }
   return blindCast<
     BooleanCodecId<ExtractCodecTypes<TContract>>,
     'the descriptor registry of a context is built from its contract, so its codec with the boolean trait is the one the contract codec types name'
-  >(descriptor.codecId);
+  >(codecId);
 }
 
 export type BooleanCodecType<CT extends CodecTypes, N extends boolean = boolean> = {

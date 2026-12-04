@@ -157,7 +157,7 @@ describe('integration/Boolean on sqlite', () => {
   it("builds the ORM's fns.and with a filter operand as a nullable condition of SQLite's boolean codec", () => {
     let returnType: unknown;
     accounts().where((account, { fns }) => {
-      const condition = fns.and(account.active, account.id.eq(1));
+      const condition = fns.and(account.active, account.memberships.some());
       returnType = condition.returnType;
       return condition;
     });
@@ -252,5 +252,24 @@ describe('integration/Boolean on sqlite', () => {
         },
       },
     });
+  });
+
+  it('stores a field comparison set as the value of a Boolean field by updateAll', async () => {
+    await accounts().create({ id: 30, active: true, admin: null });
+    await accounts().create({ id: 31, active: false, admin: null });
+    await accounts()
+      .where((account) => account.id.gte(30))
+      .updateAll((account) => ({ active: account.id.gt(30) }));
+    const rows = await accounts()
+      .select('id', 'active')
+      .where((account) => account.id.gte(30))
+      .orderBy((account) => account.id.asc())
+      .all();
+
+    expect(rows).toEqual([
+      { id: 30, active: false },
+      { id: 31, active: true },
+    ]);
+    database!.exec('delete from account where id >= 30');
   });
 });

@@ -121,8 +121,12 @@ db.Post
 
 - `fns` is the SQL query builder's function surface for the contract: `eq`, `and`, `or`, `in`, `exists`, `raw` and every query operation the target and extensions register. It accepts ORM fields as expressions, as in `fns.eq(p.title, 'x')`. For conditions:
   - Conditions combine in both directions. The package's `and`, `or` and `not` take ORM conditions such as `p.title.ilike('%x%')` and conditions from `fns`. `fns.and` and `fns.or` take both too, as in `fns.or(p.title.ilike('%x%'), fns.eq(p.id, 1))`. `fns` has no `not`; use the package's `not`.
-  - A condition from `fns` is an expression of the contract's boolean codec. It is nullable only when an operand is. An ORM condition, whose nullability is not known, counts as a nullable operand of `fns.and` or `fns.or`.
-  - A `where` callback can return a condition from `fns` as it is, and a boolean field too, such as `where((p) => p.published)`, on every target.
+  - A comparison on a field, such as `p.views.gt(100)`, and a condition from `fns` are expressions of the contract's boolean codec (`pg/bool@1` on Postgres, `mysql/boolean@1` on MySQL and MariaDB, `sqlite/boolean@1` on SQLite). A condition is nullable only when an operand is: a comparison is nullable when the field or its operand is nullable, and `isNull()`, `isNotNull()`, `eq(null)` and `neq(null)` never are. A predicate operation that the target or an extension registers, such as `p.title.ilike('%x%')`, and a relation filter such as `p.posts.some()` return syntax-tree nodes (`AnyExpression`), whose nullability is not known, so each counts as a nullable operand of `fns.and` or `fns.or`.
+  - What the package's `and`, `or` and `not` return depends on the types TypeScript gives their operands where they are called:
+    - Each operand written as its own argument and typed as an expression, as in `and(p.views.gt(1), p.id.eq(2))`: an expression of the operands' codec, nullable when an operand is. `not(x)` has the codec and nullability of `x`.
+    - An operand typed as a node, as in `and(p.posts.some(), p.id.eq(2))`, or no operand: a node (`AndExpr`, `OrExpr`, or `AnyExpression` for `not`).
+    - Otherwise, a spread of an array variable of comparisons or conditions with no typed operand before it, as in `and(...conditions)`, or operands typed `Condition<Contract>`, with no operand typed as a node: a node or an expression, since either can be the value. A method of a node is not available on it: write `not(and(...conditions))`, not `and(...conditions).not()`.
+  - A `where` callback and the filter of `first` and `firstOrThrow`, typed to return a `WhereCallbackResult<Contract>`, and the predicate of a relation filter, typed to return a `Condition<Contract>`, return a node or an expression of the contract's boolean codec. Both types take the contract and are exported by `@prisma/orm-family-sql/orm-client` and by the `orm-client` path of each target's package. Such an expression is, for example, a comparison, a condition from `fns` or a boolean field (`where((p) => p.published)`). An expression of another codec, such as `where((p) => p.title)`, is a compile error. A reusable condition is typed the same way: `(p: ModelAccessor<Contract, 'Post'>): Condition<Contract> => p.views.gt(100)`.
 
   For `orderBy`, a value that a query operation returns and that is not a condition has `asc()` and `desc()`, beside the methods it already has. Every result of `fns.raw` has them too.
 
@@ -163,6 +167,7 @@ The model's fields and the results of `fns` are expressions. A returned expressi
 - a plain value, such as `'Draft'`;
 - another field of the model with the same codec, such as `p.title`;
 - the result of an `fns` function whose result has the field's codec, such as `fns.fullTextHeadline(p.title, q)` for a field whose codec is `pg/text@1`;
+- for a Boolean field, a comparison on a field, such as `{ published: p.views.gt(100) }`, or a combination of comparisons and Boolean fields with `and`, `or` and `not`. A comparison is nullable when its field, its argument or an element of the list that `in` or `notIn` takes is nullable, except `isNull()`, `isNotNull()`, `eq(null)` and `neq(null)`, which never are; a combination is nullable when one of its operands is; and a nullable one is a type error for a field that is not nullable;
 - `fns.raw` with `.returns(codecId)` naming the field's codec. Without `.returns(...)` the value is a type error. `.returns('pg/int4@1')` types the value as not nullable; `.returns({ codecId: 'pg/int4@1', nullable: true })` declares a nullable one. A field interpolated into `fns.raw`, such as `${p.views}`, is rendered as its column, and an interpolated plain value is bound. The ORM has no arithmetic functions, so an increment is written with `fns.raw`, as in the example.
 
 A field's codec id is the `codecId` of its column in the emitted `contract.d.ts` and `contract.json`. It differs per target: an `Int` field is `pg/int4@1` on Postgres, `sqlite/integer@1` on SQLite and `mysql/int@1` on MySQL and MariaDB.
@@ -177,14 +182,15 @@ These are type errors:
 - in `updateFirst`, a relation set to a value that is not a callback, such as `{ comments: 1 }`;
 - an expression whose type marks it as a list (`many: true`) for a field that is not a list;
 - a relation's `count()`, such as `{ views: p.comments.count() }`, which is [an ordering value for `orderBy`](#ordering-by-a-relation), not an expression;
-- an operation called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;
+- an operation of the target or an extension called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;
 - the discriminator, the field whose value names a polymorphic model's variant. It is also refused at run time with `ORM.FIELD_IMMUTABLE`, as in the object form.
 
 These are not checked:
 
 - the values of an expression that has no input type, such as `fns.raw` or the result of an `fns` function: only its codec and nullability are checked;
 - the parameters of a column type, such as a length, a precision or a vector dimension, are not compared; the database's own assignment rules apply;
-- `.returns(...)` declares a codec, and the declared codec is not compared with whether the field is a list, so an `fns.raw` that declares the element codec of a list field is accepted for that field; Postgres, the only target with list fields, then decides whether the value the SQL produces fits the column.
+- `.returns(...)` declares a codec, and the declared codec is not compared with whether the field is a list, so an `fns.raw` that declares the element codec of a list field is accepted for that field; Postgres, the only target with list fields, then decides whether the value the SQL produces fits the column;
+- a comparison, or a combination of comparisons and Boolean fields with `and`, `or` and `not`, is accepted for a list field of the boolean codec, such as a `Boolean[]` field, as for a Boolean field; Postgres then decides whether the single boolean fits the column.
 
 When the contract does not require `db.returning`, as on MySQL and MariaDB, `updateFirst` and `updateAll` refuse a call that sets a key column by an expression, in the callback or the object form, including a copy of another field, with `ORM.CAPABILITY_MISSING`, and send no statement. They read the rows back by their key values, and they know a key value they bind as a parameter but not one the database computes from an expression. A key column here is a column of the key the rows are read back by: the primary key, or for a table without one, the first unique constraint whose columns are all `NOT NULL`, in the order the contract lists the constraints. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
 
