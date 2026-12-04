@@ -16,6 +16,7 @@ export async function startPostgresServer(): Promise<PostgresServer> {
   const server = await startPrismaDevServer({
     databaseConnectTimeoutMillis: 1000,
     databaseIdleTimeoutMillis: 30_000,
+    extensions: 'none',
   });
   const url = new URL(server.database.connectionString);
   url.searchParams.delete('sslmode');

@@ -20,11 +20,11 @@ import {
   postgres18,
   postgresDriver,
 } from '@internal/postgres/contract-builder';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
 import supabase from '../src/runtime/supabase';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 const pgUuid = { many: false, codecId: 'pg/uuid@1', dataType: 'pg/uuid', nullable: false } as const;
 const fixtureJwt = 'fixture-jwt-signing-input-not-a-real-credential';
@@ -44,10 +44,10 @@ function buildAppContract() {
 }
 
 describe('service_role reads auth.refresh_tokens via the .supabase secondary root', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
   }, timeouts.spinUpPpgDev);
 
   afterEach(async () => {
@@ -60,7 +60,6 @@ describe('service_role reads auth.refresh_tokens via the .supabase secondary roo
       const { connectionString } = database;
 
       await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
         // The narrow grant a real project needs for admin reads through the
         // `.supabase` secondary root: real Supabase gives service_role no
         // table privileges on auth.* (the shim matches those defaults).
