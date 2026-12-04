@@ -2267,7 +2267,7 @@ type RelationUpdateCallback<
 > = (
   model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
-) => ExactUpdateValues<Values, TContract, ModelName, NsId> & {
+) => ExactKeys<Values, ScalarUpdateValues<TContract, ModelName, NsId>> & {
   [K in Extract<keyof Values, ParentLinkFields>]: never;
 };
 
