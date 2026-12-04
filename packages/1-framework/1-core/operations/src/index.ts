@@ -30,48 +30,125 @@ export type OperationDescriptors<T extends OperationEntry = OperationEntry> = Re
   Record<string, OperationDescriptor<T>>
 >;
 
+/** What settling needs to know about a codec: its id, and the traits an operation can claim it by. */
+export interface OperationCodecTraits {
+  readonly codecId: string;
+  readonly traits: readonly string[];
+}
+
+/**
+ * The registered operations, keyed by name and by the codec each applies to.
+ *
+ * An operation attached by traits appears under every settled codec that carries them; one attached to a codec appears under that codec. An operation for list fields, or with no `self`, applies to no codec and appears only in `byName`.
+ */
+export interface SettledOperations<T extends OperationEntry = OperationEntry> {
+  /** For each codec id, the operations that apply to a field of that codec, by name. */
+  readonly byCodecId: ReadonlyMap<string, ReadonlyMap<string, T>>;
+  /** For each name, every operation with that name, in the order they were registered. */
+  readonly byName: ReadonlyMap<string, readonly T[]>;
+}
+
+/**
+ * Collects the operations each component contributes and keys them by name and codec.
+ *
+ * Operations with one name may apply to different codecs, from one component or several, such as a target and its adapter registered under one id. `settle` refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, two that reach one codec.
+ */
 export interface OperationRegistry<T extends OperationEntry = OperationEntry> {
-  register(name: string, descriptor: OperationDescriptor<T>): void;
-  entries(): Readonly<Record<string, T>>;
+  register(name: string, descriptor: OperationDescriptor<T>, contributedBy: string): void;
+  settle(codecs: Iterable<OperationCodecTraits>): SettledOperations<T>;
+}
+
+interface Registered<T> {
+  readonly entry: T;
+  readonly contributedBy: string;
+}
+
+function assertSelfShape(name: string, self: SelfSpec | undefined): void {
+  if (!self) return;
+  const hasCodecId = self.codecId !== undefined;
+  const hasTraits = self.traits !== undefined && self.traits.length > 0;
+  const targetsMany = self.many === true;
+  if (!hasCodecId && !hasTraits && !targetsMany) {
+    throw contractError(
+      'CONTRACT.PACK_CONTRIBUTION_INVALID',
+      `Operation "${name}" self has none of codecId, traits, or many`,
+      { meta: { operation: name } },
+    );
+  }
+  if (hasCodecId && hasTraits) {
+    throw contractError(
+      'CONTRACT.PACK_CONTRIBUTION_INVALID',
+      `Operation "${name}" self has both codecId and traits`,
+      { meta: { operation: name } },
+    );
+  }
+}
+
+function claimsCodec(self: SelfSpec | undefined, codec: OperationCodecTraits): boolean {
+  if (self?.codecId !== undefined) return self.codecId === codec.codecId;
+  if (self?.traits !== undefined) return self.traits.every((trait) => codec.traits.includes(trait));
+  return false;
 }
 
 export function createOperationRegistry<
   T extends OperationEntry = OperationEntry,
 >(): OperationRegistry<T> {
-  const operations: Record<string, T> = Object.create(null);
+  const byName = new Map<string, Registered<T>[]>();
 
   return {
-    register(name: string, descriptor: OperationDescriptor<T>) {
-      if (name in operations) {
-        throw contractError(
-          'CONTRACT.PACK_CONTRIBUTION_INVALID',
-          `Operation "${name}" is already registered`,
-          { meta: { operation: name } },
-        );
-      }
-      if (descriptor.self) {
-        const hasCodecId = descriptor.self.codecId !== undefined;
-        const hasTraits = descriptor.self.traits !== undefined && descriptor.self.traits.length > 0;
-        const targetsMany = descriptor.self.many === true;
-        if (!hasCodecId && !hasTraits && !targetsMany) {
-          throw contractError(
-            'CONTRACT.PACK_CONTRIBUTION_INVALID',
-            `Operation "${name}" self has none of codecId, traits, or many`,
-            { meta: { operation: name } },
-          );
-        }
-        if (hasCodecId && hasTraits) {
-          throw contractError(
-            'CONTRACT.PACK_CONTRIBUTION_INVALID',
-            `Operation "${name}" self has both codecId and traits`,
-            { meta: { operation: name } },
-          );
-        }
-      }
-      operations[name] = descriptor;
+    register(name, descriptor, contributedBy) {
+      assertSelfShape(name, descriptor.self);
+      const registered = byName.get(name) ?? [];
+      registered.push({ entry: descriptor, contributedBy });
+      byName.set(name, registered);
     },
-    entries() {
-      return Object.freeze({ ...operations });
+
+    settle(codecs) {
+      const codecList = [...codecs];
+      const byCodecId = new Map<string, Map<string, T>>();
+      const ownerByCodecAndName = new Map<string, string>();
+
+      const claim = (codecId: string, name: string, { entry, contributedBy }: Registered<T>) => {
+        const key = `${codecId}\u0000${name}`;
+        const owner = ownerByCodecAndName.get(key);
+        if (owner !== undefined) {
+          throw contractError(
+            'CONTRACT.PACK_CONTRIBUTION_INVALID',
+            owner === contributedBy
+              ? `Package "${owner}" provides the operation "${name}" twice for codec "${codecId}". A codec can have only one operation with a name.`
+              : `Packages "${owner}" and "${contributedBy}" both provide the operation "${name}" for codec "${codecId}". A codec can have only one operation with a name. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.`,
+            { meta: { operation: name, codecId, packIds: [...new Set([owner, contributedBy])] } },
+          );
+        }
+        ownerByCodecAndName.set(key, contributedBy);
+        const operations = byCodecId.get(codecId) ?? new Map<string, T>();
+        operations.set(name, entry);
+        byCodecId.set(codecId, operations);
+      };
+
+      for (const [name, registered] of byName) {
+        for (const each of registered) {
+          const self = each.entry.self;
+          if (
+            self?.codecId !== undefined &&
+            !codecList.some((codec) => codec.codecId === self.codecId)
+          ) {
+            claim(self.codecId, name, each);
+          }
+        }
+        for (const codec of codecList) {
+          for (const each of registered) {
+            if (claimsCodec(each.entry.self, codec)) claim(codec.codecId, name, each);
+          }
+        }
+      }
+
+      return {
+        byCodecId,
+        byName: new Map(
+          [...byName].map(([name, registered]) => [name, registered.map(({ entry }) => entry)]),
+        ),
+      };
     },
   };
 }

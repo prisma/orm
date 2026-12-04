@@ -28,7 +28,7 @@ import type {
   QueryOperationTypesFunction,
   ReferentialAction,
 } from '@internal/sql-contract/types';
-import type { UnionToIntersection } from './authoring-type-utils';
+import type { UnionToIntersection } from '@internal/utils/types';
 import type {
   AttributeStageIdFieldNames,
   FieldStateOf,
@@ -128,14 +128,13 @@ type ExtractQueryOperationTypesFromPack<
     : Record<never, never>
   : Record<never, never>;
 
-type PackQueryOperationTypes<Definition> = UnionToIntersection<
-  {
-    [K in keyof AllPacks<Definition>]: ExtractQueryOperationTypesFromPack<
-      AllPacks<Definition>[K],
-      CodecTypesFromDefinition<Definition>
-    >;
-  }[keyof AllPacks<Definition>]
->;
+// One record for each pack that contributes query operations, joined as a union as the emitter writes them, so two packs' operations with one name stay apart.
+type PackQueryOperationTypes<Definition> = {
+  [K in keyof AllPacks<Definition>]: ExtractQueryOperationTypesFromPack<
+    AllPacks<Definition>[K],
+    CodecTypesFromDefinition<Definition>
+  >;
+}[keyof AllPacks<Definition>];
 
 type QueryOperationTypesFromDefinition<Definition> =
   PackQueryOperationTypes<Definition> extends infer Operations extends Record<string, unknown>

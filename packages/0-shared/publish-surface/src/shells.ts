@@ -557,6 +557,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-sql-family/1-core/operations',
           name: '@internal/sql-operations',
           entry: 'operations',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/2-sql-family/1-core/schema-ir',
