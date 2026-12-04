@@ -84,14 +84,14 @@ export const contract = defineContract(
 
 Then run `prisma contract emit` for each contract the extension ships, and commit what it writes. The contract's profile hash, the hash of its capability list, changes; its storage hash, the hash of its tables and columns, does not. Sign each test database that existed before the change again with `prisma db sign --no-advance-ref`, since its signature records the old profile hash. A test that creates its database with `prisma db migrate`, `db init` or `db update`, including a suite that creates a fresh database on each run, needs no change: the command signs it.
 
-**An extension's own contract.** List a key only if something the extension ships fails on a database that lacks it: SQL the extension writes itself, DDL in its own migrations, or a prepared read with includes. Code that only calls the ORM needs no key for the rest: the ORM writes its queries from the application's contract, so without a key an include still works, with one query per relation, and a multi-row insert is split. Add the driver's list, such as `...sqliteDriver`, only if the extension's own code calls `transaction()` with a callback.
+**An extension's own contract.** List a key only if something the extension ships fails on a database that lacks it: SQL the extension writes itself, or DDL in its own migrations. Whether a prepared read with includes is refused depends on the application's list, not the extension's. Code that only calls the ORM needs no key for the rest: the ORM writes its queries from the application's contract, so without a key an include still works, with one query per relation, and a multi-row insert is split. Add the driver's list, such as `...sqliteDriver`, only if the extension's own code calls `transaction()` with a callback.
 
 Each database's package has a table of what each of its versions provides, one row per version: these are its version rows. A key can only be listed for a database whose rows provide it. What fails without each key:
 
 | Key | Provided on | What fails on a database without it |
 | --- | --- | --- |
 | `db.defaultInInsert` | MySQL, MariaDB | SQL the extension writes with `DEFAULT` as a value in a multi-row `INSERT`. |
-| `db.jsonAgg` | MySQL, MariaDB, SQLite | SQL the extension writes that aggregates rows into a JSON array (`JSON_ARRAYAGG`, or `json_group_array` on SQLite). A prepared read with includes (`prepared.all()`, `prepared.first()` or `prepared.firstOrThrow()`) is refused without this key and the next two. |
+| `db.jsonAgg` | MySQL, MariaDB, SQLite | SQL the extension writes that aggregates rows into a JSON array (`JSON_ARRAYAGG`, or `json_group_array` on SQLite). |
 | `db.outerReferencesInDerivedTables` | MySQL, SQLite | SQL the extension writes in which a derived table (a subquery in `FROM`) refers to a column of the outer query. |
 | `db.jsonAggWithoutTruncation` | MySQL, SQLite | SQL the extension writes that relies on an oversized JSON array aggregate failing rather than being cut short. |
 | `db.returning` | SQLite | SQL the extension writes with `RETURNING`. |
