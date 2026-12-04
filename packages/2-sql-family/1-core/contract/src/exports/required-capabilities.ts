@@ -1,5 +1,5 @@
 export {
-  describeConfigValue,
+  describeRefusedValue,
   type RequiredCapabilitiesFix,
   requiredCapabilitiesFix,
   requiredCapabilitiesFor,

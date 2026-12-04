@@ -1,5 +1,5 @@
 import {
-  describeConfigValue,
+  describeRefusedValue,
   type RequiredCapabilitiesFix,
 } from '@internal/sql-contract/required-capabilities';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
@@ -24,7 +24,7 @@ export function contractNeitherPathNorEntry(
   const found =
     contract === undefined
       ? 'The config names no contract.'
-      : `The config's contract is ${describeConfigValue(contract)}, which is neither a path nor a contract entry.`;
+      : `The config's contract is ${describeRefusedValue(contract)}, which is neither a path nor a contract entry.`;
   return structuredError(
     'CONTRACT.ARGUMENT_INVALID',
     `${found} Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or to a Prisma schema's entry:\n\ncontract: { path: './prisma/contract.prisma', ${fix.line} }\n\n${fix.imports}`,

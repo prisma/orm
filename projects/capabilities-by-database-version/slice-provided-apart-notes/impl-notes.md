@@ -98,7 +98,7 @@ The fixes for the code review and the system-design review of phase 3 (`../revie
 ## Round 5 review fixes
 
 - **The entry point `contract-entry-nodes` is now `contract-entry`** (`@internal/family-sql/contract-entry`, published as `@prisma/orm-family-sql/family/contract-entry`).
-- **`describeConfigValue`** is exported once, from `@internal/sql-contract/required-capabilities`; the family's config refusals import it instead of keeping their own copy.
+- **`describeRefusedValue`** is exported once, from `@internal/sql-contract/required-capabilities`; the family's config refusals import it instead of keeping their own copy.
 - **Transactions on MySQL, MariaDB and SQLite are not checked.** No gating was built. The docs now say the driver list states the dependency and that PostgreSQL's client enforces it; `deferred.md` holds the work.
 - **The extension guide's detection** gained a pattern for a file that names a control descriptor or pack descriptor type and has a `capabilities:` member. It does not match runtime adapter or driver source files, which name neither type. It does match a few test helpers that compose both kinds; those lead an agent to a section that says runtime descriptors keep the member, so the false match is harmless.
 - **The extension guide refers to the app guide's key list in words, not with a link.** Pending instructions are published into a combined file per release under `skills/prisma-8/upgrading/`, where a relative link between the two audiences' files would break.

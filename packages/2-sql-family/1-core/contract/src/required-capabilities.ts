@@ -18,25 +18,25 @@ export function requiredCapabilitiesFix(
   };
 }
 
-/** A short rendering of a config value for a refusal: a string quoted, an object as JSON, a function named as one. */
-export function describeConfigValue(entry: unknown): string {
-  switch (typeof entry) {
+/** A short rendering of a value a refusal names: a string quoted, an object as JSON, a function named as one. */
+export function describeRefusedValue(value: unknown): string {
+  switch (typeof value) {
     case 'string':
-      return JSON.stringify(entry);
+      return JSON.stringify(value);
     case 'bigint':
-      return `${entry}n`;
+      return `${value}n`;
     case 'function':
       return 'a function';
     case 'object':
-      return entry === null ? 'null' : describeObject(entry);
+      return value === null ? 'null' : describeObject(value);
     default:
-      return String(entry);
+      return String(value);
   }
 }
 
-function describeObject(entry: object): string {
+function describeObject(value: object): string {
   try {
-    return JSON.stringify(entry) ?? 'an object';
+    return JSON.stringify(value) ?? 'an object';
   } catch {
     return 'an object';
   }
@@ -86,7 +86,7 @@ export function requiredCapabilitiesFor<const Required extends RequiredCapabilit
   const notAKey = required.findIndex((key) => typeof key !== 'string');
   if (notAKey >= 0) {
     refuseList(
-      `requiredCapabilities ${where} lists ${describeConfigValue(required[notAKey])}, which is not a capability key. A capability key is a string, such as \`db.returning\`.`,
+      `requiredCapabilities ${where} lists ${describeRefusedValue(required[notAKey])}, which is not a capability key. A capability key is a string, such as \`db.returning\`.`,
     );
   }
   return required;
