@@ -26,10 +26,6 @@
 (not exported) interface CodecRefusedMember, readonly required property kind: 'codec-refused-member'
 (not exported) interface CodecRefusedMember, readonly required property member: string
 (not exported) interface CodecRefusedMember, readonly required property reason: string
-(not exported) interface ContributedHelper
-(not exported) interface ContributedHelper, readonly required property contributedBy: string
-(not exported) interface ContributedHelper, readonly required property descriptor: AuthoringTypeConstructorDescriptor
-(not exported) interface ContributedHelper, readonly required property path: string
 (not exported) interface ContributedTypeSymbolBase
 (not exported) interface ContributedTypeSymbolBase, readonly required property kind: 'contributedType'
 (not exported) interface ContributedTypeSymbolBase, readonly required property name: string
@@ -225,7 +221,6 @@
 ./components/authoring: function admittedForms(support: DataTypeSupport, receivingTypes: readonly DataTypeId[]): readonly WrittenForm[]
 ./components/authoring: function admittedTags(support: DataTypeSupport, dataType: DataTypeId): readonly string[]
 ./components/authoring: function applyDiscriminatorRule<Key>(input: { readonly field: DiscriminatorField; readonly variants: readonly { readonly key: Key; readonly written: WrittenValue; }[]; readonly subject: string; readonly codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>; readonly dataTypes: DataTypeSupport; }): DiscriminatorDecision<Key>
-./components/authoring: function assembleAuthoringDataTypes(components: ReadonlyArray<Pick<DataTypeComponent, 'authoring' | 'id'>>): Readonly<Record<string, DataTypeAuthoringEntry>>
 ./components/authoring: function assembleDataTypeSupport(components: ReadonlyArray<DataTypeComponent>, dataTypeOfCodec: (codecId: string) => DataTypeId | undefined): AssembledDataTypeSupport
 ./components/authoring: function assertNoCrossRegistryCollisions(typeNamespace: AuthoringTypeNamespace, entityTypeNamespace?: AuthoringEntityTypeNamespace, pslBlockNamespace?: AuthoringPslBlockDescriptorNamespace, modelAttributeNamespace?: AuthoringModelAttributeDescriptorNamespace): void
 ./components/authoring: function assertTypeAliasesValid(namespace: AuthoringTypeNamespace, lookups: TypeAliasAssemblyLookups): void
@@ -242,7 +237,6 @@
 ./components/authoring: function describeRefusedValueType(refused: { readonly receivingType: DataTypeId; readonly valueType: DataTypeId; }, support: DataTypeSupport, guidance: RefusalGuidance): string
 ./components/authoring: function describeTaggedLiteralFailure(reason: NonExhaustive<'nul' | 'too-large'>): string
 ./components/authoring: function encodeEnumMembers(decodedEnum: DecodedEnum, codecLookup: CodecLookupWithDescriptors): Result<readonly EncodedEnumMember[], readonly EnumMemberProblem[]>
-./components/authoring: function entryForPlain(support: DataTypeSupport, syntax: 'boolean' | 'number' | 'string'): FoundEntry | undefined
 ./components/authoring: function entryForTag(support: DataTypeSupport, tag: string): FoundEntry | undefined
 ./components/authoring: function enumMemberProblemDiagnostic(problem: EnumMemberProblem, site: EnumBlockSite): EnumBlockDiagnostic
 ./components/authoring: function exactRewrite(support: DataTypeSupport, receiving: { readonly receivingType: DataTypeId; readonly receivingParams: DataTypeParams; }, written: WrittenScalar): string | undefined
@@ -264,13 +258,11 @@
 ./components/authoring: function isAuthoringTypeChoiceOption(argument: AuthoringTypeChoiceArgument): argument is AuthoringTypeChoiceOption
 ./components/authoring: function isAuthoringTypeConstructorDescriptor(value: object): value is AuthoringTypeConstructorDescriptor
 ./components/authoring: function isAuthoringTypeDescriptor(value: AuthoringTypeNamespaceMember): value is AuthoringTypeAliasDescriptor | AuthoringTypeChoiceDescriptor | AuthoringTypeConstructorDescriptor
-./components/authoring: function knownTags(support: DataTypeSupport): readonly string[]
 ./components/authoring: function printTaggedLiteral(tag: string, text: string): string
 ./components/authoring: function printedTaggedLiteralReadsBack(text: string): boolean
 ./components/authoring: function readEnumBlockMembers(block: ParsedPslExtensionBlock<Readonly<Record<string, unknown>>>, codecId: string, codec: Codec, ctx: AuthoringEntityContext): readonly EnumBlockMember[] | undefined
 ./components/authoring: function readWrittenValue(support: DataTypeSupport, written: WrittenScalar): Result<DataTypeValue, ReadRefusal>
 ./components/authoring: function readWrittenValueAs(support: DataTypeSupport, receivingType: DataTypeId, written: WrittenScalar): Result<DataTypeValue, RefusalDescription>
-./components/authoring: function readWrittenValueIntoCodec(input: { readonly support: DataTypeSupport; readonly codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>; readonly ref: CodecRef; readonly written: WrittenValue; readonly subject: string; }): Result<JsonValue, RefusalDescription>
 ./components/authoring: function resolveAuthoringTypeChoice(input: { readonly helperPath: string; readonly descriptor: AuthoringTypeChoiceDescriptor; readonly args: readonly unknown[]; readonly constructorNamed: (name: string) => AuthoringTypeConstructorDescriptor | undefined; }): ResolvedAuthoringTypeChoice
 ./components/authoring: function resolveEnumCodecId(block: ParsedPslExtensionBlock, ctx: AuthoringEntityContext): undefined | { readonly codecId: string; readonly codecSpan: PslSpan; }
 ./components/authoring: function resolveTemplateTagEscapes(raw: string): string
@@ -569,7 +561,6 @@
 ./components/codec: function floatToJson(value: number): JsonValue
 ./components/codec: function isIntegerIn(value: unknown, range: IntegerRange): value is number
 ./components/codec: function isNonFiniteText(text: string): boolean
-./components/codec: function isNumeralText(text: string): boolean
 ./components/codec: function isoDateStringText(text: string, ownerId: string): string
 ./components/codec: function materializeCodec(descriptor: AnyCodecDescriptor, ref: CodecRef, ctx: CodecInstanceContext): Codec
 ./components/codec: function numeralText(value: number): string
@@ -589,7 +580,6 @@
 ./components/codec: function requiredParamKeys(type: DataType): readonly string[]
 ./components/codec: function resolveCodecDescriptorOrThrow(descriptorFor: (codecId: string) => AnyCodecDescriptor | undefined, ref: CodecRef, code: 'CONTRACT.CODEC_DESCRIPTOR_MISSING' | 'RUNTIME.CODEC_DESCRIPTOR_MISSING'): AnyCodecDescriptor
 ./components/codec: function signedRange(bits: number): { readonly min: bigint; readonly max: bigint; }
-./components/codec: function storedNumeralText(text: string): string
 ./components/codec: function validateCodecTypeParams(descriptor: AnyCodecDescriptor, ref: CodecRef): unknown
 ./components/codec: interface BigIntRange
 ./components/codec: interface BigIntRange, readonly required property max: bigint
@@ -866,10 +856,6 @@
 ./components/components: type TargetBoundComponentDescriptor<TFamilyId extends string, TTargetId extends string> = AdapterDescriptor<TFamilyId, TTargetId> | DriverDescriptor<TFamilyId, TTargetId> | ExtensionDescriptor<TFamilyId, TTargetId> | TargetDescriptor<TFamilyId, TTargetId>
 ./components/components: type TargetPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'target', TFamilyId> & { readonly targetId: TTargetId; readonly defaultNamespaceId: string; readonly supportsNamespaces?: boolean; readonly displayName?: string; }
 ./components/components: type ValueInputAggregateDescriptor = AggregateDescriptorBase & { readonly input: { readonly kind: 'codec'; readonly codecId: string; } | { readonly kind: 'trait'; readonly trait: CodecTrait; }; readonly output: AggregateOutputCodec; }
-./components/control: class SchemaDiff, constructor(issues: readonly SchemaDiffIssue<TNode>[])
-./components/control: class SchemaDiff, readonly required property issues: readonly SchemaDiffIssue<TNode>[]
-./components/control: class SchemaDiff, required method filter(keep: (issue: SchemaDiffIssue<TNode>) => boolean): SchemaDiff<TNode>
-./components/control: class SchemaDiff<TNode extends DiffableNode = DiffableNode>
 ./components/control: class SchemaTreeNode
 ./components/control: class SchemaTreeNode, constructor(options: SchemaTreeNodeOptions)
 ./components/control: class SchemaTreeNode, readonly optional property children?: readonly SchemaTreeNode[]
@@ -909,7 +895,6 @@
 ./components/control: function describeTaggedLiteralFailure(reason: NonExhaustive<'nul' | 'too-large'>): string
 ./components/control: function diffSchemas(expected: DiffableNode, actual: DiffableNode): readonly SchemaDiffIssue[]
 ./components/control: function dispositionForCategory(controlPolicy: ControlPolicy, category: VerifierIssueCategory): VerifierOutcome
-./components/control: function enforceHelperCodecInvariants(input: HelperCodecInvariantInput): void
 ./components/control: function enumValueCoordinateFromJson(json: EnumValueCoordinateJson): EnumValueCoordinate
 ./components/control: function enumValueCoordinateJson(value: EnumValueCoordinate): EnumValueCoordinateJson
 ./components/control: function enumValueStatementText(contract: ContractWithDomain, value: EnumValueCoordinate): string
@@ -945,7 +930,6 @@
 ./components/control: function schemaIssuesWhy(opening: string, issues: readonly SchemaDiffIssue[]): string
 ./components/control: function storageHashHex(storageHash: string): string
 ./components/control: function storedDatabasePolicies(policies: DatabasePolicies): StoredDatabasePolicies
-./components/control: function timestampNowControlDescriptor(): MutationDefaultGeneratorDescriptor
 ./components/control: function valueObjectFieldStatementText(contract: ContractWithDomain, field: ValueObjectFieldCoordinate): string
 ./components/control: function withDatabaseUnchanged<TCode extends MigrationRunnerFailure['code']>(failure: MigrationRunnerFailure & { readonly code: TCode; }, databaseUnchanged: boolean): MigrationRunnerFailure & { readonly code: TCode; }
 ./components/control: function withDeclaredDatabasePolicies(inForce: DatabasePolicies, declared: DeclaredDatabasePolicies): DatabasePolicies
@@ -1121,10 +1105,6 @@
 ./components/control: interface FieldCoordinate, readonly required property field: string
 ./components/control: interface FieldCoordinateJson extends ModelCoordinateJson
 ./components/control: interface FieldCoordinateJson, readonly required property field: string
-./components/control: interface HelperCodecInvariantInput
-./components/control: interface HelperCodecInvariantInput, readonly required property codecDescriptorFor: (codecId: string) => Pick<AnyCodecDescriptor, 'dataType'> | undefined
-./components/control: interface HelperCodecInvariantInput, readonly required property helpers: ReadonlyArray<ContributedHelper>
-./components/control: interface HelperCodecInvariantInput, readonly required property lookup: DataTypeLookup
 ./components/control: interface ImportRequirement
 ./components/control: interface ImportRequirement, readonly optional property alias?: string
 ./components/control: interface ImportRequirement, readonly optional property attributes?: Readonly<Record<string, string>>
@@ -1586,12 +1566,6 @@
 ./components/psl-ast: interface PslCompositeType, readonly required property kind: 'compositeType'
 ./components/psl-ast: interface PslCompositeType, readonly required property name: string
 ./components/psl-ast: interface PslCompositeType, readonly required property span: PslSpan
-./components/psl-ast: interface PslDefaultFunctionValue
-./components/psl-ast: interface PslDefaultFunctionValue, readonly required property kind: 'function'
-./components/psl-ast: interface PslDefaultFunctionValue, readonly required property name: NonExhaustive<'autoincrement' | 'now'>
-./components/psl-ast: interface PslDefaultLiteralValue
-./components/psl-ast: interface PslDefaultLiteralValue, readonly required property kind: 'literal'
-./components/psl-ast: interface PslDefaultLiteralValue, readonly required property value: boolean | number | string
 ./components/psl-ast: interface PslDiagnostic
 ./components/psl-ast: interface PslDiagnostic, readonly required property code: ContributedPslDiagnosticCode | PslDiagnosticCode
 ./components/psl-ast: interface PslDiagnostic, readonly required property message: string
@@ -1673,7 +1647,6 @@
 ./components/psl-ast: type ContributedPslDiagnosticCode = `PSL_${string}`
 ./components/psl-ast: type PslAttributeArgument = NonExhaustive<PslAttributeNamedArgument | PslAttributePositionalArgument, 'kind'>
 ./components/psl-ast: type PslAttributeTarget = NonExhaustive<'enum' | 'field' | 'model' | 'namedType'>
-./components/psl-ast: type PslDefaultValue = NonExhaustive<PslDefaultFunctionValue | PslDefaultLiteralValue, 'kind'>
 ./components/psl-ast: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components/psl-ast: type PslFieldAttribute = PslAttribute
 ./components/psl-ast: type PslModelAttribute = PslAttribute
@@ -1950,10 +1923,6 @@
 ./components: class RuntimeCore, protected required method runBeforeCompile(plan: TPlan): Promise<TPlan> | TPlan
 ./components: class RuntimeCore, required method execute(plan: TPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
 ./components: class RuntimeCore, required method query<Row>(plan: TPlan & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
-./components: class SchemaDiff, constructor(issues: readonly SchemaDiffIssue<TNode>[])
-./components: class SchemaDiff, readonly required property issues: readonly SchemaDiffIssue<TNode>[]
-./components: class SchemaDiff, required method filter(keep: (issue: SchemaDiffIssue<TNode>) => boolean): SchemaDiff<TNode>
-./components: class SchemaDiff<TNode extends DiffableNode = DiffableNode>
 ./components: class SchemaTreeNode
 ./components: class SchemaTreeNode, constructor(options: SchemaTreeNodeOptions)
 ./components: class SchemaTreeNode, readonly optional property children?: readonly SchemaTreeNode[]
@@ -1998,7 +1967,6 @@
 ./components: function applyDiscriminatorRule<Key>(input: { readonly field: DiscriminatorField; readonly variants: readonly { readonly key: Key; readonly written: WrittenValue; }[]; readonly subject: string; readonly codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>; readonly dataTypes: DataTypeSupport; }): DiscriminatorDecision<Key>
 ./components: function applyMutationDefaults(execution: ContractExecutionSection | undefined, generatorRegistry: ReadonlyMap<string, RuntimeMutationDefaultGenerator>, options: MutationDefaultsOptions): ReadonlyArray<AppliedMutationDefault>
 ./components: function assembleAuthoringContributions(descriptors: ReadonlyArray<{ readonly id?: string; readonly authoring?: AuthoringContributions; }>, dataTypes?: Readonly<Record<string, DataTypeAuthoringEntry>>): AssembledAuthoringContributions
-./components: function assembleAuthoringDataTypes(components: ReadonlyArray<Pick<DataTypeComponent, 'authoring' | 'id'>>): Readonly<Record<string, DataTypeAuthoringEntry>>
 ./components: function assembleDataTypeSupport(components: ReadonlyArray<DataTypeComponent>, dataTypeOfCodec: (codecId: string) => DataTypeId | undefined): AssembledDataTypeSupport
 ./components: function assembleDataTypes(descriptors: ReadonlyArray<{ readonly id?: string; readonly dataTypes?: ReadonlyArray<DataType>; }>): { readonly lookup: DataTypeLookup; readonly declared: ReadonlyArray<{ readonly type: DataType; readonly contributedBy: string; }>; }
 ./components: function assembleGeneratorFunctions(descriptors: ReadonlyArray<GeneratorFunctionComponent>): GeneratorFunctionRegistry
@@ -2064,9 +2032,7 @@
 ./components: function dispositionForCategory(controlPolicy: ControlPolicy, category: VerifierIssueCategory): VerifierOutcome
 ./components: function elementCoordinates(storage: Pick<StorageBase, 'namespaces'>): Generator<EntityCoordinate>
 ./components: function encodeEnumMembers(decodedEnum: DecodedEnum, codecLookup: CodecLookupWithDescriptors): Result<readonly EncodedEnumMember[], readonly EnumMemberProblem[]>
-./components: function enforceHelperCodecInvariants(input: HelperCodecInvariantInput): void
 ./components: function entityAt<T = unknown>(storage: Pick<StorageBase, 'namespaces'>, coord: Pick<EntityCoordinate, 'entityKind' | 'entityName' | 'namespaceId'>): T | undefined
-./components: function entryForPlain(support: DataTypeSupport, syntax: 'boolean' | 'number' | 'string'): FoundEntry | undefined
 ./components: function entryForTag(support: DataTypeSupport, tag: string): FoundEntry | undefined
 ./components: function enumMemberProblemDiagnostic(problem: EnumMemberProblem, site: EnumBlockSite): EnumBlockDiagnostic
 ./components: function enumRefusalOf(descriptor: Pick<CodecDescriptorTemplate, 'enumRefusal' | 'traits'>): string | undefined
@@ -2116,7 +2082,6 @@
 ./components: function isIntegerIn(value: unknown, range: IntegerRange): value is number
 ./components: function isNoInputAggregateDescriptor(descriptor: AggregateDescriptor): descriptor is NoInputAggregateDescriptor
 ./components: function isNonFiniteText(text: string): boolean
-./components: function isNumeralText(text: string): boolean
 ./components: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
 ./components: function isPrismaSpace(spaceId: string): spaceId is typeof PRISMA_SPACE_ID
 ./components: function isRenameStatement(statement: ResolvedMigrationStatement): statement is ResolvedRenameStatement
@@ -2125,7 +2090,6 @@
 ./components: function isoDateStringText(text: string, ownerId: string): string
 ./components: function issueLabel(issue: SchemaDiffIssue): string
 ./components: function issueOutcome(issue: SchemaDiffIssue): ExpectationFailureReason
-./components: function knownTags(support: DataTypeSupport): readonly string[]
 ./components: function makePslNamespace(init: { readonly kind: 'namespace'; readonly name: string; readonly entries: Readonly<Record<string, Readonly<Record<string, PslNamespaceEntry>>>>; readonly span: PslSpan; }): PslNamespace
 ./components: function makePslNamespaceEntries(models: readonly PslModel[], compositeTypes: readonly PslCompositeType[], extensionBlocks: readonly PslExtensionBlock[]): Readonly<Record<string, Readonly<Record<string, PslNamespaceEntry>>>>
 ./components: function materializeCodec(descriptor: AnyCodecDescriptor, ref: CodecRef, ctx: CodecInstanceContext): Codec
@@ -2156,7 +2120,6 @@
 ./components: function readJsonString(owner: string, json: JsonValue): string
 ./components: function readWrittenValue(support: DataTypeSupport, written: WrittenScalar): Result<DataTypeValue, ReadRefusal>
 ./components: function readWrittenValueAs(support: DataTypeSupport, receivingType: DataTypeId, written: WrittenScalar): Result<DataTypeValue, RefusalDescription>
-./components: function readWrittenValueIntoCodec(input: { readonly support: DataTypeSupport; readonly codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>; readonly ref: CodecRef; readonly written: WrittenValue; readonly subject: string; }): Result<JsonValue, RefusalDescription>
 ./components: function refuseJsonValue(owner: string, expected: string, json: JsonValue): never
 ./components: function refuseWrongShape(value: JsonValue, expected: string): never
 ./components: function renderTsLiteral(value: JsonValue): string | undefined
@@ -2178,11 +2141,9 @@
 ./components: function startTransactionActivity<TContext extends ActivityContext>(options: TransactionActivityOptions<TContext>): Promise<TransactionActivityRun<TContext>>
 ./components: function storageHashHex(storageHash: string): string
 ./components: function storedDatabasePolicies(policies: DatabasePolicies): StoredDatabasePolicies
-./components: function storedNumeralText(text: string): string
 ./components: function streamStatement<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>(options: StatementOptions<TExec, TMutator, TContext>, body: (statement: StatementActivityRun<TExec, TMutator, TContext>) => AsyncIterable<Row>): AsyncIterable<Row>
 ./components: function tagForm(tag: string): WrittenForm
 ./components: function temporalTypeAliases<const Type extends AuthoringStorageTypeTemplate>(type: Type, value: string): { readonly CreatedAt: { readonly kind: "typeAlias"; readonly documentation: `A timestamp the client sets to now when a row is created. Its value is ${string}.`; readonly output: { readonly type: Type; readonly onCreate: { readonly name: "now"; readonly args: {}; }; }; }; readonly UpdatedAt: { readonly kind: "typeAlias"; readonly documentation: `A timestamp the client sets to now when a row is created and every time it is updated. Its value is ${string}.`; readonly output: { readonly type: Type; readonly onCreate: { readonly name: "now"; readonly args: {}; }; readonly onUpdate: { readonly name: "now"; readonly args: {}; }; }; }; }
-./components: function timestampNowControlDescriptor(): MutationDefaultGeneratorDescriptor
 ./components: function tsTaggedTemplateSource(tag: string, text: string): { readonly source: string; readonly usesTag: boolean; }
 ./components: function typeChoiceArgumentsFromObject(helperPath: string, descriptor: AuthoringTypeChoiceDescriptor, written: readonly unknown[]): readonly unknown[]
 ./components: function typeConstructorLookup(namespace: { readonly [name: string]: object; }): (name: string) => AuthoringTypeConstructorDescriptor | undefined
@@ -2805,10 +2766,6 @@
 ./components: interface GeneratorFunctionSummary
 ./components: interface GeneratorFunctionSummary, readonly required property name: string
 ./components: interface GeneratorFunctionSummary, readonly required property signature: unknown
-./components: interface HelperCodecInvariantInput
-./components: interface HelperCodecInvariantInput, readonly required property codecDescriptorFor: (codecId: string) => Pick<AnyCodecDescriptor, 'dataType'> | undefined
-./components: interface HelperCodecInvariantInput, readonly required property helpers: ReadonlyArray<ContributedHelper>
-./components: interface HelperCodecInvariantInput, readonly required property lookup: DataTypeLookup
 ./components: interface IRNode
 ./components: interface IRNode, readonly optional property kind?: string
 ./components: interface ImportRequirement
@@ -3054,12 +3011,6 @@
 ./components: interface PslContractDocument, readonly required property sourceSettings: PslSourceSettings
 ./components: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR): Promise<PslDocumentAst>
 ./components: interface PslContractInferCapable<TSchemaIR = unknown>
-./components: interface PslDefaultFunctionValue
-./components: interface PslDefaultFunctionValue, readonly required property kind: 'function'
-./components: interface PslDefaultFunctionValue, readonly required property name: NonExhaustive<'autoincrement' | 'now'>
-./components: interface PslDefaultLiteralValue
-./components: interface PslDefaultLiteralValue, readonly required property kind: 'literal'
-./components: interface PslDefaultLiteralValue, readonly required property value: boolean | number | string
 ./components: interface PslDiagnostic
 ./components: interface PslDiagnostic, readonly required property code: ContributedPslDiagnosticCode | PslDiagnosticCode
 ./components: interface PslDiagnostic, readonly required property message: string
@@ -3532,7 +3483,6 @@
 ./components: type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never; }
 ./components: type PslAttributeArgument = NonExhaustive<PslAttributeNamedArgument | PslAttributePositionalArgument, 'kind'>
 ./components: type PslAttributeTarget = NonExhaustive<'enum' | 'field' | 'model' | 'namedType'>
-./components: type PslDefaultValue = NonExhaustive<PslDefaultFunctionValue | PslDefaultLiteralValue, 'kind'>
 ./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components: type PslFieldAttribute = PslAttribute
 ./components: type PslModelAttribute = PslAttribute
@@ -3759,7 +3709,6 @@
 ./contract/contract-validation-error: class ContractValidationError, readonly required property phase: ContractValidationPhase
 ./contract/contract-validation-error: type ContractValidationPhase = NonExhaustive<'domain' | 'storage' | 'structural'>
 ./contract/default-namespace: const UNBOUND_DOMAIN_NAMESPACE_ID: "__unbound__"
-./contract/enum-accessor: function buildEnumsMapForNamespace(domain: { readonly namespaces: Readonly<Record<string, { readonly enum?: Readonly<Record<string, ContractEnum>>; }>>; }, namespaceId: string, codecFor: EnumMemberCodecFor): Record<string, EnumAccessor>
 ./contract/enum-accessor: function buildNamespacedEnums<TContract extends Contract>(domain: TContract['domain'], codecFor: EnumMemberCodecFor): NamespacedEnums<TContract>
 ./contract/enum-accessor: function createEnumAccessor(contractEnum: ContractEnum, codec?: EnumMemberCodec): EnumAccessor
 ./contract/enum-accessor: interface EnumAccessor
@@ -3798,9 +3747,7 @@
 ./contract/hashing-utils: type StorageSortPathSegment = '*' | string
 ./contract/hashing: function assertContractHashes(options: AssertContractHashesOptions): void
 ./contract/hashing: function buildExecutionSection(input: { readonly defaults: ReadonlyArray<ExecutionMutationDefault>; }): ContractExecutionSection | undefined
-./contract/hashing: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract/hashing: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
-./contract/hashing: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
 ./contract/hashing: function computeProfileHash(args: { requiredCapabilities: readonly string[]; }): ProfileHashBase<string>
 ./contract/hashing: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract/hashing: interface AssertContractHashesOptions
@@ -4030,13 +3977,10 @@
 ./contract: function applySpecifierDefaultControlPolicy(contract: Contract, specifierDefault: ControlPolicy | undefined): Contract
 ./contract: function asNamespaceId(value: string): NamespaceId
 ./contract: function assertContractHashes(options: AssertContractHashesOptions): void
-./contract: function buildEnumsMapForNamespace(domain: { readonly namespaces: Readonly<Record<string, { readonly enum?: Readonly<Record<string, ContractEnum>>; }>>; }, namespaceId: string, codecFor: EnumMemberCodecFor): Record<string, EnumAccessor>
 ./contract: function buildExecutionSection(input: { readonly defaults: ReadonlyArray<ExecutionMutationDefault>; }): ContractExecutionSection | undefined
 ./contract: function buildNamespacedEnums<TContract extends Contract>(domain: TContract['domain'], codecFor: EnumMemberCodecFor): NamespacedEnums<TContract>
-./contract: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
 ./contract: function compareCodeUnits(a: string, b: string): number
-./contract: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
 ./contract: function computeProfileHash(args: { requiredCapabilities: readonly string[]; }): ProfileHashBase<string>
 ./contract: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
@@ -4867,10 +4811,7 @@
 ./psl-parser: function identifier(): UnrestrictedIdentifierArgType<AttributeCtx>
 ./psl-parser: function identifier<const N extends string>(name: N, options: { readonly documentation: string; }): FixedIdentifierArgType<N, AttributeCtx>
 ./psl-parser: function int(opts?: { min?: number; max?: number; }): IntArgType<AttributeCtx>
-./psl-parser: function interpretArgs<Ctx extends AttributeCtx>(args: Iterable<AttributeArgAst>, spec: ArgBindingSpec<Ctx>, ctx: Ctx, span: PslSpan, sourceNode: SyntaxNode): Result<Record<string, unknown>, readonly PslDiagnostic[]>
 ./psl-parser: function interpretAttribute<Out, Ctx extends AttributeCtx>(attrNode: FieldAttributeAst | ModelAttributeAst, spec: AttributeSpec<Out, Ctx>, ctx: Ctx): Result<Out, readonly PslDiagnostic[]>
-./psl-parser: function interpretExtensionBlock<S extends BlockSpec<unknown>>(input: InterpretExtensionBlockInput<S>): Result<ParsedPslExtensionBlock<InferBlock<S>>, readonly PslDiagnostic[]>
-./psl-parser: function interpretExtensionBlockAttributes(input: InterpretExtensionBlockAttributesInput): { readonly attributes: Readonly<Record<string, PslExtensionBlockParsedAttribute>>; readonly diagnostics: readonly PslDiagnostic[]; }
 ./psl-parser: function interpretExtensionBlocks(input: InterpretExtensionBlocksInput): InterpretExtensionBlocksResult
 ./psl-parser: function isContributedTypeChoice(symbol: ContributedTypeSymbol): symbol is ContributedTypeChoiceSymbol
 ./psl-parser: function isNamespaceLike(resolution: ScopeResolution): resolution is Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
@@ -4897,7 +4838,6 @@
 ./psl-parser: function printTypeConstructorCall(call: ResolvedTypeConstructorCall): string
 ./psl-parser: function readResolvedAttribute<TNode extends FieldAttributeAst | ModelAttributeAst>(attribute: TNode, sources: PslSources): ResolvedAttribute<TNode>
 ./psl-parser: function readResolvedConstructorCall(annotation: TypeAnnotationAst | undefined, sources: PslSources): ResolvedTypeConstructorCall | undefined
-./psl-parser: function readWrittenScalar(expression: ExpressionAst): WrittenScalarResult
 ./psl-parser: function record<T, Ctx extends AttributeCtx>(of: ArgType<T, Ctx>): RecordArgType<T, Ctx>
 ./psl-parser: function referencedFieldRef(): ReferencedFieldRefArgType<FieldAttributeCtx>
 ./psl-parser: function refineArg<In, Out, Ctx extends AttributeCtx>(arm: ArgType<In, Ctx>, refine: (value: In, arg: ExpressionAst, ctx: Ctx) => Result<Out, readonly PslDiagnostic[]>): ArgType<Out, Ctx>
@@ -4917,10 +4857,6 @@
 ./psl-parser: function typeReferenceNode(symbol: FieldSymbol | NamedTypeSymbol): SyntaxNode | undefined
 ./psl-parser: function writtenList<Element, Ctx extends AttributeCtx>(of: ArgType<Element, Ctx>): ArgType<ParsedWrittenList<Element>, Ctx>
 ./psl-parser: function writtenScalar<Ctx extends AttributeCtx>(arm: ArgType<unknown, Ctx>): ArgType<ParsedWrittenScalar, Ctx>
-./psl-parser: interface ArgBindingSpec, readonly required property label: string
-./psl-parser: interface ArgBindingSpec, readonly required property named: Readonly<Record<string, Param<unknown, Ctx>>>
-./psl-parser: interface ArgBindingSpec, readonly required property positional: readonly PositionalParam<unknown, Ctx>[]
-./psl-parser: interface ArgBindingSpec<Ctx extends AttributeCtx>
 ./psl-parser: interface AssembledAttributeSpecs
 ./psl-parser: interface AssembledAttributeSpecs, readonly required property field: Readonly<Record<string, FieldAttributeSpecFactory>>
 ./psl-parser: interface AssembledAttributeSpecs, readonly required property model: Readonly<Record<string, ModelAttributeSpecFactory>>
@@ -5060,21 +4996,6 @@
 ./psl-parser: interface IntArgType, readonly optional property min?: number
 ./psl-parser: interface IntArgType, readonly required property kind: 'int'
 ./psl-parser: interface IntArgType<Ctx extends AttributeCtx = AttributeCtx> extends ArgTypeOutput<number, Ctx>
-./psl-parser: interface InterpretExtensionBlockAttributesInput
-./psl-parser: interface InterpretExtensionBlockAttributesInput, readonly required property binder: Binder
-./psl-parser: interface InterpretExtensionBlockAttributesInput, readonly required property block: BlockSymbol
-./psl-parser: interface InterpretExtensionBlockAttributesInput, readonly required property dataTypes: DataTypeSupport
-./psl-parser: interface InterpretExtensionBlockAttributesInput, readonly required property descriptor: AuthoringPslBlockDescriptor
-./psl-parser: interface InterpretExtensionBlockAttributesInput, readonly required property sources: PslSources
-./psl-parser: interface InterpretExtensionBlockAttributesInput, readonly required property symbols: SymbolTable
-./psl-parser: interface InterpretExtensionBlockInput, readonly required property binder: Binder
-./psl-parser: interface InterpretExtensionBlockInput, readonly required property block: BlockSymbol
-./psl-parser: interface InterpretExtensionBlockInput, readonly required property dataTypes: DataTypeSupport
-./psl-parser: interface InterpretExtensionBlockInput, readonly required property descriptor: AuthoringPslBlockDescriptor
-./psl-parser: interface InterpretExtensionBlockInput, readonly required property sources: PslSources
-./psl-parser: interface InterpretExtensionBlockInput, readonly required property spec: S
-./psl-parser: interface InterpretExtensionBlockInput, readonly required property symbols: SymbolTable
-./psl-parser: interface InterpretExtensionBlockInput<S>
 ./psl-parser: interface InterpretExtensionBlocksResult
 ./psl-parser: interface InterpretExtensionBlocksResult, readonly required property diagnostics: readonly PslDiagnostic[]
 ./psl-parser: interface InterpretExtensionBlocksResult, readonly required property parsedBlocks: ReadonlyMap<BlockSymbol, ParsedPslExtensionBlock>
@@ -5157,12 +5078,6 @@
 ./psl-parser: interface PslBlockSpecDescriptor extends AuthoringPslBlockDescriptor
 ./psl-parser: interface PslBlockSpecDescriptor, readonly optional property attributes?: Readonly<Record<string, BlockAttributeSpecFactory>>
 ./psl-parser: interface PslBlockSpecDescriptor, readonly required property spec: BlockSpecFactory
-./psl-parser: interface PslDefaultFunctionValue
-./psl-parser: interface PslDefaultFunctionValue, readonly required property kind: 'function'
-./psl-parser: interface PslDefaultFunctionValue, readonly required property name: NonExhaustive<'autoincrement' | 'now'>
-./psl-parser: interface PslDefaultLiteralValue
-./psl-parser: interface PslDefaultLiteralValue, readonly required property kind: 'literal'
-./psl-parser: interface PslDefaultLiteralValue, readonly required property value: boolean | number | string
 ./psl-parser: interface PslDiagnostic
 ./psl-parser: interface PslDiagnostic, readonly optional property data?: Readonly<Record<string, unknown>>
 ./psl-parser: interface PslDiagnostic, readonly required property code: string
@@ -5264,7 +5179,6 @@
 ./psl-parser: interface UnsupportedAttribute, readonly required property level: NonExhaustive<'field' | 'model'>
 ./psl-parser: interface UnsupportedAttribute, readonly required property owner: FieldOwner
 ./psl-parser: type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
-./psl-parser: type ArgTypeKind = NonExhaustive<'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral'>
 ./psl-parser: type AttributeLevel = 'block' | 'field' | 'model'
 ./psl-parser: type AttributeOut<Pos extends readonly PositionalParam<unknown, never>[], Named extends Record<string, Param<unknown, never>>> = Simplify<PosOut<Pos> & NamedOut<Named>>
 ./psl-parser: type BlockAttributeSpecFactory = (ctx: BlockSpecContext) => AttributeSpec<never, BlockAttributeCtx>
@@ -5285,19 +5199,16 @@
 ./psl-parser: type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
 ./psl-parser: type InferAttr<S> = S extends AttributeSpec<infer Out, never> ? Out : never
 ./psl-parser: type InferBlock<S> = S extends BlockSpec<infer Out> ? Out : never
-./psl-parser: type InspectableArgType<Ctx extends AttributeCtx> = ArgType<unknown, Ctx>
 ./psl-parser: type ModelAttributeSpecFactory = (ctx: AttributeSpecContext) => AttributeSpec<never, ModelAttributeCtx>
 ./psl-parser: type NamedOut<N extends Record<string, Param<unknown, never>>> = Simplify<{ [K in keyof N as N[K]['type'] extends OptionalMarker ? never : K]: OutOf<N[K]['type']>; } & { [K in keyof N as N[K]['type'] extends OptionalMarker ? K : never]?: OutOf<N[K]['type']>; }>
 ./psl-parser: type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>
 ./psl-parser: type OutOf<P> = P extends SignatureArgumentOutput<infer T> ? T : never
 ./psl-parser: type ParsedWrittenScalar = { readonly kind: 'scalar'; readonly written: WrittenScalar; readonly span: PslSpan; } | { readonly kind: 'scalar'; readonly written: undefined; readonly reason: NonExhaustive<'nul' | 'too-large'>; readonly span: PslSpan; }
 ./psl-parser: type PosOut<Pos extends readonly PositionalParam<unknown, never>[]> = Simplify<UnionToIntersection<{ [I in keyof Pos]: PosEntryObject<Pos[I]>; }[number]>>
-./psl-parser: type PslDefaultValue = NonExhaustive<PslDefaultFunctionValue | PslDefaultLiteralValue, 'kind'>
 ./psl-parser: type PslSymbol = NonExhaustive<BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol, 'kind'>
 ./psl-parser: type Resolution = ScopeResolution | { readonly kind: 'attribute'; readonly symbol: AttributeSymbol; } | { readonly kind: 'constant'; readonly symbol: ConstantSymbol; } | { readonly kind: 'crossSpace'; } | { readonly kind: 'field'; readonly symbol: FieldSymbol; } | { readonly kind: 'function'; readonly symbol: FunctionSymbol; } | { readonly kind: 'parameter'; readonly symbol: ParameterSymbol; } | { readonly kind: 'unresolved'; readonly name: string; }
 ./psl-parser: type ScopeResolution = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; }, 'kind', never>
 ./psl-parser: type TypeAliasBase = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; } | { readonly kind: 'typeChoice'; readonly symbol: ContributedTypeChoiceSymbol; readonly call: ResolvedTypeConstructorCall | undefined; } | { readonly kind: 'typeConstructor'; readonly descriptor: AuthoringTypeConstructorDescriptor; readonly call: ResolvedTypeConstructorCall | undefined; }, 'kind'>
-./psl-parser: type WrittenScalarResult = NonExhaustive<{ readonly ok: false; readonly reason: 'not-a-literal'; readonly found: NonExhaustive<'a function call' | 'a list' | 'an expression' | 'an identifier' | 'an object'>; } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; }, 'reason'> | { readonly ok: true; readonly written: WrittenScalar; }
 ./psl-printer: function printPsl(ast: PslDocumentAst, options?: PrintPslOptions): string
 ./target-package-config/type-declarations: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor
 ./ts-render: abstract class TsExpression

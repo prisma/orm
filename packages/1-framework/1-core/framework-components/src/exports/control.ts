@@ -126,13 +126,11 @@ export type {
   AssembledAuthoringContributions,
   ControlStack,
   CreateControlStackInput,
-  HelperCodecInvariantInput,
 } from '../control/control-stack';
 export {
   assembleAuthoringContributions,
   assertUniqueCodecOwner,
   createControlStack,
-  enforceHelperCodecInvariants,
   extractCodecLookup,
 } from '../control/control-stack';
 export type {
@@ -236,11 +234,7 @@ export type {
   SchemaDiffIssue,
   SchemaNodeRef,
 } from '../control/schema-diff';
-export {
-  diffSchemas,
-  issueOutcome,
-  SchemaDiff,
-} from '../control/schema-diff';
+export { diffSchemas, issueOutcome } from '../control/schema-diff';
 export type {
   SchemaVerifier,
   SchemaVerifyOptions,
@@ -270,4 +264,3 @@ export type {
   TypedDefaultFunctionCall,
 } from '../shared/mutation-default-types';
 export { describeTaggedLiteralFailure } from '../shared/tagged-literal';
-export { timestampNowControlDescriptor } from '../shared/temporal-type-aliases';

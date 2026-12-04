@@ -41,6 +41,8 @@ changes:
   - id: block-spec-context-carries-data-types
     summary: |
       `BlockSpecContext` gains `dataTypes`, and `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. `ControlDefaultRegistries` is deleted: an attribute spec context, `createBinder` and the Mongo PSL interpreter take `defaultFunctionRegistry` directly. Every factory in `sqlAttributeSpecs` takes the spec context.
+
+      Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims with its attributes; call it in place of `interpretExtensionBlock` and `interpretExtensionBlockAttributes`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -392,7 +394,7 @@ function policyUsingParam(ctx: BlockSpecContext) {
 ```
 
 - `BlockSpecContext` is `{ symbols, dataTypes }`. It carries no block: a block attribute reads the block it belongs to from `BlockAttributeCtx.selfBlock` (ADR 262). Code that builds one passes the stack's `DataTypeSupport`, or `EMPTY_DATA_TYPES` from `@internal/psl-parser` when the stack registers none.
-- `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. Pass the stack's data types, the same value the attribute spec context carries.
+- `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. Pass the stack's data types, the same value the attribute spec context carries. Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims, with its attributes; call it in place of the other two.
 - `ControlDefaultRegistries` is deleted. `AttributeSpecContext`, `CreateBinderOptions` and `InterpretPslDocumentToMongoContractInput` take `defaultFunctionRegistry: ControlMutationDefaultRegistry` in place of `controlMutationDefaults`:
 
 ```diff

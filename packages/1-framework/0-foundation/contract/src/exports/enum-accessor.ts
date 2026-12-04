@@ -8,8 +8,4 @@ export type {
   NamespacedEnums,
   NamespaceEnumAccessors,
 } from '../enum-accessor';
-export {
-  buildEnumsMapForNamespace,
-  buildNamespacedEnums,
-  createEnumAccessor,
-} from '../enum-accessor';
+export { buildNamespacedEnums, createEnumAccessor } from '../enum-accessor';

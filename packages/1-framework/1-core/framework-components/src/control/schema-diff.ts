@@ -286,27 +286,3 @@ function diffChildren(
 
   return issues;
 }
-
-/**
- * The result of diffing a contract's expected schema against the introspected
- * actual schema: one node-typed issue list. Carries no verdict, verification
- * tree, or counts — those are the verifier's own presentation, built from the
- * same underlying comparison.
- *
- * `TNode` is the concrete schema-IR node the issues carry; it defaults to
- * `DiffableNode`, so this is purely additive — a caller that wants the
- * concrete node opts in (the Postgres planner uses the concrete node type),
- * everyone else keeps the default unchanged.
- */
-export class SchemaDiff<TNode extends DiffableNode = DiffableNode> {
-  readonly issues: readonly SchemaDiffIssue<TNode>[];
-
-  constructor(issues: readonly SchemaDiffIssue<TNode>[]) {
-    this.issues = issues;
-  }
-
-  /** Returns a new `SchemaDiff` narrowed to the issues `keep` returns true for. */
-  filter(keep: (issue: SchemaDiffIssue<TNode>) => boolean): SchemaDiff<TNode> {
-    return new SchemaDiff(this.issues.filter(keep));
-  }
-}

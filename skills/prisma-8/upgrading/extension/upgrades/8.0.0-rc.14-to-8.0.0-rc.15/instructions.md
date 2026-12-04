@@ -246,6 +246,8 @@ changes:
       `signedRange`, `createNumberClassifier`, `parseJsonBody`, `printJsonBody`,
       `canonicalDateTime`, and the types `NumberClassification`, `IntegerStep`,
       `NumberClassifierSpec`, `DateTimeShape` and `CanonicalDateTimeOptions`.
+
+      Prisma 8.0 no longer publishes `isNumeralText`: test the text with `/^[+-]?\d+(?:\.\d+)?$/`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -1326,6 +1328,8 @@ import { escapePslString, createNumberClassifier } from '@internal/sql-relationa
 // after
 import { createNumberClassifier, escapePslString } from '@internal/sql-contract/data-type-support';
 ```
+
+Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, test it with `/^[+-]?\d+(?:\.\d+)?$/`.
 
 ## `numeric-limits-removed`
 

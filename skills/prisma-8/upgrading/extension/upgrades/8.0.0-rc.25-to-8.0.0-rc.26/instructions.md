@@ -380,6 +380,8 @@ changes:
       - what a family's `signSpaces()` returns (`SpaceSignOutcome`'s `status`, and `SpaceSignConflict`'s `reason`), the `by` of a `FailedTypeChange` a target's runner reports, and the `setting` of a `DatabasePolicyDifference`;
       - the `format` of a contract source (`ContractSourceProvider`, as the config loaders return it).
 
+      Prisma 8.0 no longer publishes `ArgTypeKind`, `InspectableArgType`, `PslDefaultValue`, `PslDefaultFunctionValue`, `WrittenScalarResult` or `readWrittenScalar`. Switch on the value's `kind` or `reason` without importing the union type. Write `ArgType<unknown, Ctx>` where the code wrote `InspectableArgType<Ctx>`. Read a tagged literal with the `writtenScalar` argument type: its `ParsedWrittenScalar` has no `written` value and carries the `reason` when the text cannot be read.
+
       What to do:
 
       - Where code checks every value, with a `switch` or a `const unreachable: never = value` assignment, add a `default` branch. To keep the compiler's check that every kind the code knows is handled, assign the value there to `FutureCase` in place of `never`, as in `const later: FutureCase = value.kind`: a kind the code forgets is still a compile error. If your extension hands applications any of these sets, re-export the two helper types from every entry of the extension, as Prisma's own extensions do, since an entry can reach a set through types it does not name: `export type { FutureCase, NonExhaustive } from '@prisma/orm-framework/utils/types'`. Without it, an application file that imports only your extension and exports a value taken from such a set fails declaration emit with TS2742 under pnpm.
@@ -419,6 +421,8 @@ changes:
   - id: canonicalize-contract-takes-version-from-serializer
     summary: |
       `canonicalizeContract` and `canonicalizeContractToObject`, from `@prisma/orm-framework/contract/hashing` (and `contract/hashing` in each facade), no longer take a `schemaVersion` option and write no version of their own. The canonical contract carries the `formatVersion` that the `serializeContract` you pass returns.
+
+      Prisma 8.0 no longer publishes `canonicalizeContract`: write `JSON.stringify(canonicalizeContractToObject(contract, options), null, 2)`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -1857,6 +1861,8 @@ More sets of values that a later 8.x release may grow now say so in their types.
 - what a family's `signSpaces()` returns (`SpaceSignOutcome`'s `status`, and `SpaceSignConflict`'s `reason`), the `by` of a `FailedTypeChange` a target's runner reports, and the `setting` of a `DatabasePolicyDifference`;
 - the `format` of a contract source (`ContractSourceProvider`, as the config loaders return it).
 
+Prisma 8.0 no longer publishes `ArgTypeKind`, `InspectableArgType`, `PslDefaultValue`, `PslDefaultFunctionValue`, `WrittenScalarResult` or `readWrittenScalar`. Switch on the value's `kind` or `reason` without importing the union type. Write `ArgType<unknown, Ctx>` where the code wrote `InspectableArgType<Ctx>`. Read a tagged literal with the `writtenScalar` argument type: its `ParsedWrittenScalar` has no `written` value and carries the `reason` when the text cannot be read.
+
 What to do:
 
 - Where code checks every value, with a `switch` or a `const unreachable: never = value` assignment, add a `default` branch. To keep the compiler's check that every kind the code knows is handled, assign the value there to `FutureCase` in place of `never`, as in `const later: FutureCase = value.kind`: a kind the code forgets is still a compile error. If your extension hands applications any of these sets, re-export the two helper types from every entry of the extension, as Prisma's own extensions do, since an entry can reach a set through types it does not name: `export type { FutureCase, NonExhaustive } from '@prisma/orm-framework/utils/types'`. Without it, an application file that imports only your extension and exports a value taken from such a set fails declaration emit with TS2742 under pnpm.
@@ -1960,6 +1966,8 @@ const canonical = canonicalizeContract(contract, {
 });
 ```
 
+Prisma 8.0 no longer publishes `canonicalizeContract`. It returned `JSON.stringify(canonicalizeContractToObject(contract, options), null, 2)`; write that, with `canonicalizeContractToObject` from `@prisma/orm-framework/contract/hashing`.
+
 A `serializeContract` of your own that returns no `formatVersion` now produces a canonical contract without one, which this release refuses to read.
 
 ### `contract-serializer-prints-version-1`
@@ -2045,7 +2053,7 @@ import { Migration, MigrationCLI, rawSql } from '@prisma/orm-postgres/migration'
 
 Then run `node <migration directory>/migration.ts`, which writes the migration's `ops.json` and its hash into `migration.json`.
 
-A family or target built outside Prisma that computes hashes itself changes its calls. `computeStorageHash`, `computeProfileHash`, `computeExecutionHash` and `buildExecutionSection`, from `@prisma/orm-framework/contract/hashing`, no longer take `target` or `targetFamily`; remove both from each call. `computeProfileHash` takes `requiredCapabilities` in place of `capabilities`. `computeStorageHash`, `canonicalizeContract` and `canonicalizeContractToObject` take a required `normalizeStorage`, the family's normal form of `storage`: a SQL target passes `normalizeSqlStorage` from `@prisma/orm-family-sql/contract/normal-form`.
+A family or target built outside Prisma that computes hashes itself changes its calls. `computeStorageHash`, `computeProfileHash`, `computeExecutionHash` and `buildExecutionSection`, from `@prisma/orm-framework/contract/hashing`, no longer take `target` or `targetFamily`; remove both from each call. Prisma 8.0 no longer publishes `computeExecutionHash`: `buildExecutionSection` hashes the section it builds, so build the section with it and read its `executionHash` (it returns `undefined` when there are no defaults). `computeProfileHash` takes `requiredCapabilities` in place of `capabilities`. `computeStorageHash`, `canonicalizeContract` and `canonicalizeContractToObject` take a required `normalizeStorage`, the family's normal form of `storage`: a SQL target passes `normalizeSqlStorage` from `@prisma/orm-family-sql/contract/normal-form`.
 
 ```ts
 // Before

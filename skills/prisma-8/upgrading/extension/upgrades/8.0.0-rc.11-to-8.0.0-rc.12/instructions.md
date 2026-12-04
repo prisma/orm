@@ -121,6 +121,8 @@ changes:
     summary: |
       `escapePslString`, `isNumeralText`, `isNonFiniteText` and `numeralText` moved from
       `@internal/framework-components/codec` to `@internal/sql-relational-core/ast`.
+
+      Prisma 8.0 no longer publishes `isNumeralText`: test the text with `/^[+-]?\d+(?:\.\d+)?$/`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -582,6 +584,8 @@ Four helpers moved out of `@internal/framework-components/codec`, because they a
 | `isNumeralText` | Whether text is a number written out | `@internal/sql-relational-core/ast` |
 | `isNonFiniteText` | Whether text is `NaN`, `Infinity` or `-Infinity` | `@internal/sql-relational-core/ast` |
 | `numeralText` | A JS number as digit text, with no exponent | `@internal/sql-relational-core/ast` |
+
+Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, test it with `/^[+-]?\d+(?:\.\d+)?$/`.
 
 ```diff
 -import { escapePslString, numeralText } from '@internal/framework-components/codec';

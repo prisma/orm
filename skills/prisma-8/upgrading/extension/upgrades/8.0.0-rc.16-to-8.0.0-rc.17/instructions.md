@@ -19,6 +19,8 @@ changes:
   - id: enum-accessor-builders-take-codecs
     summary: |
       `buildNamespacedEnums()` and `buildEnumsMapForNamespace()` from `@internal/contract/enum-accessor` now take a codec lookup, `(codecId) => EnumMemberCodec`, as their last argument and read each member through the codec it returns. The lookup must return a codec for every enum; throw `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the runtime has none. `createEnumAccessor()` takes the codec as an optional second argument. `EnumAccessor` members and values are typed `unknown`, and `has()` on `EnumAccessor` and `ContractEnumAccessor` takes `unknown`. Pass the runtime's codecs.
+
+      Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`: use `buildNamespacedEnums(domain, codecFor)[namespaceId]`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -252,6 +254,8 @@ const enums = Object.freeze(
   ),
 );
 ```
+
+Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`. To build the enums of one namespace, take that namespace from what `buildNamespacedEnums` returns: `buildNamespacedEnums(domain, codecFor)[namespaceId]`.
 
 On Mongo, build them with `buildMongoEnums` from `@internal/mongo-runtime`, which resolves each codec through the execution context's codec lookup and throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when it has none:
 

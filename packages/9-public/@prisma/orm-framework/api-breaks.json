@@ -9718,5 +9718,446 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "93a745e30cacfe15",
     "reason": "`register` takes the id of the package that provides the operation (`contributedBy`) and `settle(codecs)` replaces `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./components",
+    "export": "HelperCodecInvariantInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "PslDefaultFunctionValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "PslDefaultLiteralValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "PslDefaultValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "SchemaDiff",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "SchemaDiff",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "SchemaDiff",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "assembleAuthoringDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "enforceHelperCodecInvariants",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "entryForPlain",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "isNumeralText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "knownTags",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "readWrittenValueIntoCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "storedNumeralText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "timestampNowControlDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "assembleAuthoringDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/authoring no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "entryForPlain",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/authoring no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "knownTags",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/authoring no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "readWrittenValueIntoCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/authoring no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/codec",
+    "export": "isNumeralText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/codec no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/codec",
+    "export": "storedNumeralText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/codec no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/control",
+    "export": "HelperCodecInvariantInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/control no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/control",
+    "export": "SchemaDiff",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/control no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/control",
+    "export": "SchemaDiff",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/control no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/control",
+    "export": "SchemaDiff",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/control no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/control",
+    "export": "enforceHelperCodecInvariants",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/control no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/control",
+    "export": "timestampNowControlDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/control no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/psl-ast",
+    "export": "PslDefaultFunctionValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/psl-ast no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/psl-ast",
+    "export": "PslDefaultLiteralValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/psl-ast no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/psl-ast",
+    "export": "PslDefaultValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/components/psl-ast no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "buildEnumsMapForNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "canonicalizeContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "computeExecutionHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract/enum-accessor",
+    "export": "buildEnumsMapForNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract/enum-accessor no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract/hashing",
+    "export": "canonicalizeContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract/hashing no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract/hashing",
+    "export": "computeExecutionHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract/hashing no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ArgBindingSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ArgTypeKind",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "InspectableArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "InterpretExtensionBlockAttributesInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "InterpretExtensionBlockInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "PslDefaultFunctionValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "PslDefaultLiteralValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "PslDefaultValue",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "WrittenScalarResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "interpretArgs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "interpretExtensionBlockAttributes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "readWrittenScalar",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "interpretExtensionBlock",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/psl-parser no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
   }
 ]

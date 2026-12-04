@@ -53,7 +53,7 @@ Each slice is one pull request.
 
 - For each GA platform package, decide for each exported name whether it stays, gets a level prefix or stops being exported. One pull request per package.
 - Also to decide here: the protected members of `SqlRuntimeBase` the Supabase extension uses that are still GA (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable`, `planContentHashFor`), and whether `BuiltinFunctions` and `FunctionsContext`, which the published `Functions` type names in its signature, are exported again. Slice 3 made the rest of that seam Early Access by name. And whether the wiring paths that a package-level path still re-exports, such as `contract/validate-once` and `migration-tools/package`, should leave it: slice 3 kept them because the last release re-exported them.
-- Status: scope agreed; contract for the framework in [slices/5-framework-names.md](slices/5-framework-names.md). Framework: merged in prisma/orm#31361: `@prisma/orm-framework` stops publishing 103 names, and `audit-names/framework.md` records the decision for each name. SQL family, PostgreSQL target and toolchain: not started.
+- Status: scope agreed; contract for the framework in [slices/5-framework-names.md](slices/5-framework-names.md). Framework: merged in prisma/orm#31361: `@prisma/orm-framework` stops publishing 132 names, and `audit-names/framework.md` records the decision for each name. SQL family, PostgreSQL target and toolchain: not started.
 
 ### 6. Published packages name each other by their published names, and only a facade re-exports another package's names
 

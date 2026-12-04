@@ -8,6 +8,7 @@ export default defineConfig({
     'enum-accessor': 'src/exports/enum-accessor.ts',
     'format-version': 'src/exports/format-version.ts',
     'stored-format': 'src/exports/stored-format.ts',
+    test: 'src/exports/test.ts',
     'resolve-domain-model': 'src/exports/resolve-domain-model.ts',
     types: 'src/exports/types.ts',
     'validate-domain': 'src/exports/validate-domain.ts',

@@ -1,4 +1,4 @@
-import { buildEnumsMapForNamespace } from '@internal/contract/enum-accessor';
+import { buildEnumsMapForNamespace } from '@internal/contract/test';
 import type { JsonValue } from '@internal/contract/types';
 import { type EnumTypeHandle, enumType } from '@internal/contract-authoring';
 import {

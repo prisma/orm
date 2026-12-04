@@ -194,55 +194,29 @@ export const nameOverrides = {
     reason:
       '3, below-GA packages only (the MongoDB, MySQL and SQLite targets): the id of the generator for the current time as text, which any target that stores times as text uses',
   },
-  // Names an upgrade guide tells an extension author to use, where the guide names the name and its path too far apart for the census to connect them.
-  '@prisma/orm-framework/components/control#enforceHelperCodecInvariants': {
-    decision: 'keep',
-    reason: '2: the rc.18 to rc.19 extension guide tells authors to call it under this name',
-  },
-  '@prisma/orm-framework/components/control#HelperCodecInvariantInput': {
-    decision: 'keep',
-    reason: '2: the rc.18 to rc.19 extension guide tells authors to use it under this name',
-  },
-  '@prisma/orm-framework/components/authoring#assembleAuthoringDataTypes': {
-    decision: 'keep',
-    reason:
-      '2: the rc.18 to rc.19 extension guide tells authors to import it from `components/authoring`',
-  },
-  '@prisma/orm-framework/psl-parser#InspectableArgType': {
-    decision: 'keep',
-    reason:
-      '2: the rc.25 to rc.26 extension guide tells authors to switch on it with a `default` branch',
-  },
-  '@prisma/orm-framework/psl-parser#ArgTypeKind': {
-    decision: 'keep',
-    reason:
-      '2: the rc.25 to rc.26 extension guide tells authors to switch on it with a `default` branch',
-  },
-  '@prisma/orm-framework/psl-parser#PslDefaultValue': {
-    decision: 'keep',
-    reason:
-      '2: the rc.25 to rc.26 extension guide tells authors to switch on it with a `default` branch',
-  },
-  '@prisma/orm-framework/psl-parser#PslDefaultFunctionValue': {
-    decision: 'keep',
-    reason:
-      '2: the rc.25 to rc.26 extension guide tells authors to switch on it with a `default` branch',
-  },
-  '@prisma/orm-framework/components/psl-ast#PslDefaultValue': {
-    decision: 'keep',
-    reason:
-      '2: the rc.25 to rc.26 extension guide tells authors to switch on it with a `default` branch',
-  },
-  '@prisma/orm-framework/components/psl-ast#PslDefaultFunctionValue': {
-    decision: 'keep',
-    reason:
-      '2: the rc.25 to rc.26 extension guide tells authors to switch on it with a `default` branch',
-  },
   // Decisions the census gets wrong for other reasons.
   '@prisma/orm-framework/components/authoring#unknownTypeChoiceArgumentMessage': {
     decision: 'keep',
     reason:
       "kept for the build: the Postgres facade bundles a copy of psl-parser's `interpret` module, which imports it, so the facade's build needs it on a published path; the plan makes the facade depend on psl-parser normally before 8.0 so it can go",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslDefaultValue': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      "no test holds: its only user was psl-parser's entrypoint, which re-exported it and stops publishing it too",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslDefaultFunctionValue': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      "no test holds: its only user was psl-parser's entrypoint, which re-exported it and stops publishing it too",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslDefaultLiteralValue': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      "no test holds: its only user was psl-parser's entrypoint, which re-exported it and stops publishing it too",
   },
   '@prisma/orm-framework/ts-render#JsonValue': {
     decision: 'remove',

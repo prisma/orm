@@ -51,6 +51,8 @@ changes:
   - id: enum-block-members-written-values
     summary: |
       `readEnumBlockMembers` reads every member through `readWrittenValueIntoCodec` and no longer reads a member's value as JSON. A block member with a value must have an entry in the block's `writtenValues`, which the PSL block interpreter records for every literal and for a list of literals; a member without one throws an `InternalError`, and a bare member is read from its name. `writtenValues` now holds a `WrittenValue`, which may be a list. An extension that builds an enum block itself sets `writtenValues` for each member with a value, as `{ kind: 'string', text }` for text. The detection matches code that calls `readEnumBlockMembers` or reads `writtenValues`.
+
+      Prisma 8.0 no longer publishes `readWrittenValueIntoCodec`: an extension that reads one written value itself calls `readWrittenValue` and `castTypedValue` from `components/authoring`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -277,6 +279,8 @@ const context: AuthoringEntityContext = {
 ```
 
 A discriminator and its variants' values are decided by `applyDiscriminatorRule`, and its refusals worded for PSL by `describeDiscriminatorRefusal`, both in the same entry point; a target names its text data types in `authoring.textDataTypes`.
+
+Prisma 8.0 no longer publishes `readWrittenValueIntoCodec`. `readEnumBlockMembers` and `applyDiscriminatorRule` read values with it. An extension that reads a single written value itself calls `readWrittenValue` and `castTypedValue` from `@prisma/orm-framework/components/authoring`.
 
 ## `accessWidening` is renamed `accessChanges`
 

@@ -143,6 +143,8 @@ changes:
   - id: stored-form-helpers-renamed
     summary: |
       The SQL helpers that read or write a value's stored text say "stored" instead of "canonical": `canonicalDateTime` is `dateTimeStoredText`, `CanonicalDateTimeOptions` is `DateTimeStoredTextOptions`, `canonicalNumeralText` is `storedNumeralText`, `sqlTextFromCanonical` is `sqlTextFromStored`, and `canonicalSqlText` is `storedSqlText`.
+
+      Prisma 8.0 no longer publishes `storedNumeralText`: keep a copy of its rule in the extension (drop a plus sign, leading zeros and the sign of zero; keep trailing zeros).
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -257,6 +259,8 @@ changes:
   - id: psl-and-print-helpers-take-data-types
     summary: |
       `mapPslHelperArgs` and `instantiatePslFieldPreset` take the stack's `dataTypes`, and `parsePslPositionalArgs` is removed. The new `writtenTypeArguments` writes a call's arguments as literals of their data types. `sql.String` is no longer in the SQL family pack: a SQL target contributes it with `sqlTargetTypeConstructors({ sizeType })` from `family/pack`, and `temporalCodecPresetWithPrecision` takes `sizeType` too. `temporalCodecPresetWithPrecision` and `temporalStringAuthoringPresets` move from `family/control` to `family/pack`, so a target pack does not load the family's control entry point. `assembleAuthoringDataTypes` moves from `components/control` to `components/authoring`, beside `assembleDataTypeSupport`, which builds a `DataTypeSupport` from a list of components and checks their value arguments.
+
+      Prisma 8.0 no longer publishes `assembleAuthoringDataTypes`: call `assembleDataTypeSupport(components, dataTypeOfCodec)` from `components/authoring` and read its `support.entries`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -272,6 +276,8 @@ changes:
   - id: helper-codec-invariants
     summary: |
       `enforceDataTypeInvariants` is renamed `enforceHelperCodecInvariants`, and `DataTypeInvariantInput` is renamed `HelperCodecInvariantInput`. It now checks only type constructors and field presets against the stack's codecs, and takes `lookup`, `helpers` (formerly `constructors`) and `codecDescriptorFor`. `declaredTypes`, `codecs` and `authoringEntries` are removed: `assembleDataTypeSupport` checks data types, their entries, casts and written forms, through `enforceDataTypeAssemblyInvariants`.
+
+      Prisma 8.0 no longer publishes `enforceHelperCodecInvariants` or `HelperCodecInvariantInput`: `createControlStack` runs the same checks, so delete the call.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -326,6 +332,8 @@ changes:
   - id: arg-binding-spec-label
     summary: |
       `ArgBindingSpec` (`@prisma/orm-framework/psl-parser`), the second argument of `interpretArgs`, names its callee with `label`, the whole phrase such as `Attribute "rel"`, instead of `name`. `funcCall(name, signature, { label })` takes the phrase its binding diagnostics use; without it they say `Attribute "<name>"` as before.
+
+      Prisma 8.0 no longer publishes `interpretArgs` or `ArgBindingSpec`: describe the arguments as an attribute spec and read them with `interpretAttribute`, or as a `funcCall` argument type.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -1170,7 +1178,7 @@ The text a contract stores for a value is its stored form, and the helpers that 
 | `sqlTextFromCanonical` | `sqlTextFromStored` |
 | `canonicalSqlText` | `storedSqlText` |
 
-They take the same arguments and return the same values.
+They take the same arguments and return the same values. Prisma 8.0 no longer publishes `storedNumeralText`. An extension that used it keeps its own copy of the rule: drop a plus sign, leading zeros and the sign of zero, and keep trailing zeros, so `+007.50` is stored as `7.50` and `-0` as `0`.
 
 ### `projections-read-by-from-wire`
 
@@ -1488,7 +1496,7 @@ To type a descriptor of a value argument on its own, use `AuthoringValueArgument
 
 Pass the stack's `DataTypeSupport` to `mapPslHelperArgs({ ..., dataTypes })` and `instantiatePslFieldPreset({ ..., dataTypes })`. Replace `parsePslPositionalArgs` with the values of the call you built; to write a call's arguments back as PSL text, use `writtenTypeArguments(descriptor, args, dataTypes)`. A SQL target spreads `sqlTargetTypeConstructors({ sizeType: '<its size data type>' })` from `@prisma/orm-family-sql/family/pack` into its type namespace, and passes the same `sizeType` to `temporalCodecPresetWithPrecision`. Import `temporalCodecPresetWithPrecision` and `temporalStringAuthoringPresets` from `family/pack` too; `family/control` no longer exports them. The size type is the data type of a length or a precision: `pg/int4` on Postgres.
 
-Import `assembleAuthoringDataTypes` from `components/authoring` instead of `components/control`. To build the data types a set of components reads values with, call `assembleDataTypeSupport(components, dataTypeOfCodec)`; it refuses a duplicate data type or entry, and a value argument whose data type is unregistered or that nothing writes.
+Prisma 8.0 no longer publishes `assembleAuthoringDataTypes`. To build the data types a set of components reads values with, call `assembleDataTypeSupport(components, dataTypeOfCodec)` from `components/authoring`; its `support.entries` are the merged authoring entries `assembleAuthoringDataTypes` returned. It refuses a duplicate data type or entry, and a value argument whose data type is unregistered or that nothing writes.
 
 ### `composed-helpers-take-no-data-type-lookup`
 
@@ -1517,6 +1525,8 @@ enforceHelperCodecInvariants({ lookup, helpers, codecDescriptorFor });
 ```
 
 The checks on data types, entries, casts and written forms now run when you build data types with `assembleDataTypeSupport(components, dataTypeOfCodec)` from `components/authoring`; call it with the same components instead of passing `declaredTypes`, `codecs` and `authoringEntries`.
+
+Prisma 8.0 no longer publishes `enforceHelperCodecInvariants` or `HelperCodecInvariantInput`. `createControlStack` runs the same checks on the type constructors and field presets of the stack it builds, so delete the call.
 
 ## Client generators are generator functions
 
@@ -1671,6 +1681,8 @@ interpretArgs(args, { name: 'rel', positional, named }, ctx, span, node);
 // After
 interpretArgs(args, { label: 'Attribute "rel"', positional, named }, ctx, span, node);
 ```
+
+Prisma 8.0 no longer publishes `interpretArgs` or `ArgBindingSpec`. Describe the arguments as an attribute spec and read them with `interpretAttribute`, which binds them the same way, or, for a function call, as a `funcCall` argument type.
 
 ### `one-of-refuses-data-type-value`
 

@@ -103,9 +103,7 @@ export interface CanonicalizeContractOptions {
 }
 
 /**
- * Object-form variant of {@link canonicalizeContract}. Exported because the
- * emitter writes the canonical contract through a separate JSON-stringify
- * pass and consumes the structured object directly.
+ * The contract in its canonical form: every section normalised and every key sorted. The emitter writes it with its own JSON-stringify pass.
  */
 export function canonicalizeContractToObject(
   contract: Contract,
@@ -149,11 +147,4 @@ export function canonicalizeSections(
   return blindCast<Record<string, unknown>, 'sorting a record preserves its outer object shape'>(
     sortObjectKeys(withNormalStorage),
   );
-}
-
-export function canonicalizeContract(
-  contract: Contract,
-  options: CanonicalizeContractOptions,
-): string {
-  return JSON.stringify(canonicalizeContractToObject(contract, options), null, 2);
 }

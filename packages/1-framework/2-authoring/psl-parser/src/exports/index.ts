@@ -2,13 +2,7 @@ export type {
   ParsedPslExtensionBlock,
   PslExtensionBlockParsedAttribute,
 } from '@internal/framework-components/authoring';
-export type {
-  PslDefaultFunctionValue,
-  PslDefaultLiteralValue,
-  PslDefaultValue,
-  PslPosition,
-  PslSpan,
-} from '@internal/framework-components/psl-ast';
+export type { PslPosition, PslSpan } from '@internal/framework-components/psl-ast';
 
 export { parseQuotedStringLiteral } from '../attribute-helpers';
 export type { AssembledAttributeSpecs } from '../attribute-spec/assemble';
@@ -49,11 +43,7 @@ export {
   nodeSourceText,
   typeGeneratorAttributeSpec,
 } from '../attribute-spec/generator-attribute';
-export type { ArgBindingSpec } from '../attribute-spec/interpret';
-export {
-  interpretArgs,
-  interpretAttribute,
-} from '../attribute-spec/interpret';
+export { interpretAttribute } from '../attribute-spec/interpret';
 export { modelAttribute } from '../attribute-spec/model-attribute';
 export { optional } from '../attribute-spec/optional';
 export type {
@@ -74,7 +64,6 @@ export {
 export { groupedTypeLabel } from '../attribute-spec/type-label';
 export type {
   ArgType,
-  ArgTypeKind,
   AttributeCtx,
   AttributeLevel,
   AttributeOut,
@@ -88,7 +77,6 @@ export type {
   FuncCallSig,
   IdentifierArgType,
   InferAttr,
-  InspectableArgType,
   IntArgType,
   ModelAttributeCtx,
   NamedOut,
@@ -133,16 +121,8 @@ export {
 export { mapBlock, structBlock } from '../block-spec/constructors';
 export type { PslBlockSpecDescriptor } from '../block-spec/descriptor';
 export { blockSpecFactoryOf } from '../block-spec/descriptor';
-export type {
-  InterpretExtensionBlockAttributesInput,
-  InterpretExtensionBlockInput,
-  InterpretExtensionBlocksResult,
-} from '../block-spec/interpret';
-export {
-  interpretExtensionBlock,
-  interpretExtensionBlockAttributes,
-  interpretExtensionBlocks,
-} from '../block-spec/interpret';
+export type { InterpretExtensionBlocksResult } from '../block-spec/interpret';
+export { interpretExtensionBlocks } from '../block-spec/interpret';
 export { blockSpecContext } from '../block-spec/spec-context';
 export type {
   BlockEntryValueSpec,
@@ -218,5 +198,3 @@ export {
   typeAliasAttributeNames,
   typeAliasSpecContext,
 } from '../type-aliases';
-export type { WrittenScalarResult } from '../written-scalar';
-export { readWrittenScalar } from '../written-scalar';

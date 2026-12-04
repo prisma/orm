@@ -42,10 +42,7 @@ export type {
   AssembledDataTypeSupport,
   DataTypeComponent,
 } from '../shared/data-type-support';
-export {
-  assembleAuthoringDataTypes,
-  assembleDataTypeSupport,
-} from '../shared/data-type-support';
+export { assembleDataTypeSupport } from '../shared/data-type-support';
 export type {
   DiscriminatorDecision,
   DiscriminatorField,
@@ -162,12 +159,9 @@ export {
   describeExpected,
   describeRefusal,
   describeRefusedValueType,
-  entryForPlain,
   entryForTag,
   exactRewrite,
-  knownTags,
   readWrittenValue,
   readWrittenValueAs,
-  readWrittenValueIntoCodec,
   tagForm,
 } from '../shared/written-value';

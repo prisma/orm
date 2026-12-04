@@ -541,7 +541,7 @@ Remove the `field` key from `authoring` on both the pack ref and the control des
 
 ### `preset-builders-removed`
 
-Delete each use of the removed helpers and types with the preset it built or read. `temporalTypeAliases`, `TIMESTAMP_NOW_GENERATOR_ID` and `timestampNowControlDescriptor` stay. `generatedLength` stays in `@prisma/orm-framework/ids`; the spec helpers `uuidv4()` and the others fed only `field.generated(...)`, which is removed too.
+Delete each use of the removed helpers and types with the preset it built or read. `temporalTypeAliases` and `TIMESTAMP_NOW_GENERATOR_ID` stay. Prisma 8.0 no longer publishes `timestampNowControlDescriptor`: write `{ id: TIMESTAMP_NOW_GENERATOR_ID }` where the extension called it. `generatedLength` stays in `@prisma/orm-framework/ids`; the spec helpers `uuidv4()` and the others fed only `field.generated(...)`, which is removed too.
 
 `assertNoCrossRegistryCollisions` takes the type namespace, then the entity type, PSL block and model attribute namespaces. Remove the field namespace argument you passed second:
 
