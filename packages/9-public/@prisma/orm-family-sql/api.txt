@@ -5669,7 +5669,7 @@
 ./schema-ir/types: class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode
 ./schema-ir/types: class SqlSchemaIR, constructor(input: SqlSchemaIRInput)
 ./schema-ir/types: class SqlSchemaIR, readonly optional property annotations?: SqlAnnotations
-./schema-ir/types: class SqlSchemaIR, readonly required property databaseVersionText: string | undefined
+./schema-ir/types: class SqlSchemaIR, readonly optional property databaseVersionText?: string | undefined
 ./schema-ir/types: class SqlSchemaIR, readonly required property get id(): string
 ./schema-ir/types: class SqlSchemaIR, readonly required property nodeKind: "sql-schema"
 ./schema-ir/types: class SqlSchemaIR, readonly required property tables: Readonly<Record<string, SqlTableIR>>

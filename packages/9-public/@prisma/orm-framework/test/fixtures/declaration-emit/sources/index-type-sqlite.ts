@@ -1,11 +1,14 @@
-import { defineContract } from '@prisma/orm-sqlite/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 import {
   sqlite as fixture,
   sqliteRegistration as fixtureRegistration,
 } from 'declaration-emit-index-type-extension/pack';
 
 export const indexTypeSqlite = defineContract(
-  { extensions: { fixture, fixtureRegistration } },
+  {
+    extensions: { fixture, fixtureRegistration },
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+  },
   ({ field, model, type }) => ({
     models: {
       Note: model('Note', {

@@ -33,7 +33,7 @@ export class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode {
   readonly tables: Readonly<Record<string, SqlTableIR>>;
   declare readonly annotations?: SqlAnnotations;
   /** The database's version text as the database reported it, such as `8.4.3-log`, or `undefined` for a tree derived from a contract or when the database reported none. It is no part of the schema, so the diff never compares it. */
-  declare readonly databaseVersionText: string | undefined;
+  declare readonly databaseVersionText?: string | undefined;
 
   constructor(input: SqlSchemaIRInput) {
     super();

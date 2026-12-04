@@ -129,6 +129,7 @@ describe('introspecting a MySQL database made by hand', {
         ).toEqual([]);
         expect(actual).toEqual(
           new SqlSchemaIR({
+            databaseVersionText: expect.stringMatching(/^\d+\.\d+\.\d+/),
             tables: {
               Post: {
                 name: 'Post',
