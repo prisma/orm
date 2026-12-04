@@ -56,7 +56,7 @@ A type alias written with `Decimal`, such as `types { Money = Decimal(precision:
 
 **To read a `BigDecimal`**, keep the field as it is and run `prisma contract emit`. Then:
 
-1. **Import `BigDecimal` from the target's package.** A codec writes only `BigDecimal`s of the copy of `@formatjs/bigdecimal` it depends on, and refuses one made by another installed copy, so do not import `BigDecimal` from `@formatjs/bigdecimal`, even if the application depends on it:
+1. **Import `BigDecimal` from the target's package.** A codec writes only `BigDecimal`s of the copy of `@formatjs/bigdecimal` the target's package exports, and refuses one made by another installed copy, so do not import `BigDecimal` from `@formatjs/bigdecimal`, even if the application depends on it:
 
    | Target | Import `BigDecimal` from |
    | --- | --- |
