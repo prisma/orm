@@ -49,6 +49,7 @@ const NOT_FINITE: DecimalRefusalWording = {
 };
 
 const MYSQL_DECIMAL_LONGEST_TEXT = {
+  kind: 'digits',
   integerDigits: MYSQL_WIDEST_DECIMAL.precision,
   fractionDigits: MYSQL_WIDEST_DECIMAL.scale,
 } as const;

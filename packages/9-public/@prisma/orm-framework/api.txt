@@ -5634,10 +5634,8 @@
 ./type-implementations/big-decimal: interface DecimalSignificand, readonly required property digits: string
 ./type-implementations/big-decimal: interface DecimalSignificand, readonly required property exponent: number
 ./type-implementations/big-decimal: interface DecimalSignificand, readonly required property negative: boolean
-./type-implementations/big-decimal: interface DecimalTextBound
-./type-implementations/big-decimal: interface DecimalTextBound, readonly required property fractionDigits: number
-./type-implementations/big-decimal: interface DecimalTextBound, readonly required property integerDigits: number
-./type-implementations/big-decimal: type BigDecimalToTextResult = NonExhaustive<{ readonly kind: 'another-copy'; } | { readonly kind: 'beyond-bound'; readonly integerDigits: number; readonly fractionDigits: number; readonly significantDigits: number; readonly exponent: number; readonly shown: string; } | { readonly kind: 'text'; readonly text: string; } | { readonly kind: 'wrong-type'; readonly received: string; }, 'kind'>
+./type-implementations/big-decimal: type BigDecimalToTextResult = NonExhaustive<{ readonly kind: 'another-copy'; } | { readonly kind: 'beyond-bound'; readonly integerDigits: number; readonly fractionDigits: number; readonly significantDigits: number; readonly exponent: number; readonly textLength: number; readonly shown: string; } | { readonly kind: 'text'; readonly text: string; } | { readonly kind: 'wrong-type'; readonly received: string; }, 'kind'>
+./type-implementations/big-decimal: type DecimalTextBound = { readonly kind: 'digits'; readonly integerDigits: number; readonly fractionDigits: number; } | { readonly kind: 'text-length'; readonly longestText: number; }
 ./type-implementations/boolean: function booleanFromInteger(stored: unknown): boolean | undefined
 ./type-implementations/boolean: function integerFromBoolean(value: boolean): 0 | 1
 ./type-implementations/date: function dateOfThisRealm(date: Date): Date

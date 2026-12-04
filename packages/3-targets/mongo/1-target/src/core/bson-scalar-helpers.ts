@@ -25,7 +25,11 @@ import {
 import { InvariantError } from '@internal/utils/invariant-error';
 import { counted } from '@internal/utils/text';
 import { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
-import { errorBigDecimalNotDecimal128, mongoTargetError } from './mongo-target-errors';
+import {
+  errorBigDecimalNotDecimal128,
+  errorBigDecimalTextTooLong,
+  mongoTargetError,
+} from './mongo-target-errors';
 
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
@@ -384,10 +388,19 @@ const DECIMAL128_SIGNIFICANT_DIGITS = 34;
 const DECIMAL128_LARGEST_PLACE = 6144;
 const DECIMAL128_SMALLEST_PLACE = -6176;
 
-export const DECIMAL128_LONGEST_TEXT = {
-  integerDigits: DECIMAL128_LARGEST_PLACE + 1,
-  fractionDigits: -DECIMAL128_SMALLEST_PLACE,
-} as const;
+export const DECIMAL128_LONGEST_READABLE_TEXT = { kind: 'text-length', longestText: 6999 } as const;
+
+export function refuseBigDecimalTextTooLong(
+  codecId: string,
+  value: { readonly shown: string; readonly textLength: number },
+): never {
+  throw errorBigDecimalTextTooLong(
+    codecId,
+    value.shown,
+    value.textLength,
+    DECIMAL128_LONGEST_READABLE_TEXT.longestText,
+  );
+}
 
 export function refuseBigDecimalOutsideDecimal128(codecId: string, text: string): never {
   const { digits, exponent } = decimalTextSignificand(text);
@@ -398,7 +411,7 @@ export function refuseBigDecimalOutsideDecimal128(codecId: string, text: string)
   });
 }
 
-export function refuseSignificandOutsideDecimal128(
+function refuseSignificandOutsideDecimal128(
   codecId: string,
   value: { readonly shown: string; readonly significantDigits: number; readonly exponent: number },
 ): never {

@@ -56,6 +56,23 @@ export function errorBigDecimalOfAnotherCopy(codecId: string): StructuredError {
   );
 }
 
+export function errorBigDecimalTextTooLong(
+  codecId: string,
+  shown: string,
+  textLength: number,
+  longestText: number,
+): StructuredError {
+  return mongoTargetError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' cannot write the BigDecimal ${shown} as a Decimal128: its decimal text is ${textLength} characters long, and the bson library reads at most ${longestText}.`,
+    {
+      why: `The codec writes a BigDecimal as decimal text through the bson library, which refuses text of ${longestText + 1} characters or more, and a Decimal128 holds no value whose text is that long.`,
+      fix: 'Pass a BigDecimal of at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144.',
+      meta: { codecId, received: shown },
+    },
+  );
+}
+
 export function errorBigDecimalNotDecimal128(
   codecId: string,
   shown: string,
