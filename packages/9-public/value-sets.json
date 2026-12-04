@@ -1202,6 +1202,12 @@
     },
     {
       "package": "@prisma/orm-target-mysql",
+      "type": "IntegerCodecId",
+      "status": "type-parameter",
+      "reason": "The codec ids integerDivide accepts, and the keys of the result codec maps of divide and integerDivide; it keys types, and no value of it exists at run time. A catch-all member would make integerDivide accept every codec."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
       "type": "MysqlIsolationLevel",
       "status": "input",
       "reason": "Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."
@@ -1301,6 +1307,12 @@
       "type": "IdentifierArgType",
       "status": "input",
       "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "IntegerCodecId",
+      "status": "type-parameter",
+      "reason": "The codec ids integerDivide accepts, and the keys of the result codec maps of divide and integerDivide; it keys types, and no value of it exists at run time. A catch-all member would make integerDivide accept every codec."
     },
     {
       "package": "@prisma/orm-target-sqlite",
