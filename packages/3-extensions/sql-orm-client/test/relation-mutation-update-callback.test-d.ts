@@ -214,6 +214,17 @@ describe("the object form of a relation's updateFirst and updateAll", () => {
     posts.updateAll({ title: textList });
   });
 
+  test('refuses an unknown key in an object literal', () => {
+    // @ts-expect-error nope is not a field of Post
+    posts.updateAll({ title: text, nope: 1 });
+  });
+
+  test('refuses an object in a variable with no field of the model', () => {
+    const other = { nope: 1 };
+    // @ts-expect-error other has no field of Post
+    posts.updateAll(other);
+  });
+
   test('refuses the parent link set by an expression', () => {
     // @ts-expect-error userId links the posts to the user
     posts.updateAll({ userId: int });
