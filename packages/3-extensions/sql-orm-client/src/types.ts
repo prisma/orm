@@ -250,7 +250,7 @@ type FieldCondition<ConditionCodecId extends string, N extends boolean> = Expres
   nullable: true extends N ? true : false;
 }>;
 
-/** The comparison methods that return an expression of the contract's boolean codec, nullable when the field or an operand is, except `isNull`, `isNotNull` and a comparison with `null`, which never are. A field of the model accessor uses these, so its comparison is accepted as a filter and wherever an expression of that codec is. */
+/** The comparison methods that return an expression of the contract's boolean codec, nullable when the field or an operand is, except `isNull`, `isNotNull`, and `eq` and `neq` with `null`, which never are. A field of the model accessor uses these, so its comparison is accepted as a filter and wherever an expression of that codec is. */
 type TypedComparisonMethodFns<
   T,
   CodecId extends string,
