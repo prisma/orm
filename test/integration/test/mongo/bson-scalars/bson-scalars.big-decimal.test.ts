@@ -139,10 +139,10 @@ describe('a bare Decimal on MongoDB', () => {
         await db.purses.create(purse('1.25', '1'));
         await db.purses
           .where({ code: new BigDecimal('1') })
-          .update((u) => [u.amount.mul(new BigDecimal('2'))]);
+          .updateFirst((u) => [u.amount.mul(new BigDecimal('2'))]);
         await db.purses
           .where({ code: new BigDecimal('1') })
-          .update((u) => [u.amount.inc(new BigDecimal('0.5'))]);
+          .updateFirst((u) => [u.amount.inc(new BigDecimal('0.5'))]);
         const row = await db.purses.where({ code: new BigDecimal('1') }).first();
         expect(described(row?.amount)).toEqual({ bigDecimal: '3' });
       }),
