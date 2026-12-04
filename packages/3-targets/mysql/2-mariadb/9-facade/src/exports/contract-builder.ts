@@ -1,6 +1,8 @@
 // Besides the authoring API, this entry re-exports the types a contract's inferred type names, so an application's declaration output can name them through it: under pnpm the platform packages that declare them are not reachable from the application.
 export type {
   CodecDescriptor,
+  CodecIdsWithTrait,
+  CodecValue,
   ColumnDefault,
   ComposedAuthoringHelpers,
   Contract,
@@ -11,6 +13,7 @@ export type {
   DataType,
   ExecutionMutationDefault,
   ExecutionMutationDefaultValue,
+  Expression,
   FieldNode,
   ForeignKeyIndex,
   ForeignKeyNode,
@@ -21,9 +24,11 @@ export type {
   ModelLike,
   ModelNode,
   NamespaceId,
+  NumericOperationEntry,
   PrimaryKeyNode,
   ReferentialAction,
   RelationNode,
+  SameCodecIds,
   ScalarFieldBuilder,
   SqlExpression,
   StorageHashBase,
