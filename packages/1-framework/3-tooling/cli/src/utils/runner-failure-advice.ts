@@ -458,7 +458,7 @@ export function dbInitRowsWithoutValueAdvice(
   const subject = field === undefined ? 'it' : `field "${field}"`;
   return [
     editFileAction(
-      `Make ${subject} optional in the contract source; then run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init', invocation.rerunArgs ?? []))}; then make it required again in the contract source; then ${emitStep(invocation)}; then run ${quoted(cliCommand(invocation, 'db update'))}, which says how to give the rows a value`,
+      `Make ${subject} optional in the contract source; then run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init', invocation.rerunArgs ?? []))}; then make it required again in the contract source; then ${emitStep(invocation)}; then run ${quoted(cliCommand(invocation, 'db update', invocation.rerunArgs ?? []))}, which says how to give the rows a value`,
     ),
   ];
 }
