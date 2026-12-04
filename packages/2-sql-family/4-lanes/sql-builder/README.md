@@ -111,6 +111,7 @@ The Postgres, SQLite and MySQL targets each add `fns.add`, `fns.subtract`, `fns.
 - The second argument is an expression of the same codec, or a plain value of the type that codec takes in a write: a `number` for an integer column, a decimal string for a decimal column.
 - `fns.add`, `fns.subtract` and `fns.multiply` return an expression of the first argument's codec, so the row reads the same TypeScript type as that column.
 - Every result is nullable when either argument is.
+- Each call renders in its own parentheses, so nested calls keep their grouping. Raw SQL passed as an argument is your own text and renders as written: `` fns.multiply(f.views, fns.raw`1 + 1`.returns('pg/int4@1')) `` renders `("post"."views" * 1 + 1)`, so write `` fns.raw`(1 + 1)`.returns('pg/int4@1') `` where the grouping matters.
 
 ```typescript
 // Postgres tables are under their namespace; SQLite, MySQL and MariaDB tables are not: db.sql.post
