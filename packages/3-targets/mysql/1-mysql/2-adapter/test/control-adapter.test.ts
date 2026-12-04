@@ -380,6 +380,17 @@ describe('MysqlControlAdapter', () => {
     },
   );
 
+  it("reports a failed connection after its first statement, without asking about the release candidates' tables", async () => {
+    const driver = recordingDriver(() => {
+      throw new Error('connect ECONNREFUSED 127.0.0.1:1');
+    });
+    await expect(createAdapter().readSignature(driver, 'app')).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      why: expect.stringContaining('ECONNREFUSED'),
+    });
+    expect(driver.statements).toEqual(['SELECT 1 FROM `prisma_signatures` LIMIT 0']);
+  });
+
   it("fails closed when the role has no grant on the release candidates' _prisma_marker, which information_schema then hides", async () => {
     const driver = recordingDriver((sql) => {
       const probed = probedTable(sql);

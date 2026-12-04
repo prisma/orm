@@ -10,6 +10,7 @@ export interface PrismaTablesQuery {
 }
 
 const ER_NO_SUCH_TABLE = 1146;
+const ER_TABLEACCESS_DENIED_ERROR = 1142;
 
 /** The server's error number of a failed statement, which the MySQL driver keeps on the error it reports or on that error's cause. */
 function serverErrorNumber(error: unknown): unknown {
@@ -38,4 +39,9 @@ export async function prismaTableExists(
     [table],
   );
   return rows.length > 0;
+}
+
+/** Whether `error` is the server refusing the role access to a table, rather than, say, a lost connection. */
+export function isTableAccessRefusal(error: unknown): boolean {
+  return serverErrorNumber(error) === ER_TABLEACCESS_DENIED_ERROR;
 }

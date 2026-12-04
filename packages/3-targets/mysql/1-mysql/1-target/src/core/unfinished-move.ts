@@ -1,7 +1,11 @@
 import { type CliStructuredError, errorPrismaSpaceBehind } from '@internal/errors/control';
 import { errorPrismaTablesFromEarlierRelease } from '@internal/family-sql/control';
 import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
-import { type PrismaTablesQuery, prismaTableExists } from './prisma-table-exists';
+import {
+  isTableAccessRefusal,
+  type PrismaTablesQuery,
+  prismaTableExists,
+} from './prisma-table-exists';
 import {
   PRISMA_SPACE_SIGNATURE_COLUMNS,
   PRISMA_TABLE_NAMES,
@@ -102,9 +106,10 @@ export async function readPrismaTablesState(driver: PrismaTablesQuery): Promise<
   let signaturesTable: SignaturesTable;
   try {
     signaturesTable = await readSignaturesTable(driver);
-  } catch (refusal) {
+  } catch (error) {
+    if (!isTableAccessRefusal(error)) throw error;
     const left = await releaseCandidateTablesLeft(driver).catch(() => []);
-    if (left.length === 0) throw refusal;
+    if (left.length === 0) throw error;
     return {
       signaturesTable: 'refused',
       unfinishedMove: { tablesLeft: left, progress: 'unknown' },
