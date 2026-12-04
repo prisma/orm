@@ -103,7 +103,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 
 ### F8 — low — the comment of `TypedComparisonMethodFns` says every comparison with `null` is never nullable
 
-**Status: open (dispatch 6, round 1).**
+**Status: resolved in 043498fa59981.**
 
 - **Where:** `packages/3-extensions/sql-orm-client/src/types.ts:253`.
 - **What is wrong:** "nullable when the field or an operand is, except `isNull`, `isNotNull` and a comparison with `null`, which never are". Only `eq` and `neq` with `null` are never nullable (`EqualityCondition`'s first signature). `gt`, `gte`, `lt`, `lte` with `null` and `in`/`notIn` with a `null` element are typed nullable (`OrderCondition` and `MembershipCondition` return `FieldCondition<…, true>` for them; probed in dispatch 1: `user.invitedById.gt(null)` and `user.invitedById.in([1, null])` → `nullable: true`). The spec's table states the same distinction.
@@ -275,4 +275,10 @@ Diff reviewed: `82444a7d4d669..HEAD` outside `projects/`, ten files. Probes: a t
 **7. Fingerprints.** The `api-breaks.json` diff changes 16 `fingerprint` values and nothing else; the file holds 580 records before and after. Recomputed with `apiFingerprint` from the current `api.txt`: `CodecField` → `5f091a53a945f09d` and `ModelAccessor` → `dd66cd9e809093cc`, as recorded; all 18 records with `lastRelease` `8.0.0-rc.28` match. There is no record for `and`, `or`, `not` or `ComparisonMethods`; the pull request's `API compatibility` job on the new head decides whether removing a declared signature of `and` and `or` needs one. For the orchestrator.
 
 **8. Scoreboard.** 920 lines against the merge base with `origin/main`. Rows 1, 2, 3, 6, 7, 8 met; row 4 met with the operator's waiver for better-auth's declaration; row 5 (whole integration suite) with the operator. Open: F8.
+
+### Dispatch 6, round 2
+
+Diff reviewed: `f9f65c5c3d1f1..HEAD` outside `projects/`: one commit, 043498fa59981, one changed line in `packages/3-extensions/sql-orm-client/src/types.ts`. The comment of `TypedComparisonMethodFns` now names `isNull`, `isNotNull`, and `eq` and `neq` with `null` as never nullable, which matches `EqualityCondition` and the spec's table; `gt`/`gte`/`lt`/`lte` with `null` and `in`/`notIn` with a `null` element fall under "nullable when … an operand is". Nothing else changed. A comment does not reach `api.txt`, so the implementer's `api:check` result is as expected. F8 resolved.
+
+**Final scoreboard.** Met: 1, 2, 3, 6, 7 (920 changed lines against the merge base with `origin/main`, size unchanged by this one-line edit), 8; row 4 met with the operator's waiver for the declaration of `Condition` in `@prisma/orm-better-auth`. Row 5, the whole integration suite, is with the operator. No finding is open. For the orchestrator, carried from round 1: the slice spec's sentence that run-time nullability is read "from the values passed", superseded for `in` and `notIn` by the operator's decision, and whether the pull request's `API compatibility` job asks for a record for `and` and `or`.
 
