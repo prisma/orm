@@ -1950,7 +1950,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "61fed9ce01a03316",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `MysqlClientFactory` takes two more required type parameters, the adapter and the driver it is built from, and the client it creates refuses, when it type-checks, a contract that requires a capability that adapter and driver do not provide."
   },
   {
     "path": "./runtime",
@@ -1959,7 +1959,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c9bfadb6b44f92d6",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `createMysqlClient` takes the adapter and driver it is given as type parameters, and the client its factory creates refuses, when it type-checks, a contract that requires a capability that adapter and driver do not provide."
   },
   {
     "path": "./runtime",
@@ -1968,7 +1968,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0b44cba94ee91ed3",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. The client also refuses, when it type-checks, a contract that requires a capability its adapter and driver do not provide."
   },
   {
     "path": "./runtime",

@@ -195,7 +195,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed: the adapters of MySQL, MariaDB and SQLite provide no capabilities any more. Spread the database version's list and the driver's list instead, such as `[...mysql8_4, ...mysqlDriver]`; the upgrade instructions replace the spread."
+    "reason": "Removed: the adapters of MySQL, MariaDB and SQLite provide no capabilities any more. Spread the database version's list and the driver's list instead, such as `[...mariadb10_11, ...mariadbDriver]`; the upgrade instructions replace the spread."
   },
   {
     "path": "./adapter",
@@ -222,7 +222,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed: the adapters of MySQL, MariaDB and SQLite provide no capabilities any more. Spread the database version's list and the driver's list instead, such as `[...mysql8_4, ...mysqlDriver]`; the upgrade instructions replace the spread."
+    "reason": "Removed: the adapters of MySQL, MariaDB and SQLite provide no capabilities any more. Spread the database version's list and the driver's list instead, such as `[...mariadb10_11, ...mariadbDriver]`; the upgrade instructions replace the spread."
   },
   {
     "path": "./adapter/adapter",

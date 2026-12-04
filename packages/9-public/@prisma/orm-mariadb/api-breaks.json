@@ -1644,7 +1644,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2815be719f6578ba",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. The client also refuses, when it type-checks, a contract that requires a capability its adapter and driver do not provide."
   },
   {
     "path": "./config",
@@ -1671,7 +1671,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "23fb9c49981cfc59",
-    "reason": "A contract lists the capabilities it requires: `defineContract` takes `requiredCapabilities`, such as `[...mysql8_4, ...mysqlDriver]`, and refuses a contract without it. The upgrade instructions add the list."
+    "reason": "A contract lists the capabilities it requires: `defineContract` takes `requiredCapabilities`, such as `[...mariadb10_11, ...mariadbDriver]`, and refuses a contract without it. The upgrade instructions add the list."
   },
   {
     "path": "./control",
