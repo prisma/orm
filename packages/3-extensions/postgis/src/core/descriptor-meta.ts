@@ -125,7 +125,7 @@ export function postgisQueryOperations<CT extends CodecTypesBase>(): QueryOperat
           returns: { codecId: 'pg/bool@1', nullable: false },
           lowering: {
             targetFamily: 'sql',
-            template: '({{self}} && {{arg0}})',
+            template: '{{self}} && {{arg0}}',
           },
         });
       },

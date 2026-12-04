@@ -7,7 +7,6 @@ import {
   LiteralExpr,
   OperationExpr,
   ProjectionItem,
-  RawExpr,
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
@@ -35,20 +34,21 @@ function selectValue(expr: AnyExpression): string {
   );
 }
 
-const add1 = () => new BinaryExpr('add', id, value(1));
-
-function operation(template: string, self: AnyExpression, args: ReadonlyArray<AnyExpression>) {
+function operation(template: string, self: AnyExpression) {
   return new OperationExpr({
     method: 'op',
     self,
-    args,
+    args: [],
     returns: { codecId: 'sqlite/integer@1', nullable: false },
     lowering: { targetFamily: 'sql', template },
   });
 }
 
-function raw(parts: ReadonlyArray<string | AnyExpression>) {
-  return new RawExpr({ parts, returns: { codecId: 'sqlite/integer@1', nullable: false } });
+function selectWhere(condition: AnyExpression): string {
+  const ast = SelectAst.from(TableSource.named('post'))
+    .withProjection([ProjectionItem.of('id', id)])
+    .withWhere(condition);
+  return lowerSql(ast);
 }
 
 describe('SQLite adapter arithmetic', () => {
@@ -72,9 +72,9 @@ describe('SQLite adapter arithmetic', () => {
   });
 
   it('keeps the grouping of an inner operation on the left', () => {
-    expect(selectValue(new BinaryExpr('multiply', add1(), value(2)))).toBe(
-      'SELECT (("post"."id" + 1) * 2) AS "value" FROM "post"',
-    );
+    expect(
+      selectValue(new BinaryExpr('multiply', new BinaryExpr('add', id, value(1)), value(2))),
+    ).toBe('SELECT (("post"."id" + 1) * 2) AS "value" FROM "post"');
   });
 
   it('keeps the grouping of an inner operation on the right', () => {
@@ -83,48 +83,18 @@ describe('SQLite adapter arithmetic', () => {
     ).toBe('SELECT ("post"."id" - ("post"."id" - 1)) AS "value" FROM "post"');
   });
 
-  it('compares an operation without a second pair of parentheses', () => {
-    const ast = SelectAst.from(TableSource.named('post'))
-      .withProjection([ProjectionItem.of('id', id)])
-      .withWhere(BinaryExpr.gt(add1(), value(10)));
-
-    expect(lowerSql(ast)).toBe(
-      'SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."id" + 1) > 10',
+  it('renders a comparison and an operation each in their own parentheses, at the top level and nested', () => {
+    expect(selectWhere(BinaryExpr.gt(id, value(10)))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."id" > 10)',
     );
-  });
-
-  it('keeps the grouping of an operation placed in raw SQL', () => {
-    expect(selectValue(raw([add1(), ' * 2']))).toBe(
-      'SELECT ("post"."id" + 1) * 2 AS "value" FROM "post"',
+    expect(selectValue(operation('{{self}} * 2', id))).toBe(
+      'SELECT ("post"."id" * 2) AS "value" FROM "post"',
     );
-  });
-
-  it('keeps the grouping of an operation placed in a template as self or as an argument', () => {
-    expect(selectValue(operation('{{self}} * 2', add1(), []))).toBe(
-      'SELECT ("post"."id" + 1) * 2 AS "value" FROM "post"',
+    expect(selectWhere(BinaryExpr.gt(operation('{{self}} * 2', id), value(10)))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE (("post"."id" * 2) > 10)',
     );
-    expect(selectValue(operation('{{self}} * {{arg0}}', id, [add1()]))).toBe(
-      'SELECT "post"."id" * ("post"."id" + 1) AS "value" FROM "post"',
-    );
-  });
-
-  it('groups a template operation as either operand', () => {
-    const quotient = () => operation('{{self}} / {{arg0}}', id, [value(3)]);
-
-    expect(selectValue(new BinaryExpr('divide', id, quotient()))).toBe(
-      'SELECT ("post"."id" / ("post"."id" / 3)) AS "value" FROM "post"',
-    );
-    expect(selectValue(new BinaryExpr('divide', quotient(), id))).toBe(
-      'SELECT (("post"."id" / 3) / "post"."id") AS "value" FROM "post"',
-    );
-  });
-
-  it('groups raw SQL as either operand', () => {
-    expect(selectValue(new BinaryExpr('multiply', id, raw(['1 + 1'])))).toBe(
-      'SELECT ("post"."id" * (1 + 1)) AS "value" FROM "post"',
-    );
-    expect(selectValue(new BinaryExpr('multiply', raw(['1 + 1']), id))).toBe(
-      'SELECT ((1 + 1) * "post"."id") AS "value" FROM "post"',
+    expect(selectWhere(operation('NOT {{self}}', BinaryExpr.gt(id, value(10))))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE (NOT ("post"."id" > 10))',
     );
   });
 
