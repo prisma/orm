@@ -5135,7 +5135,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "aff3a3eaf03422f3",
+    "fingerprint": "28714125ad9b0ba0",
     "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
   },
   {
@@ -5144,7 +5144,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "60b166e1559e972f",
+    "fingerprint": "16998a36e65cdb87",
     "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
   },
   {
@@ -5162,8 +5162,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ff271d0687d23020",
-    "reason": "A schema tree records the version the database reported (`databaseVersion`), which signing reads to check the database against the capabilities the contract requires."
+    "fingerprint": "e179c717644936d1",
+    "reason": "A schema tree records the version text the database reported (`databaseVersionText`), which signing reads to check the database against the capabilities the contract requires."
   },
   {
     "path": "./family/control",

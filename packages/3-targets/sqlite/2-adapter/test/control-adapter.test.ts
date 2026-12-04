@@ -42,8 +42,8 @@ describe('SqliteControlAdapter.introspect', () => {
     const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
     const schema = await adapter.introspect(driver);
     const library = driver.db.prepare('SELECT sqlite_version() AS version').get();
-    expect(schema.databaseVersion).toBe(library?.['version']);
-    expect(schema.databaseVersion).toMatch(/^3\.\d+\.\d+$/);
+    expect(schema.databaseVersionText).toBe(library?.['version']);
+    expect(schema.databaseVersionText).toMatch(/^3\.\d+\.\d+$/);
     await driver.close();
   });
 

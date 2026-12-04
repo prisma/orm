@@ -78,7 +78,7 @@ export function createMysqlControlTargetDescriptor<TargetId extends string = 'my
       return mysqlDatabaseCapabilitiesNotProvided({
         versions,
         required: contract.requiredCapabilities,
-        versionText: schema instanceof SqlSchemaIR ? schema.databaseVersion : undefined,
+        versionText: schema instanceof SqlSchemaIR ? schema.databaseVersionText : undefined,
       });
     },
     migrations: {

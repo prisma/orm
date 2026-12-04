@@ -5,11 +5,7 @@ import type {
   CodecLookupWithDescriptors,
   DataTypeLookup,
 } from '@internal/framework-components/codec';
-import type {
-  ComponentMetadata,
-  ExtensionPackRef,
-  TargetPackRef,
-} from '@internal/framework-components/components';
+import type { ExtensionPackRef, TargetPackRef } from '@internal/framework-components/components';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
   type RequiredCapabilitiesFix,
@@ -22,6 +18,7 @@ import type {
   SqlNamespaceInput,
 } from '@internal/sql-contract/types';
 import type {
+  AdapterContractContributions,
   ComposedAuthoringHelpers,
   ContractInput,
   EnumTypeHandle,
@@ -39,9 +36,6 @@ import { requiredCapabilityLists } from './required-capability-lists';
 type SqlFamily = typeof sqlFamilyPack;
 type SqlTargetPack = TargetPackRef<'sql', string>;
 
-/** What a target's adapter adds to every contract: its aggregate overloads. */
-type AdapterContributions = { readonly types?: ComponentMetadata['types'] };
-
 type DatabaseTypesConstraint = Record<string, AuthoredStorageTypeInstance>;
 type ModelsConstraint = Record<string, ModelLike>;
 type EnumsConstraint = Record<string, EnumTypeHandle>;
@@ -49,7 +43,7 @@ type ForeignKeyDefaultsConstraint = ContractInput['foreignKeyDefaults'];
 
 type MysqlResult<
   Pack extends SqlTargetPack,
-  Adapter extends AdapterContributions,
+  Adapter extends AdapterContractContributions,
   Required extends RequiredCapabilities,
   DatabaseTypes extends DatabaseTypesConstraint,
   Models extends ModelsConstraint,
@@ -134,7 +128,7 @@ type MysqlScaffold<
 /** The `defineContract` of MySQL, or of a target that extends it. */
 export interface MysqlDefineContract<
   Pack extends SqlTargetPack,
-  Adapter extends AdapterContributions,
+  Adapter extends AdapterContractContributions,
 > {
   <
     const Required extends RequiredCapabilities,
@@ -196,7 +190,7 @@ export interface MysqlDefineContract<
 
 export interface MysqlDefineContractOptions<
   Pack extends SqlTargetPack,
-  Adapter extends AdapterContributions,
+  Adapter extends AdapterContractContributions,
 > {
   /** The target's pack ref, whose id the contract carries. */
   readonly target: Pack;
@@ -209,7 +203,7 @@ export interface MysqlDefineContractOptions<
 /** Builds the `defineContract` of MySQL, or of a target that extends it, for that target's pack and adapter. */
 export function createMysqlDefineContract<
   const Pack extends SqlTargetPack,
-  const Adapter extends AdapterContributions,
+  const Adapter extends AdapterContractContributions,
 >(options: MysqlDefineContractOptions<Pack, Adapter>): MysqlDefineContract<Pack, Adapter> {
   const { target, adapter } = options;
   function defineContract(

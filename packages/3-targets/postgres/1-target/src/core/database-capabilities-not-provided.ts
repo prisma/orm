@@ -26,7 +26,7 @@ function versionText(serverVersionNumber: number): string {
  * What a PostgreSQL server at `serverVersionNumber` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. A `db.` key no row of `table` provides is not provided by any version. The connection's (`conn.`) are the client's to check against its adapter and driver.
  */
 export function postgresDatabaseCapabilitiesNotProvided(input: {
-  readonly capabilities: readonly string[];
+  readonly required: readonly string[];
   readonly table: CapabilitiesByVersion;
   readonly serverVersionNumber: number | undefined;
 }): DatabaseCapabilitiesNotProvided | undefined {
@@ -34,7 +34,7 @@ export function postgresDatabaseCapabilitiesNotProvided(input: {
   return databaseCapabilitiesNotProvidedByVersion({
     database: 'PostgreSQL',
     table: input.table,
-    required: input.capabilities,
+    required: input.required,
     databaseVersion:
       serverVersionNumber === undefined
         ? undefined
@@ -46,13 +46,13 @@ export function postgresDatabaseCapabilitiesNotProvided(input: {
   });
 }
 
-/** What a PostgreSQL server at `serverVersionNumber` does not provide of `capabilities`, by PostgreSQL's table. */
+/** What a PostgreSQL server at `serverVersionNumber` does not provide of `required`, by PostgreSQL's table. */
 export function postgresDatabaseCapabilitiesNotProvidedByTable(
-  capabilities: readonly string[],
+  required: readonly string[],
   serverVersionNumber: number | undefined,
 ): DatabaseCapabilitiesNotProvided | undefined {
   return postgresDatabaseCapabilitiesNotProvided({
-    capabilities,
+    required,
     table: postgresCapabilitiesByVersion,
     serverVersionNumber,
   });

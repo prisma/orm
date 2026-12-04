@@ -1,5 +1,4 @@
 import mariadbAdapter from '@internal/adapter-mariadb/control';
-import type { Contract } from '@internal/contract/types';
 import mariadbDriver from '@internal/driver-mariadb/control';
 import sql, {
   parseDatabaseVersion,
@@ -11,7 +10,7 @@ import {
 } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
-import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
+import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import mariadb from '@internal/target-mariadb/control';
 import { mariadbCapabilitiesByVersion } from '@internal/target-mariadb/server-version';
 import { createMysqlControlTargetDescriptor } from '@internal/target-mysql/control';
@@ -53,18 +52,14 @@ function componentsWith(table: CapabilitiesByVersion) {
   };
 }
 
-function auditContract(requiredCapabilities: readonly string[]): Contract<SqlStorage> {
-  const contract = defineContract(
-    { requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities] },
-    ({ field, model, type }) => ({
-      models: {
-        AuditLog: model('AuditLog', {
-          fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
-        }),
-      },
-    }),
-  );
-  return { ...contract, requiredCapabilities };
+function auditContract(requiredCapabilities: readonly string[]) {
+  return defineContract({ requiredCapabilities }, ({ field, model, type }) => ({
+    models: {
+      AuditLog: model('AuditLog', {
+        fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
+      }),
+    },
+  }));
 }
 
 async function withDriver<T>(url: string, fn: (driver: MariadbControlDriver) => Promise<T>) {

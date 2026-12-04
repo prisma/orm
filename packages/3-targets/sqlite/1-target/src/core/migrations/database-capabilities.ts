@@ -38,7 +38,8 @@ export function sqliteDatabaseCapabilitiesNotProvidedHook(table: CapabilitiesByV
     sqliteDatabaseCapabilitiesNotProvided({
       table,
       required: input.contract.requiredCapabilities,
-      versionText: input.schema instanceof SqlSchemaIR ? input.schema.databaseVersion : undefined,
+      versionText:
+        input.schema instanceof SqlSchemaIR ? input.schema.databaseVersionText : undefined,
     });
 }
 

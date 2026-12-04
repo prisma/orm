@@ -30,5 +30,5 @@ export const defineConfig: MysqlDefineConfig<'mariadb'> = createMysqlDefineConfi
   migrationModule,
   contractBuilderModule,
   configModule,
-  requiredCapabilitiesLists: requiredCapabilityLists,
+  requiredCapabilityLists,
 });

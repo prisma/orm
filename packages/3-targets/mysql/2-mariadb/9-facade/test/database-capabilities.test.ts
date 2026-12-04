@@ -1,18 +1,18 @@
-import type { Contract } from '@internal/contract/types';
 import { createMigrationPlan, type SqlControlFamilyInstance } from '@internal/family-sql/control';
-import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
+import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import controlTarget from '@internal/target-mariadb/control';
 import { describe, expect, it } from 'vitest';
+import { defineContract } from '../src/exports/contract-builder';
 
-function contractRequiring(requiredCapabilities: readonly string[]): Contract<SqlStorage> {
-  return { requiredCapabilities } as unknown as Contract<SqlStorage>;
+function contractRequiring(requiredCapabilities: readonly string[]) {
+  return defineContract({ requiredCapabilities }, () => ({}));
 }
 
-function signingFindings(databaseVersion: string, requiredCapabilities: readonly string[]) {
+function signingFindings(databaseVersionText: string, requiredCapabilities: readonly string[]) {
   return controlTarget.databaseCapabilitiesNotProvided?.({
     contract: contractRequiring(requiredCapabilities),
-    schema: new SqlSchemaIR({ tables: {}, databaseVersion }),
+    schema: new SqlSchemaIR({ tables: {}, databaseVersionText }),
   });
 }
 

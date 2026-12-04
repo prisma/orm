@@ -50,13 +50,13 @@ describe('the control adapter of a target that extends MySQL', () => {
       targetId: adapter.targetId,
       readWith: readers.map(({ targetId }) => targetId),
       tables: Object.keys(schema.tables),
-      databaseVersion: schema.databaseVersion,
+      databaseVersionText: schema.databaseVersionText,
       statements: driver.statements,
     }).toEqual({
       targetId: 'mariadb',
       readWith: ['mariadb'],
       tables: ['T'],
-      databaseVersion: '11.4.2-MariaDB',
+      databaseVersionText: '11.4.2-MariaDB',
       statements: ['SELECT VERSION() AS version'],
     });
   });

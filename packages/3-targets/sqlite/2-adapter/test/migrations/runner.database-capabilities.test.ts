@@ -2,10 +2,17 @@ import sqlFamilyDescriptor, {
   INIT_ADDITIVE_POLICY,
   VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
 } from '@internal/family-sql/control';
+import sqlFamilyPack from '@internal/family-sql/pack';
+import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
+import { buildBoundContract } from '@internal/sql-contract-ts/contract-builder';
+import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { createSqliteControlTargetDescriptor } from '@internal/target-sqlite/control';
+import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
+import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCapabilitiesByVersion } from '@internal/target-sqlite/server-version';
+import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import sqliteAdapterDescriptor from '../../src/exports/control';
@@ -18,6 +25,18 @@ import {
   synthEdges,
   type TestDatabase,
 } from './fixtures/runner-fixtures';
+
+const contractRequiringAnUnknownCapability = buildBoundContract(
+  sqlFamilyPack,
+  sqlitePack,
+  {
+    codecLookup: createSqliteBuiltinCodecLookup(),
+    dataTypeLookup: createDataTypeLookup(sqliteDataTypes),
+    createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: ['db.notAThing'],
+  },
+  () => ({}),
+);
 
 const newerThanAnySqlite: CapabilitiesByVersion = { '99.0': sqliteCapabilitiesByVersion['3.38'] };
 
@@ -135,7 +154,7 @@ describe('SQLite and a contract its library does not provide for', {
     const schema = await controlAdapter.introspect(testDb.driver);
 
     const result = familyInstance.verifySchema({
-      contract: { ...contract, requiredCapabilities: ['db.notAThing'] },
+      contract: contractRequiringAnUnknownCapability,
       schema,
       strict: false,
       frameworkComponents,

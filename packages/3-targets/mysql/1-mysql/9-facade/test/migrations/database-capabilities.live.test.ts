@@ -1,5 +1,4 @@
 import mysqlAdapter from '@internal/adapter-mysql/control';
-import type { Contract } from '@internal/contract/types';
 import mysqlDriver, { type MysqlControlDriver } from '@internal/driver-mysql/control';
 import sql, {
   parseDatabaseVersion,
@@ -8,7 +7,7 @@ import sql, {
 import { createControlStack } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
-import type { SqlStorage } from '@internal/sql-contract/types';
+
 import mysql, { createMysqlControlTargetDescriptor } from '@internal/target-mysql/control';
 import { mysqlCapabilitiesByVersion } from '@internal/target-mysql/server-version';
 import { timeouts } from '@repo/test-utils';
@@ -42,18 +41,14 @@ function componentsWith(table: CapabilitiesByVersion) {
   };
 }
 
-function auditContract(requiredCapabilities: readonly string[]): Contract<SqlStorage> {
-  const contract = defineContract(
-    { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
-    ({ field, model, type }) => ({
-      models: {
-        AuditLog: model('AuditLog', {
-          fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
-        }),
-      },
-    }),
-  );
-  return { ...contract, requiredCapabilities };
+function auditContract(requiredCapabilities: readonly string[]) {
+  return defineContract({ requiredCapabilities }, ({ field, model, type }) => ({
+    models: {
+      AuditLog: model('AuditLog', {
+        fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
+      }),
+    },
+  }));
 }
 
 async function withDriver<T>(url: string, fn: (driver: MysqlControlDriver) => Promise<T>) {

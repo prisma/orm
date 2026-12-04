@@ -3,14 +3,18 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
+import {
+  contractNeitherPathNorEntry,
+  isOtherTypescriptExtension,
+  prismaSchemaPathWithoutCapabilities,
+  typescriptContractEntryWithCapabilities,
+  typescriptContractNotTs,
+} from '@internal/family-sql/contract-entry-nodes';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
-  contractNeitherPathNorEntry,
-  prismaSchemaPathWithoutCapabilities,
   requiredCapabilitiesFix,
   requiredCapabilitiesFor,
-  typescriptContractEntryWithCapabilities,
 } from '@internal/sql-contract/required-capabilities';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContractFromPath } from '@internal/sql-contract-ts/config-types';
@@ -62,7 +66,8 @@ const fix = requiredCapabilitiesFix(configModule, requiredCapabilityLists);
 
 function contractEntryOf(contract: unknown): UntypedEntry {
   if (typeof contract === 'string') {
-    if (extname(contract) === '.ts') return { path: contract };
+    const extension = extname(contract);
+    if (extension === '.ts' || isOtherTypescriptExtension(extension)) return { path: contract };
     throw prismaSchemaPathWithoutCapabilities(contract, fix);
   }
   if (typeof contract === 'object' && contract !== null && Object.hasOwn(contract, 'path')) {
@@ -78,6 +83,9 @@ export function defineConfig<const Path extends string>(
 ): PrismaConfig<'sql', 'sqlite'> {
   const extensions = options.extensions ?? [];
   const entry = contractEntryOf(options.contract);
+  if (isOtherTypescriptExtension(extname(entry.path))) {
+    throw typescriptContractNotTs(sqlitePackRef.targetId, entry.path);
+  }
   const output =
     options.output !== undefined
       ? join(options.output, 'contract.json')

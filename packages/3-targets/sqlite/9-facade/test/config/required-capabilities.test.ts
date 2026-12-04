@@ -153,6 +153,27 @@ describe('the contract entry of the config', () => {
   });
 });
 
+describe('a TypeScript contract in a file other than .ts', () => {
+  it.each([
+    ['./prisma/contract.mts', './prisma/contract.mts'],
+    ['./prisma/contract.cts', './prisma/contract.cts'],
+    [
+      './prisma/contract.tsx',
+      { path: './prisma/contract.tsx', requiredCapabilities: [...sqlite3_38] },
+    ],
+  ] as const)('is refused for %s, as a bare path or an entry', (path, contract) => {
+    // A JavaScript config gets past the types, which accept only a .ts path.
+    expect(() => defineConfig({ contract } as never)).toThrow(
+      expect.objectContaining({
+        code: 'CONFIG.VALIDATION_FAILED',
+        message: `The config for target "sqlite" cannot read the contract "${path}".`,
+        why: 'A TypeScript contract must be a .ts file.',
+        meta: { contract: path },
+      }),
+    );
+  });
+});
+
 describe('the lists init writes and refusals show', () => {
   it('are the newest version and the driver, by the names /config and /contract-builder export them under', () => {
     const [newestRow, driver] = requiredCapabilityLists;

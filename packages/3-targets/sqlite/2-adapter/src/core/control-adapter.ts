@@ -805,7 +805,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
     return new SqlSchemaIR({
       tables,
-      databaseVersion: await readSqliteVersionText(driver),
+      databaseVersionText: await readSqliteVersionText(driver),
     });
   }
 }

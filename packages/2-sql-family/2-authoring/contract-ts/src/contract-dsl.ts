@@ -2200,6 +2200,9 @@ function normalizeRelationModelSource(
   };
 }
 
+/** The adapter's contract contributions: the aggregate overloads it lists. */
+export type AdapterContractContributions = { readonly types?: ComponentMetadata['types'] };
+
 export type ContractInput<
   Family extends FamilyPackRef<string> = FamilyPackRef<string>,
   Target extends TargetPackRef<'sql', string> = TargetPackRef<'sql', string>,
@@ -2219,8 +2222,7 @@ export type ContractInput<
   readonly family: Family;
   readonly target: Target;
   readonly extensions?: Extensions;
-  /** The adapter's contract contributions: the aggregate overloads it lists. */
-  readonly adapter?: { readonly types?: ComponentMetadata['types'] };
+  readonly adapter?: AdapterContractContributions;
   /** The capabilities the contract requires: the author's list alone, such as `[...postgres17, ...postgresDriver]`. No component adds to it. */
   readonly requiredCapabilities?: RequiredCapabilities;
   readonly naming?: NamingConfig;

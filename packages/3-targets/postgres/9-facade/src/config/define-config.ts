@@ -3,7 +3,10 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
-import { PrismaSchemaContractEntry } from '@internal/family-sql/contract-entry-nodes';
+import {
+  PrismaSchemaContractEntry,
+  typescriptContractEntryWithCapabilities,
+} from '@internal/family-sql/contract-entry-nodes';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
@@ -25,7 +28,6 @@ import {
   hasDefaultRequiredCapabilities,
 } from '../contract/contract-capabilities';
 import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
-import { postgresError } from '../errors';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { configModule, moduleBase } from './module-base';
 import {
@@ -80,11 +82,7 @@ function contractConfigFromEntry(
 ): ContractConfig {
   if (extname(entry.path) === '.ts') {
     if (entry.requiredCapabilities !== undefined) {
-      throw postgresError(
-        'CONTRACT.ARGUMENT_INVALID',
-        `The TypeScript contract "${entry.path}" lists the capabilities it requires in defineContract. Remove requiredCapabilities from its contract entry in the config.`,
-        { meta: { contract: entry.path } },
-      );
+      throw typescriptContractEntryWithCapabilities(entry.path);
     }
     return warnWhenRequiredCapabilitiesDefaulted(
       typescriptContractFromPath(entry.path, output, postgresContractTarget),

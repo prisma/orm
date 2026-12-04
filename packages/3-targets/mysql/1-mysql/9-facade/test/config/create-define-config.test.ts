@@ -34,7 +34,7 @@ const mariadbComponents = {
   migrationModule: '#migration-helpers',
   contractBuilderModule: '@prisma/orm-mariadb/contract-builder',
   configModule: '@prisma/orm-mariadb/config',
-  requiredCapabilitiesLists: ['mariadb10_11', 'mariadbDriver'],
+  requiredCapabilityLists: ['mariadb10_11', 'mariadbDriver'],
 };
 
 describe('createMysqlDefineConfig', () => {

@@ -187,7 +187,7 @@ function withRecordKeyNames(actualSchema: SqlSchemaIRNode): SqlSchemaIRInput {
   const raw = blindCast<
     {
       readonly tables?: Readonly<Record<string, unknown>>;
-      readonly databaseVersion?: string | undefined;
+      readonly databaseVersionText?: string | undefined;
     },
     'the SQLite introspection adapter always produces a flat, tables-keyed root'
   >(actualSchema);
@@ -226,5 +226,5 @@ function withRecordKeyNames(actualSchema: SqlSchemaIRNode): SqlSchemaIRInput {
       indexes: rawTable.indexes ?? [],
     };
   }
-  return { tables, databaseVersion: raw.databaseVersion };
+  return { tables, databaseVersionText: raw.databaseVersionText };
 }

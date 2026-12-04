@@ -961,7 +961,7 @@
 ./adapter/control: interface MysqlCatalogQueries, readonly required property indexes: string
 ./adapter/control: interface MysqlCatalogQueries, readonly required property tables: string
 ./adapter/control: interface MysqlCatalogRows
-./adapter/control: interface MysqlCatalogRows, readonly optional property databaseVersion?: string | undefined
+./adapter/control: interface MysqlCatalogRows, readonly optional property databaseVersionText?: string | undefined
 ./adapter/control: interface MysqlCatalogRows, readonly required property columns: readonly MysqlColumnRow[]
 ./adapter/control: interface MysqlCatalogRows, readonly required property constraints: readonly MysqlConstraintRow[]
 ./adapter/control: interface MysqlCatalogRows, readonly required property foreignKeys: readonly MysqlForeignKeyRow[]
@@ -1020,7 +1020,7 @@
 ./adapter: interface MysqlCatalogQueries, readonly required property indexes: string
 ./adapter: interface MysqlCatalogQueries, readonly required property tables: string
 ./adapter: interface MysqlCatalogRows
-./adapter: interface MysqlCatalogRows, readonly optional property databaseVersion?: string | undefined
+./adapter: interface MysqlCatalogRows, readonly optional property databaseVersionText?: string | undefined
 ./adapter: interface MysqlCatalogRows, readonly required property columns: readonly MysqlColumnRow[]
 ./adapter: interface MysqlCatalogRows, readonly required property constraints: readonly MysqlConstraintRow[]
 ./adapter: interface MysqlCatalogRows, readonly required property foreignKeys: readonly MysqlForeignKeyRow[]

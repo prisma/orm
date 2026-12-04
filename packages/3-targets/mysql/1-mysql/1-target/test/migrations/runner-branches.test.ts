@@ -19,7 +19,6 @@ interface Scenario {
   readonly holds?: (sql: string) => boolean;
   readonly casWins?: boolean;
   readonly verifies?: boolean;
-  readonly serverVersion?: string;
 }
 
 function op(overrides: Partial<Op> = {}): Op {
@@ -43,9 +42,7 @@ function setup(scenario: Scenario) {
     async query(sql: string) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
-      if (sql.startsWith('SELECT VERSION()')) {
-        return { rows: [{ version: scenario.serverVersion ?? '8.4.3' }] };
-      }
+      if (sql.startsWith('SELECT VERSION()')) return { rows: [{ version: '8.4.3' }] };
       return { rows: [{ result: scenario.holds?.(sql) === false ? '0' : '1' }] };
     },
     async close() {},
@@ -239,39 +236,6 @@ describe('the MySQL migration runner, refusing an apply', () => {
     await expect(run({}).mismatched()).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
     });
-  });
-});
-
-describe('the MySQL migration runner and the server version', () => {
-  it('refuses a server older than the first supported version before it sends anything that changes the database', async () => {
-    const { execute, events } = run({ serverVersion: '8.0.36' });
-    const result = await execute();
-    expect({
-      failure: result.ok
-        ? undefined
-        : {
-            code: result.failure.code,
-            message: result.failure.message,
-            databaseUnchanged: result.failure.meta?.['databaseUnchanged'],
-          },
-      events,
-    }).toEqual({
-      failure: {
-        code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-        message:
-          'This release of Prisma requires MySQL 8.4 or later. This database runs MySQL 8.0.36. Upgrade the database to MySQL 8.4 or later.',
-        databaseUnchanged: true,
-      },
-      events: ['SELECT GET_LOCK', 'SELECT VERSION', 'SELECT RELEASE_LOCK'],
-    });
-  });
-
-  it('refuses a version it cannot read, naming the statement', async () => {
-    const result = await run({ serverVersion: 'not-a-version' }).execute();
-    expect(result.ok ? undefined : result.failure.code).toBe(
-      'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-    );
-    expect(result.ok ? undefined : result.failure.message).toContain('SELECT VERSION()');
   });
 });
 
