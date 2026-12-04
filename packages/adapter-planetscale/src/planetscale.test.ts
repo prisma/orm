@@ -131,4 +131,27 @@ describe('commit / rollback wait for the in-flight query', () => {
       { query: 'COMMIT', session: 'session-2' },
     ])
   })
+
+  test('rollback does not hang when the in-flight UPDATE never settles', async () => {
+    // The UPDATE's response never arrives (release() is never called), as
+    // on a dead connection. rollback() must still return within a bound
+    // instead of waiting on the transaction mutex forever — otherwise the
+    // TransactionManager's cancelAllTransactions() can never finish.
+    const { adapterPromise, sent } = createAdapterWithLockedUpdate()
+    const adapter = await adapterPromise
+    const tx = await adapter.startTransaction()
+    const update = tx.executeRaw({ sql: 'UPDATE t SET x = 1 WHERE id = 1', args: [], argTypes: [] })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await tx.rollback()
+    // Best effort: the ROLLBACK goes out with the last-known session, since
+    // the UPDATE's response (which would have carried the transaction's
+    // session) never arrived. The in-flight UPDATE never settles, so it is
+    // deliberately not awaited.
+    void update
+    expect(sent).toEqual([
+      { query: 'BEGIN', session: null },
+      { query: 'UPDATE t SET x = 1 WHERE id = 1', session: 'session-1' },
+      { query: 'ROLLBACK', session: 'session-1' },
+    ])
+  })
 })

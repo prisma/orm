@@ -24,6 +24,18 @@ import { convertDriverError } from './errors'
 
 const debug = Debug('prisma:driver-adapter:planetscale')
 
+/**
+ * How long rollback() waits for an in-flight statement to settle before
+ * going ahead with the last-known session anyway. The TransactionManager
+ * only bounds how long it waits for statements to settle before calling
+ * rollback(), not the rollback() call itself, so an unbounded wait here
+ * would hang cancelAllTransactions()/disconnect forever on a statement
+ * that never settles. Mirrors the manager's ROLLBACK_GRACE_MS: waiting is
+ * worth a moment so the ROLLBACK carries the session that holds the
+ * transaction, but not at the cost of never rolling back.
+ */
+const ROLLBACK_WAIT_MS = 2_000
+
 class RollbackError extends Error {
   constructor() {
     super('ROLLBACK')
@@ -185,14 +197,40 @@ class PlanetScaleTransaction extends PlanetScaleQueryable<planetScale.Transactio
 
     // See commit(): the driver sends ROLLBACK with the session from the
     // latest response, so rolling back while a statement is still in flight
-    // would send a stale session and end nothing.
-    const release = await this.#mutex.acquire()
+    // would send a stale session and end nothing. Wait for the in-flight
+    // statement first — but only up to ROLLBACK_WAIT_MS: a statement that
+    // never settles must not hang rollback() (and with it
+    // cancelAllTransactions()/disconnect) forever, so on timeout fall back
+    // to rejecting the deferred with the last-known session.
+    const release = await this.#acquireMutexBounded(ROLLBACK_WAIT_MS)
     try {
       this.txDeferred.reject(new RollbackError())
       return await this.txResultPromise
     } finally {
-      release()
+      release?.()
     }
+  }
+
+  /**
+   * Acquires the transaction mutex, giving up after `ms` milliseconds.
+   * Returns the release function, or null if the bound expired — in that
+   * case the pending acquisition releases itself if it ever resolves, so
+   * the mutex is not left locked on a dead transaction.
+   */
+  async #acquireMutexBounded(ms: number): Promise<(() => void) | null> {
+    let timer: NodeJS.Timeout | undefined
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), ms)
+      timer?.unref?.()
+    })
+    const acquire = this.#mutex.acquire()
+    const release = await Promise.race([acquire, timeout])
+    clearTimeout(timer)
+    if (release === null) {
+      void acquire.then((release) => release())
+      return null
+    }
+    return release
   }
 
   async createSavepoint(name: string): Promise<void> {
