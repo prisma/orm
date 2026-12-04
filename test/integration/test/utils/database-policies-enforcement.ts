@@ -41,7 +41,7 @@ export type WithPolicyProject = (
 const DOCS = 'https://docs.prisma.io/docs/orm/v8/reference/error-reference';
 
 function forbidsMigrationsOnly(command: 'db init' | 'db update' | 'db sign', base: string) {
-  const recovery = `Author a migration with \`prisma-test migration plan --from ${base}\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`prisma-test db migrate\`.`;
+  const recovery = `Author a migration with \`prisma-test migration plan --from ${base}\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`prisma-test db migrate\`.`;
   return {
     code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
     severity: 'error',

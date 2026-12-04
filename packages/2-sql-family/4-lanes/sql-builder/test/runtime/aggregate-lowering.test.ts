@@ -80,7 +80,7 @@ function db() {
       operations: {},
       codecs: {},
       codecDescriptors: booleanCodecDescriptors,
-      queryOperations: { entries: () => ({}) },
+      queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       aggregateDescriptors: loweringAggregateRegistry(),
       types: {},
       applyMutationDefaults: () => [],
@@ -104,7 +104,7 @@ type LoweringQC = Omit<QueryContext, 'aggregateTypes'> & {
 describe('aggregate() with a lowering descriptor', () => {
   it('builds the plain aggregate and carries the lowered form for projection', () => {
     const fns = createAggregateFunctions<LoweringQC>(
-      {},
+      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
       stubInferer,
       loweringAggregateRegistry(),
       'pg/bool@1',

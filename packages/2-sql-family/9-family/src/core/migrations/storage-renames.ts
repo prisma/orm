@@ -21,7 +21,14 @@ import {
   sqlModelStorage,
   tableControlPolicy,
 } from './model-storage';
-import { capitalized, fieldDisplayName, fieldsText, joinedList, modelsText } from './plan-text';
+import {
+  capitalized,
+  fieldDisplayName,
+  fieldsText,
+  joinedList,
+  modelsText,
+  twoPlansText,
+} from './plan-text';
 import type { SchemaTables } from './schema-tables';
 import type { SqlPlannerConflict } from './types';
 
@@ -470,7 +477,11 @@ function temporaryNamesRoute(
 ): string {
   const give = (name: (move: RouteMove) => string) =>
     joinedList(moves.map((move) => `${move.objects} the ${noun} "${name(move)}"`));
-  return `Make the change in two plans: first give ${give(({ through }) => through)}, ${noun}s nothing uses, and plan and apply that${withStatements ? ' with the same statements' : ''}; then give ${give(({ to }) => to)}, and plan again${withStatements ? ' without them' : ''}.`;
+  return twoPlansText(
+    `give ${give(({ through }) => through)}, ${noun}s nothing uses`,
+    `give ${give(({ to }) => to)}`,
+    withStatements,
+  );
 }
 
 /**
@@ -665,7 +676,7 @@ function tableRenameConflict(
     const holders = renames.originModelsIn(heldTable);
     return contractChangeRefused(
       `${label}: the schema being planned from already has a table "${to}"${held === to ? '' : `, as "${held}"`}`,
-      `${changeText}, and the schema being planned from already has table "${held}"${holders.length === 0 ? '' : `, the table of ${modelsText(holders)}`}. Without the rename the plan would read the ${misread(held)}. Make the change in two plans: first ${freeName('table', held, { text: modelsText(holders), count: holders.length }, renames.unusedTableName(namespaceId, held))}, and plan and apply that; then make this change and plan again.`,
+      `${changeText}, and the schema being planned from already has table "${held}"${holders.length === 0 ? '' : `, the table of ${modelsText(holders)}`}. Without the rename the plan would read the ${misread(held)}. ${twoPlansText(freeName('table', held, { text: modelsText(holders), count: holders.length }, renames.unusedTableName(namespaceId, held)), 'make this change')}`,
       location,
     );
   }
@@ -725,7 +736,7 @@ function columnRenameConflict(
     const holders = renames.originFieldsIn(change.origin, held);
     return contractChangeRefused(
       `${label}: the schema being planned from already has a column "${change.to}" on table "${table}"${held === change.to ? '' : `, as "${held}"`}`,
-      `${changeText}, and the schema being planned from already has column "${held}" on table "${table}"${holders.length === 0 ? '' : `, the column of ${fieldsText(holders)}`}. Without the rename the plan would read the ${misread(held)}. Make the change in two plans: first ${freeName('column', held, { text: fieldsText(holders), count: holders.length }, renames.unusedColumnName(change, held))}, and plan and apply that; then make this change and plan again.`,
+      `${changeText}, and the schema being planned from already has column "${held}" on table "${table}"${holders.length === 0 ? '' : `, the column of ${fieldsText(holders)}`}. Without the rename the plan would read the ${misread(held)}. ${twoPlansText(freeName('column', held, { text: fieldsText(holders), count: holders.length }, renames.unusedColumnName(change, held)), 'make this change')}`,
       location,
     );
   }

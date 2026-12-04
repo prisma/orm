@@ -100,6 +100,13 @@ describe('migration plan --to <ref>, data protection', () => {
       error: {
         code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
         summary: 'production declares a data protection policy that forbids data loss',
+        nextActions: [
+          {
+            label: expect.stringContaining(
+              'run the command again without --to. That run goes to the emitted contract, not to the one `production` names. `production` still names the contract the refused run was going to',
+            ),
+          },
+        ],
         meta: {
           spaceId: 'app',
           command: 'migration plan',

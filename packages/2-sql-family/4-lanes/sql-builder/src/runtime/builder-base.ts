@@ -8,7 +8,7 @@ import type {
 } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
+import type { SqlQueryOperations } from '@internal/sql-operations';
 import {
   AndExpr,
   type AnyExpression as AstExpression,
@@ -28,7 +28,7 @@ import {
   type TableSource,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import type { ListScopeField, RawCodecInferer } from '@internal/sql-relational-core/expression';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
@@ -102,7 +102,7 @@ export interface BuilderState {
 
 export interface BuilderContext {
   readonly capabilities: readonly string[];
-  readonly queryOperationTypes: Readonly<Record<string, SqlOperationEntry>>;
+  readonly queryOperationTypes: SqlQueryOperations;
   readonly target: string;
   readonly storageHash: string;
   /**
@@ -282,11 +282,14 @@ export function tableToScope(
       storage && lookupName && namespaceId !== undefined
         ? codecRefForStorageColumn(storage, namespaceId, lookupName, colName)
         : undefined;
+    const list: Pick<ListScopeField, 'many' | 'elementNullable'> | undefined = col.many
+      ? { many: true, elementNullable: col.many.elementNullable }
+      : undefined;
     fields[colName] = {
       codecId: col.codecId,
       nullable: col.nullable,
-      ...(col.many ? { many: true as const } : {}),
-      ...(codec !== undefined ? { codec } : {}),
+      ...list,
+      ...ifDefined('codec', codec),
     };
   }
   return { topLevel: { ...fields }, namespaces: { [alias]: fields } };
