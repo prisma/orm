@@ -37,11 +37,6 @@ export {
   sql,
 } from '@internal/sql-contract-ts/contract-builder';
 export type {
-  CodecIdsWithTrait,
-  CodecValue,
-  Expression,
-} from '@internal/sql-relational-core/expression';
-export type {
   NumericOperationEntry,
   SameCodecIds,
 } from '@internal/sql-relational-core/query-operations';

@@ -45,13 +45,9 @@ export {
 export type {
   CodecExpression,
   CodecIdsWithTrait,
-  CodecValue,
   Expression,
 } from '@internal/sql-relational-core/expression';
-export type {
-  NumericOperationEntry,
-  SameCodecIds,
-} from '@internal/sql-relational-core/query-operations';
+export type { NumericOperationEntry } from '@internal/sql-relational-core/query-operations';
 export type {
   Bit,
   Char,
