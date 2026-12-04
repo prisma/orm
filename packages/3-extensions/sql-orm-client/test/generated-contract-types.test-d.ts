@@ -1,5 +1,6 @@
 import type { Contract, NamespaceId, StorageHashBase } from '@internal/contract/types';
 import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
+import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
@@ -641,7 +642,10 @@ type VOContract = ContractWithTypeMaps<VOContractBase, VOTypeMaps>;
 
 type VOUserRow = import('../src/types').DefaultModelRow<VOContract, 'User'>;
 type VOCreateInput = import('../src/types').CreateInput<VOContract, 'User'>;
-type VOUpdateInput = import('../src/types').MutationUpdateInput<VOContract, 'User'>;
+type VOUpdateInputValues = import('../src/types').MutationUpdateInput<VOContract, 'User'>;
+type VOUpdateInput = {
+  [K in keyof VOUpdateInputValues]: Exclude<VOUpdateInputValues[K], Expression<ScopeField>>;
+};
 
 export type ValueObjectTypeAssertions = [
   Assert<Equal<VOUserRow['id'], number>>,
