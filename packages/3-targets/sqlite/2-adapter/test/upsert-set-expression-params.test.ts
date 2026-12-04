@@ -35,7 +35,7 @@ describe('a parameter inside an ON CONFLICT DO UPDATE SET expression on SQLite',
     expect(
       renderLoweredSql(upsertAppending(1, 'b', '!'), contract, sqliteCodecDescriptorRegistry),
     ).toEqual({
-      sql: 'INSERT INTO "item" ("id", "name") VALUES (?1, ?2) ON CONFLICT ("id") DO UPDATE SET "name" = excluded."name" || ?3',
+      sql: 'INSERT INTO "item" ("id", "name") VALUES (?1, ?2) ON CONFLICT ("id") DO UPDATE SET "name" = (excluded."name" || ?3)',
       params: litParams(1, 'b', '!'),
     });
   });

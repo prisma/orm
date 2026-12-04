@@ -54,7 +54,7 @@ describe('tableExistsAst lowering — to_regclass verification checks', () => {
 describe('constraintExistsAst lowering — pg_constraint EXISTS checks', () => {
   const innerBody =
     'SELECT 1 AS "one" FROM "pg_constraint" AS "c" ' +
-    'INNER JOIN "pg_namespace" AS "n" ON "n"."oid" = "c"."connamespace"';
+    'INNER JOIN "pg_namespace" AS "n" ON ("n"."oid" = "c"."connamespace")';
 
   it('lowers constraintPresent with table scope to EXISTS with three bound params', async () => {
     const ast = constraintExistsAst({
@@ -65,8 +65,8 @@ describe('constraintExistsAst lowering — pg_constraint EXISTS checks', () => {
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
       `SELECT EXISTS (${innerBody} WHERE ` +
-        '("c"."conname" = $1 AND "n"."nspname" = $2 AND "c"."conrelid" = to_regclass($3))' +
-        ') AS "result"',
+        '(("c"."conname" = $1) AND ("n"."nspname" = $2) AND ("c"."conrelid" = (to_regclass($3))' +
+        '))) AS "result"',
     );
     expect(result.params).toEqual(['user_pkey', 'public', '"public"."user"']);
   });
@@ -79,8 +79,8 @@ describe('constraintExistsAst lowering — pg_constraint EXISTS checks', () => {
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
       `SELECT NOT EXISTS (${innerBody} WHERE ` +
-        '("c"."conname" = $1 AND "n"."nspname" = $2)' +
-        ') AS "result"',
+        '(("c"."conname" = $1) AND ("n"."nspname" = $2)' +
+        ')) AS "result"',
     );
     expect(result.params).toEqual(['user_pkey', 'public']);
   });
@@ -93,8 +93,8 @@ describe('constraintExistsAst lowering — pg_constraint EXISTS checks', () => {
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
       `SELECT EXISTS (${innerBody} WHERE ` +
-        '("c"."conname" = $1 AND "n"."nspname" = current_schema())' +
-        ') AS "result"',
+        '(("c"."conname" = $1) AND ("n"."nspname" = current_schema())' +
+        ')) AS "result"',
     );
     expect(result.params).toEqual(['user_pkey']);
   });
@@ -115,8 +115,7 @@ describe('RLS check builders — policy/table names bind as parameters (injectio
     }).policyPresent();
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
-      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_policies" WHERE ' +
-        '("schemaname" = $1 AND "tablename" = $2 AND "policyname" = $3)) AS "result"',
+      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_policies" WHERE (("schemaname" = $1) AND ("tablename" = $2) AND ("policyname" = $3))) AS "result"',
     );
     expect(result.params).toEqual(['public', 'profiles', dangerousName]);
     // The name is a bound param — it never appears in the SQL text.
@@ -155,8 +154,7 @@ describe('exprSelect lowering — leftJoin and limit (D3 catalog-check shapes)',
     const ast = exprSelect().project('result', cfExpr.exists(inner)).build();
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
-      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_index" AS "i" ' +
-        'LEFT JOIN "pg_class" AS "c2" ON "c2"."oid" = "i"."indexrelid") AS "result"',
+      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_index" AS "i" LEFT JOIN "pg_class" AS "c2" ON ("c2"."oid" = "i"."indexrelid")) AS "result"',
     );
     expect(result.params).toEqual([]);
   });
@@ -174,8 +172,7 @@ describe('exprSelect lowering — leftJoin and limit (D3 catalog-check shapes)',
 
 describe('D3 catalog check builders — lowering pins', () => {
   const infoSchemaBody =
-    'SELECT 1 AS "one" FROM "information_schema"."columns" WHERE ' +
-    '("table_schema" = $1 AND "table_name" = $2 AND "column_name" = $3';
+    'SELECT 1 AS "one" FROM "information_schema"."columns" WHERE (("table_schema" = $1) AND ("table_name" = $2) AND ("column_name" = $3)';
 
   it('columnExistsAst.columnPresent — information_schema.columns EXISTS', async () => {
     const ast = columnExistsAst({
@@ -208,7 +205,7 @@ describe('D3 catalog check builders — lowering pins', () => {
     });
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
-      `SELECT EXISTS (${infoSchemaBody} AND "is_nullable" = $4)) AS "result"`,
+      `SELECT EXISTS (${infoSchemaBody} AND ("is_nullable" = $4))) AS "result"`,
     );
     expect(result.params).toEqual(['public', 'user', 'email', 'NO']);
   });
@@ -233,12 +230,7 @@ describe('D3 catalog check builders — lowering pins', () => {
     });
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
-      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_attribute" AS "a" ' +
-        'INNER JOIN "pg_class" AS "c" ON "c"."oid" = "a"."attrelid" ' +
-        'INNER JOIN "pg_namespace" AS "n" ON "n"."oid" = "c"."relnamespace" WHERE ' +
-        '("n"."nspname" = $1 AND "c"."relname" = $2 AND "a"."attname" = $3 ' +
-        'AND (format_type("a"."atttypid", "a"."atttypmod")) = $4 ' +
-        'AND NOT ("a"."attisdropped"))) AS "result"',
+      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_attribute" AS "a" INNER JOIN "pg_class" AS "c" ON ("c"."oid" = "a"."attrelid") INNER JOIN "pg_namespace" AS "n" ON ("n"."oid" = "c"."relnamespace") WHERE (("n"."nspname" = $1) AND ("c"."relname" = $2) AND ("a"."attname" = $3) AND ((format_type("a"."atttypid", "a"."atttypmod")) = $4) AND NOT ("a"."attisdropped"))) AS "result"',
     );
     expect(result.params).toEqual(['public', 'user', 'age', 'integer']);
   });
@@ -269,7 +261,7 @@ describe('D3 catalog check builders — lowering pins', () => {
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
 
     expect(result.sql).toBe(
-      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_attrdef" AS "d" INNER JOIN "pg_attribute" AS "a" ON ("a"."attrelid" = "d"."adrelid" AND "a"."attnum" = "d"."adnum") INNER JOIN "pg_depend" AS "dep" ON "dep"."objid" = "d"."oid" WHERE ("d"."adrelid" = to_regclass($1) AND "a"."attname" = $2 AND "dep"."classid" = \'pg_attrdef\'::regclass AND "dep"."refclassid" = \'pg_class\'::regclass AND "dep"."refobjid" = pg_get_serial_sequence($3, $4)::regclass)) AS "result"',
+      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_attrdef" AS "d" INNER JOIN "pg_attribute" AS "a" ON (("a"."attrelid" = "d"."adrelid") AND ("a"."attnum" = "d"."adnum")) INNER JOIN "pg_depend" AS "dep" ON ("dep"."objid" = "d"."oid") WHERE (("d"."adrelid" = (to_regclass($1))) AND ("a"."attname" = $2) AND ("dep"."classid" = \'pg_attrdef\'::regclass) AND ("dep"."refclassid" = \'pg_class\'::regclass) AND ("dep"."refobjid" = (pg_get_serial_sequence($3, $4)::regclass)))) AS "result"',
     );
     expect(result.params).toEqual(['"public"."Post"', 'serial', '"public"."Post"', 'serial']);
   });
@@ -292,11 +284,7 @@ describe('D3 catalog check builders — lowering pins', () => {
 
   it('tablePrimaryKeyAst — pg_index joins with LEFT JOIN and bare boolean conjunct', async () => {
     const pkBody =
-      'SELECT 1 AS "one" FROM "pg_index" AS "i" ' +
-      'INNER JOIN "pg_class" AS "c" ON "c"."oid" = "i"."indrelid" ' +
-      'INNER JOIN "pg_namespace" AS "n" ON "n"."oid" = "c"."relnamespace" ' +
-      'LEFT JOIN "pg_class" AS "c2" ON "c2"."oid" = "i"."indexrelid" WHERE ' +
-      '("n"."nspname" = $1 AND "c"."relname" = $2 AND "i"."indisprimary"';
+      'SELECT 1 AS "one" FROM "pg_index" AS "i" INNER JOIN "pg_class" AS "c" ON ("c"."oid" = "i"."indrelid") INNER JOIN "pg_namespace" AS "n" ON ("n"."oid" = "c"."relnamespace") LEFT JOIN "pg_class" AS "c2" ON ("c2"."oid" = "i"."indexrelid") WHERE (("n"."nspname" = $1) AND ("c"."relname" = $2) AND "i"."indisprimary"';
 
     const present = await adapter.lowerToExecuteRequest(
       tablePrimaryKeyAst({ schema: 'public', table: 'user' }).pkPresent(),
@@ -313,7 +301,7 @@ describe('D3 catalog check builders — lowering pins', () => {
       }).pkAbsent(),
       ctx,
     );
-    expect(scoped.sql).toBe(`SELECT NOT EXISTS (${pkBody} AND "c2"."relname" = $3)) AS "result"`);
+    expect(scoped.sql).toBe(`SELECT NOT EXISTS (${pkBody} AND ("c2"."relname" = $3))) AS "result"`);
     expect(scoped.params).toEqual(['public', 'user', 'user_pkey']);
   });
 
@@ -349,7 +337,7 @@ describe('D3 catalog check builders — lowering pins', () => {
       ctx,
     );
     expect(present.sql).toBe(
-      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_extension" WHERE "extname" = $1) AS "result"',
+      'SELECT EXISTS (SELECT 1 AS "one" FROM "pg_extension" WHERE ("extname" = $1)) AS "result"',
     );
     expect(present.params).toEqual(['vector']);
 
@@ -358,7 +346,7 @@ describe('D3 catalog check builders — lowering pins', () => {
       ctx,
     );
     expect(absent.sql).toBe(
-      'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "pg_extension" WHERE "extname" = $1) AS "result"',
+      'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "pg_extension" WHERE ("extname" = $1)) AS "result"',
     );
   });
 

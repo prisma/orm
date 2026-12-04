@@ -121,11 +121,11 @@ describe('MariaDB lowering of an update or delete whose statement reads the writ
       ),
     }).toEqual({
       update: {
-        sql: 'UPDATE `task` SET `title` = ?1 WHERE NOT EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `task` AS `task_2` WHERE `task_2`.`parentId` = `task`.`id`)',
+        sql: 'UPDATE `task` SET `title` = ?1 WHERE NOT EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `task` AS `task_2` WHERE (`task_2`.`parentId` = `task`.`id`))',
         params: [{ kind: 'literal', value: 'Leaf' }],
       },
       delete:
-        'DELETE FROM `task` WHERE NOT EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `task` AS `task_2` WHERE `task_2`.`parentId` = `task`.`id`)',
+        'DELETE FROM `task` WHERE NOT EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `task` AS `task_2` WHERE (`task_2`.`parentId` = `task`.`id`))',
       set: 'UPDATE `task` SET `parentId` = (SELECT `task_2`.`id` AS `id` FROM `task` AS `task_2`)',
     });
   });
@@ -140,9 +140,9 @@ describe('MariaDB lowering of an update or delete whose statement reads the writ
     const remove = DeleteAst.from(TableSource.named('user')).withWhere(ExistsExpr.exists(postsOf));
     expect({ update: sqlOf(update), delete: sqlOf(remove) }).toEqual({
       update:
-        'UPDATE `user` SET `email` = ?1 WHERE EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE `post`.`authorId` = `user`.`id`)',
+        'UPDATE `user` SET `email` = ?1 WHERE EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE (`post`.`authorId` = `user`.`id`))',
       delete:
-        'DELETE FROM `user` WHERE EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE `post`.`authorId` = `user`.`id`)',
+        'DELETE FROM `user` WHERE EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE (`post`.`authorId` = `user`.`id`))',
     });
     expect({ update: sqlOf(update), delete: sqlOf(remove) }).toEqual({
       update: mysql.render(update, undefined).sql,
@@ -236,7 +236,7 @@ describe('MariaDB lowering of a decimal param', () => {
       .withProjection([ProjectionItem.of('amount', amount)])
       .withWhere(BinaryExpr.in(amount, ListExpression.of([decimal('0.1'), decimal('99')])));
     expect(sqlOf(ast)).toBe(
-      'SELECT `t`.`amount` AS `amount` FROM `t` WHERE `t`.`amount` IN (CAST(?1 AS DECIMAL(65,30)), CAST(?2 AS DECIMAL(65,30)))',
+      'SELECT `t`.`amount` AS `amount` FROM `t` WHERE (`t`.`amount` IN (CAST(?1 AS DECIMAL(65,30)), CAST(?2 AS DECIMAL(65,30))))',
     );
   });
 });

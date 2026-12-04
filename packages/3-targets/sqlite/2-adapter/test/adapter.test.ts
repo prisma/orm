@@ -140,7 +140,7 @@ describe('SQLite adapter', () => {
       .withProjection([ProjectionItem.of('id', ColumnRef.of('user', 'id'))])
       .withWhere(new BinaryExpr(op, ColumnRef.of('user', 'id'), ParamRef.of(null)));
     expect(adapter.lower(ast, { contract }).sql).toBe(
-      `SELECT "user"."id" AS "id" FROM "user" WHERE "user"."id" ${sqlOperator} ?1`,
+      `SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."id" ${sqlOperator} ?1)`,
     );
   });
 
@@ -161,7 +161,9 @@ describe('SQLite adapter', () => {
         .withWhere(BinaryExpr.eq(ColumnRef.of('user', 'email'), ParamRef.of('test@example.com')));
 
       const lowered = adapter.lower(ast, { contract });
-      expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE "user"."email" = ?1');
+      expect(lowered.sql).toBe(
+        'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."email" = ?1)',
+      );
       expect(lowered.params).toEqual(litParams('test@example.com'));
     });
 
@@ -274,7 +276,7 @@ describe('SQLite adapter', () => {
       // leakage (`DISTINCT ON`, `LATERAL`, `::` casts) and brittle-substring
       // false positives in one pass.
       expect(sql).toEqual(
-        'SELECT "posts__distinct"."title" AS "title", "posts__distinct"."id" AS "id" FROM (SELECT "post"."title" AS "title", "post"."id" AS "id", ROW_NUMBER() OVER (PARTITION BY "post"."title" ORDER BY "post"."title" ASC) AS "__prisma_distinct_rn" FROM "post" WHERE "post"."userId" = ?1) AS "posts__distinct" WHERE "posts__distinct"."__prisma_distinct_rn" = 1',
+        'SELECT "posts__distinct"."title" AS "title", "posts__distinct"."id" AS "id" FROM (SELECT "post"."title" AS "title", "post"."id" AS "id", ROW_NUMBER() OVER (PARTITION BY "post"."title" ORDER BY "post"."title" ASC) AS "__prisma_distinct_rn" FROM "post" WHERE ("post"."userId" = ?1)) AS "posts__distinct" WHERE ("posts__distinct"."__prisma_distinct_rn" = 1)',
       );
     });
 
@@ -289,7 +291,7 @@ describe('SQLite adapter', () => {
 
       const { sql } = adapter.lower(ast, { contract });
       expect(sql).toContain('GROUP BY "user"."email"');
-      expect(sql).toContain('HAVING COUNT(*) > 1');
+      expect(sql).toContain('HAVING (COUNT(*) > 1)');
     });
 
     it('renders an infinite number literal as the number SQLite reads as an infinity', () => {
@@ -374,7 +376,7 @@ describe('SQLite adapter', () => {
 
       const { sql } = adapter.lower(ast, { contract });
       expect(sql).toContain(
-        '(SELECT "post"."id" AS "id" FROM "post" WHERE "post"."userId" = "user"."id") AS "firstPostId"',
+        '(SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id")) AS "firstPostId"',
       );
     });
 
@@ -538,7 +540,7 @@ describe('SQLite adapter', () => {
         .withWhere(BinaryExpr.eq(ColumnRef.of('user', 'id'), ParamRef.of(1)));
 
       const lowered = adapter.lower(ast, { contract });
-      expect(lowered.sql).toBe('UPDATE "user" SET "email" = ?1 WHERE "user"."id" = ?2');
+      expect(lowered.sql).toBe('UPDATE "user" SET "email" = ?1 WHERE ("user"."id" = ?2)');
       expect(lowered.params).toEqual(litParams('b@example.com', 1));
     });
 
@@ -549,7 +551,7 @@ describe('SQLite adapter', () => {
         .withReturning([ProjectionItem.of('email', ColumnRef.of('user', 'email'))]);
 
       const { sql } = adapter.lower(ast, { contract });
-      expect(sql).toBe('UPDATE "user" SET "email" = ?1 WHERE "user"."id" = ?2 RETURNING "email"');
+      expect(sql).toBe('UPDATE "user" SET "email" = ?1 WHERE ("user"."id" = ?2) RETURNING "email"');
     });
   });
 
@@ -560,7 +562,7 @@ describe('SQLite adapter', () => {
       );
 
       const lowered = adapter.lower(ast, { contract });
-      expect(lowered.sql).toBe('DELETE FROM "user" WHERE "user"."id" = ?1');
+      expect(lowered.sql).toBe('DELETE FROM "user" WHERE ("user"."id" = ?1)');
       expect(lowered.params).toEqual(litParams(1));
     });
 
@@ -570,7 +572,7 @@ describe('SQLite adapter', () => {
         .withReturning([ProjectionItem.of('id', ColumnRef.of('user', 'id'))]);
 
       const { sql } = adapter.lower(ast, { contract });
-      expect(sql).toBe('DELETE FROM "user" WHERE "user"."id" = ?1 RETURNING "id"');
+      expect(sql).toBe('DELETE FROM "user" WHERE ("user"."id" = ?1) RETURNING "id"');
     });
   });
 
@@ -602,7 +604,7 @@ describe('SQLite adapter', () => {
         .withReturning([ProjectionItem.of('email', ColumnRef.of('u', 'email'))]);
 
       expect(adapter.lower(ast, { contract }).sql).toBe(
-        'UPDATE "user" AS "u" SET "email" = ?1 WHERE "u"."id" = ?2 RETURNING "email"',
+        'UPDATE "user" AS "u" SET "email" = ?1 WHERE ("u"."id" = ?2) RETURNING "email"',
       );
     });
 
@@ -612,7 +614,7 @@ describe('SQLite adapter', () => {
         .withReturning([ProjectionItem.of('id', ColumnRef.of('u', 'id'))]);
 
       expect(adapter.lower(ast, { contract }).sql).toBe(
-        'DELETE FROM "user" AS "u" WHERE "u"."id" = ?1 RETURNING "id"',
+        'DELETE FROM "user" AS "u" WHERE ("u"."id" = ?1) RETURNING "id"',
       );
     });
   });
@@ -764,7 +766,7 @@ describe('SQLite adapter', () => {
       const { sql } = adapter.lower(ast, { contract });
 
       expect(sql).toBe(
-        `SELECT random() AS "zero", CASE WHEN lower("user"."email") = ?1 THEN CAST(concat("user"."email", ?2) AS text) WHEN "user"."metadata" IS NULL THEN coalesce("user"."email", 'missing') ELSE CAST(?3 AS text) END IS NOT NULL AS "decision" FROM "user"`,
+        `SELECT random() AS "zero", CASE WHEN (lower("user"."email") = ?1) THEN CAST(concat("user"."email", ?2) AS text) WHEN "user"."metadata" IS NULL THEN coalesce("user"."email", 'missing') ELSE CAST(?3 AS text) END IS NOT NULL AS "decision" FROM "user"`,
       );
     });
 
@@ -787,7 +789,7 @@ describe('SQLite adapter', () => {
             value: LiteralExpr.of('found'),
           },
         ]),
-        sql: `CASE WHEN "user"."id" = 1 THEN 'found' END`,
+        sql: `CASE WHEN ("user"."id" = 1) THEN 'found' END`,
       },
     ])('treats $name expressions as atomic under null checks', ({ expression, sql }) => {
       const ast = SelectAst.from(TableSource.named('user')).withProjection([
@@ -903,7 +905,7 @@ describe('SQLite adapter', () => {
         ]);
 
       const { sql } = adapter.lower(ast, { contract });
-      expect(sql).toContain('INNER JOIN "post" ON "post"."userId" = "user"."id"');
+      expect(sql).toContain('INNER JOIN "post" ON ("post"."userId" = "user"."id")');
     });
 
     it('renders LEFT JOIN', () => {
@@ -942,7 +944,7 @@ describe('SQLite adapter of a row value IN a subquery', () => {
 
   it('renders the row value and the subquery', () => {
     expect(createSqliteAdapter().lower(rowValueInSubquery, { contract }).sql).toBe(
-      'SELECT "tag"."id" AS "id" FROM "tag" WHERE ("tag"."tenant_id", "tag"."id") IN (SELECT "ut"."tenant_id" AS "tenant_id", "ut"."tag_id" AS "tag_id" FROM "user_tags" AS "ut" WHERE "ut"."user_id" = 1)',
+      'SELECT "tag"."id" AS "id" FROM "tag" WHERE (("tag"."tenant_id", "tag"."id") IN (SELECT "ut"."tenant_id" AS "tenant_id", "ut"."tag_id" AS "tag_id" FROM "user_tags" AS "ut" WHERE ("ut"."user_id" = 1)))',
     );
   });
 

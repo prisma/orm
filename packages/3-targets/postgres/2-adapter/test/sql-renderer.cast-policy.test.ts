@@ -172,7 +172,9 @@ describe('renderLoweredSql cast policy', () => {
 
     const lowered = renderLoweredSql(ast, baseContract, registry, dataTypes);
 
-    expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE "user"."tag" = $1::foo');
+    expect(lowered.sql).toBe(
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."tag" = $1::foo)',
+    );
   });
 
   it('emits plain $N for an inferrable scalar target descriptor', () => {
@@ -180,7 +182,7 @@ describe('renderLoweredSql cast policy', () => {
 
     const lowered = renderLoweredSql(ast, baseContract, postgresCodecDescriptorRegistry, dataTypes);
 
-    expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE "user"."score" = $1');
+    expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."score" = $1)');
   });
 
   it('emits plain $N for a raw column, so the column type reads the text with its own input function', () => {
@@ -193,7 +195,7 @@ describe('renderLoweredSql cast policy', () => {
 
     const lowered = renderLoweredSql(ast, baseContract, postgresCodecDescriptorRegistry, dataTypes);
 
-    expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE "user"."name" = $1');
+    expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."name" = $1)');
   });
 
   it('sends a raw parameter without a cast in every position: a value, a list and a projected parameter', () => {
@@ -225,7 +227,7 @@ describe('renderLoweredSql cast policy', () => {
       renderLoweredSql(ast, baseContract, postgresCodecDescriptorRegistry, dataTypes).sql;
 
     expect([render(list), render(projected)]).toEqual([
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."name" = $1',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."name" = $1)',
       'SELECT $1 AS "value" FROM "user"',
     ]);
   });
@@ -238,7 +240,7 @@ describe('renderLoweredSql cast policy', () => {
       'x',
     );
     expect(renderLoweredSql(ast, baseContract, verbatimRegistry, dataTypes).sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."tag" = $1',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."tag" = $1)',
     );
   });
 
@@ -258,10 +260,12 @@ describe('renderLoweredSql cast policy', () => {
 
     expect(
       renderLoweredSql(publicAst, baseContract, postgresCodecDescriptorRegistry, dataTypes).sql,
-    ).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE "user"."status" = $1::"aal_level"');
+    ).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."status" = $1::"aal_level")');
     expect(
       renderLoweredSql(qualifiedAst, baseContract, postgresCodecDescriptorRegistry, dataTypes).sql,
-    ).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE "user"."status" = $1::"auth"."aal_level"');
+    ).toBe(
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."status" = $1::"auth"."aal_level")',
+    );
   });
 
   it('uses descriptor native type rather than the storage column spelling', () => {
@@ -276,7 +280,7 @@ describe('renderLoweredSql cast policy', () => {
 
     const lowered = renderLoweredSql(ast, baseContract, postgresCodecDescriptorRegistry, dataTypes);
 
-    expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE "user"."score" = $1');
+    expect(lowered.sql).toBe('SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."score" = $1)');
   });
 
   it('casts scalar arrays even when their element native type is inferrable', () => {
@@ -295,7 +299,7 @@ describe('renderLoweredSql cast policy', () => {
     const lowered = renderLoweredSql(ast, baseContract, postgresCodecDescriptorRegistry, dataTypes);
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."score" = $1::int4[]',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."score" = $1::int4[])',
     );
   });
 
@@ -326,7 +330,7 @@ describe('renderLoweredSql cast policy', () => {
     const lowered = renderLoweredSql(ast, baseContract, postgresCodecDescriptorRegistry, dataTypes);
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."name" = $1::character varying[]',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."name" = $1::character varying[])',
     );
   });
 
@@ -339,7 +343,7 @@ describe('renderLoweredSql cast policy', () => {
     const lowered = renderLoweredSql(ast, baseContract, registry, dataTypes);
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."profile" = $1::jsonb',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."profile" = $1::jsonb)',
     );
   });
 
@@ -370,8 +374,8 @@ describe('renderLoweredSql cast policy', () => {
         );
 
       expect([render(scalar), render(list)]).toEqual([
-        'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."price" = $1::numeric::money',
-        'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."price" = $1::numeric[]::money[]',
+        'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."price" = $1::numeric::money)',
+        'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."price" = $1::numeric[]::money[])',
       ]);
     });
   });
@@ -429,7 +433,7 @@ describe('renderLoweredSql cast policy via stack-derived registry', () => {
     const lowered = adapter.lower(ast, { contract: baseContract });
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."geo" = $1::geography',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."geo" = $1::geography)',
     );
   });
 
@@ -440,7 +444,7 @@ describe('renderLoweredSql cast policy via stack-derived registry', () => {
     const lowered = adapter.lower(ast, { contract: baseContract });
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."status" = $1::"auth"."aal_level"',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."status" = $1::"auth"."aal_level")',
     );
   });
 });

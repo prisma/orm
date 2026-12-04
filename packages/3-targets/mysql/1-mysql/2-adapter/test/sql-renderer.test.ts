@@ -77,7 +77,7 @@ const projectionOf = (expr: Parameters<typeof ProjectionItem.of>[1]) =>
 describe('MySQL lowering of a select', () => {
   it('quotes identifiers with backticks and writes params as numbered placeholders', () => {
     expect(lower(selectId.withWhere(BinaryExpr.eq(email, ParamRef.of('a@b.c'))))).toEqual({
-      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`email` = ?1',
+      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ?1)',
       params: [{ kind: 'literal', value: 'a@b.c' }],
     });
   });
@@ -113,12 +113,12 @@ describe('MySQL lowering of a select', () => {
         ),
       ),
     ]).toEqual([
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`big` = ?1',
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`big` IN (?1)',
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`big` = ?1',
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE ?1 < ?2',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`big` = ?1)',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`big` IN (?1))',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`big` = ?1)',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (?1 < ?2)',
       'SELECT `user`.`id` AS `id` FROM `user` LIMIT ?1 OFFSET ?2',
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`email` = ?1',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ?1)',
     ]);
   });
 
@@ -145,16 +145,16 @@ describe('MySQL lowering of a select', () => {
       ),
       update: sqlOf(UpdateAst.table(TableSource.named('t')).withSet({ amount: decimalParam('2') })),
     }).toEqual({
-      eq: 'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`amount` = CAST(?1 AS DECIMAL(65,30))',
+      eq: 'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`amount` = CAST(?1 AS DECIMAL(65,30)))',
       in: {
-        sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`amount` IN (CAST(?1 AS DECIMAL(65,30)), CAST(?2 AS DECIMAL(65,30)))',
+        sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`amount` IN (CAST(?1 AS DECIMAL(65,30)), CAST(?2 AS DECIMAL(65,30))))',
         params: [
           { kind: 'literal', value: '0.1' },
           { kind: 'literal', value: '99' },
         ],
       },
       prepared:
-        'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`amount` = CAST(?1 AS DECIMAL(65,30))',
+        'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`amount` = CAST(?1 AS DECIMAL(65,30)))',
       insert: 'INSERT INTO `t` (`amount`) VALUES (CAST(?1 AS DECIMAL(65,30)))',
       update: 'UPDATE `t` SET `amount` = CAST(?1 AS DECIMAL(65,30))',
     });
@@ -168,8 +168,8 @@ describe('MySQL lowering of a select', () => {
       whereOf(BinaryExpr.eq(amount, param({ precision: 65, scale: 0 }))),
       whereOf(BinaryExpr.eq(amount, param({ precision: 50, scale: 10 }))),
     ]).toEqual([
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`amount` = CAST(?1 AS DECIMAL(65,0))',
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `t`.`amount` = CAST(?1 AS DECIMAL(65,25))',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`amount` = CAST(?1 AS DECIMAL(65,0)))',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`t`.`amount` = CAST(?1 AS DECIMAL(65,25)))',
     ]);
   });
 
@@ -214,10 +214,10 @@ describe('MySQL lowering of a select', () => {
         message: `Codec "${codecId}" wraps a value of this query in an expression that does not hold that value exactly once.`,
       });
     expect(where('x/geometry@1')()).toBe(
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`email` = ST_GeomFromText(?1)',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ST_GeomFromText(?1))',
     );
     expect(where('x/compared@1')()).toBe(
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`email` = (?1 = 1)',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ((?1 = 1)))',
     );
     expect(where('x/dropped@1')).toThrow(refusal('x/dropped@1'));
     expect(where('x/twice@1')).toThrow(refusal('x/twice@1'));
@@ -243,7 +243,7 @@ describe('MySQL lowering of a select', () => {
       .withWhere(BinaryExpr.eq(email, ParamRef.of('second')))
       .withLimit(ParamRef.of(3));
     expect(lower(ast)).toEqual({
-      sql: 'SELECT ?1 AS `p` FROM `user` WHERE `user`.`email` = ?2 LIMIT ?3',
+      sql: 'SELECT ?1 AS `p` FROM `user` WHERE (`user`.`email` = ?2) LIMIT ?3',
       params: [
         { kind: 'literal', value: 'first' },
         { kind: 'literal', value: 'second' },
@@ -266,7 +266,7 @@ describe('MySQL lowering of a select', () => {
       .withLimit(10)
       .withOffset(5);
     expect(sqlOf(ast)).toBe(
-      'SELECT DISTINCT `user`.`email` AS `email`, COUNT(*) AS `n` FROM `user` WHERE `user`.`id` > 0 GROUP BY `user`.`email` HAVING COUNT(`user`.`id`) > 1 ORDER BY `user`.`email` DESC LIMIT 10 OFFSET 5',
+      'SELECT DISTINCT `user`.`email` AS `email`, COUNT(*) AS `n` FROM `user` WHERE (`user`.`id` > 0) GROUP BY `user`.`email` HAVING (COUNT(`user`.`id`) > 1) ORDER BY `user`.`email` DESC LIMIT 10 OFFSET 5',
     );
   });
 
@@ -286,7 +286,7 @@ describe('MySQL lowering of a select', () => {
         ])
         .withWhere(BinaryExpr.eq(email, ParamRef.of('where')));
       expect(lower(ast)).toEqual({
-        sql: 'SELECT `user`.`id` AS `id` FROM `user` INNER JOIN `post` ON (`post`.`authorId` = `user`.`id` AND `post`.`title` = ?2) WHERE `user`.`email` = ?1',
+        sql: 'SELECT `user`.`id` AS `id` FROM `user` INNER JOIN `post` ON ((`post`.`authorId` = `user`.`id`) AND (`post`.`title` = ?2)) WHERE (`user`.`email` = ?1)',
         params: [lit('where'), lit('on')],
       });
     });
@@ -297,7 +297,7 @@ describe('MySQL lowering of a select', () => {
         .withGroupBy([BinaryExpr.eq(email, ParamRef.of('group'))])
         .withHaving(BinaryExpr.gt(AggregateExpr.count(), ParamRef.of('having')));
       expect(lower(ast)).toEqual({
-        sql: 'SELECT COUNT(*) AS `n` FROM `user` GROUP BY `user`.`email` = ?2 HAVING COUNT(*) > ?1',
+        sql: 'SELECT COUNT(*) AS `n` FROM `user` GROUP BY (`user`.`email` = ?2) HAVING (COUNT(*) > ?1)',
         params: [lit('having'), lit('group')],
       });
     });
@@ -308,7 +308,7 @@ describe('MySQL lowering of a select', () => {
         ProjectionItem.of('p', ParamRef.of('projection')),
       ]);
       expect(lower(ast)).toEqual({
-        sql: 'SELECT ?2 AS `p` FROM (SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`email` = ?1) AS `u`',
+        sql: 'SELECT ?2 AS `p` FROM (SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ?1)) AS `u`',
         params: [lit('from'), lit('projection')],
       });
     });
@@ -322,7 +322,7 @@ describe('MySQL lowering of a select', () => {
         lowering: { targetFamily: 'sql', template: 'LOCATE({{arg0}}, {{self}})' },
       });
       expect(lower(SelectAst.noFrom().withProjection([ProjectionItem.of('v', op)]))).toEqual({
-        sql: 'SELECT LOCATE(?2, `user`.`email` = ?1) AS `v`',
+        sql: 'SELECT (LOCATE(?2, (`user`.`email` = ?1))) AS `v`',
         params: [lit('self'), lit('arg')],
       });
     });
@@ -361,22 +361,22 @@ describe('MySQL lowering of a select', () => {
       JoinAst.right(TableSource.named('post'), on),
     ]);
     expect(sqlOf(ast)).toBe(
-      'SELECT `user`.`id` AS `id` FROM `user` INNER JOIN `post` ON `post`.`authorId` = `user`.`id` LEFT JOIN `post` ON `user`.`id` = 1 RIGHT JOIN `post` ON `post`.`authorId` = `user`.`id`',
+      'SELECT `user`.`id` AS `id` FROM `user` INNER JOIN `post` ON `post`.`authorId` = `user`.`id` LEFT JOIN `post` ON (`user`.`id` = 1) RIGHT JOIN `post` ON `post`.`authorId` = `user`.`id`',
     );
   });
 });
 
 describe('MySQL lowering of expressions', () => {
   it.each([
-    ['eq', '`user`.`id` = ?1'],
-    ['neq', '`user`.`id` <> ?1'],
-    ['gt', '`user`.`id` > ?1'],
-    ['lt', '`user`.`id` < ?1'],
-    ['gte', '`user`.`id` >= ?1'],
-    ['lte', '`user`.`id` <= ?1'],
-    ['like', '`user`.`id` LIKE ?1'],
-    ['isNotDistinctFrom', '`user`.`id` <=> ?1'],
-    ['isDistinctFrom', 'NOT (`user`.`id` <=> ?1)'],
+    ['eq', '(`user`.`id` = ?1)'],
+    ['neq', '(`user`.`id` <> ?1)'],
+    ['gt', '(`user`.`id` > ?1)'],
+    ['lt', '(`user`.`id` < ?1)'],
+    ['gte', '(`user`.`id` >= ?1)'],
+    ['lte', '(`user`.`id` <= ?1)'],
+    ['like', '(`user`.`id` LIKE ?1)'],
+    ['isNotDistinctFrom', '(`user`.`id` <=> ?1)'],
+    ['isDistinctFrom', '(NOT (`user`.`id` <=> ?1))'],
   ] as const)('renders the %s operator', (op, where) => {
     expect(whereOf(new BinaryExpr(op, id, ParamRef.of(1)))).toBe(
       `SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ${where}`,
@@ -390,8 +390,8 @@ describe('MySQL lowering of expressions', () => {
       whereOf(BinaryExpr.in(id, ListExpression.of([]))),
       whereOf(BinaryExpr.notIn(id, ListExpression.of([]))),
     ]).toEqual([
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`id` IN (?1, ?2)',
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`id` NOT IN (3)',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`id` IN (?1, ?2))',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`id` NOT IN (3))',
       'SELECT `user`.`id` AS `id` FROM `user` WHERE FALSE',
       'SELECT `user`.`id` AS `id` FROM `user` WHERE TRUE',
     ]);
@@ -475,7 +475,7 @@ describe('MySQL lowering of expressions', () => {
       'SELECT `total` AS `v`',
       'SELECT LOWER(`user`.`email`) AS `v`',
       'SELECT CAST(`user`.`id` AS CHAR) AS `v`',
-      'SELECT CASE WHEN `user`.`id` = 1 THEN 10 ELSE 20 END AS `v`',
+      'SELECT CASE WHEN (`user`.`id` = 1) THEN 10 ELSE 20 END AS `v`',
       'SELECT CASE WHEN `user`.`id` IS NULL THEN `user`.`id` END AS `v`',
       'SELECT (SELECT `user`.`id` AS `id` FROM `user`) AS `v`',
     ]);
@@ -507,7 +507,7 @@ describe('MySQL lowering of expressions', () => {
       whereOf(BinaryExpr.eq(lowerEmail, LiteralExpr.of(1))),
       whereOf(NullCheckExpr.isNull(lowerEmail)),
     ]).toEqual([
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE (CONCAT(LOWER(`user`.`email`), ?1)) = 1',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE ((CONCAT(LOWER(`user`.`email`), ?1)) = 1)',
       'SELECT `user`.`id` AS `id` FROM `user` WHERE (CONCAT(LOWER(`user`.`email`), ?1)) IS NULL',
     ]);
   });
@@ -671,7 +671,7 @@ describe('MySQL lowering of NULLS FIRST and NULLS LAST', () => {
       OrderByItem.asc(BinaryExpr.eq(id, ParamRef.of(1)), { nulls: 'last' }),
     ]);
     expect(lower(ast)).toEqual({
-      sql: 'SELECT `user`.`id` AS `id` FROM `user` ORDER BY `user`.`id` = ?1 IS NULL ASC, `user`.`id` = ?1 ASC',
+      sql: 'SELECT `user`.`id` AS `id` FROM `user` ORDER BY (`user`.`id` = ?1) IS NULL ASC, (`user`.`id` = ?1) ASC',
       params: [{ kind: 'literal', value: 1 }],
     });
   });
@@ -755,8 +755,8 @@ describe('MySQL lowering of writes', () => {
       ),
       deleteAll: sqlOf(DeleteAst.from(TableSource.named('user'))),
     }).toEqual({
-      update: 'UPDATE `user` AS `u` SET `email` = ?1, `role` = ?2 WHERE `u`.`id` = ?3',
-      delete: 'DELETE FROM `user` AS `u` WHERE `u`.`id` = ?1',
+      update: 'UPDATE `user` AS `u` SET `email` = ?1, `role` = ?2 WHERE (`u`.`id` = ?3)',
+      delete: 'DELETE FROM `user` AS `u` WHERE (`u`.`id` = ?1)',
       deleteAll: 'DELETE FROM `user`',
     });
   });
@@ -824,7 +824,7 @@ describe('MySQL lowering of a statement embedded in raw SQL', () => {
       .withProjection([ProjectionItem.of('id', id), ProjectionItem.of('email', email)])
       .withWhere(BinaryExpr.gt(id, where));
   const embeddedSelectSql =
-    'SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE `user`.`id` > ?1';
+    'SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE (`user`.`id` > ?1)';
 
   it('splices a select after INSERT INTO without parentheses', () => {
     expect(
@@ -873,7 +873,7 @@ describe('MySQL lowering of a statement embedded in raw SQL', () => {
         ]),
       ),
     ).toEqual({
-      sql: 'WITH n AS (SELECT ?1 AS v) SELECT * FROM (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE `user`.`id` > ?2 AND `user`.`id` < ?3) AS t',
+      sql: 'WITH n AS (SELECT ?1 AS v) SELECT * FROM (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE (`user`.`id` > ?2) AND `user`.`id` < ?3) AS t',
       params: [
         { kind: 'literal', value: 1 },
         { kind: 'literal', value: 2 },
@@ -890,7 +890,7 @@ describe('MySQL lowering of a statement embedded in raw SQL', () => {
     expect(
       lower(selectId.withWhere(AndExpr.of([BinaryExpr.eq(email, ParamRef.of('a@b.c')), exists]))),
     ).toEqual({
-      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ?1 AND EXISTS (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE `user`.`id` > ?2))',
+      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE ((`user`.`email` = ?1) AND EXISTS (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE (`user`.`id` > ?2)))',
       params: [
         { kind: 'literal', value: 'a@b.c' },
         { kind: 'literal', value: 2 },
@@ -976,7 +976,7 @@ describe('MySQL lowering of a row value IN a subquery', () => {
 
   it('renders the row value and the subquery', () => {
     expect(sqlOf(rowValueInSubquery)).toBe(
-      'SELECT `tag`.`id` AS `id` FROM `tag` WHERE (`tag`.`tenant_id`, `tag`.`id`) IN (SELECT `ut`.`tenant_id` AS `tenant_id`, `ut`.`tag_id` AS `tag_id` FROM `user_tags` AS `ut` WHERE `ut`.`user_id` = 1)',
+      'SELECT `tag`.`id` AS `id` FROM `tag` WHERE ((`tag`.`tenant_id`, `tag`.`id`) IN (SELECT `ut`.`tenant_id` AS `tenant_id`, `ut`.`tag_id` AS `tag_id` FROM `user_tags` AS `ut` WHERE (`ut`.`user_id` = 1)))',
     );
   });
 

@@ -133,7 +133,7 @@ describe('Postgres adapter join rendering', () => {
 
     expect(lowered.sql).toContain('INNER JOIN "post"');
     expect(lowered.sql).toContain('LEFT JOIN "comment"');
-    expect(lowered.sql).toContain('WHERE "user"."email" = "post"."title"');
+    expect(lowered.sql).toContain('WHERE ("user"."email" = "post"."title")');
   });
 
   it('renders lateral derived-table joins', () => {

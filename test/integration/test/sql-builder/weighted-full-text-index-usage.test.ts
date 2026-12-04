@@ -73,14 +73,14 @@ describe('weighted full-text index usage', { timeout: timeouts.databaseOperation
       `CREATE INDEX "${searchIndex.name}" ON "public"."documents" USING "gin" (${document})`,
     );
     expect(lower(matchesQuery()).sql).toBe(
-      `SELECT "id" AS "id" FROM "public"."documents" WHERE ${documentOf('documents')} @@ websearch_to_tsquery('english', $1)`,
+      `SELECT "id" AS "id" FROM "public"."documents" WHERE (${documentOf('documents')} @@ (websearch_to_tsquery('english', $1)))`,
     );
   });
 
   it('is stored by Postgres as the document the query searches', async () => {
     const lowered = lower(matchesQuery());
     const queryDocument = lowered.sql.slice(
-      lowered.sql.indexOf('WHERE ') + 'WHERE '.length,
+      lowered.sql.indexOf('WHERE (') + 'WHERE ('.length,
       lowered.sql.lastIndexOf(' @@ '),
     );
     await client().query(
@@ -130,7 +130,7 @@ describe('weighted full-text index usage', { timeout: timeouts.databaseOperation
 
     it('searches the columns of the aliased table the index was read from', () => {
       expect(lower(selfJoined()).sql).toContain(
-        `WHERE ${documentOf('second')} @@ websearch_to_tsquery('english', $1)`,
+        `WHERE (${documentOf('second')} @@ (websearch_to_tsquery('english', $1)))`,
       );
     });
 
@@ -210,7 +210,7 @@ describe('weighted full-text index usage', { timeout: timeouts.databaseOperation
         .build(),
     );
 
-    expect(lowered.sql).toContain(`WHERE ${documentOf('documents')} @@`);
+    expect(lowered.sql).toContain(`WHERE (${documentOf('documents')} @@`);
     const plan = await explain(lowered.sql, lowered.params);
     expect(indexNames(plan)).toContain(searchIndex.name);
   });

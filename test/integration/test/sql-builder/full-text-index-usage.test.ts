@@ -188,7 +188,7 @@ describe('full-text index usage', { timeout: timeouts.databaseOperation }, () =>
     );
 
     expect(lowered.sql).toContain(
-      `to_tsvector('english', "comments"."body") @@ to_tsquery('english', $1)`,
+      `to_tsvector('english', "comments"."body") @@ (to_tsquery('english', $1))`,
     );
     expect(lowered.params).toEqual(["'Zeb':*"]);
     const plan = await explain(lowered.sql, lowered.params);

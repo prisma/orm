@@ -8,7 +8,7 @@ import { seedPosts } from './runtime-helpers';
 
 const literal = (value: unknown) => ({ kind: 'literal', value });
 const set =
-  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE "posts"."user_id" = $2';
+  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE ("posts"."user_id" = $2)';
 
 describe('integration/updateAll and updateAndCount with a callback', () => {
   it(

@@ -95,7 +95,8 @@ function underRole(
   ];
 }
 
-const selectByName = 'SELECT "id" AS "id" FROM "public"."profile" WHERE "profile"."username" = $1';
+const selectByName =
+  'SELECT "id" AS "id" FROM "public"."profile" WHERE ("profile"."username" = $1)';
 
 afterEach(() => {
   recorded.statements.length = 0;
@@ -401,7 +402,7 @@ describe('a transaction on a supabase role-bound client', () => {
         ['UPDATE profile SET username = username', []],
         [selectByName, ['ada']],
         [
-          'SELECT "profile"."id" AS "id", "profile"."userId" AS "userId", "profile"."username" AS "username" FROM "public"."profile" WHERE "profile"."username" = $1',
+          'SELECT "profile"."id" AS "id", "profile"."userId" AS "userId", "profile"."username" AS "username" FROM "public"."profile" WHERE ("profile"."username" = $1)',
           ['ada'],
         ],
         ['COMMIT'],
@@ -434,7 +435,7 @@ describe('a transaction on a supabase role-bound client', () => {
       ),
     ).toEqual([]);
     expect(recorded.statements.at(-3)?.text).toBe(
-      'SELECT "profile"."id" AS "id" FROM "public"."profile" WHERE "profile"."username" = $1',
+      'SELECT "profile"."id" AS "id" FROM "public"."profile" WHERE ("profile"."username" = $1)',
     );
   });
 

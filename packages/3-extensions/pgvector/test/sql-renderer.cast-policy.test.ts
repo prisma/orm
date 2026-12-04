@@ -67,7 +67,7 @@ describe('pgvector cast policy', () => {
     const lowered = adapter.lower(ast, { contract: vectorContract });
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE "user"."vec" = $1::vector',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."vec" = $1::vector)',
     );
   });
 });

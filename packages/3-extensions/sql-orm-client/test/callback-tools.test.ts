@@ -43,7 +43,7 @@ describe('where with fns and indexes', () => {
       .where((_u, { fns, indexes }) => fns.fullTextMatches(indexes.users_search, q));
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE ${searchOf('users')} @@ websearch_to_tsquery('english', $1)`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (${searchOf('users')} @@ (websearch_to_tsquery('english', $1)))`,
     );
   });
 
@@ -53,7 +53,7 @@ describe('where with fns and indexes', () => {
     const users = collection.select('id').where((u) => u.name.ilike('a%'));
 
     expect(usersSql(users.state)).toBe(
-      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE "users"."name" ILIKE $1',
+      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE ("users"."name" ILIKE $1)',
     );
   });
 
@@ -67,7 +67,7 @@ describe('where with fns and indexes', () => {
       );
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE ("users"."name" = $1 AND NOT (${searchOf('users')} @@ websearch_to_tsquery('english', $2)))`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (("users"."name" = $1) AND NOT (${searchOf('users')} @@ (websearch_to_tsquery('english', $2))))`,
     );
   });
 
@@ -81,7 +81,7 @@ describe('where with fns and indexes', () => {
       );
 
     expect(usersSql(users.state)).toBe(
-      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE (("users"."name" ILIKE $1 AND "users"."id" = $2) OR "users"."email" = $3)',
+      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE ((("users"."name" ILIKE $1) AND ("users"."id" = $2)) OR ("users"."email" = $3))',
     );
   });
 
@@ -97,7 +97,7 @@ describe('where with fns and indexes', () => {
       );
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE EXISTS (SELECT "users_2"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_2" WHERE ("users_2"."invited_by_id" = "users"."id" AND ${searchOf('users_2')} @@ websearch_to_tsquery('english', $1)))`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE EXISTS (SELECT "users_2"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_2" WHERE (("users_2"."invited_by_id" = "users"."id") AND (${searchOf('users_2')} @@ (websearch_to_tsquery('english', $1)))))`,
     );
   });
 
@@ -113,7 +113,7 @@ describe('where with fns and indexes', () => {
       );
 
     expect(usersSqlWithIncludes(users.state)).toBe(
-      `SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id")), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id" FROM "public"."users" AS "users_2" WHERE ("users_2"."invited_by_id" = "users"."id" AND ${searchOf('users_2')} @@ websearch_to_tsquery('english', $1))) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users"`,
+      `SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id")), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id" FROM "public"."users" AS "users_2" WHERE (("users_2"."invited_by_id" = "users"."id") AND (${searchOf('users_2')} @@ (websearch_to_tsquery('english', $1))))) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users"`,
     );
   });
 });
@@ -130,7 +130,7 @@ describe('orderBy with fns and indexes', () => {
       ]);
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY ts_rank(${searchOf('users')}, websearch_to_tsquery('english', $1)) DESC, "users"."id" ASC`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (ts_rank(${searchOf('users')}, (websearch_to_tsquery('english', $1)))) DESC, "users"."id" ASC`,
     );
   });
 });
@@ -189,7 +189,7 @@ describe('the callback tools', () => {
     );
 
     expect(usersSql(users.state)).toBe(
-      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE "users"."id" = $1',
+      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE ("users"."id" = $1)',
     );
   });
 

@@ -112,7 +112,7 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
     expect(update.sql).toBe(
       'UPDATE "prisma_signatures" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
         '"signed_at" = strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\'), "invariants" = ?3 ' +
-        'WHERE ("prisma_signatures"."space" = ?4 AND "prisma_signatures"."core_hash" = ?5) ' +
+        'WHERE (("prisma_signatures"."space" = ?4) AND ("prisma_signatures"."core_hash" = ?5)) ' +
         'RETURNING "space"',
     );
     // union({a,b}, {b,c}) deduped + sorted, JSON-encoded — not the incoming set verbatim.
@@ -131,7 +131,7 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
     expect(sql).toBe(
       'UPDATE "prisma_signatures" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
         "\"signed_at\" = strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
-        'WHERE ("prisma_signatures"."space" = ?3 AND "prisma_signatures"."core_hash" = ?4) ' +
+        'WHERE (("prisma_signatures"."space" = ?3) AND ("prisma_signatures"."core_hash" = ?4)) ' +
         'RETURNING "space"',
     );
     expect(params).toEqual(['to', 'prof', 'app', 'from']);
