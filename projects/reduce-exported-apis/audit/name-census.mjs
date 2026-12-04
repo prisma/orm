@@ -37,7 +37,7 @@ const everythingLine = /^everything from ([^,\s]+)/;
 /**
  * The main commit this slice started from. A target package's names are those its api.txt listed there or lists now, so a name the slice stops publishing keeps its row; `published` says whether api.txt still lists it.
  */
-export const baseline = '98b978b6b6c36c5cbc63abe2fabfaf3dbbf2a75f';
+export const baseline = 'f527bedaa5d4acbd4cf89015cf8bf729609f06f1';
 
 const apiFileOf = (shell) => `${publicDir}/${shell.replace('@prisma/', '')}/api.txt`;
 

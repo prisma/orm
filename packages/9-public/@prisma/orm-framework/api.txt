@@ -4418,9 +4418,6 @@
 ./operations: interface ParamSpec, readonly optional property codecId?: string
 ./operations: interface ParamSpec, readonly optional property traits?: readonly string[]
 ./operations: interface ParamSpec, readonly required property nullable: boolean
-./operations: interface ReturnSpec
-./operations: interface ReturnSpec, readonly required property codecId: string
-./operations: interface ReturnSpec, readonly required property nullable: boolean
 ./operations: interface SettledOperations, readonly required property byCodecId: ReadonlyMap<string, ReadonlyMap<string, T>>
 ./operations: interface SettledOperations, readonly required property byName: ReadonlyMap<string, readonly T[]>
 ./operations: interface SettledOperations<T extends OperationEntry = OperationEntry>
