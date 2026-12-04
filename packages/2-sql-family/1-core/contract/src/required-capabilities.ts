@@ -18,7 +18,8 @@ export function requiredCapabilitiesFix(
   };
 }
 
-function describeEntry(entry: unknown): string {
+/** A short rendering of a config value for a refusal: a string quoted, an object as JSON, a function named as one. */
+export function describeConfigValue(entry: unknown): string {
   switch (typeof entry) {
     case 'string':
       return JSON.stringify(entry);
@@ -85,7 +86,7 @@ export function requiredCapabilitiesFor<const Required extends RequiredCapabilit
   const notAKey = required.findIndex((key) => typeof key !== 'string');
   if (notAKey >= 0) {
     refuseList(
-      `requiredCapabilities ${where} lists ${describeEntry(required[notAKey])}, which is not a capability key. A capability key is a string, such as \`db.returning\`.`,
+      `requiredCapabilities ${where} lists ${describeConfigValue(required[notAKey])}, which is not a capability key. A capability key is a string, such as \`db.returning\`.`,
     );
   }
   return required;

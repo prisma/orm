@@ -2,7 +2,7 @@ import type { ContractEntryInput, ContractEntryNode } from '@internal/cli/init-c
 import {
   PrismaSchemaContractEntry,
   TypeScriptContractEntry,
-} from '@internal/family-sql/contract-entry-nodes';
+} from '@internal/family-sql/contract-entry';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { Prisma7SchemaContractEntry } from '../config/contract-entry-nodes';

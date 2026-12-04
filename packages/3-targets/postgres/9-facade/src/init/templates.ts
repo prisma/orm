@@ -1,5 +1,5 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
-import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry-nodes';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
 import { POSTGRES_MIN_SERVER_VERSION } from '@internal/target-postgres/server-version-range';
 import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';

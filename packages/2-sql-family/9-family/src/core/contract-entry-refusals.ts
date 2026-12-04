@@ -1,4 +1,7 @@
-import type { RequiredCapabilitiesFix } from '@internal/sql-contract/required-capabilities';
+import {
+  describeConfigValue,
+  type RequiredCapabilitiesFix,
+} from '@internal/sql-contract/required-capabilities';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
 /** The refusal of a Prisma schema the config names by its path alone, without the capabilities the contract requires: `fix` is the line its entry takes. */
@@ -21,7 +24,7 @@ export function contractNeitherPathNorEntry(
   const found =
     contract === undefined
       ? 'The config names no contract.'
-      : `The config's contract is ${describeEntry(contract)}, which is neither a path nor a contract entry.`;
+      : `The config's contract is ${describeConfigValue(contract)}, which is neither a path nor a contract entry.`;
   return structuredError(
     'CONTRACT.ARGUMENT_INVALID',
     `${found} Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or to a Prisma schema's entry:\n\ncontract: { path: './prisma/contract.prisma', ${fix.line} }\n\n${fix.imports}`,
@@ -55,27 +58,4 @@ export function typescriptContractNotTs(targetId: string, contract: string): Str
       meta: { contract },
     },
   );
-}
-
-function describeEntry(entry: unknown): string {
-  switch (typeof entry) {
-    case 'string':
-      return JSON.stringify(entry);
-    case 'bigint':
-      return `${entry}n`;
-    case 'function':
-      return 'a function';
-    case 'object':
-      return entry === null ? 'null' : describeObject(entry);
-    default:
-      return String(entry);
-  }
-}
-
-function describeObject(entry: object): string {
-  try {
-    return JSON.stringify(entry) ?? 'an object';
-  } catch {
-    return 'an object';
-  }
 }

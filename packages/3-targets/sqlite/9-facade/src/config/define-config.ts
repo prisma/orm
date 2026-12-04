@@ -9,7 +9,7 @@ import {
   prismaSchemaPathWithoutCapabilities,
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
-} from '@internal/family-sql/contract-entry-nodes';
+} from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {

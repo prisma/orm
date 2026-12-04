@@ -1,5 +1,5 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
-import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry-nodes';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
 import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';
 import { requiredCapabilityLists } from '../contract/required-capability-lists';

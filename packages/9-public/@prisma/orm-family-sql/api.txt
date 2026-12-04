@@ -1599,6 +1599,7 @@
 ./contract/normal-form: const normalizeSqlStorage: NormalizeStorage
 ./contract/normal-form: function normalizeSqlDomain(domain: unknown): unknown
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
+./contract/required-capabilities: function describeConfigValue(entry: unknown): string
 ./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract/required-capabilities: interface RequiredCapabilitiesFix
@@ -1981,6 +1982,7 @@
 ./contract: function deriveValueSetFromEntity(output: unknown, entity: unknown): StorageValueSetInput | undefined
 ./contract: function derivedBackingIndexIsRedundant<TIndex, TUnique extends Keyed, TPrimaryKey extends Keyed>(columns: readonly string[], table: KeyedTable<TIndex, TUnique, TPrimaryKey>): boolean
 ./contract: function derivedBackingIndexNode(columns: readonly string[]): SqlIndexIR
+./contract: function describeConfigValue(entry: unknown): string
 ./contract: function discriminatorValueSet(baseModelName: string, discriminatorField: string, variantValues: readonly string[]): { readonly name: string; readonly values: readonly string[]; }
 ./contract: function escapePslString(value: string): string
 ./contract: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
@@ -2306,28 +2308,28 @@
 ./errors: class SqlQueryError, static required method is(error: unknown): error is SqlQueryError
 ./errors: const UNIQUE_VIOLATION_SQLSTATE = "23505"
 ./errors: function isUniqueConstraintViolation(error: unknown): boolean
-./family/contract-entry-nodes: class PrismaSchemaContractEntry extends TsExpression
-./family/contract-entry-nodes: class PrismaSchemaContractEntry, constructor(path: string, module: string, lists: readonly string[])
-./family/contract-entry-nodes: class PrismaSchemaContractEntry, required method contractValue(exports: CapabilityListModuleExports): unknown
-./family/contract-entry-nodes: class PrismaSchemaContractEntry, required method importRequirements(): readonly ImportRequirement[]
-./family/contract-entry-nodes: class PrismaSchemaContractEntry, required method renderTypeScript(): string
-./family/contract-entry-nodes: class RequiredCapabilitiesList extends TsExpression
-./family/contract-entry-nodes: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
-./family/contract-entry-nodes: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
-./family/contract-entry-nodes: class RequiredCapabilitiesList, required method renderTypeScript(): string
-./family/contract-entry-nodes: class RequiredCapabilitiesList, required method valueIn(exports: CapabilityListModuleExports): unknown[]
-./family/contract-entry-nodes: class TypeScriptContractEntry extends TsExpression
-./family/contract-entry-nodes: class TypeScriptContractEntry, constructor(path: string)
-./family/contract-entry-nodes: class TypeScriptContractEntry, required method contractValue(): unknown
-./family/contract-entry-nodes: class TypeScriptContractEntry, required method importRequirements(): readonly ImportRequirement[]
-./family/contract-entry-nodes: class TypeScriptContractEntry, required method renderTypeScript(): string
-./family/contract-entry-nodes: function contractNeitherPathNorEntry(contract: unknown, fix: RequiredCapabilitiesFix): StructuredError
-./family/contract-entry-nodes: function exportOf(exports: CapabilityListModuleExports, name: string, module: string): unknown
-./family/contract-entry-nodes: function isOtherTypescriptExtension(extension: string): boolean
-./family/contract-entry-nodes: function prismaSchemaPathWithoutCapabilities(path: string, fix: RequiredCapabilitiesFix): StructuredError
-./family/contract-entry-nodes: function typescriptContractEntryWithCapabilities(path: string): StructuredError
-./family/contract-entry-nodes: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
-./family/contract-entry-nodes: type CapabilityListModuleExports = Readonly<Record<string, unknown>>
+./family/contract-entry: class PrismaSchemaContractEntry extends TsExpression
+./family/contract-entry: class PrismaSchemaContractEntry, constructor(path: string, module: string, lists: readonly string[])
+./family/contract-entry: class PrismaSchemaContractEntry, required method contractValue(exports: CapabilityListModuleExports): unknown
+./family/contract-entry: class PrismaSchemaContractEntry, required method importRequirements(): readonly ImportRequirement[]
+./family/contract-entry: class PrismaSchemaContractEntry, required method renderTypeScript(): string
+./family/contract-entry: class RequiredCapabilitiesList extends TsExpression
+./family/contract-entry: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
+./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
+./family/contract-entry: class RequiredCapabilitiesList, required method renderTypeScript(): string
+./family/contract-entry: class RequiredCapabilitiesList, required method valueIn(exports: CapabilityListModuleExports): unknown[]
+./family/contract-entry: class TypeScriptContractEntry extends TsExpression
+./family/contract-entry: class TypeScriptContractEntry, constructor(path: string)
+./family/contract-entry: class TypeScriptContractEntry, required method contractValue(): unknown
+./family/contract-entry: class TypeScriptContractEntry, required method importRequirements(): readonly ImportRequirement[]
+./family/contract-entry: class TypeScriptContractEntry, required method renderTypeScript(): string
+./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, fix: RequiredCapabilitiesFix): StructuredError
+./family/contract-entry: function exportOf(exports: CapabilityListModuleExports, name: string, module: string): unknown
+./family/contract-entry: function isOtherTypescriptExtension(extension: string): boolean
+./family/contract-entry: function prismaSchemaPathWithoutCapabilities(path: string, fix: RequiredCapabilitiesFix): StructuredError
+./family/contract-entry: function typescriptContractEntryWithCapabilities(path: string): StructuredError
+./family/contract-entry: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
+./family/contract-entry: type CapabilityListModuleExports = Readonly<Record<string, unknown>>
 ./family/control-adapter: function resolveIntrospectedColumnType(reported: ReportedSqlType, dataTypes: readonly DataType[]): Pick<SqlColumnIRInput, 'storedType' | 'storedTypeParams'>
 ./family/control-adapter: interface ExecuteRequestLowerer extends Lowerer
 ./family/control-adapter: interface ExecuteRequestLowerer, required method lowerToExecuteRequest(ast: AnyQueryAst | DdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>

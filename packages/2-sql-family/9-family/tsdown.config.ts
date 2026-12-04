@@ -4,7 +4,7 @@ export default defineConfig({
   entry: [
     'src/exports/control.ts',
     'src/exports/control-adapter.ts',
-    'src/exports/contract-entry-nodes.ts',
+    'src/exports/contract-entry.ts',
     'src/exports/ir.ts',
     'src/exports/migration.ts',
     'src/exports/pack.ts',

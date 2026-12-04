@@ -3,7 +3,7 @@ import type {
   ContractSourceContext,
   ContractSourceDiagnostic,
 } from '@internal/config/config-types';
-import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry-nodes';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
 import type { RebuildWithRequiredCapabilities } from '@internal/sql-contract-psl/provider';
 import { renderImports, type TsExpression } from '@internal/ts-render';
 import {

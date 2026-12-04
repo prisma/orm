@@ -2,7 +2,7 @@ import {
   type CapabilityListModuleExports,
   exportOf,
   RequiredCapabilitiesList,
-} from '@internal/family-sql/contract-entry-nodes';
+} from '@internal/family-sql/contract-entry';
 import {
   type ImportRequirement,
   jsonToTsSource,

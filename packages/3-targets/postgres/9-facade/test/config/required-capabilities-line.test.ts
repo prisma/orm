@@ -1,4 +1,4 @@
-import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry-nodes';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
 import { requiredCapabilitiesFix } from '@internal/sql-contract/required-capabilities';
 import { describe, expect, it } from 'vitest';
 import { configModule } from '../../src/config/module-base';

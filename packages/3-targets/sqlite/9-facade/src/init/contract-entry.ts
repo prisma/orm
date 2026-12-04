@@ -2,7 +2,7 @@ import type { ContractEntryInput, ContractEntryNode } from '@internal/cli/init-c
 import {
   PrismaSchemaContractEntry,
   TypeScriptContractEntry,
-} from '@internal/family-sql/contract-entry-nodes';
+} from '@internal/family-sql/contract-entry';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { requiredCapabilityLists } from '../contract/required-capability-lists';
 import { configModule } from './templates';

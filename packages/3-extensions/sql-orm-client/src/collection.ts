@@ -265,8 +265,9 @@ type UpdateCallback<
  *
  * `conflictOn` names the scalar fields of the constraint to watch; omit
  * it to skip on any unique constraint of the table. Requires the
- * contract capability `insertOnConflictSkip`, and
- * `insertOnConflictWithoutTarget` as well when `conflictOn` is omitted.
+ * contract capability `db.insertOnConflictSkip`, and also
+ * `db.insertOnConflictTarget` when `conflictOn` is given or
+ * `db.insertOnConflictWithoutTarget` when it is omitted.
  */
 export interface CreateConflictOptions<
   TContract extends Contract<SqlStorage>,

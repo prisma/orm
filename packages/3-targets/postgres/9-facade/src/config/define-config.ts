@@ -6,7 +6,7 @@ import {
 import {
   PrismaSchemaContractEntry,
   typescriptContractEntryWithCapabilities,
-} from '@internal/family-sql/contract-entry-nodes';
+} from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';

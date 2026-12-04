@@ -253,7 +253,7 @@
       "plane": "migration"
     },
     {
-      "glob": "packages/2-sql-family/9-family/src/exports/contract-entry-nodes.ts",
+      "glob": "packages/2-sql-family/9-family/src/exports/contract-entry.ts",
       "domain": "sql",
       "layer": "family",
       "plane": "shared"
