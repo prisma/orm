@@ -51,12 +51,17 @@ describe('SqlOperationRegistry', () => {
   });
 
   const targetOperationNames = [
+    'add',
+    'divide',
     'fullTextHeadline',
     'fullTextMatches',
     'fullTextRank',
     'ilike',
+    'integerDivide',
+    'multiply',
     'phrasetoTsquery',
     'plaintoTsquery',
+    'subtract',
     'toTsquery',
     'websearchToTsquery',
   ];
