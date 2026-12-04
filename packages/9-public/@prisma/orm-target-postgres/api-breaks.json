@@ -1962,15 +1962,6 @@
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
-    "path": "./target/control",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "676f4602ce88fafc",
-    "reason": "A schema tree records the version the database reported (`databaseVersion`), which signing reads to check the database against the capabilities the contract requires."
-  },
-  {
     "path": "./target/migration",
     "export": "Migration",
     "test": "type",
