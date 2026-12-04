@@ -142,6 +142,7 @@
 ./contract-builder: export type CheckNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type CodecDescriptor from @prisma/orm-framework/components/codec
 ./contract-builder: export type CodecExpression from @prisma/orm-family-sql/relational-core/expression
+./contract-builder: export type CodecIdsWithTrait from @prisma/orm-family-sql/relational-core/expression
 ./contract-builder: export type ColumnDefault from @prisma/orm-framework/contract/types
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type Contract from @prisma/orm-framework/contract/types
@@ -172,6 +173,7 @@
 ./contract-builder: export type NamespaceId from @prisma/orm-framework/contract/types
 ./contract-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract-builder: export type Numeric from @prisma/orm-target-postgres/target/codec-types
+./contract-builder: export type NumericOperationEntry from @prisma/orm-family-sql/relational-core/query-operations
 ./contract-builder: export type PgInterval from @prisma/orm-target-postgres/target/codec-types
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ReferentialAction from @prisma/orm-family-sql/contract/types

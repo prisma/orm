@@ -2505,7 +2505,7 @@ describe('PostgresControlAdapter', () => {
         ownStatements: [
           expect.stringContaining('c.relkind'),
           expect.stringContaining('pg_catalog.pg_attribute'),
-          'SELECT "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "prisma"."signatures" WHERE "signatures"."space" = $1',
+          'SELECT "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "prisma"."signatures" WHERE ("signatures"."space" = $1)',
         ],
         allStatements: [
           expect.stringContaining('c.relkind'),

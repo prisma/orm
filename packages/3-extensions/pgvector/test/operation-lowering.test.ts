@@ -132,8 +132,8 @@ describe('Operation lowering', () => {
 
     const lowered = adapter.lower(ast, { contract });
 
-    expect(lowered.sql).toContain('WHERE ("user"."vector" <=> $1::vector) = $2');
-    expect(lowered.sql).toContain('ORDER BY "user"."vector" <=> $3::vector ASC');
+    expect(lowered.sql).toContain('WHERE (("user"."vector" <=> $1::vector) = $2)');
+    expect(lowered.sql).toContain('ORDER BY ("user"."vector" <=> $3::vector) ASC');
   });
 
   it('lowers operations with literal arguments', () => {

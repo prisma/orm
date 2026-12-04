@@ -36,6 +36,10 @@ export {
   rel,
   sql,
 } from '@internal/sql-contract-ts/contract-builder';
+export type {
+  NumericOperationEntry,
+  SameCodecIds,
+} from '@internal/sql-relational-core/query-operations';
 export type { Temporal } from 'temporal-spec';
 export { defineContract } from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';

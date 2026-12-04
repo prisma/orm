@@ -9,7 +9,7 @@ import { seedPosts, seedUsers } from './runtime-helpers';
 
 const literal = (value: unknown) => ({ kind: 'literal', value });
 const set =
-  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE "posts"."user_id" = $2';
+  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE ("posts"."user_id" = $2)';
 
 describe('integration/updateAll and updateAndCount with a callback', () => {
   it(
@@ -89,7 +89,7 @@ describe('integration/updateFirst with a callback', () => {
           updated: { id: 1, title: 'Edited', userId: 10, views: 11 },
           sent: [
             {
-              sql: 'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE "posts"."id" = $2 RETURNING "posts"."id", "posts"."title", "posts"."user_id", "posts"."views"',
+              sql: 'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE ("posts"."id" = $2) RETURNING "posts"."id", "posts"."title", "posts"."user_id", "posts"."views"',
               params: [literal('Edited'), literal(1)],
             },
           ],
@@ -126,7 +126,7 @@ describe('integration/updateFirst with a callback', () => {
           updated: { id: 1, name: 'ada@example.com', email: 'ada@example.com' },
           sent: [
             {
-              sql: 'UPDATE "public"."users" SET "name" = "users"."email" WHERE "users"."id" = $1 RETURNING "users"."id", "users"."name", "users"."email"',
+              sql: 'UPDATE "public"."users" SET "name" = "users"."email" WHERE ("users"."id" = $1) RETURNING "users"."id", "users"."name", "users"."email"',
               params: [literal(1)],
             },
             {

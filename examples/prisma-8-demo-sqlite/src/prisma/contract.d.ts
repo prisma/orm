@@ -10,6 +10,7 @@ import type {
   FieldTypesFromDomain,
   NamespaceId,
   ProfileHashBase,
+  QueryOperationTypes as SqliteTargetQueryOps,
   RelationKeys,
   StorageHashBase,
   TypeMaps as TypeMapsType,
@@ -24,7 +25,7 @@ export type ProfileHash =
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = Record<string, never>;
+export type QueryOperationTypes = SqliteTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {

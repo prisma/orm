@@ -32,7 +32,9 @@ describe('defineConfig facade', () => {
     });
 
     expect(facadeConfig.family).toBe(manualConfig.family);
-    expect(facadeConfig.target).toBe(manualConfig.target);
+    expect(facadeConfig.target).toEqual(
+      restateTypeDeclarations(sqlite, '@internal/sqlite/contract-types'),
+    );
     expect(facadeConfig.adapter).toEqual(
       restateTypeDeclarations(sqliteAdapter, '@internal/sqlite/contract-types'),
     );

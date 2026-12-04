@@ -71,6 +71,7 @@
     "./target/descriptor-meta-runtime": "./dist/target__descriptor-meta-runtime.mjs",
     "./target/errors": "./dist/target__errors.mjs",
     "./target/migration": "./dist/target__migration.mjs",
+    "./target/operation-types": "./dist/target__operation-types.mjs",
     "./target/pack": "./dist/target__pack.mjs",
     "./target/runtime": "./dist/target__runtime.mjs",
     "./target/signature-lock": "./dist/target__signature-lock.mjs",

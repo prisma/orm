@@ -108,7 +108,7 @@ describe('a contributed method', () => {
     const users = plain.User.select('id').using.users_search(q);
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE ${search} @@ websearch_to_tsquery('english', $1) ORDER BY ts_rank(${search}, websearch_to_tsquery('english', $1)) DESC`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (${search} @@ (websearch_to_tsquery('english', $1))) ORDER BY (ts_rank(${search}, (websearch_to_tsquery('english', $1)))) DESC`,
     );
   });
 
@@ -118,7 +118,7 @@ describe('a contributed method', () => {
       .orderBy((u) => u.id.asc());
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE ${search} @@ websearch_to_tsquery('english', $1) ORDER BY ts_rank(${search}, websearch_to_tsquery('english', $1)) DESC, "users"."id" ASC`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (${search} @@ (websearch_to_tsquery('english', $1))) ORDER BY (ts_rank(${search}, (websearch_to_tsquery('english', $1)))) DESC, "users"."id" ASC`,
     );
   });
 
@@ -128,7 +128,7 @@ describe('a contributed method', () => {
       .using.users_search(q);
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE ${search} @@ websearch_to_tsquery('english', $1) ORDER BY "users"."id" ASC, ts_rank(${search}, websearch_to_tsquery('english', $1)) DESC`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (${search} @@ (websearch_to_tsquery('english', $1))) ORDER BY "users"."id" ASC, (ts_rank(${search}, (websearch_to_tsquery('english', $1)))) DESC`,
     );
   });
 
@@ -136,7 +136,7 @@ describe('a contributed method', () => {
     const users = db.User.named('Alice').relevant(q).select('id');
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE ("users"."name" = $1 AND ${search} @@ websearch_to_tsquery('english', $2)) ORDER BY ts_rank(${search}, websearch_to_tsquery('english', $2)) DESC`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (("users"."name" = $1) AND (${search} @@ (websearch_to_tsquery('english', $2)))) ORDER BY (ts_rank(${search}, (websearch_to_tsquery('english', $2)))) DESC`,
     );
   });
 
@@ -163,9 +163,9 @@ describe('a contributed method', () => {
       compileSelectWithIncludes(contract, getTestAggregates(), 'User', users.state),
     );
     const child = `(setweight(to_tsvector('english', coalesce("users_2"."name", '')), 'A') || setweight(to_tsvector('english', coalesce("users_2"."email", '')), 'B'))`;
-    const rank = `ts_rank(${child}, websearch_to_tsquery('english', $1))`;
+    const rank = `(ts_rank(${child}, (websearch_to_tsquery('english', $1))))`;
     expect(sql).toBe(
-      `SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id") ORDER BY "invitedUsers__rows"."invitedUsers__order_0" DESC), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id", ${rank} AS "invitedUsers__order_0" FROM "public"."users" AS "users_2" WHERE ("users_2"."invited_by_id" = "users"."id" AND ${child} @@ websearch_to_tsquery('english', $1)) ORDER BY ${rank} DESC LIMIT 3) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users"`,
+      `SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id") ORDER BY "invitedUsers__rows"."invitedUsers__order_0" DESC), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id", ${rank} AS "invitedUsers__order_0" FROM "public"."users" AS "users_2" WHERE (("users_2"."invited_by_id" = "users"."id") AND (${child} @@ (websearch_to_tsquery('english', $1)))) ORDER BY ${rank} DESC LIMIT 3) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users"`,
     );
   });
 
@@ -178,9 +178,9 @@ describe('a contributed method', () => {
       contract,
       compileSelectWithIncludes(contract, getTestAggregates(), 'Post', posts.state),
     );
-    const rank = `ts_rank(${search}, websearch_to_tsquery('english', $1))`;
+    const rank = `(ts_rank(${search}, (websearch_to_tsquery('english', $1))))`;
     expect(sql).toBe(
-      `SELECT "posts"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "author__rows"."id") ORDER BY "author__rows"."author__order_0" DESC), json_build_array()) AS "author" FROM (SELECT "users"."id" AS "id", ${rank} AS "author__order_0" FROM "public"."users" WHERE ("users"."id" = "posts"."user_id" AND ${search} @@ websearch_to_tsquery('english', $1)) ORDER BY ${rank} DESC) AS "author__rows") AS "author" FROM "public"."posts"`,
+      `SELECT "posts"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "author__rows"."id") ORDER BY "author__rows"."author__order_0" DESC), json_build_array()) AS "author" FROM (SELECT "users"."id" AS "id", ${rank} AS "author__order_0" FROM "public"."users" WHERE (("users"."id" = "posts"."user_id") AND (${search} @@ (websearch_to_tsquery('english', $1)))) ORDER BY ${rank} DESC) AS "author__rows") AS "author" FROM "public"."posts"`,
     );
   });
 

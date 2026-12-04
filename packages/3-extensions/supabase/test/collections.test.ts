@@ -75,7 +75,7 @@ describe('a supabase client with custom collection classes', () => {
     expect(statements).toEqual([
       'SELECT set_config($1, $2, false)',
       'SELECT set_config($1, $2, false)',
-      'SELECT "profile"."id" AS "id", "profile"."userId" AS "userId", "profile"."username" AS "username" FROM "public"."profile" WHERE "profile"."username" = $1',
+      'SELECT "profile"."id" AS "id", "profile"."userId" AS "userId", "profile"."username" AS "username" FROM "public"."profile" WHERE ("profile"."username" = $1)',
       'RESET ALL',
       'RESET ROLE',
     ]);

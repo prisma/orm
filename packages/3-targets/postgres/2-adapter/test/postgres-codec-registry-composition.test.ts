@@ -340,7 +340,7 @@ describe('PostgreSQL adapter codec registry composition', () => {
 
     expect(materializations).toBe(1);
     expect(adapter.lower(ast, { contract })).toEqual({
-      sql: 'SELECT "records"."id" AS "id" FROM "records" WHERE "records"."document" = $1::citext',
+      sql: 'SELECT "records"."id" AS "id" FROM "records" WHERE ("records"."document" = $1::citext)',
       params: [{ kind: 'literal', value: 'Ada' }],
     });
   });
@@ -356,7 +356,7 @@ describe('PostgreSQL adapter codec registry composition', () => {
     const ast = selectWithParam('document', descriptor.codecId, 'Ada');
 
     await expect(adapter.lowerToExecuteRequest(ast, { contract })).resolves.toEqual({
-      sql: 'SELECT "records"."id" AS "id" FROM "records" WHERE "records"."document" = $1::citext',
+      sql: 'SELECT "records"."id" AS "id" FROM "records" WHERE ("records"."document" = $1::citext)',
       params: ['encoded:Ada'],
     });
   });

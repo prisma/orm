@@ -24,7 +24,7 @@ describe('defineConfig for MySQL', () => {
       db: config.db,
     }).toEqual({
       family: sql,
-      target: mysql,
+      target: restateTypeDeclarations(mysql, '@internal/mysql/contract-types'),
       adapter: restateTypeDeclarations(mysqlAdapter, '@internal/mysql/contract-types'),
       driver: mysqlDriver,
       extensions: [],

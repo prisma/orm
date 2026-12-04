@@ -546,6 +546,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'index-reference',
             'plan',
             'query-lane-context',
+            'query-operations',
             'types',
           ],
         },

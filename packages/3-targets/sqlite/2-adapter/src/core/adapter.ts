@@ -416,12 +416,12 @@ function renderExpr(expr: AnyExpression, ctx: SqliteRenderContext): string {
       }
       const notKeyword = node.notExists ? 'NOT ' : '';
       const subquery = renderSelect(node.subquery, ctx);
-      return `${notKeyword}EXISTS (${subquery})`;
+      return `(${notKeyword}EXISTS (${subquery}))`;
     }
     case 'null-check':
       return renderNullCheck(node, ctx);
     case 'not':
-      return `NOT (${renderExpr(node.expr, ctx)})`;
+      return `(NOT ${renderExpr(node.expr, ctx)})`;
     case 'param-ref':
     case 'prepared-param-ref':
       return renderPlaceholder(node, ctx);
@@ -503,7 +503,7 @@ function renderOperation(expr: OperationExpr, ctx: SqliteRenderContext): string 
   const self = renderExpr(expr.self, ctx);
   const args = expr.args.map((arg) => renderExpr(arg, ctx));
 
-  return expr.lowering.template.replace(
+  const rendered = expr.lowering.template.replace(
     /\{\{self\}\}|\{\{arg(\d+)\}\}/g,
     (token, argIndex: string | undefined) => {
       if (token === '{{self}}') {
@@ -520,6 +520,7 @@ function renderOperation(expr: OperationExpr, ctx: SqliteRenderContext): string 
       return arg;
     },
   );
+  return `(${rendered})`;
 }
 
 function renderSubqueryExpr(expr: SubqueryExpr, ctx: SqliteRenderContext, columns = 1): string {
@@ -538,40 +539,28 @@ function renderSubqueryExpr(expr: SubqueryExpr, ctx: SqliteRenderContext, column
   return `(${renderSelect(expr.query, ctx)})`;
 }
 
-function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
-  switch (kind) {
-    case 'operation':
-    case 'subquery':
-      return true;
-    case 'column-ref':
-    case 'identifier-ref':
-    case 'aggregate':
-    case 'window-func':
-    case 'function-call':
-    case 'cast':
-    case 'case':
-    case 'json-object':
-    case 'json-array-agg':
-    case 'binary':
-    case 'and':
-    case 'or':
-    case 'exists':
-    case 'null-check':
-    case 'not':
-    case 'param-ref':
-    case 'prepared-param-ref':
-    case 'literal':
-    case 'list':
-    case 'raw-expr':
-      return false;
-  }
-}
-
 function renderNullCheck(expr: NullCheckExpr, ctx: SqliteRenderContext): string {
   const rendered = renderExpr(expr.expr, ctx);
-  const renderedExpr = requiresNullCheckGrouping(expr.expr.kind) ? `(${rendered})` : rendered;
-  return expr.isNull ? `${renderedExpr} IS NULL` : `${renderedExpr} IS NOT NULL`;
+  return expr.isNull ? `(${rendered} IS NULL)` : `(${rendered} IS NOT NULL)`;
 }
+
+const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  eq: '=',
+  neq: '!=',
+  isNotDistinctFrom: 'IS',
+  isDistinctFrom: 'IS NOT',
+  gt: '>',
+  lt: '<',
+  gte: '>=',
+  lte: '<=',
+  like: 'LIKE',
+  in: 'IN',
+  notIn: 'NOT IN',
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
 
 function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
   if (expr.right.kind === 'list' && expr.right.values.length === 0) {
@@ -589,55 +578,22 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       { meta: { target: 'sqlite', feature: 'membership-in-array' } },
     );
   }
-
-  const leftExpr = expr.left;
-  const left = renderExpr(leftExpr, ctx);
-  const leftRendered =
-    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' ? `(${left})` : left;
-
-  const rightNode = expr.right;
-  let right: string;
-  switch (rightNode.kind) {
-    case 'list':
-      right = renderListLiteral(rightNode, ctx);
-      break;
-    case 'subquery':
-      right = renderSubqueryExpr(
-        rightNode,
-        ctx,
-        leftExpr.kind === 'list' ? leftExpr.values.length : 1,
-      );
-      break;
-    case 'literal':
-      right = renderLiteral(rightNode);
-      break;
-    case 'column-ref':
-      right = renderColumn(rightNode);
-      break;
-    case 'param-ref':
-    case 'prepared-param-ref':
-      right = renderPlaceholder(rightNode, ctx);
-      break;
-    default:
-      right = renderExpr(rightNode, ctx);
-      break;
+  const { op } = expr;
+  const token = Object.hasOwn(BINARY_OPERATORS, op) ? BINARY_OPERATORS[op] : undefined;
+  if (token === undefined) {
+    throw structuredError(
+      'RUNTIME.AST_UNSUPPORTED',
+      `SQLite has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
+      { meta: { target: 'sqlite', feature: 'binary-operator', operator: op } },
+    );
   }
 
-  const operatorMap: Record<BinaryExpr['op'], string> = {
-    eq: '=',
-    neq: '!=',
-    isNotDistinctFrom: 'IS',
-    isDistinctFrom: 'IS NOT',
-    gt: '>',
-    lt: '<',
-    gte: '>=',
-    lte: '<=',
-    like: 'LIKE',
-    in: 'IN',
-    notIn: 'NOT IN',
-  };
-
-  return `${leftRendered} ${operatorMap[expr.op]} ${right}`;
+  const left = renderExpr(expr.left, ctx);
+  const right =
+    expr.right.kind === 'subquery'
+      ? renderSubqueryExpr(expr.right, ctx, expr.left.kind === 'list' ? expr.left.values.length : 1)
+      : renderExpr(expr.right, ctx);
+  return `(${left} ${token} ${right})`;
 }
 
 function renderListLiteral(expr: ListExpression, ctx: SqliteRenderContext): string {

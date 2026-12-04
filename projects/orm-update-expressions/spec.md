@@ -51,7 +51,7 @@ What a value position rejects at compile time:
 The project delivers three capabilities:
 
 1. **The callback form of update**, on `update`, `updateAll`, `updateAndCount` and the nested `update` / `updateAll` of a relation callback. It includes making the result of an operation on a field an expression that can be used as a value and chained.
-2. **Numeric operations** (`add` and its siblings), defined once for the SQL family and available on every field whose codec has the `numeric` trait.
+2. **Numeric operations** (`add` and its siblings), declared by each SQL target and available on every field whose codec has the `numeric` trait.
 3. **Typed conditions.** A condition is an expression of the target's boolean codec with a known nullability, in the SQL query builder and the ORM, so it can be the value of a boolean column.
 
 The snippets above are illustrative. Before a slice treats one as fact, it re-verifies it against the shipped code.
@@ -82,42 +82,76 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 
 8. **A nested `update` / `updateAll` callback receives the related model's accessor only.** The parent row's fields are not reachable inside it: setting a child column from a parent column needs an `UPDATE` that reads two tables, which the statement graph does not build. The existing rule that a nested update cannot set the column linking the row to its parent applies to both forms.
 
-9. **Numeric operations are defined once for the SQL family, dispatched on the `numeric` trait, and delivered as their own slice.** No target registers an arithmetic operation today. Until that slice lands, the callback form is usable with column copies, existing operations whose return codec matches, and `fns.raw` with a declared return codec.
+9. **Numeric operations are declared by each SQL target (decision 11), dispatched on the `numeric` trait, and delivered as their own slice.** No target registers an arithmetic operation today. Until that slice lands, the callback form is usable with column copies, existing operations whose return codec matches, and `fns.raw` with a declared return codec.
 
 10. **A value that has a `buildAst` method is an expression, in the callback form and in the object form.** The ORM decides between SQL and a bound parameter with that one check, where it builds the `SET` clause. The object form's types of `update`, `updateAll` and `updateAndCount` accept an expression (decision 1, as amended on 2026-12-03), and it is rendered as SQL. The object form of `upsert` refuses one in its types, so there it is reached only through a cast. Data parsed from JSON, a form or a database row cannot have a method, so it is still bound. `create` and `upsert` bind every value. Rejected, after it was built: wrapping a callback's expressions in a class private to the package, so that the object form always bound its values. It added a class and a pass over the values to guard against a value only the application's own code can construct.
 
-11. **The SQL family contributes the numeric operations itself; no target declares them.** They are defined once in the relational core, beside the built-in functions, with a template every SQL adapter renders by the same substitution. They reach a stack in three places:
-    - `createExecutionContext` ([`sql-context.ts`](../../packages/2-sql-family/5-runtime/src/sql-context.ts)) registers them before the operations of the target, the adapter and the extensions.
-    - The SQL emitter writes the family's operation type into `QueryOperationTypes` of every emitted `contract.d.ts`, and a contract authored in TypeScript reads the same type from the family pack.
-    - Each SQL target package re-exports the family's operation type, so the import in an emitted `contract.d.ts` resolves from the target package.
+11. **Each SQL target declares its numeric operations, and an operation builds a binary node. The SQL family contributes no operation.** The operator decided both on 2026-12-03, in the review of slice 9's pull request; they replace the first form of this decision.
+    - The Postgres, SQLite and MySQL targets each declare `add`, `subtract`, `multiply` and `divide`, and the SQLite and MySQL targets also `integerDivide`, in their own `queryOperations` and `queryOperationTypes` slots. MariaDB uses the MySQL target's definitions. The three shared names are written out in each target.
+    - The relational core exports what a target needs to declare one: the entry type of a numeric operation and the function that builds its run-time entry.
+    - An operation builds a `BinaryExpr`. `BinaryOp` stays one union and gains `add`, `subtract`, `multiply`, `divide` and `integerDivide`.
+    - `BinaryOp` is an open set of values, written with `NonExhaustive`; the operator decided this on 2026-12-04. Its entry in `packages/9-public/value-sets.json` had declared it closed, with no value added in 8.x. A renderer refuses an operator it has no SQL token for (`RUNTIME.AST_UNSUPPORTED`), and that one rule is what refuses `integerDivide` on Postgres and SQLite.
+    - The target's entry builds the whole tree of its operation, casts included: SQLite's `divide` is a `divide` node over a cast of its left side to `REAL`, and SQLite's `integerDivide` a `divide` node over a cast of its right side to `INTEGER`. An adapter maps an operator to its SQL token and renders the nodes it is given; it adds no cast and decides nothing about division.
+    - `integerDivide` in `BinaryOp` is MySQL's `DIV`.
+    - The three adapters render every binary expression as `(left op right)`, comparisons included, and every operation template inside parentheses; the operator decided this on 2026-12-04. No adapter distinguishes arithmetic from other binary operators, and no position adds grouping of its own for these two kinds. Raw SQL renders as written.
 
-    - Accepted consequence: the `contract.d.ts` of every SQL contract changes, about 350 files in this repo, and an application re-emits its contract to get the types.
-    - Accepted consequence: a new SQL target gets the numeric operations at run time without declaring anything, and no target can leave them out or render them differently.
-    - Accepted consequence: the registry refuses a second operation with a registered name (`CONTRACT.PACK_CONTRIBUTION_INVALID`), so a target or extension that registers an operation named like a family one fails when the execution context is created.
-    - Rejected: each target's descriptor includes the operations in its `queryOperations` and `queryOperationTypes` slots. The MySQL and SQLite targets declare no operations today, and every future SQL target would have to repeat the declaration.
+    Division differs by target because `/` computes a different kind of result on each database (decision 13).
 
-12. **An operation whose result depends on the field it is called on declares its method as a type function of that field.** The declaration is an interface whose `method` member reads `this['codecId']` and `this['nullable']`, the pattern `QueryOperationTypesFunction` uses for codec types:
+    - Accepted consequence: the five new members and the open form of `BinaryOp` are breaks of the published API against the last release, because every syntax-tree class reaches `BinaryExpr` through its visitor and rewriter members. They are recorded in the packages' `api-breaks.json`.
+    - Accepted consequence: the SQL of every query with a comparison or an operation changes its text, in queries and in the checks stored in migrations. A stored migration still verifies. Running an applied migration's `migration.ts` again writes the new SQL and a new hash, which the ledger of a database that applied it does not know; the upgrade instructions say to leave applied migrations as they are. The CLI's repair advice for an application migration, in `packages/1-framework`, still offers to run `migration.ts` again without its warning about a new hash, because its code assumes the hash is kept.
+    - Accepted consequence: an extension's operation named `add`, `subtract`, `multiply`, `divide` or `integerDivide` is refused when the client starts, on any codec. The five are reserved target operation names (#31320), and an entry without `self` is called only as `fns.<name>`.
+    - Postponed by the operator on 2026-12-04: opening the unions of syntax-tree classes (`AnyExpression` and the others). They stay closed, because each kind has a required method on the visitor interfaces users implement.
+
+    - Accepted consequence: the `contract.d.ts` of a SQLite, MySQL or MariaDB contract gains its target's operation types, 18 files in this repo, and an application on those targets re-emits its contract to get the types. A Postgres contract does not change.
+    - Accepted consequence: a SQL target that does not declare the operations has no arithmetic, and nothing fails to compile.
+    - Accepted consequence: the internal helpers that take a `BinaryOp` to build a comparison, in the relational core and in the ORM, accept an arithmetic operator by type.
+    - Replaced: the SQL family contributing `add`, `subtract` and `multiply` itself, through a registration in `createExecutionContext`, the family's type in every emitted `contract.d.ts`, a slot on the family pack and a re-export in every types module. Slice 9 implemented it and removed it in review. It changed every SQL contract and broke every types module outside this repo, to save three lines in each target.
+    - Replaced: an `OperationExpr` with a lowering template that each adapter renders by substitution. Slice 9 implemented it and replaced it in review; the operator chose nodes the adapters know the structure of.
+
+12. **An operation whose result depends on the field it is called on declares its method form as a second generic signature.** The operator decided this on 2026-12-03, in the review of slice 9's pull request. The `impl` of such an operation is a generic function type written directly, as any other entry's `impl` is. `QueryOperationTypeEntry` ([`types.ts`](../../packages/2-sql-family/1-core/contract/src/types.ts)) gains one optional type-only member, `method`: the same signature with a `this` parameter in place of the first argument. One of the two overloads of `add`, as a sketch:
 
     ```ts
-    interface Add<CT> extends OperationMethod {
-      readonly method: (
-        other: CodecExpression<this['codecId'], boolean, CT>,
-      ) => Expression<{ codecId: this['codecId']; nullable: this['nullable'] }>;
-    }
+    type Add<CT> = {
+      readonly impl: <C extends NumericCodecId<CT>, N extends boolean>(
+        self: Expression<{ codecId: C; nullable: N }>,
+        other: CodecExpression<C, false, CT>,
+      ) => Expression<{ codecId: C; nullable: N }>;
+      readonly method?: <C extends NumericCodecId<CT>, N extends boolean>(
+        this: Expression<{ codecId: C; nullable: N }>,
+        other: CodecExpression<C, false, CT>,
+      ) => Expression<{ codecId: C; nullable: N }>;
+    };
     ```
 
-    - `QueryOperationTypeEntry` ([`types.ts`](../../packages/2-sql-family/1-core/contract/src/types.ts)) gains one optional type-only member that holds it.
-    - The ORM's field-method type applies it with the field's codec id and nullability when the member is present, and infers from `impl` as today otherwise, so no existing operation changes.
-    - A helper type derives the generic `impl` behind `fns.add(self, other)` from the same declaration, so the signature is written once.
+    - The ORM puts `method` on a field unchanged. TypeScript infers the codec id and the nullability from the field at the call.
+    - The ORM's `fns` uses the `impl` of such an operation unchanged, as the SQL query builder does.
+    - No lane reads the parameters or the result of a generic signature. An operation without `method` is typed as today, so no existing operation changes.
+    - Slice 9 writes `impl` only. Slice 10 adds `method` to the entry type and to the numeric operations of the targets.
 
-    Rejected: a generic `impl` that the ORM instantiates with the field's codec. TypeScript 5.9 substitutes each type parameter's constraint when a conditional type reads a generic function's arguments or return type, also when the first argument is fixed, so `p.views.add(1)` would be typed as any numeric codec. Rejected: numeric methods built into the ORM client beside the comparison methods, with `add` in `BuiltinFunctions`. Nothing would be registered, and a later operation that returns the codec of the field it is called on would have the same problem.
+    Open, for the operator at the start of slice 10: decision 5 gives the result of an operation what a field of its return codec has, and a lane cannot add that to the result of a generic signature it uses unchanged. A model of the types shows one way. Both signatures take one more type parameter for the kind of value the first argument is, inferred from a type-only member that ORM fields carry, and the result is a value of that kind: a plain expression in the SQL query builder, an ORM value in the ORM. Without that parameter the result of a numeric operation in the ORM is a plain expression, which is a value for an update but has no `asc()`, `desc()`, comparison or further operation method. The model compiles; it was not checked against the real types.
 
-13. **The numeric operations are `add`, `subtract`, `multiply` and `divide`.** They are expressions, so they are also used in `where` and `orderBy`, where `increment` and `decrement` would read as instructions. The Mongo query builder's expression helpers have the same four names.
+    - Accepted consequence: the signature is written twice, once for each call form. TypeScript cannot derive one form from the other.
+    - Replaced: the declaration as a type function of the field, an interface whose `method` member reads `this['codecId']` and `this['nullable']`, held in an optional member of the entry, with a helper type that derives the generic `impl` from it. Slice 9 implemented it and removed it in review. The operator's reason: the operation registry holds `impl` as a function type so that an operation can be generic.
+    - Rejected: the ORM derives the field method from a generic `impl`. TypeScript 5.9 substitutes each type parameter's constraint when a conditional type reads a generic function's arguments or return type, also when the first argument is fixed, so `p.views.add(1)` would be typed as any numeric codec.
+    - Rejected: a table of method signatures by codec id, which the ORM would look the field's codec up in.
+    - Rejected: one signature whose call form is a parameter of its type alias, with the first argument written through two helper types.
+    - Rejected: numeric methods built into the ORM client beside the comparison methods, with `add` in `BuiltinFunctions`. Nothing would be registered, and a later operation that returns the codec of the field it is called on would have the same problem.
+
+13. **The numeric operations are `add`, `subtract`, `multiply` and `divide`, and on SQLite, MySQL and MariaDB also `integerDivide`.** They are expressions, so they are also used in `where` and `orderBy`, where `increment` and `decrement` would read as instructions. The Mongo query builder's expression helpers have the names `add`, `subtract`, `multiply` and `divide` too.
     - The argument is a plain value of the codec's input type or an expression of the same codec as the field. `p.price.multiply(p.qty)` with two different numeric codecs is rejected and written with `fns.raw`. Rejected: an expression of any numeric codec. The declared result codec would be wrong whenever the database widens the result, and accepting more later breaks no code while accepting less does.
-    - Accepted consequence: `divide` is `/` on every database. On two integers Postgres and SQLite truncate, and MySQL computes a decimal that it rounds when it is stored in an integer column. The README documents this; the ORM does not correct it.
+    - Division is defined by each target, by the operator's decisions of 2026-11-30. The argument rule above applies to both division operations.
+
+      | Database | `divide` | `integerDivide` |
+      |---|---|---|
+      | Postgres | `/`. The result has the first argument's codec, so two integers truncate (100 / 3 is 33). | None. |
+      | SQLite | The first argument is cast to a real. Accepted on the integer codecs and `sqlite/real@1`; the result is `sqlite/real@1`. | The divisor is cast to an integer. Accepted on the integer codecs; the result has the first argument's codec. |
+      | MySQL, MariaDB | `/`. Accepted on the integer codecs, `mysql/decimal@1` and `mysql/double@1`; the result is `mysql/double@1` for a double and `mysql/decimal@1` otherwise. | `DIV`. Accepted on the integer codecs; the result has the first argument's codec. |
+
+    - Accepted consequence: on SQLite, MySQL and MariaDB `divide` on an integer field returns another codec than the field's, so by decision 4 it is a compile error as the value of that field in an update, and `integerDivide` is what compiles there. On Postgres `divide` compiles and truncates. The README documents this.
+    - Replaced: `divide` is `/` on every database, typed with the first argument's codec. On MySQL and MariaDB `/` on two integers computes a decimal, which the integer codec refuses to read. The operator chose that `divide` returns the fraction on SQLite as well, and that the integer quotient is a separate operation on the three databases.
 
 14. **The result of a numeric operation is nullable when the field or the argument is nullable**, as `a + b` is `NULL` in SQL when either side is. With decision 4, `views: p.views.add(p.bonus)` with a nullable `bonus` is a compile error on a non-null `views`; it is written with `fns.raw` and `coalesce`. A plain `null` is not accepted as the argument. Rejected: the result takes the field's nullability only, which compiles that call and fails in the database on the first row where `bonus` is `NULL`.
-    - Accepted consequence: `divide` is typed like the other three. Division by zero is an error in Postgres; SQLite returns `NULL`, and MySQL returns `NULL` in a read. A `divide` of two non-null operands is typed non-null and can be `NULL` there. The README documents this. Rejected: typing every `divide` result as nullable, which rejects `ratio: p.ratio.divide(2)` on a non-null column.
+    - Accepted consequence: the nullability of `divide` and `integerDivide` follows the same rule as the other three; their result codec is decision 13's. Division by zero is an error in Postgres. SQLite returns `NULL`. MySQL and MariaDB return `NULL` in a read and raise an error in an update under their default SQL mode. A division of two non-null operands is typed non-null and can be `NULL` there. The README documents this. Rejected: typing every division result as nullable, which rejects `ratio: p.ratio.divide(2)` on a non-null column.
 
 15. **A condition is an expression of the target's boolean codec.** Its type names the codec that has the `boolean` trait in the contract's codec types (`pg/bool@1`, `mysql/boolean@1`, `sqlite/boolean@1`), and its run-time `returnType` names the same codec. Today [`functions.ts`](../../packages/2-sql-family/4-lanes/relational-core/src/functions.ts) declares every condition as `pg/bool@1` on every target, so on MySQL and SQLite a condition never matches a boolean column, and the SQL query builder's `where` and join `on` reject a boolean column there. The change is in the relational core and reaches the SQL query builder and the ORM. Rejected: leaving conditions out of value positions, with `fns.raw` as the way to set a boolean column from a comparison.
 
@@ -160,21 +194,21 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 - **SQL ORM client** (`packages/3-extensions/sql-orm-client`): the collection's update terminals, the relation mutator, the model accessor and the statement graph. [ADR 164](../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md) describes how an update runs on a database without `RETURNING`: keys are read first and rows are read back by key. An existing check in [`update.ts`](../../packages/3-extensions/sql-orm-client/src/statement-graph/update.ts) refuses a key column set by an expression there, with `ORM.CAPABILITY_MISSING`.
 - **SQL query builder and relational core** (`packages/2-sql-family/4-lanes`): the `Expression` type, `fns`, and the existing callback form of `table.update(...)`. [ADR 270](../../docs/architecture%20docs/adrs/ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md) is the source of the `{ fns, indexes }` argument. Decisions 15 and 16 change the type of every condition the query builder's `fns` returns and the type its `where` and join `on` callbacks return.
 - **Query operations.** [ADR 203](../../docs/architecture%20docs/adrs/ADR%20203%20-%20Trait-targeted%20operation%20arguments.md) and [ADR 206](../../docs/architecture%20docs/adrs/ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md) define how an operation is authored and dispatched on a codec or a trait. ADR 203 says the ORM returns a comparison-methods object for a non-predicate operation; decision 5 changes that sentence.
-- **Framework domain.** `packages/1-framework` does not change. The `numeric` trait already exists there, and the family's operations are registered and typed by SQL family code (decision 11).
+- **Framework domain.** `packages/1-framework` does not change. The `numeric` trait already exists there, and the numeric operations are declared and typed by the SQL targets (decision 11).
 - **Product direction.** No entry on the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list) covers this. It belongs to the vision's Querying theme.
 - **`projects/port-all-tests`** lists atomic number operations as inexpressible. This project makes them expressible; re-classifying those ports is that project's work.
 
 ### Contract impact
 
-`contract.json` does not change and no contract hash moves. The `contract.d.ts` of every SQL contract gains the family's operation type in `QueryOperationTypes` (decision 11).
+`contract.json` does not change and no contract hash moves. The `contract.d.ts` of a SQLite, MySQL or MariaDB contract gains its target's operation types in `QueryOperationTypes`; a Postgres contract's does not change (decision 11).
 
 ### Adapter impact
 
-Adapters do not change. Each SQL target package re-exports the family's operation type (decision 11).
+The three SQL adapters render the arithmetic members of `BinaryOp`, render every binary expression and every operation template inside its own parentheses, and refuse an operator they have no token for (decision 11). The SQL text of every comparison and operation changes; the SQL of the other node kinds does not.
 
 ### ADR pointer
 
-The project writes two ADRs at close-out: one for the callback form (decisions 1 to 8 and 10) and one for typed conditions (decisions 15 to 18). It amends ADR 203, ADR 206 and ADR 270 where they describe what an operation on an ORM field returns. The amendment to ADR 206 also records that the SQL family contributes operations (decision 11) and replaces its statement that a method on a column preserves authored generics with the type function of decision 12.
+The project writes two ADRs at close-out: one for the callback form (decisions 1 to 8 and 10) and one for typed conditions (decisions 15 to 18). It amends ADR 203, ADR 206 and ADR 270 where they describe what an operation on an ORM field returns. The amendment to ADR 206 also records how a target declares a numeric operation (decision 11) and replaces its statement that a method on a column preserves authored generics with the second signature of decision 12.
 
 ## Cross-cutting requirements
 

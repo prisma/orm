@@ -39,7 +39,7 @@ const collections = { Post: PostCollection };
 const selectIds = { sql: 'SELECT "id" AS "id" FROM "public"."posts" LIMIT 10', params: [] };
 const resetViews = { sql: 'UPDATE posts SET views = $1', params: [0] };
 const selectTitled = {
-  sql: 'SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE "posts"."title" = $1',
+  sql: 'SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."title" = $1)',
   params: ['Hello'],
 };
 

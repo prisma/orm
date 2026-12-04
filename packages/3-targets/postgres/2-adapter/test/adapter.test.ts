@@ -113,7 +113,7 @@ describe('Postgres adapter', () => {
         ),
       );
     expect(adapter.lower(ast, { contract, params: [] }).sql).toBe(
-      `SELECT "user"."id" AS "id" FROM "user" WHERE "user"."id" ${sqlOperator} $1`,
+      `SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."id" ${sqlOperator} $1)`,
     );
   });
 
@@ -153,9 +153,9 @@ describe('Postgres adapter', () => {
 
     expect(lowered.sql).toContain('json_build_object');
     expect(lowered.sql).toContain(
-      '(SELECT "post"."id" AS "id" FROM "post" WHERE "post"."userId" = "user"."id") AS "firstPostId"',
+      '(SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id")) AS "firstPostId"',
     );
-    expect(lowered.sql).toContain(`WHERE "user"."email" = 'a@example.com'`);
+    expect(lowered.sql).toContain(`WHERE ("user"."email" = 'a@example.com')`);
   });
 
   it.each([
@@ -267,7 +267,7 @@ describe('Postgres adapter', () => {
     const lowered = adapter.lower(ast, { contract, params: [] });
 
     expect(lowered.sql).toBe(
-      `SELECT random() AS "zero", CASE WHEN lower("user"."email") = $1 THEN CAST(concat("user"."email", $2) AS text) WHEN "user"."profile" IS NULL THEN coalesce("user"."email", 'missing') ELSE CAST($3 AS text) END IS NOT NULL AS "decision" FROM "user"`,
+      `SELECT random() AS "zero", (CASE WHEN (lower("user"."email") = $1) THEN CAST(concat("user"."email", $2) AS text) WHEN ("user"."profile" IS NULL) THEN coalesce("user"."email", 'missing') ELSE CAST($3 AS text) END IS NOT NULL) AS "decision" FROM "user"`,
     );
   });
 
@@ -290,7 +290,7 @@ describe('Postgres adapter', () => {
           value: LiteralExpr.of('found'),
         },
       ]),
-      sql: `CASE WHEN "user"."id" = 1 THEN 'found' END`,
+      sql: `CASE WHEN ("user"."id" = 1) THEN 'found' END`,
     },
   ])('treats $name expressions as atomic under null checks', ({ expression, sql }) => {
     const ast = SelectAst.from(TableSource.named('user')).withProjection([
@@ -298,7 +298,7 @@ describe('Postgres adapter', () => {
     ]);
 
     expect(adapter.lower(ast, { contract, params: [] }).sql).toBe(
-      `SELECT ${sql} IS NOT NULL AS "value" FROM "user"`,
+      `SELECT (${sql} IS NOT NULL) AS "value" FROM "user"`,
     );
   });
 
@@ -344,10 +344,10 @@ describe('Postgres adapter', () => {
       'ON CONFLICT ("email") DO UPDATE SET "email" = excluded."email"',
     );
     expect(adapter.lower(updateAst, { contract }).sql).toBe(
-      'UPDATE "user" SET "email" = $1 WHERE "user"."id" = $2 RETURNING "user"."email"',
+      'UPDATE "user" SET "email" = $1 WHERE ("user"."id" = $2) RETURNING "user"."email"',
     );
     expect(adapter.lower(deleteAst, { contract }).sql).toBe(
-      'DELETE FROM "user" WHERE "user"."id" = $1 RETURNING "user"."id"',
+      'DELETE FROM "user" WHERE ("user"."id" = $1) RETURNING "user"."id"',
     );
   });
 
@@ -366,7 +366,7 @@ describe('Postgres adapter', () => {
     ]);
 
     expect(adapter.lower(ast, { contract }).sql).toBe(
-      `SELECT "user"."email" || '-$&-$''-$$-' AS "value" FROM "user"`,
+      `SELECT ("user"."email" || '-$&-$''-$$-') AS "value" FROM "user"`,
     );
   });
 
@@ -389,7 +389,7 @@ describe('Postgres adapter', () => {
       .build();
 
     expect(adapter.lower(ast, { contract })).toEqual({
-      sql: 'INSERT INTO "user" ("id", "email") VALUES ($1, $2) ON CONFLICT ("email") DO UPDATE SET "email" = excluded."email" || $3',
+      sql: 'INSERT INTO "user" ("id", "email") VALUES ($1, $2) ON CONFLICT ("email") DO UPDATE SET "email" = (excluded."email" || $3)',
       params: litParams(1, 'a@example.com', '!'),
     });
   });
@@ -425,10 +425,10 @@ describe('Postgres adapter', () => {
       'INSERT INTO "user" AS "u" ("id", "email") VALUES ($1, $2) ON CONFLICT ("email") DO UPDATE SET "email" = excluded."email" RETURNING "u"."id"',
     );
     expect(adapter.lower(updateAst, { contract }).sql).toBe(
-      'UPDATE "user" AS "u" SET "email" = $1 WHERE "u"."id" = $2 RETURNING "u"."email"',
+      'UPDATE "user" AS "u" SET "email" = $1 WHERE ("u"."id" = $2) RETURNING "u"."email"',
     );
     expect(adapter.lower(deleteAst, { contract }).sql).toBe(
-      'DELETE FROM "user" AS "u" WHERE "u"."id" = $1 RETURNING "u"."id"',
+      'DELETE FROM "user" AS "u" WHERE ("u"."id" = $1) RETURNING "u"."id"',
     );
   });
 
@@ -493,11 +493,11 @@ describe('Postgres adapter', () => {
       [
         'SELECT DISTINCT ON ("user"."email") "user"."id" AS "id"',
         'FROM "user"',
-        'WHERE (NOT EXISTS (SELECT "post"."id" AS "id" FROM "post" WHERE "post"."userId" = "user"."id")',
-        'AND (vector_length("user"."vector")) IS NULL',
-        'AND ((SELECT "post"."id" AS "id" FROM "post" WHERE "post"."userId" = "user"."id")) IS NOT NULL',
-        'AND "user"."profile" = $1::jsonb',
-        'AND "user"."metadata" = $2::json',
+        'WHERE ((NOT EXISTS (SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id")))',
+        'AND ((vector_length("user"."vector")) IS NULL)',
+        'AND ((SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id")) IS NOT NULL)',
+        'AND ("user"."profile" = $1::jsonb)',
+        'AND ("user"."metadata" = $2::json)',
         'AND FALSE',
         'AND TRUE)',
       ].join(' '),
@@ -613,8 +613,8 @@ describe('Postgres adapter', () => {
 
     expect(sql).toContain('SELECT DISTINCT');
     expect(sql).toContain('GROUP BY "user"."email"');
-    expect(sql).toContain('HAVING COUNT(*) > 1');
-    expect(sql).toContain('WHERE ("user"."id" = 1)');
+    expect(sql).toContain('HAVING (COUNT(*) > 1)');
+    expect(sql).toContain('WHERE (("user"."id" = 1))');
   });
 
   it('renders TableSource with alias', () => {
@@ -927,9 +927,9 @@ describe('Postgres adapter', () => {
 
     const sql = adapter.lower(ast, { contract, params: [] }).sql;
 
-    expect(sql).toContain('("user"."id" = 1) IS NULL');
-    expect(sql).toContain('(("user"."id" = 1)) IS NOT NULL');
-    expect(sql).toContain('"user"."email" IS NULL');
+    expect(sql).toContain('(("user"."id" = 1) IS NULL)');
+    expect(sql).toContain('((("user"."id" = 1)) IS NOT NULL)');
+    expect(sql).toContain('("user"."email" IS NULL)');
   });
 });
 
@@ -952,7 +952,7 @@ describe('Postgres adapter of a row value IN a subquery', () => {
 
   it('renders the row value and the subquery', () => {
     expect(createPostgresAdapter().lower(rowValueInSubquery, { contract }).sql).toBe(
-      'SELECT "tag"."id" AS "id" FROM "tag" WHERE ("tag"."tenant_id", "tag"."id") IN (SELECT "ut"."tenant_id" AS "tenant_id", "ut"."tag_id" AS "tag_id" FROM "user_tags" AS "ut" WHERE "ut"."user_id" = 1)',
+      'SELECT "tag"."id" AS "id" FROM "tag" WHERE (("tag"."tenant_id", "tag"."id") IN (SELECT "ut"."tenant_id" AS "tenant_id", "ut"."tag_id" AS "tag_id" FROM "user_tags" AS "ut" WHERE ("ut"."user_id" = 1)))',
     );
   });
 

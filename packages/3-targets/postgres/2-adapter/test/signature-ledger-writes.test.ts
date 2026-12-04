@@ -112,7 +112,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     expect(update.sql).toBe(
       'UPDATE "prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
         '"signed_at" = now(), "invariants" = $3::text[] ' +
-        'WHERE ("signatures"."space" = $4 AND "signatures"."core_hash" = $5) RETURNING "signatures"."space"',
+        'WHERE (("signatures"."space" = $4) AND ("signatures"."core_hash" = $5)) RETURNING "signatures"."space"',
     );
     // union({a,b}, {b,c}) deduped + sorted — not the incoming set verbatim.
     expect(update.params).toEqual(['to', 'prof', ['inv-a', 'inv-b', 'inv-c'], 'app', 'from']);
@@ -130,7 +130,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     expect(sql).toBe(
       'UPDATE "prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
         '"signed_at" = now() ' +
-        'WHERE ("signatures"."space" = $3 AND "signatures"."core_hash" = $4) RETURNING "signatures"."space"',
+        'WHERE (("signatures"."space" = $3) AND ("signatures"."core_hash" = $4)) RETURNING "signatures"."space"',
     );
     expect(params).toEqual(['to', 'prof', 'app', 'from']);
     expect(matched).toBe(false);

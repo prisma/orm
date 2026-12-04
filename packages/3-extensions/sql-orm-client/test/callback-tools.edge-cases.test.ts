@@ -183,7 +183,7 @@ describe('the indexes of a collection narrowed by variant', () => {
     });
 
     expect(sqlOf(poly, compileSelect(poly, 'Task', filtered.state))).toBe(
-      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE ("tasks"."type" = $1 AND "tasks"."project_id" = $2)',
+      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE (("tasks"."type" = $1) AND ("tasks"."project_id" = $2))',
     );
   });
 });

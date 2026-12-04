@@ -33,7 +33,7 @@ describe('table aliases in relation filters', () => {
     ).state;
 
     expect(sqlOf(state)).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id" FROM "public"."users" WHERE (EXISTS (SELECT "posts"."user_id" AS "_exists" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id" AND "posts"."views" > $1)) AND NOT EXISTS (SELECT "posts_2"."user_id" AS "_exists" FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id" = "users"."id" AND "posts_2"."views" > $2)))"`,
+      `"SELECT "users"."id" AS "id" FROM "public"."users" WHERE ((EXISTS (SELECT "posts"."user_id" AS "_exists" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $1)))) AND (NOT EXISTS (SELECT "posts_2"."user_id" AS "_exists" FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id" = "users"."id") AND ("posts_2"."views" > $2)))))"`,
     );
   });
 
@@ -48,7 +48,7 @@ describe('table aliases in relation filters', () => {
       ).state;
 
     expect(sqlOf(state)).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id" FROM "public"."users" WHERE EXISTS (SELECT "users_2"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_2" WHERE ("users_2"."invited_by_id" = "users"."id" AND EXISTS (SELECT "users_3"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_3" WHERE ("users_3"."invited_by_id" = "users_2"."id" AND "users_3"."name" = $1))))"`,
+      `"SELECT "users"."id" AS "id" FROM "public"."users" WHERE (EXISTS (SELECT "users_2"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_2" WHERE (("users_2"."invited_by_id" = "users"."id") AND (EXISTS (SELECT "users_3"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_3" WHERE (("users_3"."invited_by_id" = "users_2"."id") AND ("users_3"."name" = $1)))))))"`,
     );
   });
 });

@@ -90,7 +90,7 @@ describe('raw-query sqlite lowering', () => {
 
     const lowered = lower(plan);
 
-    expect(lowered.sql).toBe('SELECT lower("user"."email") AS email FROM "user"');
+    expect(lowered.sql).toBe('SELECT (lower("user"."email")) AS email FROM "user"');
     expect(lowered.params).toEqual([]);
   });
 
@@ -156,7 +156,7 @@ describe('raw-query sqlite lowering of embedded statements', () => {
     ]);
 
     expect(lowered.sql).toBe(
-      'INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > ?1 RETURNING id',
+      'INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > ?1) RETURNING id',
     );
     expect(lowered.params).toEqual([{ kind: 'literal', value: 5 }]);
   });
@@ -165,7 +165,7 @@ describe('raw-query sqlite lowering of embedded statements', () => {
     const lowered = lowerParts(['WITH x AS (', selectUsers(integer(5)), ') SELECT id FROM x']);
 
     expect(lowered.sql).toBe(
-      'WITH x AS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > ?1) SELECT id FROM x',
+      'WITH x AS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > ?1)) SELECT id FROM x',
     );
   });
 
@@ -173,7 +173,7 @@ describe('raw-query sqlite lowering of embedded statements', () => {
     const lowered = lowerParts(['SELECT * FROM (', selectUsers(integer(5)), ') AS t']);
 
     expect(lowered.sql).toBe(
-      'SELECT * FROM (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > ?1) AS t',
+      'SELECT * FROM (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > ?1)) AS t',
     );
   });
 
@@ -190,14 +190,14 @@ describe('raw-query sqlite lowering of embedded statements', () => {
       .withReturning([ProjectionItem.of('id', userId)]);
 
     expect(lowerParts(['', update, ''])).toEqual({
-      sql: 'UPDATE "user" SET "email" = ?1 WHERE "user"."id" = ?2 RETURNING "id"',
+      sql: 'UPDATE "user" SET "email" = ?1 WHERE ("user"."id" = ?2) RETURNING "id"',
       params: [
         { kind: 'literal', value: 'new@b.example' },
         { kind: 'literal', value: 1 },
       ],
     });
     expect(lowerParts(['', remove, ''])).toEqual({
-      sql: 'DELETE FROM "user" WHERE "user"."id" = ?1 RETURNING "id"',
+      sql: 'DELETE FROM "user" WHERE ("user"."id" = ?1) RETURNING "id"',
       params: [{ kind: 'literal', value: 2 }],
     });
     expect(lowerParts(['', insert, ''])).toEqual({
@@ -221,7 +221,7 @@ describe('raw-query sqlite lowering of embedded statements', () => {
     ]);
 
     expect(lowered.sql).toBe(
-      'WITH n AS (SELECT ?1 AS v) INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > ?2 AND "user"."id" < ?3 RETURNING id',
+      'WITH n AS (SELECT ?1 AS v) INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > ?2) AND "user"."id" < ?3 RETURNING id',
     );
     expect(lowered.params).toEqual([
       { kind: 'literal', value: 1 },
@@ -242,7 +242,7 @@ describe('raw-query sqlite lowering of embedded statements', () => {
     const lowered = lower({ ast: outer });
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."email" = ?1 AND EXISTS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > ?2))',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE (("user"."email" = ?1) AND EXISTS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > ?2)))',
     );
     expect(lowered.params).toEqual([
       { kind: 'literal', value: 'a@b.example' },

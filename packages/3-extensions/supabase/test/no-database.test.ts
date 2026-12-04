@@ -54,7 +54,7 @@ const url = 'postgres://localhost/db';
 const selectIds = { sql: 'SELECT "id" AS "id" FROM "public"."profile" LIMIT 10', params: [] };
 const renameAll = { sql: 'UPDATE profile SET username = $1', params: ['ada'] };
 const selectNamed = {
-  sql: 'SELECT "profile"."id" AS "id" FROM "public"."profile" WHERE "profile"."username" = $1',
+  sql: 'SELECT "profile"."id" AS "id" FROM "public"."profile" WHERE ("profile"."username" = $1)',
   params: ['ada'],
 };
 

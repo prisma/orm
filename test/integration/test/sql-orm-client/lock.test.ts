@@ -42,7 +42,7 @@ const alice = {
 };
 
 const aliceSql =
-  'SELECT "users"."address" AS "address", "users"."email" AS "email", "users"."id" AS "id", "users"."invited_by_id" AS "invited_by_id", "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = $1 LIMIT 1';
+  'SELECT "users"."address" AS "address", "users"."email" AS "email", "users"."id" AS "id", "users"."invited_by_id" AS "invited_by_id", "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = $1) LIMIT 1';
 
 async function seed(runtime: PgIntegrationRuntime): Promise<void> {
   await seedUsers(runtime, [{ id: 1, name: 'Alice', email: 'alice@example.com' }]);
@@ -121,7 +121,7 @@ describe('integration: Postgres accepts each row-locking clause the ORM renders'
         );
 
         expect(lastSql(runtime)).toBe(
-          'SELECT "posts"."embedding" AS "embedding", "posts"."id" AS "id", "posts"."title" AS "title", "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM "public"."posts" WHERE "posts"."views" > $1 ORDER BY "posts"."views" ASC LIMIT 1 FOR UPDATE OF "posts" SKIP LOCKED',
+          'SELECT "posts"."embedding" AS "embedding", "posts"."id" AS "id", "posts"."title" AS "title", "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM "public"."posts" WHERE ("posts"."views" > $1) ORDER BY "posts"."views" ASC LIMIT 1 FOR UPDATE OF "posts" SKIP LOCKED',
         );
         expect(job).toEqual({ id: 2, title: 'Second Post', userId: 1, views: 50, embedding: null });
       });
