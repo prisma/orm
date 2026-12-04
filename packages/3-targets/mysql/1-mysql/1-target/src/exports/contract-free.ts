@@ -11,7 +11,10 @@ export {
 } from '../core/prisma-tables';
 export {
   errorUnfinishedMove,
+  type PrismaTablesState,
+  readPrismaTablesState,
+  readSignaturesTable,
   releaseCandidateTablesNamed,
+  type SignaturesTable,
   type UnfinishedMove,
-  unfinishedMove,
 } from '../core/unfinished-move';

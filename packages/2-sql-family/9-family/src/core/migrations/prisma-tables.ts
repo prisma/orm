@@ -34,16 +34,12 @@ export async function prismaTablesFromEarlierRelease(
   return releaseCandidateTablesExist();
 }
 
-/** The records are in a release candidate's tables, or, when `stoppedPartWay`, a run that moved them into this release's tables stopped part way, and `locations.releaseCandidateLocation` names the release candidate's tables still there. */
+/** The records are in a release candidate's tables, which `locations.releaseCandidateLocation` names. */
 export function errorPrismaTablesFromEarlierRelease(
   locations: PrismaTablesLocations,
-  options: { readonly stoppedPartWay?: boolean } = {},
 ): CliStructuredError {
   return errorPrismaSpaceBehind({
-    why:
-      options.stoppedPartWay === true
-        ? `They were being moved from ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, into ${locations.location}, and the move stopped part way, so this release cannot read which contract the database matches until it has finished.`
-        : `They are in ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them. This release keeps them in ${locations.location}, so it cannot read which contract the database matches until they are brought up to date.`,
+    why: `They are in ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them. This release keeps them in ${locations.location}, so it cannot read which contract the database matches until they are brought up to date.`,
     meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
   });
 }

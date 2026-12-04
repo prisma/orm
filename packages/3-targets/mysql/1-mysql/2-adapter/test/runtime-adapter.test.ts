@@ -145,7 +145,7 @@ describe('the MySQL runtime adapter', () => {
       noTable: { kind: 'no-table' },
       releaseCandidate: {
         kind: 'earlier-release',
-        move: { left: ['_prisma_marker'], stoppedPartWay: false },
+        move: { tablesLeft: ['_prisma_marker'], stoppedPartWay: false },
       },
       absent: { kind: 'absent' },
       present: {

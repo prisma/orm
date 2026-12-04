@@ -36,13 +36,17 @@ import {
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_LOCATIONS,
   prismaTableExists,
-  unfinishedMove,
+  readPrismaTablesState,
 } from '@internal/target-mysql/contract-free';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { mysqlQueryNotYetSupported } from '@internal/target-mysql/errors';
 import { withSignatureLock } from '@internal/target-mysql/signature-lock';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
-import { decodeMysqlSignatureRow, readSignatureResult, readSignatureRows } from '../signature-read';
+import {
+  decodeMysqlSignatureRow,
+  readSignatureResult,
+  selectSignatureRows,
+} from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';
 import { buildMysqlSchemaIR, type MysqlCatalogRows } from './introspection';
@@ -151,8 +155,8 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<DatabaseConfigRecord> {
     try {
-      const move = await unfinishedMove(driver);
-      if (move !== undefined) throw errorUnfinishedMove(move);
+      const { unfinishedMove } = await readPrismaTablesState(driver);
+      if (unfinishedMove !== undefined) throw errorUnfinishedMove(unfinishedMove);
       if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.config))) {
         return { policies: undefined };
       }
@@ -172,11 +176,11 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     return withSignatureReadErrorHandling(
       async () => {
-        const move = await unfinishedMove(driver);
-        if (move !== undefined) throw errorUnfinishedMove(move);
+        const { signaturesTable, unfinishedMove } = await readPrismaTablesState(driver);
+        if (unfinishedMove !== undefined) throw errorUnfinishedMove(unfinishedMove);
         const signatures = new Map<string, ContractSignatureRecord>();
-        const rows = await readSignatureRows(driver, undefined);
-        for (const row of rows ?? []) {
+        if (signaturesTable?.exists !== true) return signatures;
+        for (const row of await selectSignatureRows(driver, undefined)) {
           const space = String(row['space']);
           signatures.set(
             space,
@@ -199,7 +203,9 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     return withSignatureReadErrorHandling(
       async () => {
         const move =
-          space !== undefined && isPrismaSpace(space) ? undefined : await unfinishedMove(driver);
+          space !== undefined && isPrismaSpace(space)
+            ? undefined
+            : (await readPrismaTablesState(driver)).unfinishedMove;
         if (move !== undefined) throw errorUnfinishedMove(move);
         return (await readLedgerEntries(driver, space)) ?? [];
       },

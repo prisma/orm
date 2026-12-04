@@ -37,7 +37,7 @@ import { mysqlError } from '../errors';
 import { prismaTableExists } from '../prisma-table-exists';
 import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '../prisma-tables';
 import { withSignatureLock } from '../signature-lock';
-import { errorUnfinishedMove, unfinishedMove } from '../unfinished-move';
+import { errorUnfinishedMove, readPrismaTablesState } from '../unfinished-move';
 import {
   blockingObjects,
   CONSTRAINT_NAME_TAKEN_SQL,
@@ -292,13 +292,15 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /**
-   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. A release candidate's table left beside them means the space's first migration stopped part way, MySQL having committed each statement it ran, so the rows the runner would read may not have moved yet: the records are behind, as a read reports them.
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. A release candidate's table left beside them means the space's first migration stopped part way, MySQL having committed each statement it ran, so the rows the runner would read may not have moved yet: the records are behind, as a read reports them. So are they when the role may not read `prisma_signatures` and a release candidate's table is there.
    */
   async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
-    const move = await unfinishedMove(driver);
-    if (move?.stoppedPartWay === true) throw errorUnfinishedMove(move);
-    const missing: string[] = [];
-    for (const table of Object.values(PRISMA_TABLE_NAMES)) {
+    const { signaturesTable, unfinishedMove } = await readPrismaTablesState(driver);
+    if (unfinishedMove !== undefined && (unfinishedMove.stoppedPartWay || !signaturesTable)) {
+      throw errorUnfinishedMove(unfinishedMove);
+    }
+    const missing: string[] = signaturesTable?.exists ? [] : [PRISMA_TABLE_NAMES.signatures];
+    for (const table of [PRISMA_TABLE_NAMES.config, PRISMA_TABLE_NAMES.ledger]) {
       if (!(await prismaTableExists(driver, table))) missing.push(table);
     }
     if (missing.length === 0) return okVoid();

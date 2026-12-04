@@ -106,16 +106,22 @@ export function describePrismaTablesSpace(server: LiveServer): void {
   describe(`the _prisma contract space on ${server.displayName}`, {
     timeout: timeouts.databaseOperation,
   }, () => {
-    it("fails every read of Prisma's tables, rather than reading the defaults or an unsigned database, for a role granted only an application table", async () => {
+    /** What each of the adapter's reads of Prisma's tables gives a role granted `SELECT` on `granted` alone, in a database `prepare` set up with the application's table `app_items`: `read`, or the code it fails with. */
+    async function readsByRoleGranted(
+      granted: readonly string[],
+      prepare: (admin: Driver) => Promise<void>,
+    ) {
+      let result: Record<string, unknown> = {};
       await withMysqlDatabase(async ({ url, name }) => {
         const admin = await server.controlDriver.create(url);
         const user = `${name.slice(-12)}_g`;
         try {
-          const applied = await server.applyPrismaSpace(admin);
-          expect(applied.ok).toBe(true);
+          await prepare(admin);
           await admin.query('CREATE TABLE app_items (id int PRIMARY KEY)');
           await admin.query(`CREATE USER '${user}'@'%' IDENTIFIED BY 'pw-1'`);
-          await admin.query(`GRANT SELECT ON \`${name}\`.\`app_items\` TO '${user}'@'%'`);
+          for (const table of ['app_items', ...granted]) {
+            await admin.query(`GRANT SELECT ON \`${name}\`.\`${table}\` TO '${user}'@'%'`);
+          }
           const asUser = new URL(url);
           asUser.username = user;
           asUser.password = 'pw-1';
@@ -127,17 +133,12 @@ export function describePrismaTablesSpace(server: LiveServer): void {
                 () => 'read',
                 (error: unknown) => Object(error).code,
               );
-            expect({
+            result = {
               config: await codeOf(() => adapter.readDatabaseConfig(driver)),
               signature: await codeOf(() => adapter.readSignature(driver, 'app')),
               signatures: await codeOf(() => adapter.readAllSignatures(driver)),
               ledger: await codeOf(() => adapter.readLedger(driver, 'app')),
-            }).toEqual({
-              config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-              signature: 'CONTRACT.SIGNATURE_READ_FAILED',
-              signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
-              ledger: 'CONTRACT.SIGNATURE_READ_FAILED',
-            });
+            };
           } finally {
             await driver.close();
           }
@@ -146,6 +147,44 @@ export function describePrismaTablesSpace(server: LiveServer): void {
           await admin.close();
         }
       }, server.urlVariable);
+      return result;
+    }
+
+    async function applyPrismaSpace(admin: Driver): Promise<void> {
+      expect((await server.applyPrismaSpace(admin)).ok).toBe(true);
+    }
+
+    it("fails every read of Prisma's tables, rather than reading the defaults or an unsigned database, for a role granted only an application table", async () => {
+      expect(await readsByRoleGranted([], applyPrismaSpace)).toEqual({
+        config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+        signature: 'CONTRACT.SIGNATURE_READ_FAILED',
+        signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
+        ledger: 'CONTRACT.SIGNATURE_READ_FAILED',
+      });
+    });
+
+    it('fails only the read of the policies for a role granted prisma_signatures and prisma_ledger but not prisma_config', async () => {
+      expect(
+        await readsByRoleGranted(['prisma_signatures', 'prisma_ledger'], applyPrismaSpace),
+      ).toEqual({
+        config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+        signature: 'read',
+        signatures: 'read',
+        ledger: 'read',
+      });
+    });
+
+    it("says a release candidate's database is behind to a role granted its _prisma_marker alone of Prisma's tables, as an application's role is before its first upgrade", async () => {
+      expect(
+        await readsByRoleGranted(['_prisma_marker'], (admin) =>
+          createReleaseCandidateTables(admin),
+        ),
+      ).toEqual({
+        config: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        signature: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        signatures: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        ledger: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      });
     });
 
     it('creates prisma_signatures, prisma_config and prisma_ledger and its own rows on a fresh database', async () => {

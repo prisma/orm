@@ -327,6 +327,21 @@ describe('the MySQL migration runner, refusing an apply', () => {
     });
   });
 
+  it("says the records are behind when the role may not read prisma_signatures and the release candidates' _prisma_marker is there", async () => {
+    const applied = run({
+      prismaTables: [...PRISMA_TABLES, '_prisma_marker'],
+      ungranted: ['prisma_signatures'],
+    });
+    const error = await applied.execute().catch((thrown: unknown) => thrown);
+    expect({ error, ran: applied.events.includes('EXEC') }).toEqual({
+      error: expect.objectContaining({
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        why: expect.stringMatching(/^They are in the table `_prisma_marker`,/),
+      }),
+      ran: false,
+    });
+  });
+
   it("names what depends on a table only when that table's own check fails, so a release candidate's table that does not exist is never named", async () => {
     const nothingDependsOn = (table: string, sql: string) => ({
       description: `nothing depends on ${table}`,

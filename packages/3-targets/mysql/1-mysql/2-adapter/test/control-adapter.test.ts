@@ -69,6 +69,26 @@ function catalogDriver(tables: readonly string[], rows: readonly Record<string, 
   });
 }
 
+/** The answer to the check that `prisma_signatures` has each column, with its data type, that every release reads the `_prisma` row through, for a table with `columns`. */
+function signatureColumnsAnswer(
+  columns: Readonly<Record<string, string>>,
+  params: readonly unknown[],
+): readonly Record<string, unknown>[] {
+  const pairs = params.slice(1);
+  let matched = 0;
+  for (let i = 0; i < pairs.length; i += 2) {
+    if (columns[String(pairs[i])] === pairs[i + 1]) matched += 1;
+  }
+  return [{ result: matched * 2 === pairs.length ? '1' : '0' }];
+}
+
+const PRISMAS_SIGNATURE_COLUMNS = {
+  space: 'varchar',
+  core_hash: 'varchar',
+  profile_hash: 'varchar',
+  invariants: 'text',
+};
+
 describe('MysqlControlAdapter', () => {
   it('reports the capabilities of MySQL 8.4', () => {
     expect(mysqlAdapterCapabilities).toEqual([
@@ -137,10 +157,10 @@ describe('MysqlControlAdapter', () => {
   });
 
   it("reads the _prisma space's own row through the columns every release of Prisma 8 reads it through", async () => {
-    const driver = recordingDriver((sql) => {
+    const driver = recordingDriver((sql, params) => {
       if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: 'prisma_signatures' }];
       if (sql.includes('information_schema.COLUMNS')) {
-        return ['space', 'core_hash', 'profile_hash', 'invariants'].map((name) => ({ name }));
+        return signatureColumnsAnswer(PRISMAS_SIGNATURE_COLUMNS, params);
       }
       return [{ space: '_prisma', core_hash: 'h', profile_hash: 'p', invariants: '[]' }];
     });
@@ -153,14 +173,24 @@ describe('MysqlControlAdapter', () => {
     );
   });
 
-  it("reads no _prisma row from a prisma_signatures that lacks a column every release reads it through, so the space's first migration runs and names the table", async () => {
-    const driver = recordingDriver((sql) => {
-      if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: 'prisma_signatures' }];
-      if (sql.includes('information_schema.COLUMNS')) return [{ name: 'space' }];
-      return [{ space: '_prisma' }];
-    });
-    expect(await createAdapter().readSignature(driver, '_prisma')).toBeNull();
-  });
+  it.each([
+    ['lacks a column every release reads it through', { space: 'varchar' }],
+    [
+      'has such a column with another data type, as the first migration also checks',
+      { ...PRISMAS_SIGNATURE_COLUMNS, invariants: 'json' },
+    ],
+  ])(
+    "reads no _prisma row from a prisma_signatures that %s, so the space's first migration runs and names the table",
+    async (_name, columns) => {
+      const driver = recordingDriver((sql, params) => {
+        if (sql.includes('information_schema.TABLES')) return [{ TABLE_NAME: 'prisma_signatures' }];
+        if (sql.includes('information_schema.COLUMNS'))
+          return signatureColumnsAnswer(columns, params);
+        return [{ space: '_prisma' }];
+      });
+      expect(await createAdapter().readSignature(driver, '_prisma')).toBeNull();
+    },
+  );
 
   it('says the tables are behind when a release candidate of Prisma 8 left them, for every read but that of the _prisma space', async () => {
     const adapter = createAdapter();
@@ -310,6 +340,41 @@ describe('MysqlControlAdapter', () => {
     await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(failed);
     await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(failed);
   });
+
+  it.each([
+    ['refuses', ER_TABLEACCESS_DENIED_ERROR],
+    ['says there is no', ER_NO_SUCH_TABLE],
+  ])(
+    "says the tables are behind, not that a read failed, when the role may read only the release candidates' _prisma_marker of Prisma's tables and the server %s prisma_signatures",
+    async (_name, signaturesErrno) => {
+      const driver = recordingDriver((sql, params) => {
+        const probed = probedTable(sql);
+        if (probed === 'prisma_signatures') {
+          throw serverError(signaturesErrno, `The server's answer for table '${probed}'`);
+        }
+        if (probed === '_prisma_ledger') {
+          throw serverError(
+            ER_TABLEACCESS_DENIED_ERROR,
+            `SELECT command denied to user 'app'@'%' for table '${probed}'`,
+          );
+        }
+        if (probed === '_prisma_marker') return [];
+        if (probed !== undefined) {
+          throw serverError(ER_NO_SUCH_TABLE, `Table 'db.${probed}' doesn't exist`);
+        }
+        return params[0] === '_prisma_marker' ? [{ TABLE_NAME: '_prisma_marker' }] : [];
+      });
+      const adapter = createAdapter();
+      const behind = {
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        why: expect.stringMatching(/^They are in the table `_prisma_marker`,/),
+      };
+      await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(behind);
+      await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(behind);
+      await expect(adapter.readLedger(driver, 'app')).rejects.toMatchObject(behind);
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject(behind);
+    },
+  );
 
   it("fails closed when the role has no grant on the release candidates' _prisma_marker, which information_schema then hides", async () => {
     const driver = recordingDriver((sql) => {
