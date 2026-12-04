@@ -2149,9 +2149,7 @@ export type RelationMutationUpdateAllData<
   ModelName extends string,
   ParentLinkFields extends string = never,
   NsId extends string = never,
-> = Partial<DefaultModelInputRow<TContract, ModelName, NsId>> &
-  WithoutDiscriminator<TContract, ModelName, NsId> &
-  WithoutParentLink<ParentLinkFields>;
+> = ScalarUpdateValues<TContract, ModelName, NsId> & WithoutParentLink<ParentLinkFields>;
 
 type WithoutParentLink<ParentLinkFields extends string> = [ParentLinkFields] extends [never]
   ? unknown
@@ -2167,9 +2165,22 @@ type RelationUpdateCallback<
 > = (
   model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
-) => ExactKeys<Values, ScalarUpdateValues<TContract, ModelName, NsId>> & {
+) => ExactKeys<
+  Values,
+  RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>
+> & {
   [K in Extract<keyof Values, ParentLinkFields>]: never;
 };
+
+export type UpdateCallback<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  VariantValue extends string | undefined,
+  NsId extends string,
+> = (
+  model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+) => Readonly<Record<string, unknown>>;
 
 export type RelationMutationUpdateData<
   TContract extends Contract<SqlStorage>,
@@ -2177,10 +2188,7 @@ export type RelationMutationUpdateData<
   NsId extends string = never,
 > =
   | RelationMutationUpdateAllData<TContract, ModelName, never, NsId>
-  | ((
-      model: VariantAwareModelAccessor<TContract, ModelName, undefined, NsId>,
-      tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => Readonly<Record<string, unknown>>);
+  | UpdateCallback<TContract, ModelName, undefined, NsId>;
 
 export interface RelationMutationUpdateAll<
   TContract extends Contract<SqlStorage>,
