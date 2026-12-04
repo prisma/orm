@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -13,11 +14,12 @@ function importsTheLibraryAsAValue(source: string): boolean {
   return VALUE_IMPORT.test(source);
 }
 
-function trackedTypeScriptFiles(): readonly string[] {
-  return execFileSync('git', ['ls-files', '--', '*.ts', '*.mts', '*.tsx'], {
-    cwd: repositoryRoot,
-    encoding: 'utf-8',
-  })
+function trackedTypeScriptFilesNamingTheLibrary(): readonly string[] {
+  return execFileSync(
+    'git',
+    ['grep', '-l', '--fixed-strings', '@formatjs/bigdecimal', '--', '*.ts', '*.mts', '*.tsx'],
+    { cwd: repositoryRoot, encoding: 'utf-8' },
+  )
     .split('\n')
     .filter((file) => file !== '' && !file.endsWith('.d.ts') && !file.includes('/generated/'));
 }
@@ -35,13 +37,20 @@ describe('the BigDecimal class every package writes and reads', () => {
     expect(importsTheLibraryAsAValue(source)).toBe(expected);
   });
 
-  it('comes only from this package: no other source imports @formatjs/bigdecimal as a value', () => {
-    const files = trackedTypeScriptFiles();
-    const importers = files.filter(
-      (file) =>
-        !file.startsWith(sharedPackage) &&
-        importsTheLibraryAsAValue(readFileSync(`${repositoryRoot}${file}`, 'utf-8')),
-    );
-    expect({ checked: files.length > 1000, importers }).toEqual({ checked: true, importers: [] });
-  });
+  it(
+    'comes only from this package: no other source imports @formatjs/bigdecimal as a value',
+    () => {
+      const files = trackedTypeScriptFilesNamingTheLibrary();
+      const importers = files.filter(
+        (file) =>
+          !file.startsWith(sharedPackage) &&
+          importsTheLibraryAsAValue(readFileSync(`${repositoryRoot}${file}`, 'utf-8')),
+      );
+      expect({
+        checksTheSharedPackage: files.some((file) => file.startsWith(sharedPackage)),
+        importers,
+      }).toEqual({ checksTheSharedPackage: true, importers: [] });
+    },
+    timeouts.repositorySearch,
+  );
 });

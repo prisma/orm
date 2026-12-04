@@ -21,6 +21,7 @@
     "temporal-spec": "1.0.1"
   },
   "devDependencies": {
+    "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",
     "temporal-polyfill": "^1.0.8",
