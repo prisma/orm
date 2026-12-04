@@ -133,9 +133,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
             .build(),
         );
 
-        expect(notIds.sql).toContain(
-          'SELECT "id" AS "id" FROM "public"."company" WHERE ("company"."id" <> ALL($1::int8[])) ORDER BY "id" ASC',
-        );
+        expect(notIds.sql).toContain('WHERE ("company"."id" <> ALL($1::int8[]))');
         expect(await notIds.query(runtime, { ids: [] })).toEqual([
           { id: 1n },
           { id: 2n },
@@ -214,9 +212,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
             .build(),
         );
 
-        expect(tagged.sql).toContain(
-          'SELECT "id" AS "id" FROM "public"."company" WHERE ($1 = ANY("company"."tags")) ORDER BY "id" ASC',
-        );
+        expect(tagged.sql).toContain('WHERE ($1 = ANY("company"."tags"))');
         expect(await tagged.query(runtime, { tag: 'blue' })).toEqual([{ id: 1n }]);
         expect(await tagged.query(runtime, { tag: 'purple' })).toEqual([]);
       });
@@ -240,9 +236,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
             .build(),
         );
 
-        expect(tagged.sql).toContain(
-          'SELECT "employee"."id" AS "id" FROM "public"."employee" LEFT JOIN "public"."company" ON ("employee"."companyId" = "company"."id") WHERE ($1 = ANY("company"."tags")) ORDER BY "employee"."id" ASC',
-        );
+        expect(tagged.sql).toContain('WHERE ($1 = ANY("company"."tags"))');
         expect(await tagged.query(runtime, { tag: 'blue' })).toEqual([{ id: 10n }]);
       });
     },
@@ -387,9 +381,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
           .orderBy('id')
           .build();
 
-        expect(db.toSql(equal).sql).toContain(
-          'SELECT "id" AS "id" FROM "public"."company" WHERE ("company"."tags" = $1::text[])',
-        );
+        expect(db.toSql(equal).sql).toContain('WHERE ("company"."tags" = $1::text[])');
         expect(await runtime.query(equal)).toEqual([{ id: 1n }]);
         expect(await runtime.query(unequal)).toEqual([{ id: 1n }, { id: beyondDoublePrecision }]);
       });

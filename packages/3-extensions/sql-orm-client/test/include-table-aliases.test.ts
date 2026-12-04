@@ -69,12 +69,8 @@ describe('table aliases in includes', () => {
       .include('posts', (posts) => posts.select('id')).state;
 
     const sql = sqlOf(state);
-    expect(sql).toContain(
-      'SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object(\'id\', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts_2"."id" AS "id" FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts"."user_id" AS "_exists" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $1)))',
-    );
-    expect(sql).toContain(
-      'SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object(\'id\', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts_2"."id" AS "id" FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts"."user_id" AS "_exists" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $1)))',
-    );
+    expect(sql).toContain('FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND');
+    expect(sql).toContain('FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id"');
     expect(sql).toMatchInlineSnapshot(
       `"SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts_2"."id" AS "id" FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts"."user_id" AS "_exists" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $1)))"`,
     );
@@ -88,12 +84,8 @@ describe('table aliases in includes', () => {
       .where((user) => user.posts.some((post) => post.views.gt(10))).state;
 
     const sql = sqlOf(state);
-    expect(sql).toContain(
-      'SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object(\'id\', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts_2"."user_id" AS "_exists" FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id" = "users"."id") AND ("posts_2"."views" > $1)))',
-    );
-    expect(sql).toContain(
-      'SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object(\'id\', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts_2"."user_id" AS "_exists" FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id" = "users"."id") AND ("posts_2"."views" > $1)))',
-    );
+    expect(sql).toContain('FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")');
+    expect(sql).toContain('FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id"');
     expect(sql).toMatchInlineSnapshot(
       `"SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts_2"."user_id" AS "_exists" FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id" = "users"."id") AND ("posts_2"."views" > $1)))"`,
     );
