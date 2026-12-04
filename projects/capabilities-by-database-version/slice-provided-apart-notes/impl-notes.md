@@ -112,3 +112,9 @@ The fixes for the code review and the system-design review of phase 3 (`../revie
 - **One `db sign` signs every space whose schema matches** (`db-sign.ts`), so the app guide says it also covers extension spaces in the same database.
 - **`db update` signs too:** it runs through the same runner, which writes the signature. Both guides now list `db migrate`, `db init` and `db update` as the commands that create a database and sign it.
 - **The adapters' old lists** were checked against 98b978b6b6's `src/core/capabilities.ts` in each adapter: each version list plus driver list equals the old adapter list minus `db.enums`, `db.foreignKeys`, `db.limit` and `db.orderBy`.
+
+## Round 7 review fixes
+
+- **An extension built for an earlier release** loads, since its `contract.json` still has a `requiredCapabilities` array, but `db sign` and the migration commands refuse every database for it: its removed keys (`db.limit` and the others) are "unrecognized database capabilities" (`unrecognizedFinding` in `database-capabilities-not-provided.ts`), and the failure names the space. The guides tell applications to upgrade such extensions and authors to raise their peer dependencies.
+- **A space whose tables do not match at `db sign`** is reported as failed with its schema differences, and the other spaces are still signed (`db-sign.ts`).
+- **`--no-advance-ref` on development databases**: the advice is dropped, since no reason beyond writing nothing into the checkout applies.
