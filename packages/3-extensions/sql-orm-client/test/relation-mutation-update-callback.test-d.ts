@@ -1,3 +1,4 @@
+import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type {
   ModelCallbackTools,
@@ -21,6 +22,11 @@ declare const inviter: MutatorOf<UserUpdate, 'invitedBy'>;
 declare const author: MutatorOf<MutationUpdateInput<Contract, 'Post'>, 'author'>;
 declare const tasks: MutatorOf<MutationUpdateInput<PolyContract, 'Project'>, 'tasks'>;
 declare const task: MutatorOf<MutationUpdateInput<PolyContract, 'TaskComment'>, 'task'>;
+declare const postTools: ModelCallbackTools<Contract, 'Post', 'public'>;
+declare const text: Expression<{ codecId: 'pg/text@1'; nullable: false }>;
+declare const int: Expression<{ codecId: 'pg/int4@1'; nullable: false }>;
+declare const nullableInt: Expression<{ codecId: 'pg/int4@1'; nullable: true }>;
+declare const textList: Expression<{ codecId: 'pg/text@1'; nullable: false; many: true }>;
 
 describe('updateFirst and updateAll with a callback in a relation callback', () => {
   test('the callback receives the related model and the tools', () => {
@@ -174,5 +180,52 @@ describe('the callback after variant receives the fields of the variant', () => 
         expectTypeOf(t.priority.returnType.codecId).toEqualTypeOf<'pg/int4@1'>();
         return { title: t.title };
       });
+  });
+});
+
+describe("the object form of a relation's updateFirst and updateAll", () => {
+  test('updateAll takes a column of the field codec and raw SQL with a declared codec', () => {
+    expectTypeOf(
+      posts.updateAll({ title: text, views: postTools.fns.raw`1`.returns('pg/int4@1') }),
+    ).toEqualTypeOf<RelationMutationUpdateAll<Contract, 'Post', 'public'>>();
+  });
+
+  test('updateFirst takes a column of the field codec and raw SQL with a declared codec', () => {
+    expectTypeOf(
+      posts.where({ id: 1 }).updateFirst({
+        title: text,
+        views: postTools.fns.raw`1`.returns('pg/int4@1'),
+      }),
+    ).toEqualTypeOf<RelationMutationUpdateFirst<Contract, 'Post', 'public'>>();
+  });
+
+  test('refuses a column of another codec', () => {
+    // @ts-expect-error views is int4, the expression is text
+    posts.updateAll({ views: text });
+  });
+
+  test('refuses a nullable expression for a non-null field', () => {
+    // @ts-expect-error views is not nullable
+    posts.where({ id: 1 }).updateFirst({ views: nullableInt });
+  });
+
+  test('refuses a list expression for a field that is not a list', () => {
+    // @ts-expect-error title is not a list field
+    posts.updateAll({ title: textList });
+  });
+
+  test('refuses the parent link set by an expression', () => {
+    // @ts-expect-error userId links the posts to the user
+    posts.updateAll({ userId: int });
+  });
+
+  test('refuses a function that returns no object on a one-to-many relation', () => {
+    // @ts-expect-error the function returns no update values
+    posts.updateAll(() => 1);
+  });
+
+  test('refuses a function that returns no object on a many-to-many relation', () => {
+    // @ts-expect-error the function returns no update values
+    tags.updateAll(() => 1);
   });
 });

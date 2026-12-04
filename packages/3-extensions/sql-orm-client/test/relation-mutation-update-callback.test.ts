@@ -1,4 +1,5 @@
 import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { ColumnRef } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, it, vi } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
@@ -197,6 +198,69 @@ describe('updateFirst and updateAll with a callback in a relation callback', () 
     });
 
     await expect(result).rejects.toBe(failure);
+    expect(runtime.executions).toEqual([]);
+  });
+});
+
+const userIdOfPost = {
+  returnType: { codecId: 'pg/int4@1', nullable: false },
+  buildAst: () => ColumnRef.of('posts', 'user_id'),
+} as const;
+
+describe("the object form of a relation's updateFirst and updateAll with an expression", () => {
+  it('updateAll sends the expression as SQL and a plain value as a parameter', async () => {
+    const { runtime, result } = updateUser({
+      posts: (posts) =>
+        posts.where({ title: 'Draft' }).updateAll({ title: 'Published', views: userIdOfPost }),
+    });
+    await result;
+
+    expect(statements(runtime)).toEqual([
+      findUser,
+      {
+        sql: 'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."user_id" WHERE ("posts"."title" = $2 AND "posts"."user_id" = $3)',
+        params: ['Published', 'Draft', 1],
+      },
+    ]);
+  });
+
+  it('updateFirst sends the expression as SQL and a plain value as a parameter', async () => {
+    const { runtime, result } = updateUser({
+      posts: (posts) =>
+        posts.where({ id: 3 }).updateFirst({ title: 'Published', views: userIdOfPost }),
+    });
+    await result;
+
+    expect(statements(runtime)).toEqual([
+      findUser,
+      {
+        sql: 'SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."id" = $1 AND "posts"."user_id" = $2) LIMIT 1',
+        params: [3, 1],
+      },
+      {
+        sql: 'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."user_id" WHERE ("posts"."id" = $2 AND "posts"."id" = $3 AND "posts"."user_id" = $4)',
+        params: ['Published', 3, 3, 1],
+      },
+    ]);
+  });
+
+  it('refuses the parent link set by an expression, before any statement', async () => {
+    const { runtime, result } = updateUser({
+      posts: (posts) =>
+        posts.updateAll({ userId: userIdOfPost } as unknown as Record<string, never>),
+    });
+
+    await expect(result).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: {
+          kind: 'updateAll',
+          relation: 'posts',
+          problem: 'parent-link-column',
+          fields: ['userId'],
+        },
+      }),
+    );
     expect(runtime.executions).toEqual([]);
   });
 });
