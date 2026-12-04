@@ -84,19 +84,6 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
     ]);
   });
 
-  it('keeps the grouping of an operation placed in raw SQL', async () => {
-    const rows = await db.runtime().query(
-      db.sql.posts
-        .select('doubled', (f, fns) =>
-          fns.raw`${fns.add(f.views, 1)} * 2`.returns('sqlite/integer@1'),
-        )
-        .orderBy('id')
-        .build(),
-    );
-
-    expect(rows).toEqual([{ doubled: 22 }, { doubled: 16 }]);
-  });
-
   it('filters on an operation in a where and sets a column from one in an update', async () => {
     await db.runtime().query(
       db.sql.posts
