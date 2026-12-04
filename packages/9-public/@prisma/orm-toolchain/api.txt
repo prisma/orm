@@ -146,6 +146,7 @@
 (not exported) interface MigrationPlanOptions, readonly optional property configPath?: string
 (not exported) interface MigrationPlanOptions, readonly optional property from?: string
 (not exported) interface MigrationPlanOptions, readonly optional property name?: string
+(not exported) interface MigrationPlanOptions, readonly optional property statementArgs?: readonly string[]
 (not exported) interface MigrationPlanOptions, readonly optional property statements?: readonly StatementText[]
 (not exported) interface MigrationPlanOptions, readonly optional property to?: string
 (not exported) interface MigrationPlanOptions, readonly required property answerQuestions: AnswerPlanQuestions

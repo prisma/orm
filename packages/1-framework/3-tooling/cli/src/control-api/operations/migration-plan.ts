@@ -131,6 +131,11 @@ export interface MigrationPlanOptions {
    */
   readonly statements?: readonly StatementText[];
   /**
+   * Every statement flag the command line gave, `--delete` and `--allow` included, repeated in the
+   * commands a refusal prints. Defaults to the flags of `statements`.
+   */
+  readonly statementArgs?: readonly string[];
+  /**
    * Asks what each operation that would lose data means, before anything is
    * written. A delete answer consents to the loss; a rename answer is planned
    * again with the other renames and must remove the loss.
@@ -899,7 +904,7 @@ async function executeMigrationPlanCommandInner(
             command: 'migration plan',
             invocation: {
               ...invocationOf(options, toRef),
-              statementArgs: statementTexts.map(statementFlag),
+              statementArgs: options.statementArgs ?? statementTexts.map(statementFlag),
             },
             migrationPlan: {
               from: migrationPlanFromRun(options.from, fromResolution),
