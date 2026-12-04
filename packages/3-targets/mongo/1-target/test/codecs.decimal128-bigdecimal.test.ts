@@ -160,6 +160,47 @@ describe('mongo/decimal128-bigdecimal@1', () => {
     expect(refusal?.length).toBeLessThanOrEqual(300);
   });
 
+  describe('a value longer than a Decimal128 holds', () => {
+    const LARGEST_BROKEN =
+      'its magnitude is above 9.999999999999999999999999999999999E+6144, the largest a Decimal128 holds';
+    const SMALLEST_BROKEN =
+      'it has a digit at a place below 1E-6176, the smallest place a Decimal128 holds a digit at';
+    const huge: readonly (readonly [string, () => BigDecimal, string, string])[] = [
+      ['1e100000000', () => new BigDecimal('1e100000000'), '1E+100000000', LARGEST_BROKEN],
+      ['1e-100000000', () => new BigDecimal('1e-100000000'), '1E-100000000', SMALLEST_BROKEN],
+      [
+        '10 to the power 1000000000',
+        () => new BigDecimal(10).pow(1000000000),
+        '1E+1000000000',
+        LARGEST_BROKEN,
+      ],
+    ];
+
+    it.each(huge)(
+      'refuses %s, naming the limit it breaks, without printing it',
+      async (_label, make, shown, broken) => {
+        const started = Date.now();
+        const refusal = await codec.toWire(make(), {}).then(
+          () => 'written',
+          (error: Error) => error.message,
+        );
+        expect({ refusal, quick: Date.now() - started < 1000 }).toEqual({
+          refusal: `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${shown} as a Decimal128: ${broken}.`,
+          quick: true,
+        });
+      },
+    );
+
+    it.each(huge)(
+      'refuses %s in the contract without printing it',
+      (_label, make, shown, broken) => {
+        expect(() => toContractJson(codec, make())).toThrow(
+          `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${shown} as a Decimal128: ${broken}.`,
+        );
+      },
+    );
+  });
+
   it.each([
     ['a string', '12.50'],
     ['a number', 12.5],

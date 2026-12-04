@@ -151,6 +151,7 @@ import {
 import { pgTimestampDateDescriptor, pgTimestamptzDateDescriptor } from './date-codecs';
 import { type DateTimeWireReading, storedTextFromWire } from './date-time-wire-text';
 import {
+  errorBigDecimalBeyondNumeric,
   errorBigDecimalOfAnotherCopy,
   errorBigDecimalUnreadable,
   errorBigDecimalWrongType,
@@ -911,11 +912,20 @@ export const pgNumericColumn = (params: NumericParams = {}) =>
 pgNumericColumn satisfies ColumnHelperFor<PgNumericDescriptor>;
 pgNumericColumn satisfies ColumnHelperForStrict<PgNumericDescriptor>;
 
+const PG_NUMERIC_LONGEST_TEXT = { integerDigits: 131072, fractionDigits: 16383 } as const;
+
 function numericBigDecimalText(value: BigDecimal): string {
-  const written = bigDecimalToText(value);
+  const written = bigDecimalToText(value, PG_NUMERIC_LONGEST_TEXT);
   switch (written.kind) {
     case 'text':
       return written.text;
+    case 'beyond-bound':
+      throw errorBigDecimalBeyondNumeric(PG_NUMERIC_BIGDECIMAL_CODEC_ID, {
+        shown: written.shown,
+        integerDigits: written.integerDigits,
+        fractionDigits: written.fractionDigits,
+        longest: PG_NUMERIC_LONGEST_TEXT,
+      });
     case 'another-copy':
       throw errorBigDecimalOfAnotherCopy(PG_NUMERIC_BIGDECIMAL_CODEC_ID);
     case 'wrong-type':

@@ -12,17 +12,79 @@ export function bigDecimalFromText(text: string): BigDecimal | undefined {
   return plain === undefined ? undefined : new BigDecimal(plain);
 }
 
+export interface DecimalTextBound {
+  readonly integerDigits: number;
+  readonly fractionDigits: number;
+}
+
 export type BigDecimalToTextResult = NonExhaustive<
   | { readonly kind: 'text'; readonly text: string }
+  | {
+      readonly kind: 'beyond-bound';
+      readonly integerDigits: number;
+      readonly fractionDigits: number;
+      readonly significantDigits: number;
+      readonly exponent: number;
+      readonly shown: string;
+    }
   | { readonly kind: 'another-copy' }
   | { readonly kind: 'wrong-type'; readonly received: string },
   'kind'
 >;
 
-export function bigDecimalToText(value: unknown): BigDecimalToTextResult {
-  if (isBigDecimal(value)) return { kind: 'text', text: value.toString() };
+export function bigDecimalToText(value: unknown, bound: DecimalTextBound): BigDecimalToTextResult {
+  if (isBigDecimal(value)) return finiteTextWithin(value, bound);
   if (isBigDecimalOfAnotherCopy(value)) return { kind: 'another-copy' };
   return { kind: 'wrong-type', received: describeValue(value) };
+}
+
+function finiteTextWithin(value: BigDecimal, bound: DecimalTextBound): BigDecimalToTextResult {
+  if (!value.isFinite()) return { kind: 'text', text: value.toString() };
+  const { digits, exponent } = bigDecimalSignificand(value);
+  const integerDigits = Math.max(0, digits.length + exponent);
+  const fractionDigits = Math.max(0, -exponent);
+  if (integerDigits > bound.integerDigits || fractionDigits > bound.fractionDigits) {
+    return {
+      kind: 'beyond-bound',
+      integerDigits,
+      fractionDigits,
+      significantDigits: digits.length,
+      exponent,
+      shown: shownBigDecimal(value),
+    };
+  }
+  return { kind: 'text', text: value.toString() };
+}
+
+function bigDecimalSignificand(value: BigDecimal): DecimalSignificand {
+  const mantissa = value._mantissa;
+  if (mantissa === 0n) return { negative: false, digits: '0', exponent: 0 };
+  const negative = mantissa < 0n;
+  return {
+    negative,
+    digits: (negative ? -mantissa : mantissa).toString(),
+    exponent: value._exponent,
+  };
+}
+
+function plainTextLength({ negative, digits, exponent }: DecimalSignificand): number {
+  const sign = negative ? 1 : 0;
+  if (exponent >= 0) return sign + digits.length + exponent;
+  const integerDigits = Math.max(1, digits.length + exponent);
+  return (
+    sign +
+    integerDigits +
+    1 +
+    Math.max(digits.length, -exponent) -
+    Math.max(0, digits.length + exponent)
+  );
+}
+
+export function shownBigDecimal(value: BigDecimal): string {
+  if (!value.isFinite()) return value.toString();
+  const significand = bigDecimalSignificand(value);
+  if (plainTextLength(significand) <= SHOWN_TEXT_LIMIT) return value.toString();
+  return shownSignificand(significand);
 }
 
 function isBigDecimalOfAnotherCopy(value: unknown): boolean {
@@ -55,7 +117,10 @@ export function decimalTextSignificand(text: string): DecimalSignificand {
 
 export function shownDecimalText(text: string): string {
   if (text.length <= SHOWN_TEXT_LIMIT) return text;
-  const { negative, digits, exponent } = decimalTextSignificand(text);
+  return shownSignificand(decimalTextSignificand(text));
+}
+
+function shownSignificand({ negative, digits, exponent }: DecimalSignificand): string {
   const largest = exponent + digits.length - 1;
   const shown = digits.slice(0, SHOWN_SIGNIFICANT_DIGITS);
   const afterPoint = shown.length > 1 ? `.${shown.slice(1)}` : '';

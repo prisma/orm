@@ -384,15 +384,32 @@ const DECIMAL128_SIGNIFICANT_DIGITS = 34;
 const DECIMAL128_LARGEST_PLACE = 6144;
 const DECIMAL128_SMALLEST_PLACE = -6176;
 
+export const DECIMAL128_LONGEST_TEXT = {
+  integerDigits: DECIMAL128_LARGEST_PLACE + 1,
+  fractionDigits: -DECIMAL128_SMALLEST_PLACE,
+} as const;
+
 export function refuseBigDecimalOutsideDecimal128(codecId: string, text: string): never {
   const { digits, exponent } = decimalTextSignificand(text);
+  return refuseSignificandOutsideDecimal128(codecId, {
+    shown: shownDecimalText(text),
+    significantDigits: digits.length,
+    exponent,
+  });
+}
+
+export function refuseSignificandOutsideDecimal128(
+  codecId: string,
+  value: { readonly shown: string; readonly significantDigits: number; readonly exponent: number },
+): never {
+  const { significantDigits, exponent } = value;
   const broken = [
-    ...(digits.length > DECIMAL128_SIGNIFICANT_DIGITS
+    ...(significantDigits > DECIMAL128_SIGNIFICANT_DIGITS
       ? [
-          `it has ${digits.length} significant digits, and a Decimal128 holds at most ${DECIMAL128_SIGNIFICANT_DIGITS}`,
+          `it has ${significantDigits} significant digits, and a Decimal128 holds at most ${DECIMAL128_SIGNIFICANT_DIGITS}`,
         ]
       : []),
-    ...(exponent + digits.length - 1 > DECIMAL128_LARGEST_PLACE
+    ...(exponent + significantDigits - 1 > DECIMAL128_LARGEST_PLACE
       ? [
           'its magnitude is above 9.999999999999999999999999999999999E+6144, the largest a Decimal128 holds',
         ]
@@ -404,11 +421,9 @@ export function refuseBigDecimalOutsideDecimal128(codecId: string, text: string)
       : []),
   ];
   if (broken.length === 0) {
-    throw new InvariantError(
-      `Decimal128 refused ${shownDecimalText(text)}, which breaks none of its limits.`,
-    );
+    throw new InvariantError(`Decimal128 refused ${value.shown}, which breaks none of its limits.`);
   }
-  throw errorBigDecimalNotDecimal128(codecId, shownDecimalText(text), broken);
+  throw errorBigDecimalNotDecimal128(codecId, value.shown, broken);
 }
 
 export function decimal128Decode(codecId: string, wire: Decimal128): string {
