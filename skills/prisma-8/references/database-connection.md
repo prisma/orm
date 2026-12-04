@@ -6,6 +6,8 @@ Use this reference when setup has no connection string, or an operation fails wi
 
 Read `prisma.config.ts`, the runtime setup and the project's environment instructions. Check which database package is installed, which connection setting each entry point reads, and whether that environment variable is loaded in the process that failed. A `.env` file does nothing unless the process loads it, for example through `import 'dotenv/config'` before reading `process.env`.
 
+For a database-connected CLI command that supports `--db <url>`, that flag overrides the configured connection for that invocation. For example, with the intended URL already in `DATABASE_URL`, run `pnpm prisma db verify --db "$DATABASE_URL"`. The application's runtime still uses its own configured connection; a CLI override does not update it.
+
 - **A database already exists:** use it. Recover the intended connection string and fix environment loading, credentials or network access. Do not replace the database or change its provider to resolve a missing variable or connection error. If the error reports a missing driver, configure that driver; a new connection string alone will not fix it.
 - **A local server or container is stopped:** start the intended server and check the host and port. A refused localhost connection is not evidence that a new database is needed.
 - **The user already chose a provider or local-only setup:** complete that choice. Keep the selected engine too: a MongoDB, SQLite, MySQL or MariaDB project does not need a PostgreSQL database to resolve its connection error.
@@ -25,7 +27,9 @@ Use the returned `connectionString` for the new database. Do not invent a URL, p
 
 Show the user the returned `claimUrl` and `deletionDate`. By default the unclaimed database is deleted after **72 hours**; opening the claim URL and claiming it with a free Prisma account keeps it. Do not report the database as permanent before the claim is complete. See the [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db) for the claim flow.
 
-After configuring the connection, retry the original operation against that same database. Reuse it when a later step fails; creating another database does not fix configuration, migrations or existing data. For a new empty database in a scaffolded project, continue with `pnpm prisma db init` and the [quickstart's first query](quickstart.md#your-first-arc--connect-write-read). Confirm that the query succeeds before reporting the application as connected.
+Once the connection is configured, return to the workflow that sent you here. For the [greenfield quickstart](quickstart.md#workflow--greenfield), continue at its second database step; that workflow owns initialization and the first query, so do not repeat them in this reference. If starting here directly with an empty database in a scaffolded project, follow [quickstart Step 2](quickstart.md#step-2--get-the-users-app-connected-and-round-tripping), then its query check. Confirm that the query succeeds before reporting the application as connected.
+
+If recovering a failed command, retry the original operation against the same database. Reuse it when a later step fails; creating another database does not fix configuration, migrations or existing data.
 
 If a database already has a schema but the project has no Prisma contract, use the [brownfield adoption path](quickstart.md#workflow--brownfield-db-existing-database-no-contract). If a Prisma contract already exists, keep it and retry the operation that failed; follow [`debug.md`](debug.md) for any remaining signature or drift error. Do not re-scaffold or infer over an existing contract just to repair a connection.
 
