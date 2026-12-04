@@ -766,7 +766,7 @@ describe('SQLite adapter', () => {
       const { sql } = adapter.lower(ast, { contract });
 
       expect(sql).toBe(
-        `SELECT random() AS "zero", CASE WHEN (lower("user"."email") = ?1) THEN CAST(concat("user"."email", ?2) AS text) WHEN "user"."metadata" IS NULL THEN coalesce("user"."email", 'missing') ELSE CAST(?3 AS text) END IS NOT NULL AS "decision" FROM "user"`,
+        `SELECT random() AS "zero", (CASE WHEN (lower("user"."email") = ?1) THEN CAST(concat("user"."email", ?2) AS text) WHEN ("user"."metadata" IS NULL) THEN coalesce("user"."email", 'missing') ELSE CAST(?3 AS text) END IS NOT NULL) AS "decision" FROM "user"`,
       );
     });
 
@@ -797,7 +797,7 @@ describe('SQLite adapter', () => {
       ]);
 
       expect(adapter.lower(ast, { contract }).sql).toBe(
-        `SELECT ${sql} IS NOT NULL AS "value" FROM "user"`,
+        `SELECT (${sql} IS NOT NULL) AS "value" FROM "user"`,
       );
     });
 

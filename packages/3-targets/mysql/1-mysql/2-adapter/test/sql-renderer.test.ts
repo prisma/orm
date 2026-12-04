@@ -217,7 +217,7 @@ describe('MySQL lowering of a select', () => {
       'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ST_GeomFromText(?1))',
     );
     expect(where('x/compared@1')()).toBe(
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ((?1 = 1)))',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = (?1 = 1))',
     );
     expect(where('x/dropped@1')).toThrow(refusal('x/dropped@1'));
     expect(where('x/twice@1')).toThrow(refusal('x/twice@1'));
@@ -422,7 +422,7 @@ describe('MySQL lowering of expressions', () => {
       whereOf(AndExpr.of([])),
       whereOf(OrExpr.of([])),
     ]).toEqual([
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE ((`user`.`email` IS NULL OR `user`.`id` IS NOT NULL) AND NOT (EXISTS (SELECT `user`.`id` AS `id` FROM `user`)) AND NOT EXISTS (SELECT `user`.`id` AS `id` FROM `user`))',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (((`user`.`email` IS NULL) OR (`user`.`id` IS NOT NULL)) AND (NOT (EXISTS (SELECT `user`.`id` AS `id` FROM `user`))) AND (NOT EXISTS (SELECT `user`.`id` AS `id` FROM `user`)))',
       'SELECT `user`.`id` AS `id` FROM `user` WHERE TRUE',
       'SELECT `user`.`id` AS `id` FROM `user` WHERE FALSE',
     ]);
@@ -476,7 +476,7 @@ describe('MySQL lowering of expressions', () => {
       'SELECT LOWER(`user`.`email`) AS `v`',
       'SELECT CAST(`user`.`id` AS CHAR) AS `v`',
       'SELECT CASE WHEN (`user`.`id` = 1) THEN 10 ELSE 20 END AS `v`',
-      'SELECT CASE WHEN `user`.`id` IS NULL THEN `user`.`id` END AS `v`',
+      'SELECT CASE WHEN (`user`.`id` IS NULL) THEN `user`.`id` END AS `v`',
       'SELECT (SELECT `user`.`id` AS `id` FROM `user`) AS `v`',
     ]);
   });
@@ -508,7 +508,7 @@ describe('MySQL lowering of expressions', () => {
       whereOf(NullCheckExpr.isNull(lowerEmail)),
     ]).toEqual([
       'SELECT `user`.`id` AS `id` FROM `user` WHERE ((CONCAT(LOWER(`user`.`email`), ?1)) = 1)',
-      'SELECT `user`.`id` AS `id` FROM `user` WHERE (CONCAT(LOWER(`user`.`email`), ?1)) IS NULL',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE ((CONCAT(LOWER(`user`.`email`), ?1)) IS NULL)',
     ]);
   });
 
@@ -662,7 +662,7 @@ describe('MySQL lowering of NULLS FIRST and NULLS LAST', () => {
       OrderByItem.desc(id, { nulls: 'first' }),
     ]);
     expect(sqlOf(ast)).toBe(
-      'SELECT `user`.`id` AS `id` FROM `user` ORDER BY `user`.`email` IS NULL ASC, `user`.`email` ASC, `user`.`id` IS NULL DESC, `user`.`id` DESC',
+      'SELECT `user`.`id` AS `id` FROM `user` ORDER BY (`user`.`email` IS NULL) ASC, `user`.`email` ASC, (`user`.`id` IS NULL) DESC, `user`.`id` DESC',
     );
   });
 
@@ -671,7 +671,7 @@ describe('MySQL lowering of NULLS FIRST and NULLS LAST', () => {
       OrderByItem.asc(BinaryExpr.eq(id, ParamRef.of(1)), { nulls: 'last' }),
     ]);
     expect(lower(ast)).toEqual({
-      sql: 'SELECT `user`.`id` AS `id` FROM `user` ORDER BY (`user`.`id` = ?1) IS NULL ASC, (`user`.`id` = ?1) ASC',
+      sql: 'SELECT `user`.`id` AS `id` FROM `user` ORDER BY ((`user`.`id` = ?1) IS NULL) ASC, (`user`.`id` = ?1) ASC',
       params: [{ kind: 'literal', value: 1 }],
     });
   });

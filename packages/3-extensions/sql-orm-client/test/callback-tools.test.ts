@@ -67,7 +67,7 @@ describe('where with fns and indexes', () => {
       );
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (("users"."name" = $1) AND NOT (${searchOf('users')} @@ (websearch_to_tsquery('english', $2))))`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (("users"."name" = $1) AND (NOT (${searchOf('users')} @@ (websearch_to_tsquery('english', $2)))))`,
     );
   });
 
@@ -97,7 +97,7 @@ describe('where with fns and indexes', () => {
       );
 
     expect(usersSql(users.state)).toBe(
-      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE EXISTS (SELECT "users_2"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_2" WHERE (("users_2"."invited_by_id" = "users"."id") AND (${searchOf('users_2')} @@ (websearch_to_tsquery('english', $1)))))`,
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE (EXISTS (SELECT "users_2"."invited_by_id" AS "_exists" FROM "public"."users" AS "users_2" WHERE (("users_2"."invited_by_id" = "users"."id") AND (${searchOf('users_2')} @@ (websearch_to_tsquery('english', $1))))))`,
     );
   });
 

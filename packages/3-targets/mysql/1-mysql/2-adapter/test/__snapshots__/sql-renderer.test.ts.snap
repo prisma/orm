@@ -36,14 +36,14 @@ exports[`MySQL lowering of NULLS FIRST and NULLS LAST > binds a param the sort k
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY (\`user\`.\`id\` = ?1) IS NULL ASC, (\`user\`.\`id\` = ?1) ASC",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY ((\`user\`.\`id\` = ?1) IS NULL) ASC, (\`user\`.\`id\` = ?1) ASC",
 }
 `;
 
 exports[`MySQL lowering of NULLS FIRST and NULLS LAST > leads with an IS NULL sort key, since MySQL has no NULLS clause 1`] = `
 {
   "params": [],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY \`user\`.\`email\` IS NULL ASC, \`user\`.\`email\` ASC, \`user\`.\`id\` IS NULL DESC, \`user\`.\`id\` DESC",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY (\`user\`.\`email\` IS NULL) ASC, \`user\`.\`email\` ASC, (\`user\`.\`id\` IS NULL) DESC, \`user\`.\`id\` DESC",
 }
 `;
 
@@ -440,7 +440,7 @@ exports[`MySQL lowering of a statement embedded in raw SQL > splices a select in
 exports[`MySQL lowering of expressions > renders AND, OR, NOT, null checks and EXISTS, and empty AND and OR as constants 1`] = `
 {
   "params": [],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((\`user\`.\`email\` IS NULL OR \`user\`.\`id\` IS NOT NULL) AND NOT (EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`)) AND NOT EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (((\`user\`.\`email\` IS NULL) OR (\`user\`.\`id\` IS NOT NULL)) AND (NOT (EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`))) AND (NOT EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`)))",
 }
 `;
 
@@ -547,7 +547,7 @@ exports[`MySQL lowering of expressions > renders an identifier, a function call,
 exports[`MySQL lowering of expressions > renders an identifier, a function call, a cast, a CASE and a scalar subquery 5`] = `
 {
   "params": [],
-  "sql": "SELECT CASE WHEN \`user\`.\`id\` IS NULL THEN \`user\`.\`id\` END AS \`v\`",
+  "sql": "SELECT CASE WHEN (\`user\`.\`id\` IS NULL) THEN \`user\`.\`id\` END AS \`v\`",
 }
 `;
 
@@ -578,7 +578,7 @@ exports[`MySQL lowering of expressions > renders an operation from its template,
       "value": "x",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (CONCAT(LOWER(\`user\`.\`email\`), ?1)) IS NULL",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((CONCAT(LOWER(\`user\`.\`email\`), ?1)) IS NULL)",
 }
 `;
 

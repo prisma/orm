@@ -135,7 +135,7 @@ describe('PostgresMigrationPlanner - integration (existing schemas)', { concurre
     const addEmailOperation = planOps.find((op) => op.id === 'column.user.email');
     expect(addEmailOperation).toBeDefined();
     expect(addEmailOperation?.precheck.map((step) => step.sql)).toContain(
-      'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "user" LIMIT 1) AS "result"',
+      'SELECT (NOT EXISTS (SELECT 1 AS "one" FROM "user" LIMIT 1)) AS "result"',
     );
     expect(addEmailOperation?.execute.map((step) => step.sql)).toEqual([
       'ALTER TABLE "user" ADD COLUMN "email" text NOT NULL',

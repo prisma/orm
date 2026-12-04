@@ -72,7 +72,7 @@ describe('table aliases in includes', () => {
     expect(sql).toContain('FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND');
     expect(sql).toContain('FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id"');
     expect(sql).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts_2"."id" AS "id" FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts"."user_id" AS "_exists" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $1)))"`,
+      `"SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts_2"."id" AS "id" FROM "public"."posts" AS "posts_2" WHERE ("posts_2"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE (EXISTS (SELECT "posts"."user_id" AS "_exists" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $1))))"`,
     );
   });
 
@@ -87,7 +87,7 @@ describe('table aliases in includes', () => {
     expect(sql).toContain('FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")');
     expect(sql).toContain('FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id"');
     expect(sql).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE EXISTS (SELECT "posts_2"."user_id" AS "_exists" FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id" = "users"."id") AND ("posts_2"."views" > $1)))"`,
+      `"SELECT "users"."id" AS "id", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")) AS "posts__rows") AS "posts" FROM "public"."users" WHERE (EXISTS (SELECT "posts_2"."user_id" AS "_exists" FROM "public"."posts" AS "posts_2" WHERE (("posts_2"."user_id" = "users"."id") AND ("posts_2"."views" > $1))))"`,
     );
   });
 
@@ -154,7 +154,7 @@ describe('table aliases in includes', () => {
     expect(sql).toContain('"users_2"."invited_by_id" = "users"."id"');
     expect(sql).not.toContain('"users_3"');
     expect(sql).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id", (SELECT json_build_object('byAuthor', "posts__combine__byAuthor"."posts", 'authored', "posts__combine__authored"."posts") AS "posts" FROM (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND EXISTS (SELECT "users_2"."id" AS "_exists" FROM "public"."users" AS "users_2" WHERE ("users_2"."id" = "posts"."user_id")))) AS "posts__rows") AS "posts__combine__byAuthor" INNER JOIN (SELECT json_build_object('value', CAST(COUNT(*) AS text)) AS "posts" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND EXISTS (SELECT "users_2"."id" AS "_exists" FROM "public"."users" AS "users_2" WHERE ("users_2"."id" = "posts"."user_id")))) AS "posts__combine__authored" ON TRUE) AS "posts", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id")), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id" FROM "public"."users" AS "users_2" WHERE ("users_2"."invited_by_id" = "users"."id")) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users""`,
+      `"SELECT "users"."id" AS "id", (SELECT json_build_object('byAuthor', "posts__combine__byAuthor"."posts", 'authored', "posts__combine__authored"."posts") AS "posts" FROM (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id")), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND (EXISTS (SELECT "users_2"."id" AS "_exists" FROM "public"."users" AS "users_2" WHERE ("users_2"."id" = "posts"."user_id"))))) AS "posts__rows") AS "posts__combine__byAuthor" INNER JOIN (SELECT json_build_object('value', CAST(COUNT(*) AS text)) AS "posts" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND (EXISTS (SELECT "users_2"."id" AS "_exists" FROM "public"."users" AS "users_2" WHERE ("users_2"."id" = "posts"."user_id"))))) AS "posts__combine__authored" ON TRUE) AS "posts", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id")), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id" FROM "public"."users" AS "users_2" WHERE ("users_2"."invited_by_id" = "users"."id")) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users""`,
     );
   });
 

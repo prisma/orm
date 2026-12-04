@@ -267,7 +267,7 @@ describe('Postgres adapter', () => {
     const lowered = adapter.lower(ast, { contract, params: [] });
 
     expect(lowered.sql).toBe(
-      `SELECT random() AS "zero", CASE WHEN (lower("user"."email") = $1) THEN CAST(concat("user"."email", $2) AS text) WHEN "user"."profile" IS NULL THEN coalesce("user"."email", 'missing') ELSE CAST($3 AS text) END IS NOT NULL AS "decision" FROM "user"`,
+      `SELECT random() AS "zero", (CASE WHEN (lower("user"."email") = $1) THEN CAST(concat("user"."email", $2) AS text) WHEN ("user"."profile" IS NULL) THEN coalesce("user"."email", 'missing') ELSE CAST($3 AS text) END IS NOT NULL) AS "decision" FROM "user"`,
     );
   });
 
@@ -298,7 +298,7 @@ describe('Postgres adapter', () => {
     ]);
 
     expect(adapter.lower(ast, { contract, params: [] }).sql).toBe(
-      `SELECT ${sql} IS NOT NULL AS "value" FROM "user"`,
+      `SELECT (${sql} IS NOT NULL) AS "value" FROM "user"`,
     );
   });
 
@@ -493,9 +493,9 @@ describe('Postgres adapter', () => {
       [
         'SELECT DISTINCT ON ("user"."email") "user"."id" AS "id"',
         'FROM "user"',
-        'WHERE (NOT EXISTS (SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id"))',
-        'AND (vector_length("user"."vector")) IS NULL',
-        'AND ((SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id"))) IS NOT NULL',
+        'WHERE ((NOT EXISTS (SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id")))',
+        'AND ((vector_length("user"."vector")) IS NULL)',
+        'AND ((SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."userId" = "user"."id")) IS NOT NULL)',
         'AND ("user"."profile" = $1::jsonb)',
         'AND ("user"."metadata" = $2::json)',
         'AND FALSE',
@@ -927,9 +927,9 @@ describe('Postgres adapter', () => {
 
     const sql = adapter.lower(ast, { contract, params: [] }).sql;
 
-    expect(sql).toContain('("user"."id" = 1) IS NULL');
-    expect(sql).toContain('((("user"."id" = 1))) IS NOT NULL');
-    expect(sql).toContain('"user"."email" IS NULL');
+    expect(sql).toContain('(("user"."id" = 1) IS NULL)');
+    expect(sql).toContain('((("user"."id" = 1)) IS NOT NULL)');
+    expect(sql).toContain('("user"."email" IS NULL)');
   });
 });
 

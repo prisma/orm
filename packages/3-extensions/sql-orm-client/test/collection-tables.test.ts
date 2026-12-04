@@ -124,7 +124,7 @@ describe('aliased tables in collection state', () => {
       params: plan.params,
     }).sql;
     expect(sql).toMatchInlineSnapshot(
-      `"UPDATE "public"."tasks" SET "title" = $1 WHERE EXISTS (SELECT "tasks_3"."id" AS "id" FROM "public"."tasks" AS "tasks_3" INNER JOIN "public"."features" ON "tasks_3"."id" = "features"."id" WHERE (("tasks_3"."id" = "tasks"."id") AND ("tasks"."type" = $2) AND EXISTS (SELECT "tasks_2"."parent_id" AS "_exists" FROM "public"."tasks" AS "tasks_2" WHERE ("tasks_2"."parent_id" = "tasks"."id"))))"`,
+      `"UPDATE "public"."tasks" SET "title" = $1 WHERE (EXISTS (SELECT "tasks_3"."id" AS "id" FROM "public"."tasks" AS "tasks_3" INNER JOIN "public"."features" ON "tasks_3"."id" = "features"."id" WHERE (("tasks_3"."id" = "tasks"."id") AND ("tasks"."type" = $2) AND (EXISTS (SELECT "tasks_2"."parent_id" AS "_exists" FROM "public"."tasks" AS "tasks_2" WHERE ("tasks_2"."parent_id" = "tasks"."id"))))))"`,
     );
     expect(plan.params).toEqual(['Queued', 'feature']);
   });
