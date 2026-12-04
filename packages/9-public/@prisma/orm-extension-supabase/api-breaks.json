@@ -259,5 +259,59 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c9a7eef3dc87a906",
     "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./runtime",
+    "export": "RoleSession",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f33b5d3ca8acc8b8",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRoleScope",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "540b136bad60c540",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntime",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "120bee8b7948371d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseSchemasContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "417995685e3d3bd9",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3cefff85226a1cbb",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   }
 ]
