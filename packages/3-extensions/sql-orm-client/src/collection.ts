@@ -7,6 +7,7 @@ import type {
 import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
 import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
+import { objectMemberNames } from '@internal/sql-operations';
 import {
   BinaryExpr,
   isWhereExpr,
@@ -2861,13 +2862,6 @@ export type ReservedCollectionMemberName = (typeof reservedCollectionMembers)[nu
  */
 export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
   reservedCollectionMembers,
-);
-
-/**
- * The members every object inherits from `Object.prototype`, such as `valueOf` and `toString`. A contributed aggregate operation may not take one of these names either: a reducer of that name would replace the member for any code that reads it from the collection.
- */
-export const objectMemberNames: ReadonlySet<string> = new Set(
-  Object.getOwnPropertyNames(Object.prototype),
 );
 
 /**

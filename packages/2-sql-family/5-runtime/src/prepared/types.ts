@@ -13,6 +13,7 @@ import type {
   CodecTypesBase,
   CodecValue,
   Expression,
+  ListScopeField,
 } from '@internal/sql-relational-core/expression';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -50,12 +51,9 @@ type DeclaredElementNullable<M> = M extends { readonly elementNullable: boolean 
 
 export type BindSiteParams<D> = {
   readonly [K in keyof D]: D[K] extends { readonly many: infer M }
-    ? Expression<{
-        codecId: DeclaredCodecId<D[K]>;
-        nullable: DeclaredNullable<D[K]>;
-        many: true;
-        elementNullable: DeclaredElementNullable<M>;
-      }>
+    ? Expression<
+        ListScopeField<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, DeclaredElementNullable<M>>
+      >
     : Expression<{
         codecId: DeclaredCodecId<D[K]>;
         nullable: DeclaredNullable<D[K]>;

@@ -54,6 +54,7 @@ import { assertDescriptorSelfConsistency } from '@internal/migration-tools/space
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
+import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
 import type {
   AnyQueryAst,
   DdlNode,
@@ -555,6 +556,17 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 
   assertNoCrossSpaceFkReverseReferences(extensions);
   assertPackEntitiesDeclaredOnce(extensions, stack.authoringContributions.entityTypes);
+  settleSqlQueryOperations(
+    {
+      target: blindCast<
+        SqlControlTargetDescriptor<TTargetId, unknown>,
+        'reading the optional target-descriptor queryOperations hook'
+      >(target),
+      adapter,
+      extensions,
+    },
+    stack.codecDescriptors,
+  );
 
   const { codecTypeImports, extensionIds } = stack;
 

@@ -2864,12 +2864,18 @@ importers:
 
   packages/2-sql-family/1-core/operations:
     dependencies:
+      '@internal/framework-components':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/1-core/framework-components
       '@internal/operations':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/operations
       '@internal/sql-contract':
         specifier: workspace:8.0.0-rc.28
         version: link:../contract
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/0-foundation/utils
       arktype:
         specifier: ^2.2.9
         version: 2.2.10
@@ -4464,6 +4470,9 @@ importers:
       '@internal/sql-contract-psl':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/2-authoring/contract-psl
+      '@internal/sql-operations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../2-sql-family/1-core/operations
       '@prisma/cli-engine':
         specifier: 0.10.4
         version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
@@ -4708,6 +4717,9 @@ importers:
       '@internal/driver-mysql':
         specifier: workspace:8.0.0-rc.28
         version: link:../../1-mysql/3-driver
+      '@internal/sql-operations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../2-sql-family/1-core/operations
       '@internal/sql-schema-ir':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/1-core/schema-ir
