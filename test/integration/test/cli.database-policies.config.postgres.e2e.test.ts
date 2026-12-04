@@ -16,6 +16,7 @@ import {
 } from './utils/database-policies-journey';
 import {
   runContractEmit,
+  runDbInit,
   runDbSign,
   runDbUpdate,
   runDbVerify,
@@ -67,7 +68,7 @@ withTempDir(({ createTempDir }) => {
 
   describe('the policies in prisma.config (PostgreSQL)', () => {
     it(
-      'keeps the policies of a database with no application signature: db update and db sign are refused',
+      'keeps the policies of a database with no application signature: db init, db update and db sign are refused',
       async () => {
         await withProject(async (project) => {
           await migrationsOnlyDatabase(project);
@@ -75,10 +76,25 @@ withTempDir(({ createTempDir }) => {
           writeContract(project, 'next');
           expect((await runContractEmit(project.ctx)).exitCode).toBe(0);
 
+          const initDryRun = await runDbInit(project.ctx, ['--dry-run', '--json']);
+          const init = await runDbInit(project.ctx, ['--json']);
           const update = await runDbUpdate(project.ctx, ['--json']);
           const sign = await runDbSign(project.ctx, ['--json']);
 
-          expect({ update: errorOf(update), sign: errorOf(sign) }).toMatchObject({
+          expect({
+            initDryRun: errorOf(initDryRun),
+            init: errorOf(init),
+            update: errorOf(update),
+            sign: errorOf(sign),
+          }).toMatchObject({
+            initDryRun: {
+              code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+              why: 'The database records change: migrate, so db init may not move it.',
+            },
+            init: {
+              code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+              why: 'The database records change: migrate, so db init may not move it.',
+            },
             update: {
               code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
               why: 'The database records change: migrate, so db update may not move it.',
@@ -88,11 +104,15 @@ withTempDir(({ createTempDir }) => {
               why: 'The database records change: migrate, so db sign may not sign it.',
             },
           });
-          const advice = `${update.stdout}${update.stderr}${sign.stdout}${sign.stderr}`;
-          expect(advice).not.toMatch(/--force|--permit-policy-change|db sign </);
-          expect(advice).toContain(
-            "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+          const advice = [initDryRun, init, update, sign].map(
+            (run) => `${run.stdout}${run.stderr}`,
           );
+          for (const text of advice) {
+            expect(text).not.toMatch(/--force|--permit-policy-change|db sign </);
+            expect(text).toContain(
+              "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+            );
+          }
           const signatures = await sql(project.connection, 'select space from prisma.signatures');
           expect(signatures.rows).toEqual([{ space: '_prisma' }]);
         });

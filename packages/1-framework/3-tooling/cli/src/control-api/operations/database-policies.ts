@@ -65,6 +65,7 @@ export interface CheckedDatabasePolicies {
 
 const STRATEGY_OF: Record<ChangePolicyCheckedCommand, ChangeStrategy> = {
   'db migrate': 'migrate',
+  'db init': 'reconcile',
   'db update': 'reconcile',
   'db sign': 'reconcile',
 };
