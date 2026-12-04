@@ -38,6 +38,7 @@ Slice-specific done conditions of [`spec.md`](./spec.md), one row each.
 - 2026-12-03, dispatch 5, round 2: verdict ANOTHER ROUND NEEDED accepted. F7 goes to the implementer as filed: the Postgres test moves out of `ports/` to the ORM client's integration tests and keeps using the port's fixture.
 - 2026-12-03, dispatch 5, round 3: verdict SATISFIED accepted as it stands; no open finding.
 - 2026-12-03: the operator said to open the pull request and to update the project plan. `plan.md`: slice 2's entry names the tests of a field comparison as an update value, and slice 8's entry no longer lists them. The whole integration suite was not run locally (a hook refuses it); the pull request description says so.
+- 2026-12-03 and 2026-12-04, walkthrough of pull request 31353 with the operator. The operator asked for four changes to the code and two plan entries; the slice spec lists them under "Open questions", and dispatch 6 (`dispatches/06-walkthrough-changes.md`) makes the code changes. The plan entries (slices 12 and 13) are committed. The integration suite was not run locally; the pull request's checks passed on head 82444a7d4d669 before these changes.
 
 ## Findings log
 

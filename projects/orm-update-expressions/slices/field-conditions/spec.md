@@ -36,7 +36,7 @@ A comparison method on a field of the model accessor returns `FunctionCondition<
 
 - An expression whose nullability is the wide `boolean` counts as nullable, as in slice 1.
 - Every argument a comparison accepts today is still accepted, and no new argument is accepted. `p.id.eq(null)` on a non-null field stays a compile error.
-- At run time the result is an expression whose `returnType.codecId` is the id `booleanCodecIdOf(context)` returns and whose `returnType.nullable` follows the same table, read from the field's column and from the values passed. When the type says nullable because a variable may hold `null` and the value passed is not `null`, the run-time value says not nullable.
+- At run time the result is an expression whose `returnType.codecId` is the id `booleanCodecIdOf(context)` returns and whose `returnType.nullable` follows the same table, read from the field's column and from the values passed. When the type says nullable because a variable may hold `null` and the value passed is not `null`, the run-time value says not nullable. For `in` and `notIn` the run-time value has the field's nullability and the elements of the list are not read (operator, 2026-12-04): the types refuse a `null` element on a field that is not nullable, except on a field whose value type includes `null`, such as a `jsonb` field, where the type says nullable and the run-time value does not. `booleanCodecIdOf` keeps the id it found for an execution context, so a comparison does not search the stack's codecs on every call.
 - The syntax tree a comparison builds does not change. `buildAst()` of the result is the node the method returns today.
 
 ### The type of the comparison methods
@@ -68,7 +68,7 @@ Those rows state the value at run time. The type agrees with them when the decla
 - The functions have no contract, so they take the codec id from their operands (project spec, decision 17). `and(p.title)` compiles and returns an expression of the text codec; `where` rejects it.
 - At run time the result's `returnType.codecId` is the first operand's.
 - In the third row of the second table the types cannot tell which value the call returns: the array may be empty, and a `Condition<Contract>` may be a node. The result is typed as either, so `and(...conds).not()` and a read of `.exprs` stop compiling; `not(and(...conds))` is written instead. `where`, a relation filter and the three functions accept the result when the operands are conditions of the contract.
-- The last declared signature accepts a node or an expression of any codec that is not a list. `Parameters<typeof and>[number]`, which `@prisma/orm-better-auth` uses, reads that signature.
+- `and` and `or` have two declared signatures each: typed operands, and everything else. `Parameters<typeof and>[number]` is `unknown`; code that needs the operand type writes `Condition<Contract>`.
 
 ### `Condition` and what `where` accepts
 
@@ -135,7 +135,7 @@ One statement, applied to the comparisons on a field and to the three helpers th
 | A comparison takes another field as its operand through a type that requires the operand to have `isNull` (`NullableColumnOperand`, `HasComparisonMethods` in `types.ts`) | Keep `p.a.gt(p.b)` compiling | The check must not depend on what `isNull` returns. |
 | A nullable prepared parameter as the operand of `eq` or `neq` compiles to `IS NOT DISTINCT FROM`, which is never `NULL` | Typed and built nullable by the table; no special case | The type is wider than the value, which is the safe direction. |
 | Code generic over the contract, such as `examples/prisma-8-demo/test/fixtures/declaration-library.ts` and a fragment declared for any model | Run the typecheck of every dependent of `sql-orm-client` | A condition's codec id is a deferred type there. It must compile without a change; if it does not, report before editing it. |
-| `@prisma/orm-better-auth` types its own `Condition` as `Parameters<typeof and>[number]` and passes the results of `and` and `or` to it | Run its typecheck | It must compile without a change to its source; if it does not, report before editing it. |
+| `@prisma/orm-better-auth` types its own `Condition` as `Parameters<typeof and>[number]` and passes the results of `and` and `or` to it | Its `Condition` becomes the ORM client's `Condition` over a generic contract (operator, 2026-12-04); run its typecheck and tests | The rest of its source compiles without a change. A third signature of `and` and `or` that existed only for `Parameters<typeof and>` is removed. |
 | A unit-test context whose descriptor registry has no boolean codec | Give the test a boolean codec | No fallback id in source, as in slice 1. |
 | Slice 3 changes `QueryOperationMethod` and `createExtensionMethodFactory` in another worktree | Do not edit either | If a change in this slice cannot be made without editing them, stop and report. |
 | `pnpm api:compat` could not install the last release on this machine during slice 1 | Try it once; if it fails, say so in the report | The break records then come from the `API compatibility` job of the pull request. |
@@ -147,7 +147,7 @@ One statement, applied to the comparisons on a field and to the three helpers th
 - [ ] Type tests show each row of the nullability table once, on one contract, with a case on both sides of each rule, and fail when the computation is replaced by a constant. On each of the three contracts, type tests in the ORM show the codec id of a field comparison and that `where` rejects a field that is not boolean.
 - [ ] Type tests show that a callback annotated as returning `Condition<Contract>` is accepted by `where`, `some`, `every` and `none`, and that `and`, `or` and `not` return a typed condition for typed operands and a node for a node operand and for no operand.
 - [ ] Unit tests show the run-time `returnType` of a comparison for each row of the table and of `and`, `or` and `not`.
-- [ ] `@prisma/orm-better-auth` and `examples/prisma-8-demo` compile without a change to their source.
+- [ ] `examples/prisma-8-demo` compiles without a change to its source, and `@prisma/orm-better-auth` with one change: the declaration of its `Condition` type.
 - [ ] Type tests show a field comparison as the value of a boolean field in the `updateAll` callback: accepted when its nullability fits the field, rejected when it is nullable and the field is not. An integration test on each target whose update-callback tests run locally shows the stored value.
 - [ ] The whole integration suite was run locally. Integration tests run only in the merge queue. The only accepted failures are the two named under "Out".
 - [ ] `pnpm api:check` passes, and `pnpm check:upgrade-coverage --mode pr --prev <base> --head HEAD` passes, with `<base>` being `0deb4904c360a` while the branch is stacked and `origin/main` after the rebase.
@@ -168,6 +168,14 @@ None. Three choices in this spec are not stated in the project spec or the plan.
 The operator made a fourth on 2026-12-03, after the review of dispatch 2 (finding F3 in `code-review.md`):
 
 - A call of `and`, `or` or `not` whose operand types do not tell a node from a typed expression is typed as either. Not chosen: keeping it typed as a node, which lets `and(...conds).not()` compile and fail at run time. Not possible in this slice: always returning an expression, because the functions have no codec id when no operand is typed.
+
+The operator made five more during the walkthrough of the pull request, on 2026-12-03 and 2026-12-04:
+
+- The two forms of the comparison methods are named `UntypedComparisonMethodFns` and `TypedComparisonMethodFns`, each with a comment that states the distinction.
+- The boolean codec id is kept per execution context.
+- At run time `in` and `notIn` have the field's nullability; the list's elements are not read. The runtime does not handle what the types do not allow.
+- `@prisma/orm-better-auth` declares its `Condition` with the ORM client's `Condition`, and the signature of `and` and `or` that existed for `Parameters<typeof and>` is removed.
+- The project plan gains slice 12 (`having` comparisons become typed, and the untyped form of the comparison methods is removed) and slice 13 (`and`, `or` and `not` take typed conditions only).
 
 ## References
 
