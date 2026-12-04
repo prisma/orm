@@ -171,7 +171,7 @@ function temporaryValueBlocks(
       case 'at-target':
         return ` No migration can be planned to choose it. ${plan.reason}.`;
       default:
-        return ` To choose the value instead, plan a migration with ${quotedPlan(plan)}, ${plan.afterPlan}.`;
+        return ` To choose the value instead, plan a migration with ${quotedPlan(plan)}; then ${plan.afterPlan}.`;
     }
   };
   const get = result.mode === 'plan' ? 'would get' : 'got';

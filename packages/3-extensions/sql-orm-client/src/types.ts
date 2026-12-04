@@ -2025,22 +2025,23 @@ export type ScalarUpdateValues<
   {
     [K in keyof FieldsOf<TContract, ModelName, NsId> & string]?:
       | FieldInputJsType<TContract, ModelName, K, NsId>
-      | Expression<{
-          codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-          nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
-          input?: FieldInputJsType<TContract, ModelName, K, NsId>;
-        }>;
+      | Expression<
+          {
+            codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+            nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
+            input?: FieldInputJsType<TContract, ModelName, K, NsId>;
+          } & ([ModelFieldDef<TContract, ModelName, K, NsId>] extends [
+            { readonly many: { readonly elementNullable: boolean } },
+          ]
+            ? unknown
+            : { many?: never })
+        >;
   } & WithoutDiscriminator<TContract, ModelName, NsId>
 >;
 
-export type ExactUpdateValues<
-  Values,
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string = never,
-> = Values &
-  ScalarUpdateValues<TContract, ModelName, NsId> & {
-    [K in Exclude<keyof Values, keyof ScalarUpdateValues<TContract, ModelName, NsId>>]: never;
+export type ExactKeys<Values, Allowed> = Values &
+  Allowed & {
+    [K in Exclude<keyof Values, keyof Allowed>]: never;
   };
 
 export type ResolvedCreateInput<
@@ -3085,15 +3086,20 @@ export type MutationCreateInputWithRelations<
 > = NestedCreateInput<TContract, ModelName, NsId> &
   AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>;
 
+type UpdateRelationFields<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = [RelationNames<TContract, ModelName, ConcreteNsId<NsId>>] extends [never]
+  ? unknown
+  : RelationMutationFields<TContract, ModelName, 'update', NsId>;
+
 export type MutationUpdateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = ClosedWhenEmpty<
-  Partial<DefaultModelInputRow<TContract, ModelName, NsId>> &
-    WithoutDiscriminator<TContract, ModelName, NsId> &
-    RelationMutationFields<TContract, ModelName, 'update', NsId>
->;
+> = ScalarUpdateValues<TContract, ModelName, NsId> &
+  UpdateRelationFields<TContract, ModelName, NsId>;
 
 type ModelRelations<
   TContract extends Contract<SqlStorage>,

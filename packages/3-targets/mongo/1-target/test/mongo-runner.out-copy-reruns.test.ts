@@ -10,7 +10,8 @@ import {
   rawAggregate,
 } from '../src/core/migrations/migration-factories';
 import {
-  execute,
+  executeFromMigrationDirectory,
+  execute as executeInSpace,
   failureFields,
   type Harness,
   makeHarness,
@@ -18,6 +19,14 @@ import {
   NOOP_SIGNATURE_OPS,
   type Row,
 } from './mongo-runner-harness';
+
+/** Runs `ops` as an application migration on disk, as every dataTransform comes from a migration.ts. */
+const execute = (
+  harness: Parameters<typeof executeInSpace>[0],
+  ops: Parameters<typeof executeInSpace>[1],
+  executionChecks?: Parameters<typeof executeInSpace>[2],
+  callbacks?: Parameters<typeof executeInSpace>[3],
+) => executeInSpace(harness, ops, executionChecks, callbacks, { dirName: '20261201T0000_change' });
 
 const FILTER = { at: { $exists: true } };
 const unionCopy = dataTransform('move Measurement to measurements', {
@@ -858,12 +867,14 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const harness = makeHarness();
     harness.driver.failAggregateWith(badValue, COPY_COUNTS.length);
 
-    const result = await execute(harness, [unionCopy, deletion]);
+    const result = await executeFromMigrationDirectory(harness, [unionCopy, deletion], {
+      dirName: '20261201T0000_measurements',
+    });
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       message:
         'Operation data_transform.move Measurement to measurements failed: MongoDB error 2 (BadValue): bad value',
-      why: "Collection measurements is as it was: an $out stage replaces it only when the whole pipeline succeeds. Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts and run the file with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      why: "Collection measurements is as it was: an $out stage replaces it only when the whole pipeline succeeds. Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
     });
   });
 });

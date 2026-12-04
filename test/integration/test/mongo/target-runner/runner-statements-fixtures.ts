@@ -239,6 +239,7 @@ export function useStatementsDatabase(dbName: string) {
       readonly policy?: MigrationOperationPolicy;
       readonly callbacks?: MigrationRunnerCallbacks;
       readonly client?: MongoClient;
+      readonly dirName?: string;
     } = {},
   ) {
     const client = options.client ?? connected();
@@ -255,11 +256,14 @@ export function useStatementsDatabase(dbName: string) {
     ).execute({
       plan,
       migrationEdges: [
-        buildFabricatedMigrationEdge({
-          currentSignatureStorageHash: from.storage.storageHash,
-          destinationStorageHash: to.storage.storageHash,
-          operationCount: operations.length,
-        }),
+        {
+          ...buildFabricatedMigrationEdge({
+            currentSignatureStorageHash: from.storage.storageHash,
+            destinationStorageHash: to.storage.storageHash,
+            operationCount: operations.length,
+          }),
+          ...dirNameOf(options.dirName, operations),
+        },
       ],
       destinationContract: to,
       policy: options.policy ?? policy,
@@ -307,4 +311,18 @@ export function useStatementsDatabase(dbName: string) {
     furtherPlanLabels,
     documents,
   };
+}
+
+/**
+ * The migration directory to run `operations` from: the one given, or, for operations with a
+ * dataTransform, which only a migration.ts on disk holds, an application migration's.
+ */
+function dirNameOf(
+  dirName: string | undefined,
+  operations: readonly AnyMongoMigrationOperation[],
+): { readonly dirName?: string } {
+  if (dirName !== undefined) return { dirName };
+  return operations.some((operation) => operation.operationClass === 'data')
+    ? { dirName: '20261201T0000_change' }
+    : {};
 }

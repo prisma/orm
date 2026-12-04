@@ -193,6 +193,21 @@ describe('resolveStatements, model renames', () => {
       );
     });
 
+    it('refuses a three-segment side that resolves both as namespace.Model.field and as Model.field with a dot, and says to change the contract source and emit it', () => {
+      const origin = contractOf({
+        a: { models: { b: { fields: ['c'] } } },
+        app: { models: { a: { fields: ['b.c'] } } },
+      });
+      const destination = contractOf({
+        a: { models: { b: { fields: ['d'] } } },
+        app: { models: { a: { fields: ['b.d'] } } },
+      });
+      const failure = expectFailure(resolve(['a.b.c:a.b.d'], origin, destination), UNRESOLVED);
+      expect(failure.fix).toBe(
+        'Rename namespace "a" or model "a" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
+      );
+    });
+
     it('refuses a two-segment side that resolves neither way, naming both attempts', () => {
       const { origin, destination } = profileToUser;
       expectFailure(

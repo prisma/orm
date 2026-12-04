@@ -1,3 +1,4 @@
+import type { MutationUpdateInput } from '@internal/sql-orm-client';
 import { describe, expect, it } from 'vitest';
 import { type PortContext, timeouts, withPostgresPort } from '../../../../../_harness/postgres';
 import type { Contract as ManyToManyContract } from '../_fixture/many_to_many/generated/contract';
@@ -8,12 +9,10 @@ import optionalChildJson from '../_fixture/parent_to_many_child_to_one_optional/
 };
 
 type Db = PortContext<Contract>['db'];
-type ChildrenUpdate = NonNullable<
-  Parameters<Db['public']['Parent']['updateFirst']>[0]['childrenOpt']
->;
+type ChildrenUpdate = NonNullable<MutationUpdateInput<Contract, 'Parent'>['childrenOpt']>;
 type ManyToManyDb = PortContext<ManyToManyContract>['db'];
 type ManyToManyChildrenUpdate = NonNullable<
-  Parameters<ManyToManyDb['public']['Parent']['updateFirst']>[0]['childrenOpt']
+  MutationUpdateInput<ManyToManyContract, 'Parent'>['childrenOpt']
 >;
 
 function childrenOf(db: Db) {

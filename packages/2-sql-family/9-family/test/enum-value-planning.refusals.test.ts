@@ -63,7 +63,7 @@ describe('planEnumValueRewrites refuses members that keep their names and move s
       kind: 'unsupportedOperation',
       summary:
         'Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.OLD" move stored values in a cycle, "active" to "old" and "old" to "active", and a rewrite of one would overwrite the other before it is read',
-      why: `${CYCLE_WHY} Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.OLD" the stored value "active", and plan and apply that; then give "Status.ACTIVE" the stored value "old", and plan again.`,
+      why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.OLD" the stored value "active"; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "old"; then run \`prisma contract emit\`; then plan again.`,
     });
   });
 
@@ -85,7 +85,7 @@ describe('planEnumValueRewrites refuses members that keep their names and move s
       kind: 'unsupportedOperation',
       summary:
         'Cannot change the stored values of enum "Status": enum values "Status.LOW", "Status.MID" and "Status.HIGH" move stored values in a cycle, 1 to 2, 2 to 3 and 3 to 1, and a rewrite of one would overwrite the other before it is read',
-      why: `${CYCLE_WHY} Make the change in two plans: first give "Status.LOW" a stored value no member stores, such as 8, and give "Status.MID" the stored value 3 and "Status.HIGH" the stored value 1, and plan and apply that; then give "Status.LOW" the stored value 2, and plan again.`,
+      why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.LOW" a stored value no member stores, such as 8, and give "Status.MID" the stored value 3 and "Status.HIGH" the stored value 1; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.LOW" the stored value 2; then run \`prisma contract emit\`; then plan again.`,
     });
   });
 
@@ -94,7 +94,7 @@ describe('planEnumValueRewrites refuses members that keep their names and move s
       kind: 'unsupportedOperation',
       summary:
         'Cannot change the stored values of enum "Status": enum values "Status.LOW" and "Status.HIGH" move stored values in a cycle, 1.5 to 2.5 and 2.5 to 1.5, and a rewrite of one would overwrite the other before it is read',
-      why: `${CYCLE_WHY} Make the change in two plans: first give "Status.LOW" a stored value no member stores, such as 3, and give "Status.HIGH" the stored value 1.5, and plan and apply that; then give "Status.LOW" the stored value 2.5, and plan again.`,
+      why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.LOW" a stored value no member stores, such as 3, and give "Status.HIGH" the stored value 1.5; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.LOW" the stored value 2.5; then run \`prisma contract emit\`; then plan again.`,
     });
   });
 });
@@ -108,7 +108,7 @@ describe('planEnumValueRewrites refuses rename statements that move stored value
       kind: 'statementRefused',
       summary:
         'Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle, "active" to "old" and "old" to "active", and a rewrite of one would overwrite the other before it is read',
-      why: `${CYCLE_WHY} Make the change in two plans: first give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active", and plan and apply that with the same statements; then give "Status.X" the stored value "old", and plan again without them.`,
+      why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active"; then run \`prisma contract emit\`; then plan and apply that with the same statements. Second, give "Status.X" the stored value "old"; then run \`prisma contract emit\`; then plan again without them.`,
       refusedStatement: rename('ACTIVE', 'X'),
     });
     expect(rewrites(plan({ ACTIVE: 'active', OLD: 'old' }, { X: 'old', Y: 'active' }))).toEqual([]);
@@ -136,7 +136,7 @@ describe('planEnumValueRewrites refuses rename statements that move stored value
       kind: 'statementRefused',
       summary:
         'Cannot rename enum value "Status.OLD" to "Status.LEGACY": the renames move stored values in a cycle, "active" to "old" and "old" to "active", and a rewrite of one would overwrite the other before it is read',
-      why: `${CYCLE_WHY} Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.LEGACY" the stored value "active", and plan and apply that with the same statements; then give "Status.ACTIVE" the stored value "old", and plan again without them.`,
+      why: `${CYCLE_WHY} Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap", and give "Status.LEGACY" the stored value "active"; then run \`prisma contract emit\`; then plan and apply that with the same statements. Second, give "Status.ACTIVE" the stored value "old"; then run \`prisma contract emit\`; then plan again without them.`,
       refusedStatement: statement,
     });
   });
@@ -160,7 +160,7 @@ describe('planEnumValueRewrites refuses a change that merges the data of two mem
       kind: 'unsupportedOperation',
       summary:
         'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "done": the origin enum stores "done" as enum value "Status.DONE"',
-      why: `A changed stored value is rewritten in every row that holds it, so the rows of "Status.ARCHIVED" would hold "done" as the rows of "Status.DONE" do, and their data would merge. Make the change in two plans: first remove enum value "Status.DONE", and plan and apply that; then give "Status.ARCHIVED" the stored value "done", and plan again. The first plan asks about the rows that hold "done". If you answer it with --delete Status.DONE, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "archived" there to merge their data with the data of "Status.ARCHIVED" on purpose.`,
+      why: `A changed stored value is rewritten in every row that holds it, so the rows of "Status.ARCHIVED" would hold "done" as the rows of "Status.DONE" do, and their data would merge. Make the change in two plans. First, in the contract source, remove enum value "Status.DONE"; then run \`prisma contract emit\`; then plan and apply that. Second, give "Status.ARCHIVED" the stored value "done"; then run \`prisma contract emit\`; then plan again. The first plan asks about the rows that hold "done". If you answer it with --delete Status.DONE, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "archived" there to merge their data with the data of "Status.ARCHIVED" on purpose.`,
     });
   });
 
@@ -182,7 +182,7 @@ describe('planEnumValueRewrites refuses a change that merges the data of two mem
       kind: 'statementRefused',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores "done", as enum value "Status.DONE"',
-      why: 'A rename changes "archived" to "done" in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.',
+      why: 'A rename changes "archived" to "done" in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with `prisma migration plan`; then write this.replaceStoredValue(...) in the migration.ts that plan writes.',
       refusedStatement: statement,
     });
   });
@@ -211,7 +211,7 @@ describe('planEnumValueRewrites refuses a change that merges the data of two mem
       kind: 'statementRefused',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores 4, as enum value "Status.DONE"',
-      why: 'A rename changes 3 to 4 in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.',
+      why: 'A rename changes 3 to 4 in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with `prisma migration plan`; then write this.replaceStoredValue(...) in the migration.ts that plan writes.',
       refusedStatement: statement,
     });
   });
