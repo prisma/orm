@@ -1,4 +1,5 @@
-import { tsQuotedTextSource, tsTemplateText } from '@internal/ts-render';
+import { tsQuotedTextSource } from '@internal/ts-render';
+import { tsTemplateText } from '@internal/ts-render/ts-template-text';
 import type { NonExhaustive } from '@internal/utils/types';
 
 /**

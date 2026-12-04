@@ -5,8 +5,8 @@ import type {
   ControlExtensionDescriptor,
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
-import { extractCodecTypeImports } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { extractCodecTypeImports } from '@internal/framework-components/test/control';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
 import { createEmitterTestContract as createContract } from './create-emitter-test-contract';

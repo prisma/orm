@@ -2,6 +2,7 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/result-combinators.ts',
     'src/exports/array-equal.ts',
     'src/exports/assertions.ts',
     'src/exports/abortable.ts',

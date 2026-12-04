@@ -1,6 +1,7 @@
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { notOk, or, type Result } from '@internal/utils/result';
+import { notOk, type Result } from '@internal/utils/result';
+import { or } from '@internal/utils/result-combinators';
 import type { PslDiagnostic } from '../../diagnostic';
 import { labelIsUnion, UNION_LABEL_SEPARATOR } from '../type-label';
 import type {

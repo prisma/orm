@@ -87,6 +87,13 @@ export interface ShellPackageMapping {
    */
   readonly outsideAggregate?: readonly string[];
   /**
+   * Subpaths the package exports that the shell leaves unpublished on
+   * purpose, each with the reason. A package that lists `subpaths` must
+   * account for every subpath it exports here or there, apart from `test`
+   * subpaths, which `excludedSubpaths` keeps out of every shell.
+   */
+  readonly unpublished?: Readonly<Record<string, string>>;
+  /**
    * Subpaths built into the shell's `dist` but not exported, for code that
    * finds a file at run time through the shell's own `imports` field, such as
    * a script it starts as a separate process.
@@ -296,6 +303,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // contract/internal/format-version, which the aggregate left out, so re-exporting
           // it now would add its names to @prisma/orm-framework/contract.
           outsideAggregate: ['stored-format'],
+          unpublished: {
+            'resolve-domain-model': 'nothing outside its own package imports it',
+          },
         },
         {
           dir: 'packages/1-framework/0-foundation/utils',
@@ -322,40 +332,90 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'types',
             'upgrade-guides',
           ],
+          unpublished: {
+            'result-combinators':
+              'only psl-parser uses `and` and `or`; publishing them later beside `result` is a plain addition',
+          },
         },
-        { dir: 'packages/1-framework/1-core/config', name: '@internal/config', entry: 'config' },
-        { dir: 'packages/1-framework/1-core/errors', name: '@internal/errors', entry: 'errors' },
+        {
+          dir: 'packages/1-framework/1-core/config',
+          name: '@internal/config',
+          entry: 'config',
+          subpaths: ['.', 'config-types'],
+        },
+        {
+          dir: 'packages/1-framework/1-core/errors',
+          name: '@internal/errors',
+          entry: 'errors',
+          subpaths: ['.', 'control', 'execution', 'migration'],
+          unpublished: {
+            'enum-codec-errors': 'only contract-authoring raises this error',
+          },
+        },
         {
           dir: 'packages/1-framework/1-core/framework-components',
           name: '@internal/framework-components',
           entry: 'components',
+          subpaths: [
+            '.',
+            'authoring',
+            'codec',
+            'components',
+            'control',
+            'emission',
+            'execution',
+            'ir',
+            'psl-ast',
+            'runtime',
+            'utils',
+          ],
+          unpublished: {
+            'authoring-namespaces':
+              'only contract-authoring merges and checks authoring namespaces',
+            'tagged-literal': "only psl-parser resolves a backtick string's escapes",
+          },
         },
         {
           dir: 'packages/1-framework/1-core/operations',
           name: '@internal/operations',
           entry: 'operations',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/1-framework/1-core/ts-render',
           name: '@internal/ts-render',
           entry: 'ts-render',
+          subpaths: ['.'],
+          unpublished: {
+            'ts-template-text': 'only framework-components writes TypeScript template literals',
+          },
         },
         {
           dir: 'packages/1-framework/2-authoring/contract',
           name: '@internal/contract-authoring',
           entry: 'contract-authoring',
+          subpaths: ['.'],
         },
-        { dir: 'packages/1-framework/2-authoring/ids', name: '@internal/ids', entry: 'ids' },
+        {
+          dir: 'packages/1-framework/2-authoring/ids',
+          name: '@internal/ids',
+          entry: 'ids',
+          subpaths: ['.', 'runtime'],
+        },
         {
           dir: 'packages/1-framework/2-authoring/psl-parser',
           name: '@internal/psl-parser',
           entry: 'psl-parser',
           subpaths: ['.', 'format', 'interpret', 'syntax'],
+          unpublished: {
+            tokenizer: 'only our maintainers’ documents name it',
+          },
         },
         {
           dir: 'packages/1-framework/2-authoring/psl-printer',
           name: '@internal/psl-printer',
           entry: 'psl-printer',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/3-targets/0-shared/type-implementations',

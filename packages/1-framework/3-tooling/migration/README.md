@@ -62,7 +62,7 @@ graph TD
     IO --> PKG["package.ts<br/>MigrationPackage, MigrationOps"]
     HASH --> IO
     HASH --> CAN["@internal/framework-components/utils<br/>canonicalizeJson"]
-    HASH --> CP["@internal/emitter<br/>canonicalizeContract"]
+    HASH --> CP["@internal/emitter<br/>canonicalizeContractToObject"]
     GRAPH --> GR["graph.ts<br/>MigrationGraph, MigrationEdge"]
     GRAPH --> ABS["@internal/migration-tools/constants<br/>EMPTY_CONTRACT_HASH"]
 ```

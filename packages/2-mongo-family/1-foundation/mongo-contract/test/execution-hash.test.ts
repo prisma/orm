@@ -1,4 +1,4 @@
-import { computeExecutionHash } from '@internal/contract/hashing';
+import { computeExecutionHash } from '@internal/contract/test';
 import { describe, expect, it } from 'vitest';
 
 const timestampNow = { kind: 'generator', id: 'timestampNow' } as const;

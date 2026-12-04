@@ -43,6 +43,7 @@
   ],
   "exports": {
     "./authoring": "./dist/authoring.mjs",
+    "./authoring-namespaces": "./dist/authoring-namespaces.mjs",
     "./codec": "./dist/codec.mjs",
     "./components": "./dist/components.mjs",
     "./control": "./dist/control.mjs",
@@ -51,6 +52,9 @@
     "./ir": "./dist/ir.mjs",
     "./psl-ast": "./dist/psl-ast.mjs",
     "./runtime": "./dist/runtime.mjs",
+    "./tagged-literal": "./dist/tagged-literal.mjs",
+    "./test/control": "./dist/test/control.mjs",
+    "./test/execution": "./dist/test/execution.mjs",
     "./utils": "./dist/utils.mjs",
     "./package.json": "./package.json"
   },

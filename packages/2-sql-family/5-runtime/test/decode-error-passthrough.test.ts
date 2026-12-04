@@ -1,5 +1,6 @@
 import { coreHash } from '@internal/contract/types';
-import { runtimeAborted, runtimeError } from '@internal/framework-components/runtime';
+import { runtimeError } from '@internal/framework-components/runtime';
+import { runtimeAborted } from '@internal/framework-components/test/execution';
 import {
   ColumnRef,
   ProjectionItem,

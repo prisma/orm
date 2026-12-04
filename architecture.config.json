@@ -103,6 +103,30 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/authoring-namespaces.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/test/control.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/test/execution.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/tagged-literal.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/1-framework/1-core/framework-components/src/ir/**",
       "domain": "framework",
       "layer": "core",

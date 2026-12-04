@@ -30,7 +30,8 @@ import type {
   CodecLookupWithDescriptors,
 } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
-import { jsonValue, mapBlock } from '@internal/psl-parser';
+import { mapBlock } from '@internal/psl-parser';
+import { jsonValue } from '@internal/psl-parser/test';
 import type { SqlValueSetDerivingEntityTypeOutput } from '@internal/sql-contract/value-set-derivation-hook';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';

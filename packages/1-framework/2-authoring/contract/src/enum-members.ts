@@ -1,4 +1,4 @@
-import { errorEnumCodecNotInPackStack } from '@internal/errors/control';
+import { errorEnumCodecNotInPackStack } from '@internal/errors/enum-codec-errors';
 import {
   type EncodedEnumMember,
   type EnumMemberProblem,
