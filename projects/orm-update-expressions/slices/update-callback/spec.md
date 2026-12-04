@@ -3,6 +3,8 @@
 **Project:** [`orm-update-expressions`](../../spec.md), slice 5 of the [plan](../../plan.md).
 **Branch:** `worktree/update-expressions-update-callback`. It was built on slice 4 (pull request #31299) at commit `7203ec41c55a4`, and rebased onto `origin/main` on 2026-12-02 after #31299 merged, and again after slice 1 (#31296) merged. Diffs are measured against `origin/main`.
 
+**The method is now `updateFirst`.** Pull request #31350 renamed `update()` and `delete()` on ORM collections to `updateFirst()` and `deleteFirst()` on 2026-12-03, and this branch was rebased onto it. "Signature" and "Types" below use the new name and the final types. The other sections were written before the rename and still say `update`; read it as `updateFirst` there.
+
 ## At a glance
 
 ```ts
@@ -24,33 +26,34 @@ const user = await db.User.where({ id }).update((u) => ({
 
 ### Signature
 
-`update` keeps one signature. The `data` parameter becomes a union of the object form and the callback, and the method gains a second type parameter, `Values`, as `updateAll` did in slice 4.
+`updateFirst` keeps one signature. The `data` parameter becomes a union of the object form and the callback, and the method gains a second type parameter, `Values`, as `updateAll` did in slice 4.
 
 ```ts
-async update<Self extends HasWhere, Values>(
+async updateFirst<Self extends HasWhere, Values>(
   this: Self,
   data:
     | MutationUpdateInput<TContract, ModelName, State['nsId']>
     | ((
         model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
         tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-      ) => ExactMutationUpdateValues<Values, TContract, ModelName, State['nsId']>),
+      ) => ExactKeys<Values, MutationUpdateInput<TContract, ModelName, State['nsId']>>),
   configure?: (meta: MetaBuilder<'write'>) => void,
 ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
 ```
 
-The return type does not change. The callback receives the two arguments the `updateAll` callback receives.
+The return type does not change. The callback receives the two arguments the `updateAll` callback receives. `updateAll` and `updateAndCount` take `ScalarUpdateValues` in the object form and return `ExactKeys<Values, ScalarUpdateValues<…>>` from the callback.
 
 ### Types
 
-Two new types in `types.ts`:
+As implemented after the amendments of 2026-12-03 (the section "Amendments from the second walkthrough" records the decisions):
 
-- `MutationUpdateValues<TContract, ModelName, NsId>` is the object an `update` callback may return: each scalar field as `ScalarUpdateValues` has it (a plain value or an expression checked on codec id, nullability and input type), and each relation as `MutationUpdateInput` has it (a relation callback). It is `ScalarUpdateValues<…> & UpdateRelationFields<…>`. It is exported from `exports/index.ts` beside `MutationUpdateInput`; the operator chose the export in this session.
-- `ExactMutationUpdateValues<Values, …>` rejects a key that is neither a scalar field nor a relation, in the manner of `ExactUpdateValues`. It is not exported.
+- `MutationUpdateInput<TContract, ModelName, NsId>` is `ScalarUpdateValues<…> & UpdateRelationFields<…>`: each scalar field is a plain value or an expression checked on codec id, nullability, input type and list marker, and each relation is a relation callback. It is the object form of `updateFirst` and the type its callback returns. The first version of this slice had a separate exported type for the callback's result, `MutationUpdateValues`; it was removed before any release.
+- `ExactKeys<Values, Allowed>` rejects a key of `Values` that is not a key of `Allowed`. It replaces `ExactUpdateValues` (slice 4) and this slice's first `ExactMutationUpdateValues` in the three signatures. It is not exported from the entry point.
+- `ScalarUpdateInput` is unchanged and remains the type of the `update` part of `upsert`.
 
-For a model without relations, `MutationUpdateInput` and `MutationUpdateValues` leave the relation fields out of the intersection instead of adding `{}`. Today `MutationUpdateInput` of such a model is `Partial<row> & {}`, to which TypeScript assigns any function, so with the union parameter a callback matches the object-form branch and its returned values are not checked (review finding F1: `update(() => ({ nope: 1 }))` and `update(() => 5)` compile on a model without relations). Without the `{}`, the type has only optional properties, as it already has for a model with relations and as `ScalarUpdateInput` has, and TypeScript refuses a function and an object that shares no property with it. The create inputs, which use the same relation-fields type, do not change. The operator chose this in this session over a helper type on `update`'s parameter alone; it is the one change this slice makes to the object form's types.
+For a model without relations, `MutationUpdateInput` leaves the relation fields out of the intersection instead of adding `{}`. Before this slice `MutationUpdateInput` of such a model was `Partial<row> & {}`, to which TypeScript assigns any function, so with the union parameter a callback matches the object-form branch and its returned values are not checked (review finding F1: `update(() => ({ nope: 1 }))` and `update(() => 5)` compile on a model without relations). Without the `{}`, the type has only optional properties, as it already has for a model with relations and as `ScalarUpdateInput` has, and TypeScript refuses a function and an object that shares no property with it. The create inputs, which use the same relation-fields type, do not change. The operator chose this in this session over a helper type on `update`'s parameter alone.
 
-`ScalarUpdateValues` and `ExactUpdateValues` keep their names and parameters, because slices 6 and 7 build on them in parallel. `ScalarUpdateValues` gains one check, described under "API changes": a field that is not a list refuses an expression typed as a list; slices 6 and 7 get it when they next take `main`. The first version of this slice moved the mapped type of scalar value fields out of `ScalarUpdateValues` into a private type, so that `MutationUpdateValues` would keep relation keys allowed for a model with relations and no scalar fields, for which `ScalarUpdateValues` is `Record<string, never>`. The operator asked in the walkthrough of the pull request whether such a model can exist. Measured on 2026-12-02: `FieldsOf` holds a model's own fields, and the validator accepts a relation that joins on an inherited field, but PSL refuses a variant model that declares a relation on a field it does not itself have, and the TypeScript builders declare no variants. Only a hand-written contract type can have such a model, so the private type was removed.
+`ScalarUpdateValues` keeps its name and parameters, because slices 6 and 7 build on it in parallel; `ExactUpdateValues` was removed by the operator's decision of 2026-12-03 (amendment 2). `ScalarUpdateValues` gains one check, described under "API changes": a field that is not a list refuses an expression typed as a list; slices 6 and 7 get it when they next take `main`. The first version of this slice moved the mapped type of scalar value fields out of `ScalarUpdateValues` into a private type, so that `MutationUpdateValues` would keep relation keys allowed for a model with relations and no scalar fields, for which `ScalarUpdateValues` is `Record<string, never>`. The operator asked in the walkthrough of the pull request whether such a model can exist. Measured on 2026-12-02: `FieldsOf` holds a model's own fields, and the validator accepts a relation that joins on an inherited field, but PSL refuses a variant model that declares a relation on a field it does not itself have, and the TypeScript builders declare no variants. Only a hand-written contract type can have such a model, so the private type was removed.
 
 ### Run time
 
@@ -88,7 +91,7 @@ These are the object form's statements. Measured on PGlite and SQLite, and for t
 
 ### Amendments from the second walkthrough (2026-12-03)
 
-The operator decided these in the second walkthrough of the pull request. Where a passage above or below says otherwise, this section holds; the passages are rewritten to the final names when the change is implemented.
+The operator decided these in the second walkthrough of the pull request. Where a passage below says otherwise, this section holds. "Signature" and "Types" above are rewritten to the implemented state; the helper of amendment 2 is named `ExactKeys`.
 
 1. **One type for both forms.** `MutationUpdateInput` takes, for each scalar field, a plain value or an expression, with the checks of `ScalarUpdateValues`. `MutationUpdateValues` and its export are removed; it was never released. The object form of `updateAll` and `updateAndCount` takes `ScalarUpdateValues` where it took `ScalarUpdateInput`. `upsert` keeps `ScalarUpdateInput`, which stays exported and unchanged. This amends decisions 1 and 10 and one non-goal of the project spec. No change at run time is expected, because a value with a `buildAst` method is already rendered as SQL in the object form.
 2. **One helper for "no other keys".** `ExactUpdateValues` (slice 4) and `ExactMutationUpdateValues` are removed, and one helper that takes the inferred type and the allowed type replaces them in the three signatures. Slice 6's pull request #31339 uses `ExactUpdateValues` in `RelationUpdateCallback`; the operator chose to remove both types now, so the pull request that merges second changes that one use. This replaces the sentence under "Types" that `ExactUpdateValues` keeps its name.
@@ -166,7 +169,7 @@ All rows were measured in the spike on a prototype, unless a row says otherwise.
 - [ ] No existing type test is changed or removed, other than the four port-test lines and the tests that expected the object form to refuse an expression (amendment 4); tests may be added.
 - [ ] A type test for the object form of each of `update`, `updateAll` and `updateAndCount` accepts a column of the field's codec, and refuses a column of another codec, a nullable expression for a non-null field and a list expression for a field that is not a list. The object form of `upsert` still refuses an expression.
 - [ ] The integration files that cover the change pass locally on the final commit: the files this slice adds tests to, the three port-test files it edits, and the existing files that run single-row `update` with nested writes and without `RETURNING`. The whole suite is not run locally: the repository's rule and a hook of this session refuse it, and the operator confirmed on 2026-12-02 that a full local run is not wanted. The merge queue runs the whole suite.
-- [ ] The diff against the base (`7203ec41c55a4` before the rebase, `origin/main` after it) is at most 1,000 changed hand-written lines. The plan estimates 450; the estimate after the spike was 620, and the slice ended at 757. `projects/` and the generated `api.txt` are not counted. The orchestrator measures after every dispatch and tells the operator as soon as the total is likely to exceed 1,000.
+- [ ] The diff against the base (`7203ec41c55a4` before the rebase, `origin/main` after it) is at most 1,000 changed hand-written lines. The plan estimates 450; the estimate after the spike was 620, and the slice ended at 757 before the review bot's list check (791 with it). After the amendments of 2026-12-03, the fixes of review round 11 and the rebase onto #31350 it is 981 (922 added, 59 removed). `projects/` and the generated `api.txt` are not counted. The orchestrator measures after every dispatch and tells the operator as soon as the total is likely to exceed 1,000.
 
 ## Open questions
 
