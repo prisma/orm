@@ -76,7 +76,7 @@ describe('bigDecimalFromText', () => {
   );
 });
 
-const WIDE: DecimalTextBound = { integerDigits: 1000, fractionDigits: 1000 };
+const WIDE: DecimalTextBound = { kind: 'digits', integerDigits: 1000, fractionDigits: 1000 };
 
 describe('bigDecimalToText', () => {
   it('writes every digit of a value with more than 20 significant digits', () => {
@@ -177,8 +177,8 @@ describe('the fields of the pinned @formatjs/bigdecimal a BigDecimal is read thr
   );
 });
 
-describe('bigDecimalToText with a bound', () => {
-  const bound: DecimalTextBound = { integerDigits: 5, fractionDigits: 3 };
+describe('bigDecimalToText with a bound on the digits', () => {
+  const bound: DecimalTextBound = { kind: 'digits', integerDigits: 5, fractionDigits: 3 };
 
   it.each([
     ['99999', '99999'],
@@ -189,20 +189,21 @@ describe('bigDecimalToText with a bound', () => {
   });
 
   it.each([
-    ['100000', 6, 0, 1, 5, '100000'],
-    ['0.0001', 0, 4, 1, -4, '0.0001'],
-    ['123456.5', 6, 1, 7, -1, '123456.5'],
-    ['1e100000000', 100000001, 0, 1, 100000000, '1E+100000000'],
-    ['-1e-100000000', 0, 100000000, 1, -100000000, '-1E-100000000'],
+    ['100000', 6, 0, 1, 5, 6, '100000'],
+    ['0.0001', 0, 4, 1, -4, 6, '0.0001'],
+    ['123456.5', 6, 1, 7, -1, 8, '123456.5'],
+    ['1e100000000', 100000001, 0, 1, 100000000, 100000001, '1E+100000000'],
+    ['-1e-100000000', 0, 100000000, 1, -100000000, 100000003, '-1E-100000000'],
   ])(
     'refuses %s without printing it, with its digits and a bounded form',
-    (text, integerDigits, fractionDigits, significantDigits, exponent, shown) => {
+    (text, integerDigits, fractionDigits, significantDigits, exponent, textLength, shown) => {
       expect(bigDecimalToText(new BigDecimal(text), bound)).toEqual({
         kind: 'beyond-bound',
         integerDigits,
         fractionDigits,
         significantDigits,
         exponent,
+        textLength,
         shown,
       });
     },
@@ -218,6 +219,7 @@ describe('bigDecimalToText with a bound', () => {
         fractionDigits: 0,
         significantDigits: 1,
         exponent: 1000000000,
+        textLength: 1000000001,
         shown: '1E+1000000000',
       },
       quick: true,
@@ -238,6 +240,7 @@ describe('bigDecimalToText with a bound', () => {
         fractionDigits: 0,
         significantDigits: 3005864,
         exponent: 0,
+        textLength: 3005864,
         shown: '8.0303388888512553210374655049277958…E+3005863',
       },
       inTime: true,
@@ -254,19 +257,74 @@ describe('bigDecimalToText with a bound', () => {
     [`1${'0'.repeat(49)}1`, 51],
   ])('counts the significant digits of %s exactly', (text, significantDigits) => {
     expect(
-      bigDecimalToText(new BigDecimal(text), { integerDigits: 0, fractionDigits: 0 }),
+      bigDecimalToText(new BigDecimal(text), {
+        kind: 'digits',
+        integerDigits: 0,
+        fractionDigits: 0,
+      }),
     ).toMatchObject({
       significantDigits,
     });
   });
 
   it.each(['NaN', 'Infinity', '-Infinity'])('writes %s whatever the bound', (text) => {
-    expect(bigDecimalToText(new BigDecimal(text), { integerDigits: 0, fractionDigits: 0 })).toEqual(
-      {
-        kind: 'text',
-        text,
-      },
-    );
+    expect(
+      bigDecimalToText(new BigDecimal(text), {
+        kind: 'digits',
+        integerDigits: 0,
+        fractionDigits: 0,
+      }),
+    ).toEqual({ kind: 'text', text });
+  });
+});
+
+describe('bigDecimalToText with a bound on the length of the text', () => {
+  const bound: DecimalTextBound = { kind: 'text-length', longestText: 10 };
+
+  it.each(['1234567890', '-123456789', '12345678.9', '-0.0000001', 'NaN', '-Infinity'])(
+    'writes %s, whose text is at most 10 characters',
+    (text) => {
+      expect(bigDecimalToText(new BigDecimal(text), bound)).toEqual({ kind: 'text', text });
+    },
+  );
+
+  it.each([
+    ['12345678901', 11, 0, 11, 0, 11, '12345678901'],
+    ['-12345678.9', 8, 1, 9, -1, 11, '-12345678.9'],
+    ['0.123456789', 0, 9, 9, -9, 11, '0.123456789'],
+    ['-0.00000001', 0, 8, 1, -8, 11, '-0.00000001'],
+    ['1e100000000', 100000001, 0, 1, 100000000, 100000001, '1E+100000000'],
+    ['-1e-100000000', 0, 100000000, 1, -100000000, 100000003, '-1E-100000000'],
+  ])(
+    'refuses %s without printing it, with the length of its text',
+    (text, integerDigits, fractionDigits, significantDigits, exponent, textLength, shown) => {
+      expect(bigDecimalToText(new BigDecimal(text), bound)).toEqual({
+        kind: 'beyond-bound',
+        integerDigits,
+        fractionDigits,
+        significantDigits,
+        exponent,
+        textLength,
+        shown,
+      });
+    },
+  );
+
+  it.each([
+    '0',
+    '-0.5',
+    '1.5e-30',
+    '-123.456',
+    '-1e5',
+    '0.001',
+    `1${'0'.repeat(49)}1`,
+    '-12345678901234567890.123',
+  ])('counts the text of %s as its printed length', (text) => {
+    const value = new BigDecimal(text);
+    expect(bigDecimalToText(value, { kind: 'text-length', longestText: 0 })).toMatchObject({
+      kind: 'beyond-bound',
+      textLength: value.toString().length,
+    });
   });
 });
 

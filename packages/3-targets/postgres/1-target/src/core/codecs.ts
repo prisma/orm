@@ -912,7 +912,11 @@ export const pgNumericColumn = (params: NumericParams = {}) =>
 pgNumericColumn satisfies ColumnHelperFor<PgNumericDescriptor>;
 pgNumericColumn satisfies ColumnHelperForStrict<PgNumericDescriptor>;
 
-const PG_NUMERIC_LONGEST_TEXT = { integerDigits: 131072, fractionDigits: 16383 } as const;
+const PG_NUMERIC_LONGEST_TEXT = {
+  kind: 'digits',
+  integerDigits: 131072,
+  fractionDigits: 16383,
+} as const;
 
 function numericBigDecimalText(value: BigDecimal): string {
   const written = bigDecimalToText(value, PG_NUMERIC_LONGEST_TEXT);

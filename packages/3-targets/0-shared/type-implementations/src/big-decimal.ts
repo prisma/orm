@@ -12,10 +12,9 @@ export function bigDecimalFromText(text: string): BigDecimal | undefined {
   return plain === undefined ? undefined : new BigDecimal(plain);
 }
 
-export interface DecimalTextBound {
-  readonly integerDigits: number;
-  readonly fractionDigits: number;
-}
+export type DecimalTextBound =
+  | { readonly kind: 'digits'; readonly integerDigits: number; readonly fractionDigits: number }
+  | { readonly kind: 'text-length'; readonly longestText: number };
 
 export type BigDecimalToTextResult = NonExhaustive<
   | { readonly kind: 'text'; readonly text: string }
@@ -25,6 +24,7 @@ export type BigDecimalToTextResult = NonExhaustive<
       readonly fractionDigits: number;
       readonly significantDigits: number;
       readonly exponent: number;
+      readonly textLength: number;
       readonly shown: string;
     }
   | { readonly kind: 'another-copy' }
@@ -43,13 +43,19 @@ function finiteTextWithin(value: BigDecimal, bound: DecimalTextBound): BigDecima
   const counted = countedMagnitude(value);
   const integerDigits = Math.max(0, counted.count + counted.exponent);
   const fractionDigits = Math.max(0, -counted.exponent);
-  if (integerDigits > bound.integerDigits || fractionDigits > bound.fractionDigits) {
+  const textLength = plainTextLength(counted);
+  const beyond =
+    bound.kind === 'digits'
+      ? integerDigits > bound.integerDigits || fractionDigits > bound.fractionDigits
+      : textLength > bound.longestText;
+  if (beyond) {
     return {
       kind: 'beyond-bound',
       integerDigits,
       fractionDigits,
       significantDigits: counted.count,
       exponent: counted.exponent,
+      textLength,
       shown: shownCounted(value, counted),
     };
   }
