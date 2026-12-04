@@ -224,6 +224,42 @@ describe('bigDecimalToText with a bound', () => {
     });
   });
 
+  it('refuses a value of three million significant digits in time near what building it takes', () => {
+    const builtAt = Date.now();
+    const value = new BigDecimal(3).pow(6300000);
+    const built = Date.now() - builtAt;
+    const refusedAt = Date.now();
+    const result = bigDecimalToText(value, bound);
+    const refused = Date.now() - refusedAt;
+    expect({ result, inTime: refused <= 5 * built + 300 }).toEqual({
+      result: {
+        kind: 'beyond-bound',
+        integerDigits: 3005864,
+        fractionDigits: 0,
+        significantDigits: 3005864,
+        exponent: 0,
+        shown: '8.0303388888512553210374655049277958…E+3005863',
+      },
+      inTime: true,
+    });
+  });
+
+  it.each([
+    ['9', 1],
+    ['11', 2],
+    ['999999999999999999', 18],
+    ['1000000000000000009', 19],
+    ['1000000000000000001', 19],
+    [`${'9'.repeat(50)}`, 50],
+    [`1${'0'.repeat(49)}1`, 51],
+  ])('counts the significant digits of %s exactly', (text, significantDigits) => {
+    expect(
+      bigDecimalToText(new BigDecimal(text), { integerDigits: 0, fractionDigits: 0 }),
+    ).toMatchObject({
+      significantDigits,
+    });
+  });
+
   it.each(['NaN', 'Infinity', '-Infinity'])('writes %s whatever the bound', (text) => {
     expect(bigDecimalToText(new BigDecimal(text), { integerDigits: 0, fractionDigits: 0 })).toEqual(
       {
