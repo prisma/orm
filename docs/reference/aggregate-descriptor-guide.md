@@ -34,6 +34,8 @@ A descriptor claims one `(operation, input)` pair, and exactly one component may
 
 Resolution consults them in that order of specificity: an exact codec match, then a trait match, then the input-agnostic entry. That is what lets a target state a general rule and one exception — PostgreSQL's `min`/`max` preserve every `textual` codec's own type *except* `varchar`, whose extremum the database returns as `text`, so `varchar` claims itself exactly and shadows the trait.
 
+Across packages no overload shadows another: when overloads of one operation from two packages reach one codec, whether by an exact codec, a trait or any input, composition fails with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages and the codec. A later release adding an exact overload would otherwise silently change what an extension's overload returns ([ADR 342](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)). Within one package, the order of specificity above decides.
+
 Two codecs may not both claim one input by trait: a codec carrying two claimed traits leaves the result undetermined, and composition fails with `RUNTIME.AMBIGUOUS_AGGREGATE_DESCRIPTOR` rather than picking one. Contribute an exact descriptor for the contested codec, or narrow the traits.
 
 ## Declaring the result

@@ -4601,11 +4601,14 @@
 ./ids: function generatedLength(id: BuiltinGeneratorId, params: GeneratorParams_2): number
 ./ids: type BuiltinGeneratorId = (typeof builtinGeneratorIds)[number]
 ./operations: function createOperationRegistry<T extends OperationEntry = OperationEntry>(): OperationRegistry<T>
+./operations: interface OperationCodecTraits
+./operations: interface OperationCodecTraits, readonly required property codecId: string
+./operations: interface OperationCodecTraits, readonly required property traits: readonly string[]
 ./operations: interface OperationEntry
 ./operations: interface OperationEntry, readonly optional property self?: SelfSpec
 ./operations: interface OperationEntry, readonly required property impl: (...args: never[]) => unknown
-./operations: interface OperationRegistry, required method entries(): Readonly<Record<string, T>>
-./operations: interface OperationRegistry, required method register(name: string, descriptor: OperationDescriptor<T>): void
+./operations: interface OperationRegistry, required method register(name: string, descriptor: OperationDescriptor<T>, contributedBy: string): void
+./operations: interface OperationRegistry, required method settle(codecs: Iterable<OperationCodecTraits>): SettledOperations<T>
 ./operations: interface OperationRegistry<T extends OperationEntry = OperationEntry>
 ./operations: interface ParamSpec
 ./operations: interface ParamSpec, readonly optional property codecId?: string
@@ -4614,6 +4617,9 @@
 ./operations: interface ReturnSpec
 ./operations: interface ReturnSpec, readonly required property codecId: string
 ./operations: interface ReturnSpec, readonly required property nullable: boolean
+./operations: interface SettledOperations, readonly required property byCodecId: ReadonlyMap<string, ReadonlyMap<string, T>>
+./operations: interface SettledOperations, readonly required property byName: ReadonlyMap<string, readonly T[]>
+./operations: interface SettledOperations<T extends OperationEntry = OperationEntry>
 ./operations: type OperationDescriptor<T extends OperationEntry = OperationEntry> = T
 ./operations: type OperationDescriptors<T extends OperationEntry = OperationEntry> = Readonly<Record<string, OperationDescriptor<T>>>
 ./operations: type SelfSpec = { readonly codecId: string; readonly traits?: never; readonly many?: never; } | { readonly many: true; readonly codecId?: never; readonly traits?: never; } | { readonly traits: readonly string[]; readonly codecId?: never; readonly many?: never; }

@@ -1,4 +1,5 @@
 import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createSqlOperationRegistry } from '@internal/sql-operations';
 import { type AnyExpression, ColumnRef, type OrderByItem } from '@internal/sql-relational-core/ast';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
@@ -52,23 +53,22 @@ class Chain {
 
 function contextWithChainOperation() {
   const context = getTestContext();
-  const operations = context.queryOperations.entries();
+  const registry = createSqlOperationRegistry();
+  registry.register('chain', { impl: (word: string) => new Chain([word]) }, 'test');
+  registry.register(
+    'frozen',
+    {
+      impl: (column: string) =>
+        Object.freeze({
+          returnType: Object.freeze({ codecId: 'pg/text@1', nullable: false }),
+          buildAst: () => ColumnRef.of('users', column),
+        }),
+    },
+    'test',
+  );
   return {
     ...context,
-    queryOperations: {
-      register: () => undefined,
-      entries: () => ({
-        ...operations,
-        chain: { impl: (word: string) => new Chain([word]) },
-        frozen: {
-          impl: (column: string) =>
-            Object.freeze({
-              returnType: Object.freeze({ codecId: 'pg/text@1', nullable: false }),
-              buildAst: () => ColumnRef.of('users', column),
-            }),
-        },
-      }),
-    },
+    queryOperations: registry.settle(context.codecDescriptors.values(), 'postgres'),
   };
 }
 

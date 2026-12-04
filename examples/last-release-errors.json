@@ -934,21 +934,21 @@
     "app": "prisma-8-demo",
     "file": "test/fixtures/declaration-library.ts",
     "line": 64,
-    "code": "TS2722",
-    "message": "Cannot invoke an object which is possibly 'undefined'.",
+    "code": "TS2339",
+    "message": "Property 'fullTextMatches' does not exist on type 'OrmFunctions<Contract<SqlStorage<string>>>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say. With the contract typed as a plain `Contract<SqlStorage>`, `fns` has no query operations, and no longer an index signature typed `never` that let any name through."
   },
   {
     "app": "prisma-8-demo",
     "file": "test/fixtures/declaration-library.ts",
-    "line": 64,
-    "code": "TS4111",
-    "message": "Property 'fullTextMatches' comes from an index signature, so it must be accessed with ['fullTextMatches'].",
+    "line": 65,
+    "code": "TS2339",
+    "message": "Property 'fullTextRank' does not exist on type 'OrmFunctions<Contract<SqlStorage<string>>>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say. With the contract typed as a plain `Contract<SqlStorage>`, `fns` has no query operations, and no longer an index signature typed `never` that let any name through."
   },
   {
     "app": "prisma-8-demo",
@@ -956,26 +956,6 @@
     "line": 64,
     "code": "TS4111",
     "message": "Property 'post_search' comes from an index signature, so it must be accessed with ['post_search'].",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-library.ts",
-    "line": 65,
-    "code": "TS2722",
-    "message": "Cannot invoke an object which is possibly 'undefined'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/fixtures/declaration-library.ts",
-    "line": 65,
-    "code": "TS4111",
-    "message": "Property 'fullTextRank' comes from an index signature, so it must be accessed with ['fullTextRank'].",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."

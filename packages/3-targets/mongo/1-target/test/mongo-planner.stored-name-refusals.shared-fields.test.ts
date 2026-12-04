@@ -40,7 +40,7 @@ describe('MongoMigrationPlanner, an embedded relation whose stored name changes'
         kind: 'unsupportedOperation',
         summary:
           'Cannot rename field "items" to "lineItems" in collection "orders": the field is an embedded relation',
-        why: 'The stored name of embedded relation "Order.items" changes from "items" to "lineItems", and renaming an embedded relation is not supported in this release. Keep the stored name "items" in the contract, then run this command again.',
+        why: 'The stored name of embedded relation "Order.items" changes from "items" to "lineItems", and renaming an embedded relation is not supported in this release. Put back the stored name "items" in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -145,7 +145,7 @@ describe('MongoMigrationPlanner, field renames onto a stored name another model 
         kind: 'unsupportedOperation',
         summary:
           'Cannot rename field "x" to "y" in collection "users": the documents already hold field "y"',
-        why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of field "Admin.b". Without the rename the plan would read the values of field "y" as values of field "User.a". Make the change in two plans: first remove field "Admin.b", or keep it and change its stored name (@map) to a name neither contract uses, such as "prisma_swap_y", or another if the documents already hold a field of that name, and plan and apply that; then make this change and plan again.',
+        why: 'The stored name of field "User.a" changes from "x" to "y", and the documents already hold field "y", the stored name of field "Admin.b". Without the rename the plan would read the values of field "y" as values of field "User.a". Make the change in two plans. First, in the contract source, remove field "Admin.b", or keep it and change its stored name (@map) to a name neither contract uses, such as "prisma_swap_y", or another if the documents already hold a field of that name; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
       },
     ]);
   });
@@ -164,7 +164,7 @@ describe('MongoMigrationPlanner, field renames onto a stored name another model 
         kind: 'unsupportedOperation',
         summary:
           'Cannot rename field "x" to "y" in collection "tasks": the documents already hold field "y"',
-        why: 'The stored name of field "Task.a" changes from "x" to "y", and the documents already hold field "y", the stored name of field "Bug.b". Without the rename the plan would read the values of field "y" as values of field "Task.a". Make the change in two plans: first remove field "Bug.b", or keep it and change its stored name (@map) to a name neither contract uses, such as "prisma_swap_y", or another if the documents already hold a field of that name, and plan and apply that; then make this change and plan again.',
+        why: 'The stored name of field "Task.a" changes from "x" to "y", and the documents already hold field "y", the stored name of field "Bug.b". Without the rename the plan would read the values of field "y" as values of field "Task.a". Make the change in two plans. First, in the contract source, remove field "Bug.b", or keep it and change its stored name (@map) to a name neither contract uses, such as "prisma_swap_y", or another if the documents already hold a field of that name; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
       },
     ]);
   });

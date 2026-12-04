@@ -7,6 +7,9 @@ import type {
   ExtractQueryOperationTypes,
   HasExecutionCreateDefault,
   IsOptionalCreateColumn,
+  QueryOperationNames,
+  QueryOperationOverloads,
+  QueryOperationsNamed,
   QueryOperationTypesBase,
   SqlStorage,
   StorageColumn,
@@ -31,6 +34,7 @@ import {
   type CodecExpression,
   type Expression,
   isExpression,
+  type ListScopeField,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
 import type {
@@ -238,12 +242,9 @@ type NullableColumnOperand<CodecId extends string> = Expression<{
   HasComparisonMethods;
 
 /** A prepared list parameter that `in` and `notIn` on a scalar field accept: of the field's codec, and neither the list nor its elements null. */
-export type ListParameterOperand<CodecId extends string> = Expression<{
-  codecId: CodecId;
-  nullable: false;
-  many: true;
-  elementNullable: false;
-}>;
+export type ListParameterOperand<CodecId extends string> = Expression<
+  ListScopeField<CodecId, false, false>
+>;
 
 export type ComparisonMethodFns<T, CodecId extends string = never, ListOperand = never> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
@@ -368,18 +369,42 @@ type OpMatchesField<Op, CodecId extends string, CT extends Record<string, unknow
       : false
   : false;
 
-type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> =
-  ExtractQueryOperationTypes<TContract> extends infer AllOps
-    ? {
-        [OpName in keyof AllOps & string as OpMatchesField<
-          AllOps[OpName],
-          CodecId,
-          ExtractCodecTypes<TContract>
-        > extends true
-          ? OpName
-          : never]: QueryOperationMethod<AllOps[OpName], ExtractCodecTypes<TContract>>;
-      }
-    : unknown;
+/** The operation named `Name` that reaches a field of the codec: at most one, since the registry refuses two packages' operations with one name for one codec. */
+type OperationForCodec<
+  OT,
+  Name extends string,
+  CodecId extends string,
+  CT extends Record<string, unknown>,
+> =
+  QueryOperationsNamed<OT, Name> extends infer Op
+    ? Op extends unknown
+      ? OpMatchesField<Op, CodecId, CT> extends true
+        ? Op
+        : never
+      : never
+    : never;
+
+/** The column methods every package's operations give a field of the codec. */
+type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> = {
+  [Name in QueryOperationNames<ExtractQueryOperationTypes<TContract>> as [
+    OperationForCodec<
+      ExtractQueryOperationTypes<TContract>,
+      Name,
+      CodecId,
+      ExtractCodecTypes<TContract>
+    >,
+  ] extends [never]
+    ? never
+    : Name]: QueryOperationMethod<
+    OperationForCodec<
+      ExtractQueryOperationTypes<TContract>,
+      Name,
+      CodecId,
+      ExtractCodecTypes<TContract>
+    >,
+    ExtractCodecTypes<TContract>
+  >;
+};
 
 type FieldOperations<
   TContract extends Contract<SqlStorage>,
@@ -388,17 +413,7 @@ type FieldOperations<
   FieldName extends string,
 > =
   FieldCodecId<TContract, ModelName, FieldName, NsId> extends infer CodecId extends string
-    ? ExtractQueryOperationTypes<TContract> extends infer AllOps
-      ? {
-          [OpName in keyof AllOps & string as OpMatchesField<
-            AllOps[OpName],
-            CodecId,
-            ExtractCodecTypes<TContract>
-          > extends true
-            ? OpName
-            : never]: QueryOperationMethod<AllOps[OpName], ExtractCodecTypes<TContract>>;
-        }
-      : unknown
+    ? CodecOperations<TContract, CodecId>
     : unknown;
 
 type CodecTraits<
@@ -508,9 +523,11 @@ function listComparisonMethod(op: BinaryOp) {
     }
     if (listParameterElementsMayBeNull(values)) {
       const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
+      const operand =
+        parameter === undefined ? 'a list expression' : `list parameter "${parameter}",`;
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} does not take list parameter "${parameter ?? 'unnamed'}", whose elements may be null: a null element makes notIn exclude every row`,
+        `ORM ${op} does not take ${operand} whose elements may be null: a null element makes notIn exclude every row`,
         { meta: { op, ...ifDefined('parameter', parameter) } },
       );
     }
@@ -844,8 +861,16 @@ export type OrmFunctionsOf<
   readonly and: OrmLogicalFunction<CT>;
   readonly or: OrmLogicalFunction<CT>;
 } & {
-  readonly [K in keyof OT]: OrmOperation<OT[K]['impl'], CT>;
+  readonly [Name in QueryOperationNames<OT>]: QueryOperationOverloads<
+    OrmOperationOf<QueryOperationsNamed<OT, Name>, CT>
+  >;
 };
+
+type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
+  readonly impl: infer Impl;
+}
+  ? OrmOperation<Impl, CT>
+  : never;
 
 /** The SQL query builder's functions for a contract, as the ORM's callbacks receive them. */
 export type OrmFunctions<TContract extends Contract<SqlStorage>> = OrmFunctionsOf<
@@ -1900,22 +1925,23 @@ export type ScalarUpdateValues<
   {
     [K in keyof FieldsOf<TContract, ModelName, NsId> & string]?:
       | FieldInputJsType<TContract, ModelName, K, NsId>
-      | Expression<{
-          codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-          nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
-          input?: FieldInputJsType<TContract, ModelName, K, NsId>;
-        }>;
+      | Expression<
+          {
+            codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+            nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
+            input?: FieldInputJsType<TContract, ModelName, K, NsId>;
+          } & ([ModelFieldDef<TContract, ModelName, K, NsId>] extends [
+            { readonly many: { readonly elementNullable: boolean } },
+          ]
+            ? unknown
+            : { many?: never })
+        >;
   } & WithoutDiscriminator<TContract, ModelName, NsId>
 >;
 
-export type ExactUpdateValues<
-  Values,
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string = never,
-> = Values &
-  ScalarUpdateValues<TContract, ModelName, NsId> & {
-    [K in Exclude<keyof Values, keyof ScalarUpdateValues<TContract, ModelName, NsId>>]: never;
+export type ExactKeys<Values, Allowed> = Values &
+  Allowed & {
+    [K in Exclude<keyof Values, keyof Allowed>]: never;
   };
 
 export type ResolvedCreateInput<
@@ -2960,15 +2986,20 @@ export type MutationCreateInputWithRelations<
 > = NestedCreateInput<TContract, ModelName, NsId> &
   AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>;
 
+type UpdateRelationFields<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = [RelationNames<TContract, ModelName, ConcreteNsId<NsId>>] extends [never]
+  ? unknown
+  : RelationMutationFields<TContract, ModelName, 'update', NsId>;
+
 export type MutationUpdateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = ClosedWhenEmpty<
-  Partial<DefaultModelInputRow<TContract, ModelName, NsId>> &
-    WithoutDiscriminator<TContract, ModelName, NsId> &
-    RelationMutationFields<TContract, ModelName, 'update', NsId>
->;
+> = ScalarUpdateValues<TContract, ModelName, NsId> &
+  UpdateRelationFields<TContract, ModelName, NsId>;
 
 type ModelRelations<
   TContract extends Contract<SqlStorage>,
