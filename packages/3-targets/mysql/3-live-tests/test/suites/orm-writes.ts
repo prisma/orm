@@ -31,7 +31,7 @@ export function describeOrmWrites(server: LiveServer): void {
         });
         expect(statements).toEqual([
           'INSERT INTO `User` (`email`, `role`) VALUES (?1, ?2)',
-          'SELECT `User`.`email` AS `email`, `User`.`id` AS `id`, `User`.`role` AS `role` FROM `User` WHERE `User`.`id` = ?1',
+          'SELECT `User`.`email` AS `email`, `User`.`id` AS `id`, `User`.`role` AS `role` FROM `User` WHERE (`User`.`id` = ?1)',
         ]);
       });
     });
@@ -425,13 +425,13 @@ export function describeOrmWrites(server: LiveServer): void {
             { id: 2, body: 'Edited', summary: 'b', authorId: 11 },
           ],
           updatedStatements: [
-            'SELECT `Note`.`id` AS `id` FROM `Note` WHERE `Note`.`authorId` = ?1',
-            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE (`Note`.`authorId` = ?2 AND `Note`.`id` IN (?3, ?4))',
-            'SELECT `Note`.`id` AS `id`, `Note`.`body` AS `body`, `Note`.`summary` AS `summary`, `Note`.`authorId` AS `authorId` FROM `Note` WHERE `Note`.`id` IN (?1, ?2)',
+            'SELECT `Note`.`id` AS `id` FROM `Note` WHERE (`Note`.`authorId` = ?1)',
+            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE ((`Note`.`authorId` = ?2) AND (`Note`.`id` IN (?3, ?4)))',
+            'SELECT `Note`.`id` AS `id`, `Note`.`body` AS `body`, `Note`.`summary` AS `summary`, `Note`.`authorId` AS `authorId` FROM `Note` WHERE (`Note`.`id` IN (?1, ?2))',
           ],
           count: 1,
           countStatements: [
-            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE `Note`.`authorId` = ?2',
+            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE (`Note`.`authorId` = ?2)',
           ],
           stored: [
             { id: 1, body: 'Edited', summary: 'a', authorId: 11 },
@@ -500,9 +500,9 @@ export function describeOrmWrites(server: LiveServer): void {
         }).toEqual({
           updated: { id: 1, body: 'Edited', summary: 'a', authorId: 11 },
           sent: [
-            'SELECT `Note`.`id` AS `id` FROM `Note` WHERE `Note`.`id` = ?1',
-            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE (`Note`.`id` = ?2 AND `Note`.`id` = ?3)',
-            'SELECT `Note`.`id` AS `id`, `Note`.`body` AS `body`, `Note`.`summary` AS `summary`, `Note`.`authorId` AS `authorId` FROM `Note` WHERE `Note`.`id` = ?1',
+            'SELECT `Note`.`id` AS `id` FROM `Note` WHERE (`Note`.`id` = ?1)',
+            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE ((`Note`.`id` = ?2) AND (`Note`.`id` = ?3))',
+            'SELECT `Note`.`id` AS `id`, `Note`.`body` AS `body`, `Note`.`summary` AS `summary`, `Note`.`authorId` AS `authorId` FROM `Note` WHERE (`Note`.`id` = ?1)',
           ],
           stored: [
             { id: 1, body: 'Edited', summary: 'a', authorId: 11 },
