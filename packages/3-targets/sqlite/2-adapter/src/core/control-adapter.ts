@@ -767,9 +767,11 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
         const idxColumns = idxInfoResult.rows.sort((a, b) => a.seqno - b.seqno).map((r) => r.name);
 
         if (idx.origin === 'u') {
+          // SQLite exposes table-level UNIQUE constraints only as synthetic
+          // `sqlite_autoindex_*` entries and never reports the DDL constraint
+          // name, so leave `name` absent just as `foreignKeys` above does.
           uniques.push({
             columns: Object.freeze([...idxColumns]) as readonly string[],
-            name: idx.name,
             dependsOn: flatColumnDependsOn(tableName, idxColumns),
           });
         } else if (idx.origin === 'c') {

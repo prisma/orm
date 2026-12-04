@@ -79,7 +79,7 @@ describe('PostgresMigrationRunner - Execution Checks', { concurrent: false }, ()
                 sql: `create table "user" (
                     id uuid primary key,
                     email text not null,
-                    constraint "user_email_unique" unique (email)
+                    constraint "user_email_key" unique (email)
                   )`,
               },
               {
@@ -139,7 +139,7 @@ describe('PostgresMigrationRunner - Execution Checks', { concurrent: false }, ()
     }, async () => {
       // Pre-create the table so postcheck would be satisfied
       await driver!.query(
-        'create table "user" (id uuid primary key, email text not null, constraint "user_email_unique" unique (email))',
+        'create table "user" (id uuid primary key, email text not null, constraint "user_email_key" unique (email))',
       );
       await driver!.query('create index "user_email_idx" on "user"(email)');
 

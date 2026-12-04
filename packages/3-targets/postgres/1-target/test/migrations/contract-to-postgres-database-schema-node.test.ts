@@ -527,3 +527,209 @@ describe('contractToPostgresDatabaseSchemaNode — native_enum projection', () =
     expect(ns?.children().every((child) => !child.id.startsWith('native_enum:'))).toBe(true);
   });
 });
+
+describe('contractToPostgresDatabaseSchemaNode — default constraint names', () => {
+  const LONG_TABLE = 'a_table_name_long_enough_that_postgres_cuts_its_key_names_x';
+
+  function contractWithConstraints(): PostgresContract {
+    const schema = new PostgresSchema({
+      id: SCHEMA_NAME,
+      entries: {
+        table: {
+          author: new StorageTable({
+            columns: { id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false } },
+            primaryKey: { columns: ['id'] },
+            foreignKeys: [],
+            uniques: [],
+            indexes: [],
+          }),
+          post: new StorageTable({
+            columns: {
+              id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              author_id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              reviewer_id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              slug: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+              code: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            foreignKeys: [
+              {
+                source: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'post',
+                  columns: ['author_id'],
+                },
+                target: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'author',
+                  columns: ['id'],
+                },
+              },
+              {
+                source: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'post',
+                  columns: ['reviewer_id'],
+                },
+                target: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'author',
+                  columns: ['id'],
+                },
+                name: 'post_custom_reviewer_fk',
+              },
+            ],
+            uniques: [{ columns: ['slug'] }, { columns: ['code'], name: 'post_custom_code_uq' }],
+            indexes: [],
+          }),
+          [LONG_TABLE]: new StorageTable({
+            columns: {
+              id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              owner_id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              code: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            foreignKeys: [
+              {
+                source: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: LONG_TABLE,
+                  columns: ['owner_id'],
+                },
+                target: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'author',
+                  columns: ['id'],
+                },
+              },
+            ],
+            uniques: [{ columns: ['code'] }],
+            indexes: [],
+          }),
+        },
+      },
+    });
+    return {
+      target: 'postgres',
+      targetFamily: 'sql',
+      profileHash: profileHash('constraint-names-projection-test'),
+      storage: new SqlStorage({
+        storageHash: coreHash('constraint-names-projection-test'),
+        namespaces: { [SCHEMA_NAME]: schema },
+      }),
+      roots: {},
+      domain: applicationDomainOf({ models: {} }),
+      capabilities: {},
+      extensions: {},
+      meta: {},
+    };
+  }
+
+  it('stamps the default name on unnamed foreign keys and uniques, keeps explicit names, and cuts defaults to 63 bytes', () => {
+    const root = contractToPostgresDatabaseSchemaNode(contractWithConstraints(), projectionOptions);
+    const post = root.namespaces[SCHEMA_NAME]!.tables['post']!;
+    const longTable = root.namespaces[SCHEMA_NAME]!.tables[LONG_TABLE]!;
+
+    expect(post.foreignKeys.map((fk) => fk.name)).toEqual([
+      'post_author_id_fkey',
+      'post_custom_reviewer_fk',
+    ]);
+    expect(post.uniques.map((u) => u.name)).toEqual(['post_slug_key', 'post_custom_code_uq']);
+
+    expect(longTable.foreignKeys[0]!.name).toBe(`${LONG_TABLE}_own`);
+    expect(Buffer.byteLength(longTable.foreignKeys[0]!.name!, 'utf8')).toBe(63);
+    expect(longTable.uniques[0]!.name).toBe(`${LONG_TABLE}_cod`);
+    expect(Buffer.byteLength(longTable.uniques[0]!.name!, 'utf8')).toBe(63);
+  });
+
+  it('normalizes explicit foreign-key and unique names over 63 bytes to their stored Postgres form', () => {
+    const longAsciiFk = `fk_${'a'.repeat(70)}`;
+    const longMultibyteFk = `${'a'.repeat(62)}ü_tail`;
+    const longAsciiUnique = `uq_${'b'.repeat(70)}`;
+    const longMultibyteUnique = `${'b'.repeat(62)}ü_tail`;
+
+    const schema = new PostgresSchema({
+      id: SCHEMA_NAME,
+      entries: {
+        table: {
+          author: new StorageTable({
+            columns: { id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false } },
+            primaryKey: { columns: ['id'] },
+            foreignKeys: [],
+            uniques: [],
+            indexes: [],
+          }),
+          post: new StorageTable({
+            columns: {
+              id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              author_id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              reviewer_id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              slug: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+              code: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            foreignKeys: [
+              {
+                source: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'post',
+                  columns: ['author_id'],
+                },
+                target: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'author',
+                  columns: ['id'],
+                },
+                name: longAsciiFk,
+              },
+              {
+                source: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'post',
+                  columns: ['reviewer_id'],
+                },
+                target: {
+                  namespaceId: asNamespaceId(SCHEMA_NAME),
+                  tableName: 'author',
+                  columns: ['id'],
+                },
+                name: longMultibyteFk,
+              },
+            ],
+            uniques: [
+              { columns: ['slug'], name: longAsciiUnique },
+              { columns: ['code'], name: longMultibyteUnique },
+            ],
+            indexes: [],
+          }),
+        },
+      },
+    });
+    const contract: PostgresContract = {
+      target: 'postgres',
+      targetFamily: 'sql',
+      profileHash: profileHash('overlong-explicit-constraint-names-test'),
+      storage: new SqlStorage({
+        storageHash: coreHash('overlong-explicit-constraint-names-test'),
+        namespaces: { [SCHEMA_NAME]: schema },
+      }),
+      roots: {},
+      domain: applicationDomainOf({ models: {} }),
+      capabilities: {},
+      extensions: {},
+      meta: {},
+    };
+
+    const root = contractToPostgresDatabaseSchemaNode(contract, projectionOptions);
+    const post = root.namespaces[SCHEMA_NAME]!.tables['post']!;
+
+    expect(post.foreignKeys.map((fk) => fk.name)).toEqual([`fk_${'a'.repeat(60)}`, 'a'.repeat(62)]);
+    expect(post.uniques.map((u) => u.name)).toEqual([`uq_${'b'.repeat(60)}`, 'b'.repeat(62)]);
+    for (const name of [
+      ...post.foreignKeys.map((fk) => fk.name!),
+      ...post.uniques.map((u) => u.name!),
+    ]) {
+      expect(Buffer.byteLength(name, 'utf8')).toBeLessThanOrEqual(63);
+    }
+  });
+});
