@@ -35,13 +35,13 @@ await db.query(db.sql.User.select('id', 'email').where((f, fns) => fns.eq(f.role
 
 ```ts
 const user = await db.orm.User.create({ email: 'a@example.com', role: 'USER' });
-await db.orm.User.where({ id: user.id }).update({ role: 'ADMIN' });
+await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' });
 await db.orm.User.upsert({
   create: { email: 'a@example.com', role: 'USER' },
   update: { role: 'ADMIN' },
   conflictOn: { email: 'a@example.com' },
 });
-await db.orm.User.where({ id: user.id }).delete();
+await db.orm.User.where({ id: user.id }).deleteFirst();
 const n = await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' });
 ```
 

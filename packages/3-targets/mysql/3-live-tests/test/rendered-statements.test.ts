@@ -367,7 +367,7 @@ describe('the statements MySQL live tests send', () => {
       }, storedRows),
       updateUpsertDelete: await sends(async () => {
         await using db = client();
-        await db.orm.User.where({ id: 1 }).update({ role: 'ADMIN' });
+        await db.orm.User.where({ id: 1 }).updateFirst({ role: 'ADMIN' });
         await db.orm.User.upsert({
           create: { email: 'a@example.com', role: 'USER' },
           update: { role: 'ADMIN' },
@@ -379,7 +379,7 @@ describe('the statements MySQL live tests send', () => {
           conflictOn: { email: 'b@example.com' },
         });
         await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' });
-        await db.orm.User.where({ id: 1 }).delete();
+        await db.orm.User.where({ id: 1 }).deleteFirst();
         await db.orm.User.select('email', 'role').all();
       }, storedRows),
       updateAllDeleteAll: await sends(async () => {

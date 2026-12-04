@@ -120,7 +120,7 @@ describe('a model with no fields, from an emitted contract', () => {
   test('every update rejects a key', () => {
     const matching = emittedLegacy.where({});
     // @ts-expect-error a model with no fields has no key to write
-    matching.update(unknownKey);
+    matching.updateFirst(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
     matching.updateAll(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
@@ -137,7 +137,7 @@ describe('a model with no fields, from an emitted contract', () => {
     emittedLegacy.createAll([{}]);
     emittedLegacy.createAndCount([{}]);
     const matching = emittedLegacy.where({});
-    matching.update({});
+    matching.updateFirst({});
     matching.updateAll({});
     matching.updateAndCount({});
     matching.upsert({ create: {}, update: {} });
@@ -178,7 +178,7 @@ describe('a model with no fields, from a contract that is not emitted', () => {
   test('every update rejects a key', () => {
     const matching = noEmitLegacy.where({});
     // @ts-expect-error a model with no fields has no key to write
-    matching.update(unknownKey);
+    matching.updateFirst(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
     matching.updateAll(unknownKey);
     // @ts-expect-error a model with no fields has no key to write
@@ -192,7 +192,7 @@ describe('a model with no fields, from a contract that is not emitted', () => {
     noEmitLegacy.createAll([{}]);
     noEmitLegacy.createAndCount([{}]);
     const matching = noEmitLegacy.where({});
-    matching.update({});
+    matching.updateFirst({});
     matching.updateAll({});
     matching.updateAndCount({});
     matching.upsert({ create: {}, update: {} });

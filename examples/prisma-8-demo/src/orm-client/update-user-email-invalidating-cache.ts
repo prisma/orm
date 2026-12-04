@@ -1,5 +1,5 @@
 /**
- * `User.update({ email })` that removes the user's cached lookup.
+ * `User.updateFirst({ email })` that removes the user's cached lookup.
  *
  * Demonstrates the write-only `invalidateAnnotation`: the update carries the key that `ormClientFindUserByIdCached` stores the user under, and the cache middleware removes it once the update has committed. Inside a transaction it would wait for that transaction to commit.
  */
@@ -15,5 +15,7 @@ export async function ormClientUpdateUserEmailInvalidatingCache(
 ) {
   return orm.User.where({ id: toUserId(id) })
     .select('id', 'email', 'kind')
-    .update({ email }, (meta) => meta.annotate(invalidateAnnotation({ keys: [userCacheKey(id)] })));
+    .updateFirst({ email }, (meta) =>
+      meta.annotate(invalidateAnnotation({ keys: [userCacheKey(id)] })),
+    );
 }

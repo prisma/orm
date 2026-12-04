@@ -813,6 +813,20 @@ describe('sql-target-family-hook', () => {
     expect(types).not.toContain('export type QueryOperationTypes = TestQueryOps & Other');
   });
 
+  it('joins the query operations of several packages as a union, one record for each package', () => {
+    const ir = createContract({ storage: { tables: {} } });
+
+    const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE, {
+      queryOperationTypeImports: [
+        { package: '@test/target', named: 'QueryOperationTypes', alias: 'TargetOps' },
+        { package: '@test/extension', named: 'QueryOperationTypes', alias: 'ExtensionOps' },
+      ],
+    });
+    expect(types).toContain(
+      'export type QueryOperationTypes = TargetOps<CodecTypes> | ExtensionOps<CodecTypes>;',
+    );
+  });
+
   it('generates contract types with extension-owned index config in storage', () => {
     const ir = createContract({
       targetFamily: 'sql',

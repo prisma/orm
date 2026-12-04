@@ -40,7 +40,7 @@ function updateOf(...writes: string[]): string {
 
 const viewsAreSeven = BinaryExpr.eq(ColumnRef.of('posts', 'views'), LiteralExpr.of(7));
 
-describe('updateAll and deleteAll on a one-to-many relation in update()', () => {
+describe('updateAll and deleteAll on a one-to-many relation in updateFirst()', () => {
   it.each([
     [
       'where().updateAll()',
@@ -157,7 +157,7 @@ describe('updateAll and deleteAll on a one-to-many relation in update()', () => 
         );
       },
       'ORM.OPERATION_UNSUPPORTED',
-      'updateAll() is only supported in update() nested mutations',
+      'updateAll() is only supported in updateFirst() nested mutations',
       { kind: 'updateAll', relation: 'posts' },
     ],
   ] as const)('rejects a filtered write %s', (_, build, code, message, meta) => {
@@ -165,7 +165,7 @@ describe('updateAll and deleteAll on a one-to-many relation in update()', () => 
   });
 });
 
-describe('updateAll and deleteAll on a many-to-many relation in update()', () => {
+describe('updateAll and deleteAll on a many-to-many relation in updateFirst()', () => {
   it('writes the targets linked to the parent that the filter matches, through a link edge over the junction', () => {
     expect(
       graphOf({

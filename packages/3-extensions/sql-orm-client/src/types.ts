@@ -7,6 +7,9 @@ import type {
   ExtractQueryOperationTypes,
   HasExecutionCreateDefault,
   IsOptionalCreateColumn,
+  QueryOperationNames,
+  QueryOperationOverloads,
+  QueryOperationsNamed,
   QueryOperationTypesBase,
   SqlStorage,
   StorageColumn,
@@ -31,6 +34,7 @@ import {
   type CodecExpression,
   type Expression,
   isExpression,
+  type ListScopeField,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
 import type {
@@ -238,12 +242,9 @@ type NullableColumnOperand<CodecId extends string> = Expression<{
   HasComparisonMethods;
 
 /** A prepared list parameter that `in` and `notIn` on a scalar field accept: of the field's codec, and neither the list nor its elements null. */
-export type ListParameterOperand<CodecId extends string> = Expression<{
-  codecId: CodecId;
-  nullable: false;
-  many: true;
-  elementNullable: false;
-}>;
+export type ListParameterOperand<CodecId extends string> = Expression<
+  ListScopeField<CodecId, false, false>
+>;
 
 export type ComparisonMethodFns<T, CodecId extends string = never, ListOperand = never> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
@@ -368,18 +369,42 @@ type OpMatchesField<Op, CodecId extends string, CT extends Record<string, unknow
       : false
   : false;
 
-type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> =
-  ExtractQueryOperationTypes<TContract> extends infer AllOps
-    ? {
-        [OpName in keyof AllOps & string as OpMatchesField<
-          AllOps[OpName],
-          CodecId,
-          ExtractCodecTypes<TContract>
-        > extends true
-          ? OpName
-          : never]: QueryOperationMethod<AllOps[OpName], ExtractCodecTypes<TContract>>;
-      }
-    : unknown;
+/** The operation named `Name` that reaches a field of the codec: at most one, since the registry refuses two packages' operations with one name for one codec. */
+type OperationForCodec<
+  OT,
+  Name extends string,
+  CodecId extends string,
+  CT extends Record<string, unknown>,
+> =
+  QueryOperationsNamed<OT, Name> extends infer Op
+    ? Op extends unknown
+      ? OpMatchesField<Op, CodecId, CT> extends true
+        ? Op
+        : never
+      : never
+    : never;
+
+/** The column methods every package's operations give a field of the codec. */
+type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> = {
+  [Name in QueryOperationNames<ExtractQueryOperationTypes<TContract>> as [
+    OperationForCodec<
+      ExtractQueryOperationTypes<TContract>,
+      Name,
+      CodecId,
+      ExtractCodecTypes<TContract>
+    >,
+  ] extends [never]
+    ? never
+    : Name]: QueryOperationMethod<
+    OperationForCodec<
+      ExtractQueryOperationTypes<TContract>,
+      Name,
+      CodecId,
+      ExtractCodecTypes<TContract>
+    >,
+    ExtractCodecTypes<TContract>
+  >;
+};
 
 type FieldOperations<
   TContract extends Contract<SqlStorage>,
@@ -388,17 +413,7 @@ type FieldOperations<
   FieldName extends string,
 > =
   FieldCodecId<TContract, ModelName, FieldName, NsId> extends infer CodecId extends string
-    ? ExtractQueryOperationTypes<TContract> extends infer AllOps
-      ? {
-          [OpName in keyof AllOps & string as OpMatchesField<
-            AllOps[OpName],
-            CodecId,
-            ExtractCodecTypes<TContract>
-          > extends true
-            ? OpName
-            : never]: QueryOperationMethod<AllOps[OpName], ExtractCodecTypes<TContract>>;
-        }
-      : unknown
+    ? CodecOperations<TContract, CodecId>
     : unknown;
 
 type CodecTraits<
@@ -508,9 +523,11 @@ function listComparisonMethod(op: BinaryOp) {
     }
     if (listParameterElementsMayBeNull(values)) {
       const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
+      const operand =
+        parameter === undefined ? 'a list expression' : `list parameter "${parameter}",`;
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} does not take list parameter "${parameter ?? 'unnamed'}", whose elements may be null: a null element makes notIn exclude every row`,
+        `ORM ${op} does not take ${operand} whose elements may be null: a null element makes notIn exclude every row`,
         { meta: { op, ...ifDefined('parameter', parameter) } },
       );
     }
@@ -844,8 +861,16 @@ export type OrmFunctionsOf<
   readonly and: OrmLogicalFunction<CT>;
   readonly or: OrmLogicalFunction<CT>;
 } & {
-  readonly [K in keyof OT]: OrmOperation<OT[K]['impl'], CT>;
+  readonly [Name in QueryOperationNames<OT>]: QueryOperationOverloads<
+    OrmOperationOf<QueryOperationsNamed<OT, Name>, CT>
+  >;
 };
+
+type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
+  readonly impl: infer Impl;
+}
+  ? OrmOperation<Impl, CT>
+  : never;
 
 /** The SQL query builder's functions for a contract, as the ORM's callbacks receive them. */
 export type OrmFunctions<TContract extends Contract<SqlStorage>> = OrmFunctionsOf<
@@ -925,7 +950,7 @@ export type DefaultModelRow<
 };
 
 /**
- * The values a filter, `create` or `update` accepts for each of a model's own fields. A field whose read type is refined by its type parameters, such as `Char<36>`, accepts its codec's input type, such as `string`.
+ * The values a filter, a create or an update accepts for each of a model's own fields. A field whose read type is refined by its type parameters, such as `Char<36>`, accepts its codec's input type, such as `string`.
  */
 export type DefaultModelInputRow<
   TContract extends Contract<SqlStorage>,
@@ -2143,18 +2168,18 @@ export interface RelationMutationDeleteAll {
   readonly state: CollectionState;
 }
 
-export interface RelationMutationUpdate<
+export interface RelationMutationUpdateFirst<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
 > {
-  readonly kind: 'update';
+  readonly kind: 'updateFirst';
   readonly state: CollectionState;
   readonly data: RelationMutationUpdateAllData<TContract, ModelName, never, NsId>;
 }
 
-export interface RelationMutationDelete {
-  readonly kind: 'delete';
+export interface RelationMutationDeleteFirst {
+  readonly kind: 'deleteFirst';
   readonly state: CollectionState;
 }
 
@@ -2168,8 +2193,8 @@ export type RelationMutation<
   | RelationMutationDisconnect<TContract, ModelName, NsId>
   | RelationMutationUpdateAll<TContract, ModelName, NsId>
   | RelationMutationDeleteAll
-  | RelationMutationUpdate<TContract, ModelName, NsId>
-  | RelationMutationDelete;
+  | RelationMutationUpdateFirst<TContract, ModelName, NsId>
+  | RelationMutationDeleteFirst;
 
 type RelationThrough<
   TContract extends Contract<SqlStorage>,
@@ -2387,12 +2412,12 @@ export interface SingleRowRelationMutator<
     NsId,
     DeleteDisabled
   >;
-  update(
+  updateFirst(
     data: RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>,
-  ): RelationMutationUpdate<TContract, ModelName, NsId>;
-  delete: DeleteDisabled extends true
-    ? (unavailable: never) => RelationMutationDelete
-    : () => RelationMutationDelete;
+  ): RelationMutationUpdateFirst<TContract, ModelName, NsId>;
+  deleteFirst: DeleteDisabled extends true
+    ? (unavailable: never) => RelationMutationDeleteFirst
+    : () => RelationMutationDeleteFirst;
 }
 
 export interface FilteredRelationMutator<
@@ -2498,10 +2523,16 @@ export interface RelationMutator<
   readonly deleteAll: Writes extends 'many'
     ? FilteredRelationMutator<TContract, ModelName, ParentLinkFields, undefined, NsId>['deleteAll']
     : (unavailable: never) => RelationMutationDeleteAll;
-  readonly update: Writes extends 'one'
-    ? SingleRowRelationMutator<TContract, ModelName, ParentLinkFields, undefined, NsId>['update']
-    : (data: never) => RelationMutationUpdate<TContract, ModelName, NsId>;
-  readonly delete: Writes extends 'one'
+  readonly updateFirst: Writes extends 'one'
+    ? SingleRowRelationMutator<
+        TContract,
+        ModelName,
+        ParentLinkFields,
+        undefined,
+        NsId
+      >['updateFirst']
+    : (data: never) => RelationMutationUpdateFirst<TContract, ModelName, NsId>;
+  readonly deleteFirst: Writes extends 'one'
     ? SingleRowRelationMutator<
         TContract,
         ModelName,
@@ -2509,8 +2540,8 @@ export interface RelationMutator<
         undefined,
         NsId,
         DeleteDisabled
-      >['delete']
-    : (unavailable: never) => RelationMutationDelete;
+      >['deleteFirst']
+    : (unavailable: never) => RelationMutationDeleteFirst;
 }
 
 type CreateDisabled<
@@ -2610,7 +2641,7 @@ export interface VariantRelationMutator<
       ConflictActions,
       DeleteDisabled
     >,
-    'connect' | 'disconnect' | 'updateAll' | 'deleteAll' | 'update' | 'delete'
+    'connect' | 'disconnect' | 'updateAll' | 'deleteAll' | 'updateFirst' | 'deleteFirst'
   > {
   readonly where: Writes extends 'none'
     ? (

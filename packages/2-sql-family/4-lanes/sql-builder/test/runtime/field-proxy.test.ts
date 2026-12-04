@@ -103,6 +103,52 @@ describe('createFieldProxy', () => {
     }
   });
 
+  it('tableToScope gives a list column a scope field with the element nullability the contract declares', () => {
+    const listColumn = (elementNullable: boolean) => ({
+      many: { elementNullable },
+      codecId: 'pg/text@1',
+      dataType: 'pg/text',
+      nullable: false,
+    });
+    const table: StorageTable = {
+      columns: { tags: listColumn(false), labels: listColumn(true) },
+      primaryKey: { columns: ['tags'] },
+      uniques: [],
+      indexes: [],
+      foreignKeys: [],
+    };
+    const storage = new SqlStorage({
+      storageHash: coreHash('h'),
+      namespaces: {
+        [UNBOUND_NAMESPACE_ID]: createTestSqlNamespace({
+          id: UNBOUND_NAMESPACE_ID,
+          entries: { table: { Post: table } },
+        }),
+      },
+    });
+    const scope = tableToScope('post', table, {
+      storage,
+      namespaceId: UNBOUND_NAMESPACE_ID,
+      tableName: 'Post',
+    });
+    expect(scope.namespaces['post']).toEqual({
+      tags: {
+        codecId: 'pg/text@1',
+        nullable: false,
+        many: true,
+        elementNullable: false,
+        codec: { codecId: 'pg/text@1', many: true },
+      },
+      labels: {
+        codecId: 'pg/text@1',
+        nullable: false,
+        many: true,
+        elementNullable: true,
+        codec: { codecId: 'pg/text@1', many: true },
+      },
+    });
+  });
+
   it('derives the declared codec for top-level fields without a codec ref', () => {
     const ambiguousScope = {
       topLevel: { name: { codecId: 'pg/text@1', nullable: false } },

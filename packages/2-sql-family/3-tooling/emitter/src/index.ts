@@ -241,7 +241,7 @@ export const sqlEmission = {
       .map((imp) => `${imp.alias}<CodecTypes>`);
     const queryOperationTypes =
       queryOperationAliases.length > 0
-        ? queryOperationAliases.join(' & ')
+        ? queryOperationAliases.join(' | ')
         : 'Record<string, never>';
 
     return [
