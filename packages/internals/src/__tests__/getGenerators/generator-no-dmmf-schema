@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+
+const fs = require('node:fs')
+const { generatorHandler } = require('@prisma/generator-helper')
+
+generatorHandler({
+  async onGenerate(options) {
+    const outPath = process.env.RECEIVED_DMMF_PATH
+    if (outPath) {
+      fs.writeFileSync(
+        outPath,
+        JSON.stringify({
+          schema: options.dmmf.schema,
+          datamodelModels: options.dmmf.datamodel.models.map((m) => m.name),
+        }),
+      )
+    }
+  },
+  onManifest() {
+    return {
+      defaultOutput: __dirname,
+      prettyName: 'No DMMF schema generator',
+      requiresDmmfSchema: false,
+    }
+  },
+})
