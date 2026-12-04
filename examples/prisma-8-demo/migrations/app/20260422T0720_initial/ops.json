@@ -51,9 +51,7 @@
       {
         "description": "ensure table \"bug\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"bug\""
-        ],
+        "params": ["\"public\".\"bug\""],
         "expectation": {
           "expects": "absent",
           "object": "table \"bug\""
@@ -71,11 +69,7 @@
       {
         "description": "verify table \"bug\" exists",
         "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
-        "params": [
-          "\"public\".\"bug\"",
-          "r",
-          "p"
-        ],
+        "params": ["\"public\".\"bug\"", "r", "p"],
         "expectation": {
           "expects": "present",
           "object": "table \"bug\""
@@ -100,9 +94,7 @@
       {
         "description": "ensure table \"feature\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"feature\""
-        ],
+        "params": ["\"public\".\"feature\""],
         "expectation": {
           "expects": "absent",
           "object": "table \"feature\""
@@ -120,11 +112,7 @@
       {
         "description": "verify table \"feature\" exists",
         "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
-        "params": [
-          "\"public\".\"feature\"",
-          "r",
-          "p"
-        ],
+        "params": ["\"public\".\"feature\"", "r", "p"],
         "expectation": {
           "expects": "present",
           "object": "table \"feature\""
@@ -149,9 +137,7 @@
       {
         "description": "ensure table \"tag\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"tag\""
-        ],
+        "params": ["\"public\".\"tag\""],
         "expectation": {
           "expects": "absent",
           "object": "table \"tag\""
@@ -169,11 +155,7 @@
       {
         "description": "verify table \"tag\" exists",
         "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
-        "params": [
-          "\"public\".\"tag\"",
-          "r",
-          "p"
-        ],
+        "params": ["\"public\".\"tag\"", "r", "p"],
         "expectation": {
           "expects": "present",
           "object": "table \"tag\""
@@ -198,9 +180,7 @@
       {
         "description": "ensure table \"user\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"user\""
-        ],
+        "params": ["\"public\".\"user\""],
         "expectation": {
           "expects": "absent",
           "object": "table \"user\""
@@ -218,11 +198,7 @@
       {
         "description": "verify table \"user\" exists",
         "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
-        "params": [
-          "\"public\".\"user\"",
-          "r",
-          "p"
-        ],
+        "params": ["\"public\".\"user\"", "r", "p"],
         "expectation": {
           "expects": "present",
           "object": "table \"user\""
@@ -247,9 +223,7 @@
       {
         "description": "ensure table \"post\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"post\""
-        ],
+        "params": ["\"public\".\"post\""],
         "expectation": {
           "expects": "absent",
           "object": "table \"post\""
@@ -267,11 +241,7 @@
       {
         "description": "verify table \"post\" exists",
         "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
-        "params": [
-          "\"public\".\"post\"",
-          "r",
-          "p"
-        ],
+        "params": ["\"public\".\"post\"", "r", "p"],
         "expectation": {
           "expects": "present",
           "object": "table \"post\""
@@ -296,9 +266,7 @@
       {
         "description": "ensure table \"task\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"task\""
-        ],
+        "params": ["\"public\".\"task\""],
         "expectation": {
           "expects": "absent",
           "object": "table \"task\""
@@ -316,11 +284,7 @@
       {
         "description": "verify table \"task\" exists",
         "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
-        "params": [
-          "\"public\".\"task\"",
-          "r",
-          "p"
-        ],
+        "params": ["\"public\".\"task\"", "r", "p"],
         "expectation": {
           "expects": "present",
           "object": "table \"task\""
@@ -345,9 +309,7 @@
       {
         "description": "ensure table \"post_tag\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"post_tag\""
-        ],
+        "params": ["\"public\".\"post_tag\""],
         "expectation": {
           "expects": "absent",
           "object": "table \"post_tag\""
@@ -365,11 +327,7 @@
       {
         "description": "verify table \"post_tag\" exists",
         "sql": "SELECT (EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE ((\"c\".\"oid\" = (to_regclass($1))) AND ((\"c\".\"relkind\" = $2) OR (\"c\".\"relkind\" = $3))))) AS \"result\"",
-        "params": [
-          "\"public\".\"post_tag\"",
-          "r",
-          "p"
-        ],
+        "params": ["\"public\".\"post_tag\"", "r", "p"],
         "expectation": {
           "expects": "present",
           "object": "table \"post_tag\""
@@ -394,11 +352,7 @@
       {
         "description": "ensure FK \"post_userId_fkey\" does not exist",
         "sql": "SELECT (NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"connamespace\") WHERE ((\"c\".\"conname\" = $1) AND (\"n\".\"nspname\" = $2) AND (\"c\".\"conrelid\" = (to_regclass($3)))))) AS \"result\"",
-        "params": [
-          "post_userId_fkey",
-          "public",
-          "\"public\".\"post\""
-        ],
+        "params": ["post_userId_fkey", "public", "\"public\".\"post\""],
         "expectation": {
           "expects": "absent",
           "object": "FK \"post_userId_fkey\" on \"post\""
@@ -446,9 +400,7 @@
       {
         "description": "ensure index \"post_userId_idx_a489d58a\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"post_userId_idx_a489d58a\""
-        ],
+        "params": ["\"public\".\"post_userId_idx_a489d58a\""],
         "expectation": {
           "expects": "absent",
           "object": "index \"post_userId_idx_a489d58a\""
@@ -494,11 +446,7 @@
       {
         "description": "ensure FK \"task_userId_fkey\" does not exist",
         "sql": "SELECT (NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"connamespace\") WHERE ((\"c\".\"conname\" = $1) AND (\"n\".\"nspname\" = $2) AND (\"c\".\"conrelid\" = (to_regclass($3)))))) AS \"result\"",
-        "params": [
-          "task_userId_fkey",
-          "public",
-          "\"public\".\"task\""
-        ],
+        "params": ["task_userId_fkey", "public", "\"public\".\"task\""],
         "expectation": {
           "expects": "absent",
           "object": "FK \"task_userId_fkey\" on \"task\""
@@ -546,9 +494,7 @@
       {
         "description": "ensure index \"task_userId_idx_a489d58a\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"task_userId_idx_a489d58a\""
-        ],
+        "params": ["\"public\".\"task_userId_idx_a489d58a\""],
         "expectation": {
           "expects": "absent",
           "object": "index \"task_userId_idx_a489d58a\""
@@ -594,11 +540,7 @@
       {
         "description": "ensure FK \"bug_id_fkey\" does not exist",
         "sql": "SELECT (NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"connamespace\") WHERE ((\"c\".\"conname\" = $1) AND (\"n\".\"nspname\" = $2) AND (\"c\".\"conrelid\" = (to_regclass($3)))))) AS \"result\"",
-        "params": [
-          "bug_id_fkey",
-          "public",
-          "\"public\".\"bug\""
-        ],
+        "params": ["bug_id_fkey", "public", "\"public\".\"bug\""],
         "expectation": {
           "expects": "absent",
           "object": "FK \"bug_id_fkey\" on \"bug\""
@@ -646,11 +588,7 @@
       {
         "description": "ensure FK \"feature_id_fkey\" does not exist",
         "sql": "SELECT (NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"connamespace\") WHERE ((\"c\".\"conname\" = $1) AND (\"n\".\"nspname\" = $2) AND (\"c\".\"conrelid\" = (to_regclass($3)))))) AS \"result\"",
-        "params": [
-          "feature_id_fkey",
-          "public",
-          "\"public\".\"feature\""
-        ],
+        "params": ["feature_id_fkey", "public", "\"public\".\"feature\""],
         "expectation": {
           "expects": "absent",
           "object": "FK \"feature_id_fkey\" on \"feature\""
@@ -698,9 +636,7 @@
       {
         "description": "ensure index \"post_tag_postId_idx_a7a72715\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"post_tag_postId_idx_a7a72715\""
-        ],
+        "params": ["\"public\".\"post_tag_postId_idx_a7a72715\""],
         "expectation": {
           "expects": "absent",
           "object": "index \"post_tag_postId_idx_a7a72715\""
@@ -746,9 +682,7 @@
       {
         "description": "ensure index \"post_tag_tagId_idx_86854244\" does not exist",
         "sql": "SELECT ((to_regclass($1)) IS NULL) AS \"result\"",
-        "params": [
-          "\"public\".\"post_tag_tagId_idx_86854244\""
-        ],
+        "params": ["\"public\".\"post_tag_tagId_idx_86854244\""],
         "expectation": {
           "expects": "absent",
           "object": "index \"post_tag_tagId_idx_86854244\""
@@ -794,11 +728,7 @@
       {
         "description": "ensure FK \"post_tag_postId_fkey\" does not exist",
         "sql": "SELECT (NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"connamespace\") WHERE ((\"c\".\"conname\" = $1) AND (\"n\".\"nspname\" = $2) AND (\"c\".\"conrelid\" = (to_regclass($3)))))) AS \"result\"",
-        "params": [
-          "post_tag_postId_fkey",
-          "public",
-          "\"public\".\"post_tag\""
-        ],
+        "params": ["post_tag_postId_fkey", "public", "\"public\".\"post_tag\""],
         "expectation": {
           "expects": "absent",
           "object": "FK \"post_tag_postId_fkey\" on \"post_tag\""
@@ -846,11 +776,7 @@
       {
         "description": "ensure FK \"post_tag_tagId_fkey\" does not exist",
         "sql": "SELECT (NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON (\"n\".\"oid\" = \"c\".\"connamespace\") WHERE ((\"c\".\"conname\" = $1) AND (\"n\".\"nspname\" = $2) AND (\"c\".\"conrelid\" = (to_regclass($3)))))) AS \"result\"",
-        "params": [
-          "post_tag_tagId_fkey",
-          "public",
-          "\"public\".\"post_tag\""
-        ],
+        "params": ["post_tag_tagId_fkey", "public", "\"public\".\"post_tag\""],
         "expectation": {
           "expects": "absent",
           "object": "FK \"post_tag_tagId_fkey\" on \"post_tag\""
