@@ -586,6 +586,24 @@ function renderListOperandMembership(
     : `(${leftRendered} <> ALL(${right}))`;
 }
 
+const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  eq: '=',
+  neq: '!=',
+  isNotDistinctFrom: 'IS NOT DISTINCT FROM',
+  isDistinctFrom: 'IS DISTINCT FROM',
+  gt: '>',
+  lt: '<',
+  gte: '>=',
+  lte: '<=',
+  like: 'LIKE',
+  in: 'IN',
+  notIn: 'NOT IN',
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
 function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIndexMap): string {
   if (expr.right.kind === 'list' && expr.right.values.length === 0) {
     if (expr.op === 'in') {
@@ -599,11 +617,12 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     return renderListOperandMembership(expr, contract, pim);
   }
   const { op } = expr;
-  if (op === 'integerDivide') {
+  const token = Object.hasOwn(BINARY_OPERATORS, op) ? BINARY_OPERATORS[op] : undefined;
+  if (token === undefined) {
     throw adapterError(
       'RUNTIME.AST_UNSUPPORTED',
-      'Postgres has no integer division operator, so an integerDivide node cannot be rendered',
-      { meta: { target: 'postgres', feature: 'integer-divide' } },
+      `Postgres has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
+      { meta: { target: 'postgres', feature: 'binary-operator', operator: op } },
     );
   }
 
@@ -642,25 +661,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     }
   }
 
-  const operatorMap: Record<Exclude<BinaryExpr['op'], 'integerDivide'>, string> = {
-    eq: '=',
-    neq: '!=',
-    isNotDistinctFrom: 'IS NOT DISTINCT FROM',
-    isDistinctFrom: 'IS DISTINCT FROM',
-    gt: '>',
-    lt: '<',
-    gte: '>=',
-    lte: '<=',
-    like: 'LIKE',
-    in: 'IN',
-    notIn: 'NOT IN',
-    add: '+',
-    subtract: '-',
-    multiply: '*',
-    divide: '/',
-  };
-
-  return `(${leftRendered} ${operatorMap[op]} ${right})`;
+  return `(${leftRendered} ${token} ${right})`;
 }
 
 function renderListLiteral(

@@ -91,7 +91,7 @@ const GROUP_CONCAT_HINT = '/*+ SET_VAR(group_concat_max_len = 4294967295) */';
 /** MySQL's documented way to write an `OFFSET` with no `LIMIT`: the largest row count it takes. */
 const NO_LIMIT = '18446744073709551615';
 
-const BINARY_OPERATORS: Readonly<Record<Exclude<BinaryExpr['op'], 'isDistinctFrom'>, string>> = {
+const BINARY_OPERATORS: Readonly<Record<string, string>> = {
   eq: '=',
   neq: '<>',
   isNotDistinctFrom: '<=>',
@@ -655,7 +655,14 @@ export class MysqlSqlRenderer {
         ? this.renderSubquery(expr.right, ctx, expr.left.values.length)
         : this.renderExpr(expr.right, ctx);
     if (op === 'isDistinctFrom') return `(NOT (${left} <=> ${right}))`;
-    return `(${left} ${BINARY_OPERATORS[op]} ${right})`;
+    const token = Object.hasOwn(BINARY_OPERATORS, op) ? BINARY_OPERATORS[op] : undefined;
+    if (token === undefined) {
+      throw this.unsupported(
+        'binary-operator',
+        `${this.target.displayName} has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
+      );
+    }
+    return `(${left} ${token} ${right})`;
   }
 
   private renderList(expr: ListExpression, ctx: RenderContext): string {

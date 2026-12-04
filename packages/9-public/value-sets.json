@@ -476,12 +476,6 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "BinaryOp",
-      "status": "closed",
-      "reason": "Users only pass these names in when they build a query; the readers that switch over them are renderers, ours and any target's, which must render every value. A new value would break every renderer, so in 8.x none is added and the set changes only in a major version. An operator an extension needs is a contributed operation (OperationExpr) of its own."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "type": "CheckKind",
       "status": "input",
       "reason": "Implementers of CheckExpressionRenderer produce it and our naming code reads it; adding a value never breaks them, and a catch-all member would remove their spelling check."

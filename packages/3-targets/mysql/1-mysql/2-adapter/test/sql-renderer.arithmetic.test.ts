@@ -84,4 +84,13 @@ describe('MySQL renderer arithmetic', () => {
       'SELECT `post`.`id` AS `id` FROM `post` WHERE (NOT (`post`.`id` > 10))',
     );
   });
+
+  it('refuses an operator it has no token for', () => {
+    expect(() => selectValue(new BinaryExpr('later', id, value(2)))).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.AST_UNSUPPORTED',
+        message: expect.stringContaining('"later"'),
+      }),
+    );
+  });
 });

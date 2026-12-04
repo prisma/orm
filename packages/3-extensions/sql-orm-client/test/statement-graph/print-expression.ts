@@ -7,7 +7,7 @@ import type {
   SelectAst,
 } from '@internal/sql-relational-core/ast';
 
-const binaryOperators: Record<BinaryOp, string> = {
+const binaryOperators: Readonly<Record<string, string>> = {
   eq: '=',
   neq: '<>',
   isNotDistinctFrom: 'is not distinct from',
@@ -25,6 +25,13 @@ const binaryOperators: Record<BinaryOp, string> = {
   divide: '/',
   integerDivide: 'div',
 };
+
+function binaryOperator(op: BinaryOp): string {
+  const text = Object.hasOwn(binaryOperators, op) ? binaryOperators[op] : undefined;
+  if (text === undefined)
+    throw new Error(`printExpression has no text for the binary operator "${op}"`);
+  return text;
+}
 
 function printValue(value: unknown): string {
   if (typeof value === 'string') {
@@ -75,8 +82,7 @@ export function printExpression(expr: AnyExpression, tableName: string): string 
     param: (param) => printValue(param.value),
     literal: (literal) => printValue(literal.value),
     list: (list) => `(${list.values.map(print).join(', ')})`,
-    binary: (binary) =>
-      `${print(binary.left)} ${binaryOperators[binary.op]} ${print(binary.right)}`,
+    binary: (binary) => `${print(binary.left)} ${binaryOperator(binary.op)} ${print(binary.right)}`,
     and: (and) => (and.exprs.length === 0 ? 'true' : `(${and.exprs.map(print).join(' and ')})`),
     or: (or) => (or.exprs.length === 0 ? 'false' : `(${or.exprs.map(print).join(' or ')})`),
     not: (not) => `not (${print(not.expr)})`,

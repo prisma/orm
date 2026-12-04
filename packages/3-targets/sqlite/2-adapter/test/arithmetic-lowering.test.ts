@@ -98,9 +98,12 @@ describe('SQLite adapter arithmetic', () => {
     );
   });
 
-  it('refuses an integer division, which SQLite has no operator for', () => {
+  it('refuses an operator it has no token for, such as integerDivide', () => {
     expect(() => selectValue(new BinaryExpr('integerDivide', id, value(2)))).toThrow(
-      expect.objectContaining({ code: 'RUNTIME.AST_UNSUPPORTED' }),
+      expect.objectContaining({
+        code: 'RUNTIME.AST_UNSUPPORTED',
+        message: expect.stringContaining('"integerDivide"'),
+      }),
     );
   });
 });

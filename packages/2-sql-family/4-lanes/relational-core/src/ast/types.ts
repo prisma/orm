@@ -4,6 +4,7 @@ import type { SqlLoweringSpec } from '@internal/sql-operations';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type CodecRef, frozenCodecRef } from './codec-types';
 import type { AnyJsonValueProjection } from './json-value-projection';
 
@@ -18,7 +19,7 @@ export function isOrderByNulls(value: unknown): value is OrderByNulls {
   return value === 'first' || value === 'last';
 }
 
-export type BinaryOp =
+export type BinaryOp = NonExhaustive<
   | 'eq'
   | 'neq'
   | 'isNotDistinctFrom'
@@ -34,7 +35,8 @@ export type BinaryOp =
   | 'subtract'
   | 'multiply'
   | 'divide'
-  | 'integerDivide';
+  | 'integerDivide'
+>;
 
 export type AggregateCountFn = 'count';
 export type AggregateOpFn = 'sum' | 'avg' | 'min' | 'max';
