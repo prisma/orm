@@ -211,9 +211,9 @@
     "export": "refuseOtherTargetOnLoad",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f8ca762a06e5407d",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./contract-ts/config-types",
@@ -706,9 +706,9 @@
     "export": "SqlControlAdapterDescriptor",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7a620d0bc57eaf92",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./family/control",
@@ -940,9 +940,9 @@
     "export": "default",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0165a74222d0df9a",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlFamilyInstance`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlFamilyInstance`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./family/control",
@@ -1111,9 +1111,9 @@
     "export": "SqlControlAdapterDescriptor",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7a620d0bc57eaf92",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./family/diff",
@@ -1246,27 +1246,27 @@
     "export": "Migration",
     "test": "constructor",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "99342118204905d8",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./family/migration",
     "export": "Migration",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "99342118204905d8",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./family/migration",
     "export": "Migration",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "99342118204905d8",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./family/pack",
@@ -1903,18 +1903,18 @@
     "export": "ContractInput",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a70201547be38c7",
-    "reason": "The SQL contract builder takes the capabilities a contract requires as its own `requiredCapabilities`, and an adapter's contribution no longer has to declare capabilities. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, RelationModelSource, RelationState, SyntaxKind, TargetFieldRefSource and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers SQL builder types this release changed for list columns: a list column is typed as a list, `in`, `notIn`, `eq` and `ne` have list forms, the update callback takes one value for a scalar column and a list for a list column, and raw SQL `.returns` has a list form."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a9ab7cd676d02588",
+    "reason": "The SQL contract builder takes the capabilities a contract requires as its own `requiredCapabilities`, and an adapter's contribution no longer has to declare capabilities. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, RelationModelSource, RelationState, SyntaxKind, TargetFieldRefSource and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers SQL builder types this release changed for list columns: a list column is typed as a list, `in`, `notIn`, `eq` and `ne` have list forms, the update callback takes one value for a scalar column and a list for a list column, and raw SQL `.returns` has a list form. `CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
   },
   {
     "path": "./contract-ts/contract-builder",
     "export": "buildContractDefinition",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fff860bf4f31ef9b",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It also uses RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers SQL builder types this release changed for list columns: a list column is typed as a list, `in`, `notIn`, `eq` and `ne` have list forms, the update callback takes one value for a scalar column and a list for a list column, and raw SQL `.returns` has a list form."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b3fa56a73898ef0b",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It also uses RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. The member of RelationModelSource for a later kind carries only its kind, since a later kind may name its model another way, so code reads source after narrowing on kind. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`. Its fingerprint also covers SQL builder types this release changed for list columns: a list column is typed as a list, `in`, `notIn`, `eq` and `ne` have list forms, the update callback takes one value for a scalar column and a list for a list column, and raw SQL `.returns` has a list form. `CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -2416,9 +2416,9 @@
     "export": "SqlControlTargetDescriptor",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c106f68e44fd49d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, `SqlControlFamilyInstance` and `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e179c717644936d1",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, `SqlControlFamilyInstance` and `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`. A schema tree records the version text the database reported (`databaseVersionText`), which signing reads to check the database against the capabilities the contract requires."
   },
   {
     "path": "./family/control",
@@ -3406,9 +3406,9 @@
     "export": "CapabilityContributor",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7a8003f69222bde8",
-    "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed. `CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
   },
   {
     "path": "./relational-core",
@@ -5063,8 +5063,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "251f4bebdb767510",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "adeff90484ea4d9b",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
   },
   {
     "path": "./orm-client",
@@ -5072,8 +5072,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "251f4bebdb767510",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "adeff90484ea4d9b",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
   },
   {
     "path": "./orm-client",
@@ -5081,8 +5081,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3dc9fc8ee7f1157c",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "0d797de5803b3112",
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
     "path": "./orm-client",
@@ -5090,8 +5090,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3dc9fc8ee7f1157c",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "0d797de5803b3112",
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
     "path": "./orm-client",
@@ -5099,8 +5099,251 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9ed277b37c6b7a2b",
-    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "ed682ddc30119f78",
+    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "RawLaneOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c569b96e35a4cbd7",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "SqlOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1dafd0cd20148497",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./builder/types",
+    "export": "AggregateFunctions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "730f6b36e219e06a",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./builder/types",
+    "export": "DeleteQuery",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "db5281e5df4d5752",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./builder/types",
+    "export": "Functions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ed49a70e420c8a72",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./builder/types",
+    "export": "GroupedQuery",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5ca51a9941762fb8",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./builder/types",
+    "export": "SelectQuery",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b5331c5516a0eb19",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./builder/types",
+    "export": "UpdateQuery",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2df21c6afd21b490",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./operations",
+    "export": "SqlOperationRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "74d45be00c24acf3",
+    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fromExtensions`, the operations extensions provide under each name (ADR 342)."
+  },
+  {
+    "path": "./operations",
+    "export": "createSqlOperationRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0a9a84bd7ec990b1",
+    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fromExtensions`, the operations extensions provide under each name (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CodecField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6fdc315970be042e",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CodecListField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "98753a0f885fc30e",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CollectionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "443600b566b0e361",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "81be3cac76d601be",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "81be3cac76d601be",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ModelAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "909709e8610ae14f",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmFunctionsOf",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ca1e62fc229b07d5",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e65589649ab5343c",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./relational-core",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c8c8b4bae0344b55",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlBuilderOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "341bcfeb3d08e75f",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./relational-core/query-lane-context",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c8c8b4bae0344b55",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./relational-core/types",
+    "export": "SqlBuilderOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "341bcfeb3d08e75f",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./runtime",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c8c8b4bae0344b55",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./runtime",
+    "export": "RuntimeOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb6350f428befcb6",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlRuntimeBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "cbb263fa4470cccb",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlRuntimeBase",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "cbb263fa4470cccb",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./runtime",
+    "export": "createExecutionContext",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "cb9b9207c3b9534d",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
   },
   {
     "path": "./contract-psl/provider",
@@ -5110,104 +5353,5 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Replaced by `rebuildOfSourceGivenNoCapabilities`, which returns how to build the source again with a list: PostgreSQL gives a source built with no list its release-candidate default by rebuilding it, now that nothing adds capabilities to a contract. Prisma 8.0 removes both."
-  },
-  {
-    "path": "./contract-ts/config-types",
-    "export": "refuseOtherTargetOnLoad",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f8ca762a06e5407d",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "CapabilityContributor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "ContractInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "28714125ad9b0ba0",
-    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "buildContractDefinition",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "16998a36e65cdb87",
-    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
-  },
-  {
-    "path": "./family/control",
-    "export": "SqlControlAdapterDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7a620d0bc57eaf92",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./family/control",
-    "export": "SqlControlTargetDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e179c717644936d1",
-    "reason": "A schema tree records the version text the database reported (`databaseVersionText`), which signing reads to check the database against the capabilities the contract requires."
-  },
-  {
-    "path": "./family/control",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0165a74222d0df9a",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./family/control-adapter",
-    "export": "SqlControlAdapterDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7a620d0bc57eaf92",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./family/migration",
-    "export": "Migration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "99342118204905d8",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./family/migration",
-    "export": "Migration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "99342118204905d8",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./family/migration",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "99342118204905d8",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   }
 ]

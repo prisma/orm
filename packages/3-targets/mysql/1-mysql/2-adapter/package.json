@@ -28,6 +28,7 @@
     "@internal/utils": "workspace:8.0.0-rc.28"
   },
   "devDependencies": {
+    "@internal/sql-operations": "workspace:8.0.0-rc.28",
     "@internal/driver-mysql": "workspace:8.0.0-rc.28",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",

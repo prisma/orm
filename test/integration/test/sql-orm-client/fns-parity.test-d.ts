@@ -15,12 +15,16 @@ type Equal<A, B> =
 
 /** The operations whose ORM function does not keep the SQL query builder's signatures. */
 type Mismatches<OT extends QueryOperationTypesBase> = {
-  [K in keyof OT]: OrmFunctionsOf<CT, OT>[K] extends OT[K]['impl']
-    ? Equal<Parameters<OrmFunctionsOf<CT, OT>[K]>, Parameters<OT[K]['impl']>> extends true
+  [K in keyof OT]: OrmFunction<OT, K> extends OT[K]['impl']
+    ? Equal<Parameters<OrmFunction<OT, K>>, Parameters<OT[K]['impl']>> extends true
       ? never
       : K
     : K;
 }[keyof OT];
+
+type OrmFunction<OT extends QueryOperationTypesBase, K> = K extends keyof OrmFunctionsOf<CT, OT>
+  ? OrmFunctionsOf<CT, OT>[K]
+  : never;
 
 type Text = Expression<{ codecId: 'pg/text@1'; nullable: false }>;
 
