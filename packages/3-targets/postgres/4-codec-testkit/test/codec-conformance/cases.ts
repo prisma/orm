@@ -13,8 +13,8 @@
  * line-break cases below, where the small value could not have caught it.
  */
 
-import { BigDecimal } from '@formatjs/bigdecimal';
 import type { PgInterval } from '@internal/target-postgres/codecs';
+import { BigDecimal } from '@internal/type-implementations/big-decimal';
 import type { PostgresCodecConformanceCase } from '../../src/index';
 
 /** Spells out an interval's three fields so a case reads as the value it is. */

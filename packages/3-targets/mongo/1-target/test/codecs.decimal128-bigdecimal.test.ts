@@ -1,4 +1,4 @@
-import { BigDecimal } from '@formatjs/bigdecimal';
+import { BigDecimal } from '@internal/type-implementations/big-decimal';
 import { Decimal128 } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID } from '../src/core/codec-ids';

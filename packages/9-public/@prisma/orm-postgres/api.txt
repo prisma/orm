@@ -296,7 +296,7 @@
 ./runtime: class Ea_PostgresRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: const isPgClient: (pg: Client | Pool) => pg is Client
 ./runtime: const isPgPool: (pg: Client | Pool) => pg is Pool
-./runtime: export BigDecimal from @formatjs/bigdecimal
+./runtime: export BigDecimal from @prisma/orm-framework/type-implementations/big-decimal
 ./runtime: export IsolationLevel = postgresIsolationLevels from @prisma/orm-target-postgres/target/runtime
 ./runtime: export default = function postgres<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: PostgresOptions<TContract, TCollections> & PostgresStackProvides<TContract>): PostgresClient<TContract, TCollections>
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
@@ -345,7 +345,7 @@
 ./runtime: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; } | { readonly kind: 'pgPool'; readonly pool: Pool; } | { readonly kind: 'url'; readonly url: string; }
 ./runtime: type PostgresOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = PostgresBindingOptions & PostgresOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; }
 ./runtime: type PostgresTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, R> = ((tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
-./serverless: export BigDecimal from @formatjs/bigdecimal
+./serverless: export BigDecimal from @prisma/orm-framework/type-implementations/big-decimal
 ./serverless: export IsolationLevel = postgresIsolationLevels from @prisma/orm-target-postgres/target/runtime
 ./serverless: export default = function postgresServerless<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: PostgresServerlessOptions<TContract, TCollections> & PostgresStackProvides<TContract>): PostgresServerlessClient<TContract, TCollections>
 ./serverless: export type FutureCase from @prisma/orm-framework/utils/types

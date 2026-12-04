@@ -1,4 +1,3 @@
-export { BigDecimal } from '@formatjs/bigdecimal';
 export {
   IsolationLevel,
   isStructuredError,
@@ -8,6 +7,7 @@ export {
   type MysqlTransactionOptions as MariadbTransactionOptions,
   param,
 } from '@internal/mysql/runtime';
+export { BigDecimal } from '@internal/type-implementations/big-decimal';
 export {
   default,
   type MariadbClient,

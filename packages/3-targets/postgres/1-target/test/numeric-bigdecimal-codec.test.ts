@@ -1,6 +1,6 @@
-import { BigDecimal } from '@formatjs/bigdecimal';
 import type { CodecInstanceContext } from '@internal/framework-components/codec';
 import { CastExpr, ColumnRef } from '@internal/sql-relational-core/ast';
+import { BigDecimal } from '@internal/type-implementations/big-decimal';
 import { describe, expect, it } from 'vitest';
 import { PG_NUMERIC_BIGDECIMAL_CODEC_ID } from '../src/core/codec-ids';
 import {
