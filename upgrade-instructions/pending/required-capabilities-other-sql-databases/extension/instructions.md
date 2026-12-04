@@ -20,7 +20,7 @@ changes:
         - '\b(?:CapabilityContributor|unionCapabilityKeys)\b'
         - '\b(?:controlStack|stack|context|sourceContext|contractSourceContext)\.capabilities\b'
         - '\{[^}]*\bcapabilities\b[^}]*\}\s*=\s*(?:controlStack|stack|context|sourceContext|contractSourceContext)\b'
-        - '(?<![\s\S])(?=[\s\S]*\b(?:Control(?:Target|Adapter|Driver|Extension)Descriptor|(?:Target|Adapter|Driver|Extension)PackRef)\b)(?=[\s\S]*\bcapabilities\s*:)'
+        - '(?<![\s\S])(?=[\s\S]*\b(?:(?:Sql)?Control(?:Target|Adapter|Driver|Extension)Descriptor|(?:Target|Adapter|Driver|Extension)PackRef)\b)(?=[\s\S]*\bcapabilities\s*:)'
   - id: other-sql-adapter-capability-exports-removed
     summary: |
       `mysqlAdapterCapabilities`, `mariadbAdapterCapabilities` and `sqliteAdapterCapabilities` are removed. Replace a spread of one with the database version's list and the driver's, such as `[...mysql8_4, ...mysqlDriver]`. The MySQL, MariaDB and SQLite adapters declare no capabilities; each driver declares `conn.interactiveTransactions`.
@@ -51,6 +51,11 @@ Check the version the extension's tests and CI run against: `SELECT VERSION();` 
 
 A contract an extension ships, or builds in its tests, on `@prisma/orm-mysql`, `@prisma/orm-mariadb` or `@prisma/orm-sqlite`, lists every capability it requires. Each of these facades (the database's package, such as `@prisma/orm-mysql`) exports, from `/contract-builder` and `/config`, the list of its oldest supported version and its driver's list: `mysql8_4` and `mysqlDriver`, `mariadb10_11` and `mariadbDriver`, `sqlite3_38` and `sqliteDriver`.
 
+Which keys to list depends on whose contract it is:
+
+- **A contract the extension ships**, for its own tables: only the `db.` keys its own queries and schema use, such as `['db.returning']`. "An extension's own contract" below says why and how.
+- **A contract the tests build to stand in for an application's:** the version list and the driver list, as an application writes them. The examples below show this form.
+
 ```ts
 import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
@@ -77,25 +82,43 @@ export const contract = defineContract(
 
 - **What is refused:** a contract without the list in the facade's `defineContract` or a config entry fails to type-check, and a missing or empty list there is refused at run time with `CONTRACT.ARGUMENT_INVALID`. The SQL family's own `defineContract` (`@prisma/orm-family-sql/contract-ts/contract-builder`), on which facades are built, refuses neither: a contract it builds without a list requires nothing.
 
-Then run `prisma contract emit` for each contract the extension ships, and commit what it writes. The contract's profile hash, the hash of its capability list, changes; its storage hash, the hash of its tables and columns, does not. Sign each test database that existed before the change again with `prisma db sign --no-advance-ref`, since its signature records the old profile hash. A test that creates its database with `prisma db migrate` or `db init` needs no change.
+Then run `prisma contract emit` for each contract the extension ships, and commit what it writes. The contract's profile hash, the hash of its capability list, changes; its storage hash, the hash of its tables and columns, does not. Sign each test database that existed before the change again with `prisma db sign --no-advance-ref`, since its signature records the old profile hash. A test that creates its database with `prisma db migrate`, `db init` or `db update`, including a suite that creates a fresh database on each run, needs no change: the command signs it.
 
-**An extension's own contract.** An extension that ships its own contract is a separate contract space (a set of tables with its own contract and migrations in the application's database). List only the `db.` keys the extension's own queries and schema use, from the list of what each key lets Prisma do in this change's app upgrade instructions, under "What the terms mean". The list states what the extension depends on. `db sign` and the migration commands check every space's `db.` keys against the database's version, and judge a database only by the version it reports. So when a database's version lacks a key, for example a key a later release adds to a newer version row, only the extensions that truly use that key are refused. An application cannot filter a key out of an extension's list. For example, an extension on SQLite whose queries read back inserted rows, and use no other capability, lists only that key:
+**An extension's own contract.** List only the `db.` keys the extension's own queries and schema use. The keys and what each lets Prisma do are listed in this change's app upgrade instructions, under "What the terms mean". For example, an extension on SQLite whose queries read back inserted rows, and use no other capability, writes:
 
 ```ts
 requiredCapabilities: ['db.returning'],
 ```
 
+An extension on MySQL whose reads load includes in one query writes:
+
+```ts
+requiredCapabilities: ['db.jsonAgg', 'db.jsonAggWithoutTruncation', 'db.outerReferencesInDerivedTables'],
+```
+
+A key belongs to the databases whose version rows provide it: MySQL has no row that provides `db.returning`, so the first example is for SQLite only. Add the driver's list, such as `...sqliteDriver`, only if the extension's own code calls `transaction()` with a callback.
+
+Why only what it uses: an extension that ships its own contract is a separate contract space (a set of tables with its own contract and migrations in the application's database). `db sign` and the migration commands check every space's `db.` keys against the version the database reports, and refuse the database if that version does not provide one. So every key on the extension's list is a reason to refuse an application's database. If a later release of Prisma moves a key to a newer version row, a database older than that row is refused only by the extensions that list the key. An application cannot filter a key out of an extension's list.
+
+At run time the extension's list decides nothing about how queries are written. An extension's queries run through the application's client and its contract, so the application's list decides that. The extension's list is only what signing and the migration commands check for its space. If it leaves out a key the extension's queries need, those commands do not refuse a database that lacks the feature, and the queries fail with the database's error when they run.
+
 An extension that needs no capability writes `requiredCapabilities: []` through the SQL family's `defineContract` (`@prisma/orm-family-sql/contract-ts/contract-builder`) or `prismaContract`, as Prisma's own SQLite tables do. The facades' `defineContract` and `defineConfig` refuse an empty list; the family's accept it.
 
-If the extension ships migrations, `prisma contract emit` rewrites the migration snapshot of its current contract with the new list. If it cannot, it warns `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`: restore that snapshot from version control and emit again.
+If the extension ships migrations, it keeps migration snapshots: copies of its contract that the migration history keeps, under the migrations directory's `snapshots/<hash>/` (`contract.json` and `contract.d.ts`). Run `prisma contract emit` with the CLI, not through the Vite plugin: only the CLI's emit rewrites the snapshot of the current contract with the new list. Commit that snapshot. If emit cannot rewrite it, it warns `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`: restore that snapshot from version control and emit again.
 
-When a later release of the extension changes its list, its space's profile hash changes, so applications must sign each existing database again with `prisma db sign --no-advance-ref`. Say so in that release's upgrade notes.
+When a later release of the extension changes its list, its space's profile hash changes. Running `prisma db sign --no-advance-ref` records the new list in each database's signature for that space, but no command fails without it: `db verify` and the client compare only the application space's profile hash. Say so in that release's upgrade notes.
 
 The built-in PostgreSQL extension packs (citext, pgvector, PostGIS, Supabase) spread the whole `postgres15` list instead, even citext, which ships no tables. On PostgreSQL that costs little today, because every supported PostgreSQL server provides all of it. Do not copy that.
 
 ## `components-declare-no-provided-capabilities`
 
-If your package does not define a target, an adapter, a driver, a contract source provider (code that reads a schema file into a contract, as `prismaContract` does), or a control descriptor or pack descriptor that declares `capabilities`, skip this section.
+Read this section if your package defines any of:
+
+- a target, an adapter or a driver;
+- a contract source provider (code that reads a schema file into a contract, as `prismaContract` does);
+- a control descriptor or pack descriptor that declares `capabilities`.
+
+Otherwise skip it.
 
 A contract's required capabilities are what its author writes. The control stack (the target, adapter, driver and extensions a config wires together for the CLI's commands), contract emit and the SQL family no longer add the target's or adapter's capabilities to them.
 
@@ -135,7 +158,7 @@ Do what the built-in MySQL target does. Its files, linked below, are the ones to
 - **Signing.** The control target implements `databaseCapabilitiesNotProvided`, of type `SqlDatabaseCapabilitiesNotProvidedFn` from `@prisma/orm-family-sql/family/control`: `({ contract, schema }) => DatabaseCapabilitiesNotProvided | undefined`. It returns what the database lacks, or `undefined`; `DatabaseCapabilitiesNotProvided` is exported from `@prisma/orm-framework/components/control`. Without the hook, `db sign` and `db verify` check no `db.` key and no version. Write it in three steps:
   1. Narrow `schema`, which is typed as the general schema node: `schema instanceof SqlSchemaIR`, with `SqlSchemaIR` from `@prisma/orm-family-sql/schema-ir/types`. Its `databaseVersionText` is the version text, `string | undefined`.
   2. When the text is present, parse it with `parseDatabaseVersion(text)` from `@prisma/orm-family-sql/family/control`, which returns `undefined` for text it cannot read.
-  3. Return `databaseCapabilitiesNotProvidedByVersion({ database, table, required, databaseVersion, versionQuery })` from the same entry. `database` is the name messages use, `table` your version table, `required` is `contract.requiredCapabilities`, `databaseVersion` the parsed version or `undefined` (which it reports as a version it could not read), and `versionQuery` the statement messages name.
+  3. Return `databaseCapabilitiesNotProvidedByVersion({ database, table, required, databaseVersion, versionQuery })`, also from `@prisma/orm-family-sql/family/control`. `database` is the name messages use, `table` your version table, `required` is `contract.requiredCapabilities`, `databaseVersion` the parsed version or `undefined` (which it reports as a version it could not read), and `versionQuery` the statement messages name.
 
   MySQL's control target does this through `mysqlDatabaseCapabilitiesNotProvided` in `database-capabilities.ts` (linked below).
 - **The runner.** Without a check in the migration runner, `db migrate`, `db update` and `db init` apply migrations to a database that `db sign` refuses, leaving it changed and unsignable. So a target that implements the hook also refuses in its runner:

@@ -53,13 +53,18 @@ Each package exports two **lists** of keys, from `/contract-builder` and from `/
 | `@prisma/orm-mariadb` | `mariadb10_11` | `db.defaultInInsert`, `db.jsonAgg` | `mariadbDriver` | `conn.interactiveTransactions` |
 | `@prisma/orm-sqlite` | `sqlite3_38` | `db.insertOnConflictSkip`, `db.insertOnConflictTarget`, `db.insertOnConflictWithoutTarget`, `db.jsonAgg`, `db.jsonAggWithoutTruncation`, `db.outerReferencesInDerivedTables`, `db.returning` | `sqliteDriver` | `conn.interactiveTransactions` |
 
+Each package's version list and driver list together hold exactly the keys its adapter used to add to every contract, minus four that are removed: `db.enums`, `db.foreignKeys`, `db.limit` and `db.orderBy` (see step 2). So a contract that spreads both lists makes the ORM write queries as before.
+
 What the keys let Prisma do:
 
 - `db.defaultInInsert`: write `DEFAULT` as a value in a multi-row insert. Without it the ORM splits such an insert into one insert per set of columns.
-- `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`: together, load an include with one query that aggregates the related rows into JSON. `db.jsonAggWithoutTruncation` means an aggregated JSON array too large for the server fails with an error instead of being cut short with only a warning; MariaDB cuts it short, at its `group_concat_max_len` setting, so MariaDB's list leaves the key out. Without any one of the three, the ORM loads includes with one query per relation, and a prepared read with includes (`prepared.all()`, `prepared.first()` or `prepared.firstOrThrow()`) is refused with `ORM.CAPABILITY_MISSING`, because a prepared read is one statement. So on MariaDB, `db.jsonAgg` alone changes nothing: includes load one query per relation, and every prepared read with includes is refused.
+- `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`: together, they let the ORM load an include with one query that aggregates the related rows into JSON.
+  - `db.jsonAggWithoutTruncation` means an aggregated JSON array too large for the server fails with an error, instead of being cut short with only a warning.
+  - Without any one of the three, the ORM loads includes with one query per relation. A prepared read with includes (`prepared.all()`, `prepared.first()` or `prepared.firstOrThrow()`) is then refused with `ORM.CAPABILITY_MISSING`, because a prepared read is one statement.
+  - MariaDB cuts an oversized JSON array short, at its `group_concat_max_len` setting, so its list leaves out `db.jsonAggWithoutTruncation`. On MariaDB, before this change and after it, includes load one query per relation and every prepared read with includes is refused.
 - `db.returning`: read back the rows an insert, update or delete wrote.
-- `db.insertOnConflictSkip`, `db.insertOnConflictTarget` and `db.insertOnConflictWithoutTarget`: `create`, `createAll` and `createAndCount` with `{ onConflict: 'skip' }`. With `conflictOn` they need `db.insertOnConflictSkip` and `db.insertOnConflictTarget`; without it, `db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`. `db.insertOnConflictTarget` also lets `upsert()` name its conflict columns; without it, `upsert()` is refused when the values it creates could collide on another unique key.
-- `conn.interactiveTransactions`: the callback form of `transaction()`. On MySQL, MariaDB and SQLite the client does not check this key yet, so `transaction()` works whether or not the list holds it. List it anyway: the list states what the application depends on, and PostgreSQL's client already refuses the callback without it.
+- `db.insertOnConflictSkip`, `db.insertOnConflictTarget` and `db.insertOnConflictWithoutTarget`: `createAll` and `createAndCount` with `{ onConflict: 'skip' }`, and a nested relation `create` with `onConflict: 'skip'`. With `conflictOn` they need `db.insertOnConflictSkip` and `db.insertOnConflictTarget`; without it, `db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`. `db.insertOnConflictTarget` also lets `upsert()` and a nested `create` with `onConflict: 'connect'` name their conflict columns; without it, both are refused when the values they create could collide on another unique key.
+- `conn.interactiveTransactions`: the callback form of `transaction()`. Step 2 says why to list it, though these clients do not check it yet.
 
 A database's **signature** is a row Prisma keeps in the database. It records which contract the database was last checked against, including the profile hash, the hash of the contract's capability list. The client and `prisma db verify` compare it with the contract the code carries. Changing the list changes the profile hash, so each database that existed before must be signed again (step 4).
 
@@ -111,7 +116,7 @@ No Prisma setting relaxes the check.
 
 Changing a server's setting, such as TiDB's `server-version` or ProxySQL's forwarding, is the user's decision: ask them before you change one. A server made to report 8.4 is trusted to provide every key of `mysql8_4`. Prisma does not test the features themselves. Step 2 says what to do when such a server lacks one.
 
-If any database is older and the remedy cannot be applied now, stay on the release you are on, or upgrade only as far as the release before this one. Do not make the changes below. If the Prisma packages were already bumped to this release, revert the bump, and stop. On the earlier release the application keeps working against that database as before. On this release, every Prisma command that reads or changes that database refuses it.
+If any database is older and the remedy cannot be applied now, stay on the version the project is on now: the version of its `@prisma/orm-*` packages before this upgrade, which `package.json` shows. Do not make the changes below. If the Prisma packages were already bumped to this release, revert the bump, and stop. On the earlier release the application keeps working against that database as before. On this release, every Prisma command that reads or changes that database refuses it.
 
 ## Step 2: change the code
 
@@ -177,7 +182,7 @@ A `contract` that names a `.ts` file stays a string; its list is in `defineContr
 
 A TypeScript contract or config without the list fails to type-check, and the error points at the `defineContract` call or the `contract` entry. A JavaScript config, or one that gets past the types, is refused when it is loaded, with `CONTRACT.ARGUMENT_INVALID` and a message that shows the list to add and its import. An empty list is refused the same way.
 
-**A server that lacks a feature.** A MySQL-compatible server made to report 8.4, such as TiDB or a server behind ProxySQL, may still lack a feature of `mysql8_4`. To find out, ask the user, or check the server's own documentation for each key's feature (multi-row `INSERT` with `DEFAULT` values, `JSON_ARRAYAGG`, outer references in derived tables, and an error rather than a cut-short result when a `JSON_ARRAYAGG` result is too large). Leave out each key the server lacks, so the ORM does not use its feature:
+**A server that lacks a feature.** A MySQL-compatible server made to report 8.4, such as TiDB with its `server-version` setting, or ProxySQL answering itself with the `mysql-server_version` it was set to, may still lack a feature of `mysql8_4`. With forwarding, ProxySQL reports the real server's version, so this does not arise. To find out, ask the user, or check the server's own documentation for each key's feature (multi-row `INSERT` with `DEFAULT` values, `JSON_ARRAYAGG`, outer references in derived tables, and an error rather than a cut-short result when a `JSON_ARRAYAGG` result is too large). Leave out each key the server lacks, so the ORM does not use its feature:
 
 ```ts
 requiredCapabilities: [...mysql8_4.filter((capability) => capability !== 'db.defaultInInsert'), ...mysqlDriver],
@@ -224,7 +229,7 @@ The client's `db.enums` accessor, which reads the contract's enum types and thei
 2. Commit the emitted `contract.json` and `contract.d.ts`. They now list exactly the keys written, sorted. The tables and columns the contract describes do not change, so no migration is needed.
 3. Check emit's output for migration snapshots. A migration snapshot is the copy of a contract that the migration history keeps, under `migrations/snapshots/<hash>/` (`contract.json` and `contract.d.ts`).
    - If emit names a snapshot it rewrote: that is the snapshot of the current contract, now with the new list and profile hash. Commit those files.
-   - If emit warns `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`: it could not rewrite that snapshot, usually because the file was edited or damaged. Restore the snapshot from version control, as the warning's next step says, so emit can read it, and run emit again. This matters because `db migrate` signs a database it brings to that contract with the snapshot's list, so a snapshot left with the old list can sign new databases with the old list. If the warning still appears, tell the user.
+   - If emit warns `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`: it could not rewrite that snapshot, usually because the file was edited or damaged. Restore the snapshot from version control, as the warning's next step says, so emit can read it, and run emit again. This matters for commands given a ref, such as `db migrate --to <ref>`: they read the contract from the snapshot, so a snapshot left with the old list signs the database with the old list. Plain `db migrate` signs with the emitted `contract.json`. If the warning still appears, tell the user.
    - Leave every other snapshot as it is: emit does not change them, and no command needs them changed.
 
 ## Step 4: deploy and sign
@@ -234,7 +239,7 @@ You usually do not deploy, and cannot reach production. So this step is a hand-o
 Which databases need `db sign`:
 
 - **A database that existed before the deploy:** sign it once, by hand or as a one-off job. `prisma db migrate` records the new list only when it applies a migration; with nothing to apply, it leaves the old one. So a deploy that runs `db migrate` on start still needs this one `db sign`, unless it applies a migration. Do not add `db sign` to the start script: with `--force`, it would override production's change policy on every start.
-- **A database that `db migrate` creates or migrates after the deploy:** `db migrate` signs it. For MySQL and MariaDB, creating means creating its tables in an empty database; for SQLite, a new database file.
+- **A database that `db migrate`, `db init` or `db update` creates, or that one of them applies a migration to, after the deploy:** that command signs it. For MySQL and MariaDB, creating means creating its tables in an empty database; for SQLite, a new database file. A test suite that creates a fresh database this way on each run needs no `db sign`.
 - **An empty database:** never sign it. `db sign` checks the contract against the empty schema, which does not match.
 
 Sign after the new code is live against that database. Signing before also works, but then the old code, while it still runs, logs one `CONTRACT.SIGNATURE_MISMATCH` warning per client. The warning goes to the console when the client has no `log` option, and to that log when it has one; a client with `verifyContractSignature: false` does not check. Queries still run either way. Until a database is signed again, `prisma db verify` fails on it with `CONTRACT.SIGNATURE_MISMATCH`, and the new code's clients log the same warning.
@@ -242,7 +247,7 @@ Sign after the new code is live against that database. Signing before also works
 For each such database, tell the user:
 
 1. When: after the new code is live against it.
-2. Against which database: the one the config's connection names in that environment, or the one named with `--db <url>`.
+2. Against which database: the one the config's connection names in that environment, or the one named with `--db <url>`. Run it from a checkout of the deployed commit, with its emitted `contract.json`, since `db sign` signs with the contract in the checkout. One `db sign` also signs again every extension's contract space in the same database whose schema matches.
 3. What the command does and its flags:
    - `db sign` checks the database's version and schema against the emitted contract, then records the new list in the database's signature. It changes none of the application's tables.
    - `--no-advance-ref` stops it from updating `migrations/app/refs/db.json`, the project file that records the contract the database was last moved to. Use it so the command writes nothing into the checkout it runs from, such as a deploy job's. Use it on development databases too.

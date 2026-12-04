@@ -102,5 +102,13 @@ The fixes for the code review and the system-design review of phase 3 (`../revie
 - **Transactions on MySQL, MariaDB and SQLite are not checked.** No gating was built. The docs now say the driver list states the dependency and that PostgreSQL's client enforces it; `deferred.md` holds the work.
 - **The extension guide's detection** gained a pattern for a file that names a control descriptor or pack descriptor type and has a `capabilities:` member. It does not match runtime adapter or driver source files, which name neither type. It does match a few test helpers that compose both kinds; those lead an agent to a section that says runtime descriptors keep the member, so the false match is harmless.
 - **The extension guide refers to the app guide's key list in words, not with a link.** Pending instructions are published into a combined file per release under `skills/prisma-8/upgrading/`, where a relative link between the two audiences' files would break.
-- **The extension guide says apps must sign again when an extension's list changes.** Signatures record a profile hash per space (`prisma.signatures`), so a changed extension list makes that space's signature stale.
+- **Signing again after an extension's list changes is optional.** `db sign` records the new list in that space's signature, but `db verify` and the client compare only the application space's profile hash (`control-instance.ts`), so no command fails without it. Corrected in round 6.
 - **ADR 335's patch-release sentence stays removed,** as asked.
+
+## Round 6 review fixes
+
+- **Detection** now also matches `SqlControl…Descriptor` names. Checked over the 24 built-in `exports/control.ts` files: none matches, because none declares `capabilities` any more; 11 name one of the types.
+- **An extension's queries run through the application's client and contract.** The ORM's capability checks read the contract the client was built with (`hasContractCapability` in `collection-contract.ts`), so the application's list decides how queries are written. The extension's list is what signing and the migration commands check for its space.
+- **One `db sign` signs every space whose schema matches** (`db-sign.ts`), so the app guide says it also covers extension spaces in the same database.
+- **`db update` signs too:** it runs through the same runner, which writes the signature. Both guides now list `db migrate`, `db init` and `db update` as the commands that create a database and sign it.
+- **The adapters' old lists** were checked against 98b978b6b6's `src/core/capabilities.ts` in each adapter: each version list plus driver list equals the old adapter list minus `db.enums`, `db.foreignKeys`, `db.limit` and `db.orderBy`.
