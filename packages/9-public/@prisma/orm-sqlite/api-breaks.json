@@ -1897,5 +1897,41 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8c27fe98e3b8f1d4",
     "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./config",
+    "export": "SqliteConfigOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a851dc773d2955b2",
+    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "45cc21aaf5b4294c",
+    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dd7ccb5f424b999f",
+    "reason": "A contract lists the capabilities it requires: `defineContract` takes `requiredCapabilities`, such as `[...mysql8_4, ...mysqlDriver]`, and refuses a contract without it. The upgrade instructions add the list."
+  },
+  {
+    "path": "./control",
+    "export": "createSqliteControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ac490dfccce2d4b9",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   }
 ]
