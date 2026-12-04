@@ -146,6 +146,7 @@
 (not exported) interface MigrationPlanOptions, readonly optional property configPath?: string
 (not exported) interface MigrationPlanOptions, readonly optional property from?: string
 (not exported) interface MigrationPlanOptions, readonly optional property name?: string
+(not exported) interface MigrationPlanOptions, readonly optional property statementArgs?: readonly string[]
 (not exported) interface MigrationPlanOptions, readonly optional property statements?: readonly StatementText[]
 (not exported) interface MigrationPlanOptions, readonly optional property to?: string
 (not exported) interface MigrationPlanOptions, readonly required property answerQuestions: AnswerPlanQuestions
@@ -381,9 +382,11 @@
 ./cli/control-api: interface CheckSpace, readonly required property unreadableRefs: readonly Extract<IntegrityViolation, { readonly kind: 'refUnreadable'; }>[]
 ./cli/control-api: interface CliInvocation
 ./cli/control-api: interface CliInvocation, readonly optional property configLacksConnection?: boolean
+./cli/control-api: interface CliInvocation, readonly optional property dryRun?: boolean
 ./cli/control-api: interface CliInvocation, readonly optional property refToAdvance?: string
 ./cli/control-api: interface CliInvocation, readonly optional property rerunArgs?: readonly string[]
 ./cli/control-api: interface CliInvocation, readonly optional property statementArgs?: readonly string[]
+./cli/control-api: interface CliInvocation, readonly optional property targetArgument?: string
 ./cli/control-api: interface CliInvocation, readonly optional property targetRef?: string
 ./cli/control-api: interface CliInvocation, readonly required property configPath: string | undefined
 ./cli/control-api: interface CliInvocation, readonly required property cwd: string

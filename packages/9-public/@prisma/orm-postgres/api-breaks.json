@@ -2166,6 +2166,24 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "46987c7ac8268e8f",
-    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own. Its ORM client holds collections whose callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>` or `WhereCallbackResult<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Condition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "WhereCallbackResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
   }
 ]

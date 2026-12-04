@@ -5063,8 +5063,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "43c97d7d8815b66c",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
+    "fingerprint": "d70742e6a05063b1",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles, and its first parameter is a union with a function, so a type that reads a field from it no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field, so a scalar field of `MutationUpdateInput` includes `Expression`. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
   },
   {
     "path": "./orm-client",
@@ -5072,8 +5072,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "43c97d7d8815b66c",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
+    "fingerprint": "d70742e6a05063b1",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles, and its first parameter is a union with a function, so a type that reads a field from it no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field, so a scalar field of `MutationUpdateInput` includes `Expression`. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`. Its `where`, `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`."
   },
   {
     "path": "./orm-client",
@@ -5081,8 +5081,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3c737c572bb58052",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
+    "fingerprint": "cd53f282bbc36e69",
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`."
   },
   {
     "path": "./orm-client",
@@ -5090,8 +5090,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3c737c572bb58052",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
+    "fingerprint": "cd53f282bbc36e69",
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`."
   },
   {
     "path": "./orm-client",
@@ -5099,8 +5099,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1d4789b007c86a2f",
-    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
+    "fingerprint": "76b889d44aaf00b9",
+    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Their `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`. The client it returns holds collections whose callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>` or `WhereCallbackResult<Contract>`."
   },
   {
     "path": "./builder/runtime",
@@ -5126,7 +5126,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "74cd72b6f935dfa5",
+    "fingerprint": "730f6b36e219e06a",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
   },
   {
@@ -5135,7 +5135,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "10e05a714422703a",
+    "fingerprint": "db5281e5df4d5752",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
   },
   {
@@ -5144,7 +5144,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0bcc0c6ce97f9614",
+    "fingerprint": "ed49a70e420c8a72",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
   },
   {
@@ -5153,7 +5153,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7f03dbba4119b309",
+    "fingerprint": "5ca51a9941762fb8",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
   },
   {
@@ -5162,7 +5162,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "10254981fb35028b",
+    "fingerprint": "b5331c5516a0eb19",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
   },
   {
@@ -5171,7 +5171,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4c5d4410995d5661",
+    "fingerprint": "2df21c6afd21b490",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342)."
   },
   {
@@ -5198,8 +5198,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "78bc86f13cfd0f57",
-    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+    "fingerprint": "898a56f201e8698d",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
   },
   {
     "path": "./orm-client",
@@ -5207,8 +5207,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "98753a0f885fc30e",
-    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+    "fingerprint": "dc35727dd7f13c18",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
   },
   {
     "path": "./orm-client",
@@ -5225,7 +5225,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a465491971c4a941",
+    "fingerprint": "20914dca7d34de1d",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -5234,7 +5234,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a465491971c4a941",
+    "fingerprint": "20914dca7d34de1d",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -5243,8 +5243,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "00bdd65554fe266d",
-    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342)."
+    "fingerprint": "32b683cd6c72768d",
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
   },
   {
     "path": "./orm-client",
@@ -5252,7 +5252,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2a69a75b088d2ab6",
+    "fingerprint": "ca1e62fc229b07d5",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342)."
   },
   {
@@ -5324,7 +5324,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9f0e0a086f0f51da",
+    "fingerprint": "cbb263fa4470cccb",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
   },
   {
@@ -5333,7 +5333,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9f0e0a086f0f51da",
+    "fingerprint": "cbb263fa4470cccb",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
   },
   {
@@ -5344,5 +5344,104 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "cb9b9207c3b9534d",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342)."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Condition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ac872b8f00861db4",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "WhereCallbackResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "99938d4f69e59ac7",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "FragmentMember",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3e4862a829cba6fc",
+    "reason": "A fragment's `where` callback returns `WhereCallbackResult<Contract>`, and a comparison on a declared field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "20914dca7d34de1d",
+    "reason": "Its callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "PreparedCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "764039da4a242d3b",
+    "reason": "Its `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationFilterAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "32b683cd6c72768d",
+    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationPredicate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "32b683cd6c72768d",
+    "reason": "It receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "RelationPredicateInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "32b683cd6c72768d",
+    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ToManyRelationAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "32b683cd6c72768d",
+    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "ToOneRelationAccessor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "32b683cd6c72768d",
+    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createModelAccessor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3ab7514d773e985f",
+    "reason": "It returns the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
   }
 ]

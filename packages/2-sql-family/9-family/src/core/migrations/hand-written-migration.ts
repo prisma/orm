@@ -1,6 +1,6 @@
 /** The steps of a migration the user writes by hand, which rewrites `what` with the other operations of the change. */
 export function handWrittenMigrationSteps(what: string): string {
-  return `run prisma migration new, and in the operations of the migration.ts it writes, rewrite ${what} yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.`;
+  return `run \`prisma migration new\`; then, in the operations of the migration.ts it writes, rewrite ${what} yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.`;
 }
 
 /**

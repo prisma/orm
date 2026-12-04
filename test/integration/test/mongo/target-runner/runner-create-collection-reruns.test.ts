@@ -93,7 +93,9 @@ describe('a migration that creates a collection, run again', {
   it('stops at the precheck when the collection was made another way, without the validator', async () => {
     await db().createCollection('members');
     await initSignature(from);
-    const result = await runOperations([createMembers], from, to);
+    const result = await runOperations([createMembers], from, to, {
+      dirName: '20261201T0000_members',
+    });
     expect({
       failure: result.ok
         ? undefined
@@ -104,9 +106,22 @@ describe('a migration that creates a collection, run again', {
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
           'Operation collection.members.create stopped: collection members already exists without the options this migration creates it with',
-        why: "If members holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give it the options the createCollection call of this migration's migration.ts sets, its validator among them, and run the command again: the creation is then skipped. The failed apply changed nothing.",
+        why: "If members holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection members the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.",
       },
       members: {},
+    });
+  });
+
+  it('names the contract, not a migration.ts, when db update made the create', async () => {
+    await db().createCollection('members');
+    await initSignature(from);
+    const result = await runOperations([createMembers], from, to);
+    expect(
+      result.ok ? undefined : { message: result.failure.message, why: result.failure.why },
+    ).toEqual({
+      message:
+        'Operation collection.members.create stopped: collection members already exists without the options this run creates it with',
+      why: 'If members holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection members the options the contract gives collection members, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.',
     });
   });
 });

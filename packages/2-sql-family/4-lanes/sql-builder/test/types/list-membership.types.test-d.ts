@@ -1,9 +1,14 @@
-import type { Expression, StorageColumnScopeField } from '@internal/sql-relational-core/expression';
+import type { CodecRef } from '@internal/sql-relational-core/ast';
+import type {
+  Expression,
+  ListScopeField,
+  StorageColumnScopeField,
+} from '@internal/sql-relational-core/expression';
 import type { Functions, Subquery } from '@internal/sql-relational-core/functions';
 import { expectTypeOf, test } from 'vitest';
 import type { FieldProxy } from '../../src/expression';
 import type { ResolveRow } from '../../src/resolve';
-import type { NullableScopeTable, QueryContext, Scope } from '../../src/scope';
+import type { Expand, NullableScopeTable, QueryContext, Scope } from '../../src/scope';
 
 type CT = {
   'pg/int4@1': { input: number; output: number; traits: readonly ['equality', 'order'] };
@@ -16,7 +21,7 @@ type Condition<N extends boolean> = Expression<{ codecId: 'pg/bool@1'; nullable:
 type PostColumns = {
   id: { codecId: 'pg/int4@1'; nullable: false };
   name: { codecId: 'pg/text@1'; nullable: false };
-  tags: { codecId: 'pg/text@1'; nullable: false; many: true };
+  tags: ListScopeField<'pg/text@1', false, false>;
 };
 type PostScope = Scope & {
   topLevel: PostColumns;
@@ -153,11 +158,49 @@ test('a list column made nullable by an outer join stays a list', () => {
   expectTypeOf<ResolveRow<WithNulls, CT>>().toEqualTypeOf<{ tags: (string | null)[] | null }>();
 });
 
+test('a field made nullable by an outer join keeps every key but its nullability', () => {
+  type Joined = NullableScopeTable<{
+    tags: ListScopeField<'pg/text@1', false, true> & { codec?: CodecRef };
+    name: { codecId: 'pg/text@1'; nullable: false; codec?: CodecRef; input?: 'a' | 'b' };
+  }>;
+  expectTypeOf<Expand<Joined['tags']>>().toEqualTypeOf<{
+    codecId: 'pg/text@1';
+    nullable: true;
+    many: true;
+    elementNullable: true;
+    codec?: CodecRef;
+  }>();
+  expectTypeOf<Expand<Joined['name']>>().toEqualTypeOf<{
+    codecId: 'pg/text@1';
+    nullable: true;
+    codec?: CodecRef;
+    input?: 'a' | 'b' | null;
+  }>();
+});
+
+test('a field made nullable by an outer join keeps a required codec required', () => {
+  type Joined = NullableScopeTable<{
+    ids: ListScopeField<'pg/int4@1', false, false> & { codec: CodecRef };
+  }>;
+  expectTypeOf<Expand<Joined['ids']>>().toEqualTypeOf<{
+    codecId: 'pg/int4@1';
+    nullable: true;
+    many: true;
+    elementNullable: false;
+    codec: CodecRef;
+  }>();
+});
+
+test('a list field whose element nullability is not stated reads as elements that may be null', () => {
+  type Row = ResolveRow<{ tags: { codecId: 'pg/text@1'; nullable: false; many: true } }, CT>;
+  expectTypeOf<Row>().toEqualTypeOf<{ tags: (string | null)[] }>();
+});
+
 test('a list expression in a projection resolves to an array of the element output', () => {
   type Row = ResolveRow<
     {
-      tags: { codecId: 'pg/text@1'; nullable: false; many: true };
-      maybeTags: { codecId: 'pg/text@1'; nullable: true; many: true };
+      tags: ListScopeField<'pg/text@1', false, false>;
+      maybeTags: ListScopeField<'pg/text@1', true, false>;
       withNulls: { codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: true };
       noNulls: { codecId: 'pg/text@1'; nullable: false; many: true; elementNullable: false };
       name: { codecId: 'pg/text@1'; nullable: false };

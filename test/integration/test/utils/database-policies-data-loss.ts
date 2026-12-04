@@ -316,6 +316,13 @@ export function definePolicyDataLossJourneys(
         expect(errorOf(refused)).toMatchObject({
           code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
           summary: 'production declares a data protection policy that forbids data loss',
+          nextActions: [
+            {
+              label: expect.stringContaining(
+                'run the command again without --to and without the --delete statements. That run goes to the emitted contract, not to the one `production` names',
+              ),
+            },
+          ],
           meta: {
             command: 'migration plan',
             operations: [{ setting: 'dataLoss', spaceId: 'app', subject: 'User.name' }],
