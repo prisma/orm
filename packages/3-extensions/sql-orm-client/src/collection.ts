@@ -2534,7 +2534,6 @@ export class CollectionBase<
   #updateData(
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
-      | MutationUpdateInput<TContract, ModelName, State['nsId']>
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
   ): Readonly<Record<string, unknown>> {
     if (typeof data !== 'function') {
