@@ -118,11 +118,9 @@ describe('mongo/decimal128-bigdecimal@1', () => {
     );
   });
 
-  const DIGITS = 'it has 35 significant digits, and a Decimal128 holds at most 34';
-  const LARGEST =
-    'its magnitude is above 9.999999999999999999999999999999999E+6144, the largest a Decimal128 holds';
-  const SMALLEST =
-    'it has a digit at a place below 1E-6176, the smallest place a Decimal128 holds a digit at';
+  const DIGITS = 'it has 35 significant digits, more than the 34 a Decimal128 holds';
+  const LARGEST = 'its magnitude is 1E+6145 or more';
+  const SMALLEST = 'it has a digit at a place below 1E-6176';
 
   it.each([
     ['35 significant digits', THIRTY_FIVE_DIGITS, THIRTY_FIVE_DIGITS, DIGITS],
@@ -160,11 +158,21 @@ describe('mongo/decimal128-bigdecimal@1', () => {
     expect(refusal?.length).toBeLessThanOrEqual(300);
   });
 
+  it('refuses a value that breaks all three limits of a Decimal128 in at most 300 characters', async () => {
+    const value = new BigDecimal('1e6145').plus(new BigDecimal('1e-6177'));
+    const refusal = await codec.toWire(value, {}).then(
+      () => 'written',
+      (error: Error) => error.message,
+    );
+    expect({ refusal, short: refusal.length <= 300 }).toEqual({
+      refusal: `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal 1.0000000000000000000000000000000000…E+6145 as a Decimal128: it has 12323 significant digits, more than the 34 a Decimal128 holds; its magnitude is 1E+6145 or more; it has a digit at a place below 1E-6176.`,
+      short: true,
+    });
+  });
+
   describe('a value longer than a Decimal128 holds', () => {
-    const LARGEST_BROKEN =
-      'its magnitude is above 9.999999999999999999999999999999999E+6144, the largest a Decimal128 holds';
-    const SMALLEST_BROKEN =
-      'it has a digit at a place below 1E-6176, the smallest place a Decimal128 holds a digit at';
+    const LARGEST_BROKEN = 'its magnitude is 1E+6145 or more';
+    const SMALLEST_BROKEN = 'it has a digit at a place below 1E-6176';
     const huge: readonly (readonly [string, () => BigDecimal, string, string])[] = [
       ['1e100000000', () => new BigDecimal('1e100000000'), '1E+100000000', LARGEST_BROKEN],
       ['1e-100000000', () => new BigDecimal('1e-100000000'), '1E-100000000', SMALLEST_BROKEN],
