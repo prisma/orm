@@ -151,7 +151,7 @@ await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
 
 The example is written for Postgres; on another database only the codec id passed to `.returns(...)` changes (codec ids are explained below).
 
-`updateFirst` returns what its object form returns: the updated row, or `null` when no row matches. The object its callback returns may also hold relation callbacks beside the values, as the object form may; they run after the callback has returned, and the nested writes inside them take the object form. When the callback returns no values and no relation callback, `updateFirst` behaves as `updateFirst({})`: it sends no `UPDATE` and returns the matching row unchanged.
+`updateFirst` returns what its object form returns: the updated row, or `null` when no row matches. The object its callback returns may also hold relation callbacks beside the values, as the object form may; they run after the callback has returned, and the nested writes inside them take the same forms as in the object form. When the callback returns no values and no relation callback, `updateFirst` behaves as `updateFirst({})`: it sends no `UPDATE` and returns the matching row unchanged.
 
 ```ts
 await db.User.where({ id: 1 }).updateFirst((u) => ({
@@ -162,7 +162,7 @@ await db.User.where({ id: 1 }).updateFirst((u) => ({
 
 The assignments are sent in the order the callback returns them, followed by the model's update defaults. In `updateFirst`, a `connect` or `create` on a relation the record holds the key for (a many-to-one relation, or the side of a one-to-one relation that holds the key) adds the foreign key it sets to the same `UPDATE`, after the update defaults; a `disconnect()` without criteria on such a relation adds its `null` before them; and a `disconnect` with criteria sets the foreign key in a separate `UPDATE`, after the record's own `UPDATE` when one is sent. An update default is a value the contract generates for a field on update, such as a field declared with `@onUpdate(now())` in PSL, or `.onUpdate(gen.now())` in a TypeScript contract; it is generated only for the fields the update does not set. How the assignments are evaluated is up to the database.
 
-The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. The object form of `updateFirst`, `updateAll` and `updateAndCount`, and of a relation's nested `updateFirst` and `updateAll`, takes the same values as the callback, expressions too, with the same checks on the values; the object form refuses an unknown key only when the object is written as a literal in the call or has no field of the model. The type of `upsert` takes plain values only. A value in the returned object can be:
+The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. The object form of `updateFirst`, `updateAll` and `updateAndCount`, and of a relation's nested `updateFirst` and `updateAll`, takes the same values as the callback, expressions too, with the same checks on the values; the object form refuses an unknown key only when the object is written as a literal in the call or has no field of the model. `upsert` and a relation's nested `create` take plain values only. A value in the returned object can be:
 
 - a plain value, such as `'Draft'`;
 - another field of the model with the same codec, such as `p.title`;
