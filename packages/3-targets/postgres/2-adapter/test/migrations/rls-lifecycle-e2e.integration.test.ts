@@ -244,7 +244,9 @@ describe('RLS lifecycle e2e — edit replaces, removal fails verify', { concurre
     database = await createTestDatabase();
     driver = await createDriver(database.connectionString);
     // Role must exist before any plan runs.
-    await driver.query('CREATE ROLE app_user');
+    await driver.query(
+      'DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
   }, testTimeout);
 
   afterAll(async () => {
@@ -426,7 +428,9 @@ describe('RLS policy_insert WITH CHECK — enforcement + edit replaces', {
   beforeAll(async () => {
     database = await createTestDatabase();
     driver = await createDriver(database.connectionString);
-    await driver.query('CREATE ROLE app_user');
+    await driver.query(
+      'DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
   }, testTimeout);
 
   afterAll(async () => {

@@ -26,7 +26,7 @@ import { mongoTargetDescriptor as mongoTargetControl } from '@internal/target-mo
 import mongoRuntimeTarget from '@internal/target-mongo/runtime';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { acquireMongoDatabase, type MongoTestLease } from './mongo-server';
 
 export interface MongoPortContext<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
@@ -132,22 +132,16 @@ export async function withMongoPort<
   options: WithMongoPortOptions,
   fn: (ctx: MongoPortContext<TContract>) => Promise<void>,
 ): Promise<void> {
-  const dbName = options.dbName ?? 'test';
   const contract = new MongoContractSerializer().deserializeContract(
     JSON.parse(JSON.stringify(options.contractJson)),
   ) as TContract;
 
-  let replSet: MongoMemoryReplSet | undefined;
+  let lease: MongoTestLease | undefined;
   let client: MongoClient | undefined;
 
   try {
-    replSet = await MongoMemoryReplSet.create({
-      instanceOpts: [
-        { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
-      ],
-      replSet: { count: 1, storageEngine: 'wiredTiger' },
-    });
-    const connectionUri = replSet.getUri(dbName);
+    lease = await acquireMongoDatabase(options.dbName ?? 'test');
+    const { connectionUri, dbName } = lease;
     await pushContract(connectionUri, options.contractJson);
     client = new MongoClient(connectionUri);
     await client.connect();
@@ -171,7 +165,7 @@ export async function withMongoPort<
     }
   } finally {
     await client?.close();
-    await replSet?.stop();
+    await lease?.release();
   }
 }
 

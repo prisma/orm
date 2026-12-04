@@ -26,8 +26,8 @@ export const SEED_SQL = `
   CREATE UNIQUE INDEX users_email_ci_key ON users (lower(email));
   CREATE UNIQUE INDEX users_email_plain_key ON users (email);
   CREATE INDEX users_email_ff_idx ON users (email) WITH (fillfactor = 70);
-  CREATE ROLE fidelity_app_user;
-  CREATE ROLE fidelity_auditor;
+  DO $$ BEGIN CREATE ROLE fidelity_app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+  DO $$ BEGIN CREATE ROLE fidelity_auditor; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
   ALTER TABLE users ENABLE ROW LEVEL SECURITY;
   CREATE POLICY users_owner_read ON users
     AS PERMISSIVE FOR SELECT TO fidelity_app_user

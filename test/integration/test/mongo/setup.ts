@@ -12,8 +12,8 @@ import {
 import mongoRuntimeTarget from '@internal/target-mongo/runtime';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe } from 'vitest';
+import { acquireMongoDatabase, type MongoTestLease } from '../_harness/mongo-server';
 import type { Contract } from './fixtures/generated/contract';
 import contractJson from './fixtures/generated/contract.json';
 
@@ -32,19 +32,13 @@ export function executionContextFor<TContract extends MongoContract>(
 }
 
 export async function withMongod<T>(fn: (ctx: MongodContext) => Promise<T>): Promise<T> {
-  let replSet: MongoMemoryReplSet | undefined;
+  let lease: MongoTestLease | undefined;
   let client: MongoClient | undefined;
   let runtime: MongoRuntime | undefined;
 
   try {
-    replSet = await MongoMemoryReplSet.create({
-      instanceOpts: [
-        { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
-      ],
-      replSet: { count: 1, storageEngine: 'wiredTiger' },
-    });
-    const connectionUri = replSet.getUri();
-    const dbName = 'test';
+    lease = await acquireMongoDatabase('test');
+    const { connectionUri, dbName } = lease;
     client = new MongoClient(connectionUri);
     await client.connect();
 
@@ -69,7 +63,7 @@ export async function withMongod<T>(fn: (ctx: MongodContext) => Promise<T>): Pro
   } finally {
     await runtime?.close();
     await client?.close();
-    await replSet?.stop();
+    await lease?.release();
   }
 }
 
@@ -84,17 +78,18 @@ export interface MongodContext {
 
 export function describeWithMongoDB(name: string, fn: (ctx: MongodContext) => void): void {
   describe(name, { timeout: timeouts.spinUpMongoMemoryServer }, () => {
-    let replSet: MongoMemoryReplSet;
+    let lease: MongoTestLease;
     let client: MongoClient;
     let runtime: MongoRuntime;
     let context: MongoExecutionContext<Contract>;
-    const dbName = 'test';
 
     const ctx: MongodContext = {
       get connectionUri() {
-        return replSet.getUri();
+        return lease.connectionUri;
       },
-      dbName,
+      get dbName() {
+        return lease.dbName;
+      },
       get client() {
         return client;
       },
@@ -107,13 +102,8 @@ export function describeWithMongoDB(name: string, fn: (ctx: MongodContext) => vo
     };
 
     beforeAll(async () => {
-      replSet = await MongoMemoryReplSet.create({
-        instanceOpts: [
-          { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
-        ],
-        replSet: { count: 1, storageEngine: 'wiredTiger' },
-      });
-      client = new MongoClient(replSet.getUri());
+      lease = await acquireMongoDatabase('test');
+      client = new MongoClient(lease.connectionUri);
       await client.connect();
 
       const stack = createMongoExecutionStack({
@@ -123,19 +113,19 @@ export function describeWithMongoDB(name: string, fn: (ctx: MongodContext) => vo
       });
       context = createMongoExecutionContext({ contract: fixtureContract, stack });
       const driver = stack.driver.create();
-      await driver.connect({ kind: 'url', url: replSet.getUri(), dbName });
+      await driver.connect({ kind: 'url', url: lease.connectionUri, dbName: lease.dbName });
       runtime = createMongoRuntime({ context, adapter: stack.adapter.create(stack), driver });
     }, timeouts.spinUpMongoMemoryServer);
 
     beforeEach(async () => {
-      await client.db(dbName).dropDatabase();
+      await client.db(lease.dbName).dropDatabase();
     });
 
     afterAll(async () => {
       try {
         await runtime?.close();
         await client?.close();
-        await replSet?.stop();
+        await lease?.release();
       } catch {
         // Ignore cleanup errors
       }

@@ -70,7 +70,12 @@ function readContract(ctx: JourneyContext): string {
 withTempDir(({ createTempDir }) => {
   describe('sql literals in the six places', () => {
     const db = useDevDatabase({
-      onReady: (cs) => withClient(cs, (client) => client.query('CREATE ROLE app_user')),
+      onReady: (cs) =>
+        withClient(cs, (client) =>
+          client.query(
+            'DO $$ BEGIN CREATE ROLE app_user; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+          ),
+        ),
     });
 
     it(

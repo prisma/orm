@@ -8,8 +8,8 @@ describe('ports/prisma/functional/enums (mongo)', () => {
   it.fails(
     'fails at runtime when an invalid entry is entered manually in Mongo',
     () =>
-      withMongoPort<Contract>({ contractJson }, async ({ client, contract, db }) => {
-        const raw = mongo({ contract, mongoClient: client, dbName: 'test' });
+      withMongoPort<Contract>({ contractJson }, async ({ client, contract, db, mongoDb }) => {
+        const raw = mongo({ contract, mongoClient: client, dbName: mongoDb.databaseName });
         await (await raw.runtime())
           .query(raw.raw.collection('User').insertOne({ _id: '2', plan: 'NONFREE' }).build())
           .toArray();

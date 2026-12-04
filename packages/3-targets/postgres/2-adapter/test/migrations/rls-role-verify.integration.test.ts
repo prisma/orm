@@ -182,7 +182,9 @@ describe('roles enter verify — existence-only, asymmetric', { concurrent: fals
     // Apply a role-free contract, then create an undeclared live role.
     const applied = buildContract({ roleNames: [], hashSeed: 'role-extra-apply' });
     await applyContract(driver!, applied);
-    await driver!.query('CREATE ROLE legacy_role');
+    await driver!.query(
+      'DO $$ BEGIN CREATE ROLE legacy_role; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
 
     const schema = await familyInstance.introspect({ driver: driver!, contract: applied });
 

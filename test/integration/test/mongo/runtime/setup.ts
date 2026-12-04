@@ -11,9 +11,8 @@ import {
   type MongoRuntimeExtensionDescriptor,
 } from '@internal/mongo-runtime';
 import mongoRuntimeTarget from '@internal/target-mongo/runtime';
-import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { acquireMongoDatabase } from '../../_harness/mongo-server';
 import { fixtureContract } from '../setup';
 
 export interface MongodContext {
@@ -46,14 +45,8 @@ export async function withMongod<T>(
     readonly extensions?: readonly MongoRuntimeExtensionDescriptor[];
   } = {},
 ): Promise<T> {
-  const replSet = await MongoMemoryReplSet.create({
-    instanceOpts: [
-      { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
-    ],
-    replSet: { count: 1, storageEngine: 'wiredTiger' },
-  });
-  const connectionUri = replSet.getUri();
-  const dbName = 'test';
+  const lease = await acquireMongoDatabase('test');
+  const { connectionUri, dbName } = lease;
   const client = new MongoClient(connectionUri);
   await client.connect();
 
@@ -95,6 +88,6 @@ export async function withMongod<T>(
   } finally {
     await runtime.close();
     await client.close();
-    await replSet.stop();
+    await lease.release();
   }
 }
