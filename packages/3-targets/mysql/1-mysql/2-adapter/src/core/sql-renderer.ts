@@ -130,36 +130,6 @@ function invalid(node: string, message: string): Error {
   return mysqlError('RUNTIME.AST_INVALID', message, { meta: { node } });
 }
 
-/** Whether an operand must be parenthesised before an operator is written after it. A new expression kind fails to compile here until someone decides. */
-function needsGrouping(expr: AnyExpression): boolean {
-  switch (expr.kind) {
-    case 'subquery':
-      return true;
-    case 'operation':
-    case 'column-ref':
-    case 'identifier-ref':
-    case 'aggregate':
-    case 'window-func':
-    case 'function-call':
-    case 'cast':
-    case 'case':
-    case 'json-object':
-    case 'json-array-agg':
-    case 'binary':
-    case 'and':
-    case 'or':
-    case 'exists':
-    case 'null-check':
-    case 'not':
-    case 'param-ref':
-    case 'prepared-param-ref':
-    case 'literal':
-    case 'list':
-    case 'raw-expr':
-      return false;
-  }
-}
-
 /** Refuses the expression a codec wrapped a parameter in unless it holds that parameter exactly once: a parameter dropped or repeated would leave the statement's placeholders out of step with its values. */
 function assertWrapsParameterOnce(
   wrapped: AnyExpression,
@@ -503,13 +473,11 @@ export class MysqlSqlRenderer {
           ? 'FALSE'
           : `(${expr.exprs.map((part) => this.renderExpr(part, ctx)).join(' OR ')})`;
       case 'exists':
-        return `${expr.notExists ? 'NOT ' : ''}EXISTS (${this.renderSelect(expr.subquery, ctx)})`;
+        return `(${expr.notExists ? 'NOT ' : ''}EXISTS (${this.renderSelect(expr.subquery, ctx)}))`;
       case 'null-check':
         return this.renderNullCheck(expr, ctx);
       case 'not':
-        return expr.expr.kind === 'binary' || expr.expr.kind === 'operation'
-          ? `NOT ${this.renderExpr(expr.expr, ctx)}`
-          : `NOT (${this.renderExpr(expr.expr, ctx)})`;
+        return `(NOT ${this.renderExpr(expr.expr, ctx)})`;
       case 'param-ref':
       case 'prepared-param-ref':
         return this.renderParam(expr, ctx);
@@ -628,13 +596,8 @@ export class MysqlSqlRenderer {
     return `(${this.renderSelect(expr.query, ctx)})`;
   }
 
-  private grouped(expr: AnyExpression, ctx: RenderContext): string {
-    const rendered = this.renderExpr(expr, ctx);
-    return needsGrouping(expr) ? `(${rendered})` : rendered;
-  }
-
   private renderNullCheck(expr: NullCheckExpr, ctx: RenderContext): string {
-    return `${this.grouped(expr.expr, ctx)} ${expr.isNull ? 'IS NULL' : 'IS NOT NULL'}`;
+    return `(${this.renderExpr(expr.expr, ctx)} ${expr.isNull ? 'IS NULL' : 'IS NOT NULL'})`;
   }
 
   private renderBinary(expr: BinaryExpr, ctx: RenderContext): string {
@@ -649,7 +612,7 @@ export class MysqlSqlRenderer {
       );
     }
     const { op } = expr;
-    const left = this.grouped(expr.left, ctx);
+    const left = this.renderExpr(expr.left, ctx);
     const right =
       expr.right.kind === 'subquery' && expr.left.kind === 'list'
         ? this.renderSubquery(expr.right, ctx, expr.left.values.length)
@@ -741,8 +704,7 @@ export class MysqlSqlRenderer {
     );
     if (wrapped === ref) return placeholder;
     assertWrapsParameterOnce(wrapped, ref, ref.codec);
-    const rendered = this.renderExpr(wrapped, { ...ctx, wrappedParameter: ref });
-    return wrapped.kind === 'function-call' || wrapped.kind === 'cast' ? rendered : `(${rendered})`;
+    return this.renderExpr(wrapped, { ...ctx, wrappedParameter: ref });
   }
 
   private projectThroughCodec(
@@ -803,7 +765,7 @@ export class MysqlSqlRenderer {
     const nullsKey =
       item.nulls === undefined
         ? ''
-        : `${this.grouped(item.expr, ctx)} IS NULL ${NULLS_KEY_DIRECTION[item.nulls]}, `;
+        : `(${this.renderExpr(item.expr, ctx)} IS NULL) ${NULLS_KEY_DIRECTION[item.nulls]}, `;
     return `${nullsKey}${this.renderExpr(item.expr, ctx)} ${ORDER_DIRECTION[item.dir]}`;
   }
 
