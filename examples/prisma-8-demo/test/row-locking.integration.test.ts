@@ -87,7 +87,7 @@ describe('ormClientLockUserPosts', () => {
             events: [
               'transaction started',
               'SELECT "post"."id" AS "id", "post"."title" AS "title" FROM "public"."post" ' +
-                'WHERE "post"."userId" = $1::uuid ORDER BY "post"."createdAt" DESC FOR UPDATE OF "post"',
+                'WHERE ("post"."userId" = $1::uuid) ORDER BY "post"."createdAt" DESC FOR UPDATE OF "post"',
               'transaction ended',
             ],
           });
