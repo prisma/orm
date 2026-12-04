@@ -1,4 +1,3 @@
-import type { BigDecimal } from '@formatjs/bigdecimal';
 import {
   CodecImpl,
   type CodecInstanceContext,
@@ -14,6 +13,7 @@ import {
   type ProjectionExpr,
   type SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
+import type { BigDecimal } from '@internal/type-implementations/big-decimal';
 import {
   bigDecimalFromText,
   bigDecimalToText,

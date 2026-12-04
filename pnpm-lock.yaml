@@ -4011,9 +4011,6 @@ importers:
 
   packages/3-targets/mongo/1-target:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/cli':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/3-tooling/cli
@@ -4254,9 +4251,6 @@ importers:
 
   packages/3-targets/mongo/9-facade:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/adapter-mongo':
         specifier: workspace:8.0.0-rc.28
         version: link:../2-adapter
@@ -4308,6 +4302,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -4366,9 +4363,6 @@ importers:
 
   packages/3-targets/mysql/1-mysql/1-target:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/cli':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/3-tooling/cli
@@ -4603,6 +4597,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
@@ -4790,9 +4787,6 @@ importers:
 
   packages/3-targets/mysql/2-mariadb/9-facade:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/adapter-mariadb':
         specifier: workspace:8.0.0-rc.28
         version: link:../2-adapter
@@ -4835,6 +4829,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
@@ -4947,9 +4944,6 @@ importers:
 
   packages/3-targets/postgres/1-target:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/cli':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/3-tooling/cli
@@ -5254,15 +5248,15 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
     devDependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/driver-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
       '@internal/sql-errors':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-sql-family/1-core/errors
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -5344,6 +5338,9 @@ importers:
       '@internal/ts-render':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/ts-render
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -6269,9 +6266,6 @@ importers:
 
   packages/9-public/@prisma/orm-mariadb:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6315,9 +6309,6 @@ importers:
 
   packages/9-public/@prisma/orm-mongo:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       mongodb:
         specifier: ^7.0.0
         version: 7.5.0(socks@2.8.9)
@@ -6587,9 +6578,6 @@ importers:
 
   packages/9-public/@prisma/orm-target-mongo:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
@@ -6645,9 +6633,6 @@ importers:
 
   packages/9-public/@prisma/orm-target-mysql:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@standard-schema/spec':
         specifier: 1.1.0
         version: 1.1.0
@@ -6703,9 +6688,6 @@ importers:
 
   packages/9-public/@prisma/orm-target-postgres:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0

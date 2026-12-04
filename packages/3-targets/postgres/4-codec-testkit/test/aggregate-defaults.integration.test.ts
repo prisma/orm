@@ -14,7 +14,6 @@
  * query would run.
  */
 
-import { BigDecimal } from '@formatjs/bigdecimal';
 import postgresControlDriverDescriptor from '@internal/driver-postgres/control';
 import type { Codec } from '@internal/framework-components/codec';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
@@ -23,6 +22,7 @@ import {
   postgresCodecDescriptorRegistry,
   postgresCodecRegistry,
 } from '@internal/target-postgres/codecs';
+import { BigDecimal } from '@internal/type-implementations/big-decimal';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { typeTextOf } from './aggregate-matrix';

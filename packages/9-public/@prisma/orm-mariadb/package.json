@@ -19,7 +19,6 @@
     "clean": "rm -rf dist src-gen skills"
   },
   "dependencies": {
-    "@formatjs/bigdecimal": "0.2.12",
     "pathe": "^2.0.3"
   },
   "devDependencies": {

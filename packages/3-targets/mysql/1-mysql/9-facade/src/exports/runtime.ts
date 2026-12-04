@@ -1,7 +1,7 @@
-export { BigDecimal } from '@formatjs/bigdecimal';
 export type { MysqlPoolOptions } from '@internal/driver-mysql/runtime';
 export { param } from '@internal/sql-relational-core/expression';
 export { mysqlIsolationLevels as IsolationLevel } from '@internal/target-mysql/runtime';
+export { BigDecimal } from '@internal/type-implementations/big-decimal';
 export { isStructuredError } from '@internal/utils/structured-error';
 export type { MysqlBindingInput } from '../runtime/binding';
 export {

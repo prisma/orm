@@ -167,7 +167,7 @@
 ./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: class MysqlRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: const mysqlUrlSchemes: readonly string[]
-./runtime: export BigDecimal from @formatjs/bigdecimal
+./runtime: export BigDecimal from @prisma/orm-framework/type-implementations/big-decimal
 ./runtime: export IsolationLevel = mysqlIsolationLevels from @prisma/orm-target-mysql/target/runtime
 ./runtime: export default = const mysql: MysqlClientFactory<MysqlTargetId>
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error

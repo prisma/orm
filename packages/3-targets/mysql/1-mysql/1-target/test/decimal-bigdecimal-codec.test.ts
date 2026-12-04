@@ -1,5 +1,5 @@
-import { BigDecimal } from '@formatjs/bigdecimal';
 import { CastExpr, ColumnRef, ParamRef } from '@internal/sql-relational-core/ast';
+import { BigDecimal } from '@internal/type-implementations/big-decimal';
 import { describe, expect, it } from 'vitest';
 import { MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID } from '../src/core/codec-ids';
 import { mysqlDecimal } from '../src/core/data-types';

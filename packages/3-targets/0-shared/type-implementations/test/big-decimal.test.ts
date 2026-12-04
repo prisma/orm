@@ -1,12 +1,12 @@
-import { BigDecimal } from '@formatjs/bigdecimal';
 import { describe, expect, it } from 'vitest';
 import {
+  BigDecimal,
   bigDecimalFromText,
   bigDecimalToText,
   decimalTextSignificand,
   isBigDecimal,
   shownDecimalText,
-} from '../src/big-decimal';
+} from '../src/exports/big-decimal';
 
 class BigDecimalOfAnotherCopy {
   readonly _mantissa = 1250n;
@@ -151,5 +151,11 @@ describe('shownDecimalText', () => {
     ],
   ])('shows longer text in exponent form with at most 35 significant digits', (text, shown) => {
     expect(shownDecimalText(text)).toBe(shown);
+  });
+});
+
+describe('the BigDecimal this module exports', () => {
+  it('is the class isBigDecimal checks', () => {
+    expect(isBigDecimal(new BigDecimal('1.5'))).toBe(true);
   });
 });

@@ -10,7 +10,6 @@
  * A parameterized codec is built with its column's parameters of its data type, and the data type, not the codec, refuses a value those parameters exclude (ADR 254).
  */
 
-import type { BigDecimal } from '@formatjs/bigdecimal';
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
@@ -51,6 +50,7 @@ import {
   sqlTextDescriptor,
   sqlVarcharDescriptor,
 } from '@internal/sql-relational-core/ast';
+import type { BigDecimal } from '@internal/type-implementations/big-decimal';
 import { bigDecimalFromText, bigDecimalToText } from '@internal/type-implementations/big-decimal';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import { blindCast } from '@internal/utils/casts';

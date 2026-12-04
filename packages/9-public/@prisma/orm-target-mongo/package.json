@@ -15,7 +15,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@formatjs/bigdecimal": "0.2.12",
     "arktype": "catalog:",
     "bson": "catalog:",
     "temporal-spec": "1.0.1"

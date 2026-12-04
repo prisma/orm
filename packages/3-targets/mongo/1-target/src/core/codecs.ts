@@ -1,4 +1,3 @@
-import type { BigDecimal } from '@formatjs/bigdecimal';
 import type { JsonValue } from '@internal/contract/types';
 import type {
   CodecDescriptor,
@@ -15,6 +14,7 @@ import {
 } from '@internal/framework-components/codec';
 import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
+import type { BigDecimal } from '@internal/type-implementations/big-decimal';
 import { bigDecimalFromText, bigDecimalToText } from '@internal/type-implementations/big-decimal';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
