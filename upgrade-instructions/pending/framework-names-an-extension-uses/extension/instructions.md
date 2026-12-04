@@ -132,7 +132,7 @@ Some of these names have a published way to do the same thing:
 | `SchemaDiff` | Keep a `SchemaDiffIssue[]` and filter the array. |
 | `timestampNowControlDescriptor` | Write `{ id: TIMESTAMP_NOW_GENERATOR_ID }`, importing `TIMESTAMP_NOW_GENERATOR_ID` from `components/authoring`. |
 | `storedNumeralText` | Read a number's stored text with `createNumberClassifier` from `components/codec`: for a type with `form: 'text'`, its `value` is the stored text. |
-| `isNumeralText` | Test the text with `/^[+-]?\d+(?:\.\d+)?$/`. |
+| `isNumeralText` | Check the text with `createNumberClassifier` from `components/codec`, which returns `undefined` for text that is not a number. |
 | `interpretArgs`, `ArgBindingSpec` | Read the arguments with `interpretAttribute`, or as a `funcCall` argument type. |
 | `interpretExtensionBlock`, `interpretExtensionBlockAttributes` and their input types | Call `interpretExtensionBlocks`. |
 | `readWrittenScalar`, `WrittenScalarResult` | Read a tagged literal with the `writtenScalar` argument type. |
