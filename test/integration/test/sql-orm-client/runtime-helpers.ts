@@ -2,11 +2,11 @@ import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvectorRuntime from '@internal/extension-pgvector/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import type {
   AsyncIterableResult,
   RuntimeExecuteOptions,
 } from '@internal/framework-components/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeQueryable } from '@internal/sql-orm-client';

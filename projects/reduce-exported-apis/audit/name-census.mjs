@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { packageLevels } from '../../../packages/0-shared/publish-surface/src/levels.ts';
 import { publicShells } from '../../../packages/0-shared/publish-surface/src/shells.ts';
+import { CONSUMER_SCOPES } from '../../../scripts/lint-consumer-internal-imports.mjs';
 import { isChangeRecord } from './documents.mjs';
 
 const root = process.cwd();
@@ -265,7 +266,8 @@ const isCode = (file) => /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(file);
 
 /**
  * The category of an import of a row's name by `file`. The tests of the slice contract read these:
- * `generated` and `generator` (rule 1); `app`, `docs`, `change-record` and `docs-site` (rule 2);
+ * `generated` and `generator` (rule 1); `app` (a project that may import only published paths, as
+ * `lint:consumer-internal-imports` lists them), `docs`, `change-record` and `docs-site` (rule 2);
  * `ours:<shell>` (rule 3); `outside:<repo>` (rule 4). The others decide nothing: `self` and
  * `sibling:<workspace>` are imports from inside the row's own published package, which say how a
  * removal is done; `wholesale:<shell>` is an `export *` of the whole path by another package's
@@ -282,7 +284,8 @@ function categoryOf(file, row, specifier, how, whole) {
     return `outside:${outside[1]}`;
   }
   if (isGenerated(file)) return 'generated';
-  if (file.startsWith('examples/')) return isDoc(file) ? 'docs' : 'app';
+  if (CONSUMER_SCOPES.some((scope) => file.startsWith(`${scope}/`)))
+    return isDoc(file) ? 'docs' : 'app';
   if (isDoc(file) || file.startsWith('docs/') || file.startsWith('skills')) {
     if (isChangeRecord(file)) return 'change-record';
     return specifier.startsWith('@internal/') ? 'maintainer-docs' : 'docs';

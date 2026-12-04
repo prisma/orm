@@ -8443,15 +8443,6 @@
   },
   {
     "path": "./components",
-    "export": "ExecutionStackInstance",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./components",
     "export": "IntrospectSchemaResult",
     "test": "type",
     "kind": "break",
@@ -8642,15 +8633,6 @@
   {
     "path": "./components",
     "export": "flatPslCompositeTypes",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-framework/components no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./components",
-    "export": "instantiateExecutionStack",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
@@ -8992,25 +8974,7 @@
   },
   {
     "path": "./components/execution",
-    "export": "ExecutionStackInstance",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-framework/components/execution no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./components/execution",
     "export": "assertRuntimeContractRequirementsSatisfied",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-framework/components/execution no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./components/execution",
-    "export": "instantiateExecutionStack",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",

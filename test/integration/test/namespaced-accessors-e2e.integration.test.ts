@@ -18,7 +18,7 @@
  * (`sql.<ns>.<table>` / `orm.<ns>.<Model>`).
  */
 
-import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import postgres from '@internal/postgres/runtime';
 import { contractFromJson } from '@internal/postgres/static';
 import type { ForeignKey, SqlStorage } from '@internal/sql-contract/types';

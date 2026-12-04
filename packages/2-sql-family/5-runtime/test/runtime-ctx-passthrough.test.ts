@@ -1,13 +1,11 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
-import type {
-  RuntimeDriverInstance,
-  RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-} from '@internal/framework-components/test/execution';
+  type RuntimeDriverInstance,
+  type RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { Codec, SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import { SelectAst, TableSource } from '@internal/sql-relational-core/ast';

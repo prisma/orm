@@ -9,7 +9,7 @@ import type { Contract } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { Collection } from '@internal/sql-orm-client';
