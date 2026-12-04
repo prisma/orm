@@ -406,18 +406,14 @@ export function refuseSignificandOutsideDecimal128(
   const broken = [
     ...(significantDigits > DECIMAL128_SIGNIFICANT_DIGITS
       ? [
-          `it has ${significantDigits} significant digits, and a Decimal128 holds at most ${DECIMAL128_SIGNIFICANT_DIGITS}`,
+          `it has ${significantDigits} significant digits, more than the ${DECIMAL128_SIGNIFICANT_DIGITS} a Decimal128 holds`,
         ]
       : []),
     ...(exponent + significantDigits - 1 > DECIMAL128_LARGEST_PLACE
-      ? [
-          'its magnitude is above 9.999999999999999999999999999999999E+6144, the largest a Decimal128 holds',
-        ]
+      ? [`its magnitude is 1E+${DECIMAL128_LARGEST_PLACE + 1} or more`]
       : []),
     ...(exponent < DECIMAL128_SMALLEST_PLACE
-      ? [
-          'it has a digit at a place below 1E-6176, the smallest place a Decimal128 holds a digit at',
-        ]
+      ? [`it has a digit at a place below 1E${DECIMAL128_SMALLEST_PLACE}`]
       : []),
   ];
   if (broken.length === 0) {

@@ -76,7 +76,7 @@ describe('a bare Decimal on MongoDB', () => {
         await expect(
           db.purses.create({ ...purse('1', '1'), amount: new BigDecimal(THIRTY_FIVE_DIGITS) }),
         ).rejects.toThrow(
-          `${failed('amount', 'mongo/decimal128-bigdecimal@1')}Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${THIRTY_FIVE_DIGITS} as a Decimal128: it has 35 significant digits, and a Decimal128 holds at most 34.`,
+          `${failed('amount', 'mongo/decimal128-bigdecimal@1')}Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${THIRTY_FIVE_DIGITS} as a Decimal128: it has 35 significant digits, more than the 34 a Decimal128 holds.`,
         );
       }),
     timeouts.spinUpMongoMemoryServer,
