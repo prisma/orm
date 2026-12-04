@@ -18,6 +18,7 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 - The base of this slice is commit `7203ec41c55a4` (slice 4, pull request #31299). Diffs and the line budget are measured against it.
 - The done condition on the whole integration suite was replaced on 2026-12-02: the operator confirmed that a full local run is not wanted, and a hook refuses it. The integration files that cover the change are run on the final commit; the merge queue runs the whole suite. The scoreboard row follows the amended slice spec.
 - The Drive trace emitter is not available in this worktree (`pnpm drive:emit` is not a script here), so no trace events are written for this slice.
+- After round 12 the operator asked, in a walkthrough on 2026-12-04, for one more change: the `MutationUpdateInput` member is removed from the parameter union of the private method `#updateData`, because that type is `ScalarUpdateValues & UpdateRelationFields` and is accepted as `ScalarUpdateValues` (commit "refactor(sql-orm-client): #updateData lists each accepted type once", one deleted line). It was not sent to the reviewer. The implementer (`a4a56e15637f259e5`) ran the package typecheck, the repo-wide typecheck (no `error TS`), the two update test files, lint, the build and `api:check` (`api.txt` unchanged). The slice is 980 changed hand-written lines with it.
 
 ## Scoreboard
 
