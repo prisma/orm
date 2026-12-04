@@ -99,6 +99,8 @@ describe('variant() on the mutator of a polymorphic target', () => {
       | 'deleteAll'
       | 'updateFirst'
       | 'deleteFirst'
+      | 'update'
+      | 'delete'
     >();
 
     const update: ProjectUpdate = {

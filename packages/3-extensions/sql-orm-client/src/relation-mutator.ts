@@ -34,6 +34,15 @@ function createFilteredRelationMutator<
 >(
   related: RelationCollection<TContract, ModelName>,
 ): FilteredRelationMutator<TContract, ModelName> {
+  const updateFirst: FilteredRelationMutator<TContract, ModelName>['updateFirst'] = (data) => ({
+    kind: 'updateFirst',
+    state: related.state,
+    data: { ...data },
+  });
+  const deleteFirst: FilteredRelationMutator<TContract, ModelName>['deleteFirst'] = () => ({
+    kind: 'deleteFirst',
+    state: related.state,
+  });
   return {
     where(input: RelationMutationFilter<TContract, ModelName>) {
       return createFilteredRelationMutator<TContract, ModelName>(related.where(input));
@@ -44,12 +53,10 @@ function createFilteredRelationMutator<
     deleteAll() {
       return { kind: 'deleteAll', state: related.state };
     },
-    updateFirst(data: RelationMutationUpdateAllData<TContract, ModelName>) {
-      return { kind: 'updateFirst', state: related.state, data: { ...data } };
-    },
-    deleteFirst() {
-      return { kind: 'deleteFirst', state: related.state };
-    },
+    updateFirst,
+    deleteFirst,
+    update: updateFirst,
+    delete: deleteFirst,
   };
 }
 

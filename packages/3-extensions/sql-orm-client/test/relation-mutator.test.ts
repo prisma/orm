@@ -85,12 +85,23 @@ describe('relation-mutator', () => {
     const narrowed = createRelationMutator(posts).where({ id: 1 });
 
     expect(Object.keys(narrowed).sort()).toEqual([
+      'delete',
       'deleteAll',
       'deleteFirst',
+      'update',
       'updateAll',
       'updateFirst',
       'where',
     ]);
+  });
+
+  it('update and delete are updateFirst and deleteFirst under their deprecated names', () => {
+    const mutator = createRelationMutator(posts);
+
+    for (const each of [mutator, mutator.where({ id: 1 })]) {
+      expect(each.update).toBe(each.updateFirst);
+      expect(each.delete).toBe(each.deleteFirst);
+    }
   });
 
   it('updateFirst() and deleteFirst() carry the state of the related collection every preceding where() filtered', () => {
@@ -151,9 +162,11 @@ describe('relation-mutator', () => {
     expect(Object.keys(bugs).sort()).toEqual([
       'connect',
       'create',
+      'delete',
       'deleteAll',
       'deleteFirst',
       'disconnect',
+      'update',
       'updateAll',
       'updateFirst',
       'where',

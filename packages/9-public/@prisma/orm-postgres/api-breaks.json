@@ -2193,7 +2193,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e311076363fb1850",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "reason": "The single-row writes of the client's ORM collections are named updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); update() and delete() remain as deprecated names for them. The value a relation callback's update() or delete() returns has `kind: 'updateFirst'` or `kind: 'deleteFirst'`, where it had `'update'` or `'delete'`."
   },
   {
     "path": "./runtime",

@@ -2474,6 +2474,11 @@ export class CollectionBase<
     return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()));
   }
 
+  /** @deprecated Use `updateFirst`. */
+  get update(): this['updateFirst'] {
+    return this.updateFirst;
+  }
+
   /**
    * Write terminal: update every matching row and stream the updated
    * rows. Requires a prior `.where(...)` filter. Throws `ORM.ARGUMENT_INVALID` on a collection with a limit, an offset, a cursor, `distinct` or `distinctOn`, which the statement cannot apply.
@@ -2638,6 +2643,11 @@ export class CollectionBase<
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteFirst');
     const graph = deleteFirstGraph(this.#descriptionOptions());
     return this.#firstRowCall('deleteFirst', annotations, graph);
+  }
+
+  /** @deprecated Use `deleteFirst`. */
+  get delete(): this['deleteFirst'] {
+    return this.deleteFirst;
   }
 
   /**
@@ -2831,6 +2841,7 @@ const reservedCollectionMembers = [
   'createAll',
   'createAndCount',
   'cursor',
+  'delete',
   'deleteAll',
   'deleteAndCount',
   'deleteFirst',
@@ -2850,6 +2861,7 @@ const reservedCollectionMembers = [
   'orderBy',
   'prepared',
   'select',
+  'update',
   'updateAll',
   'updateAndCount',
   'updateFirst',

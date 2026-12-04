@@ -586,5 +586,12 @@ describe('Collection', () => {
       const updated = await updateCollection.where({ id: 1 }).updateFirst({ name: 'Updated' });
       expect(updated).toBeNull();
     });
+
+    it('update and delete are updateFirst and deleteFirst under their deprecated names', () => {
+      const { collection } = createCollection();
+
+      expect(collection.update).toBe(collection.updateFirst);
+      expect(collection.delete).toBe(collection.deleteFirst);
+    });
   });
 });
