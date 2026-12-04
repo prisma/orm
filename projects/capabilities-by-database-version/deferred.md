@@ -56,3 +56,11 @@ When the database is already at the contract's storage hash, `db migrate` applie
 ## Runtime adapters still carry an always-empty `capabilities` member
 
 This slice moved the connection's capabilities to the drivers, so no adapter provides a capability any more. The member stays: `RuntimeAdapterDescriptor.capabilities`, `AdapterProfile.capabilities` and the `<db>AdapterCapabilities` constants (`postgresAdapterCapabilities`, `mysqlAdapterCapabilities`, `sqliteAdapterCapabilities`), each now an empty list. Removing it changes the framework's adapter interfaces, which is outside this slice's design. Done is the member removed, or ADR 335 saying why it stays.
+
+## MySQL, MariaDB and SQLite clients do not check `conn.interactiveTransactions`
+
+The PostgreSQL client refuses the callback form of `transaction()` when the contract does not list `conn.interactiveTransactions`: a type error through `InteractiveTransactionsListed`, and a run-time refusal through `assertInteractiveTransactionsListed` (`postgres-members.ts`, and Supabase's `supabase.ts`). The MySQL, MariaDB and SQLite clients have neither, so their `transaction()` works whatever the list holds, and the driver list in their contracts states a dependency nothing enforces. The upgrade instructions say so. Done is the same type-level and run-time check on those three clients as on PostgreSQL.
+
+## PostgreSQL extension packs require all of `postgres15`
+
+citext, pgvector, PostGIS and Supabase each spread the whole `postgres15` list into their contract's `requiredCapabilities`, even citext, which ships no tables. Signing checks every space's `db.` keys against the database's version, so an extension's list should state only what it uses; then a key a later release moves to a newer version row refuses only the extensions that use it. The other SQL databases' extension guide tells authors to list only what they use, and the built-in packs do not. Done is each pack listing the keys its own queries and schema use, or `[]` when it uses none.
