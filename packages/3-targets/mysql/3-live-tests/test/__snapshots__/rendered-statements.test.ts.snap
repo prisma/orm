@@ -528,7 +528,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
     ],
   },
   "createAllChunked": {
-    "outcome": "ORM.MUTATION_ROW_MISSING",
+    "outcome": "answered",
     "statements": [
       {
         "params": 3600,
@@ -540,10 +540,20 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, …",
         "sqlLength": 3006,
       },
+      {
+        "params": 500,
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, …",
+        "sqlLength": 3006,
+      },
+      {
+        "params": 200,
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, …",
+        "sqlLength": 1206,
+      },
     ],
   },
   "createAllExplicit": {
-    "outcome": "ORM.MUTATION_ROW_MISSING",
+    "outcome": "answered",
     "statements": [
       {
         "params": [
@@ -562,6 +572,19 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
           11,
         ],
         "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2))",
+      },
+      {
+        "params": [
+          "e@example.com",
+          "USER",
+        ],
+        "sql": "INSERT INTO \`User\` (\`email\`, \`role\`) VALUES (?1, ?2)",
+      },
+      {
+        "params": [
+          1,
+        ],
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
       },
     ],
   },
