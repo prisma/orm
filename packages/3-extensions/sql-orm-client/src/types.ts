@@ -34,6 +34,7 @@ import {
   type CodecExpression,
   type Expression,
   isExpression,
+  type ListScopeField,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
 import type {
@@ -241,12 +242,9 @@ type NullableColumnOperand<CodecId extends string> = Expression<{
   HasComparisonMethods;
 
 /** A prepared list parameter that `in` and `notIn` on a scalar field accept: of the field's codec, and neither the list nor its elements null. */
-export type ListParameterOperand<CodecId extends string> = Expression<{
-  codecId: CodecId;
-  nullable: false;
-  many: true;
-  elementNullable: false;
-}>;
+export type ListParameterOperand<CodecId extends string> = Expression<
+  ListScopeField<CodecId, false, false>
+>;
 
 export type ComparisonMethodFns<T, CodecId extends string = never, ListOperand = never> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
@@ -525,9 +523,11 @@ function listComparisonMethod(op: BinaryOp) {
     }
     if (listParameterElementsMayBeNull(values)) {
       const parameter = list.kind === 'prepared-param-ref' ? list.name : undefined;
+      const operand =
+        parameter === undefined ? 'a list expression' : `list parameter "${parameter}",`;
       throw ormError(
         'ORM.FILTER_UNSUPPORTED',
-        `ORM ${op} does not take list parameter "${parameter ?? 'unnamed'}", whose elements may be null: a null element makes notIn exclude every row`,
+        `ORM ${op} does not take ${operand} whose elements may be null: a null element makes notIn exclude every row`,
         { meta: { op, ...ifDefined('parameter', parameter) } },
       );
     }

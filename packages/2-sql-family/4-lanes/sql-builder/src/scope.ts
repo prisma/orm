@@ -75,14 +75,15 @@ export type RebindScope<S extends Scope, OldKey extends string, NewKey extends s
   namespaces: Expand<Omit<S['namespaces'], OldKey> & Record<NewKey, S['namespaces'][OldKey]>>;
 };
 
+/** A field read through an outer join: every key of `F`, with `nullable` true and `input` also allowing `null`. */
+type NullableScopeField<F extends ScopeField> = F extends unknown
+  ? Omit<F, 'nullable' | 'input'> & { nullable: true } & ('input' extends keyof F
+        ? { input?: Exclude<F['input'], undefined> | null }
+        : Record<never, never>)
+  : never;
+
 export type NullableScopeTable<S extends ScopeTable> = {
-  [K in keyof S]: { codecId: S[K]['codecId']; nullable: true } & ('input' extends keyof S[K]
-    ? { input?: Exclude<S[K]['input'], undefined> | null }
-    : Record<never, never>) &
-    (S[K] extends { many: true } ? { many: true } : Record<never, never>) &
-    (S[K] extends { elementNullable: infer E extends boolean }
-      ? { elementNullable: E }
-      : Record<never, never>);
+  [K in keyof S]: NullableScopeField<S[K]>;
 };
 
 export type NullableScope<S extends Scope> = {
