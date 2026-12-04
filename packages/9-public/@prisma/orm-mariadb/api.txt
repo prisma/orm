@@ -26,6 +26,8 @@
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
+./contract-builder: export type CodecIdsWithTrait from @prisma/orm-mysql/contract-builder
+./contract-builder: export type CodecValue from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ColumnDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type Contract from @prisma/orm-mysql/contract-builder
@@ -36,6 +38,7 @@
 ./contract-builder: export type DataType from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ExecutionMutationDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ExecutionMutationDefaultValue from @prisma/orm-mysql/contract-builder
+./contract-builder: export type Expression from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type FieldNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ForeignKeyIndex from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-mysql/contract-builder
@@ -48,9 +51,11 @@
 ./contract-builder: export type ModelNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type NamespaceId from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
+./contract-builder: export type NumericOperationEntry from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ReferentialAction from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type RelationNode from @prisma/orm-mysql/contract-builder
+./contract-builder: export type SameCodecIds from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ScalarFieldBuilder from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type SqlExpression from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type StorageHashBase from @prisma/orm-mysql/contract-builder
