@@ -1,14 +1,8 @@
+import type { ListScopeField } from '@internal/sql-relational-core/expression';
 import type { Expand, ScopeField } from './scope';
 
 type ResolveValue<F extends ScopeField, Output> = F extends { many: true }
-  ? Array<
-      | Output
-      | (F extends { elementNullable: false }
-          ? never
-          : F extends { elementNullable: boolean }
-            ? null
-            : never)
-    >
+  ? Array<Output | (F extends ListScopeField<string, boolean, false> ? never : null)>
   : Output;
 
 type ResolveField<

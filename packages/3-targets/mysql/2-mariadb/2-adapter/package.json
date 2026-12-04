@@ -25,6 +25,7 @@
     "@internal/target-mysql": "workspace:8.0.0-rc.28"
   },
   "devDependencies": {
+    "@internal/sql-operations": "workspace:8.0.0-rc.28",
     "@internal/driver-mariadb": "workspace:8.0.0-rc.28",
     "@internal/driver-mysql": "workspace:8.0.0-rc.28",
     "@internal/sql-schema-ir": "workspace:8.0.0-rc.28",

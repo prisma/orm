@@ -1,6 +1,6 @@
 # ADR 214 — Extension operator surface: namespaced replacement operators and the predicate/helper split
 
-> **Note (2026-12-01).** [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) decides that query operations are to be keyed by their name and the codec they apply to, so two packages may each bind one name on different codecs, while call sites keep bare names. It also decides that a clash between two packages on one codec, and an extension's operation named like a built-in function or field method, are refused at start-up. Neither is built yet: today the registry is keyed by name alone, and built-in names are not refused (an extension's operation can replace a built-in field method or be hidden by a built-in `fns` function).
+> **Note (2026-12-01).** The body below is updated for this. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) keys query operations by their name and the codec they apply to, so two packages may each bind one name on different codecs, while call sites keep bare names: a field calls the operation for its own codec, and `fns.<name>` the one for the codec of its first argument. A clash between two packages on one codec, and an operation named like a built-in function or field method, are refused when the client starts and when a command loads the configuration. Both are built.
 
 ## Status
 
@@ -34,7 +34,7 @@ flowchart LR
 The framework's query surface composes from two layers:
 
 - **Codec traits** (per [ADR 202 — Codec trait system](./ADR%20202%20-%20Codec%20trait%20system.md)). Each codec declares the semantic traits its values back at the wire level (`equality`, `order`, `numeric`, `textual`, `boolean`). Operators are gated on these traits — the built-in `eq` operator is *synthesised* on any column whose codec carries the `equality` trait, and its lowering is plain SQL `=`. The trait set is a contract: it says "for codecs that declare this trait, SQL `=` is the correct lowering."
-- **Operation registry** (per [ADR 113 — Extension function & operator registry](./ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md) and [ADR 206 — Operations as TypeScript functions](./ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md)). Operations are first-class TS functions whose signature is the type surface and whose body builds the AST. The registry is a flat method-keyed map; the model accessor walks the registry per-column and synthesises the corresponding column methods through `QueryOperationTypes`.
+- **Operation registry** (per [ADR 113 — Extension function & operator registry](./ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md) and [ADR 206 — Operations as TypeScript functions](./ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md)). Operations are first-class TS functions whose signature is the type surface and whose body builds the AST. The registry keys each operation by its name and the codec it applies to ([ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)): when the client starts it settles every operation against the composed codecs, so a field looks up the operations for its own codec in that index, and the types synthesise the matching column methods from each package's `QueryOperationTypes`.
 
 Extensions that ship encrypted, geographic, vector, or otherwise specially-encoded column types face a problem the built-in operator surface cannot solve directly. The cipherstash case is the load-bearing example:
 
@@ -52,12 +52,12 @@ The same pattern surfaced when the extension grew non-boolean operators (sort ov
 When an extension's codec output cannot back a framework built-in operator's wire semantics:
 
 1. **Declare zero of the relevant codec traits** on the codec descriptor. This is a contract statement: "for this codec, the framework's built-in lowering is incorrect." The framework's trait-gated synthesis then does not surface the built-in on columns using this codec.
-2. **Ship a namespaced replacement operation** through the operation registry. The operation's name must not shadow the framework built-in — `cipherstashEq`, not a re-binding of `eq`. The flat method-keyed `OperationRegistry` enforces this structurally (operator overriding is disallowed by [ADR 113](./ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md)).
+2. **Ship a namespaced replacement operation** through the operation registry. The operation's name must not shadow the framework built-in — `cipherstashEq`, not a re-binding of `eq`. The registry refuses a re-binding: a built-in function or field method's name is in `reservedQueryOperationNames`, and an operation named like the target's on a codec both reach is refused when the client starts and at `contract emit` ([ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)).
 3. **The replacement lowers to the extension-correct SQL.** For cipherstash, this is the corresponding `eql_v2.*` function family.
 
 The naming convention is `<extensionPrefix><BuiltInName>` (e.g. `cipherstashEq`, `cipherstashIlike`, `pgvectorDistance`). The prefix flags the divergence at the call site — a user reading `m.email.cipherstashEq(plaintext)` sees that this is *not* the framework built-in, that the wire-level semantics differ, and that the dispatch routes through the cipherstash extension.
 
-The trait-removal half is regression-pinned per package (cipherstash has `test/equality-trait-removal.test.ts` asserting that every cipherstash codec advertises only `cipherstash:`-namespaced traits, never the framework `equality` trait). The flat-keyed-registry half is structurally enforced by the framework — there is no API to bind a name twice.
+The trait-removal half is regression-pinned per package (cipherstash has `test/equality-trait-removal.test.ts` asserting that every cipherstash codec advertises only `cipherstash:`-namespaced traits, never the framework `equality` trait). The naming half is enforced by the registry's refusals: a reserved name, or a name another package gives an operation on a codec both reach, stops the client at start-up.
 
 ### Part B — Predicate / non-predicate split
 
@@ -126,13 +126,13 @@ Adding a new codec id to the tuple without a matching dispatch-table entry becom
 ### Trade-offs
 
 - **Two import sites for the operator surface.** Predicates surface through column-accessor autocomplete; non-predicate helpers come in via named imports from the extension's runtime entry. The framework cannot offer a single uniform surface here because the dispatch contracts genuinely differ. Documented in package READMEs and worked-example tests.
-- **The naming-convention prefix is per-extension.** No mechanical guarantee enforces that an extension uses its declared prefix on every namespaced replacement; the framework's flat-keyed registry only enforces uniqueness across all loaded packs. Extension authors are responsible for their own naming hygiene. Linear team-level review is the backstop.
+- **The naming-convention prefix is per-extension.** No mechanical guarantee enforces that an extension uses its declared prefix on every namespaced replacement; the registry only refuses one name for one codec from two packages, and a reserved name. Extension authors are responsible for their own naming hygiene. Linear team-level review is the backstop.
 - **Cast from extension trait names to the framework's `CodecTrait` array.** Localised per-extension to one rationale-anchored site; the alternative (widening `CodecTrait` to `string`) would compromise the framework's closed-union safety for built-in consumers.
 - **Type-system enforcement of "this trait is namespaced, not framework"** rests on the framework's `CodecTrait` union staying closed. If the framework ever widens to admit arbitrary string traits, the wrong-SQL-`eq` footgun protection erodes. Pinned per-extension regression test (cipherstash: `equality-trait-removal.test.ts`) catches the regression at the package boundary.
 
 ### Non-goals
 
-- **Operator-name overriding.** Extensions cannot rebind a framework built-in operator's name to their own lowering; the registry's flat-keyed shape disallows it by construction. An extension that wants a different equality story for its codec ships a namespaced replacement and accepts the additional name at the call site.
+- **Operator-name overriding.** Extensions cannot rebind a framework built-in operator's name to their own lowering; the registry refuses a reserved name and a name the target gives an operation on the same codec. An extension that wants a different equality story for its codec ships a namespaced replacement and accepts the additional name at the call site.
 - **Cross-extension trait coordination.** Two extensions declaring the same `<namespace>:<capability>` trait name is a registry-level collision and is rejected at pack-load. Extensions choose their own namespace prefix (`cipherstash:`, `pgvector:`, etc.).
 
 ## Worked example — cipherstash

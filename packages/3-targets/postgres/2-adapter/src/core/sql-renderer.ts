@@ -564,7 +564,7 @@ function groupedLeftOperand(node: AnyExpression, rendered: string): string {
     : rendered;
 }
 
-/** A comparison's right operand, grouped when it is a predicate. Operations and raw SQL render as written, as the stored migration checks expect. */
+/** A comparison's right operand, grouped when it is a predicate. Operations and raw SQL render as written: every operation the targets ship binds tighter than a comparison, and grouping one would change migration SQL already stored in users' projects. */
 function groupedRightOperand(node: AnyExpression, rendered: string): string {
   return PREDICATE_KINDS.has(node.kind) ? `(${rendered})` : rendered;
 }
