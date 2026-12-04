@@ -3,11 +3,11 @@
 
 > **Edit your data contract. Prisma handles the rest.**
 
-This skill takes the user from zero (or near-zero) to a first working query against Prisma 8. Three paths — and they all converge on the same first arc: **connect → write → read**. Schema editing comes *after* the first arc, not before.
+This skill takes the user from zero (or near-zero) to a first working query against Prisma 8. Fresh setup follows **connect → write → read** before extending the starter schema. Adoption of an existing database starts with a read; test writes require a task that includes writes.
 
-- **First-touch orientation** — the user has arrived at a Prisma 8 project for the first time (a scaffold tool like `npx createprisma` dropped them in, they cloned a teammate's repo, or they ran `prisma orm init` themselves and now want to make their first move) and they're asking *"what can I do with Prisma 8?"*, *"where do I start?"*, or *"what's next?"*. The goal is to anchor them on the contract, get them connected to a database, round-trip one row, and let further commands surface organically.
+- **First-touch orientation** — the user has arrived at a Prisma 8 project for the first time (a scaffold tool like `npx createprisma` dropped them in, they cloned a teammate's repo, or they ran `prisma orm init` themselves and now want to make their first move) and they're asking *"what can I do with Prisma 8?"*, *"where do I start?"*, or *"what's next?"*. Anchor them on the contract, connect to the intended database, and verify a query: a read for an existing database, or a write/read round-trip for fresh setup.
 - **Greenfield** — new project, fresh database. User runs `prisma orm init` themselves. `init` seeds a starter contract with a sample model, so the path joins the first-touch orientation arc as soon as the database is initialised.
-- **Brownfield-DB** — existing database, no contract yet. Infer the contract from the database with `contract infer`, sign the database with `db sign`, then write queries against one of the existing tables.
+- **Brownfield-DB** — existing PostgreSQL database, no contract yet. Infer the contract from the database with `contract infer`, sign the database with `db sign`, then write queries against one of the existing tables. Other built-in targets require a hand-authored or reusable contract; see the target guidance at the start of the brownfield workflow below.
 
 This skill does **not** cover migrating from another ORM (Drizzle, Prisma 6/7, Sequelize, TypeORM, Kysely, Knex, raw drivers). Those are separately-installable skills.
 
@@ -16,9 +16,9 @@ This skill does **not** cover migrating from another ORM (Drizzle, Prisma 6/7, S
 - User asks *"what can I do with Prisma 8?"*, *"what can I do next with Prisma?"*, *"where do I start?"*, *"what should I do first?"* — and a Prisma 8 project already exists on disk. **First-touch orientation** path below.
 - User just ran `createprisma` (or equivalent scaffold tool) and is asking what to do next. **First-touch orientation** path.
 - User is starting a new project and wants to use Prisma 8. **Greenfield** path.
-- User has an existing database (no Prisma 8 contract) and wants to introduce Prisma 8. **Brownfield-DB** path.
+- User has an existing PostgreSQL database (no Prisma 8 contract) and wants to introduce Prisma 8. **Brownfield-DB** path.
 - User typed *"prisma orm init"*, *"get started with Prisma 8"*, *"set up Prisma 8"*, *"how do I scaffold a project"*. **Greenfield** path.
-- User says *"I have an existing Postgres/Mongo, how do I start using Prisma 8?"*. **Brownfield-DB** path.
+- User has an existing database on another engine and no Prisma contract. Follow [Other existing database engines](#other-existing-database-engines), preserving the engine and schema; do not use the PostgreSQL inference workflow.
 
 ## When Not to Use
 
@@ -37,7 +37,7 @@ This skill does **not** cover migrating from another ORM (Drizzle, Prisma 6/7, S
   - **Why the application lists them.** The application must have exactly one copy of each. Prisma does not accept a value that another copy of its own code created, and a package manager takes a peer dependency only from the application's own list. A monorepo whose applications are on different Prisma releases can still get two copies under npm workspaces and under Bun's hoisted linker; keep such applications on one release, or use pnpm, Yarn or Bun's isolated linker.
   - **Yarn Plug'n'Play.** `prisma orm init` does not support it. With Yarn, set `nodeLinker: node-modules` in `.yarnrc.yml` first.
 - **`db.ts`**: the runtime entry point. Lives next to the contract source at `src/prisma/db.ts`. Imports the contract artefacts and exports a `db` value the rest of the app uses.
-- **Contract signature**: a row in the `prisma.signatures` table (Postgres) or a document in the `_prisma_migrations` collection (Mongo) that records the contract hash per contract space. Lets Prisma 8 detect drift between contract and live DB. Created by `db init` (greenfield / first-touch orientation) or `db sign` (brownfield).
+- **Contract signature**: a row in the `prisma.signatures` table (Postgres) or a document in the `_prisma_migrations` collection (Mongo) that records the contract hash per contract space. Lets Prisma 8 detect drift between contract and live DB. Created by `db init` (initial setup on an empty database) or `db sign` (adoption of a matching existing database).
 
 ### Canonical on-disk layout
 
@@ -77,7 +77,7 @@ Three things to internalise:
 
 ## Your first arc — connect, write, read
 
-All three paths in this skill converge here. Once the project is scaffolded and the database is reachable, the first move is **always** the same: connect, write a row, read it back, against whatever model the contract already declares. Don't touch the contract source on this first move — extend it later, after the round-trip works.
+For fresh setup, once the project is scaffolded and the database is reachable, connect, write a row, and read it back against whatever model the contract already declares. Don't extend the starter contract on this first move — do that after the round-trip works. For an existing database, keep its existing contract. If there is no contract and adoption is requested, author or infer one that matches the database using the target-specific workflow below. Confirm a read against an existing model; skip the insert below unless the user's task includes writes.
 
 Write the snippet in a fresh file directly under `src/` (e.g. `src/first-arc.ts`) so the relative import resolves to one level deep:
 
@@ -111,13 +111,13 @@ If that prints `[{ id: 1, email: 'alice@example.com' }]`, the project is wired e
 - `DATABASE_URL` is set in `.env` (or wherever the runtime's config tells it to look).
 - The database has been initialised (`db init`) or signed (`db sign`), so its contract signature exists and the schema matches the contract.
 
-The three workflows below each describe how their path gets the user to that state. After that, the arc above is the same.
+The workflows below describe how to reach that state. Fresh setup then runs the write/read arc; existing-database adoption verifies a read first.
 
 ## Workflow — First-touch orientation
 
 Triggers: *"what can I do with Prisma 8?"*, *"what can I do next with Prisma?"*, *"where do I start?"*, *"I just ran createprisma"*, *"what's next?"*, or any close variant — paired with a Prisma 8 project already on disk (scaffolded by `createprisma`, by `prisma orm init`, by a teammate, however).
 
-The user's high-level intent is *"I want to be running an application against my database, against this thing called Prisma 8."* The job of this workflow is to anchor them on the contract, get one round-trip working, and let further commands surface organically as their next move requires them. **It is orientation, not a tour, not a feature inventory, not a syllabus.**
+The user's high-level intent is *"I want to be running an application against my database, against this thing called Prisma 8."* Anchor them on the contract and get a query working within their request. For an existing database, begin with a read. A request only to inspect, verify or repair a connection does not authorize adoption, signing, initialization, schema changes or test inserts: follow [connection recovery](database-connection.md), retry the original operation and report remaining findings. Do not continue through setup steps to make those findings disappear.
 
 ### Concept — what to communicate first
 
@@ -125,7 +125,7 @@ Prisma 8 is contract-first. Everything the framework does — query types, migra
 
 The first response to *"what can I do with Prisma 8?"* names the contract path, frames its role in one sentence, and then steers toward getting the user's application running. Don't open with a feature inventory. Don't open with a list of commands. Open with: *"Your contract is at `<path>`. It describes your application — your query types, migrations, and runtime types all flow from it. Let's get you connected to a database so your app can actually run against it."*
 
-The first **arc** — once oriented — is **connect → write → read**. Not edit-the-contract-first, not plan-a-migration-first. The user's win is *I have application code running against my database*.
+For fresh setup, the first arc is **connect → write → read**. For an existing database, it is **connect → read**, with writes only when the user's task includes them. The user's win is *I have application code running against my database*.
 
 ### Step 1 — Read the project, name the contract
 
@@ -143,16 +143,17 @@ Then **say the contract path back to the user, with its role attached**. Somethi
 
 The motivation is *"so your app can actually run against your database"*, not *"so the prerequisite checklist passes"*. The mechanics depend on what's already in place from Step 1:
 
-- **Everything already wired.** Go straight to writing and reading a row (see *Your first arc — connect, write, read* above). Adapt the snippet to whatever model the contract declares.
-- **`DATABASE_URL` not set.** Have the user set it in `.env` (not in `prisma.config.ts` — see Pitfall 5). Then `pnpm prisma db init` to apply the current contract to that database and write the contract signature row. Now the app can connect.
-- **Database is connectable but not yet aware of the contract** (signature row missing; `db verify` reports drift). Run `pnpm prisma db init`. (`db update` is the alternative for quick dev cycles — it's looser, doesn't write a migration history, and is what users reach for when they want to iterate on the schema fast. Mention it if the user asks how to make schema changes flow to the DB; don't pre-explain it.)
-- **Contract is empty** (bootstrap left the source blank). Add **one** model with **two** fields (e.g. `User { id, email }`), `pnpm prisma contract emit`, then `pnpm prisma db init`. Minimal — get the round-trip working, *then* extend.
+- **Everything already wired.** Read an existing model first. Use the write/read snippet above only for fresh setup or a task that includes writes; adapt it to the current contract.
+- **`DATABASE_URL` not set, or no database yet.** Follow [`database-connection.md`](database-connection.md) first: recover an existing connection or finish the user's chosen setup. For a PostgreSQL project with no database and no provider or local-only choice, recommend Prisma Postgres and follow its create-and-claim steps. Set the variable the config actually reads, then continue according to the database's state below.
+- **Database is confirmed empty and initial setup is requested.** Run `pnpm prisma db init` to apply the current contract and write the contract signature row. An intentionally empty database in a read-only task stays empty and unsigned.
+- **Database already has a schema.** With no Prisma contract yet and adoption requested, use the brownfield path below for PostgreSQL; for other built-in targets, follow [Other existing database engines](#other-existing-database-engines) without changing the engine or existing schema. If the project already has a contract, keep it and retry the operation that failed. For a missing signature or drift, follow [`debug.md`](debug.md) only when changing that database is within the task; otherwise report the findings. A missing signature alone does not make the database empty.
+- **Contract is empty** (bootstrap left the source blank). First establish whether the intended database has a schema or data. Only for confirmed-empty fresh setup, add **one** model with **two** fields (e.g. `User { id, email }`), run `pnpm prisma contract emit`, then `pnpm prisma db init`. For an existing schema, use the adoption route above when requested; do not initialize it from a starter model. If the database state is unknown, establish it before initialization.
 
 The user encounters `db init` (and optionally `db update`, `contract emit`) here because they're the commands their current move *requires*. They learn what those commands are by using them.
 
-### Step 3 — Round-trip a row
+### Step 3 — Verify an application query
 
-Run the snippet from *Your first arc — connect, write, read* above against whatever model the contract declares. When it prints the row back, the user has crossed from *"I have a project"* to *"my app runs against my database"*. That's the win.
+For an existing database, run a read against the current model, skipping the insert in the first-arc snippet. For fresh setup or a task that includes writes, run the write/read round-trip. A read-only command-recovery task ends after retrying its original command; it does not require an application query or a test row.
 
 ### Step 4 — Hand off to the next move
 
@@ -213,8 +214,8 @@ The flags `init` accepts (run `prisma orm init --help` for the source of truth):
 
 After init succeeds, the path converges on *Your first arc — connect, write, read* above. `init` has already seeded a starter contract with `User` and `Post` models (with a relation between them) and run `contract emit` once; the only remaining prerequisites are setting `DATABASE_URL` and initialising the database. Two commands:
 
-1. Set `DATABASE_URL` in `.env` (copy from `.env.example`).
-2. Initialise the database: `pnpm prisma db init`. Creates tables, indexes, constraints, and writes the contract signature row — using the starter contract `init` generated.
+1. Set `DATABASE_URL` in `.env` (copy from `.env.example`). If there is no database yet, follow [`database-connection.md`](database-connection.md); an example URL is not a running database.
+2. Confirm the intended database is empty, then initialize it with `pnpm prisma db init`. This creates tables, indexes, constraints and the contract signature using the starter contract. If the database already has a schema or data, return to Step 2 of first-touch orientation and use its existing-database path instead.
 
 Then run the snippet from *Your first arc* above against the `User` model. When the user is ready to extend the contract — add more models, change fields, add relations — chain to `references/contract.md`. For more queries, chain to `references/queries.md`.
 
@@ -222,7 +223,11 @@ Then run the snippet from *Your first arc* above against the `User` model. When 
 
 ## Workflow — Brownfield-DB (existing database, no contract)
 
+This inference workflow is for PostgreSQL only. For other built-in targets, follow [Other existing database engines](#other-existing-database-engines) below. Keep the existing database and engine; choosing PostgreSQL is not a workaround for unsupported inference.
+
 The concept: against an existing database with no Prisma 8 contract, `contract infer` walks the live schema (tables, columns, indexes — including expression and partial ones — constraints, and RLS enablement + policies) and writes a PSL contract that describes it. Where authoring would generate a CHECK constraint the database does not carry (the element-non-null check on a list column), infer writes the list with nullable elements (`String?[]`), which derives no such check, so the contract declares exactly what the database enforces. The reverse gap is closed too: a hand-written CHECK constraint the database enforces that authoring would never have generated comes back as `@@check(expression: <reprint>, map: "<name>")`, so it is a declared object from the first pull instead of an invisible extra a later destructive plan could drop. That inferred check warns (`PN_EXACT_NAME_BODY_COMPARISON`) the next time you run `contract emit` — expected, not a defect: the warning fires on any `map:` body regardless of who wrote it, and the comparison stays sound because both sides are Postgres's own reprint. Columns come back as the convenience types with their defaults, and only the arguments that differ: `int2` as `Int(storage: int2)`, `numeric(10,2)` as `Decimal(precision: 10, scale: 2)`, `varchar(12)` as `String(storage: varchar, length: 12)`, `json` as `Json`, `jsonb` as `Json(storage: jsonb)`, `timestamptz(3)` as `DateTime` (a JavaScript `Date`), a `timestamptz` with no declared precision as `DateTime(precision: 6)`, `timestamp(3)` as `DateTime(storage: timestamp)`, `date` as `Date`, `time` as `Time` and `interval` as `Duration` (ISO strings). A `Date` holds milliseconds, so a timestamp column whose values use microseconds reads with them dropped: change such a field to `DateTime(as: temporal)` or `DateTime(as: string)` to keep them. The result is a *starting point*, not the final contract — review and clean it up, then `db sign` to record the current contract hash as the contract signature (instead of letting `db init` try to recreate the schema from scratch). By default `db sign` also sets the `db` ref and stores the contract snapshot, so the next `migration plan` chains from the adopted schema — even when the database is named with `--db`. `--advance-ref <name>` writes another ref instead and `--no-advance-ref` writes none; in either case the next plan needs `--from` or a `db` ref you set yourself.
+
+Work in the current application directory. If `prisma.config.ts` exists, keep it and skip scaffolding. If it does not, inspect existing files and scaffold ORM there without granting reinit overwrite consent. Only when creating a new application directory, use the full block below:
 
 ```bash
 mkdir my-app && cd my-app
@@ -231,13 +236,13 @@ pnpm dlx prisma@latest orm init --yes --target postgres --authoring psl
 # scaffold lands at src/prisma/; you'll overwrite the starter schema below
 ```
 
-Then, with `DATABASE_URL` set in `.env`:
+Then set the intended connection in the environment setting the config loads. Choose the inference output to match the configured PSL contract path. If the config points to a blank TypeScript contract, choose a PSL path and update the contract entry using the [PostgreSQL PSL config shape](contract.md#key-concepts), preserving unrelated settings. Do not overwrite a nonempty authored contract to repair a connection. For the scaffold's default PSL path, with `DATABASE_URL` set in `.env`:
 
 ```bash
-pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma
+pnpm prisma contract infer --output src/prisma/contract.prisma
 ```
 
-(Note: the flag is `--output`, not `--out`. Run `prisma contract infer --help` for the full surface.)
+This uses `db.connection` from `prisma.config.ts`, which loads `.env`. Do not pass `--db "$DATABASE_URL"` when the variable exists only in `.env`: the shell expands it before Prisma loads that file. Use `--db <url>` only for an intentional override with a URL available to the calling process. The output flag is `--output`, not `--out`; run `prisma contract infer --help` for the full surface.
 
 The agent should pause here and read the inferred PSL. Symptoms a re-author pass is needed:
 
@@ -246,15 +251,30 @@ The agent should pause here and read the inferred PSL. Symptoms a re-author pass
 - Missing `@unique` / `@index` hints Prisma 8 couldn't see.
 - Field names you'd prefer to alias.
 
-Then re-emit and sign:
+Then emit and verify the schema before signing:
 
 ```bash
 pnpm prisma contract emit
-pnpm prisma db sign     # writes the contract signature and sets the db ref
-pnpm prisma db verify   # exit 0 immediately after a pull; exit 4 with findings if the DB drifts later
+pnpm prisma db verify --schema-only
 ```
 
-Then run the snippet from *Your first arc — connect, write, read* above, using one of your existing tables in place of the starter model. The arc is the same; only the path that got you there differs.
+If verification reports a mismatch, correct the contract to describe the existing database or report the unsupported difference and stop. Do not run `db init`, `db update` or migrations to force a match unless the user separately requested that schema change. Only after the schema matches:
+
+```bash
+pnpm prisma db sign     # writes the contract signature and sets the db ref
+pnpm prisma db verify   # expect exit 0; report any remaining findings
+```
+
+Then make a read query against one of the existing tables using its inferred model. Use the query shape from *Your first arc — connect, write, read* above, but skip the insert unless the user's task includes writes.
+
+### Other existing database engines
+
+SQLite, MySQL, MariaDB and MongoDB do not support `contract infer`. For an adoption task, keep the current engine, provider and data:
+
+1. **Configure the project for its current target.** Keep any existing config. For MongoDB with no Prisma config or contract, `pnpm dlx prisma@latest orm init --yes --target mongodb --authoring typescript` scaffolds the files and dependencies; it does not initialize the database. Inspect existing files before scaffolding, and do not grant reinit overwrite consent. For a project already using Prisma 6 MongoDB, follow the [side-by-side `prisma6Schema` setup](https://github.com/prisma/orm/blob/main/packages/3-targets/mongo/9-facade/README.md#prisma6schemapath-adopt-a-prisma-6-mongodb-schema-during-the-transition) instead. For other targets, use their database package's config and runtime; the envelope shape is in [contract Key Concepts](contract.md#key-concepts).
+2. **Describe the existing schema.** Replace any starter contract with an authored or reusable contract that matches the existing tables or collections, field storage types, mappings and constraints. Follow [contract authoring](contract.md) using that target's builder; do not copy the PostgreSQL builder into MongoDB. Set the intended connection in the environment variable both config and runtime read.
+3. **Emit, verify the schema, then sign.** Run `pnpm prisma contract emit`, then `pnpm prisma db verify --schema-only`. If the schema matches, run `pnpm prisma db sign`. Signing records Prisma metadata and project migration refs; it is part of adoption, not read-only connection recovery. If either check reports a schema mismatch, stop and explain it. Do not run `db init`, `db update` or a migration to force an existing database to match a starter contract. A MongoDB contract can require collection validators the database does not have; preserving that schema may prevent adoption with that contract.
+4. **Verify and read.** Run `pnpm prisma db verify`, check [runtime wiring](runtime.md), then make a read query against an existing model. On MongoDB, use the collection's storage name, such as `db.orm.users`, rather than `db.orm.public.User`. Only insert test data if the user's task includes writes.
 
 ## Commands you'll use day-to-day
 
@@ -262,14 +282,14 @@ A reference table — not a script to recite at the user. Commands surface in th
 
 | What you want to do | Command | Deeper skill |
 |---|---|---|
-| Apply the current contract to the DB the first time | `prisma db init` | this skill |
+| Initialize a confirmed-empty database for requested setup | `prisma db init` | this skill |
 | Re-emit `contract.json` + `contract.d.ts` after editing the contract source | `prisma contract emit` | `references/contract.md` |
 | Move a database whose history does not need to be kept to the contract (no migration written) | `prisma db update` | `references/migrations.md` |
 | Plan a migration from a contract diff | `prisma migration plan --name <slug>` | `references/migrations.md` |
 | Apply pending migrations | `prisma db migrate` | `references/migrations.md` |
 | Inspect the live database | `prisma db schema` | `references/debug.md` |
 | Confirm the DB matches the contract (drift check) | `prisma db verify` | `references/debug.md` |
-| Bring an existing DB into a Prisma 8 contract | `prisma contract infer --db "$DATABASE_URL"` | this skill (brownfield) |
+| Bring an existing PostgreSQL DB into a Prisma 8 contract | `prisma contract infer` (uses the configured connection) | this skill (brownfield) |
 | Decode a structured error envelope | (read the `code` / `why` / `fix` fields) | `references/debug.md` |
 | Report a bug or request a feature | (file via the feedback skill) | `references/feedback.md` |
 
@@ -283,7 +303,7 @@ Switch authoring later by re-running `prisma orm init` in the same directory. Th
 ## Common Pitfalls
 
 1. **Running `prisma orm init <project-name>` with a positional argument.** `init` operates on the current working directory; there is no positional project-name argument. `mkdir foo && cd foo && pnpm dlx prisma@latest orm init`.
-2. **`init` doesn't connect to your database.** It only scaffolds files and installs dependencies (and runs the initial `contract emit`). You connect with `db init` / `db update` / `db migrate`. If `init` succeeds and queries fail, the issue is `DATABASE_URL`, not `init`.
+2. **Scaffolding is not database initialization.** Without `--probe-db`, `prisma orm init` scaffolds files, installs dependencies and emits the contract without connecting. A query or read-only command such as `db schema` can check connectivity; `db init`, `db update` and `db migrate` change the database and belong only to requested setup or schema work. If a connection fails, use [`database-connection.md`](database-connection.md).
 3. **Treating inferred PSL as the final contract.** `contract infer` produces a starting point. Don't `db sign` against a contract you haven't read.
 4. **Forgetting to emit after editing the contract.** The contract artefacts (`contract.json`, `contract.d.ts`) are stale until you run `contract emit`. If the type-checker says a model "doesn't exist", you skipped emit.
 5. **Setting `DATABASE_URL` in `prisma.config.ts` instead of `.env`.** Nothing reads `.env` on its own: the scaffolded `prisma.config.ts` starts with `import 'dotenv/config'`, and that import is what loads `.env` into `process.env` before the config (and the CLI running it) reads `process.env['DATABASE_URL']`. Keep the import; a config without it sees no `.env` values. Hardcoding the URL leaks credentials and bypasses per-environment overrides. See `references/runtime.md`.
@@ -302,19 +322,21 @@ This skill is intentionally body-only; `prisma orm init --help`, `contract infer
 
 ## Checklist
 
-- [ ] Confirmed which path applies (first-touch orientation / greenfield / brownfield) before proposing commands.
+This checklist applies to requested setup or adoption. For read-only recovery, restore the intended connection, retry only the original operation, and report remaining findings without completing setup or signing the database.
+
+- [ ] Confirmed the setup or adoption path and its target support before proposing commands.
 - [ ] **First-touch orientation:** named the contract path back to the user and framed its role (*source of truth from which query types, migrations, and runtime types flow*) before proposing any commands.
 - [ ] **All paths:** brought the project to the *Your first arc* prerequisites (config, contract source, `db.ts`, `DATABASE_URL`, contract signature row) *before* writing application code.
-- [ ] **All paths:** ran the first arc — one `create` + one `select` against the starter (or inferred) model — and got the round-trip working green.
+- [ ] **Fresh setup:** ran one `create` + one `select` against the starter model and confirmed the round-trip. **Existing-database adoption:** verified a read against an existing model; inserted test data only if the user's task includes writes.
 - [ ] **All paths:** did *not* edit the contract source as part of the first arc. Schema extension is the *next* move, not the first.
 - [ ] **All paths:** did *not* lead with a feature tour, capability inventory, or recital of CLI commands. Commands surfaced as the user's current move required them.
 - [ ] Confirmed the user's target (`postgres` / `mongodb`) and authoring mode (`psl` / `typescript`).
 - [ ] **First-touch orientation:** read `prisma.config.ts`, the contract source, `db.ts`, and `.env` before proposing anything — didn't assume what the scaffold tool / teammate left in place.
 - [ ] **Greenfield path:** ran `prisma orm init` from the project directory — no positional project-name argument.
 - [ ] **All paths (application projects):** the project ended up in the canonical `src/prisma/contract.{prisma,ts}` + `src/prisma/db.ts` + `migrations/app/` layout (what `init` scaffolds by default). An extension or aggregate-root package keeps its own `src/contract.{prisma,ts}` + `migrations/<timestamp>_<slug>/` layout — do not relocate it.
-- [ ] **Brownfield path:** ran `contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma`, reviewed the result, then `contract emit` + `db sign` (which by default also sets the `db` ref, so the next `migration plan` chains from the adopted schema; not with `--no-advance-ref` or `--advance-ref <name>`).
+- [ ] **PostgreSQL brownfield path:** inferred into the PSL path declared by the config using its connection, reviewed and emitted the contract, then verified the schema before signing. `db sign` by default also sets the `db` ref so the next migration plan starts from the adopted schema.
 - [ ] Set `DATABASE_URL` in `.env` and confirmed the value is reachable.
-- [ ] Initialised the DB (`db init` greenfield / first-touch orientation) or signed the database (`db sign` brownfield — by default sets the `db` ref too, with or without `--db`).
+- [ ] Initialised a confirmed-empty database for requested setup (`db init`), signed a matching database for adoption (`db sign`), or kept the existing signature. Did not mutate the database to complete a read-only task.
 - [ ] Did NOT hand-edit `contract.json` or `contract.d.ts`.
 - [ ] Did NOT set `DATABASE_URL` in `prisma.config.ts`.
 - [ ] Confirmed the user understands what the *next* skill is for their workflow (typically `references/queries.md` for more queries, then `references/contract.md` when they're ready to extend the schema).

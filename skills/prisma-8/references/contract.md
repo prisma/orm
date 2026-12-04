@@ -197,7 +197,24 @@ export const contract = defineContract(
 
 Then `pnpm prisma contract emit`. Every database package's `contract-builder` entry exports `field` and `gen`. The Postgres, SQLite and MongoDB entries also export `type`. These are the helpers the callback receives, without the ones an extension adds (such as pgvector's `type.pgvector.Vector`); for those, use the callback's helpers. On MySQL and MariaDB, `type` is only available inside the callback overload.
 
-For Mongo, swap every `@prisma/orm-postgres/*` import for `@prisma/orm-mongo/*`. The Mongo builder also exposes `index` and `valueObject`.
+MongoDB's builder uses scalar fields and collection mappings. It does not use PostgreSQL capability presets or the SQL column/table helpers. For example:
+
+```typescript
+import { defineContract } from '@prisma/orm-mongo/contract-builder';
+
+export const contract = defineContract({}, ({ field, model, type }) => ({
+  models: {
+    Note: model('Note', {
+      collection: 'notes',
+      fields: {
+        _id: field.scalar(type.ObjectId()),
+      },
+    }),
+  },
+}));
+```
+
+The Mongo builder also exposes `index` and `valueObject`.
 
 Mongo scalar types, as PSL name / TS builder / application type: `String` / `field.scalar(type.String())` / `string`; `Int` / `field.scalar(type.Int())` / `number` (a BSON int); `BigInt` / `field.scalar(type.BigInt())` / `bigint` (a BSON long); `BigInt(as: number)` / `field.scalar(type.BigInt({ as: 'number' }))` / `number` in the safe-integer range (a BSON long); `Float` / `field.scalar(type.Float())` / `number`; `Decimal` / `field.scalar(type.Decimal())` / decimal text as a `string`; `Boolean` / `field.scalar(type.Boolean())` / `boolean`; `DateTime` / `field.scalar(type.DateTime())` / `Date` (an instant, a BSON date); `Date` / `field.scalar(type.Date())` / `string` such as `"2024-02-29"` (a calendar date, a BSON date at midnight UTC); `Time` / `field.scalar(type.Time())` / `string` such as `"09:30:00.000"`; `Duration` / `field.scalar(type.Duration())` / an ISO 8601 duration `string`; `ObjectId` / `field.scalar(type.ObjectId())` / `string`; `Bytes` / `field.scalar(type.Bytes())` / `Uint8Array`; `Json` / `field.scalar(type.Json())` / `JsonValue`; `Bson` / `field.scalar(type.Bson())` / `BsonValue`. `Int`, `BigInt`, `Float`, `Decimal`, `Boolean`, `Bytes`, `String` and `Json` are convenience types: the contract stores the explicit type each chooses, named after the BSON type (`Int32`, `Int64BigInt`, `Int64Number`, `Double`, `Decimal128`, `Bool`, `Binary`, `BsonString`, `PlainJson`), and writing that type directly is the same. `Int64` is a deprecated name of `Int64BigInt` and warns `PSL_DEPRECATED_SCALAR_NAME`; `type.Int64()` no longer exists, so write `type.BigInt()`. `Json` holds a JSON value only, validated as the JSON-representable BSON types (`storage: bson`, its one storage, is not the `Bson` type); `Bson` holds any BSON value, unconstrained by the validator. `DateTime`, `Date` and `Time` take `as: temporal` for `Temporal.Instant`, `Temporal.PlainDate` and `Temporal.PlainTime`, and `DateTime` takes `as: string` for the instant's ISO text. Before Prisma 8's convenience types, MongoDB's `Date` was the instant; write `DateTime` for an instant. The full table, with codec ids and storage types, is [Scalar types](https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md).
 
@@ -499,12 +516,16 @@ Export subpaths: `@prisma/orm-extension-supabase/pack`, `@prisma/orm-extension-s
 
 ## Workflow — Brownfield introspection
 
-The concept: pull a contract source out of an existing database and continue from there. `prisma contract infer --db <url>` reads the live schema and writes a `contract.prisma` file. It stops there — follow it with `contract emit` and (when the schema matches a pinned hash) `db sign` as separate steps.
+The concept: pull a contract source out of an existing PostgreSQL database and continue from there. Only PostgreSQL supports `contract infer`; for SQLite, MySQL, MariaDB or MongoDB, follow [existing-engine adoption](quickstart.md#other-existing-database-engines) instead. `prisma contract infer --db <url>` reads the live PostgreSQL schema and writes a `contract.prisma` file. It stops there — follow it with `contract emit` and (when the schema matches a pinned hash) `db sign` as separate steps.
+
+Keep the current project's config and use its configured PSL contract path as `--output`; the example below uses the scaffold default. For a blank TypeScript source, configure a PSL path first using the PostgreSQL entry in [Key Concepts](#key-concepts). Preserve nonempty authored contracts during connection recovery. The [PostgreSQL adoption workflow](quickstart.md#workflow--brownfield-db-existing-database-no-contract) covers review, schema verification and signing without forcing changes to the existing database.
 
 ```bash
-pnpm prisma contract infer --db $DATABASE_URL --output ./src/prisma/contract.prisma
+pnpm prisma contract infer --output ./src/prisma/contract.prisma
 pnpm prisma contract emit
 ```
+
+`contract infer` uses the connection from `prisma.config.ts`; load its environment settings as shown in [Key Concepts](#key-concepts). A shell does not load `.env` just because the config does, so omit `--db "$DATABASE_URL"` when the variable exists only in `.env`. An intentional `--db <url>` override requires the URL in the calling process. `contract emit` runs offline.
 
 Infer captures indexes at full fidelity — expression, partial (`where:`), unique non-constraint, `type:`/`options:` — adopting each under `map:` with the live name, except that a name shaped like a wire name whose hash recomputes from the content re-detects as wire-named and emits `name:` with the prefix. RLS surfaces too: `@@rls` on RLS-enabled models, and every policy as a `policy_<operation>` block with `@@map("<live name>")`, verbatim predicate reprints, and `permissive = false` for RESTRICTIVE rows (a policy whose role name can't be spelled as a PSL identifier is skipped with a comment note). Replacing an adopted `map:` with the plain wire spelling later converges via a single rename migration.
 
