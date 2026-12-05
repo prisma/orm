@@ -327,10 +327,34 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
     "outcome": "answered",
     "statements": [
       {
+        "params": [],
+        "sql": "SELECT 1 FROM \`prisma_signatures\` LIMIT 0",
+      },
+      {
+        "params": [
+          "prisma_signatures",
+        ],
+        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
+      },
+      {
+        "params": [],
+        "sql": "SELECT 1 FROM \`_prisma_marker\` LIMIT 0",
+      },
+      {
         "params": [
           "_prisma_marker",
         ],
-        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
+      },
+      {
+        "params": [],
+        "sql": "SELECT 1 FROM \`_prisma_ledger\` LIMIT 0",
+      },
+      {
+        "params": [
+          "_prisma_ledger",
+        ],
+        "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
       },
       {
         "params": [

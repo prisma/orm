@@ -48,7 +48,7 @@ Every database records two policies about itself, and every command that changes
 - a **change policy**: whether the database may be moved by walking the migration graph, by reconciling it directly to a contract, or by both;
 - a **data protection policy**: whether a change may lose data, and whether it may widen who can read or write rows.
 
-The database records them in a table of its own (on PostgreSQL and SQLite; elsewhere in its contract signature). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
+The database records them in a table of its own (on PostgreSQL, SQLite, MySQL and MariaDB; on MongoDB in its contract signature). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
 
 ## The two policies
 
@@ -84,8 +84,7 @@ A database that records no policy takes the defaults: `change: ["migrate", "reco
 | Target | Where the policies are stored |
 | --- | --- |
 | PostgreSQL | The one row of `prisma.config`, in its `policies` column ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)) |
-| SQLite | The one row of `prisma_config`, in its `policies` column |
-| MySQL, MariaDB | The application space's contract signature, under `meta.policies` |
+| SQLite, MySQL, MariaDB | The one row of `prisma_config`, in its `policies` column |
 | MongoDB | The application space's signature document, under `meta.policies` |
 
 The signature, the record each database keeps of the contract each space is at, is a row per space, so it is the wrong place for something that describes the whole database; the other targets move to PostgreSQL's tables later. An extension space's signature never carries the policies. A setting the database does not record takes its default.
@@ -123,7 +122,7 @@ Another process may change the policies while a command runs. The runner therefo
 | `db sign` | Needs `reconcile` | Not applicable: it changes no schema |
 | `migration plan --to <ref>` | Not applicable | Refuses to write a plan the ref's declared settings forbid |
 
-A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the contract signature to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database that records no policies takes the defaults, so adopting an existing database with `db sign` and creating one with `db init` are not refused. On MySQL, MariaDB and MongoDB the policies are in the application space's signature, so a database with no such signature records none. On PostgreSQL they are in `prisma.config`, and on SQLite in `prisma_config`, which is read whatever the signatures hold: deleting the application space's signature does not loosen the database's policies, and `db sign` on such a database still needs `reconcile`.
+A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the contract signature to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database that records no policies takes the defaults, so adopting an existing database with `db sign` and creating one with `db init` are not refused. On MongoDB the policies are in the application space's signature, so a database with no such signature records none. On PostgreSQL they are in `prisma.config`, and on SQLite, MySQL and MariaDB in `prisma_config`, which is read whatever the signatures hold: deleting the application space's signature does not loosen the database's policies, and `db sign` on such a database still needs `reconcile`.
 
 When a database's signature names a contract that is not in the migration graph, the error and the `migration status` warning give the one recovery its change policy permits ([ADR 307](ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)): `db update` where `reconcile` is permitted, otherwise authoring migrations that bring the database back onto the graph.
 
@@ -131,7 +130,7 @@ When a database's signature names a contract that is not in the migration graph,
 
 - A ref file may carry `policies`, and every command that writes a ref keeps the fields it did not change ([ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)).
 - The framework owns the policies' stored form: its key, its parser, the comparison and the defaults. Targets write the value the framework gives them.
-- On MySQL and MongoDB every contract signature write keeps the `meta` keys it does not own.
+- On MongoDB every contract signature write keeps the `meta` keys it does not own.
 - Commands read the policies through one read of the database's configuration (`readDatabaseConfig` on the family instance), which returns one record for the whole database; each target fills it from where it stores the policies. No command takes the policies from a signature read, and on PostgreSQL a signature read does not touch `prisma.config`, so a command that does not use the policies, such as `db verify`, needs no access to it. A later per-database setting is another field of that record.
 - Policies that cannot be parsed fail with `CONTRACT.DATABASE_POLICIES_CORRUPT`, and a `prisma.config` table the role may not read fails with `CONTRACT.DATABASE_POLICIES_READ_FAILED`; both name where the policies are recorded.
 - MongoDB's guarded signature write is built from the framework's key and value lists, so it accepts exactly the stored values the framework would read as the checked policies.

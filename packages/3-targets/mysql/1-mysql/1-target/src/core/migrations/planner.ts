@@ -48,6 +48,7 @@ import {
   TypeScriptRenderableMysqlMigration,
 } from './planner-produced-mysql-migration';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
+import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
 
 export type MysqlPlanResult<TargetId extends string = 'mysql'> =
   | {
@@ -159,6 +160,19 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },
       ]);
+    }
+    const reservedTables = reservedTableUses(options.spaceId, options.contract.storage);
+    if (reservedTables.length > 0) {
+      return plannerFailure(
+        reservedTables.map(
+          (table): SqlPlannerConflict => ({
+            kind: 'unsupportedOperation',
+            summary: reservedTableSummary(table),
+            why: RESERVED_TABLE_WHY,
+            location: { entityKind: 'table', entityName: table },
+          }),
+        ),
+      );
     }
     const [statement] = options.statements;
     if (statement !== undefined) {

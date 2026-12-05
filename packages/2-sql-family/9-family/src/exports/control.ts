@@ -102,6 +102,14 @@ export {
   thenEmit,
 } from '../core/migrations/plan-text';
 export { INIT_ADDITIVE_POLICY } from '../core/migrations/policies';
+export {
+  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesMissing,
+  type PrismaTablesLocations,
+  prismaTablesFromEarlierRelease,
+  prismaTablesMissingSummary,
+  prismaTablesMissingWhy,
+} from '../core/migrations/prisma-tables';
 export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
 export {
   requiredColumnMeta,

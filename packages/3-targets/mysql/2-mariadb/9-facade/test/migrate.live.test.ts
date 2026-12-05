@@ -4,11 +4,14 @@ import mariadbDriver from '@internal/driver-mariadb/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
 import {
   createControlStack,
+  isPrismaSpace,
   type MigrationOperationPolicy,
   type MigrationPlan,
   type MigrationRunnerResult,
+  PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import mariadb from '@internal/target-mariadb/control';
 import { timeouts } from '@repo/test-utils';
@@ -50,6 +53,25 @@ const EVERY_CLASS: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
+/** Brings the `_prisma` space up to date, as every command that changes the database does first, so Prisma's own tables exist before a test runs the runner directly. */
+async function applyPrismaSpace(
+  driver: SqlControlDriverInstance<'mariadb'>,
+  family: SqlControlFamilyInstance,
+): Promise<void> {
+  if (mariadb.contractSpace === undefined)
+    throw new Error('The MariaDB target carries no _prisma space.');
+  (
+    await applyInstalledContractSpace({
+      spaceId: PRISMA_SPACE_ID,
+      contractSpace: mariadb.contractSpace,
+      driver,
+      familyInstance: family,
+      migrations: mariadb.migrations,
+      frameworkComponents,
+    })
+  ).assertOk();
+}
+
 async function withDriver<T>(
   url: string,
   fn: (driver: SqlControlDriverInstance<'mariadb'>, family: SqlControlFamilyInstance) => Promise<T>,
@@ -58,7 +80,9 @@ async function withDriver<T>(
     sessionSettings: mariadb.sessionSettings ?? {},
   });
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }
@@ -119,7 +143,9 @@ async function signatureHashes(
 ) {
   const signatures = await family.readAllSignatures({ driver });
   return Object.fromEntries(
-    [...signatures].map(([space, signature]) => [space, signature.storageHash]),
+    [...signatures]
+      .filter(([space]) => !isPrismaSpace(space))
+      .map(([space, signature]) => [space, signature.storageHash]),
   );
 }
 

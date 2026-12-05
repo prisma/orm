@@ -9,7 +9,6 @@ export default defineConfig({
     'src/exports/codecs.ts',
     'src/exports/contract-free.ts',
     'src/exports/control.ts',
-    'src/exports/control-tables.ts',
     'src/exports/data-types.ts',
     'src/exports/ddl.ts',
     'src/exports/default-normalizer.ts',

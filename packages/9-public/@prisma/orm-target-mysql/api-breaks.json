@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "495e1ca7edcf95d1",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter",
@@ -78,7 +78,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "495e1ca7edcf95d1",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/runtime",
@@ -96,7 +96,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f43c9e3e17ee81f5",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/sql-renderer",
@@ -392,8 +392,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd97be7b28892138",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "89db7f5a78fd0bfe",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target",
@@ -563,8 +563,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd97be7b28892138",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "89db7f5a78fd0bfe",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, MysqlObjectType, PslAttributeArgument, PslAttributeTarget, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target/default-normalizer",
@@ -1068,7 +1068,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6d1b5de66768d3f3",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter",
@@ -1077,7 +1077,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "436215d49100f1da",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/runtime",
@@ -1086,7 +1086,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6d1b5de66768d3f3",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./adapter/runtime",
@@ -1095,7 +1095,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "436215d49100f1da",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The shared SQL-family type for a marker read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry one too. The shared SQL-family type for a signature read gained the kind `earlier-release`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way."
   },
   {
     "path": "./target",
@@ -1103,8 +1103,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6c591bd28333f92",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "fingerprint": "a32fbef6b1fcd1ad",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target",
@@ -1113,7 +1113,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "470a1748d58bbafd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member."
   },
   {
     "path": "./target/control",
@@ -1121,8 +1121,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6c591bd28333f92",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "fingerprint": "a32fbef6b1fcd1ad",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The descriptor also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define (prisma/orm#31200). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member. The control target MySQL builds now carries the `_prisma` contract space of Prisma's own tables, which MariaDB's carries too, so `contractSpace` is one of the keys a target that extends MySQL does not supply."
   },
   {
     "path": "./target/control",
@@ -1131,7 +1131,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6cc207215e55f6b8",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses ArgTypeVariant and MysqlObjectType, which now carry a catch-all member."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses ArgTypeVariant and MysqlObjectType, which now carry a catch-all member."
   },
   {
     "path": "./target/migration",
@@ -1140,7 +1140,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "470a1748d58bbafd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which only PostgreSQL returns today (prisma/orm#31234). It also uses MysqlObjectType, which now carries a catch-all member."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The shared SQL-family type for a runner's error codes gained `MIGRATION.PRISMA_TABLES_MISSING`, which PostgreSQL returns since prisma/orm#31234, and MySQL and MariaDB now return too, for missing tables and for a move of the release candidates' tables that stopped part way. It also uses MysqlObjectType, which now carries a catch-all member."
   },
   {
     "path": "./target/marker-lock",
@@ -1798,5 +1798,284 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "511f6bdb5bc501bb",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. It also reaches the capabilities that a contract requires and that components declare, which are now a sorted list of keys such as `db.returning`."
+  },
+  {
+    "path": "./target/control-tables",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "CONTROL_TABLE_NAMES",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "LEDGER_TABLE_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "MARKER_TABLE_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "buildControlTableBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "buildControlTableBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./adapter",
+    "export": "createMysqlControlAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8340dcda4d405382",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "createMysqlControlAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8340dcda4d405382",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7fc550862ce74def",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1cdbf948fe331277",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1cdbf948fe331277",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "MysqlMigrationBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "68f10f74650e3850",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "MysqlMigrationBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "68f10f74650e3850",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "MysqlMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "94ef5aff0c550cfe",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "MysqlMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "94ef5aff0c550cfe",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "MysqlPlanResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7a9366d5a557268c",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "TypeScriptRenderableMysqlMigration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7113127977a8e596",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "TypeScriptRenderableMysqlMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7113127977a8e596",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target",
+    "export": "buildSignBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target",
+    "export": "createMysqlMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "35ad1db5a045984a",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "buildSignBootstrapQueries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "On MySQL and MariaDB, Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, created by the target's `_prisma` contract space: `MARKER_TABLE_NAME`, `LEDGER_TABLE_NAME`, `CONTROL_TABLE_NAMES` and the path `./target/control-tables` give way to `PRISMA_TABLE_NAMES`, `RELEASE_CANDIDATE_TABLE_NAMES` and `isReservedTableName` in `./target/contract-free`, and `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` are gone."
+  },
+  {
+    "path": "./target/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1cdbf948fe331277",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1cdbf948fe331277",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "MysqlMigrationBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "68f10f74650e3850",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "MysqlMigrationBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "68f10f74650e3850",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "MysqlMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "94ef5aff0c550cfe",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "MysqlMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "94ef5aff0c550cfe",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "MysqlPlanResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7a9366d5a557268c",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "TypeScriptRenderableMysqlMigration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7113127977a8e596",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "TypeScriptRenderableMysqlMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7113127977a8e596",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "createMysqlMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "35ad1db5a045984a",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
   }
 ]

@@ -1,9 +1,14 @@
 import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import {
+  errorDatabasePoliciesReadFailed,
   parseSignatureRowSafely,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
-import { contractColumns, readColumnDefault } from '@internal/family-sql/control';
+import {
+  contractColumns,
+  errorPrismaTablesMissing,
+  readColumnDefault,
+} from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { codecForRef, type DataType } from '@internal/framework-components/codec';
 import {
@@ -11,9 +16,9 @@ import {
   type ContractSignatureDestination,
   type ContractSignatureInsert,
   type ControlStack,
-  DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
   type DatabasePolicies,
+  isPrismaSpace,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import {
@@ -27,15 +32,21 @@ import {
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { assembleMysqlCodecRegistry, type MysqlCodecRegistry } from '@internal/target-mysql/codecs';
 import {
-  buildControlTableBootstrapQueries,
-  buildSignBootstrapQueries,
+  errorUnfinishedMove,
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  prismaTableExists,
+  readPrismaTablesState,
 } from '@internal/target-mysql/contract-free';
-import { LEDGER_TABLE_NAME, MARKER_TABLE_NAME } from '@internal/target-mysql/control-tables';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { mysqlQueryNotYetSupported } from '@internal/target-mysql/errors';
 import { withSignatureLock } from '@internal/target-mysql/signature-lock';
-import { structuredError } from '@internal/utils/structured-error';
-import { decodeMysqlSignatureRow, readSignatureResult, readSignatureRows } from '../signature-read';
+import { isStructuredError, structuredError } from '@internal/utils/structured-error';
+import {
+  decodeMysqlSignatureRow,
+  readSignatureResult,
+  selectSignatureRows,
+} from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';
 import { buildMysqlSchemaIR, type MysqlCatalogRows } from './introspection';
@@ -44,9 +55,15 @@ import {
   insertLedgerRow,
   insertSignatureRow,
   readLedgerEntries,
-  recordPoliciesInAppSignature,
+  readStoredPolicies,
+  recordPolicies,
   upsertSignatureRow,
 } from './signature-ledger';
+
+const SIGNATURES_TABLE = PRISMA_TABLE_NAMES.signatures;
+const LEDGER_TABLE = PRISMA_TABLE_NAMES.ledger;
+/** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
+const DATABASE_CONFIG_LOCATION = `the table ${PRISMA_TABLE_NAMES.config}`;
 
 /** Reads the catalog of the driver's database as MySQL reports it. A target that extends MySQL reads its own catalog and converts its rows to MySQL's form, so MySQL's introspection reads them unchanged. */
 export type MysqlCatalogReader = (
@@ -68,13 +85,12 @@ function unsupportedDdl(ast: DdlNode): Error {
 }
 
 /**
- * The MySQL control adapter, for MySQL or a target that extends it. It introspects the connection's database from `information_schema`, creates, reads and writes the signature and ledger tables, takes the signature lock, and runs work in a transaction. Query lowering refuses with `RUNTIME.AST_UNSUPPORTED`.
+ * The MySQL control adapter, for MySQL or a target that extends it. It introspects the connection's database from `information_schema`, reads and writes Prisma's own tables, which the target's `_prisma` contract space creates, takes the signature lock, and runs work in a transaction. Query lowering refuses with `RUNTIME.AST_UNSUPPORTED`.
  */
 export class MysqlControlAdapter<TargetId extends string> implements SqlControlAdapter<TargetId> {
   readonly familyId = 'sql' as const;
-  readonly signatureLocation = MARKER_TABLE_NAME;
-  readonly databaseConfigLocation =
-    `the application space's contract signature in ${MARKER_TABLE_NAME}`;
+  readonly signatureLocation = SIGNATURES_TABLE;
+  readonly databaseConfigLocation = DATABASE_CONFIG_LOCATION;
 
   /** `declaredDataTypes` are the stack's data types, which introspection resolves each column's reported type over. */
   constructor(
@@ -83,14 +99,6 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     readonly targetId: TargetId,
     private readonly readCatalog: MysqlCatalogReader,
   ) {}
-
-  bootstrapControlTableQueries(): readonly MysqlDdlNode[] {
-    return buildControlTableBootstrapQueries();
-  }
-
-  bootstrapSignQueries(): readonly MysqlDdlNode[] {
-    return buildSignBootstrapQueries();
-  }
 
   lower(ast: AnyQueryAst | DdlNode): LoweredStatement {
     if (isDdlNode(ast)) {
@@ -136,15 +144,31 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await readSignatureResult(driver, space);
+    if (result.kind === 'earlier-release') throw errorUnfinishedMove(result.move);
     return result.kind === 'present' ? result.record : null;
   }
 
-  /** MySQL and MariaDB record the database's policies in the application space's signature, under `meta.policies`, so its config is read from that signature. */
+  /**
+   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies, which only the server's answer that the table does not exist shows: `information_schema` also hides a table the role holds no grant on. A database that still has a release candidate's tables, wholly or beside the new ones after a move that stopped part way, is behind, and a command that changes the database brings it up to date first. A read that fails, such as one the role may not make, fails closed.
+   */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<DatabaseConfigRecord> {
-    const signature = await this.readSignature(driver, APP_SPACE_ID);
-    return { policies: signature?.meta[DATABASE_POLICIES_META_KEY] };
+    try {
+      const { unfinishedMove } = await readPrismaTablesState(driver);
+      if (unfinishedMove !== undefined) throw errorUnfinishedMove(unfinishedMove);
+      if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.config))) {
+        return { policies: undefined };
+      }
+      return { policies: await readStoredPolicies(driver) };
+    } catch (error) {
+      if (isStructuredError(error)) throw error;
+      throw errorDatabasePoliciesReadFailed({
+        why: error instanceof Error ? error.message : String(error),
+        databaseConfigLocation: DATABASE_CONFIG_LOCATION,
+        cause: error,
+      });
+    }
   }
 
   async readAllSignatures(
@@ -152,20 +176,23 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     return withSignatureReadErrorHandling(
       async () => {
+        const { signaturesTable, unfinishedMove } = await readPrismaTablesState(driver);
+        if (unfinishedMove !== undefined) throw errorUnfinishedMove(unfinishedMove);
         const signatures = new Map<string, ContractSignatureRecord>();
-        for (const row of (await readSignatureRows(driver, undefined)) ?? []) {
+        if (signaturesTable === 'missing' || signaturesTable === 'refused') return signatures;
+        for (const row of await selectSignatureRows(driver, undefined)) {
           const space = String(row['space']);
           signatures.set(
             space,
             parseSignatureRowSafely(row, () => decodeMysqlSignatureRow(row), {
               space,
-              signatureLocation: MARKER_TABLE_NAME,
+              signatureLocation: SIGNATURES_TABLE,
             }),
           );
         }
         return signatures;
       },
-      { space: APP_SPACE_ID, signatureLocation: MARKER_TABLE_NAME },
+      { space: APP_SPACE_ID, signatureLocation: SIGNATURES_TABLE },
     );
   }
 
@@ -173,10 +200,17 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     driver: SqlControlDriverInstance<TargetId>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    return withSignatureReadErrorHandling(() => readLedgerEntries(driver, space), {
-      space: space ?? '*',
-      signatureLocation: LEDGER_TABLE_NAME,
-    });
+    return withSignatureReadErrorHandling(
+      async () => {
+        const move =
+          space !== undefined && isPrismaSpace(space)
+            ? undefined
+            : (await readPrismaTablesState(driver)).unfinishedMove;
+        if (move !== undefined) throw errorUnfinishedMove(move);
+        return (await readLedgerEntries(driver, space)) ?? [];
+      },
+      { space: space ?? '*', signatureLocation: LEDGER_TABLE },
+    );
   }
 
   async insertSignature(
@@ -184,6 +218,13 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     space: string,
     destination: ContractSignatureInsert,
   ): Promise<void> {
+    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
+      throw errorPrismaTablesMissing({
+        missing: [PRISMA_TABLE_NAMES.signatures],
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.signatureLocation,
+      });
+    }
     await insertSignatureRow(driver, space, destination);
   }
 
@@ -195,12 +236,12 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     await upsertSignatureRow(driver, space, destination);
   }
 
-  /** MySQL and MariaDB record the database's policies in the application space's signature; see {@link recordPoliciesInAppSignature}. */
+  /** The database's policies are the one row of `prisma_config`. The signature writes record them beside the application space's signature, in the same transaction, and the runner calls this for a run that changes only the policies. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<TargetId>,
     policies: DatabasePolicies,
   ): Promise<void> {
-    await recordPoliciesInAppSignature(driver, policies);
+    await recordPolicies(driver, policies);
   }
 
   async updateSignature(
@@ -230,7 +271,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   /** Takes no lock: MySQL's `GET_LOCK` lives for the session, not the transaction, so {@link holdSignatureLock} takes it around the transaction instead. */
   async lockSignature(_driver: SqlControlDriverInstance<TargetId>): Promise<void> {}
 
-  /** Takes `GET_LOCK` before `work` runs and releases it when `work` ends, so `db sign` creates the signature table, whose DDL would end a transaction, under the lock. */
+  /** Takes `GET_LOCK` before `work` runs and releases it when `work` ends: MySQL keeps the lock for the session, not the transaction, so `db sign` holds it around the transaction that writes the signatures. */
   async holdSignatureLock<T>(
     driver: SqlControlDriverInstance<TargetId>,
     work: () => Promise<T>,

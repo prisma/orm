@@ -4461,12 +4461,21 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
     devDependencies:
+      '@internal/cli':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../1-framework/3-tooling/cli
       '@internal/driver-mysql':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
+      '@internal/sql-contract-psl':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../2-sql-family/2-authoring/contract-psl
       '@internal/sql-operations':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/1-core/operations
+      '@prisma/cli-engine':
+        specifier: 0.10.4
+        version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../test/utils
@@ -4884,6 +4893,9 @@ importers:
       '@internal/mariadb':
         specifier: workspace:8.0.0-rc.28
         version: link:../2-mariadb/9-facade
+      '@internal/migration-tools':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/3-tooling/migration
       '@internal/mysql':
         specifier: workspace:8.0.0-rc.28
         version: link:../1-mysql/9-facade
@@ -4905,6 +4917,9 @@ importers:
       '@internal/target-mysql':
         specifier: workspace:8.0.0-rc.28
         version: link:../1-mysql/1-target
+      '@internal/utils':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/0-foundation/utils
       '@prisma/cli-engine':
         specifier: 0.10.4
         version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
@@ -7266,6 +7281,9 @@ importers:
       '@prisma/orm-target-mongo':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../packages/9-public/@prisma/orm-target-mongo
+      '@prisma/orm-target-mysql':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../packages/9-public/@prisma/orm-target-mysql
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../packages/9-public/@prisma/orm-target-postgres

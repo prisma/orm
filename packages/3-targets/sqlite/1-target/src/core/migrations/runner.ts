@@ -16,6 +16,8 @@ import {
   convertedColumnOf,
   fieldOfColumn,
   keepRowsEdit,
+  prismaTablesMissingSummary,
+  prismaTablesMissingWhy,
   removalsOfMigration,
   requiredColumnsOfMigration,
   rowsHoldingValueFailure,
@@ -49,9 +51,8 @@ import { notOk, ok, okVoid } from '@internal/utils/result';
 import { sqliteError } from '../errors';
 import {
   PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_MISSING_WHY,
+  PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
-  prismaTablesMissingSummary,
 } from '../prisma-tables';
 import { quoteIdentifier } from '../sql-utils';
 import {
@@ -463,7 +464,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const missing = found.rows.map((row) => row.name);
     if (missing.length === 0) return okVoid();
     return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
-      why: PRISMA_TABLES_MISSING_WHY,
+      why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
       meta: { signatureLocation: this.family.signatureLocation },
     });
   }

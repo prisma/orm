@@ -32,8 +32,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c18a20a9814d0320",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`."
+    "fingerprint": "44a48edb219d2ebe",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. `bootstrapControlTableQueries` and `bootstrapSignQueries` are gone: the target's `_prisma` contract space creates Prisma's own tables, and the SQL family's control adapter no longer has the methods."
   },
   {
     "path": "./adapter/control",
@@ -41,8 +41,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c18a20a9814d0320",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`."
+    "fingerprint": "44a48edb219d2ebe",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`. `bootstrapControlTableQueries` and `bootstrapSignQueries` are gone: the target's `_prisma` contract space creates Prisma's own tables, and the SQL family's control adapter no longer has the methods."
   },
   {
     "path": "./adapter/runtime",
@@ -1951,5 +1951,41 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "2d2a3e5089fe0545",
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "44a48edb219d2ebe",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "44a48edb219d2ebe",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7642f29aab023a24",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
+  },
+  {
+    "path": "./target/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2deaee495afd4259",
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements."
   }
 ]

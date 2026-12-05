@@ -1,20 +1,24 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import {
-  APP_SPACE_ID,
   type ContractSignatureDestination,
-  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
-import { LEDGER_TABLE_NAME, MARKER_TABLE_NAME } from '@internal/target-mysql/control-tables';
+import { PRISMA_TABLE_NAMES, prismaTableExists } from '@internal/target-mysql/contract-free';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
-import { InvariantError } from '@internal/utils/invariant-error';
-import { parseJsonColumn, tableExists } from '../signature-read';
+import { parseJsonColumn } from '../signature-read';
 
 type Driver = SqlControlDriverInstance<string>;
+
+const SIGNATURES = quoteIdentifier(PRISMA_TABLE_NAMES.signatures);
+const CONFIG = quoteIdentifier(PRISMA_TABLE_NAMES.config);
+const LEDGER = quoteIdentifier(PRISMA_TABLE_NAMES.ledger);
+
+/** The one key `prisma_config` admits, which its first migration's check constraint enforces. */
+const CONFIG_ROW_ID = 1;
 
 const LEDGER_COLUMNS =
   'space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations, created_at';
@@ -37,13 +41,13 @@ function text(row: Readonly<Record<string, unknown>>, column: string): string {
   return typeof value === 'string' ? value : String(value);
 }
 
-/** The ledger's entries for `space`, or for every space, in the order they were applied. */
+/** The ledger's entries for `space`, or for every space, in the order they were applied, or none when `prisma_ledger` does not exist. */
 export async function readLedgerEntries(
   driver: Driver,
   space: string | undefined,
-): Promise<readonly LedgerEntryRecord[]> {
-  if (!(await tableExists(driver, LEDGER_TABLE_NAME))) return [];
-  const select = `SELECT ${LEDGER_COLUMNS} FROM ${quoteIdentifier(LEDGER_TABLE_NAME)}`;
+): Promise<readonly LedgerEntryRecord[] | undefined> {
+  if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.ledger))) return undefined;
+  const select = `SELECT ${LEDGER_COLUMNS} FROM ${LEDGER}`;
   const { rows } =
     space === undefined
       ? await driver.query(`${select} ORDER BY id`)
@@ -62,23 +66,41 @@ export async function readLedgerEntries(
   });
 }
 
-const SIGNATURE_INSERT = `INSERT INTO ${quoteIdentifier(MARKER_TABLE_NAME)} (space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants) VALUES (?, ?, ?, NULL, NULL, CURRENT_TIMESTAMP(3), NULL, ?, ?)`;
-
-function metaOnInsert(destination: ContractSignatureDestination): Record<string, unknown> {
-  return destination.databasePolicies === undefined
-    ? {}
-    : { [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(destination.databasePolicies) };
+/** The policies as `prisma_config` holds them, JSON text, or `undefined` when the table or its row does not exist. Text that is not JSON is returned as it is, which the framework reports as policies it cannot read, never as the defaults. */
+export async function readStoredPolicies(driver: Driver): Promise<unknown> {
+  const { rows } = await driver.query(`SELECT policies FROM ${CONFIG} WHERE id = ?`, [
+    CONFIG_ROW_ID,
+  ]);
+  const [row] = rows;
+  if (row === undefined) return undefined;
+  const policies = row['policies'];
+  if (typeof policies !== 'string') return policies;
+  try {
+    return JSON.parse(policies);
+  } catch {
+    return policies;
+  }
 }
+
+/** Records the database's policies, in the form the framework stores them, as the one row of `prisma_config`. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
+export async function recordPolicies(driver: Driver, policies: DatabasePolicies): Promise<void> {
+  const stored = JSON.stringify(storedDatabasePolicies(policies));
+  await driver.query(
+    `INSERT INTO ${CONFIG} (id, policies) VALUES (?, ?) ON DUPLICATE KEY UPDATE policies = ?`,
+    [CONFIG_ROW_ID, stored, stored],
+  );
+}
+
+const SIGNATURE_INSERT = `INSERT INTO ${SIGNATURES} (space, core_hash, profile_hash, invariants, signed_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3))`;
 
 function signatureInsertParams(
   space: string,
-  destination: ContractSignatureDestination,
+  destination: Pick<ContractSignatureDestination, 'storageHash' | 'profileHash' | 'invariants'>,
 ): readonly unknown[] {
   return [
     space,
     destination.storageHash,
     destination.profileHash,
-    JSON.stringify(metaOnInsert(destination)),
     JSON.stringify(destination.invariants ?? []),
   ];
 }
@@ -87,42 +109,29 @@ function signatureInsertParams(
 export async function insertSignatureRow(
   driver: Driver,
   space: string,
-  destination: ContractSignatureDestination,
+  destination: Pick<ContractSignatureDestination, 'storageHash' | 'profileHash' | 'invariants'>,
 ): Promise<void> {
   await driver.query(SIGNATURE_INSERT, signatureInsertParams(space, destination));
 }
 
-/** Writes the signature row of `space`, replacing the row the space already has. Its `meta` is kept, with `policies` set when the destination records them. The update binds its values again instead of naming a row alias, which MariaDB does not accept, or `VALUES()`, which MySQL deprecates. */
+/** Writes the signature row of `space`, replacing the row the space already has, and records the destination's policies, when it records them, in `prisma_config`. The update binds its values again instead of naming a row alias, which MariaDB does not accept, or `VALUES()`, which MySQL deprecates. */
 export async function upsertSignatureRow(
   driver: Driver,
   space: string,
   destination: ContractSignatureDestination,
 ): Promise<void> {
-  const columns =
-    'core_hash = ?, profile_hash = ?, contract_json = NULL, canonical_version = NULL, updated_at = CURRENT_TIMESTAMP(3), app_tag = NULL, invariants = ?';
-  const columnParams = [
-    destination.storageHash,
-    destination.profileHash,
-    JSON.stringify(destination.invariants ?? []),
-  ];
-  const [update, updateParams] =
-    destination.databasePolicies === undefined
-      ? [columns, columnParams]
-      : [
-          `${columns}, meta = JSON_SET(meta, '$.${DATABASE_POLICIES_META_KEY}', JSON_EXTRACT(?, '$'))`,
-          [...columnParams, JSON.stringify(storedDatabasePolicies(destination.databasePolicies))],
-        ];
-  await driver.query(`${SIGNATURE_INSERT} ON DUPLICATE KEY UPDATE ${update}`, [
-    ...signatureInsertParams(space, destination),
-    ...updateParams,
-  ]);
-}
-
-function metaOf(text: unknown): Record<string, unknown> {
-  const parsed = parseJsonColumn('meta', text);
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? Object.fromEntries(Object.entries(parsed))
-    : {};
+  await driver.query(
+    `${SIGNATURE_INSERT} ON DUPLICATE KEY UPDATE core_hash = ?, profile_hash = ?, invariants = ?, signed_at = CURRENT_TIMESTAMP(3)`,
+    [
+      ...signatureInsertParams(space, destination),
+      destination.storageHash,
+      destination.profileHash,
+      JSON.stringify(destination.invariants ?? []),
+    ],
+  );
+  if (destination.databasePolicies !== undefined) {
+    await recordPolicies(driver, destination.databasePolicies);
+  }
 }
 
 function invariantsOf(text: unknown): readonly string[] {
@@ -131,34 +140,7 @@ function invariantsOf(text: unknown): readonly string[] {
 }
 
 /**
- * Sets the database's policies in the application space's signature, keeping the rest of its `meta` and leaving its signature as it is. The row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds.
- */
-export async function recordPoliciesInAppSignature(
-  driver: Driver,
-  policies: DatabasePolicies,
-): Promise<void> {
-  const { rows } = await driver.query(
-    `SELECT meta FROM ${quoteIdentifier(MARKER_TABLE_NAME)} WHERE space = ? FOR UPDATE`,
-    [APP_SPACE_ID],
-  );
-  const [row] = rows;
-  if (row === undefined) {
-    throw new InvariantError(
-      "The database's policies are recorded in the application space's contract signature, and this database has none to record them in.",
-    );
-  }
-  const meta = {
-    ...metaOf(row['meta']),
-    [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(policies),
-  };
-  await driver.query(`UPDATE ${quoteIdentifier(MARKER_TABLE_NAME)} SET meta = ? WHERE space = ?`, [
-    JSON.stringify(meta),
-    APP_SPACE_ID,
-  ]);
-}
-
-/**
- * Advances the signature row of `space` from `expectedFrom` to `destination`, and says whether it did. MySQL has no `RETURNING`, so the row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds, and written only when it still holds `expectedFrom`. Supplied invariants are merged with the stored ones; supplied policies replace `meta.policies`.
+ * Advances the signature row of `space` from `expectedFrom` to `destination`, and says whether it did. MySQL has no `RETURNING`, so the row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds, and written only when it still holds `expectedFrom`. Supplied invariants are merged with the stored ones; supplied policies replace those `prisma_config` records.
  */
 export async function compareAndSwapSignatureRow(
   driver: Driver,
@@ -167,7 +149,7 @@ export async function compareAndSwapSignatureRow(
   destination: ContractSignatureDestination,
 ): Promise<boolean> {
   const { rows } = await driver.query(
-    `SELECT core_hash, meta, invariants FROM ${quoteIdentifier(MARKER_TABLE_NAME)} WHERE space = ? FOR UPDATE`,
+    `SELECT core_hash, invariants FROM ${SIGNATURES} WHERE space = ? FOR UPDATE`,
     [space],
   );
   const [row] = rows;
@@ -176,24 +158,19 @@ export async function compareAndSwapSignatureRow(
     destination.invariants === undefined
       ? undefined
       : [...new Set([...invariantsOf(row['invariants']), ...destination.invariants])].sort();
-  const meta =
-    destination.databasePolicies === undefined
-      ? undefined
-      : {
-          ...metaOf(row['meta']),
-          [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(destination.databasePolicies),
-        };
   await driver.query(
-    `UPDATE ${quoteIdentifier(MARKER_TABLE_NAME)} SET core_hash = ?, profile_hash = ?, updated_at = CURRENT_TIMESTAMP(3)${invariants === undefined ? '' : ', invariants = ?'}${meta === undefined ? '' : ', meta = ?'} WHERE space = ? AND core_hash = ?`,
+    `UPDATE ${SIGNATURES} SET core_hash = ?, profile_hash = ?, signed_at = CURRENT_TIMESTAMP(3)${invariants === undefined ? '' : ', invariants = ?'} WHERE space = ? AND core_hash = ?`,
     [
       destination.storageHash,
       destination.profileHash,
       ...(invariants === undefined ? [] : [JSON.stringify(invariants)]),
-      ...(meta === undefined ? [] : [JSON.stringify(meta)]),
       space,
       expectedFrom,
     ],
   );
+  if (destination.databasePolicies !== undefined) {
+    await recordPolicies(driver, destination.databasePolicies);
+  }
   return true;
 }
 
@@ -210,7 +187,7 @@ export async function insertLedgerRow(
   },
 ): Promise<void> {
   await driver.query(
-    `INSERT INTO ${quoteIdentifier(LEDGER_TABLE_NAME)} (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO ${LEDGER} (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?, ?)`,
     [
       space,
       entry.migrationName,

@@ -1303,6 +1303,36 @@
       "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
     },
     {
+      "package": "@prisma/orm-target-mysql",
+      "type": "PrismaTableName",
+      "status": "input",
+      "reason": "The names of the tables MySQL and MariaDB keep Prisma's own records in. A caller passes them where a table of Prisma's is named; a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "ReleaseCandidateTableName",
+      "status": "closed",
+      "reason": "The names of the tables the release candidates of Prisma 8 kept Prisma's own records in on MySQL and MariaDB. Those releases have shipped, so the set is fixed: no later release adds a name to it."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "MoveProgress",
+      "status": "closed",
+      "reason": "How far a move out of the release candidates' tables got, as a reader can tell; errorUnfinishedMove and the runner branch on every value. The release candidates have shipped, so the move's steps are fixed and no value is added in 8.x."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "PrismaTablesState.signaturesTable",
+      "status": "closed",
+      "reason": "A SignaturesTable, or refused when the role may not read prisma_signatures; the readers and the runner branch on every value, and these cover every answer the server can give."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "SignaturesTable",
+      "status": "closed",
+      "reason": "What a database's prisma_signatures is: missing, created by Prisma's first migration, or another table of that name. The readers and the runner branch on every value, and the three cover every table there can be."
+    },
+    {
       "package": "@prisma/orm-target-sqlite",
       "type": "PrismaTableName",
       "status": "input",

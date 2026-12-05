@@ -19,13 +19,8 @@ export const RESERVED_TABLE_NAMES: ReadonlySet<string> = new Set([
   ...Object.values(RELEASE_CANDIDATE_TABLE_NAMES),
 ]);
 
-/** Why a space cannot be applied or signed before Prisma's own tables exist, as the runner and the sign path say it. */
-export const PRISMA_TABLES_MISSING_WHY = `The tables are created, or moved from the tables ${RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies} and ${RELEASE_CANDIDATE_TABLE_NAMES.ledger} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
-
-export function prismaTablesMissingSummary(missing: readonly PrismaTableName[]): string {
-  const listed =
-    missing.length > 1
-      ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`
-      : (missing[0] ?? '');
-  return `Prisma's own tables are missing from this database: ${listed} ${missing.length > 1 ? 'do' : 'does'} not exist.`;
-}
+/** Where messages say the SQLite target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them. */
+export const PRISMA_TABLES_LOCATIONS = {
+  releaseCandidateLocation: `the tables \`${RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies}\` and \`${RELEASE_CANDIDATE_TABLE_NAMES.ledger}\``,
+  location: `\`${PRISMA_TABLE_NAMES.signatures}\`, \`${PRISMA_TABLE_NAMES.config}\` and \`${PRISMA_TABLE_NAMES.ledger}\``,
+} as const;

@@ -10,9 +10,8 @@ export { datetime, integer, jsonText, sqliteTable, text } from '../contract-free
 export { createTable } from '../contract-free/ddl';
 export {
   PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_MISSING_WHY,
+  PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
-  prismaTablesMissingSummary,
   RELEASE_CANDIDATE_TABLE_NAMES,
   RESERVED_TABLE_NAMES,
 } from '../core/prisma-tables';

@@ -299,10 +299,7 @@ export function describeOrmReads(server: LiveServer): void {
         const missing = await warnings();
 
         const adapter = server.controlAdapter();
-        for (const node of adapter.bootstrapControlTableQueries()) {
-          const { sql, params } = await adapter.lowerToExecuteRequest(node);
-          await driver.query(sql, params);
-        }
+        (await server.applyPrismaSpace(driver)).assertOk();
         await adapter.initSignature(driver, 'app', {
           storageHash: 'sha256:other',
           profileHash: contract.profileHash,

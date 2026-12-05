@@ -2,7 +2,8 @@ import mysqlAdapter from '@internal/adapter-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
 import mysqlRuntimeDriver from '@internal/driver-mysql/runtime';
 import sql from '@internal/family-sql/control';
-import { createControlStack } from '@internal/framework-components/control';
+import { createControlStack, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import mysql from '@internal/mysql/runtime';
 import { contractFromJson } from '@internal/mysql/static';
 import mysqlTarget from '@internal/target-mysql/control';
@@ -12,20 +13,32 @@ import type { LiveServer } from '../live-server';
 
 const contract = contractFromJson<Contract>(contractJson);
 
+const controlStack = createControlStack({
+  family: sql,
+  target: mysqlTarget,
+  adapter: mysqlAdapter,
+  driver: mysqlDriver,
+});
+
+const prismaSpace = mysqlTarget.contractSpace;
+if (prismaSpace === undefined) throw new Error('The target carries no _prisma space.');
+
 export const mysqlLiveServer: LiveServer = {
   displayName: 'MySQL',
   urlVariable: 'MYSQL_URL',
   contract,
   client: (options) => mysql({ ...options, contract }),
-  controlAdapter: () =>
-    mysqlAdapter.create(
-      createControlStack({
-        family: sql,
-        target: mysqlTarget,
-        adapter: mysqlAdapter,
-        driver: mysqlDriver,
-      }),
-    ),
+  controlAdapter: () => mysqlAdapter.create(controlStack),
+  prismaSpace,
+  applyPrismaSpace: (driver) =>
+    applyInstalledContractSpace({
+      spaceId: PRISMA_SPACE_ID,
+      contractSpace: prismaSpace,
+      driver,
+      familyInstance: sql.create(controlStack),
+      migrations: mysqlTarget.migrations,
+      frameworkComponents: [mysqlTarget, mysqlAdapter],
+    }),
   controlDriver: mysqlDriver,
   runtimeDriver: mysqlRuntimeDriver,
   expected: {

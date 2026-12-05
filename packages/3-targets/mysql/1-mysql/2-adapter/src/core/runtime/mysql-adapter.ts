@@ -8,11 +8,12 @@ import {
   type LowererContext,
   type SqlQueryable,
 } from '@internal/sql-relational-core/ast';
+import type { PrismaTablesQuery } from '@internal/target-mysql/contract-free';
 import { structuredError } from '@internal/utils/structured-error';
-import { type ContractSignatureQuery, readSignatureResult } from '../signature-read';
+import { readSignatureResult } from '../signature-read';
 import type { MysqlContract, MysqlSqlRenderer } from '../sql-renderer';
 
-function signatureQuery(queryable: SqlQueryable): ContractSignatureQuery {
+function signatureQuery(queryable: SqlQueryable): PrismaTablesQuery {
   return {
     async query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]) {
       const rows: Row[] = [];

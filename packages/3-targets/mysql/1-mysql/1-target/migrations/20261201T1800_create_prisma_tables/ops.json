@@ -1,0 +1,631 @@
+[
+  {
+    "id": "_prisma.check-release-candidate-columns._prisma_marker",
+    "label": "Check the columns of table \"_prisma_marker\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "_prisma_marker"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"space\" of type varchar, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "space", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"core_hash\" of type varchar, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "core_hash", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"profile_hash\" of type varchar, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "profile_hash", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"contract_json\" of type longtext, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('longtext') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "contract_json", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"canonical_version\" of type int, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('int') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "canonical_version", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"updated_at\" of type datetime, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('datetime') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "updated_at", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"app_tag\" of type text, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('text') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "app_tag", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"meta\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('text') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "meta", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"invariants\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('text') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "invariants", "NO"]
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.check-release-candidate-columns._prisma_ledger",
+    "label": "Check the columns of table \"_prisma_ledger\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "_prisma_ledger"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"id\" of type bigint, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('bigint') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "id", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"created_at\" of type datetime, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('datetime') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "created_at", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"space\" of type varchar, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "space", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"migration_name\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('text') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "migration_name", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"migration_hash\" of type varchar, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "migration_hash", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"origin_core_hash\" of type varchar, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "origin_core_hash", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"origin_profile_hash\" of type varchar, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "origin_profile_hash", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"destination_core_hash\" of type varchar, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "destination_core_hash", "NO"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"destination_profile_hash\" of type varchar, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "destination_profile_hash", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"contract_json_before\" of type longtext, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('longtext') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "contract_json_before", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"contract_json_after\" of type longtext, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('longtext') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "contract_json_after", "YES"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"operations\" of type longtext, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('longtext') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "operations", "NO"]
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.check-release-candidate-tables",
+    "label": "Check that nothing but Prisma uses the tables the release candidates created",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql"
+    },
+    "precheck": [
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have column \"space\" as its primary key, and no other key column, because Prisma copies its rows into its own tables keyed by that column. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY') = 1\n  AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'space')\n) AS result",
+        "params": ["_prisma_marker", "_prisma_marker", "_prisma_marker"]
+      },
+      {
+        "description": "Table \"_prisma_marker\", which the release candidates of Prisma 8 created, must have no columns but theirs, `space`, `core_hash`, `profile_hash`, `contract_json`, `canonical_version`, `updated_at`, `app_tag`, `meta`, `invariants`, because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE `_prisma_marker` DROP COLUMN <column>, then run the command again.",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('space', 'core_hash', 'profile_hash', 'contract_json', 'canonical_version', 'updated_at', 'app_tag', 'meta', 'invariants')\n) AS result",
+        "params": ["_prisma_marker"],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "_prisma_marker",
+            "columns": [
+              "space",
+              "core_hash",
+              "profile_hash",
+              "contract_json",
+              "canonical_version",
+              "updated_at",
+              "app_tag",
+              "meta",
+              "invariants"
+            ]
+          }
+        }
+      },
+      {
+        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_marker\", which the release candidates of Prisma 8 created, no trigger or check constraint may be on it, and no foreign key may reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger or check constraint on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. A view of another database counts when it names the table; a check constraint on it counts because it would be lost with it. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such check constraint with ALTER TABLE `_prisma_marker` DROP CHECK <name>, and each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (\n    SELECT 1 FROM information_schema.VIEWS\n    WHERE (TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n      OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('`', LOWER(DATABASE()), '`.`', ?, '`'), LOWER(VIEW_DEFINITION)) > 0)\n  )\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK')\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
+        "params": [
+          "_prisma_marker",
+          "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
+          "_prisma_marker",
+          "_prisma_marker",
+          "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
+          "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
+          "(^|[^a-z0-9_$])_prisma_marker([^a-z0-9_$]|$)",
+          "_prisma_marker",
+          "_prisma_marker",
+          "_prisma_marker"
+        ],
+        "meta": {
+          "tableDependents": {
+            "table": "_prisma_marker"
+          }
+        }
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have column \"id\" as its primary key, and no other key column, because Prisma copies its rows into its own tables keyed by that column. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form as it is.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY') = 1\n  AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'id')\n) AS result",
+        "params": ["_prisma_ledger", "_prisma_ledger", "_prisma_ledger"]
+      },
+      {
+        "description": "Table \"_prisma_ledger\", which the release candidates of Prisma 8 created, must have no columns but theirs, `id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `contract_json_before`, `contract_json_after`, `operations`, because Prisma copies its rows into its own tables, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, drop the column with ALTER TABLE `_prisma_ledger` DROP COLUMN <column>, then run the command again.",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('id', 'created_at', 'space', 'migration_name', 'migration_hash', 'origin_core_hash', 'origin_profile_hash', 'destination_core_hash', 'destination_profile_hash', 'contract_json_before', 'contract_json_after', 'operations')\n) AS result",
+        "params": ["_prisma_ledger"],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "_prisma_ledger",
+            "columns": [
+              "id",
+              "created_at",
+              "space",
+              "migration_name",
+              "migration_hash",
+              "origin_core_hash",
+              "origin_profile_hash",
+              "destination_core_hash",
+              "destination_profile_hash",
+              "contract_json_before",
+              "contract_json_after",
+              "operations"
+            ]
+          }
+        }
+      },
+      {
+        "description": "No view, trigger, routine or scheduled event may name table \"_prisma_ledger\", which the release candidates of Prisma 8 created, no trigger or check constraint may be on it, and no foreign key may reference it, because Prisma drops it once its rows are moved into its own tables, and MySQL would drop a trigger or check constraint on it with it, leave a view, routine or event that names it pointing at nothing, and refuse to drop a table a foreign key references. A view of another database counts when it names the table; a check constraint on it counts because it would be lost with it. Drop each such view, trigger, routine or event, then create it again over Prisma's own tables once the command has run; drop each such check constraint with ALTER TABLE `_prisma_ledger` DROP CHECK <name>, and each such foreign key with ALTER TABLE <table> DROP FOREIGN KEY <name>.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  NOT EXISTS (\n    SELECT 1 FROM information_schema.VIEWS\n    WHERE (TABLE_SCHEMA = DATABASE() AND LOWER(VIEW_DEFINITION) REGEXP ?)\n      OR (TABLE_SCHEMA <> DATABASE() AND LOCATE(CONCAT('`', LOWER(DATABASE()), '`.`', ?, '`'), LOWER(VIEW_DEFINITION)) > 0)\n  )\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (EVENT_OBJECT_TABLE = ? OR LOWER(ACTION_STATEMENT) REGEXP ?))\n  AND NOT EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND LOWER(ROUTINE_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND LOWER(EVENT_DEFINITION) REGEXP ?)\n  AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK')\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE\n    WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ?\n      AND NOT (TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?)\n  )\n) AS result",
+        "params": [
+          "_prisma_ledger",
+          "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
+          "_prisma_ledger",
+          "_prisma_ledger",
+          "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
+          "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
+          "(^|[^a-z0-9_$])_prisma_ledger([^a-z0-9_$]|$)",
+          "_prisma_ledger",
+          "_prisma_ledger",
+          "_prisma_ledger"
+        ],
+        "meta": {
+          "tableDependents": {
+            "table": "_prisma_ledger"
+          }
+        }
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.check-tables-are-prisma-tables",
+    "label": "Check that the tables of Prisma's names are Prisma's",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql"
+    },
+    "precheck": [
+      {
+        "description": "Table \"prisma_signatures\" must not be the name of a view or another object that is not a table, because Prisma keeps its own records in a table of this name, and MySQL gives tables and views names from one set. Rename the view with RENAME TABLE `prisma_signatures` TO <other name>, change every place that names it, then run the command again.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE <> 'BASE TABLE') AS result",
+        "params": ["prisma_signatures"],
+        "meta": {
+          "tableNameTaken": {
+            "table": "prisma_signatures"
+          }
+        }
+      },
+      {
+        "description": "Table \"prisma_signatures\" must have no columns but Prisma's, `space`, `core_hash`, `profile_hash`, `invariants`, `signed_at`, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_signatures\" with other columns is the project's own. Rename it with RENAME TABLE `prisma_signatures` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
+        "sql": "SELECT (\n  SELECT COUNT(*) FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'prisma_signatures'\n    AND (LOWER(COLUMN_NAME), DATA_TYPE) IN (('space', 'varchar'), ('core_hash', 'varchar'), ('profile_hash', 'varchar'), ('invariants', 'text'))\n) = 4 OR NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('space', 'core_hash', 'profile_hash', 'invariants', 'signed_at')\n) AS result",
+        "params": ["prisma_signatures"],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "prisma_signatures",
+            "columns": ["space", "core_hash", "profile_hash", "invariants", "signed_at"]
+          }
+        }
+      },
+      {
+        "description": "Table \"prisma_config\" must not be the name of a view or another object that is not a table, because Prisma keeps its own records in a table of this name, and MySQL gives tables and views names from one set. Rename the view with RENAME TABLE `prisma_config` TO <other name>, change every place that names it, then run the command again.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE <> 'BASE TABLE') AS result",
+        "params": ["prisma_config"],
+        "meta": {
+          "tableNameTaken": {
+            "table": "prisma_config"
+          }
+        }
+      },
+      {
+        "description": "Table \"prisma_config\" must have no columns but Prisma's, `id`, `policies`, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_config\" with other columns is the project's own. Rename it with RENAME TABLE `prisma_config` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('id', 'policies')\n) AS result",
+        "params": ["prisma_config"],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "prisma_config",
+            "columns": ["id", "policies"]
+          }
+        }
+      },
+      {
+        "description": "Table \"prisma_ledger\" must not be the name of a view or another object that is not a table, because Prisma keeps its own records in a table of this name, and MySQL gives tables and views names from one set. Rename the view with RENAME TABLE `prisma_ledger` TO <other name>, change every place that names it, then run the command again.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE <> 'BASE TABLE') AS result",
+        "params": ["prisma_ledger"],
+        "meta": {
+          "tableNameTaken": {
+            "table": "prisma_ledger"
+          }
+        }
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have no columns but Prisma's, `id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table \"prisma_ledger\" with other columns is the project's own. Rename it with RENAME TABLE `prisma_ledger` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) NOT IN ('id', 'created_at', 'space', 'migration_name', 'migration_hash', 'origin_core_hash', 'origin_profile_hash', 'destination_core_hash', 'destination_profile_hash', 'operations')\n) AS result",
+        "params": ["prisma_ledger"],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "table": "prisma_ledger",
+            "columns": [
+              "id",
+              "created_at",
+              "space",
+              "migration_name",
+              "migration_hash",
+              "origin_core_hash",
+              "origin_profile_hash",
+              "destination_core_hash",
+              "destination_profile_hash",
+              "operations"
+            ]
+          }
+        }
+      },
+      {
+        "description": "Table \"prisma_config\", when it exists, must have column \"id\" as its primary key, and no other key column, and the check constraint \"prisma_config_single_row\", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key, so a table \"prisma_config\" without them is the project's own, unless a release of Prisma created it. Rename it with RENAME TABLE `prisma_config` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR (\n  (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY') = 1\n  AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'id')\n  AND EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ?)\n) AS result",
+        "params": [
+          "prisma_config",
+          "prisma_config",
+          "prisma_config",
+          "prisma_config",
+          "prisma_config_single_row"
+        ]
+      },
+      {
+        "description": "No table but \"prisma_config\" may have a check constraint named \"prisma_config_single_row\", because Prisma gives \"prisma_config\" a check constraint of this name, and MySQL keeps check constraint names for the whole database, so creating the table would fail. Drop the constraint with ALTER TABLE <table> DROP CHECK prisma_config_single_row, add it again under another name, then run the command again.",
+        "sql": "SELECT VERSION() LIKE '%MariaDB%' OR NOT EXISTS (\n  SELECT 1 FROM information_schema.TABLE_CONSTRAINTS\n  WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ? AND TABLE_NAME <> 'prisma_config'\n) AS result",
+        "params": ["prisma_config_single_row"],
+        "meta": {
+          "constraintNameTaken": {
+            "constraint": "prisma_config_single_row",
+            "table": "prisma_config"
+          }
+        }
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.check-columns.prisma_signatures",
+    "label": "Check the columns of table \"prisma_signatures\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "prisma_signatures"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Table \"prisma_signatures\" must have column \"space\" of type varchar, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_signatures", "prisma_signatures", "space", "NO"]
+      },
+      {
+        "description": "Table \"prisma_signatures\" must have column \"core_hash\" of type varchar, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_signatures", "prisma_signatures", "core_hash", "NO"]
+      },
+      {
+        "description": "Table \"prisma_signatures\" must have column \"profile_hash\" of type varchar, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_signatures", "prisma_signatures", "profile_hash", "NO"]
+      },
+      {
+        "description": "Table \"prisma_signatures\" must have column \"invariants\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('text') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_signatures", "prisma_signatures", "invariants", "NO"]
+      },
+      {
+        "description": "Table \"prisma_signatures\" must have column \"signed_at\" of type datetime, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('datetime') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_signatures", "prisma_signatures", "signed_at", "NO"]
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.check-columns.prisma_config",
+    "label": "Check the columns of table \"prisma_config\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "prisma_config"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Table \"prisma_config\" must have column \"id\" of type int, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('int') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_config", "prisma_config", "id", "NO"]
+      },
+      {
+        "description": "Table \"prisma_config\" must have column \"policies\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('text') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_config", "prisma_config", "policies", "NO"]
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.check-columns.prisma_ledger",
+    "label": "Check the columns of table \"prisma_ledger\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "prisma_ledger"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Table \"prisma_ledger\" must have column \"id\" of type bigint, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('bigint') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "id", "NO"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"created_at\" of type datetime, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('datetime') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "created_at", "NO"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"space\" of type varchar, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "space", "NO"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"migration_name\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('text') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "migration_name", "NO"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"migration_hash\" of type varchar, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "migration_hash", "NO"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"origin_core_hash\" of type varchar, nullable. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "origin_core_hash", "YES"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"origin_profile_hash\" of type varchar, nullable. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "origin_profile_hash", "YES"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"destination_core_hash\" of type varchar, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "destination_core_hash", "NO"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"destination_profile_hash\" of type varchar, nullable. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('varchar') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "destination_profile_hash", "YES"]
+      },
+      {
+        "description": "Table \"prisma_ledger\" must have column \"operations\" of type json or longtext, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') OR EXISTS (\n  SELECT 1 FROM information_schema.COLUMNS\n  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = ? AND DATA_TYPE IN ('json', 'longtext') AND IS_NULLABLE = ?\n) AS result",
+        "params": ["prisma_ledger", "prisma_ledger", "operations", "NO"]
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.create-table.prisma_signatures",
+    "label": "Create table \"prisma_signatures\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "prisma_signatures"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create table \"prisma_signatures\"",
+        "sql": "CREATE TABLE IF NOT EXISTS `prisma_signatures` (\n  `space` varchar(191) NOT NULL,\n  `core_hash` varchar(191) NOT NULL,\n  `profile_hash` varchar(191) NOT NULL,\n  `invariants` text NOT NULL DEFAULT ('[]'),\n  `signed_at` datetime(3) NOT NULL DEFAULT (CURRENT_TIMESTAMP(3)),\n  PRIMARY KEY (`space`)\n)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Table \"prisma_signatures\" must exist.",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
+        "params": ["prisma_signatures"]
+      }
+    ]
+  },
+  {
+    "id": "_prisma.create-table.prisma_config",
+    "label": "Create table \"prisma_config\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "prisma_config"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create table \"prisma_config\"",
+        "sql": "CREATE TABLE IF NOT EXISTS `prisma_config` (\n  `id` int NOT NULL DEFAULT 1,\n  `policies` text NOT NULL DEFAULT ('{}'),\n  PRIMARY KEY (`id`),\n  CONSTRAINT `prisma_config_single_row` CHECK (`id` = 1)\n)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Table \"prisma_config\" must exist.",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
+        "params": ["prisma_config"]
+      }
+    ]
+  },
+  {
+    "id": "_prisma.create-table.prisma_ledger",
+    "label": "Create table \"prisma_ledger\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "prisma_ledger"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create table \"prisma_ledger\"",
+        "sql": "CREATE TABLE IF NOT EXISTS `prisma_ledger` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `created_at` datetime(3) NOT NULL DEFAULT (CURRENT_TIMESTAMP(3)),\n  `space` varchar(191) NOT NULL,\n  `migration_name` text NOT NULL,\n  `migration_hash` varchar(191) NOT NULL,\n  `origin_core_hash` varchar(191),\n  `origin_profile_hash` varchar(191),\n  `destination_core_hash` varchar(191) NOT NULL,\n  `destination_profile_hash` varchar(191),\n  `operations` json NOT NULL,\n  PRIMARY KEY (`id`)\n)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Table \"prisma_ledger\" must exist.",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
+        "params": ["prisma_ledger"]
+      }
+    ]
+  },
+  {
+    "id": "_prisma.move-ledger",
+    "label": "Move table \"_prisma_ledger\" into \"prisma_ledger\"",
+    "operationClass": "data",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "_prisma_ledger"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "copy each row of \"_prisma_ledger\" that an earlier run did not copy into \"prisma_ledger\", with its id, in order",
+        "sql": "INSERT INTO `prisma_ledger` (`id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`)\nSELECT l.`id`, l.`created_at`, l.`space`, l.`migration_name`, l.`migration_hash`, l.`origin_core_hash`, l.`origin_profile_hash`, l.`destination_core_hash`, l.`destination_profile_hash`, l.`operations`\nFROM `_prisma_ledger` l\nWHERE NOT EXISTS (SELECT 1 FROM `prisma_ledger` n WHERE n.`id` = l.`id`)\nORDER BY l.`id`"
+      },
+      {
+        "description": "drop table \"_prisma_ledger\"",
+        "sql": "DROP TABLE `_prisma_ledger`"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Table \"_prisma_ledger\" must no longer exist once its rows are moved into \"prisma_ledger\".",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
+        "params": ["_prisma_ledger"]
+      }
+    ]
+  },
+  {
+    "id": "_prisma.move-marker",
+    "label": "Move table \"_prisma_marker\" into \"prisma_signatures\" and \"prisma_config\"",
+    "operationClass": "data",
+    "target": {
+      "id": "mysql",
+      "details": {
+        "objectType": "table",
+        "name": "_prisma_marker"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "copy each row of \"_prisma_marker\" that an earlier run did not copy into \"prisma_signatures\", with its hashes, its invariants and when it was written, except a row of the space \"_prisma\", whose row in \"prisma_signatures\" only the runner writes, once the move has finished",
+        "sql": "INSERT INTO `prisma_signatures` (`space`, `core_hash`, `profile_hash`, `invariants`, `signed_at`)\nSELECT m.`space`, m.`core_hash`, m.`profile_hash`, m.`invariants`, m.`updated_at`\nFROM `_prisma_marker` m\nWHERE m.`space` <> '_prisma'\n  AND NOT EXISTS (SELECT 1 FROM `prisma_signatures` s WHERE s.`space` = m.`space`)"
+      },
+      {
+        "description": "copy the policies recorded on the application's row of \"_prisma_marker\", when it records them and an earlier run did not copy them, into \"prisma_config\"; a \"meta\" that is not JSON is copied as it is, so the policies read as unreadable instead of as the defaults",
+        "sql": "INSERT INTO `prisma_config` (`id`, `policies`)\nSELECT 1, CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') ELSE m.`meta` END\nFROM `_prisma_marker` m\nWHERE m.`space` = 'app'\n  AND CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') IS NOT NULL ELSE TRUE END\n  AND NOT EXISTS (SELECT 1 FROM `prisma_config`)"
+      },
+      {
+        "description": "drop table \"_prisma_marker\"",
+        "sql": "DROP TABLE `_prisma_marker`"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Table \"_prisma_marker\" must no longer exist once its rows are moved into \"prisma_signatures\" and \"prisma_config\".",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE') AS result",
+        "params": ["_prisma_marker"]
+      }
+    ]
+  }
+]
