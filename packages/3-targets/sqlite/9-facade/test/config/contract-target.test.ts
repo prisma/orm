@@ -5,7 +5,8 @@ import { createSqliteControlClient } from '../../src/exports/control';
 
 describe('a TypeScript contract built for another target', () => {
   it("is refused at emit by SQLite's defineConfig, naming both targets", async () => {
-    const contractPath = resolve(import.meta.dirname, '../fixtures', 'postgres-target-contract.ts');
+    const contractPath =
+      `${resolve(import.meta.dirname, '../fixtures', 'postgres-target-contract')}.ts` as const;
     const { contract } = defineConfig({ contract: contractPath });
     if (contract?.typesModule === undefined) {
       throw new Error('defineConfig set no contract or no contract types module');

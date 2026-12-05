@@ -7,7 +7,11 @@ import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import postgresControl from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -15,7 +19,7 @@ import sqliteControl from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
-import { postgresPslContext } from '../../utils/postgres-psl-context';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const postgresStack = createControlStack({
   family: sqlFamilyControl,
@@ -40,7 +44,7 @@ function interpretPostgres(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -59,7 +63,7 @@ function interpretSqlite(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -160,17 +164,20 @@ describe('the temporal type aliases with real packs', () => {
   });
 
   it('give the TypeScript builder on SQLite what they give PSL', () => {
-    const throughAliases = defineSqliteContract({}, ({ type, field, model }) => ({
-      models: {
-        Event: model('Event', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            createdAt: field.column(type.temporal.CreatedAt()),
-            updatedAt: field.column(type.temporal.UpdatedAt()),
-          },
-        }).sql({ table: 'Event' }),
-      },
-    }));
+    const throughAliases = defineSqliteContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      ({ type, field, model }) => ({
+        models: {
+          Event: model('Event', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              createdAt: field.column(type.temporal.CreatedAt()),
+              updatedAt: field.column(type.temporal.UpdatedAt()),
+            },
+          }).sql({ table: 'Event' }),
+        },
+      }),
+    );
     expect(throughAliases).toEqual(
       succeeded(
         interpretSqlite(`model Event {

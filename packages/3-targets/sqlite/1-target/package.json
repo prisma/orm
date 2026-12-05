@@ -75,6 +75,8 @@
     "./planner-target-details": "./dist/planner-target-details.mjs",
     "./render-ops": "./dist/render-ops.mjs",
     "./runtime": "./dist/runtime.mjs",
+    "./server-version": "./dist/server-version.mjs",
+    "./server-version-range": "./dist/server-version-range.mjs",
     "./sql-utils": "./dist/sql-utils.mjs",
     "./types": "./dist/types.mjs",
     "./package.json": "./package.json"

@@ -13,6 +13,7 @@ import type {
 } from '@internal/family-sql/control';
 import {
   checkDatabasePoliciesHeld,
+  checkSpacesDatabaseCapabilities,
   convertedColumnOf,
   keepRowsEdit,
   type RequiredColumn,
@@ -34,7 +35,6 @@ import type {
 import {
   APP_SPACE_ID,
   type DatabasePolicies,
-  databaseCapabilitiesNotProvidedText,
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaSpace,
@@ -42,6 +42,7 @@ import {
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import { blindCast } from '@internal/utils/casts';
@@ -58,7 +59,7 @@ import {
   prismaTablesMissingSummary,
   qualifiedPrismaTable,
 } from '../prisma-tables';
-import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from '../server-version';
+import { postgresCapabilitiesByVersion } from '../server-version';
 import { readPostgresServerVersionNumber } from '../server-version-number';
 import { CONTROL_PLANE_LC_MONETARY, quoteIdentifier } from '../sql-utils';
 import {
@@ -902,23 +903,13 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     const serverVersionNumber = await readPostgresServerVersionNumber(driver);
-    for (const spaceOptions of perSpaceOptions) {
-      const notProvided = postgresDatabaseCapabilitiesNotProvided({
-        capabilities: spaceOptions.destinationContract.requiredCapabilities,
+    return checkSpacesDatabaseCapabilities(perSpaceOptions, (required) =>
+      postgresDatabaseCapabilitiesNotProvided({
+        required,
         table: this.capabilitiesByVersion,
         serverVersionNumber,
-      });
-      if (notProvided === undefined) continue;
-      const failure = runnerFailure(
-        'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-        databaseCapabilitiesNotProvidedText(notProvided),
-        { meta: { databaseCapabilitiesNotProvided: notProvided } },
-      );
-      return notOk(
-        withFailingSpace(failure.failure, spaceOptions.space ?? spaceOptions.plan.spaceId),
-      );
-    }
-    return okVoid();
+      }),
+    );
   }
 
   private ensureSignatureCompatibility(

@@ -1,7 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { defineContract, enumType, member } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  enumType,
+  member,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import sqlite from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import { join } from 'pathe';
@@ -24,17 +30,20 @@ const When = enumType(
   member('Launch', launch),
   member('Sunset', sunset),
 );
-const tsContract = defineContract({ enums: { Level, When } }, ({ field, model }) => ({
-  models: {
-    Sample: model('Sample', {
-      fields: {
-        id: field.column({ codecId: 'sqlite/integer@1' }).id(),
-        level: field.namedType(Level),
-        when: field.namedType(When),
-      },
-    }).sql({ table: 'samples' }),
-  },
-}));
+const tsContract = defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver], enums: { Level, When } },
+  ({ field, model }) => ({
+    models: {
+      Sample: model('Sample', {
+        fields: {
+          id: field.column({ codecId: 'sqlite/integer@1' }).id(),
+          level: field.namedType(Level),
+          when: field.namedType(When),
+        },
+      }).sql({ table: 'samples' }),
+    },
+  }),
+);
 
 let directory: string;
 let path: string;

@@ -550,7 +550,7 @@
 (not exported) type DefinitionTargetId<Definition> = Definition extends { readonly target: TargetPackRef<'sql', infer Target>; } ? Target : never
 (not exported) type DefinitionTypes<Definition> = Definition extends { readonly databaseTypes?: unknown; } ? Present<Definition['databaseTypes']> extends Record<string, StorageType> ? Present<Definition['databaseTypes']> : Record<never, never> : Record<never, never>
 (not exported) type DeriveExtFunctions<OT extends QueryOperationTypesBase> = { [Name in QueryOperationNames<OT>]: QueryOperationOverloads<ImplOf<QueryOperationsNamed<OT, Name>>>; }
-(not exported) type DerivedCapabilities<Definition> = readonly (DefinitionRequiredCapabilities<Definition> | ExtractPackCapabilities<DefinitionAdapter<Definition>> | ExtractPackCapabilities<DefinitionTarget<Definition>>)[]
+(not exported) type DerivedCapabilities<Definition> = readonly DefinitionRequiredCapabilities<Definition>[]
 (not exported) type DerivedWireNamePrefix<Name extends string, Kept extends string = '', Bytes extends readonly unknown[] = []> = string extends Name ? string : Bytes['length'] extends 54 ? Kept : Name extends `${infer Character}${infer Rest}` ? Character extends AsciiCharacter ? DerivedWireNamePrefix<Rest, `${Kept}${Character}`, [...Bytes, unknown]> : never : Kept
 (not exported) type DerivesBackingIndex<Definition, Intent> = [Present<Intent>] extends [never] ? DefaultForeignKeyIndex<Definition> : Present<Intent> extends false ? false : Present<Intent> extends true ? true : Present<Intent> extends string ? string extends Present<Intent> ? DefaultForeignKeyIndex<Definition> : false : DefaultForeignKeyIndex<Definition>
 (not exported) type DescriptorCodecId_2<Descriptor> = Descriptor extends { readonly codecId: infer CodecId extends string; } ? string extends CodecId ? ColumnSpecCodecId<Descriptor> : CodecId : string
@@ -593,7 +593,6 @@
 (not exported) type ExtractColumnToField<TContract extends ColumnResolutionContract, NsId extends string, TableName extends string, ColumnName extends string> = ExtractTableToModel<TContract, NsId, TableName> extends (infer ModelName extends string) ? NamespaceModels<TContract, NsId> extends (infer Models extends Record<string, unknown>) ? ModelName & keyof Models extends (infer MKey extends string) ? Models[MKey] extends { readonly storage: { readonly fields: infer Fields extends Record<string, unknown>; }; } ? { [F in keyof Fields & string]: Fields[F] extends { readonly column: ColumnName; } ? F : never; }[keyof Fields & string] : never : never : never : never
 (not exported) type ExtractEntitiesNamespaceFromPack<Pack> = ExtractAuthoringNamespaceFromPack<Pack, 'entityTypes', Record<never, never>>
 (not exported) type ExtractIndexTypesFromPack<P> = P extends { readonly indexTypes: IndexTypeRegistration<infer M>; } ? M : Record<never, never>
-(not exported) type ExtractPackCapabilities<P> = P extends { readonly capabilities?: infer Caps extends readonly string[]; } ? Caps[number] : never
 (not exported) type ExtractQueryOperationTypesFromPack<P, CodecTypes extends Record<string, { readonly input: unknown; readonly output: unknown; }>> = P extends { readonly __queryOperationTypes?: infer TypeFunction; } ? Present<TypeFunction> extends (infer Defined extends QueryOperationTypesFunction) ? ApplyQueryOperationTypes<Defined, CodecTypes> : Record<never, never> : Record<never, never>
 (not exported) type ExtractScopeFields<T extends Record<string, Expression<ScopeField>>> = { [K in keyof T]: T[K] extends Expression<infer F extends ScopeField> ? F : never; }
 (not exported) type ExtractTableToModel<TContract extends ColumnResolutionContract, NsId extends string, TableName extends string> = NamespaceModels<TContract, NsId> extends (infer Models extends Record<string, unknown>) ? { [M in keyof Models & string]: Models[M] extends { readonly storage: { readonly table: TableName; }; } ? M : never; }[keyof Models & string] : never
@@ -1175,8 +1174,8 @@
 ./contract-prisma7/provider: type Prisma7LiteralDefaultForm = /** A string holding JSON text, parsed. */ { readonly kind: 'json'; } | { readonly kind: 'tag'; readonly tag: string; readonly body: (text: string) => string | undefined; readonly finerThanColumn?: (text: string) => Prisma7FinerThanColumn | undefined; }
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
-./contract-psl/provider: function isSourceGivenNoCapabilities(source: object): boolean
 ./contract-psl/provider: function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig
+./contract-psl/provider: function rebuildOfSourceGivenNoCapabilities(source: object): RebuildWithRequiredCapabilities | undefined
 ./contract-psl/provider: interface PrismaContractOptions
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property composedExtensionPackRefs?: readonly ExtensionPackRef<'sql', string>[]
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property defaultControlPolicy?: ControlPolicy
@@ -1185,6 +1184,7 @@
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property requiredCapabilities?: RequiredCapabilities
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property target: TargetPackRef<'sql', string>
+./contract-psl/provider: type RebuildWithRequiredCapabilities = (requiredCapabilities: RequiredCapabilities) => ContractConfig
 ./contract-ts/config-types: export type ContractConfig from @prisma/orm-framework/config/config-types
 ./contract-ts/config-types: function emptyContract(options: { readonly output?: string; readonly target: TargetPackRef<'sql', string>; readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase; readonly defaultControlPolicy?: ControlPolicy; }): ContractConfig
 ./contract-ts/config-types: function refuseOtherTargetOnLoad(config: ContractConfig, expected: ConfigTarget): ContractConfig
@@ -1398,15 +1398,15 @@
 ./contract-ts/contract-builder: interface ValueObjectNode, readonly required property name: string
 ./contract-ts/contract-builder: interface VariantTableSharer, readonly required property uniques: readonly UniqueConstraintNode[]
 ./contract-ts/contract-builder: interface VariantTableSharer<ForeignKey> extends TableSharer<ForeignKey>
+./contract-ts/contract-builder: type AdapterContractContributions = { readonly types?: ComponentMetadata['types']; }
 ./contract-ts/contract-builder: type AttachedEntities = Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>>
 ./contract-ts/contract-builder: type AuthoredColumnDefault = ColumnDefault | { readonly kind: 'literal'; readonly value: AuthoredColumnDefaultLiteralValue; readonly inStoredForm?: boolean; }
 ./contract-ts/contract-builder: type AuthoredColumnDefaultLiteralValue = unknown
-./contract-ts/contract-builder: type CapabilityContributor = { readonly capabilities: ProvidedCapabilities; }
 ./contract-ts/contract-builder: type CapabilityProvider = typeof CONNECTION | typeof DATABASE
 ./contract-ts/contract-builder: type CheckNode = { readonly expression: string; readonly map: string | undefined; readonly name: string | undefined; }
 ./contract-ts/contract-builder: type ColumnRef<FieldName extends string = string> = { readonly kind: 'columnRef'; readonly fieldName: FieldName; }
 ./contract-ts/contract-builder: type ComposedAuthoringHelpers<Family extends FamilyPackRef<string>, Target extends TargetPackRef<'sql', string>, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined> = EntityHelpersFromNamespace<ExtractEntitiesNamespaceFromPack<Family> & ExtractEntitiesNamespaceFromPack<Target> & MergeExtensionEntityNamespaces<Extensions>> & { readonly field: FieldHelpersForCodecs<CodecTypesOfPacks<Family, Target, Extensions>>; readonly model: PackAwareModel<MergeAllPackIndexTypes<Family, Target, Extensions>>; readonly rel: typeof rel; readonly type: TypeHelpersFromNamespace<ExtractTypeNamespaceFromPack<Family> & ExtractTypeNamespaceFromPack<Target> & MergeExtensionTypeNamespaces<Extensions>, DataTypeArgumentTypesOfPacks<Family, Target, Extensions>>; readonly gen: GeneratorHelpersOf<ExtensionPackValues<Extensions> | Family | Target>; }
-./contract-ts/contract-builder: type ContractInput<Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<'sql', string> = TargetPackRef<'sql', string>, DatabaseTypes extends Record<string, AuthoredStorageTypeInstance> = Record<never, never>, Models extends Record<string, ContractModelBuilder<string | undefined, Record<string, ScalarFieldBuilder>, Record<string, AnyRelationBuilder>, ModelAttributesSpec | undefined, SqlStageSpec | undefined>> = Record<never, never>, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined> = { readonly family: Family; readonly target: Target; readonly extensions?: Extensions; readonly adapter?: Partial<CapabilityContributor>; readonly requiredCapabilities?: RequiredCapabilities; readonly naming?: NamingConfig; readonly storageHash?: string; readonly foreignKeyDefaults?: ForeignKeyDefaultsState; readonly defaultControlPolicy?: ControlPolicy; readonly namespaces?: readonly string[]; readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase; readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly codecLookup: CodecLookupWithDescriptors; readonly dataTypeLookup: DataTypeLookup; readonly enums?: Record<string, EnumTypeHandle>; readonly entities?: readonly PackEntityHandle[]; }
+./contract-ts/contract-builder: type ContractInput<Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<'sql', string> = TargetPackRef<'sql', string>, DatabaseTypes extends Record<string, AuthoredStorageTypeInstance> = Record<never, never>, Models extends Record<string, ContractModelBuilder<string | undefined, Record<string, ScalarFieldBuilder>, Record<string, AnyRelationBuilder>, ModelAttributesSpec | undefined, SqlStageSpec | undefined>> = Record<never, never>, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined> = { readonly family: Family; readonly target: Target; readonly extensions?: Extensions; readonly adapter?: AdapterContractContributions; readonly requiredCapabilities?: RequiredCapabilities; readonly naming?: NamingConfig; readonly storageHash?: string; readonly foreignKeyDefaults?: ForeignKeyDefaultsState; readonly defaultControlPolicy?: ControlPolicy; readonly namespaces?: readonly string[]; readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase; readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly codecLookup: CodecLookupWithDescriptors; readonly dataTypeLookup: DataTypeLookup; readonly enums?: Record<string, EnumTypeHandle>; readonly entities?: readonly PackEntityHandle[]; }
 ./contract-ts/contract-builder: type DeferredIndexColumn = { readonly name: string; readonly codecId: string; }
 ./contract-ts/contract-builder: type DeferredIndexExpression = { readonly fields: readonly ColumnRef[]; readonly render: (columns: readonly DeferredIndexColumn[]) => string; }
 ./contract-ts/contract-builder: type DeferredIndexOptions<Options = Record<string, unknown>> = (columns: readonly DeferredIndexColumn[]) => Options
@@ -1426,6 +1426,7 @@
 ./contract/capability-providers: const CONNECTION = "conn"
 ./contract/capability-providers: const DATABASE = "db"
 ./contract/capability-providers: function capabilityKeysProvidedBy(keys: readonly string[], provider: CapabilityProvider): readonly string[]
+./contract/capability-providers: type CapabilitiesByVersion = Readonly<Record<`${number}.${number}` | number, DatabaseCapabilities>>
 ./contract/capability-providers: type CapabilityKeysIn<Capabilities> = Capabilities extends readonly unknown[] ? Capabilities[number] : never
 ./contract/capability-providers: type CapabilityProvider = typeof CONNECTION | typeof DATABASE
 ./contract/capability-providers: type ConnectionCapabilities = readonly ConnectionCapabilityKey[]
@@ -1614,6 +1615,12 @@
 ./contract/normal-form: const normalizeSqlStorage: NormalizeStorage
 ./contract/normal-form: function normalizeSqlDomain(domain: unknown): unknown
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
+./contract/required-capabilities: function describeRefusedValue(value: unknown): string
+./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
+./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
+./contract/required-capabilities: interface RequiredCapabilitiesFix
+./contract/required-capabilities: interface RequiredCapabilitiesFix, readonly required property imports: string
+./contract/required-capabilities: interface RequiredCapabilitiesFix, readonly required property line: string
 ./contract/resolve-storage-table: function resolveStorageTable(storage: SqlStorage, tableName: string, namespaceId?: string): ResolvedStorageTable | undefined
 ./contract/resolve-storage-table: interface ResolvedStorageTable
 ./contract/resolve-storage-table: interface ResolvedStorageTable, readonly required property namespaceId: string
@@ -1994,6 +2001,7 @@
 ./contract: function deriveValueSetFromEntity(output: unknown, entity: unknown): StorageValueSetInput | undefined
 ./contract: function derivedBackingIndexIsRedundant<TIndex, TUnique extends Keyed, TPrimaryKey extends Keyed>(columns: readonly string[], table: KeyedTable<TIndex, TUnique, TPrimaryKey>): boolean
 ./contract: function derivedBackingIndexNode(columns: readonly string[]): SqlIndexIR
+./contract: function describeRefusedValue(value: unknown): string
 ./contract: function discriminatorValueSet(baseModelName: string, discriminatorField: string, variantValues: readonly string[]): { readonly name: string; readonly values: readonly string[]; }
 ./contract: function escapePslString(value: string): string
 ./contract: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
@@ -2027,6 +2035,8 @@
 ./contract: function renderSqlTypeName<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function rendersIndexBody(entry: IndexTypeEntry): boolean
 ./contract: function requireSqlExpression(value: unknown, what: string): SqlExpression
+./contract: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
+./contract: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract: function requiresNameUniqueAcrossNamespaces(output: unknown): output is SqlNameUniqueAcrossNamespacesOutput
 ./contract: function resolveColumnValueObject(storage: Pick<StorageBase, 'namespaces'>, column: { readonly reference: EntityCoordinate<'storage', 'valueObject'>; readonly nullable: boolean; readonly many: false | { readonly elementNullable: boolean; }; }, codecs: CodecDescriptors): ResolvedColumnValueObject
 ./contract: function resolveReportedSqlType(reported: ReportedSqlType, dataTypes: readonly DataType[]): ResolvedSqlType | undefined
@@ -2120,6 +2130,9 @@
 ./contract: interface QueryOperationTypesFunction
 ./contract: interface QueryOperationTypesFunction, readonly required property codecTypes: Record<never, { readonly input: unknown; readonly output: unknown; }>
 ./contract: interface QueryOperationTypesFunction, readonly required property queryOperationTypes: Record<string, unknown>
+./contract: interface RequiredCapabilitiesFix
+./contract: interface RequiredCapabilitiesFix, readonly required property imports: string
+./contract: interface RequiredCapabilitiesFix, readonly required property line: string
 ./contract: interface ResolvedColumnValueObject
 ./contract: interface ResolvedColumnValueObject, readonly required property many: false | { readonly elementNullable: boolean; }
 ./contract: interface ResolvedColumnValueObject, readonly required property nullable: boolean
@@ -2229,6 +2242,7 @@
 ./contract: type AuthoredIndexInput = AuthoredIndexElements & AuthoredIndexMethod & { readonly where: string | undefined; readonly unique: boolean | undefined; readonly map: string | undefined; readonly name: string | undefined; }
 ./contract: type AuthoredIndexMethod = { readonly type: string; readonly options: Record<string, unknown> | undefined; } | { readonly type: undefined; readonly options: undefined; }
 ./contract: type AuthoredStorageTypeInstance = Omit<StorageTypeInstance, 'dataType'>
+./contract: type CapabilitiesByVersion = Readonly<Record<`${number}.${number}` | number, DatabaseCapabilities>>
 ./contract: type CapabilityKeysIn<Capabilities> = Capabilities extends readonly unknown[] ? Capabilities[number] : never
 ./contract: type CapabilityProvider = typeof CONNECTION | typeof DATABASE
 ./contract: type CheckExpressionRenderer = (input: CheckExpressionInput) => ReadonlyArray<CheckExpressionCandidate>
@@ -2316,6 +2330,28 @@
 ./errors: class SqlQueryError, static required method is(error: unknown): error is SqlQueryError
 ./errors: const UNIQUE_VIOLATION_SQLSTATE = "23505"
 ./errors: function isUniqueConstraintViolation(error: unknown): boolean
+./family/contract-entry: class PrismaSchemaContractEntry extends TsExpression
+./family/contract-entry: class PrismaSchemaContractEntry, constructor(path: string, module: string, lists: readonly string[])
+./family/contract-entry: class PrismaSchemaContractEntry, required method contractValue(exports: CapabilityListModuleExports): unknown
+./family/contract-entry: class PrismaSchemaContractEntry, required method importRequirements(): readonly ImportRequirement[]
+./family/contract-entry: class PrismaSchemaContractEntry, required method renderTypeScript(): string
+./family/contract-entry: class RequiredCapabilitiesList extends TsExpression
+./family/contract-entry: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
+./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
+./family/contract-entry: class RequiredCapabilitiesList, required method renderTypeScript(): string
+./family/contract-entry: class RequiredCapabilitiesList, required method valueIn(exports: CapabilityListModuleExports): unknown[]
+./family/contract-entry: class TypeScriptContractEntry extends TsExpression
+./family/contract-entry: class TypeScriptContractEntry, constructor(path: string)
+./family/contract-entry: class TypeScriptContractEntry, required method contractValue(): unknown
+./family/contract-entry: class TypeScriptContractEntry, required method importRequirements(): readonly ImportRequirement[]
+./family/contract-entry: class TypeScriptContractEntry, required method renderTypeScript(): string
+./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, fix: RequiredCapabilitiesFix): StructuredError
+./family/contract-entry: function exportOf(exports: CapabilityListModuleExports, name: string, module: string): unknown
+./family/contract-entry: function isOtherTypescriptExtension(extension: string): boolean
+./family/contract-entry: function prismaSchemaPathWithoutCapabilities(path: string, fix: RequiredCapabilitiesFix): StructuredError
+./family/contract-entry: function typescriptContractEntryWithCapabilities(path: string): StructuredError
+./family/contract-entry: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
+./family/contract-entry: type CapabilityListModuleExports = Readonly<Record<string, unknown>>
 ./family/control-adapter: function resolveIntrospectedColumnType(reported: ReportedSqlType, dataTypes: readonly DataType[]): Pick<SqlColumnIRInput, 'storedType' | 'storedTypeParams'>
 ./family/control-adapter: interface ExecuteRequestLowerer extends Lowerer
 ./family/control-adapter: interface ExecuteRequestLowerer, required method lowerToExecuteRequest(ast: AnyQueryAst | DdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
@@ -2390,6 +2426,7 @@
 ./family/control: function backfillOfDefaultedField(statements: readonly ResolvedMigrationStatement[], fromContract: ContractWithDomain | null, contract: Contract<SqlStorage>): SqlPlannerConflict | undefined
 ./family/control: function changeInContractSource(change: string): string
 ./family/control: function checkDatabasePoliciesHeld(family: SqlControlFamilyInstance, driver: SqlControlDriverInstance<string>, checked: DatabasePolicies): Promise<Result<void, MigrationRunnerFailure>>
+./family/control: function checkSpacesDatabaseCapabilities<TargetDetails>(perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TargetDetails>>, notProvided: (required: readonly string[]) => DatabaseCapabilitiesNotProvided | undefined): Result<void, SqlMigrationRunnerFailure>
 ./family/control: function checkSqlDefaultText(text: string): string | undefined
 ./family/control: function checkSqlExpressionText(text: string, quoting: SqlQuotingRules): string | undefined
 ./family/control: function columnTakesTemporaryValue(table: StorageTable, column: string): boolean
@@ -2401,6 +2438,7 @@
 ./family/control: function createMigrationPlan<TTargetDetails>(options: CreateSqlMigrationPlanOptions<TTargetDetails>): SqlMigrationPlan<TTargetDetails>
 ./family/control: function createSqlOperationsReader<TTargetDetails>(format: SqlTargetOperationsFormat): SqlOperationsReader<TTargetDetails>
 ./family/control: function createSqlTextSources(moduleSpecifier: string): SqlTextSources
+./family/control: function databaseCapabilitiesNotProvidedByVersion(input: { readonly database: string; readonly table: CapabilitiesByVersion; readonly required: readonly string[]; readonly databaseVersion: ParsedDatabaseVersion | undefined; readonly versionQuery: string; }): DatabaseCapabilitiesNotProvided | undefined
 ./family/control: function detectDestructiveChanges(from: SqlStorage | null, to: SqlStorage): readonly MigrationPlannerConflict[]
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
@@ -2417,6 +2455,7 @@
 ./family/control: function keyPathOf(path: JsonPath): JsonKeyPath | undefined
 ./family/control: function modelRenameStorageEffect(statement: ResolvedModelRenameStatement, fromContract: ContractWithDomain, contract: ContractWithDomain): Result<ModelStorageEffect, NoTable>
 ./family/control: function otherSpaceDeclaring(ownership: StatementOwnership, namespaceId: string): string | undefined
+./family/control: function parseDatabaseVersion(text: string): ParsedDatabaseVersion | undefined
 ./family/control: function parseJsonPath(text: string): Result<JsonPath, string>
 ./family/control: function partitionCallsByControlPolicy<TCall>(options: { readonly calls: readonly TCall[]; readonly contract: Contract<SqlStorage>; readonly resolveControlPolicySubject: (call: TCall) => ControlPolicySubject | undefined; readonly resolveFactoryName: (call: TCall) => string; }): { readonly kept: readonly TCall[]; readonly suppressions: readonly SuppressionRecord[]; }
 ./family/control: function partitionIssuesByControlPolicy<TIssue>(options: { readonly issues: readonly TIssue[]; readonly contract: Contract<SqlStorage>; readonly resolveControlPolicySubject: (issue: TIssue) => ControlPolicySubject | undefined; readonly resolveCreationFactoryName: (issue: TIssue) => string | undefined; }): { readonly plannable: readonly TIssue[]; readonly suppressions: readonly SuppressionRecord[]; }
@@ -2567,6 +2606,9 @@
 ./family/control: interface NoTable
 ./family/control: interface NoTable, readonly required property kind: 'noTable'
 ./family/control: interface NoTable, readonly required property model: ModelCoordinate
+./family/control: interface ParsedDatabaseVersion
+./family/control: interface ParsedDatabaseVersion, readonly required property label: string
+./family/control: interface ParsedDatabaseVersion, readonly required property version: readonly number[]
 ./family/control: interface PlanFieldEventOperationsOptions
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property codecHooks: ReadonlyMap<string, CodecControlHooks>
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property columnRenames: readonly ColumnRename[]
@@ -5645,6 +5687,7 @@
 ./schema-ir/types: class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode
 ./schema-ir/types: class SqlSchemaIR, constructor(input: SqlSchemaIRInput)
 ./schema-ir/types: class SqlSchemaIR, readonly optional property annotations?: SqlAnnotations
+./schema-ir/types: class SqlSchemaIR, readonly optional property databaseVersionText?: string | undefined
 ./schema-ir/types: class SqlSchemaIR, readonly required property get id(): string
 ./schema-ir/types: class SqlSchemaIR, readonly required property nodeKind: "sql-schema"
 ./schema-ir/types: class SqlSchemaIR, readonly required property tables: Readonly<Record<string, SqlTableIR>>
@@ -5739,6 +5782,7 @@
 ./schema-ir/types: interface SqlForeignKeyIRInput, readonly required property referencedTable: string
 ./schema-ir/types: interface SqlSchemaIRInput
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property annotations?: SqlAnnotations
+./schema-ir/types: interface SqlSchemaIRInput, readonly optional property databaseVersionText?: string | undefined
 ./schema-ir/types: interface SqlSchemaIRInput, readonly required property tables: Record<string, SqlTableIR | SqlTableIRInput>
 ./schema-ir/types: interface SqlTableIRInput
 ./schema-ir/types: interface SqlTableIRInput, readonly optional property annotations?: SqlAnnotations

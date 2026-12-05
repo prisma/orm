@@ -482,6 +482,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'index-types',
             'normal-form',
             'referential-action-sql',
+            'required-capabilities',
             'resolve-storage-table',
             'sql-expression',
             'types',
@@ -561,6 +562,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/family-sql',
           entry: 'family',
           subpaths: [
+            'contract-entry',
             'control',
             'control-adapter',
             'diff',

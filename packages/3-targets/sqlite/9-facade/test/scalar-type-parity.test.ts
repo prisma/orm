@@ -11,6 +11,10 @@ import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../src/contract/contract-capabilities';
 
 const stack = createControlStack({
   family: sql,
@@ -43,7 +47,7 @@ function emit() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriverCapabilities]),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
     }),

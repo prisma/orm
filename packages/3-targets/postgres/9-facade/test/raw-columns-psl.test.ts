@@ -22,9 +22,7 @@ const stack = createControlStack({
 function emit(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'raw-columns.psl',
-    context: contractSourceContextFromControlStack(stack, {
-      capabilities: [...postgres18, ...postgresDriver],
-    }),
+    context: contractSourceContextFromControlStack(stack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -32,7 +30,7 @@ function emit(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }),

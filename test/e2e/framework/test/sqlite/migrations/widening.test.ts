@@ -1,5 +1,13 @@
 import { datetimeColumn } from '@prisma/orm-sqlite/adapter/column-types';
-import { defineContract, field, model, now, sql } from '@prisma/orm-sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  now,
+  sql,
+  sqlite3_38,
+  sqliteDriver,
+} from '@prisma/orm-sqlite/contract-builder';
 import { describe, expect, it } from 'vitest';
 import { applyMigration, applyMigrationExpectingFailure, int, text } from './harness';
 
@@ -10,9 +18,11 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text, bio: text } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', { fields: { id: int.id(), name: text, bio: text.optional() } }),
           },
@@ -38,9 +48,11 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text.optional() } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text } }) },
         }),
         policy: WIDENING,
@@ -55,9 +67,11 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigrationExpectingFailure(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text.optional() } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text } }) },
         }),
         policy: WIDENING,
@@ -85,11 +99,13 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             Setting: model('Setting', { fields: { id: int.id(), status: text.default('draft') } }),
           },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             Setting: model('Setting', { fields: { id: int.id(), status: text.default('active') } }),
           },
@@ -119,6 +135,7 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', {
               fields: {
@@ -149,6 +166,7 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', {
               fields: {
@@ -179,6 +197,7 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     ["sql`'x'`", sql`'x'`],
   ])('plans no operation once %s has been applied', async (_label, columnDefault) => {
     const contract = defineContract({
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
       models: {
         User: model('User', {
           fields: {
@@ -201,6 +220,7 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', {
               fields: { id: int.id(), nickname: text.default('old') },
@@ -208,6 +228,7 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
           },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', {
               fields: { id: int.id(), nickname: text.default("It's") },
@@ -232,9 +253,11 @@ describe('SQLite Migration E2E - Widening operations (recreate-table)', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text, email: text } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', { fields: { id: int.id(), name: text, email: text.optional() } }),
           },

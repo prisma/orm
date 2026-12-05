@@ -40,6 +40,7 @@ import {
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import { ifDefined } from '@internal/utils/defined';
@@ -53,6 +54,7 @@ import {
   type PrismaTableName,
   prismaTablesMissingSummary,
 } from '../prisma-tables';
+import { sqliteCapabilitiesByVersion } from '../server-version';
 import { quoteIdentifier } from '../sql-utils';
 import {
   dependentObjects,
@@ -68,6 +70,10 @@ import {
   unexpectedColumnObjects,
   unexpectedColumnsSummary,
 } from './blocking-objects';
+import {
+  ensureSqliteDatabaseProvidesCapabilities,
+  sqliteDatabaseCapabilitiesNotProvidedHook,
+} from './database-capabilities';
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
@@ -101,14 +107,21 @@ function ensureNoSpaceDeclaresReservedTable(
   }
 }
 
+/**
+ * @param capabilitiesByVersion The table the runner checks the database against; tests pass one whose rows differ.
+ */
 export function createSqliteMigrationRunner(
   family: SqlControlFamilyInstance,
+  capabilitiesByVersion: CapabilitiesByVersion = sqliteCapabilitiesByVersion,
 ): SqlMigrationRunner<SqlitePlanTargetDetails> {
-  return new SqliteMigrationRunner(family);
+  return new SqliteMigrationRunner(family, capabilitiesByVersion);
 }
 
 class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetails> {
-  constructor(private readonly family: SqlControlFamilyInstance) {}
+  constructor(
+    private readonly family: SqlControlFamilyInstance,
+    private readonly capabilitiesByVersion: CapabilitiesByVersion,
+  ) {}
 
   /**
    * Apply the plan against an already-open connection without managing
@@ -183,6 +196,9 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         actualSchema: schemaNode,
         strict: options.strictVerification ?? true,
         frameworkComponents: options.frameworkComponents,
+        databaseCapabilitiesNotProvided: sqliteDatabaseCapabilitiesNotProvidedHook(
+          this.capabilitiesByVersion,
+        ),
       });
       if (!schemaVerifyResult.ok) {
         return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', schemaVerifyResult.summary, {
@@ -233,6 +249,12 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       return ok({ perSpaceResults: [] });
     }
     ensureNoSpaceDeclaresReservedTable(perSpaceOptions);
+    const capabilitiesCheck = await ensureSqliteDatabaseProvidesCapabilities(
+      driver,
+      perSpaceOptions,
+      this.capabilitiesByVersion,
+    );
+    if (!capabilitiesCheck.ok) return capabilitiesCheck;
 
     // FK pragma toggle and the FK integrity check both span the outer
     // transaction: PRAGMA foreign_keys is a no-op inside a transaction, so the

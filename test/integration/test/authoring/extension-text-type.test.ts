@@ -123,7 +123,6 @@ async function author(schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
   return result.value;

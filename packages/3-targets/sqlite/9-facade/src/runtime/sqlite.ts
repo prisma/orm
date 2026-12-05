@@ -50,6 +50,7 @@ import { validateSqliteContract } from '../static/contract-from-json';
 import { buildSqliteStaticContext, type SqliteStaticContext } from '../static/sqlite-static';
 import { resolveOptionalSqliteBinding, resolveSqliteBinding } from './binding';
 import { SqliteRuntimeImpl } from './sqlite-runtime';
+import type { SqliteStackProvides } from './stack-capabilities';
 import { type SqliteTransactionOptions, validateTransactionOptions } from './transaction-options';
 
 export type SqliteTargetId = 'sqlite';
@@ -214,7 +215,9 @@ export type SqliteOptions<
 export default function sqlite<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
->(options: SqliteOptions<TContract, TCollections>): SqliteClient<TContract, TCollections> {
+>(
+  options: SqliteOptions<TContract, TCollections> & SqliteStackProvides<TContract>,
+): SqliteClient<TContract, TCollections> {
   const transactionOptions = validateTransactionOptions(options.transactionOptions);
   const contract = validateSqliteContract(options.contract);
   let binding = resolveOptionalSqliteBinding(options);

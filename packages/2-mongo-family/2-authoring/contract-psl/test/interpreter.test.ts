@@ -255,7 +255,6 @@ model Item {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: [],
     };
     const { symbolTable, diagnostics: symbolTableDiagnostics } = buildSymbolTable({
       defaultNamespaceId: '__unbound__',

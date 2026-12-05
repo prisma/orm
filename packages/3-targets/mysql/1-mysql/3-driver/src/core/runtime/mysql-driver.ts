@@ -17,6 +17,7 @@ import type {
 import { validateMysqlIsolationLevel } from '@internal/target-mysql/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { createPool, type Pool, type PoolConnection } from 'mariadb';
+import { mysqlDriverCapabilities } from '../capabilities';
 import { acquireClientQueryLock } from '../client-query-lock';
 import {
   type MysqlPoolOptions,
@@ -616,6 +617,7 @@ export class MysqlDriver<TargetId extends string = 'mysql'>
 {
   readonly familyId = 'sql' as const;
   readonly targetId: TargetId;
+  readonly capabilities = mysqlDriverCapabilities;
   protected readonly holdsClient = false;
 
   #state: DriverState = { kind: 'unbound' };

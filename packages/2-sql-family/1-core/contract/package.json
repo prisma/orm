@@ -63,6 +63,7 @@
     "./index-types": "./dist/index-types.mjs",
     "./normal-form": "./dist/normal-form.mjs",
     "./referential-action-sql": "./dist/referential-action-sql.mjs",
+    "./required-capabilities": "./dist/required-capabilities.mjs",
     "./resolve-storage-table": "./dist/resolve-storage-table.mjs",
     "./sql-expression": "./dist/sql-expression.mjs",
     "./types": "./dist/types.mjs",

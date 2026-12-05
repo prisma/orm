@@ -40,6 +40,7 @@ export default definePrismaConfig({
         output: '../1-target/src/contract.json',
         target: sqlite,
         createNamespace: sqliteCreateNamespace,
+        requiredCapabilities: [],
       }),
       typesModule: '#contract-types',
     },

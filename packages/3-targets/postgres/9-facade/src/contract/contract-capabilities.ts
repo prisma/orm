@@ -1,7 +1,5 @@
 import { postgresDriverCapabilities } from '@internal/driver-postgres/capabilities';
-import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
-import { postgresError } from '../errors';
 import { defaultRequiredCapabilityLists } from './default-required-capability-lists';
 
 /** The capabilities PostgreSQL 15 provides, as keys for `requiredCapabilities`. */
@@ -55,62 +53,4 @@ export function recordDefaultRequiredCapabilities(contract: object): void {
 /** Whether `contract` was built with `defaultRequiredCapabilities`, because its source listed none. Prisma 8.0 removes it. */
 export function hasDefaultRequiredCapabilities(contract: unknown): boolean {
   return typeof contract === 'object' && contract !== null && contractsWithDefault().has(contract);
-}
-
-function describeEntry(entry: unknown): string {
-  switch (typeof entry) {
-    case 'string':
-      return JSON.stringify(entry);
-    case 'bigint':
-      return `${entry}n`;
-    case 'function':
-      return 'a function';
-    case 'object':
-      return entry === null ? 'null' : describeObject(entry);
-    default:
-      return String(entry);
-  }
-}
-
-function describeObject(entry: object): string {
-  try {
-    return JSON.stringify(entry) ?? 'an object';
-  } catch {
-    return 'an object';
-  }
-}
-
-function refuseList(message: string): never {
-  throw postgresError('CONTRACT.ARGUMENT_INVALID', message);
-}
-
-/**
- * `required`, refusing a list that is missing, empty, not a list, or holds an entry that is not a string. `where` names where the author writes the list, for the refusal.
- */
-export function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(
-  required: Required | undefined,
-  where: string,
-): Required {
-  if (required === undefined) {
-    refuseList(
-      `State the capabilities your contract requires in requiredCapabilities ${where}. The list is missing.`,
-    );
-  }
-  if (!Array.isArray(required)) {
-    refuseList(
-      `requiredCapabilities ${where} is not a list. State the capabilities your contract requires as a list of capability keys.`,
-    );
-  }
-  if (required.length === 0) {
-    refuseList(
-      `State the capabilities your contract requires in requiredCapabilities ${where}. The list is empty.`,
-    );
-  }
-  const notAKey = required.findIndex((key) => typeof key !== 'string');
-  if (notAKey >= 0) {
-    refuseList(
-      `requiredCapabilities ${where} lists ${describeEntry(required[notAKey])}, which is not a capability key. A capability key is a string, such as \`db.returning\`.`,
-    );
-  }
-  return required;
 }

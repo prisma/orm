@@ -1,9 +1,6 @@
 import type { DatabaseCapabilities } from '@internal/sql-contract/capability-providers';
 import type { PostgresVersion } from './server-version-range';
 
-/** For each PostgreSQL version, the database capabilities that version provides. */
-export type CapabilitiesByVersion = Readonly<Record<number, DatabaseCapabilities>>;
-
 const postgres15Capabilities = Object.freeze([
   'db.checkConstraint',
   'db.defaultInInsert',
@@ -32,4 +29,4 @@ export const postgresCapabilitiesByVersion = {
   16: postgres15Capabilities,
   17: postgres15Capabilities,
   18: postgres15Capabilities,
-} as const satisfies Record<PostgresVersion, CapabilitiesByVersion[number]>;
+} as const satisfies Record<PostgresVersion, DatabaseCapabilities>;
