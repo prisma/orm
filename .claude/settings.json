@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/enforce-tools.mjs"
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/scripts/enforce-tools.mjs"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/format-ts.mjs"
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/scripts/format-ts.mjs"
           }
         ]
       }
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/worktree-create.mjs"
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/scripts/worktree-create.mjs"
           }
         ]
       }
