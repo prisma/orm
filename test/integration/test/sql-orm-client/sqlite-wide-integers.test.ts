@@ -154,9 +154,9 @@ describe('a SQLite BigInt column holding integers past the safe range', () => {
       const { entries } = collections();
       await entries.create({ id: 21, ledgerId: 2, amount: 1n });
       await expect(
-        entries.where((entry) => entry['id']!.eq(21)).update({ amount: value }),
+        entries.where((entry) => entry['id']!.eq(21)).updateFirst({ amount: value }),
       ).rejects.toMatchObject(refusal);
-      await entries.where((entry) => entry['id']!.eq(21)).delete();
+      await entries.where((entry) => entry['id']!.eq(21)).deleteFirst();
     });
 
     it('is refused by a filter', async () => {

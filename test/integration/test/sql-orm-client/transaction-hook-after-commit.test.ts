@@ -89,7 +89,7 @@ describe('an ORM write whose transaction activityEnded hook throws after COMMIT'
         namespaceId,
       });
 
-      await expect(users.where({ name: 'Stale' }).update({ name: 'Updated' })).rejects.toBe(
+      await expect(users.where({ name: 'Stale' }).updateFirst({ name: 'Updated' })).rejects.toBe(
         hookError,
       );
 
@@ -143,7 +143,9 @@ describe('an ORM write whose transaction activityEnded hook throws after ROLLBAC
         namespaceId,
       });
 
-      await expect(users.where({ id: 1 }).update({ name: 'Updated' })).rejects.toBe(writeError);
+      await expect(users.where({ id: 1 }).updateFirst({ name: 'Updated' })).rejects.toBe(
+        writeError,
+      );
 
       const check = new DatabaseSync(path);
       try {

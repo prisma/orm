@@ -183,8 +183,8 @@ export function describeOrmWrites(server: LiveServer): void {
             conflictOn: { email: 'a@example.com' },
           });
         expect({
-          updated: await db.orm.User.where({ id: user.id }).update({ role: 'ADMIN' }),
-          missing: await db.orm.User.where({ id: 99 }).update({ role: 'ADMIN' }),
+          updated: await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' }),
+          missing: await db.orm.User.where({ id: 99 }).updateFirst({ role: 'ADMIN' }),
           upserted: await upsertAdmin(),
           created: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'USER' },
@@ -197,7 +197,7 @@ export function describeOrmWrites(server: LiveServer): void {
             conflictOn: { email: 'b@example.com' },
           }),
           counted: await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' }),
-          deleted: await db.orm.User.where({ id: user.id }).delete(),
+          deleted: await db.orm.User.where({ id: user.id }).deleteFirst(),
           remaining: await db.orm.User.select('email', 'role').all(),
         }).toEqual({
           updated: { id: 1, email: 'a@example.com', role: 'ADMIN' },
@@ -298,7 +298,7 @@ export function describeOrmWrites(server: LiveServer): void {
           verifyContractSignature: false,
           middleware: [otherSessionSetsAdmin],
         });
-        expect(await db.orm.User.where({ id: 3 }).update({ role: 'ADMIN' })).toEqual({
+        expect(await db.orm.User.where({ id: 3 }).updateFirst({ role: 'ADMIN' })).toEqual({
           id: 3,
           email: 'c@example.com',
           role: 'ADMIN',
@@ -452,6 +452,77 @@ export function describeOrmWrites(server: LiveServer): void {
         });
         const refusal = await db.orm.Note.where({ authorId: 1 })
           .updateAll((note, { fns }) => ({
+            id: fns.raw`${note.id} + 10`.returns('mysql/int@1'),
+          }))
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          );
+        const sent = statements.splice(0);
+        expect({
+          refusal,
+          sent,
+          stored: await db.orm.Note.select('id', 'body', 'summary', 'authorId')
+            .orderBy((note) => note.id.asc())
+            .all(),
+        }).toEqual({
+          refusal: expect.objectContaining({ code: 'ORM.CAPABILITY_MISSING' }),
+          sent: [],
+          stored: [
+            { id: 1, body: 'a', summary: null, authorId: 1 },
+            { id: 2, body: 'b', summary: 's', authorId: 1 },
+            { id: 3, body: 'c', summary: null, authorId: 2 },
+          ],
+        });
+      });
+    });
+
+    it('updateFirst sets a plain value, a column and raw SQL from a callback and returns the row', async () => {
+      await withSeededDatabase(server, notes, async (url) => {
+        const statements: string[] = [];
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          middleware: [recorder(statements)],
+        });
+        const updated = await db.orm.Note.where({ id: 1 })
+          .select('id', 'body', 'summary', 'authorId')
+          .updateFirst((note, { fns }) => ({
+            summary: note.body,
+            body: 'Edited',
+            authorId: fns.raw`${note.authorId} + 10`.returns('mysql/int@1'),
+          }));
+        const sent = statements.splice(0);
+        expect({
+          updated,
+          sent,
+          stored: await db.orm.Note.orderBy((note) => note.id.asc()).all(),
+        }).toEqual({
+          updated: { id: 1, body: 'Edited', summary: 'a', authorId: 11 },
+          sent: [
+            'SELECT `Note`.`id` AS `id` FROM `Note` WHERE `Note`.`id` = ?1',
+            'UPDATE `Note` SET `summary` = `Note`.`body`, `body` = ?1, `authorId` = `Note`.`authorId` + 10 WHERE (`Note`.`id` = ?2 AND `Note`.`id` = ?3)',
+            'SELECT `Note`.`id` AS `id`, `Note`.`body` AS `body`, `Note`.`summary` AS `summary`, `Note`.`authorId` AS `authorId` FROM `Note` WHERE `Note`.`id` = ?1',
+          ],
+          stored: [
+            { id: 1, body: 'Edited', summary: 'a', authorId: 11 },
+            { id: 2, body: 'b', summary: 's', authorId: 1 },
+            { id: 3, body: 'c', summary: null, authorId: 2 },
+          ],
+        });
+      });
+    });
+
+    it('updateFirst refuses a callback that sets the key column by an expression, before any statement', async () => {
+      await withSeededDatabase(server, notes, async (url) => {
+        const statements: string[] = [];
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          middleware: [recorder(statements)],
+        });
+        const refusal = await db.orm.Note.where({ id: 1 })
+          .updateFirst((note, { fns }) => ({
             id: fns.raw`${note.id} + 10`.returns('mysql/int@1'),
           }))
           .then(

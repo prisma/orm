@@ -17,7 +17,7 @@ const namesReservedIn80 = [
   'createAll',
   'createAndCount',
   'cursor',
-  'delete',
+  'deleteFirst',
   'deleteAll',
   'deleteAndCount',
   'distinct',
@@ -36,7 +36,7 @@ const namesReservedIn80 = [
   'orderBy',
   'prepared',
   'select',
-  'update',
+  'updateFirst',
   'updateAll',
   'updateAndCount',
   'upsert',
@@ -221,7 +221,8 @@ describe('a contributed aggregate operation', () => {
     'hasOwnProperty',
     'isPrototypeOf',
     'propertyIsEnumerable',
-  ])('named %s, a member every object inherits, is refused at composition', (operation) => {
+    'then',
+  ])('named %s, a member every object or promise has, is refused at composition', (operation) => {
     const context = contextWith([operationNamed(operation)]);
 
     expect(() => orm({ runtime: createMockRuntime(), context })).toThrow(

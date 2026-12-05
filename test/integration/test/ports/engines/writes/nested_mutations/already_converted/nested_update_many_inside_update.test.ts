@@ -1,3 +1,4 @@
+import type { MutationUpdateInput } from '@internal/sql-orm-client';
 import { describe, expect, it } from 'vitest';
 import { type PortContext, timeouts, withPostgresPort } from '../../../../../_harness/postgres';
 import manyToManyJson from '../_fixture/many_to_many/generated/contract.json' with { type: 'json' };
@@ -14,7 +15,7 @@ import requiredChildJson from '../_fixture/parent_to_many_child_to_one_required/
 };
 
 type Db = PortContext<Contract>['db'];
-type ChildrenUpdate = NonNullable<Parameters<Db['public']['Parent']['update']>[0]['childrenOpt']>;
+type ChildrenUpdate = NonNullable<MutationUpdateInput<Contract, 'Parent'>['childrenOpt']>;
 
 async function updateFirstParent(db: Db, childrenOpt: ChildrenUpdate) {
   const parent = await db.public.Parent.select('id').create({
@@ -38,7 +39,7 @@ async function updateFirstParent(db: Db, childrenOpt: ChildrenUpdate) {
       ]),
   });
 
-  await db.public.Parent.where(parent).update({ childrenOpt });
+  await db.public.Parent.where(parent).updateFirst({ childrenOpt });
 
   return db.public.Parent.select('p')
     .include('childrenOpt', (children) =>
@@ -75,7 +76,7 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_update_
         const parent = await db.public.Parent.select('id').create({ p: 'p1', p_1: 'p', p_2: '1' });
 
         await expect(
-          db.public.Parent.where(parent).update({
+          db.public.Parent.where(parent).updateFirst({
             p: 'p2',
             // @ts-expect-error
             childOpt: (child) => child.where({ c: 'c' }).updateAll({ c: 'newC' }),

@@ -261,7 +261,7 @@ withTempDir(({ createTempDir }) => {
             .join('\n');
           expect(advice).toContain(expected.text);
           expect(advice).toContain(
-            `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`, run \`node ${relative(ctx.testDir, migrationTs)}`,
+            `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`; then run \`node ${relative(ctx.testDir, migrationTs)}`,
           );
           expect(advice).toContain('db migrate');
           expect(advice).not.toContain('--convert');
@@ -295,7 +295,7 @@ withTempDir(({ createTempDir }) => {
           .nextActions.map(({ label }) => label)
           .join('\n');
         expect(unconvertedAdvice).toContain(
-          `\`${relative(ctx.testDir, migrationTs)}\` changes field "User.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values there, run \`node ${relative(ctx.testDir, migrationTs)}`,
+          `\`${relative(ctx.testDir, migrationTs)}\` changes field "User.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values; then run \`node ${relative(ctx.testDir, migrationTs)}`,
         );
         expect(query(ctx.dbPath, `SELECT id, age FROM "User" ORDER BY id`)).toEqual([
           { id: 1, age: 'ten' },
@@ -354,9 +354,10 @@ withTempDir(({ createTempDir }) => {
           `The value 'ten' of column "age" on "User" is still stored as text, which INTEGER cannot hold. The failed apply changed nothing.`,
         );
         const advice = error.nextActions.map(({ label }) => label).join('\n');
-        const followed = /delete `([^`]+)`.*?plan it again with `\S+ migration plan ([^`]+)`/i.exec(
-          advice,
-        );
+        const followed =
+          /delete `([^`]+)`.*?plan the migration again with `\S+ migration plan ([^`]+)`/i.exec(
+            advice,
+          );
         expect(followed, advice).not.toBeNull();
         const [, directory = '', command = ''] = followed ?? [];
         expect(query(ctx.dbPath, `SELECT id, age FROM "User" ORDER BY id`)).toEqual([
@@ -439,7 +440,7 @@ withTempDir(({ createTempDir }) => {
         );
         expect(castFailed).not.toContain('The conversion of field');
         expect(castFailed).toContain(
-          'changes field "User.nickname" with the database\'s cast, which met a value it cannot cast: replace that cast with your own conversion of the values there',
+          'changes field "User.nickname" with the database\'s cast, which met a value it cannot cast: replace that cast with your own conversion of the values',
         );
 
         exec(

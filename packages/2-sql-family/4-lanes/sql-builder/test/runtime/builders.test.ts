@@ -63,7 +63,7 @@ const stubBase = {
     ...booleanCodecDescriptors,
     descriptorFor: (codecId: string) => (registeredCodecIds.has(codecId) ? {} : undefined),
   },
-  queryOperations: { entries: () => ({}) },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],

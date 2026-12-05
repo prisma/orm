@@ -10,7 +10,15 @@ import {
   renameCollection,
   setValidation,
 } from '../src/core/migrations/migration-factories';
-import { execute, failureFields, makeHarness } from './mongo-runner-harness';
+import { executeFromMigrationDirectory, failureFields, makeHarness } from './mongo-runner-harness';
+
+/** Runs `ops` as an application migration on disk, whose migration.ts the advice can name. */
+const execute = (
+  harness: Parameters<typeof executeFromMigrationDirectory>[0],
+  ops: Parameters<typeof executeFromMigrationDirectory>[1],
+  executionChecks?: Parameters<typeof executeFromMigrationDirectory>[3],
+) =>
+  executeFromMigrationDirectory(harness, ops, { dirName: '20261201T0000_change' }, executionChecks);
 
 describe('MongoMigrationRunner, a copy in a data transform that the target collection rejects', () => {
   const rejected = () =>
@@ -36,7 +44,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation data_transform.move User to members failed: the validator of collection members rejected a document the copy wrote',
-      why: "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline in the migration's migration.ts so the documents it writes fit the validator, run the file with node, then run the command again. The operations that ran before the failure stay applied.",
+      why: "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
       meta: {
         operationId: 'data_transform.move User to members',
         mongoCode: 121,
@@ -59,7 +67,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection members: add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents. Run the file with node, then run the command again. The operations that ran before the failure stay applied.",
+      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection members: in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents. Then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
     );
   });
 
@@ -69,7 +77,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
     });
     const advice = (collection: string) =>
-      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run the file with node, then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator, run the file with node, then run the command again. The operations that ran before the failure stay applied.`;
+      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.`;
 
     it.each([
       [
@@ -159,7 +167,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      "A later operation of this migration removes the validator of collection members: add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy does not have to fit the validator that is then removed.",
+      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration removes the validator of collection members: in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy does not have to fit the validator that is then removed. Then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
     );
   });
 
@@ -202,7 +210,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'Document failed validation. The rejected document has _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0"): find it with db.getCollection("users").find({ _id: ObjectId("6650a1b2c3d4e5f6a7b8c9d0") }) in mongosh. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so fix that document in its source and run the command again, or change the pipeline in the migration\'s migration.ts so the documents it writes fit the validator, run the file with node, then run the command again.',
+      'Document failed validation. The rejected document has _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0"): find it with db.getCollection("users").find({ _id: ObjectId("6650a1b2c3d4e5f6a7b8c9d0") }) in mongosh. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so fix that document in its source and run the command again, or change the pipeline in the migration\'s migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again.',
     );
   });
 
@@ -326,7 +334,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       message:
         'Operation data_transform.move User to members failed: the validator of collection archive.members rejected a document the copy wrote',
       why: expect.stringContaining(
-        "If a later validator update checks the documents of collection archive.members against a new validator, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents, and run the file with node, then run the command again. Otherwise change the pipeline",
+        "If a later validator update checks the documents of collection archive.members against a new validator, in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents; then run that migration.ts with node; then run the command again. Otherwise change the pipeline",
       ),
     });
   });
@@ -373,5 +381,52 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         'Operation data_transform.move User to members failed: MongoDB error 11000 (DuplicateKey): E11000 duplicate key error',
       why: expect.not.stringContaining('bypassDocumentValidation'),
     });
+  });
+});
+
+describe("MongoMigrationRunner, a copy that fails in an extension's migration", () => {
+  const fail = (extra: Record<string, unknown>) =>
+    new MongoServerError({
+      ok: 0,
+      code: 121,
+      codeName: 'DocumentValidationFailure',
+      errmsg: 'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+      ...extra,
+    });
+  const copy = dataTransform('move User to members', {
+    run: () =>
+      rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
+  });
+  const whyOf = async (error: MongoServerError) => {
+    const harness = makeHarness();
+    harness.driver.failAggregateWith(error);
+    const result = await executeFromMigrationDirectory(harness, [copy], {
+      dirName: '20261201T0000_audit',
+      spaceId: 'audit',
+    });
+    return failureFields(result.assertNotOk()).why;
+  };
+
+  it('names no migration.ts, and says to fix the documents in the database', async () => {
+    expect([
+      await whyOf(fail({})),
+      await whyOf(
+        fail({
+          errInfo: { failingDocumentId: new ObjectId('6650a1b2c3d4e5f6a7b8c9d0'), details: {} },
+        }),
+      ),
+      await whyOf(
+        new MongoServerError({
+          ok: 0,
+          code: 11000,
+          codeName: 'DuplicateKey',
+          errmsg: 'E11000 duplicate key error',
+        }),
+      ),
+    ]).toEqual([
+      'MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the documents the copy reads so they fit the validator; then run the command again. The operations that ran before the failure stay applied.',
+      'MongoDB error 121 (DocumentValidationFailure): Document failed validation. The rejected document has _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0"): find it with db.getCollection("users").find({ _id: ObjectId("6650a1b2c3d4e5f6a7b8c9d0") }) in mongosh. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix that document in its source so it fits the validator; then run the command again. The operations that ran before the failure stay applied.',
+      'Documents the copy wrote before the error stay in collection members. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
+    ]);
   });
 });

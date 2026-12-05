@@ -1,10 +1,13 @@
 import type { Contract } from '@internal/contract/types';
 import type {
   ExtractCodecTypes,
+  QueryOperationNames,
+  QueryOperationOverloads,
+  QueryOperationsNamed,
   QueryOperationTypesBase,
   SqlStorage,
 } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
+import type { SqlOperationEntry, SqlQueryOperations } from '@internal/sql-operations';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { structuredError } from '@internal/utils/structured-error';
@@ -43,17 +46,24 @@ type CodecTypes = Record<string, { readonly input: unknown }>;
 
 export type BooleanCodecId<CT extends CodecTypes> = CodecIdsWithTrait<CT, ['boolean']>;
 
+const booleanCodecIds = new WeakMap<ExecutionContext, string>();
+
 export function booleanCodecIdOf<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
 ): BooleanCodecId<ExtractCodecTypes<TContract>> {
-  const descriptor = [...context.codecDescriptors.values()].find(({ traits }) =>
-    traits.includes('boolean'),
-  );
-  assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
+  let codecId = booleanCodecIds.get(context);
+  if (codecId === undefined) {
+    const descriptor = [...context.codecDescriptors.values()].find(({ traits }) =>
+      traits.includes('boolean'),
+    );
+    assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
+    codecId = descriptor.codecId;
+    booleanCodecIds.set(context, codecId);
+  }
   return blindCast<
     BooleanCodecId<ExtractCodecTypes<TContract>>,
     'the descriptor registry of a context is built from its contract, so its codec with the boolean trait is the one the contract codec types name'
-  >(descriptor.codecId);
+  >(codecId);
 }
 
 export type BooleanCodecType<CT extends CodecTypes, N extends boolean = boolean> = {
@@ -83,14 +93,19 @@ export type Subquery<RowType extends Record<string, ScopeField>> = {
   getRowFields(): Record<string, ScopeField>;
 };
 
-/** What the function surface reads from a query context: the codec types and the registered query operations. */
+/** What the function surface reads from a query context: the codec types and the registered query operations, one record for each package that contributes some. */
 export type FunctionsContext = {
   readonly codecTypes: CodecTypesBase;
   readonly queryOperationTypes: QueryOperationTypesBase;
 };
 
+type ImplOf<Op> = Op extends { readonly impl: infer Impl } ? Impl : never;
+
+/** Each operation under its name; two packages' operations with one name become overloads of one function. */
 type DeriveExtFunctions<OT extends QueryOperationTypesBase> = {
-  [K in keyof OT]: OT[K]['impl'];
+  [Name in QueryOperationNames<OT>]: QueryOperationOverloads<
+    ImplOf<QueryOperationsNamed<OT, Name>>
+  >;
 };
 
 /** The codec's raw `input` type, which a comparison falls back to when no operand is a column. */
@@ -336,11 +351,71 @@ function createBuiltinFunctions(rawCodecInferer: RawCodecInferer, booleanCodecId
   } satisfies Record<keyof BuiltinFunctions<CodecTypes>, unknown>;
 }
 
+function isListArgument(argument: Expression<ScopeField>): boolean {
+  return argument.returnType.many === true || codecOf(argument)?.many === true;
+}
+
+function describeArgument(argument: unknown): string {
+  if (isExpression(argument)) {
+    return isListArgument(argument)
+      ? `a list of codec "${argument.returnType.codecId}"`
+      : `codec "${argument.returnType.codecId}"`;
+  }
+  if (argument === null || argument === undefined) return `${argument}, which has no codec`;
+  if (Array.isArray(argument)) return 'an array, which has no codec';
+  const kind = typeof argument;
+  return `${kind === 'object' ? 'an' : 'a'} ${kind}, which has no codec`;
+}
+
+function whatOperationsApplyTo(name: string, operations: SqlQueryOperations): readonly string[] {
+  const codecIds = [...operations.byCodecId]
+    .filter(([, named]) => named.has(name))
+    .map(([codecId]) => `codec "${codecId}"`);
+  const forLists = operations.byName.get(name)?.some((entry) => entry.self?.many === true);
+  return forLists ? [...codecIds, 'list fields'] : codecIds;
+}
+
+/**
+ * The operation among those with one name that `fns.<name>` calls with these arguments: the one for the codec of the first argument, or for list fields when it is a list. When that chooses none, the only operation an extension provides under the name, so a call an extension's user wrote keeps its meaning when the target later adds an operation of that name for another codec.
+ */
+function operationForFirstArgument(
+  name: string,
+  candidates: readonly SqlOperationEntry[],
+  operations: SqlQueryOperations,
+  first: unknown,
+): SqlOperationEntry {
+  const byCodec = isExpression(first)
+    ? isListArgument(first)
+      ? candidates.find((candidate) => candidate.self?.many === true)
+      : operations.byCodecId.get(first.returnType.codecId)?.get(name)
+    : undefined;
+  if (byCodec !== undefined) return byCodec;
+  const [onlyFromAnExtension, ...moreFromExtensions] = operations.fromExtensions.get(name) ?? [];
+  if (onlyFromAnExtension !== undefined && moreFromExtensions.length === 0) {
+    return onlyFromAnExtension;
+  }
+  const appliesTo = whatOperationsApplyTo(name, operations);
+  throw structuredError(
+    'RUNTIME.ARGUMENT_INVALID',
+    `fns.${name} received a first argument of ${describeArgument(first)}. Several packages provide an operation named "${name}", and fns.${name} chooses one by the codec of its first argument: they apply to ${appliesTo.join(' or ')}. Pass a column or an expression of one of those as the first argument.`,
+    {
+      meta: {
+        helper: name,
+        argument: 'first',
+        received: describeArgument(first),
+        appliesTo,
+      },
+    },
+  );
+}
+
 /**
  * The function surface for a contract: the built-in functions, and each registered query operation's implementation under its name.
+ *
+ * An operation wins over a built-in function of its name; the registry refuses, from every package, the names the built-in functions have in 8.0. When several packages provide an operation with one name, each call chooses as `operationForFirstArgument` describes.
  */
 export function createFunctions<QC extends FunctionsContext>(
-  operations: Readonly<Record<string, SqlOperationEntry>>,
+  operations: SqlQueryOperations,
   rawCodecInferer: RawCodecInferer,
   booleanCodecId: string,
 ): Functions<QC> {
@@ -350,15 +425,20 @@ export function createFunctions<QC extends FunctionsContext>(
     blindCast<Functions<QC>, 'proxy exposes built-in and registered SQL functions dynamically'>({}),
     {
       get(_target, prop: string) {
+        const candidates = operations.byName.get(prop);
+        const [only, ...others] = candidates ?? [];
+        if (only !== undefined && others.length === 0) return only.impl;
+        if (candidates !== undefined && only !== undefined) {
+          return (...args: never[]) =>
+            operationForFirstArgument(prop, candidates, operations, args[0]).impl(...args);
+        }
+
         if (Object.hasOwn(builtins, prop)) {
           return blindCast<
             Record<string, unknown>,
             'built-in function names are checked as own properties'
           >(builtins)[prop];
         }
-
-        const op = operations[prop];
-        if (op) return op.impl;
         return undefined;
       },
     },

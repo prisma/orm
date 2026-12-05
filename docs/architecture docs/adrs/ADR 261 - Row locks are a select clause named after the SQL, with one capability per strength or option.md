@@ -12,7 +12,7 @@ A transaction that reads a row, decides from it, and then writes it back can loc
 await db.transaction(async (tx) => {
   const product = await tx.orm.public.Product.where({ id: productId }).forUpdate().first();
   if (product !== null && product.stock > 0) {
-    await tx.orm.public.Product.where({ id: productId }).update({ stock: product.stock - 1 });
+    await tx.orm.public.Product.where({ id: productId }).updateFirst({ stock: product.stock - 1 });
   }
 });
 ```

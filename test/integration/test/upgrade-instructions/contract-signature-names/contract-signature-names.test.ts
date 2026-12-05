@@ -408,8 +408,9 @@ describe.each(AUDIENCES)(
 
       const stderr = runFailing(script, root);
 
-      expect(stderr).toContain('the `typescript` package it found, version 7.0.2, has no compiler');
-      expect(stderr).toContain('The script needs TypeScript 5 or 6.');
+      expect(stderr).toContain(
+        'This script reads code with the TypeScript compiler, and the `typescript` package it found, version 7.0.2, has no compiler: the `typescript` package of TypeScript 7 exports only its version. The script needs TypeScript 5 or 6. There are two ways to give it one. The first changes nothing in the project: make an empty folder outside the project, write a `package.json` in it that holds `{"type": "module"}`, run `pnpm add typescript@5` in that folder, copy this script into it, and run the copy with the project folder as its argument: `node <folder>/contract-signature-names.ts <project folder>`. Without that `package.json`, Node prints a `MODULE_TYPELESS_PACKAGE_JSON` warning, which is harmless. The second installs TypeScript 5 in the project for the run: `pnpm add -D typescript@5`, with `-w` added at the root of a pnpm workspace. It changes `package.json` and the lockfile, so after the run put back the `typescript` version you had, with `pnpm add -D typescript@<your version>` (with `-w` again where you used it), or `pnpm remove typescript` if the project had none; do not use `git checkout` on those files, which would also undo the other uncommitted changes the upgrade made to them.',
+      );
       expect(stderr).toContain('The script changed no file.');
       expect(withoutModules(root)).toEqual(projectFiles);
     });

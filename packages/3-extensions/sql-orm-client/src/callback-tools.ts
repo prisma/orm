@@ -109,7 +109,7 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
 ): OrmFunctions<TContract> {
   type CT = ExtractCodecTypes<TContract>;
-  const operations = context.queryOperations.entries();
+  const operations = context.queryOperations;
   const booleanCodecId = booleanCodecIdOf(context);
   const fns = createFunctions<{
     readonly codecTypes: CT;
@@ -124,7 +124,7 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
         if (prop === 'raw') return raw;
         if (prop === 'and' || prop === 'or') return logical(fns[prop], booleanCodecId);
         const fn: unknown = Reflect.get(fns, prop);
-        if (typeof fn !== 'function' || !Object.hasOwn(operations, prop)) return fn;
+        if (typeof fn !== 'function' || !operations.byName.has(prop)) return fn;
         return (...args: unknown[]) => orderableValue(context, Reflect.apply(fn, undefined, args));
       },
     },

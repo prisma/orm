@@ -446,7 +446,7 @@ export class MysqlSqlRenderer {
         if (refusal !== undefined) {
           throw this.unsupported('write-reads-written-table', refusal, {
             why: `${this.target.displayName} refuses such a statement with its error 1093.`,
-            fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with update or delete. The filter is not checked again when the rows are written.',
+            fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with updateFirst or deleteFirst. The filter is not checked again when the rows are written.',
           });
         }
         return this.renderTableSource(source, ctx);

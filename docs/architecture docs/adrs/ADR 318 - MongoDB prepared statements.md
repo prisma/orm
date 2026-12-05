@@ -130,7 +130,7 @@ A placeholder kept on a scalar field is checked against it, in both `where` form
 
 ### Writes refuse a placeholder
 
-ORM writes run at once, so they cannot take a placeholder. `ormParam`, which every ORM value passes through, refuses one at any depth. A write on a collection whose `where` kept a placeholder (`where({ name: p.name }).deleteAll()`, and likewise `update`, `updateAll`, `updateAndCount`, `delete`, `deleteAndCount` and `upsert`) is refused with `ORM.ARGUMENT_INVALID` when the write is called, before anything is sent. The error names the write and the parameter (`meta: { name, method }`) and says to use the parameter only with `.prepared.all()`, `.prepared.first()` or `.prepared.firstOrThrow()`. A placeholder in `limit` or `offset` never reaches a write, because writes refuse `limit` and `offset` with `ORM.OPERATION_UNSUPPORTED`.
+ORM writes run at once, so they cannot take a placeholder. `ormParam`, which every ORM value passes through, refuses one at any depth. A write on a collection whose `where` kept a placeholder (`where({ name: p.name }).deleteAll()`, and likewise `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAndCount` and `upsert`) is refused with `ORM.ARGUMENT_INVALID` when the write is called, before anything is sent. The error names the write and the parameter (`meta: { name, method }`) and says to use the parameter only with `.prepared.all()`, `.prepared.first()` or `.prepared.firstOrThrow()`. A placeholder in `limit` or `offset` never reaches a write, because writes refuse `limit` and `offset` with `ORM.OPERATION_UNSUPPORTED`.
 
 ## The runtime is the only target, and the bridge is internal
 

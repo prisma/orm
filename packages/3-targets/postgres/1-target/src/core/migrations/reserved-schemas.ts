@@ -1,3 +1,4 @@
+import { changeInContractSource } from '@internal/family-sql/control';
 import { isPrismaSpace } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -35,4 +36,4 @@ export function reservedSchemaSummary({ namespaceId, schema }: ReservedSchemaUse
   return `Namespace "${namespaceId}" of this contract is the schema "${schema}", which is reserved for Prisma's own tables.`;
 }
 
-export const RESERVED_SCHEMA_WHY = `Prisma keeps its own tables in the schema "${PRISMA_TABLES_SCHEMA}", and the release candidates of Prisma 8 kept them in "${RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA}". A project's own tables never go in either, so that Prisma's tables are never mixed with them. Rename the namespace in the contract, emit the contract, and run the command again. If the database already has a schema of that name holding the project's tables, rename it to the new name first, with ALTER SCHEMA "<schema>" RENAME TO <new name>.`;
+export const RESERVED_SCHEMA_WHY = `Prisma keeps its own tables in the schema "${PRISMA_TABLES_SCHEMA}", and the release candidates of Prisma 8 kept them in "${RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA}". A project's own tables never go in either, so that Prisma's tables are never mixed with them. Pick a new name for the namespace. If the database already has a schema "<schema>" holding the project's tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then ${changeInContractSource('rename the namespace to the new name')}; then run the command again.`;

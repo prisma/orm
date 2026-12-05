@@ -16,22 +16,22 @@
     "lint": "biome check . --error-on-warnings"
   },
   "dependencies": {
-    "@prisma/orm-family-sql": "workspace:8.0.0-rc.27",
-    "@prisma/orm-framework": "workspace:8.0.0-rc.27",
-    "@prisma/orm-sqlite": "workspace:8.0.0-rc.27",
-    "@prisma/orm-target-sqlite": "workspace:8.0.0-rc.27",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.27",
+    "@prisma/orm-family-sql": "workspace:8.0.0-rc.28",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.28",
+    "@prisma/orm-sqlite": "workspace:8.0.0-rc.28",
+    "@prisma/orm-target-sqlite": "workspace:8.0.0-rc.28",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.28",
     "arktype": "^2.2.9",
     "dotenv": "^17.4.2"
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
-    "@repo/prisma-bin": "workspace:8.0.0-rc.27",
-    "@repo/tsconfig": "workspace:8.0.0-rc.27",
+    "@repo/prisma-bin": "workspace:8.0.0-rc.28",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
-  "version": "8.0.0-rc.27"
+  "version": "8.0.0-rc.28"
 }

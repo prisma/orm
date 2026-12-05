@@ -44,11 +44,11 @@ function createFilteredRelationMutator<
     deleteAll() {
       return { kind: 'deleteAll', state: related.state };
     },
-    update(data: RelationMutationUpdateAllData<TContract, ModelName>) {
-      return { kind: 'update', state: related.state, data: { ...data } };
+    updateFirst(data: RelationMutationUpdateAllData<TContract, ModelName>) {
+      return { kind: 'updateFirst', state: related.state, data: { ...data } };
     },
-    delete() {
-      return { kind: 'delete', state: related.state };
+    deleteFirst() {
+      return { kind: 'deleteFirst', state: related.state };
     },
   };
 }
@@ -140,10 +140,10 @@ export function isRelationMutationDescriptor(
   }
 
   const candidate = value as { kind?: unknown; state?: unknown; data?: unknown };
-  if (candidate.kind === 'update') {
+  if (candidate.kind === 'updateFirst') {
     return hasFilters(candidate.state) && isRecord(candidate.data);
   }
-  if (candidate.kind === 'delete') {
+  if (candidate.kind === 'deleteFirst') {
     return hasFilters(candidate.state);
   }
   return (

@@ -64,7 +64,7 @@ const OVERLAP_WHY = (advice: string) =>
   `MongoDB applies a migration's operations one at a time, without a transaction, and knows that an operation already ran only from the documents. An operation that reads a value another operation of the same migration writes acts on what that operation wrote: at once when it runs later, and when the migration runs again after a later operation stops. ${advice}`;
 
 const ENUM_TWO_MIGRATIONS =
-  'Make the change as two changes to the contract, and apply the first, by a migration or by db update, before you make the second: first move every value they swap or chain to a stored value the enum does not use; then move them to their final values.';
+  'Make the change as two changes to the contract source. First, move every value they swap or chain to a stored value the enum does not use; then run `prisma contract emit`; then apply that, by a migration or by db update. Second, move them to their final values; then run `prisma contract emit`; then apply that.';
 
 const NO_THIRD_BOOLEAN =
   'A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps.';
@@ -91,8 +91,20 @@ describe('MongoMigrationPlanner, enum value refusals', () => {
         kind: 'fieldRemovalRefused',
         summary:
           'Cannot remove enum value "Status.B": its stored value {"x":2} is not a string, a number or a boolean',
-        why: "The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum; keep the enum value in the contract.",
+        why: "The plan matches stored enum values by equality, and MongoDB's equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum. Put the enum value back in the contract source; then run `prisma contract emit`; then run the command again.",
       },
+    ]);
+  });
+
+  it('refuses a renamed enum value whose stored object changes, with each way out as a complete step', () => {
+    const result = plan({
+      from: users('from', statuses({ A: { x: 1 }, B: { x: 2 } }, 'mongo/document@1')),
+      to: users('to', statuses({ A: { x: 1 }, C: { x: 3 } }, 'mongo/document@1')),
+      schema: live,
+      statements: [renameValue('B', 'C')],
+    });
+    expect(refusal(result).map(({ why }) => why)).toEqual([
+      'The plan matches stored enum values by equality, and MongoDB\'s equality on an object depends on the order of its keys and on a list matches lists that contain it, so the plan cannot change the stored values of this enum. In the contract source, give "Status.C" the stored value {"x":2}, or put the enum value back and leave out this statement; then run `prisma contract emit`; then run the command again.',
     ]);
   });
 
@@ -160,7 +172,7 @@ describe('MongoMigrationPlanner, enum value refusals', () => {
     });
     expect(refusal(result).map(({ why }) => why)).toEqual([
       OVERLAP_WHY(
-        `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so keep the stored values of this enum in the contract, and leave out the statements that rename values of this enum.`,
+        `${NO_THIRD_BOOLEAN} A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so put back the stored values of this enum in the contract source; then run \`prisma contract emit\`; then run the command again without the statements that rename values of this enum.`,
       ),
     ]);
   });
