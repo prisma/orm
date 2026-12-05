@@ -1,8 +1,12 @@
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import type { MigrationEdge } from '@internal/migration-tools/graph';
 import { describe, expect, it } from 'vitest';
+import { CliStructuredError } from '../../src/utils/cli-errors';
 import {
   maskConnectionUrl,
+  readContractEnvelope,
   resolveContractPath,
   resolveMigrationPaths,
   sanitizeErrorMessage,
@@ -270,5 +274,23 @@ describe('toStructuralEdge', () => {
       'to',
     ]);
     expect(result.invariants).toEqual(['X', 'Y']);
+  });
+});
+
+describe('readContractEnvelope', () => {
+  it('throws CliStructuredError with CONTRACT.VALIDATION_FAILED on invalid JSON', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cli-contract-envelope-'));
+    const contractPath = join(dir, 'contract.json');
+    writeFileSync(contractPath, '{ invalid json', 'utf-8');
+    try {
+      await expect(
+        readContractEnvelope({ contract: { output: contractPath } }),
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof CliStructuredError && err.code === 'CONTRACT.VALIDATION_FAILED',
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
