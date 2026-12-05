@@ -8,6 +8,7 @@ import type {
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { isExpression } from '@internal/sql-relational-core/expression';
+import { bindParameterLimitOfTarget } from '@internal/sql-relational-core/plan';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -1025,6 +1026,11 @@ export function assertLockCapability(
 
 export function supportsDefaultInInsert(contract: Contract<SqlStorage>): boolean {
   return hasContractCapability(contract, 'db.defaultInInsert');
+}
+
+/** The bind parameters one statement may carry on the contract's target, from `bindParameterLimitOfTarget` on the SQL relational core. */
+export function bindParameterLimitOf(contract: Contract<SqlStorage>): number | undefined {
+  return bindParameterLimitOfTarget(contract.target);
 }
 
 /** Whether `contract` requires `capability`. */
