@@ -5,7 +5,7 @@ import { createControlStack } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { buildMongoNamespace, type MongoContract, MongoStorage } from '@internal/mongo-contract';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { mongoFamilyDescriptor } from '../src/core/control-descriptor';
@@ -31,10 +31,8 @@ const fixtureNamespace = buildMongoNamespace({
 // self-consistency check recomputes the hash from this same `MongoStorage`
 // instance's fields, so both sides must derive from identical data.
 const FIXTURE_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: { namespaces: { [UNBOUND_NAMESPACE_ID]: fixtureNamespace } },
-  ...mongoContractCanonicalizationHooks,
+  normalizeStorage: normalizeMongoStorage,
 });
 
 function buildContract(): MongoContract<MongoStorage> {
@@ -43,7 +41,7 @@ function buildContract(): MongoContract<MongoStorage> {
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({}),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),
@@ -59,7 +57,7 @@ function buildExtension(opts: {
   readonly headRefHash: string;
 }): MongoControlExtensionDescriptor {
   const space: ContractSpace<MongoContract<MongoStorage>> = {
-    contractJson: buildContract(),
+    contractJson: Object.assign(buildContract(), { formatVersion: 1 }),
     migrations: [],
     headRef: {
       hash: opts.headRefHash,

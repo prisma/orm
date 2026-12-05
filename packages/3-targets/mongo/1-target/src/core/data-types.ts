@@ -8,6 +8,7 @@ import type {
   Cast,
   DataType,
   DataTypeId,
+  DataTypeParamKeysOf,
   DataTypeReader,
   DataTypeSpelling,
 } from '@internal/framework-components/codec';
@@ -49,7 +50,11 @@ import {
 } from './bson-scalar-helpers';
 
 /** The vector's dimension: the TypeScript type `Vector<n>` and the type's reader read it. */
-export const mongoVectorParams = arktype({ 'length?': 'number.integer >= 1' });
+export const mongoVectorParams = arktype({ '+': 'reject', 'length?': 'number.integer >= 1' });
+
+const mongoVectorParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof mongoVectorParams.infer
+>;
 
 /** Text as the ObjectId it names; {@link spellObjectIdJson} gives it the lower case the type stores. */
 const asObjectId: Cast = (value) => {
@@ -262,6 +267,7 @@ export const mongoVector = mongoDataType('mongo/vector', {
     ),
   bsonTypes: ['array'],
   params: mongoVectorParams,
+  paramKeys: mongoVectorParamKeys,
   listCast: {
     of: [mongoInt32.id, mongoInt64.id, mongoDecimal128.id, mongoDouble.id],
     cast: vectorElements,

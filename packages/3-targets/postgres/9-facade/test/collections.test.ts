@@ -5,14 +5,19 @@ import fixtureContractJson from './fixtures/generated/contract.json' with { type
 
 const statements = vi.hoisted(() => [] as string[]);
 
-vi.mock('pg', () => {
+vi.mock('pg', async () => {
+  const { EventEmitter } = await import('node:events');
   const query = vi.fn(async (request: string | { readonly text: string }) => {
     statements.push(typeof request === 'string' ? request : request.text);
     return { rows: [], rowCount: 0 };
   });
-  class Pool {
-    on = vi.fn().mockReturnThis();
-    connect = vi.fn().mockResolvedValue({ query, release: vi.fn(), on: vi.fn(), off: vi.fn() });
+  /** Opens a client on each checkout and, as pg-pool does, emits `connect` for it. */
+  class Pool extends EventEmitter {
+    connect = vi.fn(async () => {
+      const client = { query, release: vi.fn(), on: vi.fn(), off: vi.fn() };
+      this.emit('connect', client);
+      return client;
+    });
     end = vi.fn().mockResolvedValue(undefined);
     totalCount = 0;
     idleCount = 0;
@@ -51,7 +56,7 @@ afterEach(() => {
 
 describe('a postgres client with custom collection classes', () => {
   it('runs a class method on db.orm', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
 
     await db.orm.public.Post.titled('Hello').all();
     await db.close();
@@ -63,7 +68,7 @@ describe('a postgres client with custom collection classes', () => {
   });
 
   it('runs a class method on tx.orm, and keeps the class through a row lock', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
 
     const isPostCollection = await db.transaction(async (tx) => {
       await tx.orm.public.Post.titled('Hello').forUpdate().all();
@@ -102,7 +107,11 @@ describe('a client given a class for a model the contract does not have', () => 
 
 describe('a serverless client with custom collection classes', () => {
   it('runs a class method on a connection and on its transactions', async () => {
-    const serverless = postgresServerless({ contract, verifyMarker: false, collections });
+    const serverless = postgresServerless({
+      contract,
+      verifyContractSignature: false,
+      collections,
+    });
     await using db = await serverless.connect({ url });
 
     await db.orm.public.Post.titled('Hello').all();

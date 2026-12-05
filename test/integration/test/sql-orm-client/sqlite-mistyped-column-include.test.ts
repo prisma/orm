@@ -19,7 +19,7 @@ import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-r
 import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -141,7 +141,7 @@ describe('a SQLite column holding a value of another type, read flat and through
     `);
     const instance = instantiateExecutionStack(stack);
     if (instance.adapter === undefined || instance.driver === undefined) {
-      throw new InternalError('SQLite execution stack is missing its adapter or driver');
+      throw new InvariantError('SQLite execution stack is missing its adapter or driver');
     }
     await instance.driver.connect({ kind: 'path', path });
     runtime = new SqliteRuntimeImpl({

@@ -16,10 +16,10 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d76e5ce464ac6a431bf83515d7da1eb4cbd1f9157ee5bbee598b181952b1cf3e'>;
+  StorageHashBase<'122d5539c2de2965ead33209bc76e4d6a6f7b290a22f8a68f650cc790925ec29'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53'>;
+  ProfileHashBase<'357fbac0a0cecb0c2788ca86b5b7cbba92d4ecb7ea5d11531a4492675188cd2b'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -428,20 +428,19 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly foreignKeys: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.foreignKeys'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.limit'
+    | 'db.orderBy'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

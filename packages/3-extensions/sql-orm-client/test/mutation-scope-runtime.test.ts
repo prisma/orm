@@ -52,7 +52,7 @@ function setup(failure?: Error, middleware: readonly SqlMiddleware[] = []) {
     context: getTestContext(),
     adapter,
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
   return { runtime, connection, transaction };
@@ -77,7 +77,7 @@ describe('ORM factory policy through activity rebinding', () => {
         await expect(
           models.public.User.where({ id: 1 })
             .select('id')
-            .update({
+            .updateFirst({
               posts: (posts) => posts.connect({ id: 1 }),
             }),
         ).rejects.toBe(failure);
@@ -100,7 +100,7 @@ function nestedUpdate(runtime: Parameters<typeof orm>[0]['runtime']) {
   })
     .public.User.where({ id: 1 })
     .select('id')
-    .update({ posts: (posts) => posts.connect({ id: 1 }) });
+    .updateFirst({ posts: (posts) => posts.connect({ id: 1 }) });
 }
 
 describe('statement graph with production runtime activities', () => {

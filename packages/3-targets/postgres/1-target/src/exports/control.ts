@@ -1,12 +1,25 @@
+import type { Contract } from '@internal/contract/types';
 import type { SqlControlTargetDescriptor } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
-import type {
-  ControlTargetInstance,
-  MigrationRunner,
+import {
+  type ControlTargetInstance,
+  type MigrationRunner,
+  PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
+import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
 import { blindCast } from '@internal/utils/casts';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
+import createTablesMetadata from '../../migrations/20261126T1200_create_prisma_tables/migration.json' with {
+  type: 'json',
+};
+import createTablesOps from '../../migrations/20261126T1200_create_prisma_tables/ops.json' with {
+  type: 'json',
+};
+import headRef from '../../migrations/refs/head.json' with { type: 'json' };
+import contractJson from '../contract.json' with { type: 'json' };
+import { postgresDatabaseCapabilitiesNotProvidedByTable } from '../core/database-capabilities-not-provided';
 import { postgresTargetDescriptorMeta } from '../core/descriptor-meta';
 import { recordedAccessChangesOf } from '../core/migrations/access-changes';
 import { diffPostgresSchema } from '../core/migrations/diff-database-schema';
@@ -14,15 +27,30 @@ import { createPostgresMigrationPlanner } from '../core/migrations/planner';
 import type { PostgresPlanTargetDetails } from '../core/migrations/planner-target-details';
 import { postgresContractToSchema } from '../core/migrations/postgres-contract-to-schema';
 import { PostgresSchemaVerifier } from '../core/migrations/postgres-schema-verifier';
+import { readPostgresOperations } from '../core/migrations/read-operations';
 import { createPostgresMigrationRunner } from '../core/migrations/runner';
 import { PostgresContractSerializer } from '../core/postgres-contract-serializer';
 import { inferPostgresPslContract } from '../core/psl-infer/infer-psl-contract';
 import { buildPostgresPslContract } from '../core/psl-print/psl-contract';
+import { postgresQueryOperations } from '../core/query-operations';
 import { PostgresDatabaseSchemaNode } from '../core/schema-ir/postgres-database-schema-node';
 import {
   postgresDiffSubjectEntityKind,
   postgresDiffSubjectGranularity,
 } from '../core/schema-ir/schema-node-kinds';
+
+const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
+  spaceId: PRISMA_SPACE_ID,
+  contractJson,
+  migrations: [
+    {
+      dirName: '20261126T1200_create_prisma_tables',
+      metadata: createTablesMetadata,
+      ops: createTablesOps,
+    },
+  ],
+  headRef,
+});
 
 function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
   'postgres',
@@ -32,6 +60,8 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
   return {
     ...postgresTargetDescriptorMeta,
     contractSerializer: new PostgresContractSerializer(),
+    contractSpace: prismaTablesSpace,
+    queryOperations: () => postgresQueryOperations(),
     schemaVerifier: new PostgresSchemaVerifier(),
     inferPslContract(schema, context, describedContracts) {
       PostgresDatabaseSchemaNode.assert(schema);
@@ -43,9 +73,17 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
     diffSchema(input) {
       return diffPostgresSchema(input);
     },
+    databaseCapabilitiesNotProvided({ contract, schema }) {
+      PostgresDatabaseSchemaNode.assert(schema);
+      return postgresDatabaseCapabilitiesNotProvidedByTable(
+        contract.requiredCapabilities,
+        schema.serverVersionNumber,
+      );
+    },
     classifySubjectGranularity: postgresDiffSubjectGranularity,
     classifyEntityKind: postgresDiffSubjectEntityKind,
     accessChangesOf: recordedAccessChangesOf,
+    readOperations: readPostgresOperations,
     migrations: {
       createPlanner(adapter: SqlControlAdapter<'postgres'>) {
         return createPostgresMigrationPlanner(adapter);

@@ -151,15 +151,15 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'refuses the empty-database sentinel hash',
+      'refuses the empty contract by its hash',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { ctx } = await seedPlannedMigration(createTempDir, connectionString);
 
           const result = await runRef(ctx, ['set', 'staging', EMPTY_CONTRACT_HASH]);
           expect(result.exitCode, 'ref set exit code').toBe(2);
-          expect(stripAnsi(result.stderr), 'names the sentinel it refused').toContain(
-            'empty-database sentinel',
+          expect(stripAnsi(result.stderr), 'names the empty contract it refused').toContain(
+            'the empty contract',
           );
           expect(refFilesAbsent(appRefsDir(ctx.testDir), 'staging')).toBe(true);
         });

@@ -18,11 +18,11 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'72455c11c6d1791fe0dd14931b8bf8e1bed6005dc70a3c4bea74871bda646a64'>;
+  StorageHashBase<'a28f75f26a0676c5e8b6be52a2168ad148dcfb4ac577aa5c592944f5c0f17efe'>;
 export type ExecutionHash =
-  ExecutionHashBase<'3270dfb90b16d9b9c4ae8e176bf8e4ed551622756bc8dad520c31814b78f22db'>;
+  ExecutionHashBase<'3b1d7e7cddd2a8dfe7f7c7448ac238a6c9b493f7b5a74c4ba50c442f3b9ec148'>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -501,37 +501,28 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
-      readonly distinctOn: true;
-      readonly forKeyShare: true;
-      readonly forNoKeyUpdate: true;
-      readonly jsonAgg: true;
-      readonly lateral: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly returning: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly enums: true;
-      readonly forShare: true;
-      readonly forUpdate: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly lateral: true;
-      readonly lockNowait: true;
-      readonly lockOf: true;
-      readonly lockSkipLocked: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-      readonly scalarList: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.checkConstraint'
+    | 'db.defaultInInsert'
+    | 'db.distinctOn'
+    | 'db.forKeyShare'
+    | 'db.forNoKeyUpdate'
+    | 'db.forShare'
+    | 'db.forUpdate'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.lateral'
+    | 'db.lockNowait'
+    | 'db.lockOf'
+    | 'db.lockSkipLocked'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+    | 'db.scalarList'
+  )[];
   readonly extensions: {};
   readonly execution: {
     readonly executionHash: ExecutionHash;

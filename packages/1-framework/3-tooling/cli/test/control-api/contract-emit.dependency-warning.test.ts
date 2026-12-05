@@ -32,6 +32,7 @@ function configDeclaringTypesFrom(output: string): configLoader.PrismaConfig {
       contractSerializer: {
         serializeContract: (contract: unknown) => contract,
         deserializeContract: (json: unknown) => json,
+        normalizeStorage: (storage: unknown) => storage,
       },
     },
     adapter: {
@@ -55,7 +56,10 @@ function configDeclaringTypesFrom(output: string): configLoader.PrismaConfig {
         format: 'typescript',
         load: async () => ({
           ok: true,
-          value: blindCast<Contract, 'an empty contract'>({ capabilities: {}, extensions: {} }),
+          value: blindCast<Contract, 'an empty contract'>({
+            requiredCapabilities: [],
+            extensions: {},
+          }),
         }),
       },
       output,
@@ -79,7 +83,7 @@ describe('the dependency warning of contract emit', () => {
 
   it('names every package the components declare a type import from that is not installed', async () => {
     emit.mockResolvedValueOnce({
-      storageHash: 'storage',
+      storageHash: 'a'.repeat(64),
       profileHash: 'profile',
       contractJson: '{}',
       contractDts: 'export {};\n',

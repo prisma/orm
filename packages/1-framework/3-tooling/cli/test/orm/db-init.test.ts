@@ -71,7 +71,7 @@ afterAll(() => {
 const DESCRIPTOR = { familyId: 'sql', targetId: 'postgres', version: '1.0.0', create: () => ({}) };
 
 const DEST_HASH = 'd'.repeat(64);
-const MARKER_HASH = 'a'.repeat(64);
+const SIGNATURE_HASH = 'a'.repeat(64);
 
 let projectDir: string;
 const projectDirs: string[] = [];
@@ -82,7 +82,7 @@ beforeEach(() => {
   writeProjectManifest(projectDir);
   writeFileSync(
     join(projectDir, 'contract.json'),
-    JSON.stringify({ storage: { storageHash: MARKER_HASH } }),
+    JSON.stringify({ formatVersion: 1, storage: { storageHash: SIGNATURE_HASH } }),
   );
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
   mocks.connect.mockReset().mockResolvedValue(undefined);
@@ -125,7 +125,7 @@ function applySuccess(): Record<string, unknown> {
       ],
     },
     execution: { operationsPlanned: 2, operationsExecuted: 2 },
-    marker: { storageHash: MARKER_HASH },
+    signature: { storageHash: SIGNATURE_HASH },
     perSpace: [
       {
         spaceId: 'app',
@@ -134,7 +134,7 @@ function applySuccess(): Record<string, unknown> {
           { id: 'op-1', label: 'create relation user', operationClass: 'additive' },
           { id: 'op-2', label: 'drop relation legacy', operationClass: 'destructive' },
         ],
-        marker: { storageHash: MARKER_HASH },
+        signature: { storageHash: SIGNATURE_HASH },
       },
     ],
     summary: 'Database initialized',
@@ -185,8 +185,8 @@ describe('db init', () => {
       mode: 'apply',
       plan: { targetId: 'postgres', destination: { storageHash: DEST_HASH } },
       execution: { operationsPlanned: 2, operationsExecuted: 2 },
-      marker: { storageHash: MARKER_HASH },
-      advancedRef: { name: 'db', hash: MARKER_HASH },
+      signature: { storageHash: SIGNATURE_HASH },
+      advancedRef: { name: 'db', hash: SIGNATURE_HASH },
       plannedAdvanceRef: null,
       summary: 'Database initialized',
     });
@@ -252,8 +252,8 @@ describe('db init', () => {
             { label: 'drop relation legacy', status: 'warn' },
             {
               label: [
-                { text: 'marker ', tone: 'muted' },
-                { text: MARKER_HASH, tone: 'identifier' },
+                { text: 'signed with contract ', tone: 'muted' },
+                { text: SIGNATURE_HASH, tone: 'identifier' },
               ],
             },
           ],
@@ -276,7 +276,7 @@ describe('db init', () => {
 
     expect(rendered).toContain('App space');
     expect(rendered).toMatch(/├─ create relation user/);
-    expect(rendered).toMatch(new RegExp(`└─ .*marker ${MARKER_HASH}`));
+    expect(rendered).toMatch(new RegExp(`└─ .*signed with contract ${SIGNATURE_HASH}`));
     expect(run.stdout).toBe('');
   });
 
@@ -683,7 +683,12 @@ describe('db init', () => {
     expect(stdoutErrorMeta(run.stdout)).toEqual(JSON.parse(JSON.stringify(runnerFailure.meta)));
     expect(mocks.dbInit).toHaveBeenCalledWith(
       expect.objectContaining({
-        invocation: { cwd: projectDir, configPath: undefined, dbGiven: false },
+        invocation: {
+          cwd: projectDir,
+          configPath: undefined,
+          dbGiven: false,
+          configLacksConnection: false,
+        },
       }),
     );
   });
@@ -721,13 +726,13 @@ describe('db init', () => {
 
       expect(run.exitCode).toBe(0);
       expect(mocks.renderContractDts).toHaveBeenCalledWith({
-        contract: { storage: { storageHash: MARKER_HASH } },
+        contract: { formatVersion: 1, storage: { storageHash: SIGNATURE_HASH } },
         typesModule: '@acme/orm-db/contract-types',
       });
       expect(mocks.renderContractDts.mock.invocationCallOrder[0]).toBeLessThan(
         mocks.connect.mock.invocationCallOrder[0]!,
       );
-      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), MARKER_HASH);
+      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), SIGNATURE_HASH);
       expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
     });
 

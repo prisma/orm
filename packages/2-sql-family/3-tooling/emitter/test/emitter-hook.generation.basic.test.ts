@@ -139,9 +139,7 @@ describe('sql-target-family-hook', () => {
         },
       });
       const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
-      expect(types).not.toContain('"__@internal/sql-contract/codecTypes@__"');
-      expect(types).not.toContain('"__@internal/sql-contract/operationTypes@__"');
-      expect(types).not.toContain('"__@internal/sql-contract/typeMaps@__"');
+      expect(types).not.toContain('__prismaSqlTypeMaps__');
     });
   });
 
@@ -815,6 +813,20 @@ describe('sql-target-family-hook', () => {
     expect(types).not.toContain('export type QueryOperationTypes = TestQueryOps & Other');
   });
 
+  it('joins the query operations of several packages as a union, one record for each package', () => {
+    const ir = createContract({ storage: { tables: {} } });
+
+    const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE, {
+      queryOperationTypeImports: [
+        { package: '@test/target', named: 'QueryOperationTypes', alias: 'TargetOps' },
+        { package: '@test/extension', named: 'QueryOperationTypes', alias: 'ExtensionOps' },
+      ],
+    });
+    expect(types).toContain(
+      'export type QueryOperationTypes = TargetOps<CodecTypes> | ExtensionOps<CodecTypes>;',
+    );
+  });
+
   it('generates contract types with extension-owned index config in storage', () => {
     const ir = createContract({
       targetFamily: 'sql',
@@ -831,7 +843,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 name: 'search_idx',
                 options: {
                   keyField: 'id',
@@ -852,7 +864,7 @@ describe('sql-target-family-hook', () => {
     });
 
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
-    expect(types).toContain('readonly type: "bm25"');
+    expect(types).toContain('readonly type: "custom_am"');
     expect(types).toContain('readonly keyField: "id"');
     expect(types).toContain('readonly name: "search_idx"');
     expect(types).toContain('readonly column: "description"');
@@ -876,7 +888,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 options: {
                   keyField: 'id',
                   fields: [
@@ -916,7 +928,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 options: {
                   keyField: 'id',
                   'min-token-size': 2,

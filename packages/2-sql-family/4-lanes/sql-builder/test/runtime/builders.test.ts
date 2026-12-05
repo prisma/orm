@@ -22,6 +22,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 /** The one aggregate these plan-shape cases invoke; every other pair stays undeclared and is rejected. */
 const emptyAggregateRegistry = {
@@ -58,9 +59,10 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: {
+    ...booleanCodecDescriptors,
     descriptorFor: (codecId: string) => (registeredCodecIds.has(codecId) ? {} : undefined),
   },
-  queryOperations: { entries: () => ({}) },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],
@@ -80,7 +82,7 @@ function db() {
 function dbNoCapabilities() {
   const noLateralContract = validateSqlContractFully<Contract>({
     ...contractJson,
-    capabilities: { sql: {}, postgres: {} },
+    requiredCapabilities: [],
   });
   return sql({
     context: { ...stubBase, contract: noLateralContract } as unknown as ExecutionContext<
@@ -174,7 +176,7 @@ describe('select', () => {
     const d = sql({
       context: {
         ...stubBase,
-        codecDescriptors: { descriptorFor: () => undefined },
+        codecDescriptors: { ...booleanCodecDescriptors, descriptorFor: () => undefined },
         contract: sqlContract,
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
@@ -194,7 +196,10 @@ describe('select', () => {
     const d = sql({
       context: {
         ...stubBase,
-        codecDescriptors: { descriptorFor: () => ({ paramsSchema: requiresTypeName }) },
+        codecDescriptors: {
+          ...booleanCodecDescriptors,
+          descriptorFor: () => ({ paramsSchema: requiresTypeName }),
+        },
         contract: sqlContract,
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
@@ -550,7 +555,7 @@ describe('distinct', () => {
       distinctOn(s: string): void;
     };
     expect(() => query.distinctOn('id')).toThrow(
-      'distinctOn() requires capability postgres.distinctOn',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 });
@@ -601,7 +606,9 @@ describe('lateral joins', () => {
         (lateral: { from(t: unknown): { select(...args: string[]): unknown } }) =>
           lateral.from(d.public.posts).select('id'),
       ),
-    ).toThrow('lateralJoin() requires capability sql.lateral');
+    ).toThrow(
+      '`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`',
+    );
   });
 });
 

@@ -1,0 +1,1919 @@
+[
+  {
+    "path": "./adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter`, which publishes the same module."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/adapter`, which publishes the same module."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the parts of a control stack built by hand; `createSqliteControlClient` from `./control` gives the assembled client, and code that builds the stack itself imports `@prisma/orm-target-sqlite/adapter/control`."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/runtime`, which publishes the same module."
+  },
+  {
+    "path": "./adapter/sql-renderer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/sql-renderer`, which publishes the same module."
+  },
+  {
+    "path": "./adapter/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/types`, which publishes the same module."
+  },
+  {
+    "path": "./builder",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
+  },
+  {
+    "path": "./components",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`. Since the parameters of a data type are read from its `paramKeys`, that module no longer exports `objectSchemaKeys`, `requiredSchemaKeys` and `schemaKeysAllowing`: in place of the first two, read the data type's `paramKeys`, or call `requiredParamKeys`; `schemaKeysAllowing` has no replacement. That module also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are now a sorted list of keys such as `db.returning`, and `unionCapabilityKeys` merges such lists."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/authoring`, which publishes the same module."
+  },
+  {
+    "path": "./components/codec",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/codec`, which publishes the same module. Since the parameters of a data type are read from its `paramKeys`, that module no longer exports `objectSchemaKeys`, `requiredSchemaKeys` and `schemaKeysAllowing`: in place of the first two, read the data type's `paramKeys`, or call `requiredParamKeys`; `schemaKeysAllowing` has no replacement."
+  },
+  {
+    "path": "./components/components",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/components`, which publishes the same module. It also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are lists of keys, typed `readonly string[]`, which `unionCapabilityKeys` merges."
+  },
+  {
+    "path": "./components/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/control`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`."
+  },
+  {
+    "path": "./components/emission",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/emission`, which publishes the same module."
+  },
+  {
+    "path": "./components/execution",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/execution`, which publishes the same module."
+  },
+  {
+    "path": "./components/ir",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/ir`, which publishes the same module."
+  },
+  {
+    "path": "./components/psl-ast",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/psl-ast`, which publishes the same module."
+  },
+  {
+    "path": "./components/utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/utils`, which publishes the same module."
+  },
+  {
+    "path": "./config",
+    "export": "SqliteConfigOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "88dc9ad8c56fd589",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "20b7a45161f792ee",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./contract",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `StorageSort` is now `NormalizeStorage`, and `PathPattern`, `PreserveEmptyPathSegment`, `PreserveEmptyPredicate`, `createPreserveEmptyPredicate` and `matchesPathPattern` are no longer published. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `ContractMarkerRecord` is `ContractSignatureRecord`."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "field",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e83d5ee9fb7a4bda",
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/apply-specifier-default-control-policy",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/apply-specifier-default-control-policy`, which publishes the same module."
+  },
+  {
+    "path": "./contract/contract-validation-error",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/contract-validation-error`, which publishes the same module."
+  },
+  {
+    "path": "./contract/default-namespace",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/default-namespace`, which publishes the same module."
+  },
+  {
+    "path": "./contract/enum-accessor",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; an application names an enum's value type as `(typeof accessor.values)[number]`, and an extension imports `@prisma/orm-framework/contract/enum-accessor`."
+  },
+  {
+    "path": "./contract/hashing",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/hashing`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `StorageSort` is now `NormalizeStorage`, and `PreserveEmptyPredicate` is no longer published."
+  },
+  {
+    "path": "./contract/hashing-utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/hashing-utils`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `PathPattern`, `PreserveEmptyPathSegment`, `createPreserveEmptyPredicate` and `matchesPathPattern` are no longer published."
+  },
+  {
+    "path": "./contract/is-plain-record",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/is-plain-record`, which publishes the same module."
+  },
+  {
+    "path": "./contract/resolve-domain-model",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either; import `@prisma/orm-framework/contract/types`, which exports the same declarations."
+  },
+  {
+    "path": "./contract/validate-domain",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-domain`, which publishes the same module."
+  },
+  {
+    "path": "./contract/validate-once",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-once`, which publishes the same module."
+  },
+  {
+    "path": "./contract/validate-storage",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-storage`, which publishes the same module."
+  },
+  {
+    "path": "./control",
+    "export": "SqliteControlClientOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d9bfae8d05878fff",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./control",
+    "export": "createSqliteControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ac490dfccce2d4b9",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./driver",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A facade wires its own driver, so it no longer forwards the driver; import `@prisma/orm-target-sqlite/driver`."
+  },
+  {
+    "path": "./driver/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the parts of a control stack built by hand; `createSqliteControlClient` from `./control` gives the assembled client, and code that builds the stack itself imports `@prisma/orm-target-sqlite/driver/control`."
+  },
+  {
+    "path": "./driver/runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A facade wires its own driver, so it no longer forwards the driver; import `@prisma/orm-target-sqlite/driver/runtime`."
+  },
+  {
+    "path": "./family-contract",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path. The platform path it forwarded, `@prisma/orm-family-sql/contract`, is still published but no longer exports 41 of its names: `checkSqlDefaultText` is published at `@prisma/orm-family-sql/family/control`, and the other 40 are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, lists them."
+  },
+  {
+    "path": "./family-contract/authored-check-naming",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
+  },
+  {
+    "path": "./family-contract/canonicalization-hooks",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the module is renamed `normal-form` (ADR 010); import `@prisma/orm-family-sql/contract/normal-form`, where `normalizeSqlStorage` replaces `sqlContractCanonicalizationHooks`."
+  },
+  {
+    "path": "./family-contract/check-expressions",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/check-expressions`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/codec-json-type",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/codec-json-type`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/contract-view",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/contract-view`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/data-type",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/data-type-support",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type-support`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/entity-handle-lowering-hook",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-handle-lowering-hook`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/entity-kinds",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-kinds`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/factories",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
+  },
+  {
+    "path": "./family-contract/foreign-key-materialization",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/foreign-key-materialization`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/generated-id-column-aliases",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/generated-id-column-aliases`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/index-naming",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-naming`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/index-type-validation",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
+  },
+  {
+    "path": "./family-contract/index-types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-types`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/referential-action-sql",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/referential-action-sql`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/resolve-storage-table",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/resolve-storage-table`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/sql-expression",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/sql-expression`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/validators",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
+  },
+  {
+    "path": "./family-contract/value-set-derivation-hook",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/value-set-derivation-hook`, which publishes the same module."
+  },
+  {
+    "path": "./family-runtime/internal/prepared-query",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./family-runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/control-adapter`, which publishes the same module."
+  },
+  {
+    "path": "./family/diff",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/diff`, which publishes the same module."
+  },
+  {
+    "path": "./family/ir",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/ir`, which publishes the same module."
+  },
+  {
+    "path": "./family/migration",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/migration`, which publishes the same module."
+  },
+  {
+    "path": "./family/pack",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; the same pack is the default export of `@prisma/orm-family-sql/family/pack`."
+  },
+  {
+    "path": "./family/psl-build",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-build`, which publishes the same module."
+  },
+  {
+    "path": "./family/psl-infer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-infer`, which publishes the same module."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module."
+  },
+  {
+    "path": "./family/verify",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/verify`, which publishes the same module. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `parseContractMarkerRow` is `parseContractSignatureRow` and `ContractMarkerRow` is `ContractSignatureRow`."
+  },
+  {
+    "path": "./init",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4d4f99933a35f4b5",
+    "reason": "It uses ContractSourceFormat and ContractEntryInput, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./migration-tools/contract-snapshot-store",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
+  },
+  {
+    "path": "./relational-core",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerReadResult` is `ContractSignatureReadResult`. It also no longer exports `CapabilityRequirement` or `missingCapability`: each locking requirement is a capability key, such as `db.forUpdate`, which a contract's list either holds or does not."
+  },
+  {
+    "path": "./relational-core/aggregate-descriptor-registry",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/codec-descriptor-registry",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/codec-descriptor-registry`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/collection-methods",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/collection-methods`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/contract-free",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/contract-free`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/expression",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `param` from `./runtime`, which re-exports it, and any other name from `@prisma/orm-family-sql/relational-core/expression`."
+  },
+  {
+    "path": "./relational-core/functions",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
+  },
+  {
+    "path": "./relational-core/index-reference",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/index-reference`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/middleware",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either; import `@prisma/orm-family-sql/relational-core`, which exports the same declarations, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`."
+  },
+  {
+    "path": "./relational-core/plan",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/plan`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/query-lane-context",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/query-lane-context`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/types`, which publishes the same module."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "05f45a15201d19f5",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "26d94d9b31c31e7b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteOptionsBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f894d3220ef610d4",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteQueryMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08937ec8770a4442",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntime",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5e4959203118d7a2",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "67873102585bd53a",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses ColumnDefault, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c2813fd856b257dd",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3a56ac236f950b8b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DataLossLevel, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
+  },
+  {
+    "path": "./schema-ir/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/schema-ir/types`, which publishes the same module."
+  },
+  {
+    "path": "./static",
+    "export": "SqliteStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8c27fe98e3b8f1d4",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./static",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9159618935220e8c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes because `fragment` moved from the ORM client to the facade's client (ADR 342)."
+  },
+  {
+    "path": "./target/aggregates",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/aggregates`, which publishes the same module."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/codec-descriptor`, which publishes the same module."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/codecs`, which publishes the same module."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/contract-free`, which publishes the same module. That module no longer exports `buildControlTableBootstrapQueries` or `buildSignMarkerBootstrapQueries`: on SQLite the first migration of the target's `_prisma` contract space now creates Prisma's own tables, so code that ran their statements applies the space instead."
+  },
+  {
+    "path": "./target/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the parts of a control stack built by hand; `createSqliteControlClient` from `./control` gives the assembled client, and code that builds the stack itself imports `@prisma/orm-target-sqlite/target/control`."
+  },
+  {
+    "path": "./target/control-tables",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path, and the target package no longer publishes it: on SQLite Prisma's own tables are now `prisma_signatures`, `prisma_config` and `prisma_ledger`, and their names are `PRISMA_TABLE_NAMES` and `RESERVED_TABLE_NAMES` in `@prisma/orm-target-sqlite/target/contract-free`."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/data-types`, which publishes the same module."
+  },
+  {
+    "path": "./target/ddl",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/ddl`, which publishes the same module."
+  },
+  {
+    "path": "./target/default-normalizer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/default-normalizer`, which publishes the same module."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/op-factory-call`, which publishes the same module, except `SqliteOpFactoryCall`, which is no longer published; use the framework's `OpFactoryCall` from `@prisma/orm-framework/components/control`."
+  },
+  {
+    "path": "./target/pack",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; the same pack is the default export of `@prisma/orm-target-sqlite/target/pack`."
+  },
+  {
+    "path": "./target/planner",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/planner`, which publishes the same module."
+  },
+  {
+    "path": "./target/planner-produced-sqlite-migration",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/planner-produced-sqlite-migration`, which publishes the same module."
+  },
+  {
+    "path": "./target/render-ops",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/render-ops`, which publishes the same module."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/sql-utils`, which publishes the same module."
+  },
+  {
+    "path": "./target/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/target/types`, which publishes the same module."
+  },
+  {
+    "path": "./utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import it from its own path under `@prisma/orm-framework/utils/`, such as `@prisma/orm-framework/utils/casts`."
+  },
+  {
+    "path": "./utils/abortable",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/abortable`."
+  },
+  {
+    "path": "./utils/array-equal",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/array-equal`."
+  },
+  {
+    "path": "./utils/assertions",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/assertions`."
+  },
+  {
+    "path": "./utils/canonical-stringify",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/canonical-stringify`."
+  },
+  {
+    "path": "./utils/casts",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/casts`."
+  },
+  {
+    "path": "./utils/defined",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/defined`."
+  },
+  {
+    "path": "./utils/guards",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/guards`."
+  },
+  {
+    "path": "./utils/hash-content",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/hash-content`."
+  },
+  {
+    "path": "./utils/internal-error",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/invariant-error`, where `InternalError` and `isInternalError` are now `InvariantError` and `isInvariantError`."
+  },
+  {
+    "path": "./utils/json",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/json`."
+  },
+  {
+    "path": "./utils/promise",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/promise`."
+  },
+  {
+    "path": "./utils/redact-db-url",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/redact-db-url`."
+  },
+  {
+    "path": "./utils/result",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/result`."
+  },
+  {
+    "path": "./utils/simplify-deep",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/simplify-deep`."
+  },
+  {
+    "path": "./utils/structured-error",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers. To recognise a Prisma error, import `isStructuredError` from `@prisma/orm-sqlite/runtime`, which re-exports it."
+  },
+  {
+    "path": "./utils/suppress-idle-connection-errors",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/suppress-idle-connection-errors`."
+  },
+  {
+    "path": "./utils/text",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/text`."
+  },
+  {
+    "path": "./utils/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/types`."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f82aec00fcc5dcef",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteOrm",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "cc23be5eb634c365",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. `fragment` is no longer a member of the ORM client: it is on the facade's client, `db.fragment(...)`, so a model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteQueryMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "08937ec8770a4442",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "67873102585bd53a",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "c2813fd856b257dd",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "05f45a15201d19f5",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./static",
+    "export": "contractFromJson",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "021d8f45dc5521b6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./static",
+    "export": "SqliteStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "8c27fe98e3b8f1d4",
+    "reason": "A condition from `fns` now names the codec of the contract that has the `boolean` trait, and is nullable only when an operand is."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractExecutionSectionSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractFieldTypeSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractValueObjectFieldSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractValueObjectSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "CrossReferenceSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "UNBOUND_DOMAIN_NAMESPACE_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "asNamespaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "coreHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "crossRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "domainModelsAtDefaultNamespace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "effectiveControlPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "executionHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "governingControlPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isColumnDefault",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isColumnDefaultLiteralInputValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isExecutionMutationDefaultValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "profileHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "resolveDomainModel",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "soleDomainNamespaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "valueObjectAt",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "valueObjectsWithCoordinates",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "CODEC_INSTANCE_KIND",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "CheckConstraint",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "DEFAULT_FK_CONSTRAINT",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "DEFAULT_FK_INDEX",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ForeignKey",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ForeignKeyReference",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "Index",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "PrimaryKey",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "RelationKeys",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "SqlNamespaceBase",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "SqlNode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "SqlStorage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageTable",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageValueObject",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageValueSet",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "UniqueConstraint",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "applyFkDefaults",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "checkConstraintInputFromSerialized",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "indexInputFromSerialized",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isMaterializedSqlNamespace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isSqlAuthoringContributions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isStorageTypeInstance",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isStorageValueSet",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "nonEmptyTypeParams",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "toStorageTypeInstance",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "PreparedStatementInternals",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `LoweredPreparedStatement`, because a published name says what it is, not \"internal\"."
+  },
+  {
+    "path": "./contract/types",
+    "export": "ContractMarkerRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecord` is renamed `ContractSignatureRecord` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractMarkerRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecord` is renamed `ContractSignatureRecord` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "MarkerReadResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerReadResult` is renamed `ContractSignatureReadResult` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "MarkerReader",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerReader` is renamed `ContractSignatureReader` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "VerifyMarkerOption",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`VerifyMarkerOption` is renamed `VerifyContractSignatureOption` because the contract marker is now called the contract signature, after the command that writes it, `db sign`. The client option `verifyMarker` is `verifyContractSignature` and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`; not `verifySignature`, because beside options such as `jwtSecret` that would read as checking a cryptographic signature."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractMarkerRecordLike",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecordLike` is renamed `ContractSignatureRecordLike` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "MarkerCheckResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerCheckResult` is renamed `ContractSignatureCheckResult` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "MarkerCheckSection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerCheckSection` is renamed `ContractSignatureCheckSection` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "contractHashAtMarker",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contractHashAtMarker` is renamed `contractHashAtSignature` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceMarkerRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`SpaceMarkerRecord` is renamed `SpaceSignatureRecord` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "MarkerReadResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerReadResult` is renamed `ContractSignatureReadResult` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmClientRootMembers",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./orm-client",
+    "export": "FunctionCondition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `FunctionCondition<CodecTypes>`, so a use without type arguments no longer compiles."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CapabilityRequirement",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "missingCapability",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A contract's required capabilities, and the capabilities a target, adapter or driver declares, are now a sorted list of keys such as `db.returning`, not flags grouped by provider; `lockStrengthCapabilities` and `lockOptionCapabilities` give a key, and the helpers that converted between the two forms (`capabilitiesFromKeys`, `capabilityKeysOf`, `mergeCapabilityMatrices`, `missingCapability`, `postgresRequiredCapabilities`) are removed."
+  },
+  {
+    "path": "./builder/types",
+    "export": "BooleanCodecType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It now takes the contract’s codec types, as `BooleanCodecType<CodecTypes>`, so a use without type arguments no longer compiles."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createAggregateFunctions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createFunctions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.26",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported it, so it is no longer published; a callback of the query builder or the ORM receives the same functions as its `fns` argument."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3a56ac236f950b8b",
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "05f45a15201d19f5",
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "67873102585bd53a",
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./static",
+    "export": "SqliteStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8c27fe98e3b8f1d4",
+    "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Condition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  },
+  {
+    "path": "./orm-client",
+    "export": "WhereCallbackResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles."
+  }
+]

@@ -4,40 +4,22 @@ import {
   lockOptionCapabilities,
   lockStrengthCapabilities,
   lockWaitPolicyOf,
-  missingCapability,
 } from '../../src/ast/locking';
 
 describe('locking vocabulary', () => {
-  it('maps each strength and option to its capability', () => {
+  it('maps each strength and option to its capability key', () => {
     expect({ strengths: lockStrengthCapabilities, options: lockOptionCapabilities }).toEqual({
       strengths: {
-        forUpdate: { sql: { forUpdate: true } },
-        forNoKeyUpdate: { postgres: { forNoKeyUpdate: true } },
-        forShare: { sql: { forShare: true } },
-        forKeyShare: { postgres: { forKeyShare: true } },
+        forUpdate: 'db.forUpdate',
+        forNoKeyUpdate: 'db.forNoKeyUpdate',
+        forShare: 'db.forShare',
+        forKeyShare: 'db.forKeyShare',
       },
       options: {
-        of: { sql: { lockOf: true } },
-        nowait: { sql: { lockNowait: true } },
-        skipLocked: { sql: { lockSkipLocked: true } },
+        of: 'db.lockOf',
+        nowait: 'db.lockNowait',
+        skipLocked: 'db.lockSkipLocked',
       },
-    });
-  });
-
-  describe('missingCapability', () => {
-    it('is undefined when the flag is reported', () => {
-      expect(missingCapability({ sql: { forUpdate: true } }, { sql: { forUpdate: true } })).toBe(
-        undefined,
-      );
-    });
-
-    it.each([
-      { capabilities: {} },
-      { capabilities: { sql: {} } },
-      { capabilities: { sql: { forUpdate: false } } },
-      { capabilities: { postgres: { forUpdate: true } } },
-    ])('names the flag when capabilities are $capabilities', ({ capabilities }) => {
-      expect(missingCapability(capabilities, { sql: { forUpdate: true } })).toBe('sql.forUpdate');
     });
   });
 

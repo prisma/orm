@@ -16,10 +16,10 @@ import type {
 } from '@internal/mariadb/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4ac60b45c34e468ab20c6bfa9a22a2898ea50ac83b0ef69a77de85a8d4bafc2b'>;
+  StorageHashBase<'c4ed24209e54f200bcc05b72645c7b380c90775dcb270d9c5217e222034e366c'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'c3165876e6069b3fd8cde4fadadb0b534082345d678b2c81c8c83e9225ce21d8'>;
+  ProfileHashBase<'f26d30e72634e3535892ae35da967d869ed1eaf231dbe26e3d066c16fe87fe1d'>;
 
 export type CodecTypes = MariadbTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -1628,16 +1628,15 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
-      readonly defaultInInsert: true;
-      readonly enums: true;
-      readonly foreignKeys: true;
-      readonly jsonAgg: true;
-      readonly limit: true;
-      readonly orderBy: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.defaultInInsert'
+    | 'db.enums'
+    | 'db.foreignKeys'
+    | 'db.jsonAgg'
+    | 'db.limit'
+    | 'db.orderBy'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

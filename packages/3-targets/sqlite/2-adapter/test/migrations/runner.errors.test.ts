@@ -4,12 +4,11 @@ import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-ta
 import { timeouts } from '@repo/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  bootstrapSqliteControlTables,
   contract,
   createFailingPlan,
   createMigrationPlan,
   createTestDatabase,
-  expectNoMarkerOrLedgerWrites,
+  expectNoSignatureOrLedgerWrites,
   familyInstance,
   frameworkComponents,
   sqliteTargetDescriptor,
@@ -26,7 +25,7 @@ describe('SqliteMigrationRunner - Error Scenarios', { timeout: timeouts.database
   });
 
   it('fails with SCHEMA_VERIFY_FAILED when empty plan on empty database', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 
@@ -67,11 +66,11 @@ describe('SqliteMigrationRunner - Error Scenarios', { timeout: timeouts.database
       found: true,
     });
 
-    await expectNoMarkerOrLedgerWrites(driver);
+    await expectNoSignatureOrLedgerWrites(driver);
   });
 
   it('fails with PRECHECK_FAILED when operation precheck fails', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
     const failingPlan = createFailingPlan();
@@ -99,15 +98,14 @@ describe('SqliteMigrationRunner - Error Scenarios', { timeout: timeouts.database
       'Before operation table.user runs, it checks: always false. That check failed on this database. The failed apply changed nothing.',
     );
 
-    await expectNoMarkerOrLedgerWrites(driver);
+    await expectNoSignatureOrLedgerWrites(driver);
   });
 
-  it('fails with MARKER_ORIGIN_MISMATCH when existing marker does not match plan origin', async () => {
-    testDb = createTestDatabase();
+  it('fails with SIGNATURE_ORIGIN_MISMATCH when existing signature does not match plan origin', async () => {
+    testDb = await createTestDatabase();
     const { driver } = testDb;
 
-    await bootstrapSqliteControlTables(driver);
-    await familyInstance.initMarker({
+    await familyInstance.initSignature({
       driver,
       space: APP_SPACE_ID,
       destination: {
@@ -147,26 +145,26 @@ describe('SqliteMigrationRunner - Error Scenarios', { timeout: timeouts.database
 
     expect(result.ok).toBe(false);
     const failure = result.assertNotOk();
-    expect(failure.code).toBe('MIGRATION.MARKER_ORIGIN_MISMATCH');
+    expect(failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
     expect(failure.message).toMatch(/does not match plan origin/i);
 
-    const markerRow = await driver.query<{ core_hash: string; profile_hash: string }>(
-      'SELECT core_hash, profile_hash FROM _prisma_marker WHERE space = ?',
+    const signatureRow = await driver.query<{ core_hash: string; profile_hash: string }>(
+      'SELECT core_hash, profile_hash FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
-    expect(markerRow.rows[0]).toMatchObject({
+    expect(signatureRow.rows[0]).toMatchObject({
       core_hash: 'other-contract',
       profile_hash: 'other-profile',
     });
 
     const ledgerCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_ledger',
+      "SELECT COUNT(*) as cnt FROM prisma_ledger WHERE space <> '_prisma'",
     );
     expect(ledgerCount.rows[0]!.cnt).toBe(0);
   });
 
   it('fails with POSTCHECK_FAILED when postcheck fails after execution', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 
@@ -233,11 +231,11 @@ describe('SqliteMigrationRunner - Error Scenarios', { timeout: timeouts.database
     );
     expect(tableRow.rows[0]!.cnt).toBe(0);
 
-    await expectNoMarkerOrLedgerWrites(driver);
+    await expectNoSignatureOrLedgerWrites(driver);
   });
 
   it('fails with EXECUTION_FAILED when SQL errors during execute step', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 
@@ -290,11 +288,11 @@ describe('SqliteMigrationRunner - Error Scenarios', { timeout: timeouts.database
       stepDescription: 'insert into nonexistent table',
     });
 
-    await expectNoMarkerOrLedgerWrites(driver);
+    await expectNoSignatureOrLedgerWrites(driver);
   });
 
   it('fails with DESTINATION_CONTRACT_MISMATCH when plan hash differs from contract', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 
@@ -336,7 +334,7 @@ describe('SqliteMigrationRunner - Policy Violations', () => {
   });
 
   it('fails with POLICY_VIOLATION when operation class not allowed', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 
@@ -385,6 +383,6 @@ describe('SqliteMigrationRunner - Policy Violations', () => {
       expect(result.failure.why).toMatch(/additive/i);
     }
 
-    await expectNoMarkerOrLedgerWrites(driver);
+    await expectNoSignatureOrLedgerWrites(driver);
   });
 });

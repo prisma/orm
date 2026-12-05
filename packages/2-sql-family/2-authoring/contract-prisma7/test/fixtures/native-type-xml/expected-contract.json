@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
   "domain": {
@@ -27,24 +28,21 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "value": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/xml@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "optional": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/xml@1"
                 },
-                "nullable": true,
-                "many": false
+                "nullable": true
               }
             },
             "relations": {}
@@ -60,11 +58,11 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "2440da5711b4a9c728c24b2919503b1339d40a3f4c5594be24f014a1354ba70d",
+    "storageHash": "edce8fdda777078c4abbb5ac76eb9d108121a2e71ca81dd74af008275bafd8c5",
     "namespaces": {
       "public": {
         "id": "public",

@@ -19,6 +19,7 @@ import {
   MongoStorage,
   MongoValidator,
 } from '@internal/mongo-contract';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import {
   buildSymbolTable,
@@ -254,7 +255,7 @@ model Item {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     };
     const { symbolTable, diagnostics: symbolTableDiagnostics } = buildSymbolTable({
       defaultNamespaceId: '__unbound__',
@@ -1204,6 +1205,7 @@ model Item {
       // the canonicalize → on-disk contract path.
       const canonical = canonicalizeContractToObject(ir as unknown as Contract, {
         serializeContract: (c) => JSON.parse(JSON.stringify(c)) as JsonObject,
+        normalizeStorage: normalizeMongoStorage,
       });
       const namespaces = (canonical['storage'] as Record<string, Record<string, unknown>>)[
         'namespaces'
@@ -1282,7 +1284,7 @@ model Item {
       `);
 
       expect(ir.extensions).toEqual({});
-      expect(ir.capabilities).toEqual({});
+      expect(ir.requiredCapabilities).toEqual([]);
       expect(ir.meta).toEqual({});
     });
   });
@@ -1639,7 +1641,7 @@ model Item {
           },
         }),
         extensions: {},
-        capabilities: {},
+        requiredCapabilities: [],
         meta: {},
       });
     });

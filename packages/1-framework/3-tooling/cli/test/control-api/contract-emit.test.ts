@@ -46,14 +46,14 @@ function createSourceProvider(load: () => Promise<unknown>): {
 
 function createMockContract(): Contract {
   return {
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
   } as unknown as Contract;
 }
 
 function createEmitResult(generation: string): EmitResult {
   return {
-    storageHash: `storage-${generation}`,
+    storageHash: 'd'.repeat(64),
     profileHash: `profile-${generation}`,
     contractJson: JSON.stringify({ generation }),
     contractDts: `export type Generation = '${generation}';\n`,
@@ -82,6 +82,7 @@ function createSuccessfulConfig(output: string) {
       contractSerializer: {
         serializeContract: (contract: unknown) => contract,
         deserializeContract: (json: unknown) => json,
+        normalizeStorage: (storage: unknown) => storage,
       },
     },
     adapter: {
@@ -510,7 +511,7 @@ describe('executeContractEmit', () => {
       familyId: 'test-family',
       targetId: 'test-target',
       contractSpace: {
-        contractJson: { storage: { storageHash: packHash } },
+        contractJson: { formatVersion: 1, storage: { storageHash: packHash } },
         headRef: { hash: packHash, invariants: [] },
         migrations: [
           {
@@ -540,6 +541,7 @@ describe('executeContractEmit', () => {
       { spaceId: 'testpack', path: join(spaceDir, '20260101T0000_create_testpack') },
     ]);
     expect(JSON.parse(await readFile(join(spaceDir, 'refs', 'head.json'), 'utf-8'))).toEqual({
+      formatVersion: 1,
       hash: packHash,
       invariants: [],
     });
@@ -559,7 +561,7 @@ describe('executeContractEmit', () => {
       familyId: 'test-family',
       targetId: 'test-target',
       contractSpace: {
-        contractJson: { storage: { storageHash: 'b'.repeat(64) } },
+        contractJson: { formatVersion: 1, storage: { storageHash: 'b'.repeat(64) } },
         headRef: { hash: 'a'.repeat(64), invariants: [] },
         migrations: [],
       },
@@ -583,7 +585,7 @@ describe('executeContractEmit', () => {
       familyId: 'test-family',
       targetId: 'test-target',
       contractSpace: {
-        contractJson: { storage: { storageHash: 'a'.repeat(64) } },
+        contractJson: { formatVersion: 1, storage: { storageHash: 'a'.repeat(64) } },
         headRef: { hash: 'a'.repeat(64), invariants: [] },
         migrations: [],
       },
@@ -613,7 +615,7 @@ describe('executeContractEmit', () => {
       familyId: 'test-family',
       targetId: 'test-target',
       contractSpace: {
-        contractJson: { storage: { storageHash: 'a'.repeat(64) } },
+        contractJson: { formatVersion: 1, storage: { storageHash: 'a'.repeat(64) } },
         headRef: { hash: 'a'.repeat(64), invariants: [] },
         migrations: [],
       },

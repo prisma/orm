@@ -86,10 +86,10 @@ export function assertRelationUpdateIgnoresNothing(
     `Cannot update ${modelName} with a relation mutation: the collection has ${listed(nouns, 'and')}`,
     {
       why: `An update that changes a relation finds its row by the filter alone. It would ignore ${listed(nouns, 'and')}, and could change another row than first() returns. ${HIDDEN_BY_A_FRAGMENT}`,
-      fix: `Remove ${listed(calls, 'and')} before update, or filter to the one row, such as by its id.`,
+      fix: `Remove ${listed(calls, 'and')} before updateFirst, or filter to the one row, such as by its id.`,
       meta: {
         model: modelName,
-        method: 'update',
+        method: 'updateFirst',
         ordered: orderBy !== undefined && orderBy.length > 0,
         limit,
         offset,

@@ -1,29 +1,28 @@
 import { type Contract, governingControlPolicy } from '@internal/contract/types';
-import type {
-  MigrationOperationPolicy,
-  PlannedStatements,
-  SqlMigrationPlannerPlanOptions,
-  SqlPlannerConflict,
-  SqlPlannerFailureResult,
-  SuppressionRecord,
-} from '@internal/family-sql/control';
 import {
   appliedStatementsInOrder,
   backfillOfDefaultedField,
   detectTableNameCaseChanges,
   extractCodecControlHooks,
   fieldStatementColumns,
+  type MigrationOperationPolicy,
   type NamespaceRename,
   otherSpaceDeclaring,
+  type PlannedStatements,
   partitionCallsByControlPolicy,
   partitionIssuesByControlPolicy,
   planFieldEventCalls,
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  type SqlMigrationPlannerPlanOptions,
+  type SqlPlannerConflict,
+  type SqlPlannerFailureResult,
+  type SuppressionRecord,
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TargetRefusal,
+  thenEmit,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -50,14 +49,17 @@ import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ok, type Result } from '@internal/utils/result';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import { ownEntry } from '../own-entry';
 import { PostgresRlsPolicy } from '../postgres-rls-policy';
 import { postgresNodeStorageCoordinate } from '../schema-ir/node-storage-coordinate';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
-import { PostgresExtensionSchemaNode } from '../schema-ir/postgres-extension-schema-node';
+import {
+  knownExtensionLocation,
+  PostgresExtensionSchemaNode,
+} from '../schema-ir/postgres-extension-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind, type SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
@@ -105,6 +107,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
+import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
   resolveDdlSchemaForNamespaceStorage,
@@ -210,7 +213,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
      * The "from" contract (state the planner assumes the database starts
      * at), or `null` when there is none. `migration plan` passes the
      * contract of the migration it plans from; `db update` passes the
-     * contract the database's marker names when its snapshot can be read,
+     * contract the database's signature names when its snapshot can be read,
      * and `null` otherwise; `db init` passes `null`. When present alongside the
      * `'data'` operation class, strategies that need from/to column-shape
      * comparisons (unsafe type change, nullability tightening) activate.
@@ -228,7 +231,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     /**
      * Contract space this plan applies to. Stamped onto the produced
      * {@link TypeScriptRenderablePostgresMigration.spaceId} so the runner keys
-     * the marker row by the right space.
+     * the signature row by the right space.
      */
     readonly spaceId: string;
     /**
@@ -275,6 +278,19 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const policyResult = this.ensureAdditivePolicy(options.policy);
     if (policyResult) {
       return policyResult;
+    }
+    const reservedSchemas = reservedSchemaUses(options.spaceId, options.contract.storage);
+    if (reservedSchemas.length > 0) {
+      return plannerFailure(
+        reservedSchemas.map(
+          (use): SqlPlannerConflict => ({
+            kind: 'unsupportedOperation',
+            summary: reservedSchemaSummary(use),
+            why: RESERVED_SCHEMA_WHY,
+            location: { namespaceId: use.namespaceId },
+          }),
+        ),
+      );
     }
     const packExtensions = extensionsDeclaredByPacks(options);
     if (packExtensions.length > 0) {
@@ -449,7 +465,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       issues: issuePartition.plannable,
       toContract: options.contract,
       // `fromContract` is `null` for `db init`, and for `db update` when the
-      // database's marker names no readable contract. Then data-safety
+      // database's signature names no readable contract. Then data-safety
       // strategies needing from/to comparisons (unsafe type change, nullable
       // tightening) are inapplicable, and reconciliation falls through to
       // `mapNodeIssueToCall`'s direct destructive handlers.
@@ -646,7 +662,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
    * forbids the drop, which is `widening`. It
    * does not re-diff — it consumes exactly the policy-node subset of the
    * shared diff's issues. Enablement is NOT decided here: `ENABLE`/`DISABLE
-   * ROW LEVEL SECURITY` derive from the table's marker-driven `rlsEnabled`
+   * ROW LEVEL SECURITY` derive from the table's `rlsEnabled`, which the contract's `rls` entry drives,
    * attribute diff on the relational side.
    *
    * Rename post-pass (the index pass's structure): hash pairing pairs a
@@ -896,7 +912,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           },
           moveTableCall: (move) => {
             if (options.fromContract === null) {
-              throw new InternalError('A table move is planned only from an origin contract');
+              throw new InvariantError('A table move is planned only from an origin contract');
             }
             const sourceContract =
               options.contract.storage.namespaces[move.from] === undefined
@@ -911,7 +927,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           namespaceRenameRefusal: postgresNamespaceRenameRefusal,
           renameNamespaceCall: (rename) => {
             if (options.fromContract === null) {
-              throw new InternalError('A namespace rename is planned only from an origin contract');
+              throw new InvariantError(
+                'A namespace rename is planned only from an origin contract',
+              );
             }
             return new RenameSchemaCall(
               resolveDdlSchemaForNamespaceStorage(options.fromContract.storage, rename.from),
@@ -1194,9 +1212,10 @@ function retainUnownedExtras(
       if (ownership.declaresEntity({ namespaceId: UNBOUND_NAMESPACE_ID, ...coordinate })) {
         return false;
       }
-      if (node.location.kind === 'searchPath') return true;
+      const location = knownExtensionLocation(node.location);
+      if (location.kind === 'searchPath') return true;
       return !ownership.declaresEntity({
-        namespaceId: namespaceIdOf(node.location.schemaName),
+        namespaceId: namespaceIdOf(location.schemaName),
         ...coordinate,
       });
     }
@@ -1228,8 +1247,8 @@ function extensionsDeclaredByPacks(
           .map(
             (name): SqlPlannerConflict => ({
               kind: 'unsupportedOperation',
-              summary: `Extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension pack declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
-              why: 'Remove this declaration from the contract; the pack installs the extension.',
+              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
+              why: `${thenEmit('Remove this declaration from the contract source')}; then run the command again. The extension that declares database extension "${name}" installs it.`,
             }),
           ),
   );

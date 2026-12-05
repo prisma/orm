@@ -6,7 +6,7 @@ import type {
 } from '@internal/driver-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Log,
@@ -14,16 +14,16 @@ import type {
   RuntimeMode,
   SqlMiddleware,
   SqlRuntimeExtensionDescriptor,
-  VerifyMarkerOption,
+  VerifyContractSignatureOption,
 } from '@internal/sql-runtime';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import { setupTestDatabase as setupTestDatabaseBase } from '@internal/sql-runtime/test/utils';
 import postgresTarget from '@internal/target-postgres/runtime';
 import type { Client } from 'pg';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 
 export interface CreateTestRuntimeOptions {
-  readonly verifyMarker?: VerifyMarkerOption;
+  readonly verifyContractSignature?: VerifyContractSignatureOption;
   readonly extensions?: readonly SqlRuntimeExtensionDescriptor<'postgres'>[];
   readonly middleware?: readonly SqlMiddleware[];
   readonly mode?: RuntimeMode;
@@ -80,12 +80,14 @@ export async function createTestRuntime(
     throw error;
   }
 
-  return new PostgresRuntimeImpl({
+  return new Ea_PostgresRuntimeImpl({
     closeRefusal: undefined,
     context,
     adapter: stackInstance.adapter,
     driver,
-    ...(options?.verifyMarker !== undefined ? { verifyMarker: options.verifyMarker } : {}),
+    ...(options?.verifyContractSignature !== undefined
+      ? { verifyContractSignature: options.verifyContractSignature }
+      : {}),
     ...(options?.middleware ? { middleware: options.middleware } : {}),
     ...(options?.mode ? { mode: options.mode } : {}),
     ...(options?.log ? { log: options.log } : {}),
@@ -112,7 +114,7 @@ export async function createTestRuntimeFromClient(
 }
 
 /**
- * Sets up database schema and data, then writes the contract marker.
+ * Sets up database schema and data, then writes the contract signature.
  * This helper DRYs up the common pattern of database setup in e2e tests.
  */
 export async function setupE2EDatabase(
@@ -128,7 +130,7 @@ export async function setupTestDatabase(
   contract: Contract<SqlStorage>,
   setupFn: (client: Client) => Promise<void>,
 ): Promise<void> {
-  await setupTestDatabaseBase(client, contract, setupFn, bootstrapPostgresSignMarkerTables);
+  await setupTestDatabaseBase(client, contract, setupFn, bootstrapPostgresSignTables);
 }
 
-export { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+export { bootstrapPostgresSignTables } from './postgres-bootstrap';

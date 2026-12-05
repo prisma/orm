@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 /** No target contributes aggregates to these plan-shape cases; resolution answers nothing and the codec slot stays empty. */
 const emptyAggregateRegistry = {
@@ -17,7 +18,8 @@ const sqlContract = validateSqlContractFully<Contract>(contractJson);
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],
@@ -37,7 +39,7 @@ function db() {
 function dbNoCapabilities() {
   const noLateralContract = validateSqlContractFully<Contract>({
     ...contractJson,
-    capabilities: { sql: {}, postgres: {} },
+    requiredCapabilities: [],
   });
   return sql({
     context: { ...stubBase, contract: noLateralContract } as unknown as ExecutionContext<
@@ -189,8 +191,9 @@ describe('sql() builder structured error codes', () => {
     expect(isStructuredError(error)).toBe(true);
     expect(error).toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
-      message: 'lateralJoin() requires capability sql.lateral',
-      meta: { method: 'lateralJoin', capability: 'sql.lateral' },
+      message:
+        "`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`. To enable it, add `db.lateral` to your contract's required capabilities.",
+      meta: { method: 'lateralJoin', capability: 'db.lateral' },
     });
   });
 

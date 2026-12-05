@@ -100,10 +100,19 @@
         }
       }
     },
-    // An upgrade script fixture holds the files a script reads and writes, byte for byte.
+    // An upgrade script fixture holds the files a script reads and writes, byte for byte: a user's
+    // code, which may import what it never uses, as the code the script rewrites does.
     {
       "includes": ["**/upgrade-instructions/*/fixtures/**"],
       "formatter": { "enabled": false },
+      "linter": { "enabled": false },
+      "assist": { "enabled": false }
+    },
+    // A project a release candidate wrote, kept byte for byte as test input.
+    {
+      "includes": ["**/release-candidate-projects/fixtures/**"],
+      "formatter": { "enabled": false },
+      "linter": { "enabled": false },
       "assist": { "enabled": false }
     },
     {

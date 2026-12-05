@@ -11,8 +11,8 @@ import type {
 } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
 import type { SqlNameUniqueAcrossNamespacesOutput } from '@internal/sql-contract/entity-handle-lowering-hook';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -51,17 +51,15 @@ function packContract(declared: Declared): Contract<SqlStorage> {
     ),
   };
   const hash = computeStorageHash({
-    target: 'postgres',
-    targetFamily: 'sql',
     storage: hashBody,
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
   return {
     target: 'postgres',
     targetFamily: 'sql',
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     profileHash: profileHash('pack-entity-declarations'),
@@ -78,7 +76,7 @@ function packContract(declared: Declared): Contract<SqlStorage> {
 }
 
 function pack(id: string, declared: Declared): SqlControlExtensionDescriptor<'postgres'> {
-  const contractJson = packContract(declared);
+  const contractJson = Object.assign(packContract(declared), { formatVersion: 1 });
   const space: ContractSpace<Contract<SqlStorage>> = {
     contractJson,
     migrations: [],

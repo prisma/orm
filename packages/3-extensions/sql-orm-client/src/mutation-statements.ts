@@ -17,8 +17,9 @@ import {
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { isExpression } from '@internal/sql-relational-core/expression';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
 import { ormError } from './orm-errors';
@@ -101,7 +102,7 @@ function normalizeInsertRows(
   readonly rows: ReadonlyArray<Record<string, ParamRef | DefaultValueExpr>>;
 } {
   if (rows.length === 0) {
-    throw new InternalError('normalizeInsertRows requires at least one row');
+    throw new InvariantError('normalizeInsertRows requires at least one row');
   }
 
   const orderedColumns: string[] = [];
@@ -339,7 +340,13 @@ export function updateAst(
   const { root } = tables;
   const { namespaceId, tableName } = root.storage;
   const { assignments } = toParamAssignments(contract, namespaceId, tableName, setValues);
-  return UpdateAst.table(root.tableSource(contract)).withSet(assignments).withWhere(where);
+  const set = Object.fromEntries(
+    Object.entries(assignments).map(([column, param]): [string, AnyExpression] => {
+      const value = setValues[column];
+      return [column, isExpression(value) ? value.buildAst() : param];
+    }),
+  );
+  return UpdateAst.table(root.tableSource(contract)).withSet(set).withWhere(where);
 }
 
 export function deleteAst(

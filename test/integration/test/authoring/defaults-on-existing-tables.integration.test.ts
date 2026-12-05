@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import type { Contract } from '@internal/contract/types';
-import postgresControlDriver from '@internal/driver-postgres/control';
+import postgresControlDriver, {
+  type PostgresControlDriver,
+} from '@internal/driver-postgres/control';
 import sqliteDriver from '@internal/driver-sqlite/control';
 import sql, {
   INIT_ADDITIVE_POLICY,
@@ -28,10 +30,12 @@ import {
   sqliteFrameworkComponents,
   sqliteStack,
 } from '../date-time-defaults/sqlite-authoring';
+import { createPrismaTables } from '../postgres-bootstrap';
 import {
   authorSqlContractFromPsl,
   postgresFrameworkComponents,
 } from '../scalar-lists/psl-list-authoring';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 
 const EVERY_CLASS = { allowedOperationClasses: ['additive', 'widening', 'destructive'] } as const;
 
@@ -39,6 +43,7 @@ interface Stack {
   readonly family: ReturnType<typeof sql.create>;
   readonly planner: SqlMigrationPlanner<SqlPlanTargetDetails>;
   readonly runner: SqlMigrationRunner<SqlPlanTargetDetails>;
+  readonly createPrismaTables: (driver: Driver) => Promise<void>;
   readonly frameworkComponents:
     | typeof postgresFrameworkComponents
     | typeof sqliteFrameworkComponents;
@@ -59,6 +64,7 @@ const postgresStack = (() => {
     family,
     planner: postgres.createPlanner(postgresAdapter.create(controlStack)),
     runner: postgres.createRunner(family),
+    createPrismaTables: (driver: Driver) => createPrismaTables(driver as PostgresControlDriver),
     frameworkComponents: postgresFrameworkComponents,
   };
 })();
@@ -69,6 +75,8 @@ const sqliteControl = (() => {
     family,
     planner: sqlite.createPlanner(sqliteAdapter.create(sqliteStack)),
     runner: sqlite.createRunner(family),
+    createPrismaTables: (driver: Driver) =>
+      createSqlitePrismaTables(driver as Parameters<typeof createSqlitePrismaTables>[0]),
     frameworkComponents: sqliteFrameworkComponents,
   };
 })();
@@ -93,6 +101,7 @@ async function move(
   });
   if (planned.kind !== 'success') throw new Error(`planner failed: ${JSON.stringify(planned)}`);
   const operations = await Promise.all(planned.plan.operations);
+  await stack.createPrismaTables(driver);
   const applied = await stack.runner.execute({
     driver,
     perSpaceOptions: [
@@ -101,7 +110,7 @@ async function move(
         plan: planned.plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: planned.plan.origin?.storageHash,
+            currentSignatureStorageHash: planned.plan.origin?.storageHash,
             destinationStorageHash: planned.plan.destination.storageHash,
             operationCount: operations.length,
           }),

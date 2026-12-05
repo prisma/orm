@@ -47,7 +47,9 @@ function contractWithNamespaces(namespaces: Record<string, SqlNamespace>): Contr
     roots: {},
     storage: { storageHash: coreHash('test'), namespaces },
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
+    extensions: {},
+    meta: {},
   } as Contract<SqlStorage>;
 }
 

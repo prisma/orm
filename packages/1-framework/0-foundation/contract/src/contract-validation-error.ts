@@ -1,4 +1,6 @@
-export type ContractValidationPhase = 'structural' | 'domain' | 'storage';
+import type { NonExhaustive } from '@internal/utils/types';
+
+export type ContractValidationPhase = NonExhaustive<'structural' | 'domain' | 'storage'>;
 
 export class ContractValidationError extends Error {
   readonly code = 'CONTRACT.VALIDATION_FAILED';

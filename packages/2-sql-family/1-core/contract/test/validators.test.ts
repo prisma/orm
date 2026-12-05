@@ -1060,6 +1060,7 @@ describe('SQL contract validators', () => {
     it('compares junction column parameters in their normal form', () => {
       const numeric = sqlDataType('pg/numeric', {
         params: type({ 'precision?': 'number', 'scale?': 'number' }),
+        paramKeys: { precision: 'optional', scale: 'optional' },
         read: (json) => json,
         texts: [
           { text: 'numeric', written: true, catalog: true },
@@ -1321,11 +1322,7 @@ describe('SQL contract validators', () => {
       });
       const c = createContract<SqlStorage>({
         storage: unboundTables({ user: userTable }),
-        capabilities: {
-          postgres: {
-            returning: true,
-          },
-        },
+        requiredCapabilities: ['db.returning'],
       });
       expect(() => validateSqlContractFully(c)).not.toThrow();
     });
@@ -2546,7 +2543,7 @@ describe('validateSqlContractFully — pre-name-identity index shape', () => {
       },
       domain: { namespaces: { __unbound__: { models: {} } } },
       roots: {},
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

@@ -11,7 +11,7 @@ import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-r
 import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -61,7 +61,7 @@ describe('a SQLite BigInt column holding integers past the safe range', () => {
     database.close();
     const instance = instantiateExecutionStack(stack);
     if (instance.adapter === undefined || instance.driver === undefined) {
-      throw new InternalError('SQLite execution stack is missing its adapter or driver');
+      throw new InvariantError('SQLite execution stack is missing its adapter or driver');
     }
     await instance.driver.connect({ kind: 'path', path });
     runtime = new SqliteRuntimeImpl({
@@ -154,9 +154,9 @@ describe('a SQLite BigInt column holding integers past the safe range', () => {
       const { entries } = collections();
       await entries.create({ id: 21, ledgerId: 2, amount: 1n });
       await expect(
-        entries.where((entry) => entry['id']!.eq(21)).update({ amount: value }),
+        entries.where((entry) => entry['id']!.eq(21)).updateFirst({ amount: value }),
       ).rejects.toMatchObject(refusal);
-      await entries.where((entry) => entry['id']!.eq(21)).delete();
+      await entries.where((entry) => entry['id']!.eq(21)).deleteFirst();
     });
 
     it('is refused by a filter', async () => {

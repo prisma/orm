@@ -4,12 +4,13 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefName, MigrationToolsError } from '@internal/migration-tools/errors';
 import { advanceRef, validateRefName } from '@internal/migration-tools/refs';
-import { isInternalError } from '@internal/utils/internal-error';
+import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { contractTypesModuleOf } from '../../utils/command-helpers';
 import type { ControlClient } from '../types';
-import { renderSnapshotDeclarations } from './snapshot-declarations';
+import { renderSnapshotDeclarations, type StoredSnapshotSource } from './snapshot-declarations';
 
 /** A contract snapshot's two halves: the JSON and the declarations rendered from it. */
 export interface ContractIR {
@@ -17,16 +18,19 @@ export interface ContractIR {
   readonly contractDts: string;
 }
 
+/** The ref fields of a run; the CLI commands no longer build them with this module, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`. */
 export interface RefAdvancementFields {
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef: { readonly name: string; readonly hash: string } | null;
 }
 
+/** No ref advanced or planned; the CLI commands no longer decide with this module, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`. */
 export const NO_REF_ADVANCEMENT: RefAdvancementFields = {
   advancedRef: null,
   plannedAdvanceRef: null,
 };
 
+/** The ref rule without CI detection or `--no-advance-ref`; the CLI commands no longer decide with it, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`. */
 export function computeRefAdvancementName(options: {
   readonly advanceRef?: string;
   readonly db?: string;
@@ -53,6 +57,8 @@ export async function preflightRefAdvancement(args: {
   readonly contractJsonPath: string;
   readonly config: { readonly contract?: { readonly typesModule?: string } };
   readonly client: Pick<ControlClient, 'renderContractDts'>;
+  /** Set when the contract is a stored snapshot rather than the emitted contract. */
+  readonly snapshot?: StoredSnapshotSource;
 }): Promise<Result<ContractIR, CliStructuredError>> {
   if (!validateRefName(args.name)) {
     return notOk(errorInvalidRefName(args.name));
@@ -66,6 +72,7 @@ export async function preflightRefAdvancement(args: {
     contractJson: args.contractJson,
     contractJsonPath: args.contractJsonPath,
     typesModule: typesModule.value,
+    ...ifDefined('snapshot', args.snapshot),
   });
   if (!rendered.ok) {
     return rendered;
@@ -95,9 +102,7 @@ export async function executeRefAdvancement(
 }
 
 /**
- * The ref-advancement tail of db init / db update, run after the database
- * work with the `ContractIR` that `preflightRefAdvancement` produced before
- * it. Plan mode reports the ref that an apply would advance without writing.
+ * Writes a ref after the database work and returns a failed write as a failure; plan mode reports the ref an apply would advance. The CLI commands no longer decide with it, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`.
  */
 export async function buildRefAdvancementFields(options: {
   readonly name: string;
@@ -185,10 +190,7 @@ function refWriteFailure(error: unknown, failedAt: RefWriteStage): RefWriteFailu
 }
 
 /**
- * Writes a ref after `db migrate` applied its migrations: the snapshot first, when this run
- * rendered it, then the pointer. Every failure is returned, not thrown: the database has already
- * moved, so a ref that cannot be written must not fail the run. An internal error is a bug and
- * goes to the outermost boundary.
+ * Writes a ref after `db init`, `db update` or `db migrate` changed the database: the snapshot first, when this run rendered it, then the pointer. Ordinary write failures are returned, not thrown: the database has already moved, so a ref that cannot be written must not fail the run. An invariant error is a bug and still throws, to the outermost boundary.
  */
 export async function writeAdvancedRef(
   args: {
@@ -218,7 +220,7 @@ export async function writeAdvancedRef(
     await writePointer(args.refsDir, args.name, args.hash);
     return ok(undefined);
   } catch (error) {
-    if (isInternalError(error)) {
+    if (isInvariantError(error)) {
       throw error;
     }
     return notOk(refWriteFailure(error, stage));

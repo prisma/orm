@@ -16,12 +16,13 @@ import {
   tryInstallShells,
 } from '@repo/tsdown/shell-testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { versionOutsideTheRelease } from './skewed-version';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const workspaceVersion = (
   JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as { version: string }
 ).version;
-const skewedVersion = workspaceVersion.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+const skewedVersion = versionOutsideTheRelease(workspaceVersion);
 const extension = '@prisma/orm-extension-pgvector';
 const facade = '@prisma/orm-postgres';
 const targetShell = '@prisma/orm-target-postgres';
@@ -115,9 +116,9 @@ describe('an extension pack installed next to the facade it extends', () => {
       const fromFacade = createRequire(import.meta.resolve('${facade}/package.json'));
       const target = '${targetShell}/package.json';
       assert.equal(fromExtension.resolve(target), fromFacade.resolve(target));
-      const viaExtension = await import(fromExtension.resolve('${targetShell}/adapter/runtime'));
-      const viaFacade = await import('${facade}/adapter/runtime');
-      assert.equal(viaExtension.default, viaFacade.default);
+      const viaExtension = await import(fromExtension.resolve('${targetShell}/adapter/column-types'));
+      const viaFacade = await import('${facade}/adapter/column-types');
+      assert.equal(viaExtension.textColumn, viaFacade.textColumn);
       console.log('peer ok');
     `;
     expect(runInScratch(scratch, script)).toContain('peer ok');
@@ -187,7 +188,7 @@ describe('an extension pack next to a target shell of a different version', () =
     const targetDir = publicShells.get(targetShell)?.dir;
     if (targetDir === undefined) throw new Error(`unknown shell ${targetShell}`);
     // Everything the extension needs is packed except the target, which is
-    // present one patch ahead — so the only thing that can fail is the peer.
+    // present at a version outside the release — so the only thing that can fail is the peer.
     const matching: ShellName[] = [
       '@prisma/orm-framework',
       '@prisma/orm-family-sql',

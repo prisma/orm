@@ -129,9 +129,10 @@ function evaluateWhere(
   scope: Scope,
   queryOperationTypes: BuilderContext['queryOperationTypes'],
   rawCodecInferer: BuilderContext['rawCodecInferer'],
+  booleanCodecId: BuilderContext['booleanCodecId'],
 ): AstExpression {
   const fieldProxy = createFieldProxy(scope);
-  const fns = createFunctions(queryOperationTypes, rawCodecInferer);
+  const fns = createFunctions(queryOperationTypes, rawCodecInferer, booleanCodecId);
   const result = whereCallback(fieldProxy, fns as never);
   return result.buildAst();
 }
@@ -141,9 +142,10 @@ export function evaluateUpdateCallback(
   scope: Scope,
   queryOperationTypes: BuilderContext['queryOperationTypes'],
   rawCodecInferer: BuilderContext['rawCodecInferer'],
+  booleanCodecId: BuilderContext['booleanCodecId'],
 ): Record<string, AstExpression> {
   const fieldProxy = createFieldProxy(scope);
-  const fns = createFunctions(queryOperationTypes, rawCodecInferer);
+  const fns = createFunctions(queryOperationTypes, rawCodecInferer, booleanCodecId);
   const result = callback(fieldProxy, fns as never);
   const set: Record<string, AstExpression> = {};
   for (const [col, expr] of Object.entries(result)) {
@@ -221,7 +223,7 @@ export class InsertQueryImpl<
   }
 
   returning = this._gate<ReturningCapability, string[], InsertQuery<QC, AvailableScope, never>>(
-    { sql: { returning: true } },
+    'db.returning',
     'returning',
     (...columns: string[]) => {
       const newRowFields: Record<string, ScopeField> = {};
@@ -351,8 +353,12 @@ export class UpdateQueryImpl<
 
   where(expr: ExpressionBuilder<AvailableScope, QC>): UpdateQuery<QC, AvailableScope, RowType> {
     const fieldProxy = createFieldProxy(this.#scope);
-    const fns = createFunctions(this.ctx.queryOperationTypes, this.ctx.rawCodecInferer);
-    const result = (expr as ExpressionBuilder<Scope, QueryContext>)(fieldProxy, fns as never);
+    const fns = createFunctions(
+      this.ctx.queryOperationTypes,
+      this.ctx.rawCodecInferer,
+      this.ctx.booleanCodecId,
+    );
+    const result = (expr as ExpressionBuilder<Scope, QC>)(fieldProxy, fns as never);
     return new UpdateQueryImpl(
       this.#tableSource,
       this.#scope,
@@ -366,7 +372,7 @@ export class UpdateQueryImpl<
   }
 
   returning = this._gate<ReturningCapability, string[], UpdateQuery<QC, AvailableScope, never>>(
-    { sql: { returning: true } },
+    'db.returning',
     'returning',
     (...columns: string[]) => {
       const newRowFields: Record<string, ScopeField> = {};
@@ -484,7 +490,7 @@ export class DeleteQueryImpl<
   }
 
   returning = this._gate<ReturningCapability, string[], DeleteQuery<QC, AvailableScope, never>>(
-    { sql: { returning: true } },
+    'db.returning',
     'returning',
     (...columns: string[]) => {
       const newRowFields: Record<string, ScopeField> = {};
@@ -532,7 +538,13 @@ export class DeleteQueryImpl<
   buildAst(): DeleteAst {
     const whereExpr = combineWhereExprs(
       this.#whereCallbacks.map((cb) =>
-        evaluateWhere(cb, this.#scope, this.ctx.queryOperationTypes, this.ctx.rawCodecInferer),
+        evaluateWhere(
+          cb,
+          this.#scope,
+          this.ctx.queryOperationTypes,
+          this.ctx.rawCodecInferer,
+          this.ctx.booleanCodecId,
+        ),
       ),
     );
 

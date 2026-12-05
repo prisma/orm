@@ -3,6 +3,7 @@ export { FilterEvaluator } from '../core/migrations/filter-evaluator';
 export {
   deserializeMongoOp,
   deserializeMongoOps,
+  type MongoOperationsLocation,
   serializeMongoOps,
 } from '../core/migrations/mongo-ops-serializer';
 export type { PlanCallsResult } from '../core/migrations/mongo-planner';
@@ -14,11 +15,7 @@ export {
   type MongoMigrationRunnerResult,
 } from '../core/migrations/mongo-runner';
 export { MongoTargetSchemaVerifier } from '../core/migrations/mongo-target-schema-verifier';
-export type {
-  CollModMeta,
-  IndexCallOptions,
-  OpFactoryCall,
-} from '../core/migrations/op-factory-call';
+export type { CollModMeta, IndexCallOptions } from '../core/migrations/op-factory-call';
 export {
   CollModCall,
   CreateCollectionCall,

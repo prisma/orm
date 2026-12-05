@@ -1,10 +1,11 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type { UserConfig } from './user-config';
 
 /**
  * Why telemetry was disabled. Useful for debug-mode logging in the
  * parent; never surfaces to users.
  */
-export type GatingDisabledReason = 'env-override' | 'stored-opt-out';
+export type GatingDisabledReason = NonExhaustive<'env-override' | 'stored-opt-out'>;
 
 export type GatingResolution =
   | { readonly enabled: true }

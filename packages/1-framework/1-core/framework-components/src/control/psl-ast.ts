@@ -13,6 +13,7 @@ export type {
 } from '../shared/psl-extension-block';
 
 import { blindCast } from '@internal/utils/casts';
+import type { NonExhaustive } from '@internal/utils/types';
 import type {
   ContributedPslDiagnosticCode,
   PslDiagnosticCode,
@@ -39,7 +40,7 @@ export interface PslDiagnostic {
 
 export interface PslDefaultFunctionValue {
   readonly kind: 'function';
-  readonly name: 'autoincrement' | 'now';
+  readonly name: NonExhaustive<'autoincrement' | 'now'>;
 }
 
 export interface PslDefaultLiteralValue {
@@ -47,9 +48,12 @@ export interface PslDefaultLiteralValue {
   readonly value: string | number | boolean;
 }
 
-export type PslDefaultValue = PslDefaultFunctionValue | PslDefaultLiteralValue;
+export type PslDefaultValue = NonExhaustive<
+  PslDefaultFunctionValue | PslDefaultLiteralValue,
+  'kind'
+>;
 
-export type PslAttributeTarget = 'field' | 'model' | 'enum' | 'namedType';
+export type PslAttributeTarget = NonExhaustive<'field' | 'model' | 'enum' | 'namedType'>;
 
 export interface PslAttributePositionalArgument {
   readonly kind: 'positional';
@@ -64,7 +68,10 @@ export interface PslAttributeNamedArgument {
   readonly span: PslSpan;
 }
 
-export type PslAttributeArgument = PslAttributePositionalArgument | PslAttributeNamedArgument;
+export type PslAttributeArgument = NonExhaustive<
+  PslAttributePositionalArgument | PslAttributeNamedArgument,
+  'kind'
+>;
 
 export interface PslTypeConstructorCall {
   readonly kind: 'typeConstructor';

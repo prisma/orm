@@ -1,0 +1,2 @@
+import { resolveDomainModel } from '@prisma/orm-framework/contract/resolve-domain-model';
+export const r = resolveDomainModel;

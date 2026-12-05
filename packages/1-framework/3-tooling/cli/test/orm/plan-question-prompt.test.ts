@@ -169,6 +169,15 @@ describe('a namespace answer typed at the prompt', () => {
     expect(asked).toEqual([['billing.Invoice'], []]);
   });
 
+  it('treats a namespace answer its own release cannot produce as a bug', async () => {
+    const { statements, prompt } = typing(() => ({ verb: 'delete', text: 'billing' }));
+    const merging: PlanQuestion = { ...invoice, namespaceAnswer: () => 'merge' };
+
+    await expect(promptPlanQuestions(prompt, statements)([merging])).rejects.toThrow(
+      'A plan question read an answer as "merge" of its removed namespace.',
+    );
+  });
+
   it('lets the engine refuse every question still unanswered at once when nobody can answer', async () => {
     const asked: string[][] = [];
     const statements: StatementSurface = {
@@ -178,13 +187,10 @@ describe('a namespace answer typed at the prompt', () => {
     const prompt = {
       statements: vi.fn(async (questions: readonly { readonly subject: string }[]) => {
         asked.push(questions.map(({ subject }) => subject));
-        throw Object.assign(
-          new Error('This command requires explicit consent, but it was not provided.'),
-          {
-            code: 'CLI.CONSENT_REQUIRED',
-            unanswered: questions.map(({ subject }) => subject),
-          },
-        );
+        throw Object.assign(new Error('consent required'), {
+          code: 'CLI.CONSENT_REQUIRED',
+          unanswered: questions.map(({ subject }) => subject),
+        });
       }),
     } as unknown as PromptSurface;
 
@@ -287,6 +293,7 @@ describe('a namespace rename typed at the prompt, then planned again', () => {
     };
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: first,
       askAccess: false,
       canConvert: false,
@@ -347,6 +354,7 @@ describe('a namespace rename typed at the prompt, then planned again', () => {
     };
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: first,
       askAccess: false,
       canConvert: false,
@@ -383,17 +391,13 @@ describe('a refusal to answer a question that names ways to keep the data', () =
     };
     const prompt = {
       statements: vi.fn(async () => {
-        throw new CliStructuredError(
-          'CLI.CONSENT_REQUIRED',
-          'This command requires explicit consent, but it was not provided.',
-          {
-            why: kept.question,
-            nextActions: [
-              { kind: 'user-choice', label: 'Run the command again with --delete Status.DONE' },
-            ],
-            meta: { unanswered: [{ subject: 'Status.DONE', verbs: ['delete'] }] },
-          },
-        );
+        throw new CliStructuredError('CLI.CONSENT_REQUIRED', 'consent required', {
+          why: kept.question,
+          nextActions: [
+            { kind: 'user-choice', label: 'Run the command again with --delete Status.DONE' },
+          ],
+          meta: { unanswered: [{ subject: 'Status.DONE', verbs: ['delete'] }] },
+        });
       }),
     } as unknown as PromptSurface;
     const statements: StatementSurface = {
@@ -403,7 +407,6 @@ describe('a refusal to answer a question that names ways to keep the data', () =
 
     await expect(promptPlanQuestions(prompt, statements)([kept])).rejects.toMatchObject({
       code: 'CLI.CONSENT_REQUIRED',
-      message: 'This command requires explicit consent, but it was not provided.',
       why: 'Remove value "done" would lose enum value "Status.DONE".',
       nextActions: [
         { kind: 'user-choice', label: way },
@@ -424,6 +427,29 @@ describe('a --delete for a subject answered without asking', () => {
     );
 
     expect({ answers, left: statements.values() }).toEqual({ answers: [], left: [] });
+  });
+
+  it('takes an --allow for a subject answered without asking too', async () => {
+    const statements: StatementSurface = {
+      take: vi.fn((verb: string) =>
+        verb === 'allow' ? [{ verb: 'allow', text: 'User', values: ['User'] }] : [],
+      ) as StatementSurface['take'],
+      values: () => [],
+    };
+    const { prompt } = surfaces([]);
+
+    await expect(
+      promptPlanQuestions(prompt, statements)([], [{ verb: 'allow', subject: 'User' }]),
+    ).resolves.toEqual([]);
+    expect(statements.take).toHaveBeenCalledWith('allow');
+  });
+
+  it('treats a verb its own release cannot answer without asking as a bug', async () => {
+    const { statements, prompt } = surfaces([]);
+
+    await expect(
+      promptPlanQuestions(prompt, statements)([], [{ verb: 'confirm', subject: 'app.User' }]),
+    ).rejects.toThrow('The run answered "app.User" without asking, with the verb "confirm".');
   });
 
   it('is reported as unused when it names no subject the run answered', async () => {

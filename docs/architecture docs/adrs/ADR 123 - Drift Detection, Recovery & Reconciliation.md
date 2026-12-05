@@ -9,7 +9,7 @@ A database can diverge from the state expected by its Prisma Next contract in ma
 - Partial migration failures
 - Replica lag and caching issues
 - Infrastructure accidents (dropped tables, corrupted constraints)
-- Marker table corruption or loss
+- Contract signature table corruption or loss
 - Multi-service version conflicts
 
 Each drift scenario requires different detection and recovery strategies. Some drifts are easily recoverable (cache invalidation); others require manual intervention (missing critical data).
@@ -18,40 +18,40 @@ This ADR defines a comprehensive taxonomy of drift scenarios and recovery operat
 
 ## Drift Taxonomy
 
-### Marker-Level Drifts
+### Drift in the contract signature
 
-These affect the contract marker — the source of truth for database state.
+These affect the contract signature — the source of truth for database state.
 
-**marker/missing**
-- **Description:** No marker row in database
+**signature/missing**
+- **Description:** No signature row in database
 - **Detection:** At startup or on first query
-- **Cause:** Database never initialized, marker row deleted, schema migration incomplete
+- **Cause:** Database never initialized, signature row deleted, schema migration incomplete
 - **Recoverability:** Recoverable (initialization)
 - **Implications:** Cannot determine current contract; all queries fail
 - **See:** ADR 122 (initialization) for recovery
 
-**marker/corrupt**
-- **Description:** Marker row present but data invalid (NULL hashes, invalid JSON, future version)
-- **Detection:** At startup during marker validation
+**signature/corrupt**
+- **Description:** Signature row present but data invalid (NULL hashes, invalid JSON, future version)
+- **Detection:** At startup during signature validation
 - **Cause:** Data corruption, manual edits, version skew
 - **Recoverability:** Requires investigation
-- **Implications:** Cannot trust marker; conservative strategy: refuse execution
+- **Implications:** Cannot trust signature; conservative strategy: refuse execution
 - **Recovery:** Restore from backup or manual reconciliation
 
-**marker/stale**
-- **Description:** Marker outdated due to replica lag or stale caching
+**signature/stale**
+- **Description:** Signature outdated due to replica lag or stale caching
 - **Detection:** Compare against live database state or explicit refresh
-- **Cause:** Read replica hasn't replicated latest marker write, client-side cache TTL expired
+- **Cause:** Read replica hasn't replicated latest signature write, client-side cache TTL expired
 - **Recoverability:** Recoverable (refresh)
 - **Implications:** Temporary inconsistency; queries may reference unavailable tables
-- **Recovery:** Invalidate cache, re-read marker from primary
+- **Recovery:** Invalidate cache, re-read signature from primary
 
-**marker/hash-mismatch**
-- **Description:** Marker hash doesn't match applied migration edge hash
-- **Detection:** During migrate; marker says H0 but trying to apply H0 → H1 edge
-- **Cause:** Edge was applied but marker wasn't updated; edge wasn't applied but marker was
+**signature/hash-mismatch**
+- **Description:** Signed contract hash doesn't match applied migration edge hash
+- **Detection:** During migrate; signature says H0 but trying to apply H0 → H1 edge
+- **Cause:** Edge was applied but signature wasn't updated; edge wasn't applied but signature was
 - **Recoverability:** Depends on which is true
-- **Recovery:** See transaction/marker-update-failed below
+- **Recovery:** See transaction/signature-update-failed below
 
 ### Schema-Level Drifts
 
@@ -70,7 +70,7 @@ These affect the actual database schema structure.
 
 **schema/partial-apply**
 - **Description:** Migration failed mid-way; some operations committed, some rolled back
-- **Detection:** Query fails with missing table/column; marker not updated
+- **Detection:** Query fails with missing table/column; contract signature not updated
 - **Cause:** DDL statement failed (syntax error, permission denied), transaction rolled back
 - **Recoverability:** Depends on operation idempotency (ADR 038)
 - **Implications:** Database in inconsistent intermediate state
@@ -80,7 +80,7 @@ These affect the actual database schema structure.
 
 **schema/concurrent-apply**
 - **Description:** Two migrations applied simultaneously or out of order
-- **Detection:** Marker mismatch, missing tables, version conflicts
+- **Detection:** Signature mismatch, missing tables, version conflicts
 - **Cause:** Concurrent deployments, race condition in runner
 - **Recoverability:** Depends on whether merged state is consistent
 - **Implications:** Database in unknown state; queries may fail
@@ -92,7 +92,7 @@ These affect the migration graph and reachability.
 
 **dag/orphan-database**
 - **Description:** Database has structure but no path to it in migration graph
-- **Detection:** Introspection; marker hash doesn't match any graph node
+- **Detection:** Introspection; contract hash in the contract signature doesn't match any graph node
 - **Cause:** Database created outside Prisma Next; adopted without baseline; migration graph lost/deleted
 - **Recoverability:** Recoverable (initialization or edge creation)
 - **Implications:** Cannot plan migrations; application stuck
@@ -102,14 +102,14 @@ These affect the migration graph and reachability.
 
 **dag/no-path**
 - **Description:** No migration path exists from current state to target
-- **Detection:** Pathfinding fails; no edges connect current marker hash to target
+- **Detection:** Pathfinding fails; no edges connect current signed contract hash to target
 - **Cause:** Target contract doesn't exist in migration graph; parallel edge prevents reachability
 - **Recoverability:** Not recoverable without new migration
 - **Implications:** Cannot migrate to target; must write new migration or add edge
 - **Recovery:** Create new migration from current state to target
 
 **dag/path-breakage**
-- **Description:** Marker references a state that no longer exists in the migration graph
+- **Description:** Signature references a state that no longer exists in the migration graph
 - **Detection:** On migrate; edge file deleted or lost
 - **Cause:** Migration file deleted; repository history rewritten; incomplete sync
 - **Recoverability:** Depends on whether edge can be reconstructed
@@ -146,7 +146,7 @@ These affect feature availability.
 
 **profile/mismatch**
 - **Description:** Database profileHash differs from expected (capabilities mismatch)
-- **Detection:** At startup; compare marker profileHash to contract profileHash
+- **Detection:** At startup; compare contract signature profileHash to contract profileHash
 - **Cause:** Database extensions differ; adapter capabilities changed
 - **Recoverability:** Depends on differences
 - **Implications:** Queries might fail if relying on unavailable capabilities
@@ -156,13 +156,13 @@ These affect feature availability.
 
 These occur when atomic operations fail mid-way.
 
-**transaction/marker-update-failed**
-- **Description:** Schema applied successfully but marker update failed
-- **Detection:** Query fails; marker hash doesn't match schema
-- **Cause:** Marker write permission lost; marker table corrupted; transaction rollback
-- **Recoverability:** Recoverable (update marker)
-- **Implications:** Next query sees old marker; assumes schema hasn't changed
-- **Recovery:** Manually update marker to correct hash; or remove marker and reapply edge
+**transaction/signature-update-failed**
+- **Description:** Schema applied successfully but contract signature update failed
+- **Detection:** Query fails; signed contract hash doesn't match schema
+- **Cause:** Signature write permission lost; signature table corrupted; transaction rollback
+- **Recoverability:** Recoverable (update signature)
+- **Implications:** Next query sees old signature; assumes schema hasn't changed
+- **Recovery:** Manually update signature to correct hash; or remove signature and reapply edge
 
 **transaction/partial-commit**
 - **Description:** Some operations committed, some rolled back (shouldn't happen with atomic transactions)
@@ -178,39 +178,39 @@ These affect client-side state, not database.
 
 **cache/stale**
 - **Description:** Plans cache outdated; contract hash changed since plan was cached
-- **Detection:** During plan execution; marker version mismatch
+- **Detection:** During plan execution; contract signature version mismatch
 - **Cause:** Contract updated; migration applied; cache TTL expired
 - **Recoverability:** Recoverable (cache invalidation)
 - **Implications:** May use outdated plan; queries might reference removed columns
 - **Recovery:** Invalidate cache entry; re-verify and recompile query
 
 **replica/lag**
-- **Description:** Read replica hasn't replicated marker update yet
-- **Detection:** Read from replica returns stale marker
+- **Description:** Read replica hasn't replicated signature update yet
+- **Detection:** Read from replica returns stale signature
 - **Cause:** Network lag; replication delay; replica fell behind
 - **Recoverability:** Recoverable (wait or redirect to primary)
 - **Implications:** Temporary inconsistency; query sees old tables
-- **Recovery:** Read marker from primary instead of replica; or wait for replication
+- **Recovery:** Read signature from primary instead of replica; or wait for replication
 
 ### Canonicalization Drifts
 
 These affect schema versioning and compatibility.
 
 **canonical/version-mismatch**
-- **Description:** `canonical_version` in marker differs from expected
+- **Description:** `canonical_version` in contract signature differs from expected
 - **Detection:** At startup; version negotiation (ADR 010)
 - **Cause:** Canonicalization rules changed; contract regenerated with new version
 - **Recoverability:** Depends on backward compatibility
 - **Implications:** May not be able to interpret or apply old migrations
-- **Recovery:** Update marker version or recompute contracts with current rules
+- **Recovery:** Update signature version or recompute contracts with current rules
 
 ## Detection Mechanisms
 
 ### At Application Startup (Verification Mode: always, onFirstUse)
 
-1. Read marker from database
-2. Validate marker structure and hash formats
-3. Compare marker hash to current contract hash
+1. Read contract signature from database
+2. Validate signature structure and hash formats
+3. Compare signed contract hash to current contract hash
 4. If mismatch and verification mode is:
    - `always`: Log warning, proceed with re-verification
    - `onFirstUse`: Re-verify once, cache result
@@ -224,17 +224,17 @@ These affect schema versioning and compatibility.
 
 ### Before Migration Apply
 
-1. Verify marker is readable and valid
+1. Verify contract signature is readable and valid
 2. Verify edge file exists and is readable
 3. Verify preconditions for each operation
-4. Verify marker hash matches edge's `from` hash
+4. Verify signed contract hash matches edge's `from` hash
 5. If any check fails: reject migration
 
 ### After Migration Apply
 
 1. Verify all operations succeeded (postconditions)
-2. Update marker to new hash
-3. Verify marker write successful
+2. Update contract signature to new hash
+3. Verify signature write successful
 4. Log to ledger table
 
 ### On Error Conditions
@@ -254,7 +254,7 @@ Developers can manually run introspection:
 
 ## Recovery Operations
 
-### marker/missing Recovery
+### signature/missing Recovery
 
 **Status:** Recoverable (initialization)
 
@@ -262,42 +262,42 @@ Developers can manually run introspection:
 
 1. **Initialize from Baseline (Recommended)**
    - Requires: baseline migration H0, contract H0
-   - Operation: apply baseline, write marker
+   - Operation: apply baseline, write contract signature
    - See: ADR 122 (Initialization Operations)
 
 2. **Introspect and Adopt**
    - Introspect current schema
    - Generate contract from schema
    - Create baseline for current state
-   - Initialize marker
+   - Initialize signature
    - See: ADR 122 (Brownfield-Conservative Adoption)
 
-### marker/corrupt Recovery
+### signature/corrupt Recovery
 
 **Status:** Requires investigation
 
 **Options:**
 
 1. **Restore from Backup**
-   - Restore marker table from database backup
+   - Restore contract signature table from database backup
    - Verify hash against known good value
 
 2. **Manual Reconciliation**
    - Determine current actual contract hash
    - Introspect database
    - Manually compute correct hash
-   - Update marker with correct values
+   - Update signature with correct values
 
 3. **Reset to Safe State**
-   - Remove marker row (database becomes unmanaged)
-   - Introspect and re-adopt (see marker/missing recovery)
+   - Remove signature row (database becomes unmanaged)
+   - Introspect and re-adopt (see signature/missing recovery)
 
-### marker/stale Recovery
+### signature/stale Recovery
 
 **Status:** Recoverable (refresh)
 
 **Operation:**
-- Invalidate local cache of marker
+- Invalidate local cache of contract signature
 - Re-read from primary database
 - Recompute contract hash if needed
 - Proceed with query
@@ -318,7 +318,7 @@ Developers can manually run introspection:
 2. **Reset and Reapply**
    - Drop database or schema
    - Reapply baseline + all migrations
-   - Verify marker
+   - Verify contract signature
    - Requires downtime
 
 3. **Manual Reconciliation**
@@ -341,7 +341,7 @@ Developers can manually run introspection:
 2. **If Fully Idempotent:**
    - Re-run migration
    - All CREATE/ALTER operations with IF NOT EXISTS succeed
-   - Marker updated
+   - Contract signature updated
    - Application continues
 
 3. **If Conditionally Idempotent:**
@@ -373,7 +373,7 @@ Developers can manually run introspection:
 3. **If No Match:**
    - Create new baseline for current state
    - Add adoption baseline to migration graph
-   - Initialize marker with baseline hash
+   - Initialize contract signature with baseline hash
 
 4. **Proceed with Migrations**
    - Now database is connected to migration graph
@@ -390,7 +390,7 @@ Developers can manually run introspection:
    - Verify target contract exists in migration graph
 
 2. **Create New Migration**
-   - From: marker's current hash
+   - From: contract signature's current hash
    - To: target contract hash
    - Plan diff between current and target
    - Generate migration operations
@@ -398,7 +398,7 @@ Developers can manually run introspection:
 3. **Validate and Apply**
    - Preflight new migration
    - Apply via runner
-   - Marker updated to target
+   - Signature updated to target
 
 ### capability/missing Recovery
 
@@ -450,7 +450,7 @@ Recovery:
 3. All CREATE/ALTER operations with IF NOT EXISTS succeed
 4. Operations that already completed are no-op
 5. Failed operations now succeed
-6. Marker updated
+6. Contract signature updated
 7. Database now consistent
 
 **Without idempotency:**
@@ -516,7 +516,7 @@ Operations fall into three categories:
 ### Development
 
 **Detection:** Permissive
-- Auto-detect marker if missing (quick initialization)
+- Auto-detect contract signature if missing (quick initialization)
 - Allow manual DDL with reconciliation prompts
 - Introspect on first mismatch
 
@@ -533,7 +533,7 @@ Operations fall into three categories:
 ### Staging/Testing
 
 **Detection:** Strict
-- Require marker; no auto-init
+- Require contract signature; no auto-init
 - Validate all hashes
 - Detect manual DDL
 
@@ -551,7 +551,7 @@ Operations fall into three categories:
 
 **Detection:** Very Strict
 - Verify every startup
-- Compare marker to contract
+- Compare contract signature to contract
 - Detect even stale caches
 
 **Recovery:** Manual Only
@@ -581,23 +581,23 @@ Operations fall into three categories:
 
 ### Audit Trail
 
-- All marker changes logged with timestamp
+- All contract signature changes logged with timestamp
 - Migration ledger records all applied edges
 - Drift events logged with cause and resolution
 - Full audit trail for compliance
 
 ### Atomic Operations
 
-- Marker updates are atomic (ADR 037)
-- If marker update fails: schema not considered applied
+- Contract signature updates are atomic (ADR 037)
+- If signature update fails: schema not considered applied
 - Can safely re-run without side effects
 
 ## Related Concepts
 
 - **ADR 001** — Migrations as Edges (foundation for graph-level drifts)
-- **ADR 021** — Contract Marker Storage (marker drifts, verification modes)
+- **ADR 021** — Contract Signature Storage (signature drifts, verification modes)
 - **ADR 029** — Shadow DB Preflight Semantics (preflight for corrective migrations)
-- **ADR 037** — Transactional DDL Fallback (atomic marker updates, transaction drifts)
+- **ADR 037** — Transactional DDL Fallback (atomic signature updates, transaction drifts)
 - **ADR 038** — Operation Idempotency (classification for recovery)
 - **ADR 043** — Advisory Lock Domain & Key Strategy (concurrent apply prevention)
 - **ADR 122** — Database Initialization & Adoption (initialization error recovery)

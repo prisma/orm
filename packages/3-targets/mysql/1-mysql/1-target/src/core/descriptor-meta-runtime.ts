@@ -8,7 +8,7 @@ const mysqlTargetDescriptorMetaRuntimeBase = {
   id: 'mysql',
   displayName: 'MySQL',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   dataTypes: mysqlDataTypes,
   sessionSettings: { time_zone: '+00:00' },
 } as const;

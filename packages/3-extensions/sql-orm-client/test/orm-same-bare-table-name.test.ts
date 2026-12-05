@@ -54,7 +54,7 @@ function storageTable(columnCodecs: Record<string, string>) {
 const twoNamespaceContract = blindCast<Contract<SqlStorage>, 'hand-built multi-namespace fixture'>({
   target: 'postgres',
   targetFamily: 'sql',
-  capabilities: { returning: { enabled: true } },
+  requiredCapabilities: ['db.returning'],
   domain: {
     namespaces: {
       public: { models: { User: model('users', { id: 'id', email: 'email_addr' }) } },
@@ -82,8 +82,8 @@ type AggregateBuilderView = {
 };
 type WhereScoped = {
   deleteAll(): { toArray(): Promise<Record<string, unknown>[]> };
-  update(data: Record<string, unknown>): Promise<Record<string, unknown> | null>;
-  delete(): Promise<Record<string, unknown> | null>;
+  updateFirst(data: Record<string, unknown>): Promise<Record<string, unknown> | null>;
+  deleteFirst(): Promise<Record<string, unknown> | null>;
 };
 type CrudCollection = {
   all(): { toArray(): Promise<Record<string, unknown>[]> };
@@ -267,7 +267,7 @@ describe('orm same bare table name across namespaces', () => {
     const { db, runtime } = setup();
 
     runtime.setNextResults([[{ id: 1 }], [{ id: 1, email_addr: 'b@example.com' }]]);
-    const publicUpdated = await db.public.User.where({ email: 'a@example.com' }).update({
+    const publicUpdated = await db.public.User.where({ email: 'a@example.com' }).updateFirst({
       email: 'b@example.com',
     });
     expect(publicUpdated).toEqual({ id: 1, email: 'b@example.com' });
@@ -276,7 +276,7 @@ describe('orm same bare table name across namespaces', () => {
     expect(returningCodecByColumn(publicAst)).toEqual({ id: 'pg/int4@1', email_addr: 'pg/text@1' });
 
     runtime.setNextResults([[{ id: 2 }], [{ id: 2, token_col: 'tok2' }]]);
-    const authUpdated = await db.auth.User.where({ token: 'tok' }).update({ token: 'tok2' });
+    const authUpdated = await db.auth.User.where({ token: 'tok' }).updateFirst({ token: 'tok2' });
     expect(authUpdated).toEqual({ id: 2, token: 'tok2' });
     const authAst = lastWriteAst(runtime);
     expect(authAst.table.namespaceId).toBe('auth');
@@ -290,13 +290,13 @@ describe('orm same bare table name across namespaces', () => {
       [{ id: 1, email_addr: 'a@example.com' }],
       [{ id: 1, email_addr: 'a@example.com' }],
     ]);
-    const publicDeleted = await db.public.User.where({ email: 'a@example.com' }).delete();
+    const publicDeleted = await db.public.User.where({ email: 'a@example.com' }).deleteFirst();
     expect(publicDeleted).toEqual({ id: 1, email: 'a@example.com' });
     expect(codecByAlias(findAst(runtime, 2))).toEqual({ id: 'pg/int4@1', email_addr: 'pg/text@1' });
     expect(lastWriteAst(runtime).table.namespaceId).toBe('public');
 
     runtime.setNextResults([[{ id: 2, token_col: 'tok' }], [{ id: 2, token_col: 'tok' }]]);
-    const authDeleted = await db.auth.User.where({ token: 'tok' }).delete();
+    const authDeleted = await db.auth.User.where({ token: 'tok' }).deleteFirst();
     expect(authDeleted).toEqual({ id: 2, token: 'tok' });
     expect(codecByAlias(findAst(runtime, 2))).toEqual({
       id: 'pg/int4@1',

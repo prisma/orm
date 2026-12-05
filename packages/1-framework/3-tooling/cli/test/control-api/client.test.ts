@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { ContractSourceProvider } from '@internal/config/config-types';
+import type { NormalizeStorage } from '@internal/contract/hashing';
 import type { Contract, LedgerEntryRecord } from '@internal/contract/types';
 import type {
   ControlFamilyDescriptor,
@@ -8,6 +9,7 @@ import type {
   ControlTargetDescriptor,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
+import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import { notOk, ok } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
 import { createContract, timeouts } from '@repo/test-utils';
@@ -216,6 +218,7 @@ describe('ControlClient progress emission', () => {
               },
             },
           ],
+          changePolicy: ['migrate', 'reconcile'],
         }),
       );
       expect(
@@ -649,15 +652,16 @@ describe('ControlClient progress emission', () => {
     ) {
       const { mockDriver, mockAdapter, mockDriverDescriptor } = createMockComponents();
 
-      // Override family instance to return a marker (db update works with or without one)
+      // Override family instance to return a signature (db update works with or without one)
       const mockFamilyInstance = {
         introspect: async () => ({ tables: {} }),
         deserializeContract: (ir: unknown) => ir as Contract,
-        readMarker: async () => ({ storageHash: 'origin' }),
-        readAllMarkers: async () => new Map(),
+        readSignature: async () => ({ storageHash: 'origin' }),
+        readAllSignatures: async () => new Map(),
+        readDatabaseConfig: async () => ({ policies: undefined }),
       } as unknown as ControlFamilyInstance<string, unknown>;
 
-      const mockFamilyWithMarker = {
+      const mockFamilyWithSignature = {
         familyId: 'sql',
         create: () => mockFamilyInstance,
         // biome-ignore lint/suspicious/noExplicitAny: required for mock flexibility
@@ -710,7 +714,7 @@ describe('ControlClient progress emission', () => {
       return {
         mockDriver,
         mockFamilyInstance,
-        mockFamilyWithMarker,
+        mockFamilyWithSignature,
         mockTargetWithMigrations,
         mockAdapter,
         mockDriverDescriptor,
@@ -719,11 +723,15 @@ describe('ControlClient progress emission', () => {
 
     it('emits connect, introspect, plan, apply spans when connection provided', async () => {
       const events: ControlProgressEvent[] = [];
-      const { mockFamilyWithMarker, mockTargetWithMigrations, mockAdapter, mockDriverDescriptor } =
-        createMockComponentsWithMigrations();
+      const {
+        mockFamilyWithSignature,
+        mockTargetWithMigrations,
+        mockAdapter,
+        mockDriverDescriptor,
+      } = createMockComponentsWithMigrations();
 
       const client = createControlClient({
-        family: mockFamilyWithMarker,
+        family: mockFamilyWithSignature,
         target: mockTargetWithMigrations,
         adapter: mockAdapter,
         driver: mockDriverDescriptor,
@@ -732,6 +740,7 @@ describe('ControlClient progress emission', () => {
       const result = await client.dbUpdate({
         invocation: TEST_INVOCATION,
         contract: {
+          formatVersion: 1,
           target: 'postgres',
           storage: { storageHash: 'fixture', tables: {}, namespaces: {} },
         },
@@ -752,10 +761,10 @@ describe('ControlClient progress emission', () => {
       expect(connectStart).toBeDefined();
       expect(connectEnd).toMatchObject({ outcome: 'ok' });
 
-      const readMarkerStart = events.find(
-        (e) => e.kind === 'spanStart' && e.spanId === 'readMarker',
+      const readSignatureStart = events.find(
+        (e) => e.kind === 'spanStart' && e.spanId === 'readSignature',
       );
-      expect(readMarkerStart).toBeUndefined();
+      expect(readSignatureStart).toBeUndefined();
 
       const planStart = events.find((e) => e.kind === 'spanStart' && e.spanId === 'plan');
       expect(planStart).toBeDefined();
@@ -776,13 +785,13 @@ describe('ControlClient progress emission', () => {
         consent: { readonly acceptDataLoss?: boolean; readonly acceptAccessChanges?: boolean },
       ) {
         const {
-          mockFamilyWithMarker,
+          mockFamilyWithSignature,
           mockTargetWithMigrations,
           mockAdapter,
           mockDriverDescriptor,
         } = createMockComponentsWithMigrations(subjects);
         const client = createControlClient({
-          family: mockFamilyWithMarker,
+          family: mockFamilyWithSignature,
           target: mockTargetWithMigrations,
           adapter: mockAdapter,
           driver: mockDriverDescriptor,
@@ -790,6 +799,7 @@ describe('ControlClient progress emission', () => {
         const asked: string[][] = [];
         const result = await client.dbUpdate({
           contract: {
+            formatVersion: 1,
             target: 'postgres',
             storage: { storageHash: 'fixture', tables: {}, namespaces: {} },
           },
@@ -830,26 +840,27 @@ describe('ControlClient progress emission', () => {
       });
     });
 
-    it('does not fail when marker is missing', async () => {
+    it('does not fail when signature is missing', async () => {
       const { mockTargetWithMigrations, mockAdapter, mockDriverDescriptor } =
         createMockComponentsWithMigrations();
 
-      // Override to return null marker — db update no longer requires a marker
-      const noMarkerFamilyInstance = {
+      // Override to return null signature — db update no longer requires a signature
+      const noSignatureFamilyInstance = {
         introspect: async () => ({ tables: {} }),
         deserializeContract: (ir: unknown) => ir as Contract,
-        readMarker: async () => null,
-        readAllMarkers: async () => new Map(),
+        readSignature: async () => null,
+        readAllSignatures: async () => new Map(),
+        readDatabaseConfig: async () => ({ policies: undefined }),
       } as unknown as ControlFamilyInstance<string, unknown>;
 
-      const noMarkerFamily = {
+      const noSignatureFamily = {
         familyId: 'sql',
-        create: () => noMarkerFamilyInstance,
+        create: () => noSignatureFamilyInstance,
         // biome-ignore lint/suspicious/noExplicitAny: required for mock flexibility
       } as unknown as ControlFamilyDescriptor<any, any>;
 
       const client = createControlClient({
-        family: noMarkerFamily,
+        family: noSignatureFamily,
         target: mockTargetWithMigrations,
         adapter: mockAdapter,
         driver: mockDriverDescriptor,
@@ -858,6 +869,7 @@ describe('ControlClient progress emission', () => {
       const result = await client.dbUpdate({
         invocation: TEST_INVOCATION,
         contract: {
+          formatVersion: 1,
           target: 'postgres',
           storage: { storageHash: 'fixture', tables: {}, namespaces: {} },
         },
@@ -920,12 +932,105 @@ describe('ControlClient progress emission', () => {
     });
   });
 
-  describe('readMarker()', () => {
-    it('returns marker record when marker exists', async () => {
+  describe('the Prisma space', () => {
+    const prismaRow = {
+      storageHash: 'prisma-head',
+      profileHash: 'profile',
+      contractJson: null,
+      canonicalVersion: null,
+      updatedAt: new Date('2026-12-02T00:00:00.000Z'),
+      appTag: null,
+      meta: {},
+      invariants: [],
+    };
+    const appRow = { ...prismaRow, storageHash: 'app-head' };
+
+    it('is not among the signatures readAllSignatures returns', async () => {
+      const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
+        createMockComponents();
+      mockFamilyInstance.readAllSignatures = async () =>
+        new Map([
+          [PRISMA_SPACE_ID, prismaRow],
+          ['app', appRow],
+        ]);
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+        driver: mockDriverDescriptor,
+      });
+
+      await client.connect('postgres://test');
+      const signatures = await client.readAllSignatures();
+      await client.close();
+
+      expect([...signatures]).toEqual([['app', appRow]]);
+    });
+
+    it('is not among the ledger entries readLedger returns for every space', async () => {
+      const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
+        createMockComponents();
+      const entry = {
+        migrationName: '001_init',
+        migrationHash: 'mig',
+        from: null,
+        to: 'dest',
+        appliedAt: new Date('2026-12-02T00:00:00.000Z'),
+        operationCount: 1,
+      };
+      mockFamilyInstance.readLedger = async () => [
+        { ...entry, space: PRISMA_SPACE_ID },
+        { ...entry, space: 'app' },
+      ];
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+        driver: mockDriverDescriptor,
+      });
+
+      await client.connect('postgres://test');
+      const entries = await client.readLedger();
+      await client.close();
+
+      expect(entries).toEqual([{ ...entry, space: 'app' }]);
+    });
+
+    it('returns its own ledger entries when asked for it by name', async () => {
+      const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
+        createMockComponents();
+      const entry = {
+        space: PRISMA_SPACE_ID,
+        migrationName: '20261126T1200_create_prisma_tables',
+        migrationHash: 'mig',
+        from: null,
+        to: 'dest',
+        appliedAt: new Date('2026-12-02T00:00:00.000Z'),
+        operationCount: 1,
+      };
+      mockFamilyInstance.readLedger = async ({ space }) =>
+        space === PRISMA_SPACE_ID ? [entry] : [];
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+        driver: mockDriverDescriptor,
+      });
+
+      await client.connect('postgres://test');
+      const entries = await client.readLedger(PRISMA_SPACE_ID);
+      await client.close();
+
+      expect(entries).toEqual([entry]);
+    });
+  });
+
+  describe('readSignature()', () => {
+    it('returns signature record when signature exists', async () => {
       const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
         createMockComponents();
 
-      const expectedMarker = {
+      const expectedSignature = {
         storageHash: 'abc',
         profileHash: 'def',
         contractJson: null,
@@ -935,7 +1040,7 @@ describe('ControlClient progress emission', () => {
         meta: {},
         invariants: [],
       };
-      mockFamilyInstance.readMarker = async () => expectedMarker;
+      mockFamilyInstance.readSignature = async () => expectedSignature;
 
       const client = createControlClient({
         family: mockFamily,
@@ -945,10 +1050,10 @@ describe('ControlClient progress emission', () => {
       });
 
       await client.connect('postgres://test');
-      const marker = await client.readMarker();
+      const signature = await client.readSignature();
       await client.close();
 
-      expect(marker).toEqual(expectedMarker);
+      expect(signature).toEqual(expectedSignature);
     });
   });
 
@@ -1110,7 +1215,7 @@ describe('ControlClient progress emission', () => {
 
   describe('renderContractDts()', () => {
     it(
-      'renders the same declarations emit() produces for the contract',
+      'renders from the contract.json emit() wrote the same declarations emit() wrote',
       async () => {
         const { mockFamily, mockTarget, mockAdapter } = createMockComponents();
         const client = createControlClient({
@@ -1126,15 +1231,17 @@ describe('ControlClient progress emission', () => {
             typesModule: TYPES_MODULE,
           },
         });
-        const rendered = await client.renderContractDts({
-          contract: emittableContract(),
-          typesModule: TYPES_MODULE,
-        });
+        const rendered = emitted.ok
+          ? await client.renderContractDts({
+              contract: JSON.parse(emitted.value.contractJson),
+              typesModule: TYPES_MODULE,
+            })
+          : undefined;
         await client.close();
 
         expect(emitted.ok).toBe(true);
-        expect(rendered.ok).toBe(true);
-        if (emitted.ok && rendered.ok) {
+        expect(rendered?.ok).toBe(true);
+        if (emitted.ok && rendered?.ok) {
           expect(rendered.value.contractDts).toContain('export type Contract');
           expect(rendered.value.contractDts).toBe(emitted.value.contractDts);
         }
@@ -1167,32 +1274,33 @@ describe('ControlClient progress emission', () => {
       timeouts.databaseOperation,
     );
 
-    it("canonicalises with the target's preserve-empty hook before the family re-reads the contract", async () => {
+    it("canonicalises with the target's normalizeStorage hook before the family re-reads the contract", async () => {
       const { mockFamily, mockTarget, mockAdapter, mockFamilyInstance } = createMockComponents();
+      const markNormalized: NormalizeStorage = (storage) => ({
+        ...(storage as Record<string, unknown>),
+        normalized: true,
+      });
       const target = {
         ...mockTarget,
-        contractSerializer: {
-          ...mockTarget.contractSerializer,
-          shouldPreserveEmpty: (path: readonly string[]) => path.at(-1) === 'tables',
-        },
+        contractSerializer: { ...mockTarget.contractSerializer, normalizeStorage: markNormalized },
       } as unknown as typeof mockTarget;
+      const readStorages: unknown[] = [];
       mockFamilyInstance.deserializeContract = (json: unknown) => {
-        const tables = (json as { storage: { namespaces: { app: { tables?: unknown } } } }).storage
-          .namespaces.app.tables;
-        if (tables === undefined) {
-          throw new Error('storage.namespaces.app.tables must be an object (was missing)');
-        }
+        readStorages.push((json as { storage: unknown }).storage);
         return json as Contract;
       };
       const client = createControlClient({ family: mockFamily, target, adapter: mockAdapter });
 
       const rendered = await client.renderContractDts({
-        contract: emittableContract(),
+        contract: emittableContract(markNormalized),
         typesModule: TYPES_MODULE,
       });
       await client.close();
 
-      expect(rendered.ok).toBe(true);
+      expect({ ok: rendered.ok, lastRead: readStorages.at(-1) }).toMatchObject({
+        ok: true,
+        lastRead: { normalized: true },
+      });
     });
 
     it('reports a contract the family rejects as CONTRACT_VALIDATION_FAILED', async () => {
@@ -1219,6 +1327,31 @@ describe('ControlClient progress emission', () => {
           why: 'storage.storageHash must be a string',
         });
       }
+    });
+
+    it('reports a contract whose storage hash its storage does not give as CONTRACT_VALIDATION_FAILED', async () => {
+      const { mockFamily, mockTarget, mockAdapter } = createMockComponents();
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+      });
+      const contract = emittableContract();
+      const placeholder = `a1b2c3d${'0'.repeat(57)}`;
+
+      const rendered = await client.renderContractDts({
+        contract: { ...contract, storage: { ...contract.storage, storageHash: placeholder } },
+        typesModule: TYPES_MODULE,
+      });
+      await client.close();
+
+      expect(rendered).toMatchObject({
+        ok: false,
+        failure: {
+          code: 'CONTRACT_VALIDATION_FAILED',
+          storageHashMismatch: { recorded: placeholder, computed: contract.storage.storageHash },
+        },
+      });
     });
 
     it('reports a contract the emitter refuses as RENDER_FAILED', async () => {

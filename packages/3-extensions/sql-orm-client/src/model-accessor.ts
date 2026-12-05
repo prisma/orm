@@ -13,7 +13,13 @@ import {
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import {
+  type Expression,
+  ExpressionImpl,
+  isExpression,
+  type ScopeField,
+} from '@internal/sql-relational-core/expression';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import {
   createIndexReferences,
   type IndexReference,
@@ -21,7 +27,7 @@ import {
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { plainAggregateExpr } from './aggregate-codecs';
 import { createCallbackTools } from './callback-tools';
 import {
@@ -74,15 +80,13 @@ type RelationPredicateInput<
   | ((
       model: ModelAccessor<TContract, ModelName, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => Condition)
+    ) => Condition<TContract>)
   | Record<string, unknown>;
 
 type RelationFilterMode = 'some' | 'every' | 'none';
 type RelationFilterPlan =
   | { readonly kind: 'constantTrue' }
   | { readonly kind: 'exists'; readonly notExists: boolean; readonly where: AnyExpression };
-
-type NamedOp = readonly [name: string, entry: SqlOperationEntry];
 
 export function createModelAccessor<
   TContract extends Contract<SqlStorage>,
@@ -145,7 +149,7 @@ function indexReferencesOf(
   const { namespaceId, tableName } = aliasedTable.storage;
   const resolved = resolveTableForContract(contract, namespaceId, tableName);
   if (!resolved) {
-    throw new InternalError(
+    throw new InvariantError(
       `Model "${modelName}" is stored in table "${tableName}", which the contract does not have`,
     );
   }
@@ -157,7 +161,7 @@ function indexReferencesOf(
     column: (columnName) => {
       const column = table.columns[columnName];
       if (!column) {
-        throw new InternalError(
+        throw new InvariantError(
           `An index of table "${tableName}" covers column "${columnName}", which the table does not have`,
         );
       }
@@ -229,33 +233,6 @@ function createModelAccessorInScope<
     : undefined;
   const variantFieldTable = variantTable ?? table;
 
-  const opsByCodecId = new Map<string, NamedOp[]>();
-
-  function registerOp(codecId: string, op: NamedOp) {
-    let existing = opsByCodecId.get(codecId);
-    if (!existing) {
-      existing = [];
-      opsByCodecId.set(codecId, existing);
-    }
-    existing.push(op);
-  }
-
-  for (const [name, entry] of Object.entries(context.queryOperations.entries())) {
-    const op: NamedOp = [name, entry];
-    const self = entry.self;
-    if (!self) continue;
-    if (self.codecId !== undefined) {
-      registerOp(self.codecId, op);
-    } else if (self.traits !== undefined) {
-      for (const descriptor of context.codecDescriptors.values()) {
-        const descriptorTraits: readonly string[] = descriptor.traits;
-        if (self.traits.every((t) => descriptorTraits.includes(t))) {
-          registerOp(descriptor.codecId, op);
-        }
-      }
-    }
-  }
-
   const accessor = new Proxy(
     {},
     {
@@ -308,12 +285,12 @@ function createModelAccessorInScope<
           columnName,
         );
         if (!column) {
-          throw new InternalError(
+          throw new InvariantError(
             `Field "${modelName}.${prop}" maps column "${columnName}", which table "${fieldStorage.tableName}" does not have`,
           );
         }
         const traits = codecTraits(context, column.codecId);
-        const operations = opsByCodecId.get(column.codecId) ?? [];
+        const operations = context.queryOperations.byCodecId.get(column.codecId) ?? new Map();
         const codec = codecRefForStorageColumn(
           contract.storage,
           fieldStorage.namespaceId,
@@ -339,6 +316,53 @@ function createModelAccessorInScope<
   >(accessor);
 }
 
+type FieldConditionMethods = Partial<ComparisonMethodFns<unknown, never, never, string, boolean>>;
+
+function isNullableOperand(operand: unknown): boolean {
+  return operand === null || (isExpression(operand) && operand.returnType.nullable);
+}
+
+type ConditionNullability = (fieldNullable: boolean, operand: unknown) => boolean;
+
+const comparisonNullable: ConditionNullability = (fieldNullable, operand) =>
+  fieldNullable || isNullableOperand(operand);
+
+const equalityNullable: ConditionNullability = (fieldNullable, operand) =>
+  operand !== null && comparisonNullable(fieldNullable, operand);
+
+const membershipNullable: ConditionNullability = (fieldNullable) => fieldNullable;
+
+const conditionNullability: Readonly<Record<string, ConditionNullability>> = {
+  eq: equalityNullable,
+  neq: equalityNullable,
+  gt: comparisonNullable,
+  lt: comparisonNullable,
+  gte: comparisonNullable,
+  lte: comparisonNullable,
+  like: comparisonNullable,
+  in: membershipNullable,
+  notIn: membershipNullable,
+  isNull: () => false,
+  isNotNull: () => false,
+};
+
+function conditionMethod(
+  method: (...args: never[]) => unknown,
+  nullability: ConditionNullability,
+  fieldNullable: boolean,
+  context: ExecutionContext,
+) {
+  const build = blindCast<
+    (...args: unknown[]) => AnyExpression,
+    'each comparison factory takes the operands its method type names and returns a predicate node'
+  >(method);
+  return (...args: unknown[]) =>
+    new ExpressionImpl(build(...args), {
+      codecId: booleanCodecIdOf(context),
+      nullable: nullability(fieldNullable, args[0]),
+    });
+}
+
 function createScalarFieldAccessor(
   table: AliasedTable,
   columnName: string,
@@ -346,14 +370,19 @@ function createScalarFieldAccessor(
   nullable: boolean,
   codec: CodecRef | undefined,
   traits: readonly string[],
-  operations: readonly NamedOp[],
+  operations: ReadonlyMap<string, SqlOperationEntry>,
   context: ExecutionContext,
-): Partial<ComparisonMethodFns<unknown>> {
+): FieldConditionMethods {
   const column = table.column(columnName);
   const comparisonEntries: Array<[string, unknown]> = [];
   for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
     if (meta.traits.some((t) => !traits.includes(t))) continue;
-    comparisonEntries.push([name, meta.create(column, codec)]);
+    const method = meta.create(column, codec);
+    const nullability = conditionNullability[name];
+    comparisonEntries.push([
+      name,
+      nullability === undefined ? method : conditionMethod(method, nullability, nullable, context),
+    ]);
   }
 
   const accessor = blindCast<
@@ -370,7 +399,7 @@ function createScalarFieldAccessor(
   }
 
   return blindCast<
-    Partial<ComparisonMethodFns<unknown>>,
+    FieldConditionMethods,
     'scalar field accessor exposes comparison methods dynamically by codec traits'
   >(accessor);
 }
@@ -685,7 +714,7 @@ function planRelationFilterMode(
 function firstJoinColumn(columns: readonly string[], label: string): string {
   const first = columns[0];
   if (!first) {
-    throw new InternalError(`Relation metadata is missing ${label}`);
+    throw new InvariantError(`Relation metadata is missing ${label}`);
   }
   return first;
 }
@@ -697,19 +726,19 @@ function buildPairedColumnExprs(
   rightColumns: readonly string[],
 ): AnyExpression {
   if (leftColumns.length !== rightColumns.length) {
-    throw new InternalError(
+    throw new InvariantError(
       `Relation metadata has mismatched join column counts: ${leftColumns.length} left column(s), ${rightColumns.length} right column(s)`,
     );
   }
   if (leftColumns.length === 0) {
-    throw new InternalError('Relation metadata is missing join columns');
+    throw new InvariantError('Relation metadata is missing join columns');
   }
   const exprs: AnyExpression[] = [];
   for (let i = 0; i < leftColumns.length; i++) {
     const left = leftColumns[i];
     const right = rightColumns[i];
     if (!left || !right) {
-      throw new InternalError(`Relation metadata is missing a join column pair at index ${i}`);
+      throw new InvariantError(`Relation metadata is missing a join column pair at index ${i}`);
     }
     exprs.push(BinaryExpr.eq(leftTable.column(left), rightTable.column(right)));
   }
@@ -755,23 +784,23 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
     }
 
     const fieldAccessors = blindCast<
-      Record<string, Partial<ComparisonMethodFns<unknown>>>,
+      Record<string, FieldConditionMethods>,
       'relation shorthand fields are read from the dynamic model accessor proxy'
     >(accessor);
     const fieldAccessor = fieldAccessors[fieldName];
     if (!fieldAccessor) {
-      throw new InternalError(
+      throw new InvariantError(
         `Shorthand filter on "${relatedModelName}.${fieldName}": the field's column is missing from its table`,
       );
     }
 
     if (value === null) {
       if (!fieldAccessor.isNull) {
-        throw new InternalError(
+        throw new InvariantError(
           `Shorthand filter on "${relatedModelName}.${fieldName}": isNull is unexpectedly missing — this is a bug in trait gating`,
         );
       }
-      exprs.push(fieldAccessor.isNull());
+      exprs.push(fieldAccessor.isNull().buildAst());
       continue;
     }
 
@@ -782,7 +811,7 @@ function toRelationWhereExpr<TContract extends Contract<SqlStorage>>(
         { meta: { model: relatedModelName, field: fieldName, trait: 'equality' } },
       );
     }
-    exprs.push(fieldAccessor.eq(value));
+    exprs.push(fieldAccessor.eq(value).buildAst());
   }
 
   if (exprs.length === 0) {
@@ -832,7 +861,7 @@ function buildJoinWhere<TContract extends Contract<SqlStorage>>(
   }
 
   if (joinExprs.length === 0) {
-    throw new InternalError('Relation metadata is missing join columns');
+    throw new InvariantError('Relation metadata is missing join columns');
   }
 
   const firstExpr = joinExprs[0];

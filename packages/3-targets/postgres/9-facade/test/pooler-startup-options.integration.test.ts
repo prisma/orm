@@ -20,7 +20,7 @@ import type { Contract } from './fixtures/generated/contract';
 import contractJson from './fixtures/generated/contract.json' with { type: 'json' };
 
 const contract = contractFromJson<Contract>(contractJson);
-const options = { contract, verifyMarker: false as const };
+const options = { contract, verifyContractSignature: false as const };
 
 describe('a stand-in for the Prisma Postgres pooler, which accepts only DateStyle, TimeZone and extra_float_digits as startup options', () => {
   let database: DevDatabase;
@@ -34,7 +34,7 @@ describe('a stand-in for the Prisma Postgres pooler, which accepts only DateStyl
   afterAll(async () => {
     await pooler.close();
     await database.close();
-  });
+  }, timeouts.spinUpPpgDev);
 
   it('refuses a connection whose startup options set lc_monetary', async () => {
     const client = new pg.Client({

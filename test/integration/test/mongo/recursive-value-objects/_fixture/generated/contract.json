@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "menus": {
       "model": "Menu",
@@ -147,9 +147,9 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "0d971a3402142eb5ee3d6dae1a8b52571ad8f06bd0bb027509f62ed409e68710"
+    "storageHash": "cdf0b1fa5ac0505bba958c19f3c8e98a8e0fbecdfb6dad7e56b74e016c875953"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

@@ -47,7 +47,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -77,11 +77,11 @@ function createStubAdapter(codecs: ReadonlyArray<Codec<string>>) {
     profile: {
       id: 'test-profile',
       target: 'postgres',
-      capabilities: {},
+      capabilities: [],
       codecs() {
         return codecs;
       },
-      readMarker: async () => ({ kind: 'absent' as const }),
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst) {
       return Object.freeze({ sql: JSON.stringify(ast), params: [] });
@@ -170,7 +170,7 @@ function createTestSetup(middleware: readonly SqlMiddleware[]) {
     stackInstance,
     context,
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
 

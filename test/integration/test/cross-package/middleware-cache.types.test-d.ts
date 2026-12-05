@@ -63,10 +63,10 @@ test('every ORM write terminal accepts invalidateAnnotation', () => {
   users.createAll([user], (meta) => meta.annotate(invalidate));
   users.createAndCount([user], (meta) => meta.annotate(invalidate));
   users.upsert({ create: user, update: { name: 'Ada' } }, (meta) => meta.annotate(invalidate));
-  users.where({ id: 9 }).update({ name: 'Ada' }, (meta) => meta.annotate(invalidate));
+  users.where({ id: 9 }).updateFirst({ name: 'Ada' }, (meta) => meta.annotate(invalidate));
   users.where({ id: 9 }).updateAll({ name: 'Ada' }, (meta) => meta.annotate(invalidate));
   users.where({ id: 9 }).updateAndCount({ name: 'Ada' }, (meta) => meta.annotate(invalidate));
-  users.where({ id: 9 }).delete((meta) => meta.annotate(invalidate));
+  users.where({ id: 9 }).deleteFirst((meta) => meta.annotate(invalidate));
   users.where({ id: 9 }).deleteAll((meta) => meta.annotate(invalidate));
   users.where({ id: 9 }).deleteAndCount((meta) => meta.annotate(invalidate));
 });

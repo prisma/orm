@@ -3,6 +3,8 @@ import type { SqlPslBuildContext } from '@internal/family-sql/control';
 import { mapDefault } from '@internal/family-sql/psl-build';
 import type { PslFieldAttribute } from '@internal/framework-components/psl-ast';
 import { nonEmptyTypeParams, type StorageColumn } from '@internal/sql-contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { PG_TEXT_CODEC_ID } from '../codec-ids';
 import {
   buildAttribute,
@@ -80,12 +82,16 @@ export function buildColumnDefault(input: {
   if (result === undefined) {
     refuseUnwritableLiteralDefault({
       coordinate,
-      written:
-        columnDefault.kind === 'literal'
-          ? JSON.stringify(columnDefault.value)
-          : columnDefault.expression,
+      written: writtenDefault(columnDefault),
       pslTypeName: input.pslTypeName,
     });
   }
   return parseDefaultAttributeString(result.attribute);
+}
+
+function writtenDefault(columnDefault: NonNullable<StorageColumn['default']>): string {
+  if (columnDefault.kind === 'literal') return JSON.stringify(columnDefault.value);
+  if (columnDefault.kind === 'function') return columnDefault.expression;
+  const later: FutureCase = columnDefault.kind;
+  throw new InvariantError(`A column default has the kind "${later}".`);
 }

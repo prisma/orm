@@ -1,5 +1,6 @@
 import type { CodecTrait } from '@internal/framework-components/codec';
 import type { ControlDriverInstance } from '@internal/framework-components/control';
+import type { UnionToIntersection } from '@internal/utils/types';
 import type { ForeignKeyIndex, ReferentialAction } from './ir/foreign-key';
 
 export interface SqlControlDriverInstance<T extends string = string>
@@ -357,7 +358,27 @@ export type SqlQueryOperationTypes<
   T extends Record<string, QueryOperationTypeEntry>,
 > = T;
 
+/**
+ * A contract's query operations: one record for each package that provides some, keyed by name, joined as a union. Read it with {@link QueryOperationNames} and {@link QueryOperationsNamed}, which see every package's record; `keyof` and an index read only the names every package shares.
+ */
 export type QueryOperationTypesBase = Record<string, QueryOperationTypeEntry>;
+
+/** Every name a contract's query operations have, whichever package provides it. A record without names, such as the `Record<string, never>` of a contract without operations, adds none. */
+export type QueryOperationNames<OT> = OT extends unknown
+  ? keyof { [Name in keyof OT as string extends Name ? never : Name]: unknown } & string
+  : never;
+
+/** One function with each of `Functions` as an overload, as `fns.<name>` offers the operations of one name from several packages; `never` when there are none. */
+export type QueryOperationOverloads<Functions> = [Functions] extends [never]
+  ? never
+  : UnionToIntersection<Functions>;
+
+/** The query operations named `Name`, one for each package that provides the name, as a union. */
+export type QueryOperationsNamed<OT, Name extends string> = OT extends unknown
+  ? Name extends keyof OT
+    ? OT[Name]
+    : never
+  : never;
 
 /**
  * A pack's query operation types as a function of the contract's codec types. A pack declares an interface extending this one whose `queryOperationTypes` reads `this['codecTypes']`; {@link ApplyQueryOperationTypes} supplies the codec types.
@@ -380,7 +401,7 @@ export type QueryOperationTypesOf<T> = [T] extends [never]
       : Record<string, never>
     : Record<string, never>;
 
-export type TypeMapsPhantomKey = '__@internal/sql-contract/typeMaps@__';
+export type TypeMapsPhantomKey = '__prismaSqlTypeMaps__';
 
 export type ContractWithTypeMaps<TContract, TTypeMaps> = TContract & {
   readonly [K in TypeMapsPhantomKey]?: TTypeMaps;
@@ -423,6 +444,7 @@ export type StorageColumnInputTypesOf<T> = [T] extends [never]
     : Record<string, never>;
 
 export type ExtractCodecTypes<T> = CodecTypesOf<ExtractTypeMapsFromContract<T>>;
+/** A contract's query operations, one record for each package; see {@link QueryOperationTypesBase}. */
 export type ExtractQueryOperationTypes<T> = QueryOperationTypesOf<ExtractTypeMapsFromContract<T>>;
 export type ExtractFieldOutputTypes<T> = FieldOutputTypesOf<ExtractTypeMapsFromContract<T>>;
 export type ExtractFieldInputTypes<T> = FieldInputTypesOf<ExtractTypeMapsFromContract<T>>;

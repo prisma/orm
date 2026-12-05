@@ -1,4 +1,4 @@
-import { asNamespaceId, type ContractWithDomain } from '@internal/contract/types';
+import { asNamespaceId, type Contract, type ContractWithDomain } from '@internal/contract/types';
 import {
   describeMigrationStatement,
   fieldStatementText,
@@ -22,19 +22,33 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import { collectionControlPolicy } from './mongo-control-policy';
 import { discriminatorRenameOf } from './mongo-discriminator-renames';
-import { inTwoSteps } from './mongo-rewrite-overlaps';
+import { type DocumentMove, documentMoveOf, type MovingModel } from './mongo-document-moves';
+import { documentCollectionOf, modelCoordinates, sameModel } from './mongo-model-coordinates';
+import {
+  capitalized,
+  changeInContractSource,
+  documentMovesText,
+  joinedList,
+  modelNamesText,
+  thenEmit,
+  twoContractChangesText,
+} from './mongo-plan-text';
 import {
   SEPARATE_THE_MODELS,
   sharedCollectionWhy,
   TIME_SERIES_UPDATES,
 } from './mongo-rewrite-refusals';
 import {
-  collectionControlPolicy,
+  destinationKeepsModel,
   destinationModelOf,
+  type ModelMatchInput,
   modelAt,
-  modelCoordinates,
+  movingModelOf,
+  sharesCollectionInDestination,
 } from './mongo-statement-planning';
+import { type FieldRename, type ModelRename, renameRefused } from './mongo-storage-renames';
 import { DeleteDocumentsCall, ReplaceStoredValueCall } from './op-factory-call';
 
 type VariantStatement = ResolvedModelRenameStatement | ResolvedVariantConvertStatement;
@@ -68,17 +82,23 @@ export interface VariantDocumentRewrites {
 
 export interface VariantInput {
   readonly statements: readonly ResolvedMigrationStatement[];
-  readonly fromContract: ContractWithDomain | null;
+  readonly fromContract: Contract | null;
   readonly contract: MongoContract;
   /** The schema the plan starts from, with each renamed collection under its new name. */
   readonly schema: MongoSchemaIR;
+  /** The plan's collection renames. */
+  readonly collectionRenames: readonly { readonly from: string; readonly to: string }[];
   /** The collections the destination keeps. */
   readonly keptCollections: ReadonlySet<string>;
   readonly collectionAfterRenames: (collection: string) => string;
+  /** The plan's model renames, which pair origin models with destination models. */
+  readonly models: readonly ModelRename[];
   /** The plan's replacements of enum values, one of which may already move a variant's discriminator value. */
   readonly enumReplacements: readonly ReplaceStoredValueCall[];
-  /** The plan's renames of fields, as stored. */
-  readonly fieldRenames: readonly {
+  /** The plan's field renames, those of its statements and those no statement asks for. */
+  readonly fieldRenames: readonly FieldRename[];
+  /** The calls of the plan's field renames, as stored. */
+  readonly fieldRenameCalls: readonly {
     readonly collection: string;
     readonly from: string;
     readonly to: string;
@@ -92,10 +112,6 @@ interface VariantChange extends Omit<VariantDocumentRewrite, 'call'> {
   readonly originField: string;
   /** The enum value replacement that already moves the value, when the discriminator is an enum. */
   readonly byEnum: ReplaceStoredValueCall | undefined;
-}
-
-function sameModel(a: ModelCoordinate, b: ModelCoordinate): boolean {
-  return a.namespaceId === b.namespaceId && a.model === b.model;
 }
 
 function statementOf(
@@ -117,14 +133,20 @@ function destinationOf(
   fromContract: ContractWithDomain,
   input: VariantInput,
 ): ModelCoordinate | undefined {
-  return destinationModelOf(origin, {
+  return destinationModelOf(origin, matchInputOf(fromContract, input));
+}
+
+function matchInputOf(fromContract: ContractWithDomain, input: VariantInput): ModelMatchInput {
+  return {
     statements: input.statements.filter(
       (statement): statement is ResolvedRenameStatement => statement.kind === 'rename',
     ),
     fromContract,
     contract: input.contract,
+    models: input.models,
+    fieldRenames: input.fieldRenames,
     collectionAfterRenames: input.collectionAfterRenames,
-  });
+  };
 }
 
 function baseOf(contract: ContractWithDomain, model: ModelCoordinate): ModelCoordinate | undefined {
@@ -226,9 +248,12 @@ function variantText(model: ModelCoordinate): string {
 }
 
 function changeLabel(change: VariantChange, input: VariantInput, fromContract: ContractWithDomain) {
-  return change.statement === undefined
+  if (change.statement !== undefined) {
+    return `Cannot ${describeMigrationStatement(change.statement, fromContract, input.contract)}`;
+  }
+  return change.to === undefined
     ? `Cannot delete the documents of ${variantText(change.model)}`
-    : `Cannot ${describeMigrationStatement(change.statement, fromContract, input.contract)}`;
+    : `Cannot replace the discriminator value ${quoted(change.from)} of ${variantText(change.model)}`;
 }
 
 function refusedChange(
@@ -237,18 +262,11 @@ function refusedChange(
   reason: string,
   why: string,
 ): MigrationPlannerConflict {
-  return change.statement === undefined
-    ? { kind: 'unsupportedOperation', summary: `${label}: ${reason}`, why }
-    : {
-        kind: 'statementRefused',
-        summary: `${label}: ${reason}`,
-        why,
-        refusedStatement: change.statement,
-      };
+  return renameRefused(change.statement, `${label}: ${reason}`, why);
 }
 
 /** How to change discriminator values that one migration cannot change safely. */
-export const VARIANT_TWO_STEPS = inTwoSteps(
+export const VARIANT_TWO_STEPS = twoContractChangesText(
   'delete the variants, or move their values to discriminator values no variant uses',
   'change the values to their final ones',
 );
@@ -257,7 +275,7 @@ export const VARIANT_TWO_STEPS = inTwoSteps(
 function collectionRefusal(
   change: VariantChange,
   input: VariantInput,
-  fromContract: ContractWithDomain,
+  fromContract: Contract,
 ): MigrationPlannerConflict | undefined {
   const label = changeLabel(change, input, fromContract);
   const policy = collectionControlPolicy(input.contract, change.collection);
@@ -270,14 +288,46 @@ function collectionRefusal(
     );
   }
   if (input.schema.collection(change.collection)?.options?.timeseries === undefined) {
-    return sharedCollectionRefusal(change, label, fromContract);
+    return sharedCollectionRefusal(change, label, fromContract, input);
   }
   return refusedChange(
     change,
     label,
     `collection "${change.collection}" is a time-series collection`,
-    `${TIME_SERIES_UPDATES}, so the plan does not rewrite or delete the documents of a variant there. Keep the variant and its discriminator value in the contract, then run this command again.`,
+    `${TIME_SERIES_UPDATES}, so the plan does not rewrite or delete the documents of a variant there. ${changeInContractSource('Put back the variant and its discriminator value')}; then run the command again.`,
   );
+}
+
+/**
+ * How to make a variant change that other root models' documents block. A model that stays in the
+ * collection can only be moved apart, or the change carried out by hand; a model that moves out
+ * leaves its documents behind, so its move goes first, in a plan of its own, with its documents,
+ * since the refusal is decided from the contracts and planning the same change again would refuse
+ * it again.
+ */
+function variantRoute(
+  change: VariantChange,
+  moves: readonly DocumentMove[],
+  staying: readonly string[],
+): string {
+  const keep =
+    change.to === undefined
+      ? `put ${variantText(change.model)} back`
+      : `give ${variantText(change.model)} its discriminator value ${quoted(change.from)} again`;
+  const namesOf = (move: DocumentMove) => move.copies.flatMap((copy) => copy.models);
+  const moving = moves.flatMap(namesOf);
+  const destinations = joinedList(
+    moves.map((move) => `${modelNamesText(namesOf(move))} to collection ${quoted(move.to)}`),
+  );
+  const sameTarget = `That plan then changes ${moves.length === 1 ? `collection ${quoted(moves[0]?.to ?? '')}` : 'those collections'} as this one does, which the steps below expect.`;
+  const firstMove = `First, move ${destinations} in the contract source, and leave ${variantText(change.model)} as it was. Then run \`prisma contract emit\`; then plan that with migration plan. ${sameTarget}\n\n${documentMovesText(moves)}\n\nUnder db update, first stop writes to collection ${quoted(change.collection)}. Then move the documents of ${modelNamesText(moving)} out of it by hand; then apply that change. Allow writes again only once it is applied: a document of ${modelNamesText(moving)} written there after the copy would not be moved. If you apply the change before the move, it can stop at the new validator of collection ${quoted(change.collection)}, which need not accept those documents.`;
+  if (staying.length === 0) {
+    return `A model that moves out of collection ${quoted(change.collection)} leaves its documents in it, so make the change in two plans. ${firstMove}\n\nSecond, ${thenEmit(`make the change to ${variantText(change.model)}`)}; then plan again. Or ${changeInContractSource(keep)}; then run the command again.`;
+  }
+  const stayAdvice = `to change only the documents of ${variantText(change.model)}, ${change.statement === undefined ? `${thenEmit('move the models to separate collections in the contract source')}; then plan again. Or ${changeInContractSource(keep)}; then run the command again.` : `${SEPARATE_THE_MODELS}.`}`;
+  return moving.length === 0
+    ? capitalized(stayAdvice)
+    : `${capitalized(modelNamesText(moving))} ${moving.length === 1 ? 'moves' : 'move'} out of collection ${quoted(change.collection)} but ${moving.length === 1 ? 'leaves its' : 'leave their'} documents in it, so that move goes in a plan of its own before this change. ${firstMove}\n\nSecond, once that plan is applied, ${stayAdvice}`;
 }
 
 /**
@@ -288,7 +338,8 @@ function collectionRefusal(
 function sharedCollectionRefusal(
   change: VariantChange,
   label: string,
-  fromContract: ContractWithDomain,
+  fromContract: Contract,
+  input: VariantInput,
 ): MigrationPlannerConflict | undefined {
   const originCollection = collectionOfModel(fromContract.domain, change.model);
   if (originCollection === undefined) return undefined;
@@ -298,9 +349,50 @@ function sharedCollectionRefusal(
     originCollection,
     { field: change.originField, value: change.from },
     undefined,
+  ).filter((name) =>
+    destinationKeepsModel(
+      { namespaceId: change.model.namespaceId, model: name },
+      matchInputOf(fromContract, input),
+    ),
   );
   if (others.length === 0) return undefined;
-  const named = others.map(quoted).join(', ');
+  const matchInput = matchInputOf(fromContract, input);
+  const destinationOf = (name: string) => {
+    const model = destinationModelOf(
+      { namespaceId: change.model.namespaceId, model: name },
+      matchInput,
+    );
+    return model === undefined ? undefined : documentCollectionOf(input.contract, model);
+  };
+  const moving = others.filter(
+    (name) =>
+      destinationOf(name) !== undefined &&
+      !sharesCollectionInDestination(
+        { namespaceId: change.model.namespaceId, model: name },
+        input.collectionAfterRenames(originCollection),
+        matchInput,
+      ),
+  );
+  const staying = others.filter((name) => !moving.includes(name));
+  const movingModel = (name: string): MovingModel => {
+    const origin = { namespaceId: change.model.namespaceId, model: name };
+    return movingModelOf(matchInput, name, origin, destinationModelOf(origin, matchInput));
+  };
+  const moves = [...new Set(moving.map(destinationOf))]
+    .filter((to): to is string => to !== undefined)
+    .map((to) =>
+      documentMoveOf(
+        {
+          schema: input.schema,
+          fromContract,
+          contract: input.contract,
+          originFrom: originCollection,
+          to,
+          collectionRenames: input.collectionRenames,
+        },
+        moving.filter((name) => destinationOf(name) === to).map(movingModel),
+      ),
+    );
   const effect =
     change.to === undefined
       ? 'deleting the documents with that value would delete the documents'
@@ -308,8 +400,8 @@ function sharedCollectionRefusal(
   return refusedChange(
     change,
     label,
-    `model ${named} ${others.length === 1 ? 'is' : 'are'} stored in collection ${quoted(change.collection)} and its documents can hold ${change.originField} ${quoted(change.from)}`,
-    `${sharedCollectionWhy(change.collection, others, effect)} To change only the documents of ${variantText(change.model)}, ${SEPARATE_THE_MODELS}.`,
+    `the documents of ${modelNamesText(others)} in collection ${quoted(change.collection)} can hold ${change.originField} ${quoted(change.from)}`,
+    `${sharedCollectionWhy(change.collection, others, effect)} ${variantRoute(change, moves, staying)}`,
   );
 }
 
@@ -323,7 +415,7 @@ function unrenamedDiscriminatorRefusal(
   input: VariantInput,
   fromContract: ContractWithDomain,
 ): MigrationPlannerConflict | undefined {
-  const renamed = input.fieldRenames.some(
+  const renamed = input.fieldRenameCalls.some(
     (rename) =>
       rename.collection === change.collection &&
       rename.from === change.originField &&
@@ -338,6 +430,7 @@ function unrenamedDiscriminatorRefusal(
           fromContract,
           contract: input.contract,
           statements: input.statements,
+          fieldRenames: input.fieldRenames,
         });
   const field = quoted(change.field);
   const discriminator =
@@ -350,9 +443,10 @@ function unrenamedDiscriminatorRefusal(
       : `--backfill ${fieldStatementText(input.contract, { ...destinationBase, field: discriminator })}`;
   const advice =
     rename === undefined
-      ? inTwoSteps(
-          `make ${field} the discriminator with the variants' current values, giving every document its value there (under migration plan, with ${backfill})`,
+      ? twoContractChangesText(
+          `make ${field} the discriminator with the variants' current values, giving every document a value in it`,
           'change the variants',
+          `by a migration planned with ${backfill}, or by db update`,
         )
       : `Add ${rename.flags} and run the command again.`;
   const unrenamed = `hold their discriminator value in field ${quoted(change.originField)}, which the plan does not rename to ${field}`;

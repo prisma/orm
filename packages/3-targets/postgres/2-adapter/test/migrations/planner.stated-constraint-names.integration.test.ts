@@ -86,7 +86,7 @@ function buildContract(names: Names): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -169,7 +169,7 @@ describe('a contract that starts stating constraint names', { concurrent: false 
   async function postConstraintNames(): Promise<string[]> {
     const result = await driver!.query<{ conname: string }>(
       `SELECT c.conname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
-       WHERE t.relname = 'post' ORDER BY c.conname`,
+       WHERE t.relname = 'post' AND c.contype <> 'n' ORDER BY c.conname`,
     );
     return result.rows.map((row) => row.conname);
   }

@@ -326,6 +326,6 @@ pnpm test
 ## See also
 
 - The extension's [README](../../packages/3-extensions/postgis/README.md)
-  for the full operation list, wire format details, and capability flags.
+  for the full operation list, wire format details, and capabilities.
 - [PostGIS documentation](https://postgis.net/docs/) for the underlying
   SQL functions.

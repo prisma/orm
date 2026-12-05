@@ -16,7 +16,7 @@ describe('mongoAdapterDescriptor', () => {
 });
 
 describe('MongoControlAdapterImpl', () => {
-  it('names the collection that holds the markers', () => {
-    expect(new MongoControlAdapterImpl().markerLocation).toBe('_prisma_migrations');
+  it('names the collection that holds the signatures', () => {
+    expect(new MongoControlAdapterImpl().signatureLocation).toBe('_prisma_migrations');
   });
 });

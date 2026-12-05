@@ -24,7 +24,7 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
   });
 
   it('skips operation when postcheck is already satisfied before execution', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
 
     // Create the table manually so the postcheck is pre-satisfied
@@ -90,14 +90,14 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
       operationsExecuted: 0,
     });
 
-    const markerCount = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_marker WHERE space = ?',
+    const signatureCount = await driver.query<{ cnt: number }>(
+      'SELECT COUNT(*) as cnt FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
-    expect(markerCount.rows[0]!.cnt).toBe(1);
+    expect(signatureCount.rows[0]!.cnt).toBe(1);
 
     const ledgerRow = await driver.query<{ operations: string }>(
-      'SELECT operations FROM _prisma_ledger ORDER BY id DESC LIMIT 1',
+      'SELECT operations FROM prisma_ledger ORDER BY id DESC LIMIT 1',
     );
     const storedOps = JSON.parse(ledgerRow.rows[0]!.operations) as Array<{
       id: string;
@@ -107,11 +107,11 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
     expect(storedOps[0]).toMatchObject({ id: 'table.user', execute: [] });
   });
 
-  it('on a true no-op self-edge (no ops executed, no new invariants), skips both marker and ledger writes', async () => {
-    testDb = createTestDatabase();
+  it('on a true no-op self-edge (no ops executed, no new invariants), skips both signature and ledger writes', async () => {
+    testDb = await createTestDatabase();
     const { driver } = testDb;
 
-    // Bring marker to contract hash via a synthetic empty initial apply.
+    // Bring signature to contract hash via a synthetic empty initial apply.
     driver.db.exec(
       'CREATE TABLE "user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL, UNIQUE (email))',
     );
@@ -143,10 +143,10 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
     if (!initResult.ok) throw new Error(formatRunnerFailure(initResult.failure));
 
     const initialLedger = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_ledger',
+      "SELECT COUNT(*) as cnt FROM prisma_ledger WHERE space <> '_prisma'",
     );
-    const initialUpdatedAt = await driver.query<{ updated_at: string }>(
-      'SELECT updated_at FROM _prisma_marker WHERE space = ?',
+    const initialUpdatedAt = await driver.query<{ signed_at: string }>(
+      'SELECT signed_at FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
 
@@ -181,22 +181,22 @@ describe('SqliteMigrationRunner - Idempotency', { timeout: timeouts.databaseOper
     });
 
     const ledgerAfter = await driver.query<{ cnt: number }>(
-      'SELECT COUNT(*) as cnt FROM _prisma_ledger',
+      "SELECT COUNT(*) as cnt FROM prisma_ledger WHERE space <> '_prisma'",
     );
     expect(ledgerAfter.rows[0]!.cnt).toBe(initialLedger.rows[0]!.cnt);
 
-    const updatedAtAfter = await driver.query<{ updated_at: string }>(
-      'SELECT updated_at FROM _prisma_marker WHERE space = ?',
+    const signedAtAfter = await driver.query<{ signed_at: string }>(
+      'SELECT signed_at FROM prisma_signatures WHERE space = ?',
       ['app'],
     );
-    expect(updatedAtAfter.rows[0]!.updated_at).toBe(initialUpdatedAt.rows[0]!.updated_at);
+    expect(signedAtAfter.rows[0]!.signed_at).toBe(initialUpdatedAt.rows[0]!.signed_at);
   });
 
-  it('runs operations on a self-edge plan (origin === destination) — marker matching destination is not a skip signal', async () => {
-    testDb = createTestDatabase();
+  it('runs operations on a self-edge plan (origin === destination) — signature matching destination is not a skip signal', async () => {
+    testDb = await createTestDatabase();
     const { driver } = testDb;
 
-    // Apply the schema first so the marker is at the contract hash.
+    // Apply the schema first so the signature is at the contract hash.
     driver.db.exec(
       'CREATE TABLE "user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL, UNIQUE (email))',
     );

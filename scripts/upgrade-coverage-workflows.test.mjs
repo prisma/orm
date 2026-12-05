@@ -39,11 +39,14 @@ describe('upgrade coverage in PR and merge-group CI', () => {
     const ci = workflow('ci');
     assert.ok(Object.hasOwn(ci.on, 'pull_request'));
     assert.ok(Object.hasOwn(ci.on, 'merge_group'));
-    assert.equal(ci.jobs.lint.if, undefined);
-    const checkout = ci.jobs.lint.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
+    assert.equal(ci.jobs['lint-repository'].if, undefined);
+    const checkout = ci.jobs['lint-repository'].steps.find((step) =>
+      step.uses?.startsWith('actions/checkout@'),
+    );
     assert.equal(checkout.with['fetch-depth'], 0);
+    assert.equal(checkout.with.filter, 'blob:none');
     assert.equal(checkout.with.ref, undefined);
-    const step = coverageStep(ci.jobs.lint.steps);
+    const step = coverageStep(ci.jobs['lint-repository'].steps);
     assert.equal(
       step.env.BASE_SHA,
       expression('github.event.pull_request.base.sha || github.event.merge_group.base_sha'),
@@ -68,14 +71,14 @@ describe('upgrade coverage before publication', () => {
   const steps = publish.jobs.publish.steps;
   const step = coverageStep(steps);
 
-  for (const tag of ['latest', 'next', 'dev', 'beta']) {
-    it(`uses ${tag === 'dev' || tag === 'beta' ? 'dev' : 'publish'} checking for ${tag}`, () => {
-      const result = runStep(step, { DIST_TAG: tag, GITHUB_SHA: 'publish-commit' });
+  for (const release of ['true', 'false']) {
+    it(`uses ${release === 'true' ? 'publish' : 'dev'} checking when release is ${release}`, () => {
+      const result = runStep(step, { RELEASE: release, GITHUB_SHA: 'publish-commit' });
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(result.stdout.trim().split('\n'), [
         'check:upgrade-coverage',
         '--mode',
-        tag === 'dev' || tag === 'beta' ? 'dev' : 'publish',
+        release === 'true' ? 'publish' : 'dev',
         '--head',
         'publish-commit',
       ]);
@@ -83,7 +86,7 @@ describe('upgrade coverage before publication', () => {
   }
 
   it('takes classification from the version step and also checks dry runs', () => {
-    assert.equal(step.env.DIST_TAG, expression('steps.version.outputs.tag'));
+    assert.equal(step.env.RELEASE, expression('steps.version.outputs.release'));
     assert.equal(step.if, undefined);
     const index = steps.indexOf(step);
     const firstPublish = steps.findIndex((entry) => /publish-packages\.mjs/.test(entry.run ?? ''));
@@ -91,14 +94,14 @@ describe('upgrade coverage before publication', () => {
   });
 
   it('rejects a missing classification without invoking the gate in a weaker mode', () => {
-    const result = runStep(step, { DIST_TAG: '', GITHUB_SHA: 'publish-commit' });
+    const result = runStep(step, { RELEASE: '', GITHUB_SHA: 'publish-commit' });
     assert.notEqual(result.status, 0);
     assert.equal(result.stdout, '');
   });
 
   it('propagates a failed completeness check', () => {
     const result = runStep(step, {
-      DIST_TAG: 'latest',
+      RELEASE: 'true',
       GITHUB_SHA: 'publish-commit',
       CHECK_EXIT: '1',
     });

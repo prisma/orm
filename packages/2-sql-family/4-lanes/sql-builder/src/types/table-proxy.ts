@@ -102,10 +102,11 @@ type ResolvedUpdateValues<
     : UpdateValues<Table, CT>;
 
 type ResolvedUpdateExpressions<Table extends StorageTable> = {
-  [K in keyof Table['columns']]?: Expression<{
-    codecId: Table['columns'][K]['codecId'];
-    nullable: boolean;
-  }>;
+  [K in keyof Table['columns']]?: Table['columns'][K] extends {
+    readonly many: { readonly elementNullable: boolean };
+  }
+    ? Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many: true }>
+    : Expression<{ codecId: Table['columns'][K]['codecId']; nullable: boolean; many?: never }>;
 };
 
 /**
@@ -153,7 +154,7 @@ export type ContractToQC<
   Name extends string = string,
 > = {
   readonly codecTypes: ExtractCodecTypes<C>;
-  readonly capabilities: C['capabilities'];
+  readonly capabilities: C['requiredCapabilities'];
   readonly queryOperationTypes: ExtractQueryOperationTypes<C>;
   readonly resolvedColumnOutputTypes: ResolvedColumnTypes<C, NsId, Name>;
   readonly aggregateTypes: ExtractAggregateTypes<C>;
@@ -174,7 +175,7 @@ export interface TableProxy<
   QC extends QueryContext = ContractToQC<C, NsId, Name>,
 > extends JoinSource<TableScopeTable<C, NsId, Name>, Alias>,
     WithSelect<QC, AvailableScope, EmptyRow>,
-    WithJoin<QC, AvailableScope, C['capabilities']> {
+    WithJoin<QC, AvailableScope, C['requiredCapabilities']> {
   /** The table's columns, for naming in a raw statement's row spec. */
   readonly columns: ColumnRefs<C, NsId, Name>;
 

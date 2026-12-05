@@ -39,7 +39,6 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type {
-  CapabilityMatrix,
   ExtensionPackRef,
   GeneratorFunctionRegistry,
   TargetPackRef,
@@ -87,6 +86,8 @@ import type {
   SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
+import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import {
   type LoweredPackEntity,
   providesPslEntityPlacement,
@@ -128,9 +129,10 @@ import {
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import { compareStrings } from './compare-strings';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
@@ -209,7 +211,7 @@ export interface InterpretPslDocumentToSqlContractInput {
   readonly seedDiagnostics?: readonly ContractSourceDiagnostic[];
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  readonly capabilities: CapabilityMatrix;
+  readonly requiredCapabilities: readonly string[];
   /** Receives a warning for each field or type alias typed with a deprecated type name. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
@@ -529,7 +531,7 @@ interface BuildModelNodeInput {
   readonly symbolTable: SymbolTable;
   readonly diagnostics: PslDiagnosticCollector;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: CapabilityMatrix;
+  readonly capabilities: readonly string[];
   /**
    * Extension entities already lowered per namespace (the exact shape
    * `lowerExtensionBlocksForNamespace` produces), keyed by namespace id then
@@ -1008,10 +1010,12 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     if (modelAttribute.name === 'check') {
       const node = modelAttribute.node;
-      if (input.capabilities['sql']?.['checkConstraint'] !== true) {
+      if (!input.capabilities.includes(`${DATABASE}.checkConstraint`)) {
         diagnostics.push({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
-          message: `Model "${model.name}" declares "@@check", but target "${input.targetId}" does not support check constraints (the adapter does not report the "checkConstraint" capability). Remove the check or author it against a target that supports check constraints.`,
+          message: capabilityUnavailableMessage(`\`@@check\` on model "${model.name}"`, [
+            `${DATABASE}.checkConstraint`,
+          ]),
           ...source.at(modelAttribute.span),
         });
         continue;
@@ -1123,7 +1127,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       slot[lowered.key] = lowered.entity;
       continue;
     }
-    throw new InternalError(
+    throw new InvariantError(
       `Model attribute "@@${modelAttribute.name}" is registered but has no interpreter branch`,
     );
   }
@@ -1827,7 +1831,7 @@ function acceptedDiscriminator(
 /** A `@@base` value as it is written; the grammar reads only a quoted string there. */
 function writtenBaseValue(base: PendingBaseDeclaration): WrittenValue {
   if (base.written.written === undefined) {
-    throw new InternalError('A @@base value is a quoted string, never a tagged literal.');
+    throw new InvariantError('A @@base value is a quoted string, never a tagged literal.');
   }
   return base.written.written;
 }
@@ -2363,6 +2367,12 @@ function stiRefusalDiagnostic(
         : `Models "${variant}" and "${refusal.other}" share the table of their base model "${base}" (single-table inheritance) and declare different foreign keys on (${columns}). Every row would have to satisfy both; give each variant its own column.`;
     return { code: PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT, message, ...at };
   }
+  if (refusal.kind !== 'unique' && refusal.kind !== 'index') {
+    const later: FutureCase = refusal.kind;
+    throw new InvariantError(
+      `The PSL interpreter words every shared-table refusal of its own release, not "${later}".`,
+    );
+  }
   if (discriminatorColumn === undefined || baseDecl.value === undefined) return undefined;
   const label = site?.label ?? (refusal.kind === 'unique' ? '@@unique' : '@@index');
   const shared = `Model "${variant}" shares the table of its base model "${base}" (single-table inheritance)`;
@@ -2396,12 +2406,12 @@ export function interpretPslDocumentToSqlContract(
   input: InterpretPslDocumentToSqlContractInput,
 ): Result<Contract, ContractSourceDiagnostics> {
   if (!input.target) {
-    throw new InternalError(
+    throw new InvariantError(
       'PSL interpretation requires an explicit target context from composition.',
     );
   }
   if (!input.scalarColumnDescriptors) {
-    throw new InternalError('PSL interpretation requires composed scalar type descriptors.');
+    throw new InvariantError('PSL interpretation requires composed scalar type descriptors.');
   }
   const [anchorDocument] = input.documents;
   assertDefined(anchorDocument, 'interpretPslDocumentToSqlContract requires at least one document');
@@ -2830,7 +2840,7 @@ export function interpretPslDocumentToSqlContract(
       symbolTable: input.symbolTable,
       diagnostics,
       enumHandles,
-      capabilities: input.capabilities,
+      capabilities: input.requiredCapabilities,
       ...(namespaceExtensionEntities.size > 0 ? { namespaceExtensionEntities } : {}),
       codecLookup: input.codecLookup,
       warnDeprecated,
@@ -3060,10 +3070,12 @@ export function interpretPslDocumentToSqlContract(
         ? refusal.foreignKey
         : refusal.kind === 'unique'
           ? refusal.unique
-          : refusal.index;
+          : refusal.kind === 'index'
+            ? refusal.index
+            : undefined;
     const diagnostic = stiRefusalDiagnostic(stiRefusal, {
       baseDecl,
-      site: constraintSites.get(node),
+      site: node === undefined ? undefined : constraintSites.get(node),
       discriminatorColumn: discriminatorColumnOf(
         baseDecl,
         discriminatorDeclarations,
@@ -3156,7 +3168,7 @@ export function interpretPslDocumentToSqlContract(
     contract = buildSqlContractFromDefinition(
       {
         target: input.target,
-        capabilities: input.capabilities,
+        requiredCapabilities: input.requiredCapabilities,
         warnings: authoringWarnings.length > 0 ? authoringWarnings : undefined,
         ...ifDefined(
           'extensions',

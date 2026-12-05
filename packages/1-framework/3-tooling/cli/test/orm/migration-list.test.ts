@@ -246,7 +246,7 @@ describe('migration list', () => {
     const legendText = rendered.join('\n');
     expect(legendText).toContain('@contract @db');
     expect(legendText).toContain('(prod, staging)');
-    expect(legendText).toContain('reserved markers — also typeable as --from/--to tokens');
+    expect(legendText).toContain('reserved labels — also typeable as --from/--to tokens');
     expect(legendText).toContain('user-defined refs');
   });
 
@@ -431,7 +431,7 @@ describe('migration list', () => {
         join(postgisDir, 'contract.json'),
         JSON.stringify({
           storage: { storageHash: HASH_POSTGIS },
-          schemaVersion: '1.0.0',
+          formatVersion: 1,
           target: 'postgres',
           targetFamily: 'sql',
         }),

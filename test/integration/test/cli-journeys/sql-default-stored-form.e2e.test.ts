@@ -79,9 +79,9 @@ const cases = [
   {
     name: 'a string constant holding a backslash',
     type: 'String',
-    written: String.raw`sql` + '`' + String.raw`lower('a\\\b')` + '`',
+    written: `sql\`lower('a\\\\\\b')\``,
     stored: String.raw`lower('a\\b'::text)`,
-    literal: String.raw`sql` + '`' + String.raw`lower('a\\\b'::text)` + '`',
+    literal: `sql\`lower('a\\\\\\b'::text)\``,
   },
   {
     name: 'a string constant holding a backtick',
@@ -127,7 +127,7 @@ withTempDir(({ createTempDir }) => {
             shown,
           )?.[1];
         const fix =
-          /delete `([^`]+)` \(copy any code you wrote in its migration\.ts first\), plan it again with `\S+ migration plan ([^`]+)`, put any code you copied into the migration\.ts it writes, run that migration\.ts with the `node` command `migration plan` prints, and run `\S+ db migrate`/.exec(
+          /copy any code you wrote in the migration\.ts of `[^`]+`; then delete `([^`]+)`; then plan the migration again with `\S+ migration plan ([^`]+)`; then add the code you copied to the migration\.ts that plan writes; then run that migration\.ts with the `node` command `migration plan` prints; then run `\S+ db migrate`/.exec(
             shown,
           );
         expect({
@@ -194,7 +194,7 @@ model Tag {
             shown,
           )?.[1];
         const fix =
-          /delete `([^`]+)` \(copy any code you wrote in its migration\.ts first\), plan it again with `\S+ migration plan ([^`]+)`, put any code you copied into the migration\.ts it writes, run that migration\.ts with the `node` command `migration plan` prints, and run `\S+ db migrate`/.exec(
+          /copy any code you wrote in the migration\.ts of `[^`]+`; then delete `([^`]+)`; then plan the migration again with `\S+ migration plan ([^`]+)`; then add the code you copied to the migration\.ts that plan writes; then run that migration\.ts with the `node` command `migration plan` prints; then run `\S+ db migrate`/.exec(
             shown,
           );
         expect({ advised, folder: fix?.[1], planArgs: fix?.[2] }).toEqual({

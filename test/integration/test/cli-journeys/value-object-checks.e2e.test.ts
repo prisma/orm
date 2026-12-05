@@ -9,7 +9,7 @@
  * - V2: adding a member, and then making a member nullable, each drop the old check and add the new one, on a table whose rows fit the new shape.
  * - V3: changing the type of a member on a table that holds a row with a value of the old type fails at apply, names the check, the table and the column, gives the query that finds the rows and the route that keeps them, and changes nothing. Following that route applies the change and keeps the row. (A new required member is filled instead: see `value-object-backfill.e2e.test.ts`.)
  * - V4: adding a variant replaces the discriminator check, and the new variant's value is accepted.
- * - V5: changing a value object that only an external table's column holds changes the storage hash and needs no operation: `migration plan` writes a migration with no operations, and `migrate` moves the marker.
+ * - V5: changing a value object that only an external table's column holds changes the storage hash and needs no operation: `migration plan` writes a migration with no operations, and `migrate` moves the signature.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -242,10 +242,10 @@ async function checkNames(connectionString: string, table: string): Promise<read
   return rows.map((row) => String(row['conname']));
 }
 
-async function markerHash(connectionString: string): Promise<unknown> {
+async function signatureHash(connectionString: string): Promise<unknown> {
   const { rows } = await sql(
     connectionString,
-    "SELECT core_hash FROM prisma_contract.marker WHERE space = 'app'",
+    "SELECT core_hash FROM prisma.signatures WHERE space = 'app'",
   );
   return rows[0]?.['core_hash'];
 }
@@ -395,7 +395,7 @@ withTempDir(({ createTempDir }) => {
           `INSERT INTO "user" (id, address) VALUES (1, '{"street": "Main St", "city": "Oslo"}')`,
         );
         const before = await checkNames(db.connectionString, 'user');
-        const marker = await markerHash(db.connectionString);
+        const signature = await signatureHash(db.connectionString);
 
         await emit(ctx, ADDRESS_WITH_NUMBERED_CITY, 'V3.03');
         let failed: Parameters<typeof engineError>[0];
@@ -429,7 +429,7 @@ withTempDir(({ createTempDir }) => {
                     )
                   : expect.stringMatching(
                       new RegExp(
-                        `cannot keep this data\\. Plan the change with \`[^\`]+ migration plan --from db\`, add an operation that updates those rows to fit check "user_address_shape_[0-9a-f]{8}" to the migration\\.ts it writes, after the operation that drops check "${oldCheck}"`,
+                        `cannot keep this data\\. Plan the change with \`[^\`]+ migration plan --from db\`; then add an operation that updates those rows to fit check "user_address_shape_[0-9a-f]{8}" to the migration\\.ts that plan writes, after the operation that drops check "${oldCheck}"`,
                       ),
                     ),
             },
@@ -446,7 +446,9 @@ withTempDir(({ createTempDir }) => {
         expect(await checkNames(db.connectionString, 'user'), 'V3.05: the old check stays').toEqual(
           before,
         );
-        expect(await markerHash(db.connectionString), 'V3.05: the marker stays').toBe(marker);
+        expect(await signatureHash(db.connectionString), 'V3.05: the signature stays').toBe(
+          signature,
+        );
         expect(
           (await sql(db.connectionString, 'SELECT id, address FROM "user"')).rows,
           'V3.05: the row stays',
@@ -517,7 +519,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase({ onReady: (cs) => sql(cs, AUTH_PROFILES_SQL) });
 
     it(
-      'changes the storage hash with no operation, and the apply moves the marker',
+      'changes the storage hash with no operation, and the apply moves the signature',
       async () => {
         const ctx = journey(db, createTempDir);
         await emit(ctx, HOME, 'V5.01');
@@ -545,7 +547,7 @@ withTempDir(({ createTempDir }) => {
         } else {
           expect(await apply(ctx, via, 'V5.04'), 'V5.04: no operations').toEqual([]);
         }
-        expect(await markerHash(db.connectionString), 'V5.05: the marker').toBe(after);
+        expect(await signatureHash(db.connectionString), 'V5.05: the signature').toBe(after);
         await expectSettled(ctx, via, 'V5.06');
       },
       timeouts.spinUpPpgDev,

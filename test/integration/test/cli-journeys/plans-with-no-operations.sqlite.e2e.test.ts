@@ -3,7 +3,7 @@
  *
  * SQLite derives no check for an enum, but the enum's value set is part of the contract's storage. Adding a member changes the storage hash and needs no operation.
  *
- * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the value set that changed, and `migrate` moves the marker to the new hash. Journey N2 applies the same change with `db update`.
+ * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the value set that changed, and `migrate` moves the signature to the new hash. Journey N2 applies the same change with `db update`.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -69,10 +69,10 @@ async function emitContract(ctx: JourneyContext, psl: string, label: string): Pr
   expect(emit.exitCode, `${label}: emit: ${emit.stderr}`).toBe(0);
 }
 
-function markerHash(dbPath: string): unknown {
+function signatureHash(dbPath: string): unknown {
   const db = new DatabaseSync(dbPath);
   try {
-    return db.prepare(`SELECT core_hash FROM "_prisma_marker" WHERE space = 'app'`).get()?.[
+    return db.prepare(`SELECT core_hash FROM "prisma_signatures" WHERE space = 'app'`).get()?.[
       'core_hash'
     ];
   } finally {
@@ -83,7 +83,7 @@ function markerHash(dbPath: string): unknown {
 withTempDir(({ createTempDir }) => {
   describe('Journey N1 (SQLite): migration plan writes a migration with no operations', () => {
     it(
-      'names the changed value set, and migrate moves the marker to the new hash',
+      'names the changed value set, and migrate moves the signature to the new hash',
       async () => {
         const ctx = setupSqliteJourney(createTempDir);
         await emitContract(ctx, FROM_PSL, 'N1.01');
@@ -117,7 +117,7 @@ withTempDir(({ createTempDir }) => {
 
         const applied = await runMigrate(ctx);
         expect(applied.exitCode, `N1.06: migrate: ${applied.stderr}`).toBe(0);
-        expect(markerHash(ctx.dbPath), 'N1.06: the marker').toBe(
+        expect(signatureHash(ctx.dbPath), 'N1.06: the signature').toBe(
           readEmittedContractStorageHash(ctx),
         );
         const verify = await runDbVerify(ctx);
@@ -129,7 +129,7 @@ withTempDir(({ createTempDir }) => {
 
   describe('Journey N2 (SQLite): db update applies a change with no operations', () => {
     it(
-      'names the changed value set and moves the marker to the new hash',
+      'names the changed value set and moves the signature to the new hash',
       async () => {
         const ctx = setupSqliteJourney(createTempDir);
         await emitContract(ctx, FROM_PSL, 'N2.01');
@@ -142,7 +142,7 @@ withTempDir(({ createTempDir }) => {
         expect(`${update.stdout}${update.stderr}`, 'N2.04: names the changed value set').toContain(
           'The storage the contract describes changed, but the database needs no operation for it, so none ran and the database was signed with the new contract. What changed: value set "Role".',
         );
-        expect(markerHash(ctx.dbPath), 'N2.04: the marker').toBe(
+        expect(signatureHash(ctx.dbPath), 'N2.04: the signature').toBe(
           readEmittedContractStorageHash(ctx),
         );
         const verify = await runDbVerify(ctx);

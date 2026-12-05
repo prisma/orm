@@ -2,7 +2,7 @@
  * Integration test demonstrating the programmatic control client.
  *
  * This test shows how to use createControlClient for database operations
- * instead of manual SQL and the stampMarker script.
+ * instead of manual SQL and the stampSignature script.
  */
 
 import { PostgresContractSerializer } from '@prisma/orm-postgres/target/runtime';
@@ -46,7 +46,7 @@ describe('control client integration', () => {
   );
 
   it(
-    'verifies database marker after sign',
+    'verifies database signature after sign',
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         // Initialize and sign database

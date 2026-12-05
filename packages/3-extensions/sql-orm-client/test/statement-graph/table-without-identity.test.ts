@@ -18,9 +18,9 @@ function refusal(method: string) {
 
 const withReturning: Contract<SqlStorage> = {
   ...contract,
-  capabilities: { sql: { returning: true } },
+  requiredCapabilities: ['db.returning'],
 };
-const withoutReturning: Contract<SqlStorage> = { ...contract, capabilities: {} };
+const withoutReturning: Contract<SqlStorage> = { ...contract, requiredCapabilities: [] };
 
 function logs(of: Contract<SqlStorage> = contract) {
   const runtime = createMockRuntime();
@@ -30,25 +30,27 @@ function logs(of: Contract<SqlStorage> = contract) {
 }
 
 describe('a table with no primary key and no unique constraint', () => {
-  it('update with nothing to set reads the first matching row', async () => {
+  it('updateFirst with nothing to set reads the first matching row', async () => {
     const { collection, runtime } = logs();
     runtime.setNextResults([[{ message: 'hello' }]]);
 
-    expect(await collection.select('message').update({})).toEqual({ message: 'hello' });
+    expect(await collection.select('message').updateFirst({})).toEqual({ message: 'hello' });
     expect(runtime.executions).toHaveLength(1);
   });
 
-  it('update that sets a value is refused before any statement', async () => {
+  it('updateFirst that sets a value is refused before any statement', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.update({ message: 'bye' })).rejects.toThrow(refusal('update()'));
+    await expect(collection.updateFirst({ message: 'bye' })).rejects.toThrow(
+      refusal('updateFirst()'),
+    );
     expect(runtime.executions).toEqual([]);
   });
 
-  it('delete is refused before any statement', async () => {
+  it('deleteFirst is refused before any statement', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.delete()).rejects.toThrow(refusal('delete()'));
+    await expect(collection.deleteFirst()).rejects.toThrow(refusal('deleteFirst()'));
     expect(runtime.executions).toEqual([]);
   });
 

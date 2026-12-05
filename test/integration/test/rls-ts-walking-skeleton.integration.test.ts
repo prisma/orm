@@ -36,6 +36,8 @@ import {
   field,
   model,
   policySelect,
+  postgres18,
+  postgresDriver,
   rlsEnabled,
   role,
   type SqlExpression,
@@ -47,6 +49,7 @@ import postgresTargetDescriptor from '@internal/target-postgres/control';
 import { isPostgresSchema, PostgresDatabaseSchemaNode } from '@internal/target-postgres/types';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPrismaTables } from './postgres-bootstrap';
 
 const testTimeout = timeouts.spinUpPpgDev;
 
@@ -70,7 +73,7 @@ const emptySchema = new PostgresDatabaseSchemaNode({
   namespaces: {},
   roles: [],
   existingSchemas: ['public'],
-  pgVersion: 'unknown',
+  serverVersionNumber: undefined,
 });
 
 const ALLOW_DESTRUCTIVE: MigrationOperationPolicy = {
@@ -100,6 +103,7 @@ function buildTsContract(input: {
 }): Contract<SqlStorage> {
   const profile = makeProfile();
   return defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     models: { profile },
     entities: [
       rlsEnabled(profile),
@@ -163,6 +167,7 @@ async function applyPlan(
   contract: Contract<SqlStorage>,
   policy: MigrationOperationPolicy,
 ): Promise<void> {
+  await createPrismaTables(driver);
   const runner = postgresTargetDescriptor.createRunner(familyInstance);
   const executeResult = await runner.execute({
     driver,
@@ -172,7 +177,7 @@ async function applyPlan(
         plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: plan.origin?.storageHash,
+            currentSignatureStorageHash: plan.origin?.storageHash,
             destinationStorageHash: plan.destination.storageHash,
             operationCount: plan.operations.length,
           }),

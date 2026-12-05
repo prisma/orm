@@ -17,7 +17,8 @@ const recorded = vi.hoisted(() => ({
   rollbackFailure: undefined as Error | undefined,
 }));
 
-vi.mock('pg', () => {
+vi.mock('pg', async () => {
+  const { EventEmitter } = await import('node:events');
   function recordingQuery(connection: number) {
     return vi.fn(
       async (
@@ -35,13 +36,17 @@ vi.mock('pg', () => {
       },
     );
   }
-  class Pool {
-    on = vi.fn().mockReturnThis();
-    connect = vi.fn(async () => ({
-      query: recordingQuery(++recorded.connections),
-      release: vi.fn((reason?: unknown) => recorded.disposals.push(reason)),
-      on: vi.fn(),
-    }));
+  /** Opens a client on each checkout and, as pg-pool does, emits `connect` for it. */
+  class Pool extends EventEmitter {
+    connect = vi.fn(async () => {
+      const client = {
+        query: recordingQuery(++recorded.connections),
+        release: vi.fn((reason?: unknown) => recorded.disposals.push(reason)),
+        on: vi.fn(),
+      };
+      this.emit('connect', client);
+      return client;
+    });
     end = vi.fn().mockResolvedValue(undefined);
   }
   class Client {
@@ -106,7 +111,7 @@ describe.each(['anon', 'service_role'] as const)('isolation options under %s', (
     await using db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'test-secret',
       transactionOptions: { isolationLevel: 'Serializable', timeout: 10 },
     });
@@ -163,7 +168,7 @@ describe.each(['anon', 'service_role'] as const)('isolation options under %s', (
     await using db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'test-secret',
       transactionOptions: global,
     });
@@ -203,7 +208,7 @@ describe.each(['anon', 'service_role'] as const)('isolation options under %s', (
       contract,
       url: 'postgres://localhost/db',
       jwtSecret: 'test-secret',
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const bound = role === 'anon' ? db.asAnon() : db.asServiceRole();
     const callback = vi.fn(async () => 42);
@@ -221,7 +226,7 @@ describe('isolation across Supabase roots and user roles', () => {
     await using db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'test-secret',
     });
     const failure = new Error('rollback failed');
@@ -279,7 +284,7 @@ describe('isolation across Supabase roots and user roles', () => {
     await using db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'test-secret',
     });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
@@ -306,7 +311,7 @@ describe('isolation across Supabase roots and user roles', () => {
       contract,
       url: 'postgres://localhost/db',
       jwtSecret: secret,
-      verifyMarker: false,
+      verifyContractSignature: false,
       transactionOptions: { isolationLevel: 'Serializable' },
     });
     const user = await db.asUser(jwt);
@@ -339,7 +344,7 @@ describe('isolation across Supabase roots and user roles', () => {
         contract,
         url: 'postgres://localhost/db',
         jwtSecret: 'test-secret',
-        verifyMarker: false,
+        verifyContractSignature: false,
         transactionOptions: { isolationLevel: 'Serializable', timeout: 1 },
       });
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
@@ -370,7 +375,7 @@ describe('a transaction on a supabase role-bound client', () => {
     const db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
       collections: { Profile: ProfileCollection },
     });
@@ -404,11 +409,40 @@ describe('a transaction on a supabase role-bound client', () => {
     );
   });
 
+  it('offers fragment on every role-bound client, its transactions and the Supabase root', async () => {
+    const db = await supabase({
+      contract,
+      url: 'postgres://localhost/db',
+      verifyContractSignature: false,
+      jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
+    });
+    const anon = db.asAnon();
+    const service = db.asServiceRole();
+    const titled = anon.fragment({ username: { codecId: 'pg/text@1', nullable: false } }, (rows) =>
+      rows.where((r) => r.username.eq('ada')),
+    );
+    const fromTransactions = await anon.transaction(async (tx) => [
+      tx.fragment,
+      await tx.transaction(async (nested) => nested.fragment),
+    ]);
+    await anon.orm.public.Profile.with(titled).select('id').all();
+    await db.close();
+
+    expect(
+      [service.fragment, service.supabase.fragment, ...fromTransactions].filter(
+        (fragment) => fragment !== anon.fragment,
+      ),
+    ).toEqual([]);
+    expect(recorded.statements.at(-3)?.text).toBe(
+      'SELECT "profile"."id" AS "id" FROM "public"."profile" WHERE "profile"."username" = $1',
+    );
+  });
+
   it('prepares a statement on a role-bound client that runs under its role', async () => {
     const db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
     });
     const anon = db.asAnon();
@@ -429,7 +463,7 @@ describe('a transaction on a supabase role-bound client', () => {
     const db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
     });
     const serviceRole = db.asServiceRole();
@@ -450,7 +484,7 @@ describe('a transaction on a supabase role-bound client', () => {
     const db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
     });
     const selectIds = 'SELECT "profile"."id" AS "id" FROM "public"."profile"';

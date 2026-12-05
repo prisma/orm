@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs';
-import { asNamespaceId, type Contract, type ContractMarkerRecord } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  type ContractSignatureRecord,
+} from '@internal/contract/types';
 import {
   type ControlAdapterInstance,
   type ControlDriverInstance,
@@ -21,6 +25,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { contractOf } from './statements/statement-fixtures';
 
@@ -57,7 +62,7 @@ function contractAt(storageHash: string, geoPoint: readonly string[], status: re
   });
   return {
     ...base,
-    schemaVersion: '1',
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     storage: { ...base.storage, storageHash },
@@ -67,7 +72,7 @@ function contractAt(storageHash: string, geoPoint: readonly string[], status: re
 const origin = contractAt(ORIGIN_HASH, ['lat', 'lng'], ['OLD', 'NEW']);
 const destination = contractAt(DESTINATION_HASH, ['latitude', 'lng'], ['NEW']);
 
-const marker: ContractMarkerRecord = {
+const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
   contractJson: null,
@@ -78,11 +83,12 @@ const marker: ContractMarkerRecord = {
   invariants: [],
 };
 
-function familyAt(markerRecord: ContractMarkerRecord) {
+function familyAt(signatureRecord: ContractSignatureRecord) {
   return {
     familyId: 'sql',
-    markerLocation: 'prisma_contract.marker',
-    readAllMarkers: async () => new Map([['app', markerRecord]]),
+    signatureLocation: 'prisma.signatures',
+    readAllSignatures: async () => new Map([['app', signatureRecord]]),
+    readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signatureRecord]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     toOperationPreview: () => ({ statements: [] }),
@@ -182,7 +188,7 @@ async function runToProduction(options: {
   readonly statements?: readonly { readonly verb: 'backfill'; readonly text: string }[];
   readonly forbidDataLoss?: boolean;
   readonly invariants?: readonly string[];
-  readonly marker?: ContractMarkerRecord;
+  readonly signature?: ContractSignatureRecord;
   readonly emittedContractHash?: string;
   readonly migrateOnly?: boolean;
 }) {
@@ -216,7 +222,7 @@ async function runToProduction(options: {
       : { emittedContractHash: options.emittedContractHash }),
     driver: { close: vi.fn() } as unknown as ControlDriverInstance<'sql', 'postgres'>,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
-    familyInstance: familyAt(options.marker ?? marker),
+    familyInstance: familyAt(options.signature ?? signature),
     contract: destination,
     mode: options.mode,
     migrations,
@@ -308,7 +314,7 @@ describe('db update --to <ref> with no migration on disk that leads there', () =
     });
 
     expect(adviceOf(result)).toContain(
-      `For a type change, write the conversion with \`{bin} migration plan --from db --to production --convert <field>\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with ${APPLY}.`,
+      `For a type change, plan the conversion with \`{bin} migration plan --from db --to production --convert <field>\`; then write it in the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run ${APPLY}.`,
     );
   });
 
@@ -398,7 +404,7 @@ describe('db update --to <ref> when migrations on disk already lead there', () =
     const advice = adviceOf(result);
     expect(advice).not.toContain('{bin} migration plan');
     expect(advice).toContain(
-      `For a type change, write the conversion in the migration.ts of the one that changes the field, run that migration.ts with \`node\`, and apply them with ${APPLY}.`,
+      `For a type change, write the conversion in the migration.ts of the migration that changes the field; then run that migration.ts with \`node\`; then apply the migrations with ${APPLY}.`,
     );
   });
 
@@ -433,20 +439,20 @@ describe('db update --to <ref> when the migrations on disk that lead there lack 
 });
 
 describe('db update --to <ref> refused on a database at the ref contract that lacks an invariant no migration provides', () => {
-  const atDestination: ContractMarkerRecord = { ...marker, storageHash: DESTINATION_HASH };
+  const atDestination: ContractSignatureRecord = { ...signature, storageHash: DESTINATION_HASH };
   const refused = (emittedContractHash: string | undefined) =>
     runToProduction({
       mode: 'plan',
       migrationToRef: true,
       invariants: ['seeded'],
-      marker: atDestination,
+      signature: atDestination,
       migrateOnly: true,
       ...(emittedContractHash === undefined ? {} : { emittedContractHash }),
     }).then(({ result }) => adviceOf(result));
 
   it('names migration new from the ref contract when that contract is the emitted one', async () => {
     expect(await refused(DESTINATION_HASH)).toContain(
-      `Write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`, add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded",`,
+      `Write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`; then add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded";`,
     );
   });
 
@@ -457,7 +463,7 @@ describe('db update --to <ref> refused on a database at the ref contract that la
     'says to emit the ref contract before migration new when the emitted contract is %s',
     async (_, emittedContractHash) => {
       expect(await refused(emittedContractHash)).toContain(
-        `Change your contract source so it describes \`production\` and run \`{bin} contract emit\`, then write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`. Then change your contract source back and run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts`,
+        `Change your contract source so it describes \`production\`; then run \`{bin} contract emit\`; then write a migration from that contract to itself with \`{bin} migration new --from ${DESTINATION_HASH}\`. Then change your contract source back; then run \`{bin} contract emit\` again, because \`db update\` and \`migration plan\` target the emitted contract. Then add to the new migration's migration.ts`,
       );
     },
   );

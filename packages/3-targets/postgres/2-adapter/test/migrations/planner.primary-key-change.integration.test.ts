@@ -67,7 +67,7 @@ function contractOf(name: string, namespaces: Record<string, Record<string, Stor
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -428,7 +428,7 @@ describe('a primary key that moves', { concurrent: false }, () => {
           kind: 'foreignKeyConflict',
           summary:
             'Primary key "User_pkey" on "public"."User" cannot change while foreign key "Entry_userId_fkey" on "audit"."Entry" references it, and the control policy does not let this plan change "audit"."Entry".',
-          why: 'With migration plan, give "audit"."Entry" a control policy that lets this plan change it and plan again, or write the change as its own migration with prisma migration new, dropping that foreign key before the key change and adding it back after it. With db update, drop that foreign key yourself and leave it out of the contract, run db update, then add the foreign key back to both if you still want it and run db update again.',
+          why: 'With `prisma migration plan`, in the contract source, give "audit"."Entry" a control policy that lets this plan change it; then run `prisma contract emit`; then plan again. Or write the change as its own migration with `prisma migration new`, dropping that foreign key before the key change and adding it back after it. With `prisma db update`, drop that foreign key yourself; then leave it out of the contract source; then run `prisma contract emit`; then run `prisma db update`. Then, if you still want the foreign key, add it back to the database yourself and to the contract source; then run `prisma contract emit`; then run `prisma db update` again.',
           location: { entityKind: 'table', entityName: 'Entry', constraint: 'Entry_userId_fkey' },
         },
       ],
@@ -457,10 +457,10 @@ describe('a primary key that moves', { concurrent: false }, () => {
       anyClass,
       await introspect(blog(true, 'external')),
     );
-    const marker = await driver!.query<{ core_hash: string }>(
-      'SELECT core_hash FROM prisma_contract.marker',
+    const signature = await driver!.query<{ core_hash: string }>(
+      "SELECT core_hash FROM prisma.signatures WHERE space <> '_prisma'",
     );
-    expect(marker.rows).toEqual([{ core_hash: blog(true, 'external').storage.storageHash }]);
+    expect(signature.rows).toEqual([{ core_hash: blog(true, 'external').storage.storageHash }]);
     await expectSettled(blog(true, 'external'));
   });
 

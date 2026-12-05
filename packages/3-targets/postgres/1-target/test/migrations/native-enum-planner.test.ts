@@ -127,7 +127,7 @@ function makeContract(options: { readonly withEnum: boolean }): Contract<SqlStor
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -190,7 +190,7 @@ function liveTree(options: {
     },
     roles: [],
     existingSchemas: ['sales'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -579,7 +579,7 @@ describe('D2-F1: enum drop-safety resolves ownership by physical type name', () 
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };
@@ -617,7 +617,7 @@ describe('D2-F1: enum drop-safety resolves ownership by physical type name', () 
       },
       roles: [],
       existingSchemas: ['public'],
-      pgVersion: 'unknown',
+      serverVersionNumber: undefined,
     });
   }
 

@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises';
+import type { NewestContractFormatVersion } from '@internal/contract/format-version';
+import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
 import type { ControlTargetDescriptor } from '@internal/framework-components/control';
 import { hasMigrations } from '@internal/framework-components/control';
 import type { NoInvariantPathStructuralEdge } from '@internal/migration-tools/errors';
 import type { MigrationEdge, MigrationGraph } from '@internal/migration-tools/graph';
+import type { MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
 import { APP_SPACE_ID, spaceMigrationDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -102,6 +105,14 @@ export function resolveMigrationPaths(
   };
 }
 
+/** What a path to an app-space migration directory, given as a contract reference, is resolved against. */
+export function migrationDirResolutionFor(
+  config: { baseDir?: string; migrations?: { dir?: string } },
+  cwd: string,
+): MigrationDirResolution {
+  return { cwd, spaceMigrationsDir: resolveMigrationPaths(config, cwd).appMigrationsDir };
+}
+
 export function collectDeclaredInvariants(graph: MigrationGraph): ReadonlySet<string> {
   const declared = new Set<string>();
   for (const edges of graph.forwardChain.values()) {
@@ -160,7 +171,7 @@ export function getTargetMigrations(target: ControlTargetDescriptor<string, stri
  */
 export interface ContractEnvelope {
   readonly storageHash: string;
-  readonly schemaVersion: string;
+  readonly formatVersion: NewestContractFormatVersion;
   readonly target: string;
   readonly targetFamily: string;
   readonly profileHash?: string;
@@ -168,8 +179,10 @@ export interface ContractEnvelope {
 }
 
 /**
- * Reads and parses contract.json, validating the framework-level envelope
- * fields (storageHash, schemaVersion, target, targetFamily).
+ * Reads and parses contract.json, reading its format version first and
+ * converting it to the newest one, then validating the framework-level
+ * envelope fields (storageHash, target, targetFamily). A format version this
+ * release cannot read throws a format version error naming the file.
  *
  * Family-specific validation (storage structure, codec mappings, etc.)
  * happens downstream in the control client via the family instance.
@@ -179,9 +192,19 @@ export async function readContractEnvelope(config: {
 }): Promise<ContractEnvelope> {
   const contractPath = resolveContractPath(config);
   const content = await readFile(contractPath, 'utf-8');
-  const json = JSON.parse(content) as Record<string, unknown>;
+  const parsed: unknown = JSON.parse(content);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new CliStructuredError(
+      'CONTRACT.VALIDATION_FAILED',
+      `Contract at ${relative(process.cwd(), contractPath)} is not a JSON object. Run \`{bin} contract emit\` to regenerate.`,
+      { where: { path: contractPath } },
+    );
+  }
+  const { formatVersion, document: json } = readStoredDocument(parsed, CONTRACT_FORMAT, {
+    path: contractPath,
+  });
 
-  const { schemaVersion, target, targetFamily, profileHash } = json;
+  const { target, targetFamily, profileHash } = json;
   const storage = json['storage'] as Record<string, unknown> | undefined;
   const storageHash = storage?.['storageHash'];
 
@@ -189,13 +212,6 @@ export async function readContractEnvelope(config: {
     throw new CliStructuredError(
       'CONTRACT.VALIDATION_FAILED',
       `Contract at ${relative(process.cwd(), contractPath)} is missing a valid storage.storageHash. Run \`{bin} contract emit\` to regenerate.`,
-      { where: { path: contractPath } },
-    );
-  }
-  if (typeof schemaVersion !== 'string') {
-    throw new CliStructuredError(
-      'CONTRACT.VALIDATION_FAILED',
-      `Contract at ${relative(process.cwd(), contractPath)} is missing schemaVersion.`,
       { where: { path: contractPath } },
     );
   }
@@ -217,7 +233,7 @@ export async function readContractEnvelope(config: {
   return {
     ...json,
     storageHash,
-    schemaVersion,
+    formatVersion,
     target,
     targetFamily,
     ...(typeof profileHash === 'string' ? { profileHash } : {}),

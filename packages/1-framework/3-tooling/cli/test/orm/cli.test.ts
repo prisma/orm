@@ -123,6 +123,14 @@ describe('the orm command family', () => {
 });
 
 describe('createOrmCli', () => {
+  it("mounts the family's own command instances, so the engine gives every family command's errors a docs link", () => {
+    const notTheFamilys = Object.entries(ormCommandFamily.commands)
+      .filter(([path, command]) => BIN_COMMANDS[path] !== command)
+      .map(([path]) => path);
+
+    expect(notTheFamilys).toEqual([]);
+  });
+
   it('constructs without a collision, unknown group or reserved-flag violation', () => {
     expect(() => createOrmCli()).not.toThrow();
   });
@@ -205,7 +213,7 @@ describe('a retired invocation', () => {
   it.each([
     {
       path: 'migrate dev',
-      why: "Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate dev` instead.",
+      why: "Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them. For a database that is not empty and that Prisma 8 has not signed, `migration status` also says how to adopt it with `db sign`, which comes before `db migrate`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate dev` instead.",
       nextActions: [
         step(1, 'prisma-test contract emit'),
         step(2, 'prisma-test migration status'),
@@ -235,7 +243,7 @@ describe('a retired invocation', () => {
     },
     {
       path: 'migrate resolve',
-      why: "`db sign <migration>` checks that the database already has that migration's schema and moves the database marker to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate resolve --applied <migration>` instead.",
+      why: "`db sign <migration>` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate resolve --applied <migration>` instead.",
       nextActions: [replacement('prisma-test db sign <migration>'), help('db sign')],
     },
     {

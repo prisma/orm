@@ -164,7 +164,7 @@ describe('write graphs as they run, on a contract with returning', () => {
     });
   });
 
-  it('update() finds the row and updates it, and the Update returns it', () => {
+  it('updateFirst() finds the row and updates it, and the Update returns it', () => {
     expect(asRun(updateFirstGraph(usersOf(context), { name: 'Grace' }))).toBe(
       lines(
         "n1 Find users where name = 'Ada' limit 1",
@@ -174,7 +174,7 @@ describe('write graphs as they run, on a contract with returning', () => {
     );
   });
 
-  it('update() with relation operations runs them with the key of the Update', () => {
+  it('updateFirst() with relation operations runs them with the key of the Update', () => {
     expect(
       asRun(
         updateFirstGraph(
@@ -203,7 +203,7 @@ describe('write graphs as they run, on a contract with returning', () => {
     });
   });
 
-  it('delete() finds the row, deletes it, and returns it only if the Delete removed it', () => {
+  it('deleteFirst() finds the row, deletes it, and returns it only if the Delete removed it', () => {
     expect(asRun(deleteFirstGraph(usersOf(context)))).toBe(
       lines(
         "n1 Find users where name = 'Ada' limit 1",
@@ -270,7 +270,7 @@ describe('write graphs as they run, on a contract without returning', () => {
         error: {
           code: 'ORM.CAPABILITY_MISSING',
           message:
-            'create() with onConflict "skip" on model "User" requires contract capability "returning": without it the rows are read back by key, which finds a skipped row\'s existing match. Use createAndCount() to skip conflicting rows.',
+            '`create()` with onConflict "skip" on model "User" is unavailable: your contract declares no dependency on `db.returning`. Without it the rows are read back by key, which finds a skipped row\'s existing match. Use createAndCount() to skip conflicting rows. To enable it, add `db.returning` to your contract\'s required capabilities.',
           meta: { capability: 'returning', action: 'create()' },
         },
         executions: [],
@@ -318,7 +318,7 @@ describe('write graphs as they run, on a contract without returning', () => {
       error: {
         code: 'ORM.CAPABILITY_MISSING',
         message: expect.stringContaining(
-          'create() on model "Folder" cannot find the row it inserts',
+          '`create()` on model "Folder" is unavailable: your contract declares no dependency on `db.returning`. It cannot find the row it inserts',
         ),
       },
       executions: [],
@@ -392,7 +392,7 @@ describe('write graphs as they run, on a contract without returning', () => {
     });
   });
 
-  it('update() with relation operations runs them, then reads the row back by the key the Update gives, after the writes', () => {
+  it('updateFirst() with relation operations runs them, then reads the row back by the key the Update gives, after the writes', () => {
     expect(
       asRun(
         updateFirstGraph(
@@ -417,7 +417,7 @@ describe('write graphs as they run, on a contract without returning', () => {
     );
   });
 
-  it('deleteAll() and delete() read the rows before deleting the rows they found by key, and deleteAndCount() only deletes', () => {
+  it('deleteAll() and deleteFirst() read the rows before deleting the rows they found by key, and deleteAndCount() only deletes', () => {
     expect({
       all: asRun(deleteAllGraph(usersOf(context, true), 'rows'), true),
       first: asRun(deleteFirstGraph(usersOf(context)), true),

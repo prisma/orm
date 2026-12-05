@@ -94,7 +94,7 @@ function buildContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -137,7 +137,7 @@ function actualSchema(checks: readonly LooseCheck[]): PostgresDatabaseSchemaNode
     },
     roles: [],
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 

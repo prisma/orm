@@ -25,7 +25,6 @@
  */
 
 import { inspect, isDeepStrictEqual } from 'node:util';
-import { postgresAdapterCapabilities } from '@internal/adapter-postgres/adapter';
 import { renderLoweredSql } from '@internal/adapter-postgres/sql-renderer';
 import type { PostgresContract } from '@internal/adapter-postgres/types';
 import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
@@ -42,6 +41,7 @@ import {
   validateCodecTypeParams,
 } from '@internal/framework-components/codec';
 import { sqlBaseName, sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {
   CastExpr,
@@ -152,7 +152,7 @@ export interface PostgresCodecConformanceCase {
   readonly nullValue?: true;
   /**
    * How this case currently fails, when it does. The suite asserts that a marked
-   * case still fails *and still fails this way*, so neither the marker nor its
+   * case still fails *and still fails this way*, so neither the mark nor its
    * recorded kind can rot as projections change.
    */
   readonly notYetCanonical?: ExpectedProjectionFailure;
@@ -193,7 +193,10 @@ function buildConformanceContract(): PostgresContract {
   const namespaces = {};
   const storage = new SqlStorage({
     namespaces,
-    storageHash: computeStorageHash({ target, targetFamily, storage: { namespaces } }),
+    storageHash: computeStorageHash({
+      storage: { namespaces },
+      normalizeStorage: normalizeSqlStorage,
+    }),
   });
 
   return {
@@ -202,9 +205,9 @@ function buildConformanceContract(): PostgresContract {
     roots: {},
     domain: { namespaces: { [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: {} } } },
     storage,
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
-    profileHash: computeProfileHash({ target, targetFamily, capabilities: {} }),
+    profileHash: computeProfileHash({ requiredCapabilities: [] }),
     meta: {},
   };
 }
@@ -297,7 +300,6 @@ export function buildProjectionSql(conformanceCase: PostgresCodecConformanceCase
     conformanceContract,
     postgresCodecDescriptorRegistry,
     postgresDataTypeLookup,
-    postgresAdapterCapabilities,
   ).sql;
 }
 

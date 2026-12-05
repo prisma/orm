@@ -274,7 +274,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'fieldRemovalRefused',
         summary:
           'Cannot remove key "street" inside field "addresses" in collection "users": it is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be removed from the documents that hold it. Keep the key in the contract, as an optional field if new documents leave it out, then run this command again.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be removed from the documents that hold it. Put the key back in the contract source, as an optional field if new documents leave it out; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -294,7 +294,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" inside field "addresses" in collection "users": it is a time-series collection',
-        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be renamed in the documents. Keep the key's name in the contract, then run this command again.",
+        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be renamed in the documents. Put back the key's old name in the contract source; then run `prisma contract emit`; then run the command again.",
       },
     ]);
   });
@@ -326,7 +326,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'fieldRemovalRefused',
         summary:
           'Cannot remove value object field "Address.street" inside field "addresses" of model "User" in collection "users": model "Note" stores it in the same collection',
-        why: 'Collection "users" stores several models and no discriminator tells their documents apart, so removing the key would remove it from the documents of "Note" too. To keep it in "Note" documents only, move the models to separate collections, or carry out the change yourself, with a filter that selects only their documents, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh.',
+        why: 'Collection "users" stores several models and no discriminator tells their documents apart, so removing the key would remove it from the documents of "Note" too. To keep it in "Note" documents only, move the models to separate collections. Or put the field back in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -390,7 +390,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" to "Address.line1": field "tree" of collection "users" holds it inside "Tree", which contains itself, so the documents can hold it at any depth',
-        why: 'The plan rewrites a key at every path from a field to its objects, and a type that contains itself has no last path. Rewrite field "tree" of collection "users" yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, or leave out this statement.',
+        why: 'The plan rewrites a key at every path from a field to its objects, and a type that contains itself has no last path. Rewrite field "tree" of collection "users" yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh. Or in the contract source, give value object field "Address.street" its stored name "street" again, or put the field back and leave out this statement; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -430,7 +430,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" to "Address.$line": the stored name "$line" cannot be written',
-        why: 'MongoDB reads a name starting with "$" as an operator. Give the field a stored name without "." that does not start with "$", or leave out this statement.',
+        why: 'MongoDB reads a name starting with "$" as an operator. In the contract source, give the field, with @map, a stored name without "." that does not start with "$"; then run `prisma contract emit`; then run the command again. Or in the contract source, give value object field "Address.street" its stored name "street" again, or put the field back and leave out this statement; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -609,7 +609,7 @@ describe('MongoMigrationPlanner, keys inside fields: order, policies, names and 
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" to "Address.line1": the stored name "home.address" cannot be rewritten',
-        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the key. Rewrite it in the database yourself, or leave out this statement.',
+        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the key. In the contract source, give value object field "Address.street" its stored name "street" again, or put the field back and leave out this statement; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });

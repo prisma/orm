@@ -67,7 +67,7 @@ Parity with local tools is guaranteed via shared schemas, hashing, capability di
 
 ### Submission
 
-CI or PPg UI uploads a bundle, selects mode explain | shadow, and specifies the base DB contract hash detected from the live marker
+CI or PPg UI uploads a bundle, selects mode explain | shadow, and specifies the base DB contract hash detected from the live contract signature
 
 ### Validation
 
@@ -167,7 +167,7 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
 ## Promotion gates
 
 - Configurable gate conditions per project
-- Contract markers aligned between app and DB
+- Contract signatures aligned between app and DB
 - Budgets passed and lint levels satisfied
 - Path from DB hash to target hash exists and edges apply cleanly
 - Index advisor findings acknowledged when required

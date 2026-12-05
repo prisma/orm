@@ -17,7 +17,9 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { handWrittenMigrationSteps } from './hand-written-migration';
 import {
   fieldColumn,
@@ -263,7 +265,7 @@ function leaveOutShared(moving: string): string {
 }
 
 const HAND_WRITTEN_WITH_MIGRATION_PLAN =
-  'To keep the data with migration plan, write this change as a hand-written migration instead: ';
+  'To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: ';
 
 function tableKey(table: ModelTable): string {
   return JSON.stringify([table.namespaceId, table.table]);
@@ -485,6 +487,10 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       case 'enumValue':
       case 'valueObjectField':
         return ok(PLANNED_WITH_DIFF);
+      default: {
+        const later: FutureCase = statement.entity;
+        throw new InvariantError(`A rename statement has the entity "${later}".`);
+      }
     }
   }
 
@@ -1106,13 +1112,34 @@ export function backfillOfDefaultedField(
 function operationsOutsideStatementPlanner(
   statement: ResolvedMigrationStatement,
 ): StatementOperations {
-  if (statement.kind === 'rename') return plannedAt([]);
+  switch (statement.kind) {
+    case 'rename':
+      return plannedAt([]);
+    case 'backfill':
+    case 'convert':
+      return operationsOfDataStatement(statement);
+    default: {
+      const later: FutureCase = statement.kind;
+      throw new InvariantError(`A migration statement has the kind "${later}".`);
+    }
+  }
+}
+
+function operationsOfDataStatement(
+  statement: Extract<ResolvedMigrationStatement, { readonly kind: 'backfill' | 'convert' }>,
+): StatementOperations {
   switch (statement.entity) {
     case 'field':
       return plannedAt([]);
     case 'valueObjectField':
     case 'model':
       return PLANNED_WITH_DIFF;
+    default: {
+      const later: FutureCase = statement.entity;
+      throw new InvariantError(
+        `A migration statement has the kind "${statement.kind}" and the entity "${later}".`,
+      );
+    }
   }
 }
 

@@ -312,7 +312,7 @@ function printedFieldType(field: PslField): string {
   const path = typeConstructor.path.join('.');
   if (typeConstructor.args.length === 0) return path;
   const args = typeConstructor.args.map((arg) =>
-    arg.kind === 'positional' ? arg.value : `${arg.name}: ${arg.value}`,
+    arg.kind === 'named' ? `${arg.name}: ${arg.value}` : arg.value,
   );
   return `${path}(${args.join(', ')})`;
 }

@@ -18,6 +18,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   createDriver,
   createMigrationPlan,
+  createPrismaTables,
   createTestDatabase,
   familyInstance,
   formatRunnerFailure,
@@ -81,7 +82,7 @@ function buildAppContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -140,6 +141,7 @@ describe('migration apply runner independence from the contract snapshot store -
   beforeAll(async () => {
     database = await createTestDatabase();
     driver = await createDriver(database.connectionString);
+    await createPrismaTables(driver);
     tmpRoot = await mkdtemp(join(tmpdir(), 'prisma-pg-runner-independence-'));
     migrationsDir = join(tmpRoot, 'migrations');
     appMigrationsDir = join(migrationsDir, 'app');
@@ -166,11 +168,11 @@ describe('migration apply runner independence from the contract snapshot store -
       // would, then materialise the packages (migration.json + ops.json
       // only — the runner never reads the store).
       await writeContractSnapshot(migrationsDir, STORAGE_HASH_C1, {
-        contractJson: contractC1,
+        contractJson: { formatVersion: 1, ...contractC1 },
         contractDts: '// placeholder\nexport {};\n',
       });
       await writeContractSnapshot(migrationsDir, STORAGE_HASH_C2, {
-        contractJson: contractC2,
+        contractJson: { formatVersion: 1, ...contractC2 },
         contractDts: '// placeholder\nexport {};\n',
       });
 
@@ -291,11 +293,11 @@ describe('migration apply runner independence from the contract snapshot store -
       if (!result2.ok) throw new Error(formatRunnerFailure(result2.failure));
       expect(result2.value.perSpaceResults[0]?.value).toMatchObject({ operationsExecuted: 1 });
 
-      const markerRow = await driver.query<{ core_hash: string }>(
-        'select core_hash from prisma_contract.marker where space = $1',
+      const signatureRow = await driver.query<{ core_hash: string }>(
+        'select core_hash from prisma.signatures where space = $1',
         ['app'],
       );
-      expect(markerRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
+      expect(signatureRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
 
       const cols = await driver.query<{ column_name: string }>(
         "select column_name from information_schema.columns where table_schema='public' and table_name='user' order by column_name",

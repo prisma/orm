@@ -1,10 +1,10 @@
 import { type Contract, coreHash, executionHash, profileHash } from '@internal/contract/types';
-import { mergeCapabilityMatrices } from '@internal/framework-components/components';
-import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
-import type { Codec } from '@internal/sql-relational-core/ast';
+import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { AggregateExpr, type Codec } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
+import { blindCast } from '@internal/utils/casts';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
@@ -12,7 +12,6 @@ import {
   createExecutionContext,
   type SqlExecutionStack,
   type SqlRuntimeAdapterDescriptor,
-  type SqlRuntimeDriverInstance,
   type SqlRuntimeExtensionDescriptor,
   type SqlRuntimeTargetDescriptor,
 } from '../src/sql-context';
@@ -37,7 +36,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -135,8 +134,194 @@ describe('createExecutionContext', () => {
       }),
     });
 
-    const entries = context.queryOperations.entries();
-    expect(entries['testOp']).toBeDefined();
+    expect(context.queryOperations.byName.get('testOp')).toHaveLength(1);
+  });
+
+  it('refuses aggregate overloads of one operation from two packages that reach one codec', () => {
+    const sumOfAnything = {
+      operation: 'sum',
+      input: { kind: 'any' },
+      output: { kind: 'codec', codecId: 'pg/int4@1' },
+      nullable: true,
+    } as const;
+    const sumOfExtensionValues = {
+      operation: 'sum',
+      input: { kind: 'codec', codecId: 'test/ext@1' },
+      output: { kind: 'self' },
+      nullable: true,
+    } as const;
+
+    expect(() =>
+      createExecutionContext({
+        contract: testContract,
+        stack: {
+          ...createStack(),
+          target: {
+            ...createTestTargetDescriptor(),
+            types: { aggregateDescriptors: [sumOfAnything] },
+          },
+          extensions: [
+            {
+              ...createTestExtensionDescriptor({ hasCodecs: true }),
+              types: { aggregateDescriptors: [sumOfExtensionValues] },
+            },
+          ],
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message:
+          'Packages "postgres" and "test-extension" both provide the aggregate operation "sum" for codec "test/ext@1". A codec can have an operation\'s overloads from only one package. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
+        meta: { operation: 'sum', codecId: 'test/ext@1', packIds: ['postgres', 'test-extension'] },
+      }),
+    );
+  });
+
+  it("refuses an extension's aggregate beside another package's query operation of its name", () => {
+    const median: SqlAggregateDescriptor = {
+      operation: 'median',
+      input: { kind: 'codec', codecId: 'test/ext@1' },
+      output: { kind: 'self' },
+      nullable: true,
+      lower: ({ expr }) => new AggregateExpr('avg', expr),
+    };
+    expect(() =>
+      createExecutionContext({
+        contract: testContract,
+        stack: {
+          ...createStack(),
+          target: {
+            ...createTestTargetDescriptor(),
+            queryOperations: () => ({ median: { impl: () => undefined as never } }),
+          },
+          extensions: [
+            {
+              ...createTestExtensionDescriptor({ hasCodecs: true }),
+              types: {
+                aggregateDescriptors: [median],
+              },
+            },
+          ],
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'median', packIds: ['test-extension', 'postgres'] },
+      }),
+    );
+  });
+
+  it('refuses trait overloads of one aggregate from two packages on one codec, naming both, before the aggregate registry calls them ambiguous', () => {
+    const sumBy = (trait: 'numeric' | 'textual') =>
+      ({
+        operation: 'sum',
+        input: { kind: 'trait', trait },
+        output: { kind: 'self' },
+        nullable: true,
+      }) as const;
+
+    expect(() =>
+      createExecutionContext({
+        contract: testContract,
+        stack: {
+          ...createStack(),
+          target: {
+            ...createTestTargetDescriptor(),
+            types: { aggregateDescriptors: [sumBy('numeric')] },
+          },
+          extensions: [
+            {
+              ...createTestExtensionDescriptor(),
+              codecs: () =>
+                descriptorsFromCodecs([
+                  Object.assign(
+                    defineTestCodec({
+                      typeId: 'test/both@1',
+                      toWire: (v: string) => v,
+                      fromWire: (w: string) => w,
+                    }),
+                    { traits: ['numeric', 'textual'] as const },
+                  ),
+                ]),
+              types: { aggregateDescriptors: [sumBy('textual')] },
+            },
+          ],
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'sum', codecId: 'test/both@1', packIds: ['postgres', 'test-extension'] },
+      }),
+    );
+  });
+
+  describe('two packages with an operation of one name', () => {
+    const targetDistance = {
+      self: { codecId: 'target/special@1' },
+      impl: () => undefined as never,
+    };
+    const extensionDistance = {
+      self: { codecId: 'test/ext@1' },
+      impl: () => undefined as never,
+    };
+
+    function stackWith(extensionSelf: { readonly codecId: string }): SqlExecutionStack<'postgres'> {
+      const base = createStack();
+      return {
+        ...base,
+        target: {
+          ...createTestTargetDescriptor(),
+          codecs: () =>
+            descriptorsFromCodecs([
+              defineTestCodec({
+                typeId: 'target/special@1',
+                toWire: (v: string) => v,
+                fromWire: (w: string) => w,
+              }),
+            ]),
+          queryOperations: () => ({ distance: targetDistance }),
+        },
+        extensions: [
+          {
+            ...createTestExtensionDescriptor({ hasCodecs: true }),
+            queryOperations: () => ({ distance: { ...extensionDistance, self: extensionSelf } }),
+          },
+        ],
+      };
+    }
+
+    it('keeps both when they apply to different codecs', () => {
+      const context = createExecutionContext({
+        contract: testContract,
+        stack: stackWith({ codecId: 'test/ext@1' }),
+      });
+
+      expect({
+        target: context.queryOperations.byCodecId.get('target/special@1')?.get('distance'),
+        extension: context.queryOperations.byCodecId.get('test/ext@1')?.get('distance'),
+      }).toEqual({ target: targetDistance, extension: extensionDistance });
+    });
+
+    it('refuses them when they apply to one codec, naming both packages and the codec', () => {
+      expect(() =>
+        createExecutionContext({
+          contract: testContract,
+          stack: stackWith({ codecId: 'target/special@1' }),
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          meta: {
+            operation: 'distance',
+            codecId: 'target/special@1',
+            packIds: ['postgres', 'test-extension'],
+          },
+        }),
+      );
+    });
   });
 
   it('collects the collection methods the target and extensions contribute, in stack order', () => {
@@ -219,9 +404,7 @@ describe('comprehensive descriptor-based derivation', () => {
     expect(context.codecDescriptors.descriptorFor('pg/int4@1')).toBeDefined();
     expect(context.codecDescriptors.descriptorFor('test/ext@1')).toBeDefined();
 
-    const entries = context.queryOperations.entries();
-    expect(entries['targetOp']).toBeDefined();
-    expect(entries['testOp']).toBeDefined();
+    expect([...context.queryOperations.byName.keys()]).toEqual(['targetOp', 'testOp']);
   });
 });
 
@@ -283,7 +466,7 @@ describe('contract/stack validation errors', () => {
     const contractWithExtension: Contract<SqlStorage> = {
       ...testContract,
       extensions: {
-        'required-extension': { id: 'required-extension', version: '1.0.0', capabilities: {} },
+        'required-extension': { id: 'required-extension', version: '1.0.0' },
       },
     };
 
@@ -305,8 +488,8 @@ describe('contract/stack validation errors', () => {
     const contractWithExtensions: Contract<SqlStorage> = {
       ...testContract,
       extensions: {
-        'ext-a': { id: 'ext-a', version: '1.0.0', capabilities: {} },
-        'ext-b': { id: 'ext-b', version: '1.0.0', capabilities: {} },
+        'ext-a': { id: 'ext-a', version: '1.0.0' },
+        'ext-b': { id: 'ext-b', version: '1.0.0' },
       },
     };
 
@@ -487,157 +670,59 @@ describe('context.applyMutationDefaults', () => {
   });
 });
 
-describe('capability folding', () => {
+describe("the contract's capabilities", () => {
   function targetWithCapabilities(
-    capabilities: Record<string, unknown>,
+    capabilities: readonly string[],
   ): SqlRuntimeTargetDescriptor<'postgres'> {
     return { ...createTestTargetDescriptor(), capabilities };
   }
 
   function adapterWithCapabilities(
-    capabilities: Record<string, unknown>,
+    capabilities: readonly string[],
   ): SqlRuntimeAdapterDescriptor<'postgres'> {
-    return {
-      ...createTestAdapterDescriptor(createStubAdapter()),
-      capabilities,
-    };
+    return { ...createTestAdapterDescriptor(createStubAdapter()), capabilities };
   }
 
-  function extensionWithCapabilities(
-    id: string,
-    capabilities: Record<string, unknown>,
+  function extensionDeclaringCapabilities(
+    capabilities: readonly string[],
   ): SqlRuntimeExtensionDescriptor<'postgres'> {
-    return {
-      kind: 'extension' as const,
-      id,
-      version: '0.0.1',
-      familyId: 'sql' as const,
-      targetId: 'postgres' as const,
+    return blindCast<
+      SqlRuntimeExtensionDescriptor<'postgres'>,
+      'an extension written without its types'
+    >({
+      ...createTestExtensionDescriptor(),
       capabilities,
-      codecs: () => [],
-      create() {
-        return { familyId: 'sql' as const, targetId: 'postgres' as const };
-      },
-    };
-  }
-
-  function driverWithCapabilities(
-    capabilities: Record<string, unknown>,
-  ): RuntimeDriverDescriptor<'sql', 'postgres', unknown, SqlRuntimeDriverInstance<'postgres'>> {
-    return {
-      kind: 'driver' as const,
-      id: 'test-driver',
-      version: '0.0.1',
-      familyId: 'sql' as const,
-      targetId: 'postgres' as const,
-      capabilities,
-      create() {
-        return {
-          familyId: 'sql' as const,
-          targetId: 'postgres' as const,
-        } as unknown as SqlRuntimeDriverInstance<'postgres'>;
-      },
-    };
-  }
-
-  it('folds adapter capabilities into context.contract.capabilities', () => {
-    const stack: SqlExecutionStack<'postgres'> = {
-      target: createTestTargetDescriptor(),
-      adapter: adapterWithCapabilities({ sql: { returning: true } }),
-      extensions: [],
-    };
-
-    const context = createExecutionContext({ contract: testContract, stack });
-
-    expect(context.contract.capabilities).toEqual({ sql: { returning: true } });
-  });
-
-  it('folds driver capabilities when a driver is supplied via options', () => {
-    const context = createExecutionContext({
-      contract: testContract,
-      stack: {
-        target: createTestTargetDescriptor(),
-        adapter: createTestAdapterDescriptor(createStubAdapter()),
-        extensions: [],
-      },
-      driver: driverWithCapabilities({ postgres: { cursor: true } }),
     });
+  }
 
-    expect(context.contract.capabilities).toEqual({ postgres: { cursor: true } });
-  });
-
-  it('later contributor wins on key collision (adapter overrides target)', () => {
-    const stack: SqlExecutionStack<'postgres'> = {
-      target: targetWithCapabilities({ sql: { returning: false } }),
-      adapter: adapterWithCapabilities({ sql: { returning: true } }),
-      extensions: [],
-    };
-
-    const context = createExecutionContext({ contract: testContract, stack });
-
-    expect(context.contract.capabilities['sql']?.['returning']).toBe(true);
-  });
-
-  it('does not mutate the input contract', () => {
-    const inputCapabilities = Object.freeze({ sql: Object.freeze({ select: true }) });
-    const inputContract: Contract<SqlStorage> = Object.freeze({
+  it('are the list the contract states: the target, the adapter and an extension that declares capabilities add nothing', () => {
+    const contract: Contract<SqlStorage> = {
       ...testContract,
-      capabilities: inputCapabilities,
-    });
+      requiredCapabilities: ['db.lateral'],
+    };
 
     const context = createExecutionContext({
-      contract: inputContract,
+      contract,
+      stack: {
+        target: targetWithCapabilities(['db.returning']),
+        adapter: adapterWithCapabilities(['db.defaultInInsert']),
+        extensions: [extensionDeclaringCapabilities(['db.distinctOn'])],
+      },
+    });
+
+    expect(context.contract.requiredCapabilities).toEqual(['db.lateral']);
+  });
+
+  it('stay empty for a contract that lists none, whatever the stack declares', () => {
+    const context = createExecutionContext({
+      contract: testContract,
       stack: {
         target: createTestTargetDescriptor(),
-        adapter: adapterWithCapabilities({ sql: { returning: true } }),
+        adapter: adapterWithCapabilities(['db.returning']),
         extensions: [],
       },
     });
 
-    expect(inputContract.capabilities).toBe(inputCapabilities);
-    expect(inputCapabilities).toEqual({ sql: { select: true } });
-    expect(context.contract).not.toBe(inputContract);
-    expect(context.contract.capabilities).toEqual({
-      sql: { returning: true, select: true },
-    });
-  });
-
-  it('matches mergeCapabilityMatrices output across the full stack', () => {
-    const target = targetWithCapabilities({ sql: { select: true } });
-    const adapter = adapterWithCapabilities({ sql: { returning: true } });
-    const driver = driverWithCapabilities({ postgres: { cursor: true } });
-    const extension = extensionWithCapabilities('pgvector-test', {
-      postgres: { 'vector.cosine': true },
-    });
-
-    const expected = mergeCapabilityMatrices(testContract.capabilities, [
-      target,
-      adapter,
-      driver,
-      extension,
-    ]);
-
-    const context = createExecutionContext({
-      contract: testContract,
-      stack: { target, adapter, extensions: [extension] },
-      driver,
-    });
-
-    expect(context.contract.capabilities).toEqual(expected);
-  });
-
-  it('is idempotent when the same extension descriptor appears twice in the stack', () => {
-    const extension = extensionWithCapabilities('dup-ext', {
-      postgres: { lateral: true },
-    });
-    const stack: SqlExecutionStack<'postgres'> = {
-      target: createTestTargetDescriptor(),
-      adapter: createTestAdapterDescriptor(createStubAdapter()),
-      extensions: [extension, extension],
-    };
-
-    const context = createExecutionContext({ contract: testContract, stack });
-
-    expect(context.contract.capabilities).toEqual({ postgres: { lateral: true } });
+    expect(context.contract.requiredCapabilities).toEqual([]);
   });
 });

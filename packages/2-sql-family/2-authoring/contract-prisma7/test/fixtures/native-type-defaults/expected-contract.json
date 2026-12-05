@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
   "domain": {
@@ -45,8 +46,7 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bit": {
                 "type": {
@@ -56,8 +56,7 @@
                     "length": 8
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "varBit": {
                 "type": {
@@ -67,56 +66,49 @@
                     "length": 8
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "xml": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/xml@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "oid": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/oid@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "oidMax": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/oid@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "money": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/money@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "moneyNeg": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/money@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "moneyInt": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/money@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {}
@@ -132,11 +124,11 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "4ea1338cc36f076b61abe8ec42b11c58c8613d6e7a5925193b44d6aedf240ecc",
+    "storageHash": "585b99216287be089cadc90a8721904a5b9ae120587fd5e3e551837090542e9c",
     "namespaces": {
       "public": {
         "id": "public",

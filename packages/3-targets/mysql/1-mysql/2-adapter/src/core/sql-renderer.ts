@@ -38,19 +38,20 @@ import type {
   UpdateAst,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
+import { collectOrderedParamRefs, isMembershipInArray } from '@internal/sql-relational-core/ast';
 import type { MysqlCodecDescriptorRegistry } from '@internal/target-mysql/codec-descriptor';
 import { mysqlError } from '@internal/target-mysql/errors';
 import type { MysqlRuntimeTargetMeta } from '@internal/target-mysql/runtime';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-mysql/sql-utils';
-import { assertNever, InternalError } from '@internal/utils/internal-error';
+import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { assertPlaceholdersMatchParams } from './placeholders';
 
 export type MysqlContract = Contract<SqlStorage>;
 
 /** A statement that can carry `RETURNING`. */
-export type ReturningStatement = 'insert' | 'update' | 'delete';
+export type ReturningStatement = NonExhaustive<'insert' | 'update' | 'delete'>;
 
 const ARTICLED_STATEMENT: Readonly<Record<ReturningStatement, string>> = {
   insert: 'an insert',
@@ -209,7 +210,7 @@ export class MysqlSqlRenderer {
 
   /** Why `RETURNING` on `statement` is refused: MySQL has none, so the SQL family's ORM reads written rows back with a select when the contract does not report `returning`. */
   protected returningRefusal(statement: ReturningStatement): string {
-    return `${this.target.displayName} cannot return the rows ${ARTICLED_STATEMENT[statement]} writes; it has no RETURNING`;
+    return `${this.target.displayName} cannot return the rows ${(Object.hasOwn(ARTICLED_STATEMENT, statement) ? ARTICLED_STATEMENT[statement] : undefined) ?? `a ${statement}`} writes; it has no RETURNING`;
   }
 
   /** Why an ordered JSON array is refused, or `undefined` where the renderer builds it, as MySQL's does. */
@@ -246,7 +247,7 @@ export class MysqlSqlRenderer {
       case 'delete':
         return this.renderDelete(ast, ctx);
       default:
-        throw new InternalError(`Unsupported AST node kind: ${nodeKind(ast)}`);
+        throw new InvariantError(`Unsupported AST node kind: ${nodeKind(ast)}`);
     }
   }
 
@@ -410,7 +411,7 @@ export class MysqlSqlRenderer {
   ): string {
     if (table.namespaceId === undefined) return quoteIdentifier(table.name);
     if (ctx.contract === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Table "${table.name}" carries namespace "${table.namespaceId}" but no contract was supplied to resolve it`,
       );
     }
@@ -445,7 +446,7 @@ export class MysqlSqlRenderer {
         if (refusal !== undefined) {
           throw this.unsupported('write-reads-written-table', refusal, {
             why: `${this.target.displayName} refuses such a statement with its error 1093.`,
-            fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with update or delete. The filter is not checked again when the rows are written.',
+            fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with updateFirst or deleteFirst. The filter is not checked again when the rows are written.',
           });
         }
         return this.renderTableSource(source, ctx);
@@ -630,6 +631,12 @@ export class MysqlSqlRenderer {
       if (expr.op === 'in') return 'FALSE';
       if (expr.op === 'notIn') return 'TRUE';
     }
+    if (isMembershipInArray(expr)) {
+      throw this.unsupported(
+        'membership-in-array',
+        `${this.target.displayName} has no arrays, so \`in\` and \`notIn\` take a fixed list of values or a subquery, not a list expression such as a list parameter`,
+      );
+    }
     const left = this.grouped(expr.left, ctx);
     const right =
       expr.right.kind === 'subquery' && expr.left.kind === 'list'
@@ -700,7 +707,7 @@ export class MysqlSqlRenderer {
   private placeholder(ref: AnyParamRef, ctx: RenderContext): string {
     const number = ctx.placeholderNumbers.get(ref);
     if (number === undefined) {
-      throw new InternalError('A param was written that the AST does not collect');
+      throw new InvariantError('A param was written that the AST does not collect');
     }
     return `?${number}`;
   }

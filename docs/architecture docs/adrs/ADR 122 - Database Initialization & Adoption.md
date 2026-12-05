@@ -6,7 +6,7 @@ Prisma Next must support adoption in a wide range of scenarios, from greenfield 
 
 The initialization process defines how a database first comes under Prisma Next management:
 - Creating the initial data contract
-- Initializing the database contract marker
+- Initializing the database contract signature
 - Establishing the baseline migration
 - Managing multi-service deployments with independent contracts
 
@@ -23,7 +23,7 @@ Prisma Next supports three adoption paths:
 2. Emit contract → H0
 3. Create baseline migration: ∅ → H0 with all CREATE TABLE operations
 4. Deploy application + baseline migration
-5. Runner initializes marker with H0, applies baseline
+5. Runner initializes contract signature with H0, applies baseline
 
 **Characteristics:**
 - No introspection needed
@@ -41,7 +41,7 @@ Prisma Next supports three adoption paths:
 3. Create baseline migration: ∅ → H0
 4. Write application code using DSL for H0 tables
 5. Deploy application (no migration needed if DB already matches H0)
-6. Initialize marker with H0 if not already present
+6. Initialize contract signature with H0 if not already present
 
 **Characteristics:**
 - Requires validation post-introspection (triggers, constraints, application-level invariants may be missing)
@@ -52,7 +52,7 @@ Prisma Next supports three adoption paths:
 **Safety Considerations:**
 - Introspection is read-only and non-destructive
 - Baseline can be created without applying it
-- Marker initialization only happens when baseline would successfully apply
+- Signature initialization only happens when baseline would successfully apply
 - Preflight validates readiness before production deployment
 
 ### 3. Brownfield-Incremental Adoption
@@ -113,13 +113,13 @@ Prisma Next supports three adoption paths:
 
 **Output:** Baseline migration package ready for application
 
-### Marker Initialization
+### Contract signature Initialization
 
 **Purpose:** Record in database that it is now under Prisma Next management.
 
 **Process:**
 1. After baseline validation and preflight
-2. Write to `prisma_contract.marker` table:
+2. Write the contract signature (on PostgreSQL, a row of `prisma.signatures`):
    - `core_hash` ← H0's coreHash
    - `profile_hash` ← H0's profileHash
    - `version` ← 1
@@ -129,11 +129,11 @@ Prisma Next supports three adoption paths:
 **Safety:**
 - Only happens after successful preflight validation
 - Atomic write (single INSERT or UPDATE)
-- Rollback: remove marker row (reverts to unmanaged state)
+- Rollback: remove signature row (reverts to unmanaged state)
 
 **Error Handling:**
-- If marker already exists with different hash: indicates partial adoption (see ADR 123)
-- If marker exists with same hash: idempotent (no-op)
+- If signature already exists with different hash: indicates partial adoption (see ADR 123)
+- If signature exists with same hash: idempotent (no-op)
 
 ## Adoption Strategies
 
@@ -144,7 +144,7 @@ Prisma Next supports three adoption paths:
 **Process:**
 1. Create contract + baseline in one step
 2. Deploy application + migration together
-3. Runner applies baseline, initializes marker, starts application
+3. Runner applies baseline, initializes contract signature, starts application
 4. No downtime or phased rollout needed
 
 **Trade-offs:**
@@ -160,12 +160,12 @@ Prisma Next supports three adoption paths:
 1. Introspect existing database
 2. Generate and validate contract H0
 3. Deploy new application code (compatible with H0)
-4. In background: initialize marker with H0
+4. In background: initialize contract signature with H0
 5. Application continues running against H0
 
 **Trade-offs:**
-- Application code deployed before marker initialization
-- Risk if deployed code expects marker to exist (should handle gracefully)
+- Application code deployed before signature initialization
+- Risk if deployed code expects signature to exist (should handle gracefully)
 - Useful for zero-downtime adoption
 
 ### Phased Adoption (Wave-Based)
@@ -197,7 +197,7 @@ The most common brownfield scenario: gradually adding new capabilities to an exi
 **Starting state:**
 - Contract H0 covers existing tables (users, orders)
 - Database at H0
-- Marker set to H0
+- Contract signature set to H0
 - Application deployed for H0
 
 **Goal:** Add new table (posts) to contract
@@ -212,7 +212,7 @@ The most common brownfield scenario: gradually adding new capabilities to an exi
    - Embedded contracts: H0 source, H1 destination
 5. Preflight validates migration in shadow database
 6. Deploy: application code + migration
-7. Runner applies migration: updates marker to H1, continues application
+7. Runner applies migration: updates signature to H1, continues application
 
 **Query Semantics During Rollout:**
 
@@ -241,7 +241,7 @@ Follow ADR 038 (Operation Idempotency):
 2. Update contract to include posts definition
 3. Create migration: H0 → H1 with CREATE TABLE IF NOT EXISTS posts
 4. Preflight validates (operation is idempotent, so preconditions flexible)
-5. Runner applies: marker updated to H1, application continues
+5. Runner applies: contract signature updated to H1, application continues
 6. If posts already exists: CREATE TABLE IF NOT EXISTS is no-op (success)
 7. If posts doesn't exist: CREATE TABLE IF NOT EXISTS creates it (success)
 
@@ -335,19 +335,19 @@ Configuration per service (ADR 021):
 
 ```typescript
 const db_a = connect({
-  markerLocator: { schema: 'service_a' },  // marker in service_a.prisma_contract.marker
+  signatureLocator: { schema: 'service_a' },  // contract signatures in service_a's signature table
   connectionString: process.env.DATABASE_URL_A
 });
 
 const db_b = connect({
-  markerLocator: { schema: 'service_b' },  // marker in service_b.prisma_contract.marker
+  signatureLocator: { schema: 'service_b' },  // signatures in service_b's signature table
   connectionString: process.env.DATABASE_URL_B
 });
 ```
 
 **Semantics:**
 - Each service maintains independent contract, migrations, migration graph
-- Marker location: service_a.prisma_contract.marker
+- Signature location: service_a's signature table
 - Ledger location: service_a.prisma_contract.ledger
 - Each service treats its schema as complete database
 
@@ -360,7 +360,7 @@ const db_b = connect({
 - Multiple overlapping contracts in single schema too complex
 - Version conflicts: service_a needs H1, service_b needs H2 (which wins?)
 - Query verification ambiguity: which contract applies to a table?
-- Marker conflicts: which contract hash should marker store?
+- Signature conflicts: which contract hash should signature store?
 
 Schema-level isolation is simpler, cleaner, and leverages database native features.
 
@@ -379,7 +379,7 @@ const db_b = connect({
 ```
 
 - Each database is independent
-- Same marker/ledger isolation as schema approach
+- Same signature and ledger isolation as schema approach
 - Requires database provisioning infrastructure
 
 ## Safety Guarantees
@@ -395,19 +395,19 @@ const db_b = connect({
 
 - All initialization operations validated in shadow database before applied
 - Baseline migration tested end-to-end
-- Marker initialization only after successful preflight
+- Contract signature initialization only after successful preflight
 - Ability to cancel before any changes committed
 
 ### Rollback Paths
 
-**If marker initialization fails:**
-- Remove marker row → database reverts to unmanaged state
+**If contract signature initialization fails:**
+- Remove signature row → database reverts to unmanaged state
 - Can re-run initialization
 
 **If baseline migration fails:**
 - Rollback transaction (atomic per ADR 037)
 - Database reverts to previous state
-- Marker not written (only written after successful apply)
+- Signature not written (only written after successful apply)
 
 **If adoption abandoned:**
 - No data loss (introspection and preflight are read-only)
@@ -416,7 +416,7 @@ const db_b = connect({
 
 ### Audit Trail
 
-- All marker changes logged with timestamp
+- All contract signature changes logged with timestamp
 - All migrations recorded in database ledger (audit trail)
 - Complete history available for compliance/debugging
 
@@ -424,14 +424,14 @@ const db_b = connect({
 
 ### Development
 
-- Permissive: auto-initialize marker if missing
+- Permissive: auto-initialize contract signature if missing
 - Allow manual DDL with reconciliation prompts
 - Introspect on first mismatch
 - Fast feedback for experimentation
 
 ### Staging
 
-- Strict: require marker, no auto-init
+- Strict: require contract signature, no auto-init
 - Detailed diagnostics on drift
 - Preflight required before any migration
 - Production-like safety but easier debugging
@@ -447,7 +447,7 @@ const db_b = connect({
 ## Related Concepts
 
 - **ADR 001** — Migrations as Edges (foundation for initialization model)
-- **ADR 021** — Contract Marker Storage (marker initialization, multi-service locator)
+- **ADR 021** — Contract Signature Storage (signature initialization, multi-service locator)
 - **ADR 029** — Shadow DB Preflight Semantics (preflight validation of baselines)
 - **ADR 038** — Operation Idempotency (idempotent edge case 1 adoption)
-- **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, marker inconsistencies)
+- **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, signature inconsistencies)

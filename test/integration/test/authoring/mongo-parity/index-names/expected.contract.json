@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "users": {
       "model": "User",
@@ -72,8 +72,7 @@
                     }
                   ],
                   "kind": "mongo-index",
-                  "name": "User_email_key",
-                  "unique": true
+                  "name": "User_email_idx"
                 },
                 {
                   "keys": [
@@ -83,7 +82,8 @@
                     }
                   ],
                   "kind": "mongo-index",
-                  "name": "User_email_idx"
+                  "name": "User_email_key",
+                  "unique": true
                 },
                 {
                   "keys": [
@@ -136,9 +136,9 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "0e1f1710e77bb6092a2a6a1534537c78db2a7ee4242af118c65a8d26082ff09a"
+    "storageHash": "8e32c79afbf236b4869129bc9105ccfb1bfdfd4e5304a1dc9e40119448abf877"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

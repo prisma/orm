@@ -1,4 +1,3 @@
-import { postgresAdapterCapabilities } from '@internal/adapter-postgres/adapter';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import {
   domainModelsAtDefaultNamespace,
@@ -24,6 +23,7 @@ import {
   createSqlExecutionStack,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
+import type { JsonObject } from '@internal/utils/json';
 import type { Contract as ExecutionDefaultedTagsContract } from './fixtures/execution-defaulted-tags/generated/contract';
 import executionDefaultedTagsContractJson from './fixtures/execution-defaulted-tags/generated/contract.json' with {
   type: 'json',
@@ -45,6 +45,11 @@ export function deserializeTestContract(json: unknown = contractJson): TestContr
   return postgresContractSerializer.deserializeContract(json) as TestContract;
 }
 
+/** The contract file Prisma writes for `contract`: a test that edits a built contract clones this, so the edited copy reads back as a file. */
+export function printTestContract(contract: TestContract): JsonObject {
+  return postgresContractSerializer.serializeContract(contract);
+}
+
 const baseTestContract = deserializeTestContract();
 
 export type TestContract = Contract;
@@ -63,15 +68,17 @@ export function getTestContract(): TestContract {
  * etc. — and want the override's literal types preserved so capability-
  * dependent type checks remain meaningful.
  *
- * The result widens `TestContract`'s `capabilities` slot to the caller's
- * `TCaps`, which the framework `Contract` interface already permits
- * (`capabilities: Record<string, Record<string, boolean>>`).
+ * The result widens `TestContract`'s `requiredCapabilities` to the caller's
+ * `TCaps`, a list of capability keys, as the framework `Contract` permits.
  */
-export function withCapabilities<TCaps extends Record<string, Record<string, boolean>>>(
-  contract: TestContract,
+export function withCapabilities<
+  TContract extends FrameworkContract<SqlStorage>,
+  const TCaps extends readonly string[],
+>(
+  contract: TContract,
   capabilities: TCaps,
-): Omit<TestContract, 'capabilities'> & { readonly capabilities: TCaps } {
-  return { ...contract, capabilities };
+): Omit<TContract, 'requiredCapabilities'> & { readonly requiredCapabilities: TCaps } {
+  return { ...contract, requiredCapabilities: capabilities };
 }
 
 export function withPatchedDomainModels<T extends FrameworkContract<SqlStorage>>(
@@ -118,24 +125,19 @@ export type IncludeStrategy = 'join' | 'query';
 
 export const includeStrategies: readonly IncludeStrategy[] = ['join', 'query'];
 
-type CapabilityMatrix = Readonly<Record<string, Readonly<Record<string, boolean>>>>;
-
-const strategyCapabilities: Record<IncludeStrategy, Record<string, boolean>> = {
-  join: { jsonAgg: true, outerReferencesInDerivedTables: true, jsonAggWithoutTruncation: true },
-  query: { outerReferencesInDerivedTables: false, jsonAggWithoutTruncation: false },
-};
-
-/** The Postgres adapter reporting `reported`, and under `'query'` that the database cannot run the one-query include. */
-export function postgresAdapterFor(
+/**
+ * `contract`, as it would be stated with the include strategy's capabilities added to its list: under `'query'` the database cannot run the one-query include, so the contract does not list the two capabilities it needs. Its type stays the contract's: these flags change what the ORM sends, not its types, and the contexts the tests share are typed by the contract they are built from.
+ */
+export function withIncludeStrategy<TContract extends FrameworkContract<SqlStorage>>(
+  contract: TContract,
   strategy: IncludeStrategy,
-  reported: CapabilityMatrix = postgresAdapterCapabilities,
-): typeof postgresAdapter {
+): TContract {
+  if (strategy === 'join') return contract;
   return {
-    ...postgresAdapter,
-    capabilities: {
-      ...reported,
-      sql: { ...reported['sql'], ...strategyCapabilities[strategy] },
-    },
+    ...contract,
+    requiredCapabilities: contract.requiredCapabilities.filter(
+      (key) => key !== 'db.outerReferencesInDerivedTables' && key !== 'db.jsonAggWithoutTruncation',
+    ),
   };
 }
 
@@ -146,10 +148,10 @@ const testContexts: Record<IncludeStrategy, ExecutionContext<TestContract>> = {
 
 function testContextFor(strategy: IncludeStrategy): ExecutionContext<TestContract> {
   return createExecutionContext({
-    contract: baseTestContract,
+    contract: withIncludeStrategy(baseTestContract, strategy),
     stack: createSqlExecutionStack({
       target: postgresTarget,
-      adapter: postgresAdapterFor(strategy),
+      adapter: postgresAdapter,
       extensions: [pgvectorRuntime],
     }),
   });
@@ -159,16 +161,16 @@ export function getTestContext(strategy: IncludeStrategy = 'join'): ExecutionCon
   return testContexts[strategy];
 }
 
-/** A context for a contract a test built itself, whose capabilities the adapter reports, with the include strategy's. */
+/** A context for a contract a test built itself, with the include strategy's capabilities. */
 export function contextFor<TContract extends FrameworkContract<SqlStorage>>(
   contract: TContract,
   strategy: IncludeStrategy,
 ): ExecutionContext<TContract> {
   return createExecutionContext({
-    contract,
+    contract: withIncludeStrategy(contract, strategy),
     stack: createSqlExecutionStack({
       target: postgresTarget,
-      adapter: postgresAdapterFor(strategy, contract.capabilities),
+      adapter: postgresAdapter,
       extensions: [pgvectorRuntime],
     }),
   });
@@ -195,10 +197,10 @@ const polyTestContract = deserializePolyContract();
 
 function polyTestContextFor(strategy: IncludeStrategy): ExecutionContext<PolyContract> {
   return createExecutionContext({
-    contract: polyTestContract,
+    contract: withIncludeStrategy(polyTestContract, strategy),
     stack: createSqlExecutionStack({
       target: postgresTarget,
-      adapter: postgresAdapterFor(strategy),
+      adapter: postgresAdapter,
       extensions: [pgvectorRuntime],
     }),
   });
@@ -235,7 +237,7 @@ export interface MockRuntime extends RuntimeQueryable {
  * - Feature (MTI, table: features, value: feature) with `priority` field
  */
 export function buildMixedPolyContract(): TestContract {
-  const raw = JSON.parse(JSON.stringify(getTestContract()));
+  const raw = JSON.parse(JSON.stringify(printTestContract(getTestContract())));
 
   const domainModels = unboundDomainModels(raw);
   domainModels['Task'] = {
@@ -317,7 +319,7 @@ export function buildMixedPolyContract(): TestContract {
  * - Regular (STI, table: users, value: regular) with `plan` field
  */
 export function buildStiPolyContract(): TestContract {
-  const raw = JSON.parse(JSON.stringify(getTestContract()));
+  const raw = JSON.parse(JSON.stringify(printTestContract(getTestContract())));
   const domainModels = unboundDomainModels(raw);
 
   const userModel = domainModels['User']!;

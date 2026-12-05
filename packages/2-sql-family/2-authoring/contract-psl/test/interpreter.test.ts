@@ -26,7 +26,7 @@ const testIndexPack = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  indexTypes: defineIndexTypes().add('bm25', { options: type('object') }),
+  indexTypes: defineIndexTypes().add('custom_am', { options: type('object') }),
 } as const;
 
 describe('interpretPslDocumentToSqlContract', () => {
@@ -43,7 +43,7 @@ describe('interpretPslDocumentToSqlContract', () => {
       | 'scalarColumnDescriptors'
       | 'composedExtensionContracts'
       | 'createNamespace'
-      | 'capabilities'
+      | 'requiredCapabilities'
       | 'dataTypes'
       | 'codecLookup'
       | 'generatorFunctions'
@@ -61,7 +61,7 @@ describe('interpretPslDocumentToSqlContract', () => {
       authoringContributions: { entityTypes: testEnumEntityContributions, type: {} },
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
-      capabilities: { sql: { scalarList: true } },
+      requiredCapabilities: ['db.scalarList'],
       ...fixtureInterpreterTypes,
       ...input,
     });
@@ -82,7 +82,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         controlMutationDefaults: builtinControlMutationDefaults,
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
       },
     );
 
@@ -108,7 +108,7 @@ describe('interpretPslDocumentToSqlContract', () => {
     expect(result.value.roots).toEqual({ User: crossRef('User', 'public') });
   });
 
-  it('carries the enabled capabilities of the stack it is interpreted against', () => {
+  it('carries the capabilities of the stack it is interpreted against', () => {
     const result = interpretSqlContract(
       `model User {
   id Int @id
@@ -120,26 +120,19 @@ describe('interpretPslDocumentToSqlContract', () => {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: {
-          sql: { scalarList: true, lateral: false },
-          postgres: { distinctOn: true },
-          disabled: { everything: false },
-        },
+        requiredCapabilities: ['db.scalarList', 'db.distinctOn'],
       },
     );
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.capabilities).toEqual({
-      postgres: { distinctOn: true },
-      sql: { scalarList: true },
-    });
+    expect(result.value.requiredCapabilities).toEqual(['db.distinctOn', 'db.scalarList']);
   });
 
   it('flows capabilities declared on the target pack through to the contract', () => {
     const targetWithCapabilities = {
       ...postgresTarget,
-      capabilities: { sql: { returning: true }, postgres: { lateral: true } },
+      capabilities: ['db.lateral', 'db.returning'],
     } as const;
 
     const result = interpretSqlContract(
@@ -154,16 +147,17 @@ describe('interpretPslDocumentToSqlContract', () => {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
       },
     );
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.capabilities).toEqual({
-      sql: { returning: true, scalarList: true },
-      postgres: { lateral: true },
-    });
+    expect(result.value.requiredCapabilities).toEqual([
+      'db.lateral',
+      'db.returning',
+      'db.scalarList',
+    ]);
   });
 
   it('does not derive generated column type without descriptor resolver', () => {
@@ -176,7 +170,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         target: postgresTarget,
         scalarColumnDescriptors: postgresScalarTypeDescriptors,
         composedExtensionContracts: new Map(),
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
         ...fixtureInterpreterTypes,
         generatorFunctions: assembleGeneratorFunctions([
           {
@@ -636,12 +630,12 @@ model OrderItem {
   });
 
   describe('@@index type and options', () => {
-    it('lowers @@index([body], type: "bm25", options: { key_field: "id" }) to an IR index node with type and options', () => {
+    it('lowers @@index([body], type: "custom_am", options: { key_column: "id" }) to an IR index node with type and options', () => {
       const result = interpretPostgresSchema(
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { key_field: "id" }, map: "doc_body_bm25_idx")
+  @@index([body], type: "custom_am", options: { key_column: "id" }, map: "doc_body_custom_idx")
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -662,9 +656,9 @@ model OrderItem {
                   indexes: [
                     {
                       columns: ['body'],
-                      name: 'doc_body_bm25_idx',
-                      type: 'bm25',
-                      options: { key_field: 'id' },
+                      name: 'doc_body_custom_idx',
+                      type: 'custom_am',
+                      options: { key_column: 'id' },
                     },
                   ],
                 },
@@ -680,7 +674,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { key_field: "id", language: "en" })
+  @@index([body], type: "custom_am", options: { key_column: "id", language: "en" })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -696,7 +690,7 @@ model OrderItem {
             entries: {
               table: {
                 Doc: {
-                  indexes: [{ type: 'bm25', options: { key_field: 'id', language: 'en' } }],
+                  indexes: [{ type: 'custom_am', options: { key_column: 'id', language: 'en' } }],
                 },
               },
             },
@@ -710,7 +704,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { key_field: "id", fastupdate: false })
+  @@index([body], type: "custom_am", options: { key_column: "id", fastupdate: false })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -728,7 +722,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { fillfactor: 70 })
+  @@index([body], type: "custom_am", options: { fillfactor: 70 })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -746,7 +740,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], options: { key_field: "id" })
+  @@index([body], options: { key_column: "id" })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -766,7 +760,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { not_an_assignment })
+  @@index([body], type: "custom_am", options: { not_an_assignment })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,

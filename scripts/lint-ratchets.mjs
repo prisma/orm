@@ -41,12 +41,16 @@ const VOCABULARY_CONFIG_PATH = join(GIT_ROOT, 'scripts', 'framework-vocabulary-t
 
 // Paths the throw ratchet does not count: plugin fixtures exist to fire the
 // diagnostic on purpose, and repo tooling scripts plus published upgrade-step
-// codemods cannot import structuredError/InternalError (they run standalone —
+// codemods cannot import structuredError/InvariantError (they run standalone —
 // pre-build, or via `pnpm exec tsx` from a consumer project with no
 // `@internal/*` resolvable), so the ban would prescribe an impossible fix
-// there. The plugin still reports them; only the CI count ignores them.
+// there. An upgrade step's script sits under `upgrade-instructions/pending/`
+// until a release copies it into the skills, and runs the same way from both;
+// the release archive keeps the original unchanged under
+// `upgrade-instructions/releases/<transition>/sources/`.
+// The plugin still reports them; only the CI count ignores them.
 const UNCOUNTED_THROW_PATH_RE =
-  /biome-plugins\/fixtures\/|(^|\/)scripts\/[^/]+\.(mjs|ts)$|(^|\/)skills\/.+\/upgrades\//;
+  /biome-plugins\/fixtures\/|(^|\/)scripts\/[^/]+\.(mjs|ts)$|(^|\/)skills\/.+\/upgrades\/|(^|\/)upgrade-instructions\/pending\/[^/]+\/[^/]+\/scripts\/|(^|\/)upgrade-instructions\/releases\/[^/]+\/sources\/[^/]+\/[^/]+\/scripts\//;
 
 function isPluginDiag(d, plugin) {
   return (
@@ -141,7 +145,7 @@ const MERGE_BASE_RATCHETS = [
     plugin: 'no-bare-throw',
     filter: filterNoBareThrowDiags,
     advice:
-      'new bare `throw new Error(...)` introduced. Use structuredError(...) for user-facing errors, or InternalError/assertNever for bugs:',
+      'new bare `throw new Error(...)` introduced. Use structuredError(...) for user-facing errors, or InvariantError/assertNever for bugs:',
   },
 ];
 

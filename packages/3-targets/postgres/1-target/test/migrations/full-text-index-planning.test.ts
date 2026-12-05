@@ -112,7 +112,7 @@ function authoredContract(schema: string): Contract<SqlStorage> {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   const result = withSeedDiagnostics(
@@ -161,7 +161,7 @@ function liveSchemaWithoutTheIndex(): PostgresDatabaseSchemaNode {
     },
     roles: [],
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 

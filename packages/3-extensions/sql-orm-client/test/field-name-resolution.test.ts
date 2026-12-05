@@ -81,7 +81,7 @@ describe('a name that is not a field of the model', () => {
       ),
     ).rejects.toThrow(notAField);
     await expect(
-      settle(() => collection.where({ id: 1 }).update({ invited_by_id: 2 } as never)),
+      settle(() => collection.where({ id: 1 }).updateFirst({ invited_by_id: 2 } as never)),
     ).rejects.toThrow(notAField);
     await expect(
       settle(() =>
@@ -128,7 +128,7 @@ describe('a name that is not a field of the variant in scope', () => {
       ...getTestContext(),
       contract: {
         ...contract,
-        capabilities: { ...contract.capabilities, returning: { enabled: true } },
+        requiredCapabilities: [...contract.requiredCapabilities, 'db.returning'],
       },
     };
     return new Collection({ runtime, context } as never, 'Task', { namespaceId: 'public' });
@@ -219,8 +219,8 @@ describe('the where and orderBy accessor', () => {
       'public',
       'Thing',
       createCollectionTables(contract, 'public', 'Thing'),
-    ) as unknown as Record<string, { eq(value: string): unknown }>;
-    expect(thing['then']!.eq('x')).toEqual(
+    ) as unknown as Record<string, { eq(value: string): { buildAst(): unknown } }>;
+    expect(thing['then']!.eq('x').buildAst()).toEqual(
       new BinaryExpr('eq', ColumnRef.of('things', 'then'), expect.anything()),
     );
   });

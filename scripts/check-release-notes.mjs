@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Pre-publish + PR-CI presence check for per-release notes files.
 //
-// Every `latest` release publishes a committed,
+// Every release publishes a committed,
 // hand-curated `docs/releases/v<version>.md` as the GitHub Release
 // body — there is no auto-generated fallback. This check asserts that
 // file exists so a release can never ship with missing or flat notes.
@@ -31,15 +31,23 @@
 //
 // Wired into root `package.json` as `pnpm check:release-notes`.
 // Invoked from `.github/workflows/ci.yml` (mode pr) and
-// `.github/workflows/publish.yml` (mode publish, scoped to dist-
-// tag `latest`).
+// `.github/workflows/publish.yml` (mode publish, for release runs
+// only).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { argv, cwd, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { parseVersion } from '../packages/0-shared/publish-surface/src/release-plan.ts';
+
 const RELEASES_DIR = 'docs/releases';
+
+/** A version read with the release plan's parser, which stops on one this repository does not publish. */
+function checkedVersion(version) {
+  parseVersion(version);
+  return version;
+}
 
 /**
  * The committed notes file whose contents become the GitHub Release
@@ -130,7 +138,7 @@ export function parseArgs(args) {
  */
 export function runCheck({ repoRoot, mode, head, prev, version }) {
   if (mode === 'publish') {
-    const targetVersion = version ?? readVersionAtRef(repoRoot, head);
+    const targetVersion = checkedVersion(version ?? readVersionAtRef(repoRoot, head));
     const notesFile = notesFileForVersion(targetVersion);
     const present = existsSync(`${repoRoot}/${notesFile}`);
     return {
@@ -144,8 +152,8 @@ export function runCheck({ repoRoot, mode, head, prev, version }) {
     };
   }
 
-  const headVersion = version ?? readVersionAtRef(repoRoot, head);
-  const prevVersion = readVersionAtRef(repoRoot, prev);
+  const headVersion = checkedVersion(version ?? readVersionAtRef(repoRoot, head));
+  const prevVersion = checkedVersion(readVersionAtRef(repoRoot, prev));
   const bumped = headVersion !== prevVersion;
   if (!bumped) {
     return {
@@ -179,7 +187,7 @@ function renderViolations(result, write) {
       `check-release-notes: missing release notes for v${v.version}\n` +
         '  expected a committed notes file at:\n' +
         `    ${v.notesFile}\n` +
-        '  A latest/next release requires a hand-authored notes file — there is no\n' +
+        '  A release requires a hand-authored notes file — there is no\n' +
         '  auto-generated fallback. Author one (see docs/releases/README.md for\n' +
         '  the template and section order) and commit it before publishing.\n',
     );

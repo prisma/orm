@@ -1,4 +1,5 @@
 import { type LockConflict, lockIncompatible } from '@internal/sql-relational-core/ast';
+import { combineBranchEntries } from './combine-branches';
 import type { CollectionState, IncludeExpr } from './types';
 
 /** A call whose result no longer carries the collection's lock, so it refuses a locked collection. */
@@ -8,7 +9,7 @@ function includeCarriesLock(include: IncludeExpr): boolean {
   const states = [
     include.nested,
     ...(include.scalar === undefined ? [] : [include.scalar.state]),
-    ...Object.values(include.combine ?? {}).map((branch) =>
+    ...combineBranchEntries(include.combine ?? {}).map(([, branch]) =>
       branch.kind === 'rows' ? branch.state : branch.selector.state,
     ),
   ];

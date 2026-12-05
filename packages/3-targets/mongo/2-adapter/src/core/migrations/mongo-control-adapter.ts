@@ -1,18 +1,19 @@
-import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
-import { withMarkerReadErrorHandling } from '@internal/errors/execution';
+import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
+import { withSignatureReadErrorHandling } from '@internal/errors/execution';
 import type {
   MongoControlAdapter,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
   type ControlDriverInstance,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
   DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
-  type MarkerDestination,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
@@ -42,10 +43,13 @@ import { describeReceivedValue, mongoAdapterError } from '../errors';
 import { introspectSchema } from '../introspect-schema';
 import {
   MONGO_LEDGER_COLLECTION,
-  MONGO_MARKER_COLLECTION,
-  parseMongoMarkerDocSafely,
-} from '../marker-ledger';
-import { MARKER_LEDGER_COLLECTION, type MarkerLedgerDocShape } from '../marker-ledger-collection';
+  MONGO_SIGNATURE_COLLECTION,
+  parseMongoSignatureDocSafely,
+} from '../signature-ledger';
+import {
+  type ContractSignatureLedgerDocShape,
+  SIGNATURE_LEDGER_COLLECTION,
+} from '../signature-ledger-collection';
 import { MongoInspectionExecutor } from './inspection-executor';
 import { extractDb, isMongoControlDriver, requireMongoControlDriver } from './mongo-control-driver';
 
@@ -62,7 +66,7 @@ function typeOf(path: string): MongoAggExpr {
 
 /**
  * Holds while `path` is missing, or is an object carrying no key outside `keys`: the framework parser
- * rejects any other key, so a marker with one does not hold the checked policies.
+ * rejects any other key, so a signature with one does not hold the checked policies.
  */
 function missingOrObjectOf(path: string, keys: readonly string[]): MongoAggExpr {
   const keysAtPath = MongoAggMap.of(
@@ -97,7 +101,7 @@ function sameStrategies(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * An aggregation predicate that holds while the marker's `meta.policies` reads as `checkedPolicies`,
+ * An aggregation predicate that holds while the signature's `meta.policies` reads as `checkedPolicies`,
  * however it is stored. It follows the framework parser and its defaults: no key outside
  * {@link DATABASE_POLICIES_KEYS} and {@link DATA_PROTECTION_KEYS}, `change` compared as a set, each
  * data protection setting by value, and an absent setting matching only its default.
@@ -130,19 +134,23 @@ function policiesHoldExpr(checkedPolicies: DatabasePolicies): MongoAggExpr {
 
 /**
  * Mongo control adapter for control-plane operations like introspection
- * and marker-ledger CAS. Implements the family-level `MongoControlAdapter`
- * SPI. Every marker/ledger operation builds a canonical command inline via
+ * and signature-ledger CAS. Implements the family-level `MongoControlAdapter`
+ * SPI. Every signature/ledger operation builds a canonical command inline via
  * the contract-free fluent builder and dispatches it through the family
  * adapter's lowering path (`createMongoAdapter().lower(plan, {})`) onto the
  * Mongo wire transport (`driver.execute(wireCommand)`) — the same route SQL
- * marker/ledger ops take through `adapter.lower()` → `driver.query()`.
+ * signature/ledger ops take through `adapter.lower()` → `driver.query()`.
  */
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
-  readonly markerLocation = MONGO_MARKER_COLLECTION;
+  readonly signatureLocation = MONGO_SIGNATURE_COLLECTION;
+  readonly databaseConfigLocation =
+    `the application space's contract signature in ${MONGO_SIGNATURE_COLLECTION}`;
   readonly #adapter: MongoAdapter;
-  readonly #markerLedgerCollection = collection<MarkerLedgerDocShape>(MARKER_LEDGER_COLLECTION);
+  readonly #signatureLedgerCollection = collection<ContractSignatureLedgerDocShape>(
+    SIGNATURE_LEDGER_COLLECTION,
+  );
 
   constructor(codecs?: MongoCodecRegistry) {
     this.#adapter = createMongoAdapter(codecs);
@@ -153,7 +161,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     command: AnyMongoCommand,
   ): Promise<Document[]> {
     const plan: MongoQueryPlan = {
-      collection: MARKER_LEDGER_COLLECTION,
+      collection: SIGNATURE_LEDGER_COLLECTION,
       command,
       meta: { target: 'mongo', targetFamily: 'mongo', storageHash: '', lane: 'control' },
     };
@@ -202,60 +210,67 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return MongoAggOperator.of('$sortArray', { input: merged.node, sortBy: MongoAggLiteral.of(1) });
   }
 
-  async readMarker(
+  async readSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-  ): Promise<ContractMarkerRecord | null> {
-    const markerContext = { space, markerLocation: MONGO_MARKER_COLLECTION };
-    const docs = await withMarkerReadErrorHandling(
+  ): Promise<ContractSignatureRecord | null> {
+    const signatureContext = { space, signatureLocation: MONGO_SIGNATURE_COLLECTION };
+    const docs = await withSignatureReadErrorHandling(
       () =>
         this.#execute(
           driver,
-          this.#markerLedgerCollection
+          this.#signatureLedgerCollection
             .aggregate()
             .match((f) => f._id.eq(space))
             .match((f) => f.space.eq(space))
             .limit(1)
             .build(),
         ),
-      markerContext,
+      signatureContext,
     );
     const doc = docs[0];
     if (!doc) return null;
-    return parseMongoMarkerDocSafely(doc, space);
+    return parseMongoSignatureDocSafely(doc, space);
   }
 
-  async readAllMarkers(
+  async readDatabaseConfig(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-    const markerContext = { space: APP_SPACE_ID, markerLocation: MONGO_MARKER_COLLECTION };
-    const docs = await withMarkerReadErrorHandling(
+  ): Promise<DatabaseConfigRecord> {
+    const signature = await this.readSignature(driver, APP_SPACE_ID);
+    return { policies: signature?.meta[DATABASE_POLICIES_META_KEY] };
+  }
+
+  async readAllSignatures(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+    const signatureContext = { space: APP_SPACE_ID, signatureLocation: MONGO_SIGNATURE_COLLECTION };
+    const docs = await withSignatureReadErrorHandling(
       () =>
         this.#execute(
           driver,
-          this.#markerLedgerCollection
+          this.#signatureLedgerCollection
             .aggregate()
             .match((f) => f._id.type('string'))
             .match((f) => f.space.type('string'))
             .match((f) => expr(fn.eq(f._id, f.space)))
             .build(),
         ),
-      markerContext,
+      signatureContext,
     );
-    const out = new Map<string, ContractMarkerRecord>();
+    const out = new Map<string, ContractSignatureRecord>();
     for (const doc of docs) {
       const space = doc['space'];
       /* v8 ignore next -- @preserve type-narrowing guard: the $match stage above filters on `space: { $type: 'string' }`, so this branch is unreachable at runtime. The check exists so the `out.set(space, ...)` call below can accept `string`. */
       if (typeof space !== 'string') continue;
-      out.set(space, parseMongoMarkerDocSafely(doc, space));
+      out.set(space, parseMongoSignatureDocSafely(doc, space));
     }
     return out;
   }
 
-  async initMarker(
+  async initSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void> {
     const { databasePolicies } = destination;
     const document: Record<string, MongoValue> = {
@@ -273,14 +288,14 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           : { [DATABASE_POLICIES_META_KEY]: policiesDocument(databasePolicies) },
       invariants: [...(destination.invariants ?? [])],
     };
-    await this.#execute(driver, this.#markerLedgerCollection.insertOne(document));
+    await this.#execute(driver, this.#signatureLedgerCollection.insertOne(document));
   }
 
-  async updateMarker(
+  async updateSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
     checkedPolicies?: DatabasePolicies,
   ): Promise<boolean> {
     const { invariants, databasePolicies } = destination;
@@ -299,7 +314,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           : MongoAggLiteral.of(policiesDocument(databasePolicies)),
       ),
     };
-    const atExpectedHash = this.#markerLedgerCollection
+    const atExpectedHash = this.#signatureLedgerCollection
       .match((f) => f._id.eq(space))
       .match((f) => f.space.eq(space))
       .match((f) => f.storageHash.eq(expectedFrom));
@@ -339,15 +354,15 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       ),
       appliedAt: new Date(),
     };
-    await this.#execute(driver, this.#markerLedgerCollection.insertOne(document));
+    await this.#execute(driver, this.#signatureLedgerCollection.insertOne(document));
   }
 
   async readLedger(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', markerLocation: MONGO_LEDGER_COLLECTION };
-    const chain = this.#markerLedgerCollection.aggregate().match((f) => f.type.eq('ledger'));
+    const ledgerContext = { space: space ?? '*', signatureLocation: MONGO_LEDGER_COLLECTION };
+    const chain = this.#signatureLedgerCollection.aggregate().match((f) => f.type.eq('ledger'));
     const command =
       space === undefined
         ? chain.sort({ _id: 1 }).build()
@@ -355,7 +370,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
             .match((f) => f.space.eq(space))
             .sort({ _id: 1 })
             .build();
-    const docs = await withMarkerReadErrorHandling(
+    const docs = await withSignatureReadErrorHandling(
       () => this.#execute(driver, command),
       ledgerContext,
     );
@@ -411,12 +426,15 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       adapter: this.#adapter,
       driver: controlDriver,
       executeDdl: (command) => this.executeDdl(controlDriver, command),
-      markerOps: {
-        markerLocation: this.markerLocation,
-        readMarker: (space) => this.readMarker(controlDriver, space),
-        initMarker: (space, destination) => this.initMarker(controlDriver, space, destination),
-        updateMarker: (space, expectedFrom, destination, checkedPolicies) =>
-          this.updateMarker(controlDriver, space, expectedFrom, destination, checkedPolicies),
+      signatureOps: {
+        signatureLocation: this.signatureLocation,
+        databaseConfigLocation: this.databaseConfigLocation,
+        readSignature: (space) => this.readSignature(controlDriver, space),
+        readDatabaseConfig: () => this.readDatabaseConfig(controlDriver),
+        initSignature: (space, destination) =>
+          this.initSignature(controlDriver, space, destination),
+        updateSignature: (space, expectedFrom, destination, checkedPolicies) =>
+          this.updateSignature(controlDriver, space, expectedFrom, destination, checkedPolicies),
         writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
       },
       introspectSchema: () => this.introspectSchema(controlDriver),

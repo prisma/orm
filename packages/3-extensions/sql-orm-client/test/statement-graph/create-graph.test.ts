@@ -86,7 +86,7 @@ describe('createGraph', () => {
       ).toThrow(
         expect.objectContaining({
           code: 'ORM.OPERATION_UNSUPPORTED',
-          message: 'disconnect() is only supported in update() nested mutations',
+          message: 'disconnect() is only supported in updateFirst() nested mutations',
           meta: { kind: 'disconnect', relation: 'author' },
         }),
       );

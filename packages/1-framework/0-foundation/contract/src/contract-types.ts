@@ -33,7 +33,7 @@ export type ContractExecutionSection<THash extends string = string> = {
  * family-parameterized (SQL, Mongo, etc. specialize via `TStorage` and model
  * storage generics on `ContractModel`).
  *
- * JSON persistence fields (`schemaVersion`, `sources`) are not represented
+ * JSON persistence fields (`formatVersion`, `sources`) are not represented
  * here — they are handled at the serialization boundary.
  *
  * @template TStorage  Family-specific storage block (extends {@link StorageBase}).
@@ -47,7 +47,8 @@ export interface Contract<TStorage extends StorageBase = StorageBase> {
    */
   readonly domain: ApplicationDomain;
   readonly storage: TStorage;
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  /** The keys of the capabilities the contract requires, such as `db.returning`, sorted and without duplicates. */
+  readonly requiredCapabilities: readonly string[];
   readonly extensions: Record<string, unknown>;
   readonly execution?: ContractExecutionSection;
   readonly profileHash: ProfileHashBase<string>;

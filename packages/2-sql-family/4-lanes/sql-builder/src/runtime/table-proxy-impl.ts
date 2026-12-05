@@ -56,7 +56,7 @@ export class TableProxyImpl<
     QC extends QueryContext,
     NsId extends string = string,
   >
-  extends BuilderBase<C['capabilities']>
+  extends BuilderBase<C['requiredCapabilities']>
   implements TableProxy<C, NsId, Name, Alias, AvailableScope, QC>
 {
   declare readonly [JoinOuterScope]: JoinSource<
@@ -142,7 +142,7 @@ export class TableProxyImpl<
   }
 
   lateralJoin = this._gate(
-    { sql: { lateral: true } },
+    'db.lateral',
     'lateralJoin',
     <LAlias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: LAlias,
@@ -156,7 +156,7 @@ export class TableProxyImpl<
   ) as TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['lateralJoin'];
 
   outerLateralJoin = this._gate(
-    { sql: { lateral: true } },
+    'db.lateral',
     'outerLateralJoin',
     <LAlias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: LAlias,
@@ -265,6 +265,7 @@ export class TableProxyImpl<
         this.#scope,
         this.ctx.queryOperationTypes,
         this.ctx.rawCodecInferer,
+        this.ctx.booleanCodecId,
       );
       const setExpressions = buildSetExpressions(
         callbackExprs,

@@ -88,7 +88,7 @@ function buildContract(keep: Keep): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -169,7 +169,7 @@ describe('constraints of a table whose name is over 58 bytes', { concurrent: fal
   async function constraintKinds(): Promise<string[]> {
     const result = await driver!.query<{ contype: string }>(
       `SELECT c.contype FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
-       WHERE t.relname = $1 ORDER BY c.contype`,
+       WHERE t.relname = $1 AND c.contype <> 'n' ORDER BY c.contype`,
       [LONG_TABLE],
     );
     return result.rows.map((row) => row.contype);

@@ -139,7 +139,7 @@ export type ForeignKeyDropAuthority = 'allowed' | 'controlPolicy' | 'otherSpace'
  * database state (`schema`), operation policy (`policy`), and component list
  * (`frameworkComponents`) to make planning decisions. `fromContract` is null
  * when no prior contract is available (`db init`, or `db update` on a
- * database whose marker names no readable contract), where the current DB
+ * database whose signature names no readable contract), where the current DB
  * state is approximated via `schema`.
  */
 export interface StrategyContext {

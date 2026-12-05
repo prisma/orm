@@ -3,6 +3,7 @@ import { field } from '@internal/sql-contract-ts/contract-builder';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
+import { fragmentMember } from '../src/fragments';
 import { orm } from '../src/orm';
 import type { Contract as FragmentNamespaceContract } from './fixtures/fragment-namespace/generated/contract';
 import fragmentNamespaceJson from './fixtures/fragment-namespace/generated/contract.json' with {
@@ -86,8 +87,9 @@ describe('a fragment for any model checks what it is given and what its body ret
       runtime: createMockRuntime(),
       context: buildTestContextFromContract(contract),
     });
-    const bySeverity = client.fragment({ severity: field.column(textColumn) }, (rows) =>
-      rows.where((r) => r.severity.eq('high')),
+    const bySeverity = fragmentMember<PolyContract>().fragment(
+      { severity: field.column(textColumn) },
+      (rows) => rows.where((r) => r.severity.eq('high')),
     );
     const tasks = client.public.Task;
     for (const collection of [tasks, tasks.variant('bug')]) {
@@ -238,26 +240,26 @@ describe('bulk writes refuse what they would ignore', () => {
   });
 });
 
-describe('update and delete change the row first() returns', () => {
+describe('updateFirst and deleteFirst change the row first() returns', () => {
   const thirdByViews = (plain: PlainPublic) =>
     viewed(plain)
       .orderBy((p) => p.views.desc())
       .offset(2);
 
-  it('update finds its row with the order and the offset', async () => {
+  it('updateFirst finds its row with the order and the offset', async () => {
     const { plain, runtime } = createFragmentsOrm();
     runtime.setNextResults([[{ id: 7 }], [{ id: 7, title: 'x' }]]);
-    await thirdByViews(plain).update({ title: 'x' });
+    await thirdByViews(plain).updateFirst({ title: 'x' });
     await thirdByViews(plain).select('id').first();
     const [lookup, , first] = runtime.executions;
     expect(lookup?.plan.ast).toMatchObject({ offset: 2, limit: 1 });
     expect(lookup?.plan.ast).toEqual(first?.plan.ast);
   });
 
-  it('delete finds its row with the order and the offset', async () => {
+  it('deleteFirst finds its row with the order and the offset', async () => {
     const { plain, runtime } = createFragmentsOrm();
     runtime.setNextResults([[{ id: 7 }], [{ id: 7, title: 'x' }]]);
-    await thirdByViews(plain).delete();
+    await thirdByViews(plain).deleteFirst();
     await thirdByViews(plain).first();
     const [lookup, , first] = runtime.executions;
     expect(lookup?.plan.ast).toMatchObject({ offset: 2, limit: 1 });
@@ -271,8 +273,8 @@ describe('update and delete change the row first() returns', () => {
   ])('update and delete find their row with %s, as first() does', async (_, chain) => {
     const { plain, runtime } = createFragmentsOrm();
     runtime.setNextResults([[{ id: 7 }], [{ id: 7, title: 'x' }], [{ id: 7 }], [{ id: 7 }]]);
-    await chain(plain).update({ title: 'x' });
-    await chain(plain).delete();
+    await chain(plain).updateFirst({ title: 'x' });
+    await chain(plain).deleteFirst();
     await chain(plain).select('id').first();
     await chain(plain).first();
     const [updateLookup, , deleteLookup, , firstId, first] = runtime.executions;
@@ -281,11 +283,11 @@ describe('update and delete change the row first() returns', () => {
     expect(deleteLookup?.plan.ast).toEqual(first?.plan.ast);
   });
 
-  it('update and delete after limit(0) change nothing and return null', async () => {
+  it('updateFirst and deleteFirst after limit(0) change nothing and return null', async () => {
     const { plain, runtime } = createFragmentsOrm();
     const none = viewed(plain).limit(0);
-    expect(await none.update({ title: 'x' })).toBeNull();
-    expect(await none.delete()).toBeNull();
+    expect(await none.updateFirst({ title: 'x' })).toBeNull();
+    expect(await none.deleteFirst()).toBeNull();
     expect(runtime.executions).toEqual([]);
   });
 
@@ -309,16 +311,16 @@ describe('update and delete change the row first() returns', () => {
     const { plain, runtime } = createFragmentsOrm();
     const refused = expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID', message });
     expect(() => chain(plain).all()).toThrow(refused);
-    await expect(chain(plain).update({ title: 'x' })).rejects.toThrow(refused);
-    await expect(chain(plain).delete()).rejects.toThrow(refused);
+    await expect(chain(plain).updateFirst({ title: 'x' })).rejects.toThrow(refused);
+    await expect(chain(plain).deleteFirst()).rejects.toThrow(refused);
     expect(runtime.executions).toEqual([]);
   });
 
-  it('delete with an include reads the row first() returns with its include, then deletes it', async () => {
+  it('deleteFirst with an include reads the row first() returns with its include, then deletes it', async () => {
     const { plain, runtime } = createFragmentsOrm();
     runtime.setNextResults([[{ id: 7, title: 'x', user: null }], [{ id: 7, title: 'x' }]]);
 
-    const deleted = await thirdByViews(plain).select('id', 'title').include('user').delete();
+    const deleted = await thirdByViews(plain).select('id', 'title').include('user').deleteFirst();
 
     expect(deleted).toEqual({ id: 7, title: 'x', user: null });
     expect(runtime.executions.map((execution) => execution.plan.ast)).toMatchObject([
@@ -340,13 +342,25 @@ describe('update and delete change the row first() returns', () => {
   ])('refuses an update that changes a relation after %s', async (noun, chain) => {
     const { plain, runtime } = createFragmentsOrm();
     await expect(
-      chain(plain).update({ comments: (comments) => comments.connect([{ id: 1 }]) }),
+      chain(plain).updateFirst({ comments: (comments) => comments.connect([{ id: 1 }]) }),
     ).rejects.toMatchObject({
       code: 'ORM.ARGUMENT_INVALID',
       message: `Cannot update Post with a relation mutation: the collection has ${noun}`,
       why: `An update that changes a relation finds its row by the filter alone. It would ignore ${noun}, and could change another row than first() returns. A fragment passed to with can add one without showing it at the call site.`,
     });
     expect(runtime.executions).toEqual([]);
+  });
+});
+
+describe('the ORM client', () => {
+  it('holds only the contract namespaces, and no fragment', () => {
+    const ormClient = orm({
+      runtime: createMockRuntime(),
+      context: buildTestContextFromContract(
+        new PostgresContractSerializer().deserializeContract<PolyContract>(polyContractJson),
+      ),
+    });
+    expect(Reflect.get(ormClient, 'fragment')).toBeUndefined();
   });
 });
 
@@ -359,8 +373,7 @@ describe('a contract with a namespace named fragment', () => {
     context: buildTestContextFromContract(contract),
   });
 
-  it('keeps the namespace under the name fragment, in place of the client method', () => {
-    expect(typeof client.fragment).toBe('object');
+  it('gives the ORM client the namespace under the name fragment', () => {
     expect(client.fragment.Audit.modelName).toBe('Audit');
     expect(typeof client.fragment.Audit.fragment).toBe('function');
     expect(client.public.Post.modelName).toBe('Post');
@@ -376,10 +389,11 @@ describe('a contract with a namespace named scope', () => {
     context: buildTestContextFromContract(contract),
   });
 
-  it('keeps both the namespace and the fragment method', () => {
+  it('gives the ORM client the namespace, and a fragment applies to its collections', () => {
     expect(client.scope.Audit.modelName).toBe('Audit');
-    const titled = client.fragment({ title: field.column(textColumn) }, (rows) =>
-      rows.where((r) => r.title.eq('x')),
+    const titled = fragmentMember<ScopeNamespaceContract>().fragment(
+      { title: field.column(textColumn) },
+      (rows) => rows.where((r) => r.title.eq('x')),
     );
     expect(client.public.Post.with(titled).state.filters).toHaveLength(1);
   });

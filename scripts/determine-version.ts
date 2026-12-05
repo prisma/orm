@@ -8,31 +8,29 @@
  * This script is responsible only for the suffix and dist-tag
  * appropriate to the GitHub event:
  *
- * - `push`              → if the root `version` changed in this push,
- *                          `<base>` (no suffix), dist-tag `latest`. This
- *                          is how a merged `chore(release): ...` PR
- *                          ships a release automatically — on the RC
- *                          line `latest` tracks the newest `8.0.0-rc.N`
- *                          (these package names have no pre-v8 stable
- *                          audience to protect; the bare `prisma`
- *                          package, which does, is published elsewhere).
- *                          The plan then also carries `devVersion`
- *                          (`<base>-dev.N`) so the workflow can publish
- *                          a dev build of the same commit — the `dev`
- *                          dist-tag must never fall behind `latest`.
- *                         Otherwise, `<base>-dev.N`, dist-tag `dev`
- *                          (N is the next available build number,
- *                          discovered by querying npm).
+ * - `push`              → if the root `version` changed in this push, a
+ *                          release: `<base>` (no suffix) under `RELEASE_TAG`.
+ *                          This is how a merged `chore(release): ...` PR
+ *                          ships a release automatically. A release never
+ *                          moves `latest`; the promotion workflow does
+ *                          (docs/oss/releasing.md). The plan also carries
+ *                          `devVersion` so the workflow publishes a dev
+ *                          build of the same commit.
+ *                         Otherwise, a development build, dist-tag `dev`:
+ *                          the upcoming release's root version and
+ *                          `-dev.N` (`8.0.1-dev.N` on the release
+ *                          candidates, `8.1.0-dev.N` after release 8.0);
+ *                          see `composeDevVersion`.
  * - `workflow_dispatch` → `<base>` (no suffix), dist-tag from
- *                          `INPUT_DIST_TAG` (defaults to `latest`).
- *                          Useful as a manual escape hatch (re-publish
- *                          after a transient failure, cut a beta). A
- *                          real (non-dry-run) `latest` dispatch also
- *                          carries `devVersion`, so recovering a failed
- *                          release recovers the `dev` dist-tag too.
+ *                          `INPUT_DIST_TAG` (defaults to `RELEASE_TAG`).
+ *                          A `RELEASE_TAG` dispatch is a release run: the
+ *                          recovery path for a failed release publish, and
+ *                          a real one carries `devVersion` too. `latest` is
+ *                          refused.
  *
- * Outputs `version`, `tag`, and `devVersion` (empty unless the push is
- * a release bump) to `$GITHUB_OUTPUT` for downstream workflow steps.
+ * Outputs `version`, `tag`, `release` (`true` for a release run) and
+ * `devVersion` (empty unless a real release run) to `$GITHUB_OUTPUT` for
+ * downstream workflow steps.
  */
 
 import { execFileSync, execSync } from 'node:child_process';
@@ -44,13 +42,14 @@ import {
   assertCanonicalBase,
   planDispatchPublish,
   planPushPublish,
+  RELEASE_TAG,
 } from './determine-version-utils.ts';
 
 // The counter reads one package's `dev` dist-tag as the high-water mark, so
 // that package must be one this repo still publishes on every dev build.
 // The standalone bin used to be it, but #30005 retired it and stopped
 // publishing it — leaving its `dev` tag frozen one build behind the packages
-// that do ship. A frozen anchor re-issues a `<base>-dev.N` npm already holds
+// that do ship. A frozen anchor re-issues a development version npm already holds
 // and fails the publish, so anchor on the toolchain shell instead.
 const PACKAGE_NAME = process.argv[2] ?? '@prisma/orm-toolchain';
 
@@ -114,6 +113,7 @@ function writeGitHubOutput(result: VersionResult): void {
   if (outputFile) {
     appendFileSync(outputFile, `version<<EOF\n${result.version}\nEOF\n`);
     appendFileSync(outputFile, `tag<<EOF\n${result.tag}\nEOF\n`);
+    appendFileSync(outputFile, `release<<EOF\n${result.release}\nEOF\n`);
     appendFileSync(outputFile, `devVersion<<EOF\n${result.devVersion ?? ''}\nEOF\n`);
   }
 }
@@ -126,6 +126,7 @@ assertCanonicalBase(baseVersion);
 
 console.log(`Event:                 ${eventName}`);
 console.log(`Base version (root):   ${baseVersion}`);
+console.log(`Dev counter anchor:    ${PACKAGE_NAME}`);
 
 let result: VersionResult;
 
@@ -135,7 +136,7 @@ switch (eventName) {
     // the dist-tag and cause `pnpm publish --tag ""` to fail downstream.
     result = planDispatchPublish(
       baseVersion,
-      inputDistTag || 'latest',
+      inputDistTag || RELEASE_TAG,
       process.env.INPUT_DRY_RUN === 'true',
       getLatestDevVersion(),
     );
@@ -144,7 +145,7 @@ switch (eventName) {
   case 'push': {
     const previous = readPreviousRootVersion();
     result = planPushPublish(baseVersion, previous, getLatestDevVersion());
-    if (result.tag === 'latest') {
+    if (result.release) {
       console.log(
         `Previous root version: ${previous.available ? (previous.version ?? '(unset)') : '(unreadable)'} → release bump detected.`,
       );
@@ -158,6 +159,7 @@ switch (eventName) {
 
 console.log(`Resolved version:      ${result.version}`);
 console.log(`Resolved dist-tag:     ${result.tag}`);
+console.log(`Release:               ${result.release}`);
 if (result.devVersion) {
   console.log(`Dev follow-up version: ${result.devVersion}`);
 }

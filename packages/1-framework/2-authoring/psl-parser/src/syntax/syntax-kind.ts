@@ -1,4 +1,6 @@
-export type SyntaxKind =
+import type { NonExhaustive } from '@internal/utils/types';
+
+export type SyntaxKind = NonExhaustive<
   | 'Document'
   | 'ModelDeclaration'
   | 'CompositeTypeDeclaration'
@@ -30,4 +32,5 @@ export type SyntaxKind =
   | 'NumberLiteralExpr'
   | 'BooleanLiteralExpr'
   | 'ObjectLiteralExpr'
-  | 'ObjectField';
+  | 'ObjectField'
+>;

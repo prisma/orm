@@ -44,7 +44,7 @@ const CHAINS: readonly RefusalScenario[] = [
     conflict: {
       summary:
         'Cannot rename table "users" to "accounts": table "accounts" is renamed in the same plan',
-      why: 'The table of model "public.User" changes from "users" to "accounts", and the table of model "public.Account" changes from "accounts" to "members". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans: first give model "public.User" the table "prisma_swap_accounts" and model "public.Account" the table "prisma_swap_members", tables nothing uses, and plan and apply that; then give model "public.User" the table "accounts" and model "public.Account" the table "members", and plan again.',
+      why: 'The table of model "public.User" changes from "users" to "accounts", and the table of model "public.Account" changes from "accounts" to "members". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the rows of table "accounts" as rows of model "public.User". Make the change in two plans. First, in the contract source, give model "public.User" the table "prisma_swap_accounts" and model "public.Account" the table "prisma_swap_members", tables nothing uses; then run `prisma contract emit`; then plan and apply that. Second, give model "public.User" the table "accounts" and model "public.Account" the table "members"; then run `prisma contract emit`; then plan again.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users' },
     },
     steps: [
@@ -97,7 +97,7 @@ const CHAINS: readonly RefusalScenario[] = [
     args: [],
     conflict: {
       summary: 'Cannot rename column "users"."x" to "y": column "y" is renamed in the same plan',
-      why: 'The column of field "public.User.a" changes from "x" to "y", and the column of field "public.User.b" changes from "y" to "z". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of column "y" as values of field "public.User.a". Make the change in two plans: first give field "public.User.a" the column "prisma_swap_y" and field "public.User.b" the column "prisma_swap_z", columns nothing uses, and plan and apply that; then give field "public.User.a" the column "y" and field "public.User.b" the column "z", and plan again.',
+      why: 'The column of field "public.User.a" changes from "x" to "y", and the column of field "public.User.b" changes from "y" to "z". A rename onto a name another rename frees, or takes, needs an order or a temporary name that the plan does not work out, and without the renames the plan would read the values of column "y" as values of field "public.User.a". Make the change in two plans. First, in the contract source, give field "public.User.a" the column "prisma_swap_y" and field "public.User.b" the column "prisma_swap_z", columns nothing uses; then run `prisma contract emit`; then plan and apply that. Second, give field "public.User.a" the column "y" and field "public.User.b" the column "z"; then run `prisma contract emit`; then plan again.',
       location: { namespaceId: 'public', entityKind: 'table', entityName: 'users', column: 'x' },
     },
     steps: [
@@ -152,10 +152,10 @@ const BUG_MERGE_SUMMARY =
   'Cannot rename table "bug" to "task": table "task" also stores models "public.Epic" and "public.Task", whose rows are not in table "bug"';
 
 const BUG_MERGE_WHY =
-  'A table rename moves the rows of one table, and table "task" would also store the rows of models "public.Epic" and "public.Task". Moving the rows of two tables into one is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about model "public.Bug" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of model "public.Bug", and those of models "public.Epic" and "public.Task" that table "task" does not already hold, into table "task" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.';
+  'A table rename moves the rows of one table, and table "task" would also store the rows of models "public.Epic" and "public.Task". Moving the rows of two tables into one is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about model "public.Bug" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of model "public.Bug", and those of models "public.Epic" and "public.Task" that table "task" does not already hold, into table "task" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.';
 
 const MERGE_ADVICE =
-  'The destination stores models "public.Bug", "public.Epic" and "public.Task" in table "work", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of models "public.Bug", "public.Epic" and "public.Task" into table "work" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.';
+  'The destination stores models "public.Bug", "public.Epic" and "public.Task" in table "work", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of models "public.Bug", "public.Epic" and "public.Task" into table "work" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.';
 
 withTempDir(({ createTempDir }) => {
   describe.each(CHAINS.flatMap((scenario) => COMMANDS.map((command) => ({ scenario, command }))))(
@@ -221,7 +221,6 @@ withTempDir(({ createTempDir }) => {
           ).toEqual({
             code: 'CLI.CONSENT_REQUIRED',
             severity: 'error',
-            summary: 'This command requires explicit consent, but it was not provided.',
             why: 'These operations would lose the data of model "Bug":\n- Drop table "bug"\n- Delete the rows of "task" that hold value "bug" in column "type"',
             nextActions: [
               { kind: 'user-choice', label: 'Run the command again with --rename Bug:Defect' },
@@ -271,7 +270,6 @@ withTempDir(({ createTempDir }) => {
           expect(await refusal(journey, [], 'G2.03'), 'G2.03: the questions').toEqual({
             code: 'CLI.CONSENT_REQUIRED',
             severity: 'error',
-            summary: 'This command requires explicit consent, but it was not provided.',
             why: `Drop table "bug" would lose the data of model "Bug". ${MERGE_ADVICE}\nDrop table "task" would lose the data of model "Task". ${MERGE_ADVICE}`,
             nextActions: [
               { kind: 'user-choice', label: 'Run the command again with --delete Bug' },

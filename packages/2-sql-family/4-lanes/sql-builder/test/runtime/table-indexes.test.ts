@@ -3,6 +3,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-
 import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 const text = { many: false, codecId: 'pg/text@1', dataType: 'pg/text', nullable: false } as const;
 const nullableText = { ...text, nullable: true } as const;
@@ -10,7 +11,7 @@ const nullableText = { ...text, nullable: true } as const;
 const searchOptions = { weightGroups: [['title'], ['body']], language: 'english' };
 
 const documentsContract = {
-  capabilities: {},
+  requiredCapabilities: [],
   target: 'postgres',
   storage: {
     storageHash: 'stub',
@@ -62,7 +63,8 @@ const documentsContract = {
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
   types: {},
   applyMutationDefaults: () => [],

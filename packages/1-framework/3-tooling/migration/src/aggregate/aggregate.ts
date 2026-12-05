@@ -1,7 +1,9 @@
+import { isFormatVersionError } from '@internal/contract/format-version';
+import { formatVersionErrorAt } from '@internal/contract/stored-format';
 import type { Contract, StorageNamespace } from '@internal/contract/types';
 import type { SchemaEntityCoordinate } from '@internal/framework-components/control';
 import { coordinateKey, elementCoordinates } from '@internal/framework-components/ir';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import type { SnapshotContentVerifier } from '../contract-snapshot-store';
 import { contractSnapshotDir, readContractSnapshotJson } from '../contract-snapshot-store';
@@ -39,6 +41,9 @@ function deserializeContractAtPath(
   try {
     return deserializeContract(contractJson);
   } catch (error) {
+    if (isFormatVersionError(error)) {
+      throw formatVersionErrorAt(error, filePath);
+    }
     if (MigrationToolsError.is(error)) {
       throw error;
     }
@@ -168,9 +173,11 @@ async function resolveGraphNodeContractAt(args: {
  * state. The app space's head ref is always synthesised, so this only
  * ever guards an ungated extension space.
  */
-export function requireHeadRef(space: AggregateContractSpace): ContractSpaceHeadRecord {
+export function requireHeadRef(
+  space: Pick<AggregateContractSpace, 'spaceId' | 'headRef'>,
+): ContractSpaceHeadRecord {
   if (space.headRef === null) {
-    throw new InternalError(
+    throw new InvariantError(
       `Contract space "${space.spaceId}" has no head ref; the integrity gate must refuse a missing head ref before planning or verifying.`,
     );
   }

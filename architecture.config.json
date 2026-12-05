@@ -445,7 +445,7 @@
       "plane": "migration"
     },
     {
-      "glob": "packages/3-targets/postgres/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/postgres/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -565,6 +565,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/postgres/1-target/src/exports/sql-utils.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -584,6 +590,18 @@
     },
     {
       "glob": "packages/3-targets/postgres/1-target/src/contract-free/**",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/contract-types.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -653,6 +671,12 @@
       "domain": "targets",
       "layer": "adapters",
       "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-targets/postgres/2-adapter/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "adapters",
+      "plane": "shared"
     },
     {
       "glob": "packages/3-targets/postgres/2-adapter/src/exports/adapter.ts",
@@ -727,6 +751,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/postgres/3-driver/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/postgres/3-driver/src/exports/control.ts",
       "domain": "targets",
       "layer": "drivers",
@@ -737,6 +767,18 @@
       "domain": "targets",
       "layer": "drivers",
       "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/liveness-check.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/timed-statement.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
     },
     {
       "glob": "packages/3-targets/postgres/3-driver/src/named-cursor.ts",
@@ -803,30 +845,6 @@
       "domain": "extensions",
       "layer": "adapters",
       "plane": "shared"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-options.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-transaction-members.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-validate-contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-static-context.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
     },
     {
       "glob": "packages/3-targets/postgres/9-facade/src/exports/contract-types.ts",
@@ -950,12 +968,6 @@
     },
     {
       "glob": "packages/3-targets/sqlite/1-target/src/exports/contract-free.ts",
-      "domain": "extensions",
-      "layer": "targets",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-targets/sqlite/1-target/src/exports/control-tables.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -1333,7 +1345,7 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -2039,54 +2051,6 @@
       "domain": "extensions",
       "layer": "adapters",
       "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/core/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/types/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/control.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "migration"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/index-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/pack.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/runtime.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/operation-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/contract-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
     },
     {
       "glob": "packages/3-extensions/pgvector/src/core/**",

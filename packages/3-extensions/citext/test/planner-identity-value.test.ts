@@ -64,7 +64,7 @@ async function planAddingNotNullEmailToPopulatedUserTable() {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   } as const;
@@ -93,7 +93,7 @@ async function planAddingNotNullEmailToPopulatedUserTable() {
     },
     roles: [],
     existingSchemas: [],
-    pgVersion: '',
+    serverVersionNumber: undefined,
   });
   const result = planner.plan({
     contract,

@@ -40,18 +40,10 @@ function expectJsonArrayAggExpr(expr: unknown): asserts expr is JsonArrayAggExpr
 
 function createUsersCollectionWithCapabilities(
   runtime: Parameters<typeof createUsersCollection>[0],
-  capabilities: Record<string, unknown>,
+  requiredCapabilities: readonly string[],
 ) {
   const base = getTestContract();
-  // Replace capabilities entirely (rather than merging with base) so the
-  // test's intent is unambiguous. Merging with the base contract's
-  // postgres namespace would leak `postgres.lateral` and `postgres.jsonAgg`
-  // into the advertised capabilities — making it impossible to assert
-  // behaviour against a contract that does not advertise `lateral`.
-  const contract = {
-    ...base,
-    capabilities,
-  } as typeof base;
+  const contract = { ...base, requiredCapabilities } as unknown as typeof base;
 
   const context = { ...getTestContext(), contract };
   return new Collection({ runtime, context }, 'User', { namespaceId: 'public' });
@@ -66,10 +58,10 @@ describe('integration/include, one-query include', () => {
       await withCollectionRuntime(async (runtime) => {
         // The `lateral` capability flag is inert for include codegen:
         // every include lowers to a correlated subquery regardless.
-        const users = createUsersCollectionWithCapabilities(runtime, {
-          sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-          postgres: { jsonAgg: true, lateral: true },
-        });
+        const users = createUsersCollectionWithCapabilities(runtime, [
+          ...ONE_QUERY_INCLUDE_CAPABILITIES,
+          'db.lateral',
+        ]);
 
         await seedUsers(runtime, [
           { id: 1, name: 'Alice', email: 'alice@example.com' },
@@ -143,10 +135,10 @@ describe('integration/include, one-query include', () => {
     'a lateral-capable contract correlates self-relations with child alias',
     async () => {
       await withCollectionRuntime(async (runtime) => {
-        const users = createUsersCollectionWithCapabilities(runtime, {
-          sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-          postgres: { jsonAgg: true, lateral: true },
-        });
+        const users = createUsersCollectionWithCapabilities(runtime, [
+          ...ONE_QUERY_INCLUDE_CAPABILITIES,
+          'db.lateral',
+        ]);
 
         await seedUsers(runtime, [
           { id: 1, name: 'Alice', email: 'alice@example.com' },
@@ -234,10 +226,10 @@ describe('integration/include, one-query include', () => {
     'single-query include uses correlated strategy when lateral is not enabled',
     async () => {
       await withCollectionRuntime(async (runtime) => {
-        const users = createUsersCollectionWithCapabilities(runtime, {
-          // jsonAgg without lateral → correlated subquery strategy.
-          sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-        });
+        const users = createUsersCollectionWithCapabilities(
+          runtime,
+          ONE_QUERY_INCLUDE_CAPABILITIES,
+        );
 
         await seedUsers(runtime, [{ id: 1, name: 'Alice', email: 'alice@example.com' }]);
         await seedPosts(runtime, [{ id: 10, title: 'Post A', userId: 1, views: 100 }]);
@@ -276,10 +268,10 @@ describe('integration/include, one-query include', () => {
     'single-query correlated include correlates self-relations with child alias',
     async () => {
       await withCollectionRuntime(async (runtime) => {
-        const users = createUsersCollectionWithCapabilities(runtime, {
-          // jsonAgg without lateral → correlated subquery strategy.
-          sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-        });
+        const users = createUsersCollectionWithCapabilities(
+          runtime,
+          ONE_QUERY_INCLUDE_CAPABILITIES,
+        );
 
         await seedUsers(runtime, [
           { id: 1, name: 'Alice', email: 'alice@example.com' },
@@ -367,9 +359,10 @@ describe('integration/include, one-query include', () => {
       // above: one round-trip, regardless of depth or row count, when
       // the target advertises the capability.
       await withCollectionRuntime(async (runtime) => {
-        const users = createUsersCollectionWithCapabilities(runtime, {
-          sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-        });
+        const users = createUsersCollectionWithCapabilities(
+          runtime,
+          ONE_QUERY_INCLUDE_CAPABILITIES,
+        );
 
         await seedUsers(runtime, [
           { id: 1, name: 'Alice', email: 'alice@example.com' },

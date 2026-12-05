@@ -6,6 +6,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { expect } from 'vitest';
@@ -106,8 +107,10 @@ export async function tableNames(journey: StoredNameJourney): Promise<readonly s
   const query =
     journey.database.kind === 'postgres'
       ? "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '\\_prisma%' ORDER BY tablename"
-      : "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_prisma%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
-  return (await rows(journey, query)).map((row) => String(row['name']));
+      : "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
+  return (await rows(journey, query))
+    .map((row) => String(row['name']))
+    .filter((name) => !RESERVED_TABLE_NAMES.has(name));
 }
 
 export async function columnNames(
@@ -198,14 +201,26 @@ export async function refusal(
   journey: StoredNameJourney,
   args: readonly string[],
   label: string,
-): Promise<Diagnostic> {
+): Promise<Omit<Diagnostic, 'summary'> & { readonly summary?: string }> {
   const count = getMigrationDirs(journey).length;
   const result = await run(journey, args);
   expect(result.exitCode, `${label}: ${journey.command} is refused`).not.toBe(0);
   expect(getMigrationDirs(journey), `${label}: nothing written`).toHaveLength(count);
   const error = engineError(result);
   if (error === undefined) throw new Error(`${label}: no error: ${result.stderr}`);
-  return error;
+  return withoutEngineLine(error);
+}
+
+/**
+ * A consent error without its first line, which the CLI engine writes and tests; the ORM supplies
+ * the rest. Other errors are returned whole.
+ */
+export function withoutEngineLine(
+  error: Diagnostic,
+): Omit<Diagnostic, 'summary'> & { readonly summary?: string } {
+  if (error.code !== 'CLI.CONSENT_REQUIRED') return error;
+  const { summary: _engineLine, ...ours } = error;
+  return ours;
 }
 
 /** The database matches the contract, and `db update` finds nothing left to plan against it. */

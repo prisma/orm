@@ -24,24 +24,30 @@ describe('the advice for an operation that objects in the database block', () =>
         },
       ).fix,
     ).toBe(
-      'Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db update --delete billing`.',
+      'Drop or change view billing.v_paid in the database yourself; then run `{bin} db update --delete billing`.',
     );
   });
 
   it('on db migrate, says the same', () => {
-    expect(migrateRunnerFailureError(blocked, {}, undefined, PROJECT).fix).toBe(
-      'Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db migrate`.',
+    expect(migrateRunnerFailureError(blocked, {}, undefined, PROJECT, true).fix).toBe(
+      'Drop or change view billing.v_paid in the database yourself; then run `{bin} db migrate`.',
     );
   });
 
   it('on db migrate, repeats the --to the run was given', () => {
     expect(
-      migrateRunnerFailureError(blocked, {}, undefined, {
-        ...PROJECT,
-        rerunArgs: ['--to', 'c1a2b3'],
-      }).fix,
+      migrateRunnerFailureError(
+        blocked,
+        {},
+        undefined,
+        {
+          ...PROJECT,
+          rerunArgs: ['--to', 'c1a2b3'],
+        },
+        true,
+      ).fix,
     ).toBe(
-      'Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db migrate --to c1a2b3`.',
+      'Drop or change view billing.v_paid in the database yourself; then run `{bin} db migrate --to c1a2b3`.',
     );
   });
 });

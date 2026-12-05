@@ -102,7 +102,7 @@ describe('planFromDiff', () => {
 
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: appSpace,
       ownership,
       schemaIntrospection: liveSchema,
@@ -171,7 +171,7 @@ describe('planFromDiff', () => {
     };
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: appSpace,
       ownership: STUB_OWNERSHIP,
       schemaIntrospection: { tables: {} },
@@ -217,7 +217,7 @@ describe('planFromDiff', () => {
 
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: makeSpace('app', {}),
       ownership: STUB_OWNERSHIP,
       schemaIntrospection: { tables: {} },
@@ -251,7 +251,7 @@ describe('planFromDiff', () => {
     };
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: makeSpace('app', {}),
       ownership: STUB_OWNERSHIP,
       schemaIntrospection: { tables: {} },

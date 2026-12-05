@@ -62,7 +62,7 @@ const userContract: Contract<SqlStorage> = {
       },
     },
   }),
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -103,7 +103,7 @@ describe('a SQLite conversion whose result breaks a constraint of the rebuilt ta
   });
 
   it("names the converted field from the driver's constraint, whatever the error's message", async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await testDb.driver.query('CREATE TABLE "user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL)');
     await testDb.driver.query(
       'CREATE TABLE "_prisma_new_user" (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)',

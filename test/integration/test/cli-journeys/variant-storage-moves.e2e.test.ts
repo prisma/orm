@@ -63,7 +63,7 @@ const BUG_RENAME_REFUSED: Diagnostic = {
     {
       kind: 'user-choice',
       label:
-        'A table rename moves every row of the table, and the rows of models "public.Epic" and "public.Task" do not move to table "defect". Moving the rows of one model out of a table it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about model "public.Bug" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of model "public.Bug" into table "defect" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+        'A table rename moves every row of the table, and the rows of models "public.Epic" and "public.Task" do not move to table "defect". Moving the rows of one model out of a table it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about model "public.Bug" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of model "public.Bug" into table "defect" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
     },
   ],
   meta: {
@@ -72,7 +72,7 @@ const BUG_RENAME_REFUSED: Diagnostic = {
         kind: 'statementRefused',
         summary:
           'Cannot rename table "task" to "defect": table "task" also stores models "public.Epic" and "public.Task"',
-        why: 'A table rename moves every row of the table, and the rows of models "public.Epic" and "public.Task" do not move to table "defect". Moving the rows of one model out of a table it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about model "public.Bug" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of model "public.Bug" into table "defect" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+        why: 'A table rename moves every row of the table, and the rows of models "public.Epic" and "public.Task" do not move to table "defect". Moving the rows of one model out of a table it shares with others is a data migration, which a plan does not write. Leave out this statement to plan the change without moving them: the plan then asks about the data it drops. A question about model "public.Bug" offers this same rename again, which is refused again for the same reason. Answer it with --delete, which it also offers: that plans the change and deletes the data. To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of model "public.Bug" into table "defect" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
         location: {
           namespaceId: 'public',
           entityKind: 'table',
@@ -117,7 +117,6 @@ withTempDir(({ createTempDir }) => {
           expect(asked, 'J1.03: the question names Bug.severity').toEqual({
             code: 'CLI.CONSENT_REQUIRED',
             severity: 'error',
-            summary: 'This command requires explicit consent, but it was not provided.',
             why: 'Drop column "severity" from "task" would lose the values of field "Bug.severity".',
             nextActions: [
               {
@@ -168,7 +167,6 @@ withTempDir(({ createTempDir }) => {
           expect(askedBack, 'J1.07: the question names Bug').toEqual({
             code: 'CLI.CONSENT_REQUIRED',
             severity: 'error',
-            summary: 'This command requires explicit consent, but it was not provided.',
             why: 'Drop table "bug" would lose the data of model "Bug".',
             nextActions: [
               {
@@ -235,7 +233,6 @@ withTempDir(({ createTempDir }) => {
           ).toEqual({
             code: 'CLI.CONSENT_REQUIRED',
             severity: 'error',
-            summary: 'This command requires explicit consent, but it was not provided.',
             why: 'These operations would lose the data of model "Bug":\n- Drop column "severity" from "task"\n- Delete the rows of "task" that hold value "bug" in column "type"',
             nextActions: [
               {

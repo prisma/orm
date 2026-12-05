@@ -87,7 +87,7 @@ function schemaWithPolicies(policies: PostgresRlsPolicy[]): PostgresDatabaseSche
         },
       }),
     },
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
     roles: [],
     existingSchemas: [SCHEMA_NAME],
   });
@@ -128,7 +128,7 @@ function buildContract(policies: readonly PostgresRlsPolicy[]): Contract<SqlStor
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

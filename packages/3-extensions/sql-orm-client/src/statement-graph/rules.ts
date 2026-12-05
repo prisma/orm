@@ -21,7 +21,7 @@ export type Rule = (
 ) => NodeId | Replacement | undefined;
 
 export function rulesFor(contract: Contract<SqlStorage>): readonly Rule[] {
-  return hasContractCapability(contract, 'returning')
+  return hasContractCapability(contract, 'db.returning')
     ? [foldRule(contract), deleteRule, readBackRule(contract)]
     : [];
 }

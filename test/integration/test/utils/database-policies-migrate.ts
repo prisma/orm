@@ -11,8 +11,8 @@ import stripAnsi from 'strip-ansi';
 import { expect, it } from 'vitest';
 import type { WithPolicyProject } from './database-policies-enforcement';
 import {
-  appMarker,
   appRefsDir,
+  appSignature,
   errorOf,
   insertDuplicateUsers,
   ledgerLength,
@@ -20,6 +20,7 @@ import {
   MIGRATE_ONLY_RECORDED,
   type PolicyProject,
   planTo,
+  recordedPolicies,
   schemaOf,
   writePolicyRef,
 } from './database-policies-journey';
@@ -44,7 +45,7 @@ export const DATA_LOSS_PERMITTED_RECORDED = {
   },
 };
 
-/** A database migrated to the base contract, whose marker records `dataLoss: data-loss-permitted`. */
+/** A database migrated to the base contract, whose signature records `dataLoss: data-loss-permitted`. */
 export async function recordedDataLossPermitted(project: PolicyProject): Promise<string> {
   const base = await planTo(project, 'base', 'initial');
   const migrated = await runMigrate(project.ctx);
@@ -54,9 +55,7 @@ export async function recordedDataLossPermitted(project: PolicyProject): Promise
   });
   const recorded = await runMigrate(project.ctx, ['--to', 'production', '--permit-policy-change']);
   expect(recorded.exitCode, `policy-only run: ${recorded.stdout}\n${recorded.stderr}`).toBe(0);
-  expect((await appMarker(project))?.meta).toEqual({
-    policies: DATA_LOSS_PERMITTED_RECORDED,
-  });
+  expect(await recordedPolicies(project)).toEqual(DATA_LOSS_PERMITTED_RECORDED);
   return base;
 }
 
@@ -72,7 +71,7 @@ async function pendingRefWithPolicies(project: PolicyProject) {
 
 interface MigrateJson {
   readonly migrationsApplied: number;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly summary: string;
   readonly databasePoliciesUpdated?: readonly unknown[];
 }
@@ -99,17 +98,16 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
             {
               kind: 'user-choice',
               label:
-                "Make the ref match the database, or have whoever owns the database apply the ref's policies.",
+                "Nothing runs while production declares policies that differ from the database's. Report the difference to whoever owns the database.",
             },
           ],
           meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
         });
-        const marker = await appMarker(project);
         expect({
-          storageHash: marker?.storageHash,
-          meta: marker?.meta,
+          storageHash: (await appSignature(project))?.storageHash,
+          policies: await recordedPolicies(project),
           ledger: await ledgerLength(project),
-        }).toEqual({ storageHash: base, meta: {}, ledger: ledgerBefore });
+        }).toEqual({ storageHash: base, policies: undefined, ledger: ledgerBefore });
         expect(await schemaOf(project)).toEqual(schemaBefore);
       });
     },
@@ -146,9 +144,9 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           ],
         });
         expect({
-          meta: (await appMarker(project))?.meta,
+          policies: await recordedPolicies(project),
           ledger: await ledgerLength(project),
-        }).toEqual({ meta: { policies: DATA_LOSS_PERMITTED_RECORDED }, ledger: ledgerBefore });
+        }).toEqual({ policies: DATA_LOSS_PERMITTED_RECORDED, ledger: ledgerBefore });
       });
     },
     timeout,
@@ -178,11 +176,10 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           meta: { failingSpace: 'app' },
         });
         expect(await ledgerLength(project)).toBe(ledgerBefore);
-        const marker = await appMarker(project);
-        expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
-          storageHash: base,
-          meta: { policies: DATA_LOSS_PERMITTED_RECORDED },
-        });
+        expect({
+          storageHash: (await appSignature(project))?.storageHash,
+          policies: await recordedPolicies(project),
+        }).toEqual({ storageHash: base, policies: DATA_LOSS_PERMITTED_RECORDED });
       });
     },
     timeout,
@@ -205,17 +202,16 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         const document = parseJsonOutput<MigrateJson>(applied);
         expect(document).toMatchObject({
           migrationsApplied: 1,
-          markerHash: next,
+          signatureHash: next,
           databasePoliciesUpdated: [CHANGE_DIFFERENCE],
         });
         expect(document.summary).toMatch(
           /^Applied 1 migration\(s\) \(\d+ operation\(s\)\) across 1 contract space\(s\); policies updated: change: migrate$/,
         );
-        const marker = await appMarker(project);
-        expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
-          storageHash: next,
-          meta: { policies: MIGRATE_ONLY_RECORDED },
-        });
+        expect({
+          storageHash: (await appSignature(project))?.storageHash,
+          policies: await recordedPolicies(project),
+        }).toEqual({ storageHash: next, policies: MIGRATE_ONLY_RECORDED });
       });
     },
     timeout,
@@ -245,9 +241,9 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           databasePoliciesUpdated: [CHANGE_DIFFERENCE],
         });
         expect({
-          meta: (await appMarker(project))?.meta,
+          policies: await recordedPolicies(project),
           ledger: await ledgerLength(project),
-        }).toEqual({ meta: { policies: MIGRATE_ONLY_RECORDED }, ledger: ledgerBefore });
+        }).toEqual({ policies: MIGRATE_ONLY_RECORDED, ledger: ledgerBefore });
       });
     },
     timeout,
@@ -273,18 +269,17 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         const document = parseJsonOutput<MigrateJson>(applied);
         expect({
           migrationsApplied: document.migrationsApplied,
-          markerHash: document.markerHash,
+          signatureHash: document.signatureHash,
           databasePoliciesUpdated: document.databasePoliciesUpdated,
         }).toStrictEqual({
           migrationsApplied: 1,
-          markerHash: next,
+          signatureHash: next,
           databasePoliciesUpdated: undefined,
         });
-        const marker = await appMarker(project);
-        expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toStrictEqual({
-          storageHash: next,
-          meta: {},
-        });
+        expect({
+          storageHash: (await appSignature(project))?.storageHash,
+          policies: await recordedPolicies(project),
+        }).toStrictEqual({ storageHash: next, policies: undefined });
       });
     },
   );
@@ -298,7 +293,12 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         mkdirSync(appRefsDir(project), { recursive: true });
         writeFileSync(
           refPath,
-          JSON.stringify({ hash: base, invariants: [], policies: { change: ['migrat'] } }),
+          JSON.stringify({
+            formatVersion: 1,
+            hash: base,
+            invariants: [],
+            policies: { change: ['migrat'] },
+          }),
         );
 
         const refused = await runMigrate(project.ctx, [

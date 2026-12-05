@@ -34,6 +34,8 @@ A descriptor claims one `(operation, input)` pair, and exactly one component may
 
 Resolution consults them in that order of specificity: an exact codec match, then a trait match, then the input-agnostic entry. That is what lets a target state a general rule and one exception — PostgreSQL's `min`/`max` preserve every `textual` codec's own type *except* `varchar`, whose extremum the database returns as `text`, so `varchar` claims itself exactly and shadows the trait.
 
+Across packages no overload shadows another: when overloads of one operation from two packages reach one codec, whether by an exact codec, a trait or any input, composition fails with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages and the codec. A later release adding an exact overload would otherwise silently change what an extension's overload returns ([ADR 342](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)). Within one package, the order of specificity above decides.
+
 Two codecs may not both claim one input by trait: a codec carrying two claimed traits leaves the result undetermined, and composition fails with `RUNTIME.AMBIGUOUS_AGGREGATE_DESCRIPTOR` rather than picking one. Contribute an exact descriptor for the contested codec, or narrow the traits.
 
 ## Declaring the result
@@ -153,7 +155,20 @@ The rows a contribution settles into decide the call shapes the operation surfac
 
 `count` has both shapes because PostgreSQL declares it over `{ kind: 'any' }` — an input match that answers a call with a value and a call without one — and not because anything special-cases it.
 
-One naming constraint applies. Include reducers install into the ORM collection's own namespace, beside `select`, `where`, `include`, and the rest of the query builder, so an operation may not take a name a built-in collection member already owns; `orm(...)` rejects one that does with `ORM.AGGREGATE_OPERATION_RESERVED`.
+One naming constraint applies. Include reducers install into the ORM collection's own namespace, beside `select`, `where`, `include`, and the rest of the query builder, so an operation may not take the name of a member every collection has in Prisma 8.0; `orm(...)` rejects one that does with `ORM.AGGREGATE_OPERATION_RESERVED`. Those names are a fixed list. A member added to collections in a later 8.x release is not on it, so an operation that already has its name keeps working: its reducer takes the name on the collection, and the new member is not reachable there. An operation also may not take the name of a member every JavaScript object inherits, such as `valueOf` or `toString`; `orm(...)` rejects it with the same error.
+
+```ts
+// `where` is a member every collection has in 8.0: orm(...) throws ORM.AGGREGATE_OPERATION_RESERVED.
+// Both descriptors lower to SQL's sum() so they pass registry assembly; only their names differ.
+const lowerAsSum: SqlAggregateDescriptor['lower'] = ({ expr }) =>
+  FunctionCallExpr.of('sum', expr === undefined ? [] : [expr]);
+const refused: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'where', lower: lowerAsSum };
+
+// Suppose a later 8.x release adds a `percentile` method to collections. An extension that already
+// contributes `percentile` keeps working: its reducer takes the name.
+const kept: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'percentile', lower: lowerAsSum };
+db.orm.public.User.include('posts', (posts) => posts.percentile('views'));
+```
 
 A custom collection class, passed in a client's `collections` option, sits outside that check, and its own members take precedence: a member whose name an operation also carries keeps the name, and the collection installs no reducer for that operation. Where the contract's emitted map declares the operation, TypeScript holds the member to the reducer's signature — the collection surface is the class intersected with the reducer set — so what passes silently is a member the types never promised.
 

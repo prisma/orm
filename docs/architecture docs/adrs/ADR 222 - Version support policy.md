@@ -1,6 +1,6 @@
 # ADR 222 — Version support policy for Prisma Next
 
-**Status:** Accepted — PostgreSQL floor amended by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md); the CLI's copy of the server floors removed by [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md)
+**Status:** Accepted — PostgreSQL floor amended by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md); the CLI's copy of the server floors removed by [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md); when a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30
 **Date:** 2026-05-31
 **Linear:** TML-1810, TML-1809
 
@@ -8,7 +8,11 @@
 
 ## Decision
 
-Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is the latest GA release we test against.** We raise floors freely and only lower them when a concrete user need justifies it. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises.
+Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is a version our tests run against: the latest GA release when the floor is set.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of Node.js, Bun, Deno, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users for Node.js, TypeScript and databases; we hold Bun and Deno to the same rule. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises, so from release 8.0 the tests keep running against each floor version until that floor rises.
+
+For example, the PostgreSQL floor does not rise above 15 in 8.x releases, however many newer PostgreSQL versions come out, for as long as the PostgreSQL project supports PostgreSQL 15, and CI runs PostgreSQL 15 beside any newer version it adds. An 8.x release may raise the Node.js floor above 24 only once the Node.js project no longer supports Node.js 24.
+
+The tests run the floor version today for Node.js, TypeScript and PostgreSQL. They do not for MongoDB, where they run 8.2 and the floor is 8.0, or for Bun and Deno, which CI does not run. The MongoDB packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on that gap yet. It must be closed before those packages become Generally Available.
 
 The ratified floor table:
 
@@ -16,7 +20,7 @@ The ratified floor table:
 |---|---|---|
 | Node.js | `>=24` | `engines.node` on every publishable package |
 | TypeScript | `>=5.9` | optional `peerDependencies.typescript` on every publishable package + source-of-truth constant + drift test |
-| PostgreSQL (server) | `15` (lowered from `17` by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)) | `POSTGRES_MIN_SERVER_VERSION` exported by `@internal/target-postgres/server-version` + `postgres:15` CI service containers + `docker-compose.yaml` |
+| PostgreSQL (server) | `15` (lowered from `17` by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)) | `POSTGRES_MIN_SERVER_VERSION` exported by `@internal/target-postgres/server-version-range` + `postgres:15` CI service containers + `docker-compose.yaml` |
 | MongoDB (server) | `8.0` | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; MMS 11.x downloads 8.2.x by default |
 | Bun | `>=1.2` | documented; runtime detection already exists |
 | Deno | `>=2.0` | documented; runtime detection already exists |
@@ -44,7 +48,7 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 **PostgreSQL 15**: The floor was ratified at 17 (the latest GA release at the time, superseding our previous floor of 14) and lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), which records the feature audit and market context behind the change. The floor is exercised by the `postgres:15` service containers in `.github/workflows/ci.yml`, so it is directly tied to what CI runs.
 
-**MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server` 11.x (catalog-pinned at 11.1.0), which downloads MongoDB 8.2.x by default. The floor is therefore honest — it reflects the exact major version our integration tests run against. The `mongodb` npm driver v7 supports server 8.0; no driver upgrade is required.
+**MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server` 11.x (catalog-pinned at 11.1.0), which downloads MongoDB 8.2.x by default. The floor is therefore the major version our integration tests run against, though not the same release: 8.0 itself is not run. The `mongodb` npm driver v7 supports server 8.0; no driver upgrade is required.
 
 **Bun ≥1.2 / Deno ≥2.0**: These are the first releases of each runtime that we have successfully tested against. Runtime detection already exists in the codebase; no enforcement beyond documentation is needed for now.
 
@@ -72,16 +76,18 @@ The workspace-level source of truth is `MIN_TYPESCRIPT_PEER` in `scripts/validat
 3. Update each package's `peerDependencies.typescript` accordingly.
 4. Run `pnpm install` to reconcile the lockfile.
 
+`typescript` is the only optional peer a published package may declare, and every required peer of a dependency a published package bundles must be one of its own dependencies or peers. Optional peers of a dependency, such as the compression libraries `mongodb` can use, are left to the application. pnpm installs one copy of a package for each way its peers resolve, so an optional peer that resolves differently in two packages of one workspace gives each its own copy of the package, and the `prisma` CLI refuses to run beside a second copy of `@prisma/orm-toolchain` (`CLI.SECOND_PACKAGE_COPY`). `packages/0-shared/publish-surface/test/peer-resolution.test.ts` checks both rules. The `typescript` peer can still split copies: a workspace whose packages resolve different TypeScript versions, such as TypeScript 7 in one package and 5.9 in another, gets one copy of every published package per version. Such a workspace must resolve one TypeScript version for the packages that use Prisma.
+
 ### DB server versions
 
-Each target package is the authoritative source of truth for its database server floor: a constant in its `src/core/server-version.ts`, exported from its `server-version` entry point (`POSTGRES_MIN_SERVER_VERSION`, `MONGO_MIN_SERVER_VERSION`). A target's `package.json` carries no Prisma configuration or metadata; Prisma 8 reads configuration only from `prisma.config.ts`.
+Each target package is the authoritative source of truth for its database server floor: a constant it exports (`MONGO_MIN_SERVER_VERSION` from MongoDB's `server-version` entry point; `POSTGRES_MIN_SERVER_VERSION` from PostgreSQL's `server-version-range` entry point, `src/core/server-version-range.ts`). PostgreSQL's floor is the oldest entry in the target's list of supported versions, and the target's table of the capabilities each version provides has one row for each of those versions, and signing and the migration commands refuse a server older than it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). A target's `package.json` carries no Prisma configuration or metadata; Prisma 8 reads configuration only from `prisma.config.ts`.
 
 `prisma orm init` takes the floor from the facade too. Since [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md), the package's init contribution reads the constant for its `serverRequirement`, and the CLI keeps no copy. There is nothing to drift, so there is no drift test.
 
 The correct sequence for raising a DB floor:
 
 1. Update the constant in the target package's `src/core/server-version.ts`.
-2. Update the test infrastructure to match the new floor. For PostgreSQL, that is the service-container image tags in `.github/workflows/ci.yml` and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so a raised floor needs a version that runs at least the floor.
+2. Update the test infrastructure to match the new floor. For PostgreSQL, that is the service-container image tags in `.github/workflows/ci.yml` and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so set the version it downloads to the new floor.
 
 ---
 

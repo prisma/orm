@@ -9,6 +9,7 @@ import {
   deserializeTestContract,
   getTestContext,
   getTestContract,
+  storedTestContract,
 } from './helpers';
 
 type SoleNamespaceModels<T extends Contract> =
@@ -57,21 +58,14 @@ export function createCollection() {
 export function withReturningCapability(contract: TestContract = baseContract): TestContract {
   return {
     ...contract,
-    capabilities: {
-      ...contract.capabilities,
-      returning: {
-        enabled: true,
-      },
-    },
-  } as TestContract;
+    requiredCapabilities: [...new Set([...contract.requiredCapabilities, 'db.returning'])].sort(),
+  } as unknown as TestContract;
 }
 
 export function withoutDefaultInInsert(contract: TestContract = baseContract): TestContract {
-  const raw = JSON.parse(JSON.stringify(contract)) as Record<string, unknown>;
-  const capabilities = raw['capabilities'] as Record<string, Record<string, unknown>> | undefined;
-  if (capabilities?.['sql']) {
-    delete capabilities['sql']['defaultInInsert'];
-  }
+  const raw = storedTestContract(contract);
+  const capabilities = raw['requiredCapabilities'] as readonly string[] | undefined;
+  raw['requiredCapabilities'] = (capabilities ?? []).filter((key) => key !== 'db.defaultInInsert');
   return deserializeTestContract(raw);
 }
 
@@ -79,11 +73,11 @@ export function withoutCapabilityKeys(
   contract: TestContract,
   keys: readonly string[],
 ): TestContract {
-  const raw = JSON.parse(JSON.stringify(contract)) as Record<string, unknown>;
-  const capabilities = raw['capabilities'] as Record<string, Record<string, unknown>> | undefined;
-  for (const group of Object.values(capabilities ?? {})) {
-    for (const key of keys) delete group[key];
-  }
+  const raw = storedTestContract(contract);
+  const capabilities = raw['requiredCapabilities'] as readonly string[] | undefined;
+  raw['requiredCapabilities'] = (capabilities ?? []).filter(
+    (capability) => !keys.includes(capability.slice(capability.indexOf('.') + 1)),
+  );
   return deserializeTestContract(raw);
 }
 

@@ -1,4 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
+import { convertContractDocument } from '@internal/contract/format-version';
+import { carriesFormatVersion } from '@internal/contract/stored-format';
 import {
   type Contract,
   ContractExecutionSectionSchema,
@@ -25,6 +27,7 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import { computeCheckContentHash, computeIndexContentHash } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import { type Type, type } from 'arktype';
 import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
@@ -59,6 +62,7 @@ import type {
 
 const ControlPolicySchema = type("'managed' | 'tolerated' | 'external' | 'observed'");
 const DomainEnumRefSchema = type({
+  '+': 'reject',
   plane: "'domain'",
   namespaceId: 'string',
   entityKind: "'enum'",
@@ -79,7 +83,8 @@ const StorageTypeInstanceSchema = type
     codecId: 'string',
     dataType: DATA_TYPE_ID_PATTERN,
     'typeParams?': 'Record<string, unknown>',
-  });
+  })
+  .onUndeclaredKey('reject');
 
 /** Document-scoped `storage.types`: codec triples only. */
 const DocumentScopedStorageTypeSchema = StorageTypeInstanceSchema;
@@ -92,6 +97,7 @@ export const ContractEnumSchema = type({
   '+': 'reject',
   codecId: 'string',
   members: type({
+    '+': 'reject',
     name: 'string',
     value: 'string | number | boolean | null | unknown[] | Record<string, unknown>',
   })
@@ -148,10 +154,16 @@ export function createNamespaceEntrySchema(
         Type<unknown>,
         'knownKinds.has(key) guarantees schemas.get(key) is defined'
       >(schemas.get(key));
-      for (const [, value] of Object.entries(innerMap)) {
+      for (const [name, value] of Object.entries(innerMap)) {
         const parsed = entrySchema(value);
         if (parsed instanceof type.errors) {
-          return ctx.reject({ expected: parsed.summary });
+          for (const problem of parsed) {
+            ctx.reject({
+              relativePath: ['entries', key, name, ...problem.path],
+              problem: problem.problem,
+            });
+          }
+          return false;
         }
       }
     }
@@ -464,12 +476,14 @@ const ModelFieldSchema = type({
 });
 
 const ModelStorageFieldSchema = type({
+  '+': 'reject',
   column: 'string',
   'codecId?': 'string',
   'nullable?': 'boolean',
 });
 
 const ModelStorageSchema = type({
+  '+': 'reject',
   table: 'string',
   namespaceId: 'string',
   fields: type({ '[string]': ModelStorageFieldSchema }),
@@ -526,10 +540,11 @@ const ContractEmbedRelationSchema = type({
 const ContractRelationSchema = ContractReferenceRelationSchema.or(ContractEmbedRelationSchema);
 
 const ModelSchema = type({
+  '+': 'reject',
   storage: ModelStorageSchema,
   'fields?': type({ '[string]': ModelFieldSchema }),
   'relations?': type({ '[string]': ContractRelationSchema }),
-  'discriminator?': type({ field: 'string' }),
+  'discriminator?': type({ '+': 'reject', field: 'string' }),
   'variants?': type({ '[string]': CrossReferenceSchema }),
   'base?': CrossReferenceSchema,
   'owner?': 'string',
@@ -554,14 +569,16 @@ export function createSqlContractSchema(
     targetFamily: "'sql'",
     'coreHash?': 'string',
     profileHash: 'string',
-    'capabilities?': 'Record<string, Record<string, boolean>>',
+    'requiredCapabilities?': 'string[]',
     'extensions?': 'Record<string, unknown>',
     'meta?': ContractMetaSchema,
     'defaultControlPolicy?': ControlPolicySchema,
     'roots?': type({ '[string]': CrossReferenceSchema }),
     domain: type({
+      '+': 'reject',
       namespaces: type({
         '[string]': type({
+          '+': 'reject',
           models: type({ '[string]': ModelSchema }),
           'enum?': type({ '[string]': ContractEnumSchema }),
         }),
@@ -618,6 +635,15 @@ export function validateModel(value: unknown): unknown {
   return result;
 }
 
+const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
+
+/** Whether `value` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
+function storesCapabilitiesInAnEarlierForm(value: object): boolean {
+  return (
+    Object.hasOwn(value, 'capabilities') || isPlainRecord(fieldOf(value, 'requiredCapabilities'))
+  );
+}
+
 /**
  * Structural arktype validation of an SQL contract envelope. Internal
  * helper for {@link validateSqlContractFully} — exposed only inside
@@ -649,6 +675,10 @@ function validateSqlContractStructure<T extends Contract<SqlStorage>>(
       `Contract structural validation failed: ${preStructuralProblems.join('; ')}`,
       'structural',
     );
+  }
+
+  if (storesCapabilitiesInAnEarlierForm(value)) {
+    throw new ContractValidationError(WRITTEN_BY_EARLIER_RELEASE, 'structural');
   }
 
   const contractResult = contractSchema(value);
@@ -1134,6 +1164,8 @@ export interface ValidateSqlContractFullyOptions {
  * `ContractValidationError` on the first failure. Returns the
  * validated flat-data shape; IR class hydration happens in the SPI
  * base on top of this helper.
+ *
+ * A value that carries `formatVersion` or the old `schemaVersion` is a stored file: it is read through its format version, and converted to the newest one, before it is validated. A value with neither is an in-memory contract.
  */
 export function validateSqlContractFully<T extends Contract<SqlStorage>>(
   value: unknown,
@@ -1143,13 +1175,15 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
     typeof value === 'object' && value !== null
       ? (() => {
           const {
-            schemaVersion: _,
+            formatVersion: _,
             _generated: _g,
             ...rest
-          } = blindCast<
-            Record<string, unknown>,
-            'non-null object read only to omit wire metadata before structural validation'
-          >(value);
+          } = carriesFormatVersion(value)
+            ? convertContractDocument(value)
+            : blindCast<
+                Record<string, unknown>,
+                'non-null object read only to omit wire metadata before structural validation'
+              >(value);
           return rest;
         })()
       : value;

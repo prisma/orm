@@ -11,7 +11,7 @@ import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-r
 import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -104,7 +104,7 @@ async function withDatabase(fn: (collections: Collections) => Promise<void>): Pr
   const instance = instantiateExecutionStack(stack);
   const { adapter, driver } = instance;
   if (adapter === undefined || driver === undefined) {
-    throw new InternalError('SQLite execution stack is missing its adapter or driver');
+    throw new InvariantError('SQLite execution stack is missing its adapter or driver');
   }
   await driver.connect({ kind: 'path', path });
   const runtime = new SqliteRuntimeImpl({ context, adapter, driver, closeRefusal: undefined });
@@ -373,7 +373,7 @@ describe('integration/nested-mutations on SQLite: create()', () => {
   );
 });
 
-describe('integration/nested-mutations on SQLite: update()', () => {
+describe('integration/nested-mutations on SQLite: updateFirst()', () => {
   it(
     'connects an author, links and unlinks tags, and disconnects a child',
     async () => {
@@ -393,12 +393,12 @@ describe('integration/nested-mutations on SQLite: update()', () => {
         const post = await posts
           .where({ id: 10 })
           .select('id', 'userId')
-          .update({ author: (author) => author.connect({ id: 2 }) });
+          .updateFirst({ author: (author) => author.connect({ id: 2 }) });
         const user = await users
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id').orderBy((tag) => tag['id']!.asc()))
-          .update({
+          .updateFirst({
             name: 'Ada L.',
             tags: (tags) => tags.connect([{ id: 2 }, { id: 1 }]),
           });
@@ -409,11 +409,11 @@ describe('integration/nested-mutations on SQLite: update()', () => {
         const unlinked = await users
           .where({ id: 1 })
           .select('id')
-          .update({ tags: (tags) => tags.disconnect([{ name: 'SQL' }]) });
+          .updateFirst({ tags: (tags) => tags.disconnect([{ name: 'SQL' }]) });
         const orphaned = await users
           .where({ id: 2 })
           .select('id')
-          .update({ posts: (children) => children.disconnect() });
+          .updateFirst({ posts: (children) => children.disconnect() });
 
         expect([unlinked, orphaned]).toEqual([{ id: 1 }, { id: 2 }]);
         expect(rows('select user_id, tag_id from user_tags order by user_id, tag_id')).toEqual([
@@ -440,14 +440,14 @@ describe('integration/nested-mutations on SQLite: update()', () => {
         const unmatched = await posts
           .where({ id: 10 })
           .select('id', 'title', 'userId')
-          .update({
+          .updateFirst({
             title: 'Edited',
             author: (author) => author.disconnect([{ id: 2 }]),
           });
         const matched = await posts
           .where({ id: 10 })
           .select('id', 'title', 'userId')
-          .update({
+          .updateFirst({
             author: (author) => author.disconnect([{ id: 2 }, { id: 1 }]),
           });
 
@@ -484,14 +484,14 @@ describe('integration/nested-mutations on SQLite: update()', () => {
           });
 
         await expect(
-          comments.where({ id: 100 }).update({
+          comments.where({ id: 100 }).updateFirst({
             body: 'Edited',
             // @ts-expect-error
             post: (post) => post.disconnect(),
           }),
         ).rejects.toThrow(refused('post'));
         await expect(
-          posts.where({ id: 10 }).update({
+          posts.where({ id: 10 }).updateFirst({
             title: 'Edited',
             // @ts-expect-error
             comments: (children) => children.disconnect(),
@@ -513,7 +513,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
       await withDatabase(async ({ users, rows }) => {
         const updated = await users
           .where({ id: 9 })
-          .update({ tags: (tags) => tags.create([{ id: 3, name: 'Go' }]) });
+          .updateFirst({ tags: (tags) => tags.create([{ id: 3, name: 'Go' }]) });
 
         expect(updated).toBeNull();
         expect(rows('select id from tags order by id')).toEqual([{ id: 1 }]);
@@ -534,7 +534,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
           posts: (posts) => posts.create({ id: 10, title: 'Taken' }),
         });
 
-        await users.where({ id: 1 }).update({
+        await users.where({ id: 1 }).updateFirst({
           posts: (posts) =>
             posts.create(
               [
@@ -569,7 +569,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
           posts: (posts) => posts.create({ id: 10, title: 'Taken' }),
         });
 
-        await users.where({ id: 1 }).update({
+        await users.where({ id: 1 }).updateFirst({
           posts: (posts) =>
             posts.create(
               [
@@ -608,10 +608,10 @@ describe('integration/nested-mutations on SQLite: update()', () => {
           tags: (tags) => tags.connect({ id: 1 }),
         });
 
-        await posts.where({ id: 30 }).update({
+        await posts.where({ id: 30 }).updateFirst({
           author: (author) => author.create({ id: 7, name: 'New' }, { onConflict: 'connect' }),
         });
-        await users.where({ id: 1 }).update({
+        await users.where({ id: 1 }).updateFirst({
           tags: (tags) => tags.create({ id: 1, name: 'Changed' }, { onConflict: 'connect' }),
         });
 
@@ -651,7 +651,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
           .include('posts', (children) =>
             children.select('id', 'title', 'userId').orderBy((post) => post['id']!.asc()),
           )
-          .update({
+          .updateFirst({
             posts: (children) => [
               children.disconnect(),
               children.create({ id: 30, title: 'Created' }),
@@ -704,7 +704,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
           .include('posts', (posts) =>
             posts.select('id', 'title').orderBy((post) => post['id']!.asc()),
           )
-          .update({
+          .updateFirst({
             posts: (posts) =>
               posts
                 .where((post) => or(post['title']!.eq('Kept'), post['title']!.eq('Draft')))
@@ -740,7 +740,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
           .where({ id: 1 })
           .select('id', 'name')
           .include('posts', (posts) => posts.select('id', 'title'))
-          .update({
+          .updateFirst({
             posts: (posts) =>
               posts
                 .where((post) => or(post['title']!.eq('Kept'), post['title']!.eq('Draft')))
@@ -755,27 +755,27 @@ describe('integration/nested-mutations on SQLite: update()', () => {
   );
 
   it(
-    'where().update() and where().delete() change the first matching post of the parent only',
+    'where().updateFirst() and where().deleteFirst() change the first matching post of the parent only',
     async () => {
       await withDatabase(async (collections) => {
         await seedTwoParents(collections);
         const { users, rows } = collections;
-        const update = (data: Parameters<typeof users.update>[0]) =>
-          users.where({ id: 1 }).select('id', 'name').update(data);
+        const update = (data: Parameters<typeof users.updateFirst>[0]) =>
+          users.where({ id: 1 }).select('id', 'name').updateFirst(data);
 
         const updated = await update({
-          posts: (posts) => posts.where({ title: 'Draft' }).update({ title: 'Published' }),
+          posts: (posts) => posts.where({ title: 'Draft' }).updateFirst({ title: 'Published' }),
         });
         const afterUpdate = rows(postRowsSql);
         const unmatched = await update({
           posts: (posts) => [
-            posts.where({ title: 'Missing' }).update({ title: 'Seen' }),
-            posts.where({ title: 'Missing' }).delete(),
+            posts.where({ title: 'Missing' }).updateFirst({ title: 'Seen' }),
+            posts.where({ title: 'Missing' }).deleteFirst(),
           ],
         });
         const afterUnmatched = rows(postRowsSql);
         const deleted = await update({
-          posts: (posts) => posts.where({ title: 'Kept' }).delete(),
+          posts: (posts) => posts.where({ title: 'Kept' }).deleteFirst(),
         });
 
         expect([updated, unmatched, deleted]).toEqual([
@@ -799,7 +799,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
   );
 
   it(
-    'update() and delete() on a to-one relation change the linked row only when it matches',
+    'updateFirst() and deleteFirst() on a to-one relation change the linked row only when it matches',
     async () => {
       await withDatabase(async ({ users, rows }) => {
         await users.create({
@@ -816,15 +816,15 @@ describe('integration/nested-mutations on SQLite: update()', () => {
 
         await users
           .where({ id: 1 })
-          .update({ profile: (profile) => profile.update({ bio: 'New' }) });
+          .updateFirst({ profile: (profile) => profile.updateFirst({ bio: 'New' }) });
         const afterUpdate = rows(profiles);
         await users
           .where({ id: 1 })
-          .update({ profile: (profile) => profile.where({ bio: 'Old' }).delete() });
+          .updateFirst({ profile: (profile) => profile.where({ bio: 'Old' }).deleteFirst() });
         const afterUnmatched = rows(profiles);
         await users
           .where({ id: 1 })
-          .update({ profile: (profile) => profile.where({ bio: 'New' }).delete() });
+          .updateFirst({ profile: (profile) => profile.where({ bio: 'New' }).deleteFirst() });
 
         expect(afterUpdate).toEqual([
           { id: 100, user_id: 1, bio: 'New' },
@@ -838,7 +838,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
   );
 
   it(
-    'where().update() and where().delete() on a many-to-many relation change the first matching related row only',
+    'where().updateFirst() and where().deleteFirst() on a many-to-many relation change the first matching related row only',
     async () => {
       await withDatabase(async ({ users, rows }) => {
         await users.create({
@@ -853,19 +853,20 @@ describe('integration/nested-mutations on SQLite: update()', () => {
         });
         const tagRows = 'select id, name from tags order by id';
 
-        await users.where({ id: 1 }).update({
-          tags: (tags) => tags.where((tag) => tag['name']!.like('S%')).update({ name: 'Postgres' }),
+        await users.where({ id: 1 }).updateFirst({
+          tags: (tags) =>
+            tags.where((tag) => tag['name']!.like('S%')).updateFirst({ name: 'Postgres' }),
         });
         const afterUpdate = rows(tagRows);
-        await users.where({ id: 1 }).update({
+        await users.where({ id: 1 }).updateFirst({
           tags: (tags) => [
-            tags.where((tag) => tag['name']!.like('X%')).update({ name: 'None' }),
-            tags.where((tag) => tag['name']!.like('X%')).delete(),
+            tags.where((tag) => tag['name']!.like('X%')).updateFirst({ name: 'None' }),
+            tags.where((tag) => tag['name']!.like('X%')).deleteFirst(),
           ],
         });
         const afterUnmatched = rows(tagRows);
-        await users.where({ id: 1 }).update({
-          tags: (tags) => tags.where({ name: 'Go' }).delete(),
+        await users.where({ id: 1 }).updateFirst({
+          tags: (tags) => tags.where({ name: 'Go' }).deleteFirst(),
         });
 
         expect(afterUpdate).toEqual([
@@ -884,7 +885,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
   );
 
   it(
-    'update() and delete() on a relation the parent holds the key for change the linked row only when it matches',
+    'updateFirst() and deleteFirst() on a relation the parent holds the key for change the linked row only when it matches',
     async () => {
       await withDatabase(async ({ users, posts, rows }) => {
         await users.create({
@@ -896,19 +897,19 @@ describe('integration/nested-mutations on SQLite: update()', () => {
         await posts.create({ id: 11, title: 'Unlinked' });
         const linked = posts.where({ id: 10 }).select('id', 'userId');
 
-        await linked.update({
+        await linked.updateFirst({
           title: 'Linked again',
-          author: (author) => author.update({ name: 'Ada L.' }),
+          author: (author) => author.updateFirst({ name: 'Ada L.' }),
         });
         const afterUpdate = rows('select id, name from users order by id');
-        const unmatched = await linked.update({
-          author: (author) => author.where({ name: 'Nobody' }).delete(),
+        const unmatched = await linked.updateFirst({
+          author: (author) => author.where({ name: 'Nobody' }).deleteFirst(),
         });
         const notLinked = await posts
           .where({ id: 11 })
           .select('id', 'userId')
-          .update({ author: (author) => author.delete() });
-        const deleted = await linked.update({ author: (author) => author.delete() });
+          .updateFirst({ author: (author) => author.deleteFirst() });
+        const deleted = await linked.updateFirst({ author: (author) => author.deleteFirst() });
 
         expect(afterUpdate).toEqual([
           { id: 1, name: 'Ada L.' },
@@ -926,7 +927,7 @@ describe('integration/nested-mutations on SQLite: update()', () => {
   );
 
   it(
-    'refuses delete() on a relation the parent holds a required key for, with the rows unchanged',
+    'refuses deleteFirst() on a relation the parent holds a required key for, with the rows unchanged',
     async () => {
       await withDatabase(async ({ users, comments, rows }) => {
         await users.create({
@@ -937,16 +938,16 @@ describe('integration/nested-mutations on SQLite: update()', () => {
         await comments.create({ id: 100, postId: 10, body: 'Hi' });
 
         await expect(
-          comments.where({ id: 100 }).update({
+          comments.where({ id: 100 }).updateFirst({
             body: 'Edited',
             // @ts-expect-error
-            post: (post) => post.delete(),
+            post: (post) => post.deleteFirst(),
           }),
         ).rejects.toThrow(
           expect.objectContaining({
             code: 'ORM.OPERATION_UNSUPPORTED',
             meta: {
-              kind: 'delete',
+              kind: 'deleteFirst',
               relation: 'post',
               reason: 'required-foreign-key',
               model: 'Comment',

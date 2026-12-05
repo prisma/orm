@@ -15,8 +15,8 @@ describe('disconnect on a relation whose foreign key is required', () => {
     const data = { [relation]: (mutator: Disconnectable) => mutator.disconnect() } as never;
     const update =
       modelName === 'Post'
-        ? db.public.Post.where({ id: 1 }).update(data)
-        : db.public.User.where({ id: 1 }).update(data);
+        ? db.public.Post.where({ id: 1 }).updateFirst(data)
+        : db.public.User.where({ id: 1 }).updateFirst(data);
 
     await expect(update).rejects.toThrow(
       expect.objectContaining({

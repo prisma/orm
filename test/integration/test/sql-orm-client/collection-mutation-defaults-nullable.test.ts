@@ -58,7 +58,7 @@ function pslContract() {
   );
   return serializer.deserializeContract({
     ...json,
-    capabilities: { ...json.capabilities, returning: { enabled: true } },
+    requiredCapabilities: [...new Set([...json.requiredCapabilities, 'db.returning'])].sort(),
   });
 }
 

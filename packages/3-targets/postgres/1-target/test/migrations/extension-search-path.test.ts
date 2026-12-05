@@ -57,7 +57,7 @@ function contractDeclaring(extensions: Readonly<Record<string, string>>): Postgr
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -79,7 +79,7 @@ function liveDatabase(
         }),
     ),
     existingSchemas: ['public', 'extensions'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -94,6 +94,7 @@ function verify(contract: Contract<SqlStorage>, schema: PostgresDatabaseSchemaNo
     frameworkComponents: postgresTypeComponents,
     diffSchema: diffPostgresSchema,
     granularityOf: postgresDiffSubjectGranularity,
+    databaseCapabilitiesNotProvided: undefined,
   });
 }
 
@@ -354,8 +355,8 @@ describe('planning an application beside a pack that declares the extension', ()
       conflicts: [
         {
           kind: 'unsupportedOperation',
-          summary: `Extension "vector" is declared in namespace "${namespaceId}" by this contract, and an extension pack declares it in namespace "unbound".`,
-          why: 'Remove this declaration from the contract; the pack installs the extension.',
+          summary: `Database extension "vector" is declared in namespace "${namespaceId}" by this contract, and an extension declares it in namespace "unbound".`,
+          why: 'Remove this declaration from the contract source; then run `prisma contract emit`; then run the command again. The extension that declares database extension "vector" installs it.',
         },
       ],
     });

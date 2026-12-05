@@ -15,7 +15,10 @@ import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sqlFamilyDescriptor from '@internal/family-sql/control';
 import { createControlStack, storageHashHex } from '@internal/framework-components/control';
-import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import {
+  contractSnapshotDir,
+  singleLineDeclarations,
+} from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
 import postgres from '@internal/postgres/runtime';
@@ -68,7 +71,7 @@ export function postgresStorageHash(storage: {
 }): string {
   return computeStorageHash({
     ...storage,
-    ...new PostgresContractSerializer().hashCanonicalizationHooks,
+    normalizeStorage: new PostgresContractSerializer().normalizeStorage,
   });
 }
 
@@ -205,7 +208,7 @@ export async function inferPostgresNamespacePsl(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -227,4 +230,9 @@ export async function inferPostgresNamespacePsl(
   } finally {
     await driver.close();
   }
+}
+
+/** The contract snapshot store's single-line form of a `contract.d.ts`, as the CLI writes it. */
+export function snapshotDeclarations(text: string): string {
+  return singleLineDeclarations(text);
 }

@@ -1,6 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import type { Contract } from '@internal/contract/types';
-import { type } from 'arktype';
+import { contributedSchemaIssues } from '@internal/framework-components/codec';
 import { contractError } from './contract-errors';
 import type { IndexTypeEntry, IndexTypeRegistry } from './index-types';
 import type { SqlStorage } from './types';
@@ -28,11 +28,13 @@ export function validateIndexTypes(
             'storage',
           );
         }
-        const optionsValue = index.options ?? {};
-        const result = entry.options(optionsValue);
-        if (result instanceof type.errors) {
+        const issues = contributedSchemaIssues(entry.options, index.options ?? {}, {
+          description: `The options validator of index type "${index.type}"`,
+          meta: { indexType: index.type },
+        });
+        if (issues !== undefined) {
           throw new ContractValidationError(
-            `Namespace "${namespaceId}" table "${tableName}" index "${index.name}" has invalid options for type "${index.type}": ${result.summary}`,
+            `Namespace "${namespaceId}" table "${tableName}" index "${index.name}" has invalid options for type "${index.type}": ${issues.map((issue) => issue.message).join('\n')}`,
             'storage',
           );
         }

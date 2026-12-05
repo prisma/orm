@@ -1,3 +1,8 @@
+import {
+  NEWEST_CONTRACT_FORMAT_VERSION,
+  type NewestContractFormatVersion,
+} from '@internal/contract/format-version';
+import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
 import type { ContractModel } from '@internal/contract/types';
 import {
   removedDomainKeyProblems,
@@ -18,34 +23,19 @@ import {
   resolveMongoToOneRelationFields,
   validateMongoStorage,
 } from '@internal/mongo-contract';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
 import { composeMongoEntityKinds } from '@internal/mongo-contract/entity-kinds';
+import { normalizeMongoDomain, normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { blindCast } from '@internal/utils/casts';
-import type { JsonObject } from '@internal/utils/json';
-import { structuredError } from '@internal/utils/structured-error';
+import type { JsonObject, JsonValue } from '@internal/utils/json';
+import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 import { type as arktypeType, type Type } from 'arktype';
 
-/**
- * Mongo family `ContractSerializer` abstract base. Owns the family-shared
- * deserialization pipeline:
- *
- * 1. Structural validation against the Mongo contract arktype schema
- *    (`MongoContractSchema`).
- * 2. Framework-shared domain validation (`validateContractDomain`).
- * 3. Family-shared storage validation (`validateMongoStorage`).
- *
- * The validated value is handed to the target via the
- * `constructTargetContract` hook, which wraps the plain-JSON shape in
- * the family-layer `MongoStorage` class instance (carrying the
- * target-supplied `namespaces` map). Targets that need to add
- * structural checks beyond the family default can override
- * `parseMongoContractStructure`.
- *
- * Default `serializeContract` is identity over the contract — Mongo
- * target classes carry JSON-clean fields by construction, so the value
- * can be `JSON.stringify`'d directly. Targets that need on-the-way-out
- * canonicalization override `serializeContract`.
- */
+/** One version of the `contract.json` format: its parser and its printer. The in-memory contract is the same for every version. */
+interface MongoContractFormat<TContract> {
+  parse(document: unknown): TContract;
+  print(contract: TContract): JsonObject;
+}
+
 /**
  * A `contract.json` written before to-one relations recorded `nullable` (rc.9 and earlier)
  * loads with the flag derived from the model: nullable when any local field is nullable or is
@@ -68,6 +58,48 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
   return { ...contract, domain };
 }
 
+const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
+
+/** Whether `json` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
+function storesCapabilitiesInAnEarlierForm(json: object): boolean {
+  const required: unknown = Reflect.get(json, 'requiredCapabilities');
+  return (
+    Object.hasOwn(json, 'capabilities') ||
+    (typeof required === 'object' && required !== null && !Array.isArray(required))
+  );
+}
+
+/** Refuses required capabilities this release cannot read: stored by an earlier release or a development build in an earlier form. */
+function assertRequiredCapabilitiesReadable(json: unknown): void {
+  if (typeof json !== 'object' || json === null) return;
+  if (storesCapabilitiesInAnEarlierForm(json)) {
+    throw structuredError('CONTRACT.VALIDATION_FAILED', WRITTEN_BY_EARLIER_RELEASE);
+  }
+}
+
+/**
+ * Mongo family `ContractSerializer` abstract base. Owns the family-shared
+ * deserialization pipeline:
+ *
+ * 1. Structural validation against the Mongo contract arktype schema
+ *    (`MongoContractSchema`).
+ * 2. Framework-shared domain validation (`validateContractDomain`).
+ * 3. Family-shared storage validation (`validateMongoStorage`).
+ *
+ * The validated value is handed to the target via the
+ * `constructTargetContract` hook, which wraps the plain-JSON shape in
+ * the family-layer `MongoStorage` class instance (carrying the
+ * target-supplied `namespaces` map). Targets that need to add
+ * structural checks beyond the family default can override
+ * `parseMongoContractStructure`.
+ *
+ * `deserializeContract` reads the file's format version first and hands the
+ * file to the unit for that version; `serializeContract` prints the
+ * version this release writes. The version 1 printer is identity over the
+ * contract — Mongo target classes carry JSON-clean fields by construction,
+ * so the value can be `JSON.stringify`'d directly. Targets that need
+ * on-the-way-out canonicalization override `printContractV1`.
+ */
 export abstract class MongoContractSerializerBase<TContract>
   implements ContractSerializer<TContract>
 {
@@ -85,34 +117,52 @@ export abstract class MongoContractSerializerBase<TContract>
         : undefined;
   }
 
+  private readonly contractFormats: Readonly<
+    Record<NewestContractFormatVersion, MongoContractFormat<TContract>>
+  > = {
+    1: {
+      parse: (document) => this.parseContractV1(document),
+      print: (contract) => {
+        const printed = this.printContractV1(contract);
+        return {
+          formatVersion: 1,
+          ...printed,
+          domain: blindCast<
+            JsonValue,
+            'the domain normal form only leaves fields out of the printed JSON domain'
+          >(normalizeMongoDomain(printed['domain'])),
+        };
+      },
+    },
+  };
+
   deserializeContract<T extends TContract = TContract>(json: unknown): T {
-    const validated = this.parseMongoContractStructure(json);
-    return this.constructTargetContract(validated) as T;
+    const { formatVersion, document } = readStoredDocument(json, CONTRACT_FORMAT);
+    return blindCast<T, 'targets construct the contract subtype their callers request'>(
+      this.contractFormats[formatVersion].parse(document),
+    );
   }
 
   serializeContract(contract: TContract): JsonObject {
-    // Mongo contract class fields are JSON-clean by construction; the
-    // cast asserts that. Targets that need to canonicalize on the way
-    // out override this method.
-    return contract as unknown as JsonObject;
+    return this.contractFormats[NEWEST_CONTRACT_FORMAT_VERSION].print(contract);
   }
 
-  /**
-   * Preserve empty `collections` maps and per-collection payloads. Mongo
-   * collections legitimately serialize empty (a declared collection with no
-   * schema is valid); SQL tables never do — that asymmetry lives here rather
-   * than in the family-agnostic canonicalizer.
-   */
-  shouldPreserveEmpty = mongoContractCanonicalizationHooks.shouldPreserveEmpty;
+  protected parseContractV1(document: unknown): TContract {
+    const { formatVersion: _, ...contract } = blindCast<
+      Record<string, unknown>,
+      'readFormatVersion accepted the document, so it is a plain object'
+    >(document);
+    return this.constructTargetContract(this.parseMongoContractStructure(contract));
+  }
 
-  // No hashCanonicalizationHooks: the Mongo emit pipeline hashes a projection
-  // of storage (`{ id, collections }` per namespace), not the persisted
-  // `{ id, entries: { collection } }` shape, so the published hash cannot be
-  // recomputed from a snapshot's content. Mongo snapshots therefore read
-  // without content verification until the hash covers the persisted shape.
-  // Snapshots written before ADR 317 were rewritten in place with index names
-  // and keep their old hash, which markers, the ledger and migration from/to
-  // name, so a future content check must accept them.
+  /** The contract in version 1 of the file format, without the `formatVersion` field. */
+  protected printContractV1(contract: TContract): JsonObject {
+    return blindCast<JsonObject, 'Mongo contract class fields are JSON-clean by construction'>(
+      contract,
+    );
+  }
+
+  readonly normalizeStorage = normalizeMongoStorage;
 
   /**
    * Family-shared structural validation: parse against the Mongo
@@ -126,7 +176,7 @@ export abstract class MongoContractSerializerBase<TContract>
    * `storage.namespaces[namespaceId].entries.collection[collectionName]` (each value is a
    * `MongoCollection`, with nested `MongoIndex` / `MongoValidator` /
    * `MongoCollectionOptions` constructed by the `MongoCollection` constructor).
-   * The rest of the contract envelope (models, capabilities, …)
+   * The rest of the contract envelope (models, required capabilities, …)
    * remains in plain-JSON form; those IR layers are handled by sibling
    * subsystems and don't sit behind this SPI.
    */
@@ -138,6 +188,7 @@ export abstract class MongoContractSerializerBase<TContract>
         `Contract structural validation failed: ${removedKeys.join('; ')}`,
       );
     }
+    assertRequiredCapabilitiesReadable(json);
     const schema = this.contractSchema ?? MongoContractSchema;
     const parsed = schema(json);
     if (parsed instanceof arktypeType.errors) {

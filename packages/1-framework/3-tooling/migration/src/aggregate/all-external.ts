@@ -15,7 +15,7 @@ function isControlPolicy(value: unknown): value is ControlPolicy {
  * contract's `defaultControlPolicy` otherwise. A contract with no storage
  * elements is vacuously all-external.
  *
- * This is the precondition for advancing a contract space's marker without
+ * This is the precondition for advancing a contract space's signature without
  * any migrations (the declared-state resolution the db-init aggregate
  * planner and `migrate` share): only when nothing in the space is
  * Prisma 8-managed can the storage structure be correct without a

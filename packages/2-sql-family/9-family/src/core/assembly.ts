@@ -7,7 +7,7 @@ import { assertUniqueCodecOwner } from '@internal/framework-components/control';
 import { findSqlDataTypeCollision, isSqlDataType } from '@internal/sql-contract/data-type';
 import { assertNothingCastsFromSqlExpression } from '@internal/sql-contract/sql-expression';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { CodecControlHooks } from './migrations/types';
 
 type CodecControlHooksMap = Record<string, CodecControlHooks>;
@@ -87,11 +87,11 @@ export function enforceSqlDataTypeInvariants(
   if (collision !== undefined) {
     const { first, second, claims } = collision;
     if (claims.by === 'kind') {
-      throw new InternalError(
+      throw new InvariantError(
         `The ${describe(first)} and the ${describe(second)} both claim the kind "${claims.kind}".`,
       );
     }
-    throw new InternalError(
+    throw new InvariantError(
       `The ${describe(first)} claims the text "${claims.first}", which collides with the text "${claims.second}" claimed by the ${describe(second)}.`,
     );
   }
@@ -104,7 +104,7 @@ export function enforceSqlDataTypeInvariants(
     if (storage !== undefined && isSqlDataType(storage)) {
       const further = storage.sql.storedAs;
       if (further === undefined) continue;
-      throw new InternalError(
+      throw new InvariantError(
         `${capitalized(describe(type))} is stored as "${storage.id}", which is itself stored as "${further}". Name "${further}" as the type it is stored as.`,
       );
     }
@@ -118,7 +118,7 @@ export function enforceSqlDataTypeInvariants(
   for (const codec of codecDescriptors) {
     const represented = declaredById.get(codec.dataType)?.type;
     if (represented === undefined || isSqlDataType(represented)) continue;
-    throw new InternalError(
+    throw new InvariantError(
       `Codec "${codec.codecId}" represents ${describe(represented)}, which is not a SQL data type. In a SQL stack a codec represents a column's type, so its data type is declared with sqlDataType.`,
     );
   }

@@ -63,10 +63,10 @@ describe('Mongo Int64 and Decimal128 fields', () => {
 
         await db.authors
           .where({ role: 'USER' })
-          .update((u) => [u.karma.inc(3n), u.balance.mul('2')]);
+          .updateFirst((u) => [u.karma.inc(3n), u.balance.mul('2')]);
         await db.authors
           .where({ role: 'USER' })
-          .update((u) => [u.karma.mul(2n), u.balance.inc('0.5')]);
+          .updateFirst((u) => [u.karma.mul(2n), u.balance.inc('0.5')]);
 
         expect(await db.authors.where({ role: 'USER' }).first()).toMatchObject({
           karma: (2n ** 60n + 3n) * 2n,

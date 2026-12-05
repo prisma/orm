@@ -9,7 +9,7 @@ import type { ContractSpace, ControlStack } from '@internal/framework-components
 import { createControlStack } from '@internal/framework-components/control';
 import { flatPslModels } from '@internal/framework-components/psl-ast';
 import { printPsl } from '@internal/psl-printer';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -47,7 +47,7 @@ function tree(namespaces: Record<string, PostgresNamespaceSchemaNode>) {
     namespaces,
     roles: [],
     existingSchemas: Object.keys(namespaces),
-    pgVersion: '',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -87,7 +87,7 @@ function describedContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -147,7 +147,7 @@ function describedContractWithModel(options: {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -517,12 +517,10 @@ function buildExtensionWithPublicTable(
   const table = { columns: {}, uniques: [], indexes: [], foreignKeys: [] };
 
   const hash = computeStorageHash({
-    target: TARGET,
-    targetFamily: TARGET_FAMILY,
     storage: {
       namespaces: { public: { id: 'public', entries: { table: { [tableName]: table } } } },
     },
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
 
   const contract: Contract<SqlStorage> = {
@@ -530,7 +528,7 @@ function buildExtensionWithPublicTable(
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),
@@ -549,7 +547,7 @@ function buildExtensionWithPublicTable(
     targetId: TARGET,
     version: '0.0.1',
     contractSpace: {
-      contractJson: contract,
+      contractJson: Object.assign(contract, { formatVersion: 1 }),
       migrations: [],
       headRef: { hash, invariants: [] },
     } satisfies ContractSpace<Contract<SqlStorage>>,

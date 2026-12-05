@@ -18,7 +18,7 @@ const HASH_A = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const HASH_B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
 function makeContract(storageHash: string, extra: Record<string, unknown> = {}): unknown {
-  return { storage: { storageHash }, ...extra };
+  return { formatVersion: 1, storage: { storageHash }, ...extra };
 }
 
 function makeMetadata(args: {
@@ -112,10 +112,7 @@ describe('runContractSpaceSeedPhase', () => {
     expect(record.newMigrationDirs).toEqual([]);
   });
 
-  it('leaves the store snapshot untouched (write-if-absent) when descriptor hash matches on-disk head', async () => {
-    // Pre-write the store entry at HASH_A. The seed phase re-emits
-    // `refs/head.json` unconditionally, but the store's write-if-absent
-    // semantics mean an already-populated hash directory is left as-is.
+  it('leaves the store snapshot untouched when it already holds the descriptor contract', async () => {
     await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
       contract: makeContract(HASH_A, { v: 1 }),
       contractDts: '// first write\n',
@@ -141,6 +138,37 @@ describe('runContractSpaceSeedPhase', () => {
       'utf-8',
     );
     expect(dts).toBe('/* first write */\n');
+  });
+
+  it('reports action=updated, listing the snapshot, when only the head snapshot differs from the descriptor', async () => {
+    await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
+      contract: makeContract(HASH_A, { target: 'mysql' }),
+      contractDts: '\n',
+      headRef: { hash: HASH_A, invariants: [] },
+    });
+
+    const out = await runContractSpaceSeedPhase({
+      migrationsDir,
+      extensions: [
+        {
+          id: 'cipherstash',
+          contractSpace: {
+            contractJson: makeContract(HASH_A, { target: 'mariadb' }),
+            headRef: { hash: HASH_A, invariants: [] },
+            migrations: [],
+          },
+        },
+      ],
+    });
+
+    expect(out.seeded).toMatchObject([
+      {
+        action: 'updated',
+        priorHash: HASH_A,
+        newHash: HASH_A,
+        writtenPaths: [contractSnapshotDir(migrationsDir, HASH_A)],
+      },
+    ]);
   });
 
   it('reports action=updated when descriptor hash differs from on-disk head', async () => {
@@ -172,6 +200,57 @@ describe('runContractSpaceSeedPhase', () => {
 
     const head = await readContractSpaceHeadRef(migrationsDir, 'cipherstash');
     expect(head?.hash).toBe(HASH_B);
+  });
+
+  describe('over a head ref it cannot read', () => {
+    const cipherstash = {
+      id: 'cipherstash',
+      contractSpace: {
+        contractJson: makeContract(HASH_A),
+        headRef: { hash: HASH_A, invariants: [] },
+        migrations: [],
+      },
+    };
+    const headRefPath = () =>
+      join(spaceMigrationDirectory(migrationsDir, 'cipherstash'), 'refs', 'head.json');
+
+    it.each([
+      ['not JSON', '{ nope'],
+      [
+        'a hash that is not a contract hash',
+        JSON.stringify({ formatVersion: 1, hash: `sha256:${HASH_A}`, invariants: [] }),
+      ],
+    ])(
+      'writes the head ref again over one that is %s, and reports action=updated',
+      async (_, content) => {
+        await mkdir(join(spaceMigrationDirectory(migrationsDir, 'cipherstash'), 'refs'), {
+          recursive: true,
+        });
+        await writeFile(headRefPath(), content);
+
+        const out = await runContractSpaceSeedPhase({ migrationsDir, extensions: [cipherstash] });
+
+        expect(out.seeded).toMatchObject([{ action: 'updated', priorHash: null, newHash: HASH_A }]);
+        expect(await readContractSpaceHeadRef(migrationsDir, 'cipherstash')).toEqual({
+          hash: HASH_A,
+          invariants: [],
+        });
+      },
+    );
+
+    it('refuses a head ref in a format version this release does not read', async () => {
+      await mkdir(join(spaceMigrationDirectory(migrationsDir, 'cipherstash'), 'refs'), {
+        recursive: true,
+      });
+      await writeFile(
+        headRefPath(),
+        JSON.stringify({ formatVersion: 2, hash: HASH_A, invariants: [] }),
+      );
+
+      await expect(
+        runContractSpaceSeedPhase({ migrationsDir, extensions: [cipherstash] }),
+      ).rejects.toMatchObject({ code: 'MIGRATION.FORMAT_VERSION_NEWER' });
+    });
   });
 
   it('materialises every descriptor-shipped migration package not yet on disk', async () => {

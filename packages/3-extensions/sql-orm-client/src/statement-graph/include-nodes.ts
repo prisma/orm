@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveRowIdentityColumns } from '../collection-contract';
 import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-dispatch';
 import { projectTableColumn } from '../mutation-statements';
@@ -88,7 +88,7 @@ export function hiddenColumnsOf(graph: Graph, id: NodeId, state: CollectionState
   const childEdges = [children ?? []].flat();
   const [parentEdge] = [left ?? []].flat();
   if (parentEdge === undefined) {
-    throw new InternalError(`NestJoin ${id} has no parent rows`);
+    throw new InvariantError(`NestJoin ${id} has no parent rows`);
   }
   const readStates = new Map(
     state.includes.flatMap(relatedReadsOf).map(({ name, include }) => [name, include.nested]),

@@ -1,4 +1,4 @@
-import type { StorageHashBase } from '@internal/contract/types';
+import { profileHash, type StorageHashBase } from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import {
@@ -15,7 +15,6 @@ import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { PostgresSchema } from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { postgresAdapterCapabilities } from '../src/core/capabilities';
 import { renderLoweredSql } from '../src/core/sql-renderer';
 import type { PostgresContract } from '../src/core/types';
 
@@ -34,9 +33,9 @@ const userTableInput = {
 const publicContract = {
   target: 'postgres',
   targetFamily: 'sql',
-  profileHash: 'test-profile',
+  profileHash: profileHash('test-profile'),
   roots: {},
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: new SqlStorage({
@@ -60,7 +59,6 @@ describe('renderLoweredSql namespace qualification', () => {
       publicContract,
       postgresCodecDescriptorRegistry,
       postgresDataTypeLookup,
-      postgresAdapterCapabilities,
     ).sql;
     expect(selectSql).toBe('SELECT "user"."id" AS "id" FROM "public"."user"');
 
@@ -69,7 +67,6 @@ describe('renderLoweredSql namespace qualification', () => {
       publicContract,
       postgresCodecDescriptorRegistry,
       postgresDataTypeLookup,
-      postgresAdapterCapabilities,
     ).sql;
     expect(deleteSql).toContain('DELETE FROM "public"."user"');
   });

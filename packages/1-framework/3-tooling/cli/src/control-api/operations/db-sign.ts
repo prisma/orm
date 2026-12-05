@@ -1,13 +1,14 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ChangeStrategy,
+  ContractSignatureHashes,
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
-  MarkerHashes,
   SpaceDatabasePoliciesConflict,
-  SpaceSignature,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -21,8 +22,9 @@ import {
 } from '@internal/migration-tools/aggregate';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { errorDatabasePoliciesMovedDuringSign } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
@@ -44,37 +46,94 @@ export interface ExecuteDbSignOptions<TFamilyId extends string, TTargetId extend
   readonly verifySnapshotContent?: SnapshotContentVerifier;
   /** The command line the advice of a refusal repeats. */
   readonly invocation: CliInvocation;
+  /** Sign even when the database's change policy permits only migrations. Every other check still applies, and the recorded policies are kept. */
+  readonly force?: boolean;
   readonly onProgress?: OnControlProgress;
 }
 
-/** A space `db sign` did not sign because the live schema does not satisfy its contract; its marker is left as it was. */
+/** A space `db sign` did not sign because the live schema does not satisfy its contract; its signature is left as it was. */
 export interface DbSignSpaceFailure {
   readonly space: string;
   readonly status: 'failed';
-  readonly contract: MarkerHashes;
+  readonly contract: ContractSignatureHashes;
   readonly schema: VerifyDatabaseSchemaResult;
 }
 
-/** A space `db sign` refused because its head ref requires invariants its marker does not record; only `db migrate` can provide them. `schema` is present when the live schema does not satisfy the space's contract either. */
+/** A space `db sign` refused because its head ref requires invariants its contract signature does not record; only `db migrate` can provide them. `schema` is present when the live schema does not satisfy the space's contract either. */
 export interface DbSignSpaceMissingInvariants {
   readonly space: string;
   readonly status: 'missing-invariants';
-  readonly contract: MarkerHashes;
+  readonly contract: ContractSignatureHashes;
   readonly missingInvariants: readonly string[];
   readonly schema?: VerifyDatabaseSchemaResult;
 }
 
 /**
- * What `db sign` did with one contract space: what the family's signing did to its marker ({@link SpaceSignature}), `failed` when the live schema does not satisfy the space's contract, or `missing-invariants` when its marker lacks invariants its head ref requires.
+ * What `db sign` did with one contract space: what the family's signing did to its signature ({@link SpaceSignOutcome}), `failed` when the live schema does not satisfy the space's contract, or `missing-invariants` when its signature lacks invariants its head ref requires.
  */
 export type DbSignSpaceOutcome =
-  | Exclude<SpaceSignature, SpaceDatabasePoliciesConflict>
+  | Exclude<SpaceSignOutcome, SpaceDatabasePoliciesConflict>
   | DbSignSpaceFailure
   | DbSignSpaceMissingInvariants;
+
+type KnownSpaceSignOutcome = Exclude<
+  SpaceSignOutcome,
+  { readonly status: FutureCase } | { readonly reason: FutureCase }
+>;
+
+/** The outcomes this release's {@link executeDbSign} returns: it refuses an outcome it does not know. */
+export type KnownDbSignSpaceOutcome = Exclude<
+  DbSignSpaceOutcome,
+  { readonly status: FutureCase } | { readonly reason: FutureCase }
+>;
+
+/** The outcome, or what it says that this release does not know: a family of a later release may report one. */
+function outcomeOrUnknownText(outcome: SpaceSignOutcome): KnownSpaceSignOutcome | string {
+  switch (outcome.status) {
+    case 'created':
+    case 'updated':
+    case 'unchanged':
+      return outcome;
+    case 'conflict': {
+      if (outcome.reason === 'storageHash' || outcome.reason === 'databasePolicies') {
+        return outcome;
+      }
+      const later: FutureCase = outcome.reason;
+      return `a signature conflict for the reason "${later}"`;
+    }
+    default: {
+      const later: FutureCase = outcome.status;
+      return `the outcome "${later}"`;
+    }
+  }
+}
+
+/** The outcome {@link executeDbSign} returned, as this release's own code reads it. */
+export function knownDbSignSpaceOutcome(outcome: DbSignSpaceOutcome): KnownDbSignSpaceOutcome {
+  switch (outcome.status) {
+    case 'created':
+    case 'updated':
+    case 'unchanged':
+    case 'failed':
+    case 'missing-invariants':
+      return outcome;
+    case 'conflict': {
+      if (outcome.reason === 'storageHash') return outcome;
+      const later: FutureCase = outcome.reason;
+      throw new InvariantError(`db sign returned a signature conflict for the reason "${later}".`);
+    }
+    default: {
+      const later: FutureCase = outcome.status;
+      throw new InvariantError(`db sign returned the outcome "${later}".`);
+    }
+  }
+}
 
 export interface ExecuteDbSignSuccess {
   /** The app space first, then each extension space in declaration order. */
   readonly spaces: readonly DbSignSpaceOutcome[];
+  /** The database's change policy in force: the one it records, or the default when it records none. */
+  readonly changePolicy: readonly ChangeStrategy[];
 }
 
 export type ExecuteDbSignResult = Result<ExecuteDbSignSuccess, CliStructuredError>;
@@ -101,6 +160,7 @@ export async function executeDbSign<TFamilyId extends string, TTargetId extends 
     aggregate: loaded.value,
     frameworkComponents: options.frameworkComponents,
     invocation: options.invocation,
+    ...ifDefined('force', options.force),
     ...ifDefined('onProgress', options.onProgress),
   });
 }
@@ -112,57 +172,61 @@ export interface SignContractSpacesOptions<TFamilyId extends string, TTargetId e
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
   /** The command line the advice of a refusal repeats. */
   readonly invocation: CliInvocation;
+  /** Sign even when the database's change policy permits only migrations. Every other check still applies, and the recorded policies are kept. */
+  readonly force?: boolean;
   readonly onProgress?: OnControlProgress;
 }
 
-function markerHashes(marker: ContractMarkerRecord | undefined): MarkerHashes | null {
-  return marker === undefined
+function signatureHashes(
+  signature: ContractSignatureRecord | undefined,
+): ContractSignatureHashes | null {
+  return signature === undefined
     ? null
-    : { storageHash: marker.storageHash, profileHash: marker.profileHash };
+    : { storageHash: signature.storageHash, profileHash: signature.profileHash };
 }
 
 function missingInvariants(
   space: AggregateContractSpace,
-  marker: ContractMarkerRecord | undefined,
+  signature: ContractSignatureRecord | undefined,
 ): readonly string[] {
-  const recorded = new Set(marker?.invariants ?? []);
+  const recorded = new Set(signature?.invariants ?? []);
   return requireHeadRef(space)
     .invariants.filter((id) => !recorded.has(id))
     .sort();
 }
 
-function contractHashes(space: AggregateContractSpace): MarkerHashes {
+function contractHashes(space: AggregateContractSpace): ContractSignatureHashes {
   const contract = space.contract();
   return { storageHash: contract.storage.storageHash, profileHash: contract.profileHash };
 }
 
 /**
- * Reads every space's marker, verifies every contract space of the aggregate against the live schema without strict mode, then writes the marker of every space that verified in one call to the family, each only while it still holds the hashes read here. A space that fails verification is reported with its schema result and keeps its marker; a space whose marker another process wrote in the meantime is reported as a conflict and keeps that marker. The family gets the spaces in the order `migrate` applies them ({@link spacesInApplyOrder}).
+ * Reads every space's signature, verifies every contract space of the aggregate against the live schema without strict mode, then writes the signature of every space that verified in one call to the family, each only while it still holds the hashes read here. A space that fails verification is reported with its schema result and keeps its signature; a space whose signature another process wrote in the meantime is reported as a conflict and keeps that signature. The family gets the spaces in the order `migrate` applies them ({@link spacesInApplyOrder}).
  *
- * A space whose head ref requires invariants its marker does not record is refused and keeps its marker, since only running the migrations that provide them can record them.
+ * A space whose head ref requires invariants its contract signature does not record is refused and keeps its signature, since only running the migrations that provide them can record them.
  */
 export async function signContractSpaces<TFamilyId extends string, TTargetId extends string>(
   options: SignContractSpacesOptions<TFamilyId, TTargetId>,
 ): Promise<ExecuteDbSignResult> {
   const { driver, familyInstance, aggregate, frameworkComponents, onProgress } = options;
-  const markers = await familyInstance.readAllMarkers({ driver });
+  const signatures = await familyInstance.readAllSignatures({ driver });
   const appSpaceId = aggregate.app.spaceId;
-  const inForce = markers.has(appSpaceId)
-    ? databasePoliciesInForce(markers, appSpaceId, familyInstance.markerLocation)
-    : undefined;
-  if (inForce !== undefined) {
-    const permitted = checkRunPolicies({
-      command: 'db sign',
-      app: appSpaceOf(aggregate),
-      markers,
-      inForce,
-      ref: undefined,
-      permitPolicyChange: false,
-      targetHash: aggregate.app.contract().storage.storageHash,
-      invocation: options.invocation,
-    });
-    if (!permitted.ok) return notOk(permitted.failure);
-  }
+  const inForce = databasePoliciesInForce(
+    await familyInstance.readDatabaseConfig({ driver }),
+    familyInstance.databaseConfigLocation,
+  );
+  const permitted = checkRunPolicies({
+    command: 'db sign',
+    app: appSpaceOf(aggregate),
+    signatures,
+    inForce,
+    ref: undefined,
+    permitPolicyChange: false,
+    overrideChangePolicy: options.force === true,
+    targetHash: aggregate.app.contract().storage.storageHash,
+    invocation: options.invocation,
+  });
+  if (!permitted.ok) return notOk(permitted.failure);
 
   const schemaIntrospection = await runIntrospection({
     action: 'dbSign',
@@ -173,7 +237,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   });
   const verified = verifyMigration({
     aggregate,
-    markersBySpaceId: markers,
+    signaturesBySpaceId: signatures,
     schemaIntrospection,
     mode: 'lenient',
     verifySchemaForSpace: (schema, space) =>
@@ -197,7 +261,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const schemaOf = (space: AggregateContractSpace): VerifyDatabaseSchemaResult => {
     const schema = verified.value.schemaCheck.perSpace.get(space.spaceId);
     if (schema === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `the aggregate verifier returned no schema result for contract space "${space.spaceId}"`,
       );
     }
@@ -207,7 +271,8 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const missingBySpace = new Map(
     allSpaces
       .map(
-        (space) => [space.spaceId, missingInvariants(space, markers.get(space.spaceId))] as const,
+        (space) =>
+          [space.spaceId, missingInvariants(space, signatures.get(space.spaceId))] as const,
       )
       .filter(([, missing]) => missing.length > 0),
   );
@@ -216,32 +281,55 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     .map((space) => ({
       space: space.spaceId,
       contract: space.contract(),
-      expected: markerHashes(markers.get(space.spaceId)),
+      expected: signatureHashes(signatures.get(space.spaceId)),
     }));
 
   onProgress?.({ action: 'dbSign', kind: 'spanStart', spanId: 'sign', label: 'Signing database' });
-  const signatures = await familyInstance.signSpaces({
+  const outcomes = await familyInstance.signSpaces({
     driver,
     spaces: toSign,
-    ...ifDefined('expectedDatabasePolicies', inForce),
+    expectedDatabasePolicies: inForce,
   });
-  const policiesConflict = signatures.find(
-    (signature): signature is SpaceDatabasePoliciesConflict =>
-      signature.status === 'conflict' && signature.reason === 'databasePolicies',
+  const read = outcomes.map(outcomeOrUnknownText);
+  const unknown = read.find((outcome) => typeof outcome === 'string');
+  const known = read.filter(
+    (outcome): outcome is KnownSpaceSignOutcome => typeof outcome !== 'string',
+  );
+  const policiesConflict = known.find(
+    (outcome): outcome is SpaceDatabasePoliciesConflict =>
+      outcome.status === 'conflict' && outcome.reason === 'databasePolicies',
   );
   onProgress?.({
     action: 'dbSign',
     kind: 'spanEnd',
     spanId: 'sign',
-    outcome: policiesConflict === undefined ? 'ok' : 'error',
+    outcome: policiesConflict === undefined && unknown === undefined ? 'ok' : 'error',
   });
+  if (unknown !== undefined) {
+    const signed = known.flatMap((outcome) =>
+      outcome.status === 'conflict' ? [] : [`"${outcome.space}"`],
+    );
+    const written =
+      signed.length === 0
+        ? ''
+        : ` The contract signatures of ${signed.length === 1 ? 'space' : 'spaces'} ${signed.join(', ')} now hold ${signed.length === 1 ? 'its' : 'their'} contract's hashes, but no ref was advanced.`;
+    return notOk(
+      new CliStructuredError(
+        'CLI.UNEXPECTED',
+        'Signing reported an outcome this CLI does not know',
+        {
+          why: `The family's signing reported ${unknown}, which this version of the CLI cannot read. The family package may be from a later release than the CLI.${written}`,
+          fix: "Install the same release of every Prisma package, then run db sign again. Running it again is safe: a signature that already holds its contract's hashes is left unchanged.",
+        },
+      ),
+    );
+  }
   if (policiesConflict !== undefined) {
     const { comparison } = policiesConflict;
     if (comparison.kind === 'unreadable') {
-      throw errorMarkerPoliciesCorrupt({
+      throw errorDatabasePoliciesCorrupt({
         why: comparison.why,
-        space: appSpaceId,
-        markerLocation: familyInstance.markerLocation,
+        databaseConfigLocation: familyInstance.databaseConfigLocation,
       });
     }
     return notOk(
@@ -253,18 +341,18 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
       }),
     );
   }
-  const signatureOf = new Map(
-    signatures.flatMap((signature) =>
-      signature.status === 'conflict' && signature.reason === 'databasePolicies'
+  const outcomeOf = new Map(
+    known.flatMap((outcome) =>
+      outcome.status === 'conflict' && outcome.reason === 'databasePolicies'
         ? []
-        : [[signature.space, signature] as const],
+        : [[outcome.space, outcome] as const],
     ),
   );
 
   return ok({
     spaces: allSpaces.map((space): DbSignSpaceOutcome => {
-      const signature = signatureOf.get(space.spaceId);
-      if (signature !== undefined) return signature;
+      const outcome = outcomeOf.get(space.spaceId);
+      if (outcome !== undefined) return outcome;
       const missing = missingBySpace.get(space.spaceId);
       const schema = schemaOf(space);
       return missing === undefined
@@ -277,5 +365,6 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
             ...(schema.ok ? {} : { schema }),
           };
     }),
+    changePolicy: inForce.change,
   });
 }

@@ -1,15 +1,16 @@
-import { asNamespaceId, type ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
-import { fieldRewriteOf, markerSwapFailure } from '@internal/family-mongo/control';
+import { asNamespaceId, type ContractSignatureRecord } from '@internal/contract/types';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
+import { fieldRewriteOf, signatureSwapFailure } from '@internal/family-mongo/control';
 import type {
-  MarkerOperations,
+  ContractSignatureOperations,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
-import { verifyMongoSchema } from '@internal/family-mongo/schema-verify';
+import { collationsMatch, verifyMongoSchema } from '@internal/family-mongo/schema-verify';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  type ContractSignatureDestination,
+  compareDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
   enumValueCoordinateFromJson,
@@ -21,7 +22,6 @@ import {
   failedPrecheckWhy,
   fieldStatementText,
   type KeepDataEdit,
-  type MarkerDestination,
   type MigrationOperationPolicy,
   type MigrationPlan,
   type MigrationPlanOperation,
@@ -65,22 +65,31 @@ import type {
 } from '@internal/mongo-query-ast/control';
 import {
   CollModCommand,
+  CreateCollectionCommand,
   CreateIndexCommand,
   isInspectionCheckSource,
   isMongoDmlOperation,
   ListCollectionsCommand,
+  MongoExistsExpr,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
   type MongoQueryPlan,
   RawAggregateCommand,
+  RawDeleteManyCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
+import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
+import {
+  isStructuredError,
+  type StructuredError,
+  structuredError,
+} from '@internal/utils/structured-error';
 import { type MongoMigrationRunnerErrorCode, mongoTargetError } from '../mongo-target-errors';
 import { FilterEvaluator } from './filter-evaluator';
 import {
@@ -88,7 +97,19 @@ import {
   unrewritableFieldNameReason,
   unrewritableKeyReason,
 } from './migration-factories';
+import {
+  type ApplyProgress,
+  type CopyCounts,
+  operationsThatMayHaveRun,
+} from './mongo-apply-progress';
 import { deserializeMongoOps } from './mongo-ops-serializer';
+import {
+  outCopyRerunText,
+  type UnionCopy,
+  unionCopyOf,
+  unrecognisedCopyText,
+} from './mongo-out-copy-reruns';
+import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -184,8 +205,8 @@ export interface MongoMigrationRunnerExecuteOptions
   readonly migrationEdges: readonly AggregateMigrationEdgeRef[];
   /** Whether an earlier space of the same apply already changed the database. */
   readonly databaseChangedBefore?: boolean;
-  /** The policies the run checked; the application space's marker is written only while its policies read as these. */
-  readonly checkedPolicies?: DatabasePolicies;
+  /** The database's policies, which the run checked. A refusal offers only the ways they permit, and the application space's signature is written only while its policies read as these. */
+  readonly policiesInForce?: DatabasePolicies;
 }
 
 /** A failure of the Mongo runner: one of the codes it returns. */
@@ -193,7 +214,7 @@ export interface MongoMigrationRunnerFailure extends MigrationRunnerFailure {
   readonly code: MongoMigrationRunnerErrorCode;
 }
 
-/** A space's apply: what the framework reports, and whether it changed the database, its marker and ledger included. */
+/** A space's apply: what the framework reports, and whether it changed the database, its signature and ledger included. */
 export interface MongoSpaceSuccessValue extends MigrationRunnerPerSpaceSuccessValue {
   readonly changedDatabase: boolean;
 }
@@ -202,6 +223,142 @@ export type MongoMigrationRunnerResult = Result<
   MongoSpaceSuccessValue,
   MongoMigrationRunnerFailure
 >;
+
+/** The same failure, with `advice` at the end of its why. */
+function withAdvice(
+  failure: MongoMigrationRunnerFailure,
+  advice: string | undefined,
+): MongoMigrationRunnerFailure {
+  if (advice === undefined) return failure;
+  const advised = migrationRunnerFailure(failure.code, failure.message, {
+    why: withSentence(failure.why, advice),
+    meta: failure.meta,
+    ...ifDefined('cause', failure.cause),
+  });
+  if (failure.stack !== undefined) advised.stack = failure.stack;
+  return advised;
+}
+
+function withSentence(why: string | undefined, sentence: string): string {
+  if (why === undefined) return sentence;
+  return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
+}
+
+/** The same thrown error, with `advice` at the end of its why. */
+function withStructuredAdvice(error: StructuredError, advice: string): StructuredError {
+  const advised = structuredError(error.code, error.message, {
+    why: withSentence(error.why, advice),
+    ...ifDefined('fix', error.fix),
+    ...ifDefined('nextActions', error.nextActions),
+    ...ifDefined('where', error.where),
+    ...ifDefined('severity', error.severity),
+    ...ifDefined('meta', error.meta),
+    ...ifDefined('docsUrl', error.docsUrl),
+    ...ifDefined('cause', error.cause),
+  });
+  if (error.stack !== undefined) advised.stack = error.stack;
+  return advised;
+}
+
+/**
+ * The failure for an error thrown while an operation ran, such as a dropped connection, or right
+ * after it finished, so the re-run text reaches the user.
+ */
+function thrownFailure(
+  operation: AnyMongoMigrationOperation,
+  error: unknown,
+  stoppedOperationFinished: boolean,
+  before: Ran,
+): MongoMigrationRunnerFailure {
+  const reason = error instanceof Error ? error.message : String(error);
+  return migrationRunnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    stoppedOperationFinished
+      ? `The apply stopped after operation ${operation.id} finished: ${reason}`
+      : `Operation ${operation.id} failed: ${reason}`,
+    {
+      why: rerunText('Fix what the error names, then run the command again', before),
+      meta: { operationId: operation.id },
+      cause: error,
+    },
+  );
+}
+
+/**
+ * The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran,
+ * when the runner does not recognise the copy: it may have finished, and a re-run copies again
+ * unless `skips` and the operation's check shows it ran.
+ */
+function thrownCopyFailure(
+  operation: AnyMongoMigrationOperation,
+  error: unknown,
+  copy: CopyTarget,
+  skips: boolean,
+): MongoMigrationRunnerFailure {
+  const reason = error instanceof Error ? error.message : String(error);
+  const name =
+    copy.database === undefined ? copy.collection : `${copy.database}.${copy.collection}`;
+  return migrationRunnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${operation.id} failed: ${reason}`,
+    {
+      why: unrecognisedCopyText(operation.id, { ...copy, name }, skips && hasCheck(operation)),
+      meta: { operationId: operation.id },
+      cause: error,
+    },
+  );
+}
+
+/**
+ * Where a data transform's aggregate copies to with `$out` or `$merge`, if it does. `undefined`
+ * for the move the planner prints into a collection that is not time-series, which a re-run can
+ * repeat safely: its `$merge` matches each document by `_id`.
+ */
+function copyTargetOfTransform(operation: AnyMongoMigrationOperation): CopyTarget | undefined {
+  if (!isMongoDmlOperation(operation) || operation.operationClass !== 'data') return undefined;
+  if (isPlannerMergeMove(operation.run)) return undefined;
+  for (const plan of operation.run) {
+    const target = copyTargetOf(plan);
+    if (target !== undefined) return target;
+  }
+  return undefined;
+}
+
+/**
+ * Whether `run` is the copy the planner prints for a move into a collection that is not
+ * time-series: an aggregate of a `$match`, then `$set` and `$unset` stages that keep each
+ * document's `_id`, ending in `$merge` with only its `into` collection.
+ */
+function isPlannerMergeMove(run: readonly MongoQueryPlan[]): boolean {
+  const [plan, ...more] = run;
+  const command = plan?.command;
+  if (more.length > 0 || !(command instanceof RawAggregateCommand)) return false;
+  const [first, ...rest] = command.pipeline;
+  const last = rest.at(-1);
+  const renames = (stage: Record<string, unknown>) =>
+    (Object.hasOwn(stage, '$set') || Object.hasOwn(stage, '$unset')) && keepsId(stage);
+  const merge: unknown = last?.['$merge'];
+  return (
+    first !== undefined &&
+    Object.keys(first).join() === '$match' &&
+    last !== undefined &&
+    Object.keys(last).join() === '$merge' &&
+    typeof merge === 'object' &&
+    merge !== null &&
+    Object.keys(merge).join() === 'into' &&
+    typeof Reflect.get(merge, 'into') === 'string' &&
+    rest.slice(0, -1).every(renames)
+  );
+}
+
+function hasCheck(operation: AnyMongoMigrationOperation): boolean {
+  return operation.postcheck.length > 0;
+}
+
+/** Whether a run skips an operation whose check shows it already ran. */
+function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
+  return checks?.postchecks !== false && checks?.idempotencyChecks !== false;
+}
 
 function runnerFailure(
   code: MongoMigrationRunnerErrorCode,
@@ -214,12 +371,12 @@ function runnerFailure(
 function storageHashMovedFailure(
   space: string,
   expectedFrom: string,
-  found: ContractMarkerRecord | null,
-  destination: MarkerDestination,
-): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE' } {
+  found: ContractSignatureRecord | null,
+  destination: ContractSignatureDestination,
+): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.MARKER_CAS_FAILURE',
-    'Marker was modified by another process during migration execution.',
+    'MIGRATION.CONCURRENT_CHANGE',
+    'The contract signature was modified by another process during migration execution.',
     {
       meta: {
         reason: 'storageHash',
@@ -232,18 +389,18 @@ function storageHashMovedFailure(
   );
 }
 
-function markerChangedFailure(
+function signatureChangedFailure(
   space: string,
   expectedFrom: string,
-  destination: MarkerDestination,
-): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE' } {
+  destination: ContractSignatureDestination,
+): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.MARKER_CAS_FAILURE',
-    'Marker was modified by another process during migration execution.',
+    'MIGRATION.CONCURRENT_CHANGE',
+    'The contract signature was modified by another process during migration execution.',
     {
-      why: 'Another process changed the marker and changed it back while this run was writing it. Run the command again.',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       meta: {
-        reason: 'markerChanged',
+        reason: 'signatureChanged',
         space,
         expectedStorageHash: expectedFrom,
         destinationStorageHash: destination.storageHash,
@@ -266,7 +423,10 @@ function precheckFind(op: MongoDmlOperation, collection: string): string {
  * The failure when a field rename's before-check finds documents that already hold the new name,
  * which `$rename` would overwrite: what to look for and fix, and that the plan resumes.
  */
-function renameOverwriteRefusal(op: MongoDmlOperation): MongoMigrationRunnerResult | undefined {
+function renameOverwriteRefusal(
+  op: MongoDmlOperation,
+  before: Ran,
+): MongoMigrationRunnerResult | undefined {
   const rewrite = fieldRewriteOf(op);
   if (rewrite === undefined) return undefined;
   const renames: unknown = Reflect.get(rewrite.command.update, '$rename');
@@ -280,7 +440,7 @@ function renameOverwriteRefusal(op: MongoDmlOperation): MongoMigrationRunnerResu
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: some documents in collection ${rewrite.collection} already hold ${to} as well as ${rewrite.field}`,
     {
-      why: `Renaming ${rewrite.field} to ${to} would overwrite their ${to}. Find them with ${find} in mongosh, and move or remove one of the two values in each. Once the documents are fixed, run the command again; operations that already ran are skipped.`,
+      why: `Renaming ${rewrite.field} to ${to} would overwrite their ${to}. Find them with ${find} in mongosh, and move or remove one of the two values in each. ${rerunText('Once the documents are fixed, run the command again', before)}`,
       meta: { operationId: op.id, name: op.name },
     },
   );
@@ -290,7 +450,10 @@ function renameOverwriteRefusal(op: MongoDmlOperation): MongoMigrationRunnerResu
  * The failure when a key rename's before-check finds objects that already hold the new key, which
  * the rename would overwrite: how to find them, and that the plan resumes.
  */
-function storedKeyRenameRefusal(op: MongoDmlOperation): MongoMigrationRunnerResult | undefined {
+function storedKeyRenameRefusal(
+  op: MongoDmlOperation,
+  before: Ran,
+): MongoMigrationRunnerResult | undefined {
   const rewrite = op.meta?.rewrite;
   if (rewrite?.kind !== 'renameStoredKey') return undefined;
   const keyPath = storedKeyPath(rewrite.field, rewrite.path);
@@ -301,7 +464,7 @@ function storedKeyRenameRefusal(op: MongoDmlOperation): MongoMigrationRunnerResu
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: some objects at path ${JSON.stringify(keyPath.value.objectsText)} in field ${rewrite.field} of collection ${rewrite.collection} already hold key ${to} as well as key ${from}`,
     {
-      why: `Renaming key ${from} to ${to} would overwrite their ${to}. Find them with ${precheckFind(op, rewrite.collection)} in mongosh, and remove one of the two keys from each of those objects. Once the documents are fixed, run the command again; operations that already ran are skipped.`,
+      why: `Renaming key ${from} to ${to} would overwrite their ${to}. Find them with ${precheckFind(op, rewrite.collection)} in mongosh, and remove one of the two keys from each of those objects. ${rerunText('Once the documents are fixed, run the command again', before)}`,
       meta: { operationId: op.id, name: op.name },
     },
   );
@@ -313,6 +476,8 @@ function storedKeyRenameRefusal(op: MongoDmlOperation): MongoMigrationRunnerResu
 function renameTargetExistsRefusal(
   op: MongoMigrationPlanOperation,
   failed: MongoMigrationCheck,
+  before: Ran,
+  migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult | undefined {
   const rename = op.execute.find(
     (step) => step.command instanceof RenameCollectionCommand,
@@ -321,14 +486,321 @@ function renameTargetExistsRefusal(
     return undefined;
   }
   const { collection: from, to } = rename;
+  const drop = rerunText(
+    `If ${to} holds nothing you need, drop it, then run the command again`,
+    before,
+  );
+  const why = {
+    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
+    extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
+    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
+  }[sourceOf(migration)];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${to} already exists, so collection ${from} cannot be renamed to it`,
     {
-      why: `If ${to} holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, make renameCollection(${JSON.stringify(from)}, ${JSON.stringify(to)}) the first operation of its migration.ts, run node on that migration.ts, and then drop ${to} and run the command again.`,
+      why,
       meta: { operationId: op.id },
     },
   );
+}
+
+/** The `createCollection` call of `op`, when its before-check that the collection is absent failed. */
+function failedCreateOf(
+  op: MongoMigrationPlanOperation,
+  failed: MongoMigrationCheck,
+): CreateCollectionCommand | undefined {
+  const create = op.execute.find(
+    (step) => step.command instanceof CreateCollectionCommand,
+  )?.command;
+  return create instanceof CreateCollectionCommand && failed.expect === 'notExists'
+    ? create
+    : undefined;
+}
+
+function createOptionsText(create: CreateCollectionCommand, source: OperationSource): string {
+  const set = create.validator !== undefined;
+  const name = create.collection;
+  switch (source) {
+    case 'appMigration':
+      return `the options the createCollection call of this migration's migration.ts sets, ${set ? 'its validator among them' : 'and no validator, since that call sets none'}`;
+    case 'extensionMigration':
+      return `the options the createCollection operation of this migration sets in the extension's package, ${set ? 'its validator among them' : 'and no validator, since that operation sets none'}`;
+    case 'contract':
+      return `the options the contract gives collection ${name}, ${set ? 'its validator among them' : `and no validator, since the contract gives ${name} none`}`;
+  }
+}
+
+/**
+ * The failure when a create's before-check finds a collection of that name. With skips on, the
+ * create's after-check did not take it as the one it makes: made another way, with other options.
+ * With skips off, the runner did not compare its options, so it may be the one an earlier run made.
+ */
+function createTargetExistsRefusal(
+  op: MongoMigrationPlanOperation,
+  failed: MongoMigrationCheck,
+  before: Ran,
+  migration: MigrationOfOperation,
+): MongoMigrationRunnerResult | undefined {
+  const create = failedCreateOf(op, failed);
+  if (create === undefined || op.postcheck.length === 0) return undefined;
+  const name = create.collection;
+  const source = sourceOf(migration);
+  const creator = source === 'contract' ? 'this run' : 'this migration';
+  const options = createOptionsText(create, source);
+  const drop = rerunText(
+    `If ${name} holds nothing you need, drop it, then run the command again`,
+    before,
+  );
+  if (!before.skips) {
+    return runnerFailure(
+      'MIGRATION.PRECHECK_FAILED',
+      `Operation ${op.id} stopped: collection ${name} already exists`,
+      {
+        why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}. ${drop} Otherwise give collection ${name} those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection ${name} has them.`,
+        meta: { operationId: op.id },
+      },
+    );
+  }
+  return runnerFailure(
+    'MIGRATION.PRECHECK_FAILED',
+    `Operation ${op.id} stopped: collection ${name} already exists without the options ${creator} creates it with`,
+    {
+      why: `${drop} Otherwise give collection ${name} ${options}; then run the command again, which skips the creation.`,
+      meta: { operationId: op.id },
+    },
+  );
+}
+
+/**
+ * The way past a create with no after-check that keeps the documents of a collection the user
+ * needs: move the collection aside, let the run create it, then copy the documents back. It needs
+ * only `db migrate` and work by hand, so every change policy permits it. The steps are too many for
+ * a message, so it names the route and points to the error reference, which holds them. `--to`
+ * names an application contract, so an extension's migration is run with the command as it is.
+ */
+function movedAsideText(
+  name: string,
+  migration: { readonly space: string; readonly dirName: string },
+): string {
+  const app = migration.space === APP_SPACE_ID;
+  const command = app ? `db migrate --to ${migration.dirName}` : 'the command again';
+  const part = app ? '' : ", with its part for an extension's migration";
+  return `If ${name} holds documents you need, you can keep them by moving the collection aside: stop the application's writes to it until every step is done, move it to ${name}_kept, run ${command} so this migration creates ${name} with its options, apply to the documents in ${name}_kept the changes that the operations after the create make, and copy them back. Follow every step under "Moving a MongoDB collection aside" in the error reference for MIGRATION.PRECHECK_FAILED${part}, which keep the documents until the copy back is checked.`;
+}
+
+/**
+ * The drop route, which holds for a collection an earlier run of the command made as for any
+ * other: that run may have moved documents into it from a collection it then removed them from.
+ */
+function droppedText(name: string, before: Ran): string {
+  return `Drop ${name} only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in ${name}. ${rerunText('After you drop it, run the command that stopped again, as you ran it', before)}`;
+}
+
+const NEXT_STOP_TEXT =
+  ' The next run may stop at another create in the same state, in this migration or in another migration it applies; the same steps apply to it.';
+
+/** The space of the migration an operation belongs to, and its directory name when the run knows it. */
+interface MigrationOfOperation {
+  readonly space: string;
+  readonly dirName: string | undefined;
+}
+
+/**
+ * What advice can ask the user to change for an operation: the `migration.ts` of an application
+ * migration on disk; nothing in this project for an extension's migration, whose operations come
+ * from its package; or the contract, for an operation planned from it with no migration directory,
+ * as under `db update` and `db init`.
+ */
+type OperationSource = 'appMigration' | 'extensionMigration' | 'contract';
+
+function sourceOf(migration: MigrationOfOperation): OperationSource {
+  if (migration.dirName === undefined) return 'contract';
+  return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
+}
+
+const EXTENSION_MIGRATION_TEXT =
+  'This migration belongs to an extension, so only a new version of the extension can change its operations';
+
+/**
+ * For a data operation of an extension's migration, which has no migration.ts in the project, why
+ * the advice names none, as a sentence lead. Only a dataTransform in a migration.ts makes an
+ * operation of class `data`, so no command plans one from the contract.
+ */
+function noMigrationTs(source: OperationSource): string {
+  if (source === 'contract') {
+    throw new InvariantError(
+      'A data operation comes from a dataTransform in a migration.ts, so it belongs to a migration directory; this one has none.',
+    );
+  }
+  return `${EXTENSION_MIGRATION_TEXT}. `;
+}
+
+/** The contract change that frees a temporary collection name a refused rename suggested and the database already has. */
+function newTemporaryName(collection: string): string {
+  return `give the model that uses collection ${collection} another temporary name in the contract source, one the database does not have`;
+}
+
+/**
+ * The directory name of the migration whose operations hold the one at `operationIndex`:
+ * `undefined` for an edge with none, as `db update` makes, or with no edge for it.
+ */
+function migrationDirNameAt(
+  edges: readonly AggregateMigrationEdgeRef[],
+  operationIndex: number,
+): string | undefined {
+  let end = 0;
+  for (const edge of edges) {
+    end += edge.operationCount;
+    if (operationIndex < end) return edge.dirName === '' ? undefined : edge.dirName;
+  }
+  return undefined;
+}
+
+/** The `createCollection` call of a create with no after-check, which no run can skip, for an operation that is one. */
+function uncheckedCreateOf(
+  operation: AnyMongoMigrationOperation,
+): CreateCollectionCommand | undefined {
+  if (isMongoDmlOperation(operation) || operation.postcheck.length > 0) return undefined;
+  const create = operation.execute.find(
+    (step) => step.command instanceof CreateCollectionCommand,
+  )?.command;
+  return create instanceof CreateCollectionCommand ? create : undefined;
+}
+
+/**
+ * The way past a create with no after-check that leaves the migration as it is: apply what did not
+ * run by hand, then sign. `db sign` needs `reconcile`, so the way is left out on a database whose
+ * policies permit only migrations (ADR 320).
+ */
+function signedByHandText(policies: DatabasePolicies | undefined): string {
+  if (policies !== undefined && !policies.change.includes('reconcile')) return '';
+  return " Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
+}
+
+/**
+ * The failure when the before-check of a create with no after-check, as migrations emitted before
+ * creates had one carry, finds a collection of that name. Nothing lets a run skip this create, so
+ * the runner cannot tell whether an earlier run of the migration made the collection.
+ */
+function uncheckedCreateTargetExistsRefusal(
+  op: MongoMigrationPlanOperation,
+  create: CreateCollectionCommand,
+  before: Ran,
+  policies: DatabasePolicies | undefined,
+  migration: MigrationOfOperation,
+): MongoMigrationRunnerResult {
+  const name = create.collection;
+  const { dirName } = migration;
+  if (dirName === undefined) {
+    throw new InvariantError(
+      `Operation ${op.id} creates collection ${name} with no after-check, which only an ops.json written before creates had one carries, so it belongs to a migration directory; this one has none.`,
+    );
+  }
+  const source = sourceOf(migration);
+  const skipped = `the creation is then skipped if ${name} has ${createOptionsText(create, source)}`;
+  const emittedAgain =
+    source === 'appMigration'
+      ? `If no other database has applied this migration, run its migration.ts with node, which writes its ops.json again with the after-check and changes the migration's hash, then run the command again${before.skips ? `: ${skipped}.` : ` with postchecks and idempotency checks on, since only they skip it: ${skipped}.`}`
+      : 'This migration belongs to an extension, so only a new version of the extension can write its ops.json again.';
+  return runnerFailure(
+    'MIGRATION.PRECHECK_FAILED',
+    `Operation ${op.id} stopped: collection ${name} already exists, and this migration's create has no after-check that lets a run skip it`,
+    {
+      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${source === 'appMigration' ? signedByHandText(policies) : ''}${NEXT_STOP_TEXT}`,
+      meta: { operationId: op.id },
+    },
+  );
+}
+
+/**
+ * {@link uncheckedCreateTargetExistsRefusal}, when `op` is a create with no after-check and its
+ * failing check is the one that its collection is absent.
+ */
+function uncheckedCreateRefusal(
+  op: MongoMigrationPlanOperation,
+  failed: MongoMigrationCheck,
+  before: Ran,
+  policies: DatabasePolicies | undefined,
+  migration: MigrationOfOperation,
+): MongoMigrationRunnerResult | undefined {
+  const create = uncheckedCreateOf(op);
+  if (create === undefined || failed.expect !== 'notExists') return undefined;
+  return uncheckedCreateTargetExistsRefusal(op, create, before, policies, migration);
+}
+
+/**
+ * What a re-run of a data transform's update that stopped part way does with the documents it
+ * already changed. An update whose filter is the `$match` of its check, as the transforms the
+ * planner writes for `--convert` and `--backfill` are, runs again only over the documents that
+ * filter still selects. Whether a changed document left the filter depends on the update, which the
+ * user writes, so the text says what happens either way.
+ */
+function updateRerunText(op: MongoDmlOperation, plan: MongoQueryPlan): string {
+  return runFilterIsCheckFilter(op, plan)
+    ? 'When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again.'
+    : 'When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again.';
+}
+
+function runFilterIsCheckFilter(op: MongoDmlOperation, plan: MongoQueryPlan): boolean {
+  const run = plan.command;
+  if (!(run instanceof RawUpdateManyCommand) || op.postcheck.length !== 1) return false;
+  const [check] = op.postcheck;
+  const match = check === undefined ? undefined : noDocumentMatchOf(check, run.collection);
+  return match !== undefined && canonicalize(match) === canonicalize(run.filter);
+}
+
+/**
+ * The `$match` of a check that no document of `collection` matches it: a `notExists` check whose
+ * filter keeps every row, over an aggregate of that `$match` and only `$limit` stages after it.
+ */
+function noDocumentMatchOf(
+  check: MongoMigrationCheck | MongoDmlCheck,
+  collection: string,
+): unknown {
+  const { source } = check;
+  if (
+    check.expect !== 'notExists' ||
+    !(
+      check.filter instanceof MongoExistsExpr &&
+      check.filter.field === '_id' &&
+      check.filter.exists
+    ) ||
+    !('command' in source) ||
+    !(source.command instanceof RawAggregateCommand) ||
+    source.command.collection !== collection
+  ) {
+    return undefined;
+  }
+  const [first, ...rest] = source.command.pipeline;
+  return first !== undefined &&
+    rest.every((stage) => Object.keys(stage).length === 1 && Object.hasOwn(stage, '$limit'))
+    ? Reflect.get(first, '$match')
+    : undefined;
+}
+
+/**
+ * The operations of the migration before the one that stopped, and whether a run skips an operation
+ * whose check shows it already ran, which it does unless its caller turns postchecks or idempotency
+ * checks off.
+ */
+interface Ran {
+  readonly operations: readonly AnyMongoMigrationOperation[];
+  readonly skips: boolean;
+}
+
+/**
+ * The sentence that says to run the command again, and what a re-run does with the operations
+ * that ran before the one that stopped: those whose check shows they ran are skipped, and one with
+ * no check, such as a copy in a dataTransform, runs again.
+ */
+function rerunText(runAgain: string, before: Ran): string {
+  if (!before.skips) {
+    return `${runAgain}. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again.`;
+  }
+  return before.operations.some((operation) => operation.postcheck.length === 0)
+    ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
+    : `${runAgain}; operations that already ran are skipped.`;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -598,9 +1070,12 @@ function nestedBackfillStatement(
       variant: found.place.variant,
       model: found.place.model,
       storedKey: { key: found.text, together: [] },
+      keepAdvice: undefined,
+      renameStatement: undefined,
     },
     contract,
     rewriteCollection,
+    undefined,
   );
   return refusals.length === 0 ? { statement: found.text, subject: found.subject } : undefined;
 }
@@ -635,9 +1110,12 @@ function backfillStatements(
         variant: selectedVariantOf(contract.domain, model),
         model,
         storedKey: undefined,
+        keepAdvice: undefined,
+        renameStatement: undefined,
       },
       contract,
       rewriteCollection,
+      undefined,
     );
     return refusals.length === 0
       ? [{ stored, statement: fieldStatementText(contract, field), subject: field }]
@@ -646,8 +1124,12 @@ function backfillStatements(
 }
 
 /** How to change documents by hand while the old validator, which may reject their new shape, is in place. */
-function byHandAdvice(collection: string): string {
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
+function byHandAdvice(collection: string, source: OperationSource): string {
+  const ways =
+    source === 'appMigration'
+      ? "with a dataTransform in the migration's migration.ts, or in mongosh"
+      : 'in mongosh';
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
 }
 
 function bsonTypeOf(value: object): unknown {
@@ -918,17 +1400,19 @@ function touchedSentence(
 const MONGO_UNAUTHORIZED = 13;
 
 /**
- * The failure for a rewrite that skips validation when the database user lacks the
+ * The failure for a rewrite or a copy that skips validation when the database user lacks the
  * `bypassDocumentValidation` action, as a `readWrite` user on a hosted cluster does.
  */
 function bypassValidationRefusal(
   op: MongoDmlOperation,
   plan: MongoQueryPlan,
   error: unknown,
+  before: Ran,
 ): MongoMigrationRunnerResult | undefined {
-  if (!(plan.command instanceof RawUpdateManyCommand) || !plan.command.bypassDocumentValidation) {
-    return undefined;
-  }
+  const skipsValidation =
+    (plan.command instanceof RawUpdateManyCommand || plan.command instanceof RawAggregateCommand) &&
+    plan.command.bypassDocumentValidation === true;
+  if (!skipsValidation) return undefined;
   if (typeof error !== 'object' || error === null) return undefined;
   if (Reflect.get(error, 'code') !== MONGO_UNAUTHORIZED) return undefined;
   const codeName: unknown = Reflect.get(error, 'codeName');
@@ -936,7 +1420,7 @@ function bypassValidationRefusal(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${op.id} failed: the database user may not skip document validation`,
     {
-      why: `Rewriting documents to fit the new schema skips document validation, because the old validator rejects the new shape. MongoDB refused it with error ${MONGO_UNAUTHORIZED} (${String(codeName)}). Grant the user the bypassDocumentValidation action on the database, for example with the dbAdmin or restore role, then run the command again; operations that already ran are skipped.`,
+      why: `Rewriting or copying documents to fit the new schema skips document validation, because the old validator rejects the new shape. MongoDB refused it with error ${MONGO_UNAUTHORIZED} (${String(codeName)}). Grant the user the bypassDocumentValidation action on the database, for example with the dbAdmin or restore role. ${rerunText('Then run the command again', before)}`,
       meta: {
         operationId: op.id,
         mongoCode: MONGO_UNAUTHORIZED,
@@ -947,17 +1431,14 @@ function bypassValidationRefusal(
 }
 
 /**
- * Compares the policies a caller checked with the application space's marker, before the run's
- * first operation. The application space's marker is later written only while they still hold.
+ * Compares the policies a caller checked with those the database's config records, before the run's
+ * first operation. The application space's signature is later written only while they still hold.
  */
 export async function checkDatabasePolicies(
-  markerOps: MarkerOperations,
+  signatureOps: ContractSignatureOperations,
   checked: DatabasePolicies,
 ): Promise<Result<void, MongoMigrationRunnerFailure>> {
-  const comparison = compareMarkerDatabasePolicies(
-    await markerOps.readMarker(APP_SPACE_ID),
-    checked,
-  );
+  const comparison = compareDatabasePolicies(await signatureOps.readDatabaseConfig(), checked);
   switch (comparison.kind) {
     case 'held':
       return okVoid();
@@ -966,15 +1447,14 @@ export async function checkDatabasePolicies(
         withDatabaseUnchanged(databasePoliciesMovedFailure(checked, comparison.found), true),
       );
     case 'unreadable':
-      throw markerPoliciesCorrupt(markerOps, comparison.why);
+      throw policiesCorrupt(signatureOps, comparison.why);
   }
 }
 
-function markerPoliciesCorrupt(markerOps: MarkerOperations, why: string) {
-  return errorMarkerPoliciesCorrupt({
+function policiesCorrupt(signatureOps: ContractSignatureOperations, why: string) {
+  return errorDatabasePoliciesCorrupt({
     why,
-    space: APP_SPACE_ID,
-    markerLocation: markerOps.markerLocation,
+    databaseConfigLocation: signatureOps.databaseConfigLocation,
   });
 }
 
@@ -1001,11 +1481,11 @@ function fieldStoredAt(
 const MONGO_DUPLICATE_KEY = 11000;
 
 /** What a user can do about a MongoDB error that stopped a rewrite, when the error says. */
-function rewriteErrorFix(mongoCode: number, reason: string): string | undefined {
+function rewriteErrorFix(mongoCode: number, reason: string, before: Ran): string | undefined {
   if (mongoCode !== MONGO_DUPLICATE_KEY) return undefined;
   const index = /index: (\S+)/.exec(reason)?.[1];
   const named = index === undefined ? 'a unique index' : `unique index ${JSON.stringify(index)}`;
-  return `The rewrite would give two documents the same value under ${named}. Change or remove the documents that would collide, then run the command again; operations that already ran are skipped.`;
+  return `The rewrite would give two documents the same value under ${named}. ${rerunText('Change or remove the documents that would collide, then run the command again', before)}`;
 }
 
 /**
@@ -1035,6 +1515,7 @@ function indexBuildFailure(
   command: CreateIndexCommand,
   error: object,
   backfill: (fields: readonly string[]) => readonly string[],
+  before: Ran,
 ): MongoMigrationRunnerResult {
   const reason = mongoErrorText(error);
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
@@ -1045,7 +1526,10 @@ function indexBuildFailure(
     lacking.length === 0
       ? 'A document without the field counts as holding null.'
       : `The documents that collide lack ${quotedList(lacking)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
-    'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again; operations that already ran are skipped.',
+    rerunText(
+      'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again',
+      before,
+    ),
     ...(statements.length === 0
       ? []
       : [
@@ -1068,6 +1552,244 @@ function indexBuildFailure(
   );
 }
 
+const MONGO_DOCUMENT_VALIDATION = 121;
+
+/** Where a data operation runs: its index in the migration's operations, the destination contract, and those operations. */
+interface DmlPosition {
+  readonly operationIndex: number;
+  /** Where the operation comes from, which decides whether the advice can name a migration.ts. */
+  readonly source: OperationSource;
+  readonly contract: MongoContract;
+  readonly plan: readonly AnyMongoMigrationOperation[];
+  /** See {@link Ran.skips}. */
+  readonly skips: boolean;
+}
+
+/** The operations of `position`'s migration before index `end`. */
+function ranBefore(
+  position: Pick<DmlPosition, 'operationIndex' | 'plan' | 'skips'>,
+  end = position.operationIndex,
+): Ran {
+  return { operations: position.plan.slice(0, end), skips: position.skips };
+}
+
+/** The collection a raw aggregate's `$merge` or `$out` stage writes into, with its database when the stage names one. */
+interface CopyTarget {
+  readonly stage: '$merge' | '$out';
+  readonly collection: string;
+  readonly database: string | undefined;
+}
+
+function namespaceTarget(stage: CopyTarget['stage'], into: unknown): CopyTarget | undefined {
+  if (typeof into === 'string') return { stage, collection: into, database: undefined };
+  if (typeof into !== 'object' || into === null) return undefined;
+  const coll: unknown = Reflect.get(into, 'coll');
+  const db: unknown = Reflect.get(into, 'db');
+  return typeof coll === 'string'
+    ? { stage, collection: coll, database: typeof db === 'string' ? db : undefined }
+    : undefined;
+}
+
+function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
+  if (!(plan.command instanceof RawAggregateCommand)) return undefined;
+  for (const stage of plan.command.pipeline) {
+    const merge: unknown = Reflect.get(stage, '$merge');
+    if (merge !== undefined) {
+      return namespaceTarget(
+        '$merge',
+        typeof merge === 'object' && merge !== null && Object.hasOwn(merge, 'into')
+          ? Reflect.get(merge, 'into')
+          : merge,
+      );
+    }
+    const out: unknown = Reflect.get(stage, '$out');
+    if (out !== undefined) return namespaceTarget('$out', out);
+  }
+  return undefined;
+}
+
+/** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
+type LaterValidator =
+  | { readonly kind: 'replaced' | 'unchecked' | 'removed'; readonly collection: string }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'unknown' };
+
+/**
+ * What a later operation of the migration does to the validator of the collection a copy writes
+ * into, following the renames of that collection: unknown for a collection in another database,
+ * whose validator the migration's operations do not touch, so the runner cannot tell.
+ */
+function laterValidator(
+  target: CopyTarget,
+  later: readonly AnyMongoMigrationOperation[],
+): LaterValidator {
+  if (target.database !== undefined) return { kind: 'unknown' };
+  let collection = target.collection;
+  for (const operation of later) {
+    if (isMongoDmlOperation(operation)) continue;
+    for (const { command } of operation.execute) {
+      if (command instanceof RenameCollectionCommand && command.collection === collection) {
+        collection = command.to;
+      }
+      if (
+        command instanceof CollModCommand &&
+        command.collection === collection &&
+        command.validator !== undefined
+      ) {
+        if (Object.keys(command.validator).length === 0) return { kind: 'removed', collection };
+        return {
+          kind: checksDocumentsOf(operation, collection, command.validator)
+            ? 'replaced'
+            : 'unchecked',
+          collection,
+        };
+      }
+    }
+  }
+  return { kind: 'none' };
+}
+
+/** Whether `operation` checks, before it runs, that no document of `collection` fails `validator`: a precheck that finds no document matching `{ $nor: [validator] }`. */
+function checksDocumentsOf(
+  operation: MongoMigrationPlanOperation,
+  collection: string,
+  validator: Readonly<Record<string, unknown>>,
+): boolean {
+  const rejected = canonicalize({ $nor: [validator] });
+  return operation.precheck.some((check) => {
+    const match = noDocumentMatchOf(check, collection);
+    return match !== undefined && canonicalize(match) === rejected;
+  });
+}
+
+const ID_KEEPING_STAGES: readonly string[] = ['$match', '$limit', '$skip', '$sort', '$sample'];
+
+function namesId(path: unknown): boolean {
+  return typeof path === 'string' && (path === '_id' || path.startsWith('_id.'));
+}
+
+/** Whether a pipeline stage gives each document it passes on the `_id` it read. */
+function keepsId(stage: Readonly<Record<string, unknown>>): boolean {
+  const [name, ...others] = Object.keys(stage);
+  if (name === undefined || others.length > 0) return false;
+  if (ID_KEEPING_STAGES.includes(name)) return true;
+  const body = stage[name];
+  if (name === '$set' || name === '$addFields') {
+    return typeof body === 'object' && body !== null && !Object.keys(body).some(namesId);
+  }
+  if (name === '$unset') return !(Array.isArray(body) ? body : [body]).some(namesId);
+  return false;
+}
+
+/** Whether a `$merge` stage writes each document under the `_id` of the source document: it matches on `_id` alone, and no `whenMatched` pipeline updates a matched document. */
+function mergesById(merge: unknown): boolean {
+  if (typeof merge !== 'object' || merge === null) return true;
+  const on: unknown = Reflect.get(merge, 'on');
+  const fields = Array.isArray(on) ? on : [on];
+  const byId = on === undefined || (fields.length === 1 && fields[0] === '_id');
+  return byId && !Array.isArray(Reflect.get(merge, 'whenMatched'));
+}
+
+/** The document the validator rejected, as MongoDB's error names it, and where it is in the copy's source when the stages before the copy keep each document's `_id`. */
+function rejectedDocumentOf(
+  error: object,
+  command: RawAggregateCommand,
+  target: CopyTarget,
+): { readonly text: string; readonly findable: boolean } {
+  const info: unknown = Reflect.get(error, 'errInfo');
+  const id: unknown =
+    typeof info === 'object' && info !== null ? Reflect.get(info, 'failingDocumentId') : undefined;
+  if (id === undefined) return { text: '', findable: false };
+  const value = mongoshValue(id);
+  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'));
+  if (merge !== undefined && !mergesById(merge['$merge'])) {
+    const name =
+      target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
+    return {
+      text: ` MongoDB names the rejected document by the _id ${value} of the document in collection ${name} that the $merge matched or would insert, which need not be the _id of a document in collection ${command.collection}.`,
+      findable: false,
+    };
+  }
+  const copying = command.pipeline.filter((stage) =>
+    WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
+  );
+  return copying.every(keepsId)
+    ? {
+        text: ` The rejected document has _id ${value}: find it with db.getCollection(${JSON.stringify(command.collection)}).find({ _id: ${value} }) in mongosh.`,
+        findable: true,
+      }
+    : { text: ` The copy wrote the rejected document with _id ${value}.`, findable: false };
+}
+
+/** Why a copy failed when the validator of its target rejected a document it wrote, and the one change that fits the migration. */
+function copyRejectedWhy(
+  target: CopyTarget,
+  failure: {
+    readonly mongoError: string;
+    readonly reason: string;
+    readonly document: { readonly text: string; readonly findable: boolean };
+  },
+  later: LaterValidator,
+  source: OperationSource,
+): string {
+  const name =
+    target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
+  const written =
+    target.stage === '$merge'
+      ? `Documents the copy wrote before the error stay in collection ${name}, and the copy runs again on a re-run.`
+      : `Collection ${name} is as it was: an $out stage replaces it only when the whole pipeline succeeds.`;
+  const bypass = `in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call`;
+  const node = 'run that migration.ts with node; then run the command again';
+  const pipeline = `change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then ${node}`;
+  const renamed = (collection: string) =>
+    collection === target.collection ? '' : `, as collection ${collection}`;
+  const orPipeline = !failure.document.findable
+    ? pipeline
+    : `fix that document in its source and run the command again, or ${pipeline}`;
+  const advice = (() => {
+    if (source !== 'appMigration') {
+      const fix = failure.document.findable
+        ? 'Fix that document in its source so it fits the validator'
+        : 'Fix the documents the copy reads so they fit the validator';
+      return `${noMigrationTs(source)}${fix}; then run the command again.`;
+    }
+    switch (later.kind) {
+      case 'replaced':
+        return `A later operation of this migration updates the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so that update checks the moved documents. Then ${node}.`;
+      case 'unchecked': {
+        const updated =
+          later.collection === target.collection
+            ? name
+            : `${name}, as collection ${later.collection},`;
+        return `A later operation of this migration updates the validator of collection ${updated} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and ${bypass}, so the copy writes under the old validator and that update checks every document, the moved ones too: ${node}. Or ${orPipeline}.`;
+      }
+      case 'removed':
+        return `A later operation of this migration removes the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so the copy does not have to fit the validator that is then removed. Then ${node}.`;
+      case 'none':
+        return `No later operation of this migration updates the validator of collection ${name}, so ${orPipeline}.`;
+      case 'unknown':
+        return `If a later validator update checks the documents of collection ${name} against a new validator, ${bypass}, so that update checks the moved documents; then ${node}. Otherwise ${orPipeline}.`;
+    }
+  })();
+  return `MongoDB error ${failure.mongoError}: ${failure.reason}.${failure.document.text} ${written} ${advice}`;
+}
+
+/**
+ * Whether `error` is a write-concern error, as the driver reports one: the primary applied the
+ * write, then could not confirm it was replicated as asked.
+ */
+function isWriteConcernError(error: object): boolean {
+  if (Reflect.get(error, 'name') === 'MongoWriteConcernError') return true;
+  const result: unknown = Reflect.get(error, 'result');
+  const reported: unknown = Reflect.get(error, 'writeConcernError');
+  return (
+    (typeof reported === 'object' && reported !== null) ||
+    (typeof result === 'object' &&
+      result !== null &&
+      typeof Reflect.get(result, 'writeConcernError') === 'object')
+  );
+}
+
 /**
  * The failure when a rewrite fails after MongoDB began it: documents it reached may already be
  * rewritten. A planner cast that meets a value `$convert` cannot cast names the field, which the
@@ -1076,8 +1798,9 @@ function indexBuildFailure(
  */
 function rewriteFailure(
   op: MongoDmlOperation,
+  plan: MongoQueryPlan,
   error: unknown,
-  position: { readonly operationIndex: number; readonly contract: MongoContract },
+  position: DmlPosition,
 ): MongoMigrationRunnerResult | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
   const mongoCode: unknown = Reflect.get(error, 'code');
@@ -1086,12 +1809,67 @@ function rewriteFailure(
   const mongoError = typeof codeName === 'string' ? `${mongoCode} (${codeName})` : `${mongoCode}`;
   const reason = mongoErrorText(error);
   if (op.operationClass === 'data') {
+    const target = mongoCode === MONGO_DOCUMENT_VALIDATION ? copyTargetOf(plan) : undefined;
+    if (target !== undefined) {
+      const name =
+        target.database === undefined
+          ? target.collection
+          : `${target.database}.${target.collection}`;
+      return runnerFailure(
+        'MIGRATION.EXECUTION_FAILED',
+        `Operation ${op.id} failed: the validator of collection ${name} rejected a document ${target.stage === '$merge' ? 'the copy' : 'the $out stage'} wrote`,
+        {
+          why: copyRejectedWhy(
+            target,
+            {
+              mongoError,
+              reason,
+              document:
+                plan.command instanceof RawAggregateCommand
+                  ? rejectedDocumentOf(error, plan.command, target)
+                  : { text: '', findable: false },
+            },
+            laterValidator(target, position.plan.slice(position.operationIndex + 1)),
+            position.source,
+          ),
+          meta: {
+            operationId: op.id,
+            mongoCode,
+            ...(typeof codeName === 'string' ? { codeName } : {}),
+            collection: name,
+          },
+        },
+      );
+    }
+    const copy = copyTargetOf(plan);
+    if (copy?.stage === '$out' && isWriteConcernError(error)) return undefined;
+    if (copy !== undefined) {
+      const name =
+        copy.database === undefined ? copy.collection : `${copy.database}.${copy.collection}`;
+      const written =
+        copy.stage === '$merge'
+          ? `Documents the copy wrote before the error stay in collection ${name}.`
+          : `Collection ${name} is as it was: an $out stage replaces it only when the whole pipeline succeeds.`;
+      return runnerFailure(
+        'MIGRATION.EXECUTION_FAILED',
+        `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
+        {
+          why: `${written} ${position.source === 'appMigration' ? "Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts; then run that migration.ts with node." : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
+          meta: {
+            operationId: op.id,
+            mongoCode,
+            ...(typeof codeName === 'string' ? { codeName } : {}),
+            collection: name,
+          },
+        },
+      );
+    }
     return mongoCode === MONGO_CONVERSION_FAILURE
       ? runnerFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: its update met a value MongoDB cannot convert`,
           {
-            why: `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. Fix the update in the migration's migration.ts, run the file with node, then run the command again.`,
+            why: `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${position.source === 'appMigration' ? rerunText("Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again", ranBefore(position, position.operationIndex + 1)) : `${noMigrationTs(position.source)}${rerunText('Fix the value MongoDB names in the database; then run the command again', ranBefore(position, position.operationIndex + 1))}`}`,
             meta: { operationId: op.id, mongoCode },
           },
         )
@@ -1099,7 +1877,7 @@ function rewriteFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
           {
-            why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. Fix what MongoDB names; when it comes from the update, change the update in the migration's migration.ts so its filter and update work on a re-run, and run the file with node. Then run the command again.",
+            why: `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)} ${position.source === 'appMigration' ? "Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node." : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
             meta: {
               operationId: op.id,
               mongoCode,
@@ -1108,11 +1886,25 @@ function rewriteFailure(
           },
         );
   }
+  if (plan.command instanceof RawDeleteManyCommand) {
+    return runnerFailure(
+      'MIGRATION.EXECUTION_FAILED',
+      `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
+      {
+        why: `Documents the delete removed before the error stay removed. ${rerunText('Fix what MongoDB names, then run the command again', ranBefore(position))}`,
+        meta: {
+          operationId: op.id,
+          mongoCode,
+          ...(typeof codeName === 'string' ? { codeName } : {}),
+        },
+      },
+    );
+  }
   const rewrite = fieldRewriteOf(op);
   if (rewrite === undefined) return undefined;
   const cast = op.meta?.rewrite?.kind === 'cast' ? op.meta.rewrite : undefined;
   if (mongoCode !== MONGO_CONVERSION_FAILURE || cast === undefined) {
-    const fix = rewriteErrorFix(mongoCode, reason);
+    const fix = rewriteErrorFix(mongoCode, reason, ranBefore(position));
     return runnerFailure(
       'MIGRATION.EXECUTION_FAILED',
       `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
@@ -1162,59 +1954,131 @@ function keepRemovedValueEdit(options: RemoveStoredValueOptions): KeepDataEdit {
   };
 }
 
+/**
+ * Calls `onOperationComplete`. An error it throws is the outcome only when the operation finished:
+ * when the operation failed, its own failure, which the user acts on, stays the outcome.
+ */
+function reportCompleted(
+  options: MongoMigrationRunnerExecuteOptions,
+  operation: AnyMongoMigrationOperation,
+  finished: boolean,
+): void {
+  try {
+    options.callbacks?.onOperationComplete?.(operation);
+  } catch (error) {
+    if (finished) throw error;
+  }
+}
+
+/** A count MongoDB returned, when a JavaScript number holds it exactly. */
+function exactCount(value: unknown): number | undefined {
+  if (typeof value === 'bigint') {
+    return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : undefined;
+  }
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
+}
+
+function isCollation(value: unknown): value is CollationOptions {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'locale') === 'string'
+  );
+}
+
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
 
   async execute(options: MongoMigrationRunnerExecuteOptions): Promise<MongoMigrationRunnerResult> {
     let changedDatabase = false;
-    const result = await this.apply(options, () => {
-      changedDatabase = true;
-    });
+    const progress: ApplyProgress = {
+      operations: [],
+      finished: 0,
+      inFlight: false,
+      copyCounts: undefined,
+    };
+    const advice = () => outCopyRerunText(progress);
+    let result: Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>;
+    try {
+      result = await this.apply(
+        options,
+        () => {
+          changedDatabase = true;
+        },
+        progress,
+      );
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      const text = advice();
+      const { operations, finished, inFlight } = progress;
+      const stopped = operations[inFlight ? finished : finished - 1];
+      if (stopped === undefined) throw error;
+      if (text === undefined) {
+        const copy =
+          inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
+        if (copy === undefined) throw error;
+        result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
+      } else if (isStructuredError(error)) {
+        throw withStructuredAdvice(error, text);
+      } else {
+        result = notOk(
+          thrownFailure(stopped, error, !inFlight, {
+            operations: operationsThatMayHaveRun(progress),
+            skips: runSkips(options.executionChecks),
+          }),
+        );
+      }
+    }
     return result.ok
       ? ok({ ...result.value, changedDatabase })
       : notOk(
           withDatabaseUnchanged(
-            result.failure,
-            options.databaseChangedBefore !== true && !changedDatabase,
+            withAdvice(result.failure, advice()),
+            options.databaseChangedBefore !== true && !changedDatabase && !progress.inFlight,
           ),
         );
   }
 
-  /** Applies the plan, calling `wrote` after each command that changes the database. */
+  /** Applies the plan, calling `wrote` after each command that changes the database, and recording in `progress` how far it got. */
   private async apply(
     options: MongoMigrationRunnerExecuteOptions,
     wrote: () => void,
+    progress: ApplyProgress,
   ): Promise<Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>> {
-    const { inspectionExecutor, adapter, driver, executeDdl, markerOps } = this.deps;
+    const { inspectionExecutor, adapter, driver, executeDdl, signatureOps } = this.deps;
+    // Plans produced by the contract-space-aware planner stamp `spaceId`
+    // onto the plan; plans without one fall through to the application's
+    // well-known space.
+    const space = options.plan.spaceId ?? APP_SPACE_ID;
     const operations = deserializeMongoOps(
       blindCast<
         readonly unknown[],
         'framework migration plans serialize operations as a readonly JSON entry array'
       >(options.plan.operations),
+      { space, migrations: options.migrationEdges },
     );
-    // Plans produced by the contract-space-aware planner stamp `spaceId`
-    // onto the plan; plans without one fall through to the application's
-    // well-known space.
-    const space = options.plan.spaceId ?? APP_SPACE_ID;
+    progress.operations = operations;
 
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
     if (policyCheck) return policyCheck;
 
-    const existingMarker = await markerOps.readMarker(space);
+    const existingSignature = await signatureOps.readSignature(space);
 
-    const markerCheck = this.ensureMarkerCompatibility(existingMarker, options.plan);
-    if (markerCheck) return markerCheck;
+    const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
+    if (signatureCheck) return signatureCheck;
 
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false;
     const runPostchecks = checks?.postchecks !== false;
     const runIdempotency = checks?.idempotencyChecks !== false;
+    const skips = runSkips(checks);
+    const ran = (end: number): Ran => ({ operations: operations.slice(0, end), skips });
 
     const filterEvaluator = new FilterEvaluator();
 
     let operationsExecuted = 0;
 
     for (const [operationIndex, operation] of operations.entries()) {
+      progress.copyCounts = undefined;
+      progress.copyCounts = await this.copyCountsBefore(operation);
       options.callbacks?.onOperationStart?.(operation);
       try {
         if (isMongoDmlOperation(operation)) {
@@ -1227,20 +2091,33 @@ export class MongoMigrationRunner {
             runPrechecks,
             runPostchecks,
             wrote,
-            { operationIndex, contract: options.destinationContract },
+            {
+              operationIndex,
+              contract: options.destinationContract,
+              plan: operations,
+              skips,
+              source: sourceOf({
+                space,
+                dirName: migrationDirNameAt(options.migrationEdges, operationIndex),
+              }),
+            },
           );
           if (result.failure) return result.failure;
           if (result.executed) operationsExecuted += 1;
+          progress.finished = operationIndex + 1;
           continue;
         }
 
-        if (runPostchecks && runIdempotency) {
+        if (skips) {
           const allSatisfied = await this.allChecksSatisfied(
             operation.postcheck,
             inspectionExecutor,
             filterEvaluator,
           );
-          if (allSatisfied) continue;
+          if (allSatisfied) {
+            progress.finished = operationIndex + 1;
+            continue;
+          }
         }
 
         if (runPrechecks) {
@@ -1251,13 +2128,25 @@ export class MongoMigrationRunner {
           );
           if (failing !== undefined) {
             const failedCheck = failedCheckOf(operation.id, 'precheck', failing);
+            const migration: MigrationOfOperation = {
+              space,
+              dirName: migrationDirNameAt(options.migrationEdges, operationIndex),
+            };
             return (
-              renameTargetExistsRefusal(operation, failing) ??
+              renameTargetExistsRefusal(operation, failing, ran(operationIndex), migration) ??
+              createTargetExistsRefusal(operation, failing, ran(operationIndex), migration) ??
+              uncheckedCreateRefusal(
+                operation,
+                failing,
+                ran(operationIndex),
+                options.policiesInForce,
+                migration,
+              ) ??
               (await this.documentsFailingValidatorRefusal(
                 operation,
                 failing,
                 options.destinationContract,
-                { operationIndex, plan: operations },
+                { operationIndex, plan: operations, skips, migration },
               )) ??
               runnerFailure(
                 'MIGRATION.PRECHECK_FAILED',
@@ -1277,14 +2166,19 @@ export class MongoMigrationRunner {
               throw error;
             }
             const inPlace = await this.collectionInPlace(command.collection);
-            return indexBuildFailure(operation, command, error, (fields) =>
-              backfillStatements(
-                options.destinationContract,
-                command.collection,
-                fields,
-                new Map(),
-                inPlace.rewrite,
-              ).map(({ statement }) => `--backfill ${statement}`),
+            return indexBuildFailure(
+              operation,
+              command,
+              error,
+              (fields) =>
+                backfillStatements(
+                  options.destinationContract,
+                  command.collection,
+                  fields,
+                  new Map(),
+                  inPlace.rewrite,
+                ).map(({ statement }) => `--backfill ${statement}`),
+              ran(operationIndex),
             );
           }
           wrote();
@@ -1310,8 +2204,12 @@ export class MongoMigrationRunner {
         }
 
         operationsExecuted += 1;
+        progress.finished = operationIndex + 1;
+      } catch (error) {
+        progress.inFlight = true;
+        throw error;
       } finally {
-        options.callbacks?.onOperationComplete?.(operation);
+        reportCompleted(options, operation, progress.finished > operationIndex);
       }
     }
 
@@ -1319,17 +2217,17 @@ export class MongoMigrationRunner {
     const profileHash = options.destinationContract.profileHash ?? destination.storageHash;
 
     const incomingInvariants = options.plan.providedInvariants ?? [];
-    const existingInvariantSet = new Set(existingMarker?.invariants ?? []);
+    const existingInvariantSet = new Set(existingSignature?.invariants ?? []);
     const incomingIsSubsetOfExisting = incomingInvariants.every((id) =>
       existingInvariantSet.has(id),
     );
-    const markerAlreadyAtDestination =
-      existingMarker !== null &&
-      existingMarker.storageHash === destination.storageHash &&
-      existingMarker.profileHash === profileHash;
+    const signatureAlreadyAtDestination =
+      existingSignature !== null &&
+      existingSignature.storageHash === destination.storageHash &&
+      existingSignature.profileHash === profileHash;
 
-    // Skip marker/ledger writes (and schema verification) only when the apply
-    // is a true no-op: no operations executed, marker already at destination,
+    // Skip signature/ledger writes (and schema verification) only when the apply
+    // is a true no-op: no operations executed, signature already at destination,
     // and every incoming invariant is already in the stored set.
     //
     // Divergence from the SQL runners (postgres/sqlite): those runners gate
@@ -1342,7 +2240,7 @@ export class MongoMigrationRunner {
     // Mongo too, gate this `isNoOp` on a self-edge check (or, conversely,
     // align the SQL runners to skip non-self-edge no-ops uniformly).
     const isNoOp =
-      operationsExecuted === 0 && markerAlreadyAtDestination && incomingIsSubsetOfExisting;
+      operationsExecuted === 0 && signatureAlreadyAtDestination && incomingIsSubsetOfExisting;
 
     if (!isNoOp || options.databasePolicies !== undefined) {
       const liveSchema = await this.deps.introspectSchema();
@@ -1368,22 +2266,22 @@ export class MongoMigrationRunner {
         });
       }
 
-      if (existingMarker) {
-        const swapFailure = await this.updateMarker(
-          markerOps,
+      if (existingSignature) {
+        const swapFailure = await this.updateSignature(
+          signatureOps,
           space,
-          existingMarker.storageHash,
+          existingSignature.storageHash,
           {
             storageHash: destination.storageHash,
             profileHash,
             invariants: incomingInvariants,
             ...ifDefined('databasePolicies', options.databasePolicies),
           },
-          options.checkedPolicies,
+          space === APP_SPACE_ID ? options.policiesInForce : undefined,
         );
         if (swapFailure !== undefined) return notOk(swapFailure);
       } else {
-        await markerOps.initMarker(space, {
+        await signatureOps.initSignature(space, {
           storageHash: destination.storageHash,
           profileHash,
           invariants: incomingInvariants,
@@ -1392,40 +2290,40 @@ export class MongoMigrationRunner {
       }
       wrote();
 
-      if (!isNoOp) await this.recordLedgerEntries(markerOps, space, options);
+      if (!isNoOp) await this.recordLedgerEntries(signatureOps, space, options);
     }
 
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
 
   /**
-   * Writes the marker while it still holds `expectedFrom` and, for the application space, while its
+   * Writes the signature while it still holds `expectedFrom` and, for the application space, while its
    * policies read as those the run checked.
    */
-  private async updateMarker(
-    markerOps: MarkerOperations,
+  private async updateSignature(
+    signatureOps: ContractSignatureOperations,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
     checkedPolicies: DatabasePolicies | undefined,
   ): Promise<MongoMigrationRunnerFailure | undefined> {
-    if (await markerOps.updateMarker(space, expectedFrom, destination, checkedPolicies)) {
+    if (await signatureOps.updateSignature(space, expectedFrom, destination, checkedPolicies)) {
       return undefined;
     }
-    const found = await markerOps.readMarker(space);
-    const failure = markerSwapFailure(found, expectedFrom, checkedPolicies);
-    if (failure.kind === 'policiesUnreadable') throw markerPoliciesCorrupt(markerOps, failure.why);
+    const found = await signatureOps.readSignature(space);
+    const failure = signatureSwapFailure(found, expectedFrom, checkedPolicies);
+    if (failure.kind === 'policiesUnreadable') throw policiesCorrupt(signatureOps, failure.why);
     if (failure.kind === 'policiesMoved' && checkedPolicies !== undefined) {
       return databasePoliciesMovedFailure(checkedPolicies, failure.found);
     }
-    if (failure.kind === 'markerChanged') {
-      return markerChangedFailure(space, expectedFrom, destination);
+    if (failure.kind === 'signatureChanged') {
+      return signatureChangedFailure(space, expectedFrom, destination);
     }
     return storageHashMovedFailure(space, expectedFrom, found, destination);
   }
 
   private async recordLedgerEntries(
-    markerOps: MarkerOperations,
+    signatureOps: ContractSignatureOperations,
     space: string,
     options: MongoMigrationRunnerExecuteOptions,
   ): Promise<void> {
@@ -1433,7 +2331,7 @@ export class MongoMigrationRunner {
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (totalEdgeOps !== plan.operations.length) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }
@@ -1441,7 +2339,7 @@ export class MongoMigrationRunner {
     for (const edge of edges) {
       const edgeOps = plan.operations.slice(offset, offset + edge.operationCount);
       offset += edge.operationCount;
-      await markerOps.writeLedgerEntry(space, {
+      await signatureOps.writeLedgerEntry(space, {
         edgeId: `${edge.from}->${edge.to}`,
         from: edge.from,
         to: edge.to,
@@ -1461,21 +2359,22 @@ export class MongoMigrationRunner {
     runPrechecks: boolean,
     runPostchecks: boolean,
     wrote: () => void,
-    position: { readonly operationIndex: number; readonly contract: MongoContract },
+    position: DmlPosition,
   ): Promise<{ executed: boolean; failure?: MongoMigrationRunnerResult }> {
     if (runPostchecks && runIdempotency && op.postcheck.length > 0) {
       const allSatisfied = await this.evaluateDmlChecks(op.postcheck, filterEvaluator);
       if (allSatisfied) return { executed: false };
     }
 
+    const before = ranBefore(position);
     if (runPrechecks && op.precheck.length > 0) {
       const passed = await this.evaluateDmlChecks(op.precheck, filterEvaluator);
       if (!passed) {
         return {
           executed: false,
           failure:
-            renameOverwriteRefusal(op) ??
-            storedKeyRenameRefusal(op) ??
+            renameOverwriteRefusal(op, before) ??
+            storedKeyRenameRefusal(op, before) ??
             (await this.documentsHoldingRemovedValueRefusal(op, position)) ??
             runnerFailure(
               'MIGRATION.PRECHECK_FAILED',
@@ -1499,9 +2398,9 @@ export class MongoMigrationRunner {
         }
         if (reportedChange || !reportedNoChange) wrote();
       } catch (error) {
-        const refusal = bypassValidationRefusal(op, plan, error);
+        const refusal = bypassValidationRefusal(op, plan, error, before);
         if (refusal !== undefined) return { executed: false, failure: refusal };
-        const failure = rewriteFailure(op, error, position);
+        const failure = rewriteFailure(op, plan, error, position);
         if (failure === undefined) throw error;
         wrote();
         return { executed: false, failure };
@@ -1514,7 +2413,7 @@ export class MongoMigrationRunner {
         return {
           executed: false,
           failure:
-            (await this.documentsStillMatchingFailure(op)) ??
+            (await this.documentsStillMatchingFailure(op, before, position.source)) ??
             runnerFailure(
               'MIGRATION.POSTCHECK_FAILED',
               `Operation ${op.id} failed during postcheck`,
@@ -1535,7 +2434,7 @@ export class MongoMigrationRunner {
    */
   private async documentsHoldingRemovedValueRefusal(
     op: MongoDmlOperation,
-    position: { readonly operationIndex: number; readonly contract: MongoContract },
+    position: DmlPosition,
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const rewrite = op.meta?.rewrite;
     const [check] = op.precheck;
@@ -1584,7 +2483,7 @@ export class MongoMigrationRunner {
         why: [
           `${one ? 'It has' : 'One of them has'} _id ${mongoshValue(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
           `To keep them, add a new member to the enum and rename ${named} to it instead of removing it, or change those documents to another value first.`,
-          'Once the documents are fixed, run the command again; operations that already ran are skipped.',
+          rerunText('Once the documents are fixed, run the command again', ranBefore(position)),
         ].join(' '),
         meta: {
           operationId: op.id,
@@ -1626,9 +2525,12 @@ export class MongoMigrationRunner {
     position: {
       readonly operationIndex: number;
       readonly plan: readonly AnyMongoMigrationOperation[];
+      readonly skips: boolean;
+      readonly migration: MigrationOfOperation;
     },
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const { operationIndex, plan } = position;
+    const source = sourceOf(position.migration);
     if (isInspectionCheckSource(failed.source)) return undefined;
     const collMod = validatorSetBy(op);
     if (collMod?.validator === undefined) return undefined;
@@ -1694,7 +2596,7 @@ export class MongoMigrationRunner {
     ];
     const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const backfills =
-      uncheckable || !hadValidator
+      uncheckable || !hadValidator || source === 'extensionMigration'
         ? { sentences: [], rowsWithoutValue: [] }
         : backfillAdvice(
             contract,
@@ -1711,14 +2613,29 @@ export class MongoMigrationRunner {
           'A document that holds such a field can never fit the validator, so changing the documents does not help: store the field under a name without "." that does not start with "$".',
         ]
       : hadValidator
-        ? [...backfills.sentences, byHandAdvice(collection)]
-        : ['Change them with a dataTransform in migration.ts, or with an update in mongosh.'];
+        ? [...backfills.sentences, byHandAdvice(collection, source)]
+        : [
+            source === 'appMigration'
+              ? "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh."
+              : 'Change them with an update in mongosh.',
+          ];
     const why = [
       ...found,
       ...advice,
-      `Under db migrate you can instead apply the validator over them: set checkDocuments to false on this operation in that migration.ts, run the file with node, and run db migrate again. db update writes no migration.ts, so there ${uncheckable ? 'store the field under another name' : 'fix the documents'} first.`,
+      ...{
+        appMigration: [
+          "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
+        ],
+        extensionMigration: [`${EXTENSION_MIGRATION_TEXT}.`],
+        contract: [],
+      }[source],
       'This operation did not change the validator.',
-      `${uncheckable ? 'Then run the command again' : 'Once the documents are fixed, run the command again'}; operations that already ran are skipped.`,
+      rerunText(
+        uncheckable
+          ? 'Then run the command again'
+          : 'Once the documents are fixed, run the command again',
+        ranBefore(position),
+      ),
     ].join(' ');
     return runnerFailure(
       'MIGRATION.PRECHECK_FAILED',
@@ -1749,6 +2666,8 @@ export class MongoMigrationRunner {
    */
   private async documentsStillMatchingFailure(
     op: MongoDmlOperation,
+    before: Ran,
+    source: OperationSource,
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const [check] = op.postcheck;
     const command = check?.source.command;
@@ -1775,8 +2694,13 @@ export class MongoMigrationRunner {
         why: [
           `${one ? 'It has' : 'One of them has'} _id ${documentId}. Find them all with ${query} in mongosh.`,
           op.operationClass === 'data'
-            ? "Change the update in the migration's migration.ts so it changes them too, run the file with node, then run the command again; operations that already ran are skipped."
-            : 'The update this operation runs did not change them: another client may have written them during the apply, or the value it writes does not pass its own check. Run the command again; operations that already ran are skipped. If they are still found, change them by hand.',
+            ? source === 'appMigration'
+              ? rerunText(
+                  "Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again",
+                  before,
+                )
+              : `${noMigrationTs(source)}${rerunText('Change them in mongosh so the check no longer finds them; then run the command again', before)}`
+            : `The update this operation runs did not change them: another client may have written them during the apply, or the value it writes does not pass its own check. ${rerunText('Run the command again', before)} If they are still found, change them by hand.`,
         ].join(' '),
         meta: {
           operationId: op.id,
@@ -1914,6 +2838,73 @@ export class MongoMigrationRunner {
     );
   }
 
+  /**
+   * The counts for `operation` when it is a copy whose finish they show, read before it starts.
+   * They are only advice, so a read that fails leaves them out and the copy runs.
+   */
+  private async copyCountsBefore(
+    operation: AnyMongoMigrationOperation,
+  ): Promise<CopyCounts | undefined> {
+    if (!isMongoDmlOperation(operation)) return undefined;
+    const copy = unionCopyOf(operation);
+    const [plan] = operation.run;
+    if (copy === undefined || plan === undefined) return undefined;
+    try {
+      return (await this.sameCollation(copy)) ? await this.copyCounts(plan, copy) : undefined;
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      return undefined;
+    }
+  }
+
+  /**
+   * Whether the two collections of `copy` have the same collation. The copy's `$unionWith` stage
+   * reads the source with the target's collation, and a count of the source with its own, so with
+   * different collations the count can select other documents than the copy.
+   */
+  private async sameCollation(copy: UnionCopy): Promise<boolean> {
+    const collections = await this.deps.inspectionExecutor.listCollections(
+      new ListCollectionsCommand(),
+    );
+    const collationOf = (name: string) => {
+      const options: unknown = collections.find((info) => info['name'] === name)?.['options'];
+      const collation: unknown =
+        typeof options === 'object' && options !== null
+          ? Reflect.get(options, 'collation')
+          : undefined;
+      return isCollation(collation) ? collation : undefined;
+    };
+    return collationsMatch(collationOf(copy.into), collationOf(copy.source));
+  }
+
+  /**
+   * The counts that show afterwards whether `copy` finished, read before it runs: first the
+   * target's, then the source's for each of its filters. `undefined` when a count or their sum is
+   * not a number a JavaScript number holds exactly.
+   */
+  private async copyCounts(plan: MongoQueryPlan, copy: UnionCopy): Promise<CopyCounts | undefined> {
+    const count = async (collection: string, pipeline: readonly Record<string, unknown>[]) => {
+      const row = await this.firstRow({
+        ...plan,
+        collection,
+        command: new RawAggregateCommand(collection, [...pipeline, { $count: 'documents' }]),
+      });
+      return exactCount(row?.['documents'] ?? 0);
+    };
+    const target = await count(copy.into, []);
+    let selected: number | undefined = 0;
+    for (const filter of copy.filters.length === 0 ? [undefined] : copy.filters) {
+      const one = await count(copy.source, filter === undefined ? [] : [{ $match: filter }]);
+      selected = selected === undefined || one === undefined ? undefined : selected + one;
+    }
+    return target === undefined ||
+      selected === undefined ||
+      !Number.isSafeInteger(selected) ||
+      !Number.isSafeInteger(target + selected)
+      ? undefined
+      : { target, selected };
+  }
+
   private async firstRow(plan: MongoQueryPlan): Promise<Record<string, unknown> | undefined> {
     const wireCommand = await this.deps.adapter.lower(plan, {});
     for await (const row of this.deps.driver.execute<Record<string, unknown>>(wireCommand)) {
@@ -2033,33 +3024,33 @@ export class MongoMigrationRunner {
     return undefined;
   }
 
-  private ensureMarkerCompatibility(
-    marker: ContractMarkerRecord | null,
+  private ensureSignatureCompatibility(
+    signature: ContractSignatureRecord | null,
     plan: MigrationPlan,
   ): MongoMigrationRunnerResult | undefined {
     const origin = plan.origin ?? null;
     if (!origin) {
       // No origin assertion on the plan — the caller has done its own
       // correctness check (typically `db update` via live-schema
-      // introspection) and does not rely on marker continuity.
+      // introspection) and does not rely on signature continuity.
       return undefined;
     }
 
-    if (!marker) {
+    if (!signature) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
 
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            markerStorageHash: marker.storageHash,
+            signatureStorageHash: signature.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },

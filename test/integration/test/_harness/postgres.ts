@@ -10,6 +10,7 @@ import postgresTargetControl from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { createDevDatabase, type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 
 /**
  * Generic Postgres harness for ported tests.
@@ -27,8 +28,8 @@ import { afterAll } from 'vitest';
  *      the same high-level API a user writes, not a bespoke low-level stack.
  *
  * `returning` capability is enabled by default so `create/update/delete` read
- * rows back, matching Prisma Client behaviour. `verifyMarker: false` skips the
- * facade's marker-verification round-trip, which would otherwise acquire its own
+ * rows back, matching Prisma Client behaviour. `verifyContractSignature: false` skips the
+ * facade's signature-verification round-trip, which would otherwise acquire its own
  * connection and deadlock against PGlite's single-connection limit inside a
  * `transaction(...)`.
  */
@@ -83,8 +84,8 @@ export interface WithPostgresPortOptions {
 function enableReturning<T extends Contract<SqlStorage>>(contract: T): T {
   return {
     ...contract,
-    capabilities: { ...contract.capabilities, returning: { enabled: true } },
-  } as T;
+    requiredCapabilities: [...new Set([...contract.requiredCapabilities, 'db.returning'])].sort(),
+  } as unknown as T;
 }
 
 async function clearRows(connectionString: string): Promise<void> {
@@ -94,7 +95,7 @@ async function clearRows(connectionString: string): Promise<void> {
       from pg_tables
       where schemaname not like 'pg_%'
         and schemaname !~ '^_prisma_dev_'
-        and schemaname not in ('information_schema', 'prisma_contract')
+        and schemaname not in ('information_schema', 'prisma')
     `);
     if (tables.rows.length === 0) {
       return;
@@ -131,6 +132,7 @@ async function pushContract(connectionString: string, contractJson: unknown): Pr
       throw new Error(`Contract push planning failed: ${JSON.stringify(planResult)}`);
     }
     const plan = planResult.plan;
+    await createPrismaTables(driver);
     const runner = postgresTargetControl.createRunner(controlFamily);
     const executeResult = await runner.execute({
       driver,
@@ -140,7 +142,7 @@ async function pushContract(connectionString: string, contractJson: unknown): Pr
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),
@@ -187,7 +189,7 @@ export async function withPostgresPort<TContract extends Contract<SqlStorage>>(
   const client = postgres({
     contract,
     url: database.connectionString,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const runtime = await client.connect();
   try {

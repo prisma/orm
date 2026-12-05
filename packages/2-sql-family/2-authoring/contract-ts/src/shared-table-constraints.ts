@@ -7,6 +7,7 @@ import { lowerAuthoredIndex } from '@internal/sql-contract/index-naming';
 import type { IndexInput } from '@internal/sql-contract/types';
 import { isArrayEqual } from '@internal/utils/array-equal';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { IndexNode, UniqueConstraintNode } from './contract-definition';
 import { authoredIndexInput } from './lower-table';
 
@@ -37,7 +38,7 @@ export interface VariantTableSharer<ForeignKey> extends TableSharer<ForeignKey> 
   readonly uniques: readonly UniqueConstraintNode[];
 }
 
-export type SharedTableRefusal<ForeignKey> =
+export type SharedTableRefusal<ForeignKey> = NonExhaustive<
   | {
       readonly kind: 'foreignKey';
       readonly variant: string;
@@ -66,7 +67,9 @@ export type SharedTableRefusal<ForeignKey> =
       readonly index: IndexNode;
       /** The base or the variant that already declares the same index under another name, when that is the reason. */
       readonly namedDifferentlyBy: string | undefined;
-    };
+    },
+  'kind'
+>;
 
 export interface SharedTableMerge<ForeignKey> {
   readonly indexes: readonly IndexNode[];

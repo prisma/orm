@@ -34,7 +34,7 @@
 ### Frozen contract mode
 
 - Production and release builds may run with `PRISMA_NEXT_FROZEN=1`
-- The emitter is disabled and the runtime requires a present `contract.json` whose coreHash matches the DB marker
+- The emitter is disabled and the runtime requires a present `contract.json` whose coreHash matches the database's contract signature
 - Any attempt to re-emit or to compile without a contract fails fast
 
 ### Tooling integrations

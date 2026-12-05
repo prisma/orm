@@ -22,6 +22,7 @@ import { sql } from '../../src/runtime/sql';
 import { TableProxyImpl } from '../../src/runtime/table-proxy-impl';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 const pgText = { codecId: 'pg/text@1' } as const;
 
@@ -30,7 +31,8 @@ const sqlContract = validateSqlContractFully<Contract>(contractJson);
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
   types: {},
   applyMutationDefaults: () => [],

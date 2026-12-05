@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import {
@@ -22,7 +22,7 @@ const HASH_FLOAT = `${'f'.repeat(64)}`;
 
 function contractJsonForHash(storageHash: string): Record<string, unknown> {
   return {
-    schemaVersion: '1.0.0',
+    formatVersion: 1,
     targetFamily: 'sql',
     target: 'postgres',
     storage: { storageHash },
@@ -38,7 +38,7 @@ describe('resolveContractRefToSnapshot', () => {
   let contractPathAbsolute: string;
   let config: PrismaConfig;
 
-  async function seedBaselineMigration(): Promise<void> {
+  async function seedBaselineMigration(): Promise<string> {
     const timestamp = new Date(2026, 0, 1, 10, 0);
     const baseMetadata: Omit<MigrationMetadata, 'migrationHash'> = {
       from: null,
@@ -59,6 +59,7 @@ describe('resolveContractRefToSnapshot', () => {
       contractJson: contractJsonForHash(HASH_A),
       contractDts: 'export type Contract = unknown;\n',
     });
+    return dirName;
   }
 
   beforeEach(async () => {
@@ -97,6 +98,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: HASH_A,
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -119,6 +121,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -136,6 +139,29 @@ describe('resolveContractRefToSnapshot', () => {
     }
   });
 
+  it('falls back to an emitted contract a release candidate wrote, converted to format version 1', async () => {
+    await seedBaselineMigration();
+    await writeRef(refsDir, 'floating', { hash: HASH_FLOAT, invariants: [] });
+    const { formatVersion: _, ...contract } = contractJsonForHash(HASH_FLOAT);
+    const releaseCandidateFile = JSON.stringify({ schemaVersion: '1', ...contract });
+    await writeFile(contractPathAbsolute, releaseCandidateFile);
+    const result = await resolveContractRefToSnapshot({
+      config,
+      migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
+      refInput: 'floating',
+      contractPathAbsolute,
+      argument: 'the contract argument',
+      fallbackToEmitted: true,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { source: 'emitted', contractJson: contractJsonForHash(HASH_FLOAT) },
+    });
+    expect(result.ok && result.value.contractJson).not.toHaveProperty('schemaVersion');
+    expect(await readFile(contractPathAbsolute, 'utf-8')).toBe(releaseCandidateFile);
+  });
+
   it('refuses a non-matching fallback with the exact "No contract file found" envelope', async () => {
     const HASH_OTHER = `${'d'.repeat(64)}`;
     await seedBaselineMigration();
@@ -143,6 +169,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -167,6 +194,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       argument: '--to',
       fallbackToEmitted: false,
@@ -194,6 +222,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -215,6 +244,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -236,6 +266,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -256,6 +287,7 @@ describe('resolveContractRefToSnapshot', () => {
     build({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'x',
       argument: 'the contract argument',
       fallbackToEmitted: true,
@@ -263,11 +295,25 @@ describe('resolveContractRefToSnapshot', () => {
     expect(true).toBe(true);
   });
 
+  it('resolves a path to a migration directory, relative to cwd, to its destination contract', async () => {
+    const dirName = await seedBaselineMigration();
+    const result = await resolveContractRefToSnapshot({
+      config,
+      migrationsDir,
+      migrationDirResolution: { cwd: join(tempDir, 'src'), spaceMigrationsDir: appMigrationsDir },
+      refInput: `../migrations/app/${dirName}`,
+      argument: '--to',
+      fallbackToEmitted: false,
+    });
+    expect(result).toMatchObject({ ok: true, value: { hash: HASH_A, source: 'snapshot' } });
+  });
+
   it('maps an unresolvable reference through the ref-resolution envelope', async () => {
     await seedBaselineMigration();
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'no-such-ref',
       contractPathAbsolute,
       argument: 'the contract argument',

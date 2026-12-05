@@ -91,7 +91,7 @@ const contractJson = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'value-objects-profile',
   meta: {},
@@ -101,7 +101,7 @@ interface Places {
   create(row: Record<string, unknown>): Promise<{ readonly _id: unknown }>;
   where(filter: MongoFilterExpr | Record<string, unknown>): {
     first(): Promise<unknown>;
-    update(
+    updateFirst(
       operations: (field: (path: string) => FieldExpression) => FieldOperation[],
     ): Promise<unknown>;
   };
@@ -187,7 +187,7 @@ describe('value objects in the Mongo ORM', { timeout: timeouts.spinUpMongoMemory
 
     await places
       .where(MongoFieldFilter.eq('address.landmark.placeId', landmarkId))
-      .update((p) => [p('address.landmark.label').set('Basilique')]);
+      .updateFirst((p) => [p('address.landmark.label').set('Basilique')]);
 
     const stored = await client.db(dbName).collection('places').findOne({});
     expect(stored?.['address']).toEqual({

@@ -64,7 +64,7 @@ function mongoContext(seen: BlockSpecContext[]): ContractSourceContext {
     controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
     generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: {},
+    capabilities: [],
   };
 }
 

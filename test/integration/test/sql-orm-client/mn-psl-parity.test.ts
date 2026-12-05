@@ -1,3 +1,4 @@
+import postgresAdapter from '@internal/adapter-postgres/runtime';
 // PSL <-> TS-builder parity for the M:N ORM API.
 //
 // Every other M:N integration file drives the TS-builder fixture
@@ -27,7 +28,7 @@ import postgresTarget, { PostgresContractSerializer } from '@internal/target-pos
 import { describe, expect, it } from 'vitest';
 import type { Contract as MnPslContract } from './fixtures/mn-psl/generated/contract';
 import mnPslContractJson from './fixtures/mn-psl/generated/contract.json' with { type: 'json' };
-import { type IncludeStrategy, includeStrategies, postgresAdapterFor } from './helpers';
+import { type IncludeStrategy, includeStrategies, withIncludeStrategy } from './helpers';
 import {
   expectPerRelationStatements,
   timeouts,
@@ -48,16 +49,16 @@ const mnPslContract = new PostgresContractSerializer().deserializeContract(
 
 function mnPslContext(strategy: IncludeStrategy): ExecutionContext<MnPslContract> {
   return createExecutionContext({
-    contract: mnPslContract,
+    contract: withIncludeStrategy(mnPslContract, strategy),
     stack: createSqlExecutionStack({
       target: postgresTarget,
-      adapter: postgresAdapterFor(strategy),
+      adapter: postgresAdapter,
       extensions: [pgvectorRuntime],
     }),
   });
 }
 
-// The emitted PSL contract carries `sql.returning` / `postgres.returning`,
+// The emitted PSL contract carries `db.returning` / `postgres.returning`,
 // so mutation readback works without any capability patching.
 function createUsersCollection(runtime: PgIntegrationRuntime, strategy: IncludeStrategy) {
   return new Collection({ runtime, context: mnPslContext(strategy) }, 'User', {
@@ -279,7 +280,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
   // ===========================================================================
 
   it(
-    'update(): connect links an existing tag via the junction; include("tags") readback reflects the link (explicit select)',
+    'updateFirst(): connect links an existing tag via the junction; include("tags") readback reflects the link (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createUsersCollection(runtime, strategy);
@@ -291,7 +292,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.connect({ id: TAG_RUST }),
           });
 
@@ -311,7 +312,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
   );
 
   it(
-    'update(): disconnect removes the junction link; include("tags") readback no longer contains the tag (explicit select)',
+    'updateFirst(): disconnect removes the junction link; include("tags") readback no longer contains the tag (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createUsersCollection(runtime, strategy);
@@ -330,7 +331,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.disconnect([{ id: TAG_RUST }]),
           });
 

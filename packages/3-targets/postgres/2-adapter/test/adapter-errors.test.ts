@@ -1,4 +1,4 @@
-import type { StorageHashBase } from '@internal/contract/types';
+import { profileHash, type StorageHashBase } from '@internal/contract/types';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import type { RawSqlLiteral } from '@internal/sql-relational-core/ast';
 import {
@@ -23,7 +23,6 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createPostgresAdapter, postgresRawCodecInferer } from '../src/core/adapter';
-import { postgresAdapterCapabilities } from '../src/core/capabilities';
 import { parsePgReloptions } from '../src/core/control-adapter';
 import { renderLoweredSql } from '../src/core/sql-renderer';
 import type { PostgresContract } from '../src/core/types';
@@ -32,9 +31,9 @@ import { createTestPostgresControlAdapter } from './helpers/test-control-adapter
 const contract = {
   target: 'postgres',
   targetFamily: 'sql',
-  profileHash: 'test-profile',
+  profileHash: profileHash('test-profile'),
   roots: {},
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: new SqlStorage({
@@ -108,13 +107,7 @@ describe('adapter-postgres structured error codes', () => {
     );
     expect(
       structuredCodeOf(() =>
-        renderLoweredSql(
-          ast,
-          contract,
-          codecLookup,
-          createPostgresBuiltinDataTypeLookup(),
-          postgresAdapterCapabilities,
-        ),
+        renderLoweredSql(ast, contract, codecLookup, createPostgresBuiltinDataTypeLookup()),
       ),
     ).toBe('RUNTIME.PARAM_REF_MISSING_CODEC');
   });
@@ -125,13 +118,7 @@ describe('adapter-postgres structured error codes', () => {
     ]);
     const error = (() => {
       try {
-        renderLoweredSql(
-          ast,
-          contract,
-          codecLookup,
-          createPostgresBuiltinDataTypeLookup(),
-          postgresAdapterCapabilities,
-        );
+        renderLoweredSql(ast, contract, codecLookup, createPostgresBuiltinDataTypeLookup());
       } catch (e) {
         return e;
       }
@@ -148,13 +135,7 @@ describe('adapter-postgres structured error codes', () => {
     const ast = UpdateAst.table(TableSource.named('user', undefined, 'public')).withSet({});
     expect(
       structuredCodeOf(() =>
-        renderLoweredSql(
-          ast,
-          contract,
-          codecLookup,
-          createPostgresBuiltinDataTypeLookup(),
-          postgresAdapterCapabilities,
-        ),
+        renderLoweredSql(ast, contract, codecLookup, createPostgresBuiltinDataTypeLookup()),
       ),
     ).toBe('RUNTIME.AST_INVALID');
   });
@@ -163,13 +144,7 @@ describe('adapter-postgres structured error codes', () => {
     const ast = InsertAst.into(TableSource.named('user', undefined, 'public')).withRows([]);
     expect(
       structuredCodeOf(() =>
-        renderLoweredSql(
-          ast,
-          contract,
-          codecLookup,
-          createPostgresBuiltinDataTypeLookup(),
-          postgresAdapterCapabilities,
-        ),
+        renderLoweredSql(ast, contract, codecLookup, createPostgresBuiltinDataTypeLookup()),
       ),
     ).toBe('RUNTIME.AST_INVALID');
   });
@@ -187,13 +162,7 @@ describe('adapter-postgres structured error codes', () => {
       .withWhere(NullCheckExpr.isNull(op));
     expect(
       structuredCodeOf(() =>
-        renderLoweredSql(
-          ast,
-          contract,
-          codecLookup,
-          createPostgresBuiltinDataTypeLookup(),
-          postgresAdapterCapabilities,
-        ),
+        renderLoweredSql(ast, contract, codecLookup, createPostgresBuiltinDataTypeLookup()),
       ),
     ).toBe('CONTRACT.PACK_CONTRIBUTION_INVALID');
   });

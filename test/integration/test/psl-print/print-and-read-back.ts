@@ -4,7 +4,7 @@ import postgresAdapter from '@internal/adapter-postgres/control';
 import type { ContractSourceContext } from '@internal/config/config-types';
 import { canonicalizeContractToObject } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
 import {
@@ -13,8 +13,9 @@ import {
   createControlStack,
   type PslSourceSettings,
 } from '@internal/framework-components/control';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { printPsl } from '@internal/psl-printer';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@internal/target-postgres/codec-ids';
@@ -36,7 +37,7 @@ export function composePostgresStack(
     family: sql,
     target: postgres,
     adapter: postgresAdapter,
-    driver: postgresDriver,
+    driver: postgresDriverDescriptor,
     extensions: [...extensions],
   });
 }
@@ -100,6 +101,7 @@ export async function readPsl(
     const path = join(directory, 'contract.prisma');
     writeFileSync(path, text);
     const result = await prismaContract(path, {
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
@@ -128,14 +130,18 @@ export function printAndReadBack(
   return readPsl(text, { ...options, sourceSettings });
 }
 
-/** The contract in the canonical form `contract emit` writes, without `capabilities`, which the composed stack reports rather than the source. */
+/** The contract in the canonical form `contract emit` writes, without `capabilities`, which the composed stack reports rather than the source, and without `profileHash`, which is the hash of `capabilities`. */
 export function serializedWithoutCapabilities(contract: Contract<SqlStorage>): unknown {
   const serializer = new PostgresContractSerializer();
-  const { capabilities: _, ...authored } = JSON.parse(
+  const {
+    requiredCapabilities: _capabilities,
+    profileHash: _profileHash,
+    ...authored
+  } = JSON.parse(
     JSON.stringify(
       canonicalizeContractToObject(contract, {
         serializeContract: () => serializer.serializeContract(contract),
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       }),
     ),
   );

@@ -1,5 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
-import type { PreserveEmptyPredicate, StorageSort } from '../../src/canonicalization';
+import type { NormalizeStorage } from '../../src/canonicalization';
 import type { Contract } from '../../src/contract-types';
 import type { CrossReference } from '../../src/cross-reference';
 import type { ApplicationDomainNamespace } from '../../src/domain-envelope';
@@ -18,13 +18,12 @@ type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
   namespaces?: Record<string, ApplicationDomainNamespace>;
   storage?: Omit<TStorage, 'storageHash'>;
   valueObjects?: Record<string, ContractValueObject>;
-  capabilities?: Record<string, Record<string, boolean>>;
+  requiredCapabilities?: readonly string[];
   extensions?: Record<string, unknown>;
   execution?: Omit<ExecutionSection, 'executionHash'>;
   profileHash?: ProfileHashBase<string>;
   meta?: Record<string, unknown>;
-  shouldPreserveEmpty?: PreserveEmptyPredicate;
-  sortStorage?: StorageSort;
+  normalizeStorage?: NormalizeStorage;
 };
 
 const DUMMY_HASH = coreHash('test');
@@ -53,16 +52,13 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
 ): Contract<TStorage> {
   const target = overrides.target ?? 'postgres';
   const targetFamily = overrides.targetFamily ?? 'sql';
-  const capabilities = overrides.capabilities ?? {};
+  const requiredCapabilities = overrides.requiredCapabilities ?? [];
 
   const rawStorage = overrides.storage ?? DEFAULT_FRAMEWORK_STORAGE;
 
   const storageHash = computeStorageHash({
-    target,
-    targetFamily,
     storage: rawStorage as Record<string, unknown>,
-    ...ifDefined('shouldPreserveEmpty', overrides.shouldPreserveEmpty),
-    ...ifDefined('sortStorage', overrides.sortStorage),
+    normalizeStorage: overrides.normalizeStorage ?? ((storage) => storage),
   });
 
   const storage = {
@@ -70,8 +66,7 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
     storageHash,
   } as TStorage;
 
-  const computedProfileHash =
-    overrides.profileHash ?? computeProfileHash({ target, targetFamily, capabilities });
+  const computedProfileHash = overrides.profileHash ?? computeProfileHash({ requiredCapabilities });
 
   return {
     target,
@@ -86,15 +81,13 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
       },
     },
     storage,
-    capabilities,
+    requiredCapabilities,
     extensions: overrides.extensions ?? {},
     ...(overrides.execution !== undefined
       ? {
           execution: {
             ...overrides.execution,
             executionHash: computeExecutionHash({
-              target,
-              targetFamily,
               execution: overrides.execution,
             }),
           },

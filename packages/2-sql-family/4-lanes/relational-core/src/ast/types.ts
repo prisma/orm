@@ -2,7 +2,7 @@ import type { ParamSpec } from '@internal/operations';
 import type { SqlLoweringSpec } from '@internal/sql-operations';
 
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { type CodecRef, frozenCodecRef } from './codec-types';
 import type { AnyJsonValueProjection } from './json-value-projection';
@@ -414,7 +414,7 @@ abstract class Expression extends AstNode implements ExpressionSource {
   }
 
   baseColumnRef(): ColumnRef {
-    throw new InternalError(`${this.constructor.name} does not expose a base column reference`);
+    throw new InvariantError(`${this.constructor.name} does not expose a base column reference`);
   }
 
   #asAnyExpression(): AnyExpression {
@@ -1360,6 +1360,15 @@ export class BinaryExpr extends Expression {
       () => foldComparable(this.right, folder),
     ]);
   }
+}
+
+/** Whether `expr` is `in` or `notIn` whose right operand is one expression holding an array value, such as a list parameter or a list column, rather than a fixed list or a subquery. */
+export function isMembershipInArray(expr: BinaryExpr): boolean {
+  return (
+    (expr.op === 'in' || expr.op === 'notIn') &&
+    expr.right.kind !== 'list' &&
+    expr.right.kind !== 'subquery'
+  );
 }
 
 export class AndExpr extends Expression {

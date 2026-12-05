@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import paradedb from '@internal/extension-paradedb/control';
 import pgvector from '@internal/extension-pgvector/control';
 import postgis from '@internal/extension-postgis/control';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
@@ -15,9 +14,9 @@ import {
 import { planMigrationAndSelfEmit } from './utils/journey-test-helpers';
 
 /**
- * Each extension pack's contract declares its extension, so `db sign` adopts a database that has the extension without running a migration, and a database on the pack's old head, whose marker records the old install invariant, moves to the new head with `db migrate`.
+ * Each extension pack's contract declares its extension, so `db sign` adopts a database that has the extension without running a migration, and a database on the pack's old head, whose signature records the old install invariant, moves to the new head with `db migrate`.
  *
- * PGlite ships `vector` but not `postgis` or `pg_search`. For those two the test records the extension in `pg_extension` directly, which is all that verification and the migration's checks read. That row proves nothing about a real install, such as PostGIS's `geometry` type or ParadeDB's `bm25` access method, and PGlite cannot run their `CREATE EXTENSION`, so for them the upgrade migration is shown to attempt it and fail.
+ * PGlite ships `vector` but not `postgis`. For PostGIS the test records the extension in `pg_extension` directly, which is all that verification and the migration's checks read. That row proves nothing about a real install, such as PostGIS's `geometry` type, and PGlite cannot run its `CREATE EXTENSION`, so for it the upgrade migration is shown to attempt it and fail.
  */
 
 const JOURNEY_TIMEOUT = timeouts.spinUpPpgDev + timeouts.typeScriptCompilation;
@@ -43,13 +42,6 @@ const packs: readonly PackCase[] = [
     descriptor: postgis,
     importPath: '@internal/extension-postgis/control',
     extension: 'postgis',
-    installedByPglite: false,
-  },
-  {
-    title: 'the paradedb pack, with the extension only as a pg_extension row',
-    descriptor: paradedb,
-    importPath: '@internal/extension-paradedb/control',
-    extension: 'pg_search',
     installedByPglite: false,
   },
 ];
@@ -129,19 +121,19 @@ async function installedExtensions(connectionString: string): Promise<readonly s
 async function appliedMigrations(connectionString: string, spaceId: string): Promise<string[]> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT migration_name FROM prisma_contract.ledger WHERE space = $1 ORDER BY id',
+      'SELECT migration_name FROM prisma.ledger WHERE space = $1 ORDER BY id',
       [spaceId],
     );
     return result.rows.map((row) => row.migration_name);
   });
 }
 
-async function markers(
+async function signatures(
   connectionString: string,
 ): Promise<Record<string, { readonly hash: string; readonly invariants: readonly string[] }>> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT space, core_hash, invariants FROM prisma_contract.marker ORDER BY space',
+      "SELECT space, core_hash, invariants FROM prisma.signatures WHERE space <> '_prisma' ORDER BY space",
     );
     return Object.fromEntries(
       result.rows.map((row) => [row.space, { hash: row.core_hash, invariants: row.invariants }]),
@@ -168,14 +160,14 @@ withTempDir(({ createTempDir }) => {
     }
 
     it(
-      'signs a database that lists the extension and has no marker, which then verifies strictly',
+      'signs a database that lists the extension and has no signature, which then verifies strictly',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = await setUpProject(connectionString);
 
           const sign = await runOnEngine(project, ['db', 'sign']);
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
-          expect((await markers(connectionString))[spaceId]).toEqual({
+          expect((await signatures(connectionString))[spaceId]).toEqual({
             hash: headHash,
             invariants: [],
           });
@@ -196,7 +188,7 @@ withTempDir(({ createTempDir }) => {
       const oldHead = oldHeadOf(pack);
       await withClient(connectionString, (client) =>
         client.query(
-          'UPDATE prisma_contract.marker SET core_hash = $1, invariants = $2::text[] WHERE space = $3',
+          'UPDATE prisma.signatures SET core_hash = $1, invariants = $2::text[] WHERE space = $3',
           [oldHead.hash, [oldHead.invariant], spaceId],
         ),
       );
@@ -211,7 +203,7 @@ withTempDir(({ createTempDir }) => {
 
           const migrate = await runOnEngine(project, ['db', 'migrate']);
           expect(migrate.exitCode, `db migrate: ${migrate.stderr}`).toBe(0);
-          expect((await markers(connectionString))[spaceId]).toEqual({
+          expect((await signatures(connectionString))[spaceId]).toEqual({
             hash: headHash,
             invariants: [oldHeadOf(pack).invariant],
           });
@@ -228,13 +220,13 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'moves a database whose marker declares the extension in public to the new head with a migration that has no operations',
+      'moves a database whose signature declares the extension in public to the new head with a migration that has no operations',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = await setUpOnOldHead(connectionString);
           const { publicHead, dirName, ops } = searchPathMigrationOf(pack);
           await withClient(connectionString, (client) =>
-            client.query('UPDATE prisma_contract.marker SET core_hash = $1 WHERE space = $2', [
+            client.query('UPDATE prisma.signatures SET core_hash = $1 WHERE space = $2', [
               publicHead,
               spaceId,
             ]),
@@ -244,7 +236,7 @@ withTempDir(({ createTempDir }) => {
           expect(migrate.exitCode, `db migrate: ${migrate.stderr}`).toBe(0);
           expect(ops).toEqual([]);
           expect(await appliedMigrations(connectionString, spaceId)).toEqual([dirName]);
-          expect((await markers(connectionString))[spaceId]?.hash).toBe(headHash);
+          expect((await signatures(connectionString))[spaceId]?.hash).toBe(headHash);
 
           const verify = await runOnEngine(project, ['db', 'verify', '--strict']);
           expect(verify.exitCode, `db verify --strict: ${verify.stderr}`).toBe(0);
@@ -264,7 +256,7 @@ withTempDir(({ createTempDir }) => {
             const migrate = await runOnEngine(project, ['db', 'migrate']);
             expect(migrate.exitCode, `db migrate: ${migrate.stderr}`).toBe(0);
             expect(await installedExtensions(connectionString)).toContain(pack.extension);
-            expect((await markers(connectionString))[spaceId]).toEqual({
+            expect((await signatures(connectionString))[spaceId]).toEqual({
               hash: headHash,
               invariants: [oldHeadOf(pack).invariant],
             });
@@ -292,7 +284,7 @@ withTempDir(({ createTempDir }) => {
             expect(`${migrate.stdout}${migrate.stderr}`).toContain(
               `extension "${pack.extension}" is not available`,
             );
-            expect((await markers(connectionString))[spaceId]?.hash).toBe(oldHeadOf(pack).hash);
+            expect((await signatures(connectionString))[spaceId]?.hash).toBe(oldHeadOf(pack).hash);
           });
         },
         JOURNEY_TIMEOUT,
@@ -301,21 +293,23 @@ withTempDir(({ createTempDir }) => {
   });
   describe('an application beside the pgvector pack that declares vector itself', () => {
     const PLANNER_REFUSAL = (namespace: string) =>
-      `Extension "vector" is declared in namespace "${namespace}" by this contract, and an extension pack declares it in namespace "unbound".`;
+      `Database extension "vector" is declared in namespace "${namespace}" by this contract, and an extension declares it in namespace "unbound".`;
     const PLANNER_FIX =
-      'Remove this declaration from the contract; the pack installs the extension.';
+      'Remove this declaration from the contract source; then run `prisma contract emit`; then run the command again. The extension that declares database extension "vector" installs it.';
 
     function declareVector(project: { readonly contractPath: string }, declaration: string) {
-      const source = readFileSync(project.contractPath, 'utf8')
-        .replace(
-          "import { defineContract, field, model } from '@internal/postgres/contract-builder';",
-          "import { defineContract, extension, field, model, unbound } from '@internal/postgres/contract-builder';",
-        )
-        .replace(
-          'export const contract = defineContract({',
-          `export const contract = defineContract({\n  ${declaration}`,
-        );
-      writeFileSync(project.contractPath, source);
+      const fixture = readFileSync(project.contractPath, 'utf8');
+      const opening = 'export const contract = defineContract({';
+      if (!fixture.includes(opening)) {
+        throw new Error(`the fixture contract no longer contains "${opening}"`);
+      }
+      writeFileSync(
+        project.contractPath,
+        `import { extension, unbound } from '@internal/postgres/contract-builder';\n${fixture.replace(
+          opening,
+          `${opening}\n  ${declaration}`,
+        )}`,
+      );
     }
 
     function composePgvector(

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ENGINE_PACKAGE } from '../../src/orm/init-packages';
+import { PROVIDED_BY_CLI } from '../../src/orm/init-packages';
 import { installedManifests, resolveRequiredPeers } from '../../src/orm/init-required-peers';
 
 const publishedRoot = resolve(import.meta.dirname, '../../../../../9-public/@prisma');
@@ -103,8 +103,8 @@ describe("the required peers of this repository's facades", () => {
 
       const resolved = await resolveRequiredPeers({
         packageName,
-        ownsFacadeLine: false,
-        installedElsewhere: new Set([ENGINE_PACKAGE]),
+        facadeLine: 'report',
+        providedByCli: PROVIDED_BY_CLI,
         declared: () => new Map(),
         installedVersion: manifests.installedVersion,
         install: undefined,
@@ -116,12 +116,14 @@ describe("the required peers of this repository's facades", () => {
         packages: [
           ...platform.map((name) => ({
             name,
-            version: `workspace:${version}`,
+            line: `workspace:${version}`,
+            requirement: `workspace:${version}`,
             outcome: 'to-install',
           })),
           ...Object.entries(others).map(([name, range]) => ({
             name,
-            version: range,
+            line: range,
+            requirement: range,
             outcome: 'to-install',
           })),
         ],

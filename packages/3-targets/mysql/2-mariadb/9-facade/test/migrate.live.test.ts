@@ -103,7 +103,7 @@ function apply(
         strictVerification: false,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: undefined,
+            currentSignatureStorageHash: undefined,
             destinationStorageHash: migration.destination.storageHash,
             operationCount: migration.operations.length,
           }),
@@ -113,12 +113,14 @@ function apply(
   });
 }
 
-async function markerHashes(
+async function signatureHashes(
   family: SqlControlFamilyInstance,
   driver: SqlControlDriverInstance<'mariadb'>,
 ) {
-  const markers = await family.readAllMarkers({ driver });
-  return Object.fromEntries([...markers].map(([space, marker]) => [space, marker.storageHash]));
+  const signatures = await family.readAllSignatures({ driver });
+  return Object.fromEntries(
+    [...signatures].map(([space, signature]) => [space, signature.storageHash]),
+  );
 }
 
 describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }, () => {
@@ -164,12 +166,12 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
             expect({
               verified: verified.ok ? true : verified,
               planAgain: again.operations.length,
-              markers: await markerHashes(family, driver),
+              signatures: await signatureHashes(family, driver),
               signed: signed.map(({ status }) => status),
             }).toEqual({
               verified: true,
               planAgain: 0,
-              markers: { app: contract.storage.storageHash },
+              signatures: { app: contract.storage.storageHash },
               signed: ['unchanged'],
             });
           }),
@@ -252,7 +254,7 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
     },
   );
 
-  it('signs a database made by hand, creating the marker table first', async () => {
+  it('signs a database made by hand, creating the signature table first', async () => {
     const { contract } = await emitFixture('defaults');
     await withMysqlDatabase(
       ({ url }) =>
@@ -274,8 +276,8 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
           });
           expect({
             signed: signed.map(({ status }) => status),
-            markers: await markerHashes(family, driver),
-          }).toEqual({ signed: ['created'], markers: { app: contract.storage.storageHash } });
+            signatures: await signatureHashes(family, driver),
+          }).toEqual({ signed: ['created'], signatures: { app: contract.storage.storageHash } });
         }),
       SERVER,
     );

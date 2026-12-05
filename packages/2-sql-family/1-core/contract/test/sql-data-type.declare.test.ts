@@ -1,12 +1,13 @@
 import type { JsonValue } from '@internal/contract/types';
 import { dataType } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { isSqlDataType, sqlDataType } from '../src/sql-data-type';
 import { enumType, int4, numeric } from './sql-data-type-fixtures';
 
 const precisionParams = type({ 'precision?': 'number.integer >= 0' });
+const precisionKeys = { precision: 'optional' } as const;
 
 describe('sqlDataType', () => {
   it('declares a data type with its SQL facts', () => {
@@ -21,25 +22,14 @@ describe('sqlDataType', () => {
     expect(int4.sql.fromReported).toBeUndefined();
   });
 
-  it('refuses a parameter schema that is not an object schema, naming the data type', () => {
+  it('refuses a parameter schema without parameter keys, naming the data type', () => {
     expect(() =>
-      sqlDataType('t/scalar-params', { read: (json) => json, params: type('string') as never }),
-    ).toThrow(InternalError);
-    expect(() =>
-      sqlDataType('t/scalar-params', { read: (json) => json, params: type('string') as never }),
-    ).toThrow(/t\/scalar-params/);
-  });
-
-  it.each([
-    ['a union of objects', type({ length: 'number' }).or({ scale: 'number' })],
-    ['a piped object', type({ length: 'number' }).pipe((params) => params)],
-  ] as const)('refuses %s as a parameter schema, naming the data type', (_, params) => {
-    expect(() =>
-      sqlDataType('t/unreadable-params', { read: (json) => json, params: params as never }),
+      // @ts-expect-error a data type with a parameter schema declares its parameter keys
+      sqlDataType('t/unkeyed-params', { read: (json) => json, params: precisionParams }),
     ).toThrow(
       expect.objectContaining({
-        name: 'InternalError',
-        message: expect.stringMatching(/t\/unreadable-params/),
+        name: 'InvariantError',
+        message: expect.stringMatching(/t\/unkeyed-params/),
       }),
     );
   });
@@ -61,6 +51,7 @@ describe('sqlDataType', () => {
     const declared = sqlDataType('t/varchar', {
       read: (json) => json,
       params,
+      paramKeys: { length: 'optional' },
       casts: { [int4.id]: (value) => String(value) },
       listCast: { of: [int4.id], cast: (elements) => [...elements] },
       texts: [{ text: 'varchar', written: true, catalog: true }],
@@ -110,10 +101,20 @@ describe('sqlDataType', () => {
       ['an empty text', ''],
     ])('refuses %s', (_why, text) => {
       expect(() =>
-        sqlDataType('t/bad', { read: (json) => json, params: precisionParams, texts: [{ text }] }),
-      ).toThrow(InternalError);
+        sqlDataType('t/bad', {
+          read: (json) => json,
+          params: precisionParams,
+          paramKeys: precisionKeys,
+          texts: [{ text }],
+        }),
+      ).toThrow(InvariantError);
       expect(() =>
-        sqlDataType('t/bad', { read: (json) => json, params: precisionParams, texts: [{ text }] }),
+        sqlDataType('t/bad', {
+          read: (json) => json,
+          params: precisionParams,
+          paramKeys: precisionKeys,
+          texts: [{ text }],
+        }),
       ).toThrow(/t\/bad/);
     });
 
@@ -122,6 +123,7 @@ describe('sqlDataType', () => {
         sqlDataType('t/bad', {
           read: (json) => json,
           params: precisionParams,
+          paramKeys: precisionKeys,
           texts: [{ text: 'numeric({scale})' }],
         }),
       ).toThrow(/scale/);
@@ -130,13 +132,14 @@ describe('sqlDataType', () => {
     it('refuses a placeholder on a type without parameters', () => {
       expect(() =>
         sqlDataType('t/bad', { read: (json) => json, texts: [{ text: 'numeric({precision})' }] }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('accepts brackets, commas, spaces and placeholders in one text', () => {
       const declared = sqlDataType('t/ok', {
         read: (json) => json,
         params: precisionParams,
+        paramKeys: precisionKeys,
         texts: [{ text: 'time({precision}) with time zone', catalog: true }],
       });
       expect(declared.sql.texts).toHaveLength(1);
@@ -153,7 +156,7 @@ describe('sqlDataType', () => {
             { text: 'integer', written: true },
           ],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('refuses two catalog texts with the same placeholders', () => {
@@ -161,6 +164,7 @@ describe('sqlDataType', () => {
         sqlDataType('t/bad', {
           read: (json) => json,
           params: precisionParams,
+          paramKeys: precisionKeys,
           texts: [
             { text: 'time({precision})', catalog: true },
             { text: 'time({precision}) without time zone', catalog: true },
@@ -192,12 +196,13 @@ describe('sqlDataType', () => {
         sqlDataType('t/bad', {
           read: (json) => json,
           params: type({ 'a?': 'number', 'b?': 'number' }),
+          paramKeys: { a: 'optional', b: 'optional' },
           texts: [
             { text: 'x({a},{b})', written: true },
             { text: 'y({b},{a})', written: true },
           ],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
   });
 
@@ -208,7 +213,7 @@ describe('sqlDataType', () => {
           read: (json) => json,
           texts: [{ text: 'geometry', written: true, display: 'Geometry ' }],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('refuses a display that writes a placeholder differently', () => {
@@ -216,6 +221,7 @@ describe('sqlDataType', () => {
         sqlDataType('t/bad', {
           read: (json) => json,
           params: type({ 'srid?': 'number' }),
+          paramKeys: { srid: 'optional' },
           texts: [
             {
               text: 'geometry(geometry,{srid})',
@@ -231,6 +237,7 @@ describe('sqlDataType', () => {
       const declared = sqlDataType('t/ok', {
         read: (json) => json,
         params: type({ srid: 'number' }),
+        paramKeys: { srid: 'required' },
         texts: [
           {
             text: 'geometry(geometry,{srid})',
@@ -246,7 +253,7 @@ describe('sqlDataType', () => {
   describe('render goes with claimsKind or nameIsCatalogText; fromReported goes with claimsKind, which excludes texts', () => {
     it('refuses render without claimsKind or nameIsCatalogText', () => {
       expect(() => sqlDataType('t/bad', { read: (json) => json, render: () => 'x' })).toThrow(
-        InternalError,
+        InvariantError,
       );
     });
 
@@ -288,7 +295,7 @@ describe('sqlDataType', () => {
             declare();
             return 'declared';
           } catch (error) {
-            return error instanceof InternalError ? 'refused' : 'other';
+            return error instanceof InvariantError ? 'refused' : 'other';
           }
         }),
       ).toEqual(['refused', 'refused', 'refused']);
@@ -307,7 +314,7 @@ describe('sqlDataType', () => {
           claimsKind: 'enum',
           texts: [{ text: 'enum' }],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('allows a kind claim with render and fromReported', () => {
@@ -334,6 +341,7 @@ describe('sqlDataType', () => {
         sqlDataType('t/bad', {
           read: (json) => json,
           params: lengthParams,
+          paramKeys: { length: 'optional' },
           texts: [
             { text: 'bit', written: true },
             { text: 'bit({length})', catalog: true },
@@ -347,6 +355,7 @@ describe('sqlDataType', () => {
       const declared = sqlDataType('t/ok', {
         read: (json) => json,
         params: lengthParams,
+        paramKeys: { length: 'optional' },
         texts: [
           { text: 'bit', written: true },
           { text: 'bit({length})', written: true, catalog: true },

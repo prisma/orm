@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import mariadbControlDriver from '@prisma/orm-mariadb/driver/control';
+import mariadbControlDriver from '@prisma/orm-target-mariadb/driver/control';
 
 export interface TestDatabase {
   readonly url: string;

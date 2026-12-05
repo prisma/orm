@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { validateContractOnce } from '@internal/contract/validate-once';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
@@ -27,11 +28,45 @@ describe('contractFromJson', () => {
   });
 
   it('throws the structured validation error for invalid JSON', () => {
-    expect(() => contractFromJson({ target: 'postgres' })).toThrow(
+    expect(() => contractFromJson({ formatVersion: 1, target: 'postgres' })).toThrow(
       expect.objectContaining({
         name: 'ContractValidationError',
         code: 'CONTRACT.VALIDATION_FAILED',
       }),
+    );
+  });
+
+  it('refuses a contract written by a newer release, before reading anything else', () => {
+    expect(() => contractFromJson({ formatVersion: 2, target: 'postgres' })).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_NEWER' }),
+    );
+  });
+
+  it('reads a contract a release candidate wrote, passed to contractFromJson or a client', () => {
+    const { formatVersion: _, ...rest } = fixtureContractJson;
+    const releaseCandidate = { schemaVersion: '1', ...rest };
+    const expected = contractFromJson<Contract>(freshContractJson());
+    expect(contractFromJson<Contract>(releaseCandidate)).toEqual(expected);
+    expect(() =>
+      postgresStatic({ contract: releaseCandidate as unknown as Contract }),
+    ).not.toThrow();
+  });
+
+  it('refuses a newer contract passed straight to a client', () => {
+    expect(() =>
+      postgresStatic({
+        contract: { formatVersion: 2, target: 'postgres' } as unknown as Contract,
+      }),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_NEWER' }));
+  });
+
+  it('refuses a stored contract with no format version passed straight to a client', () => {
+    const { formatVersion: _, ...withoutVersion } = fixtureContractJson;
+    expect(() => postgresStatic({ contract: withoutVersion as unknown as Contract })).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' }),
+    );
+    expect(() => postgres({ contract: withoutVersion as unknown as Contract })).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_MISSING' }),
     );
   });
 });
@@ -92,4 +127,33 @@ describe('validating a contract once', () => {
     expect(deserialize).toHaveBeenCalledTimes(1);
     expect(second.contract).toBe(first.contract);
   });
+});
+
+function withoutWrittenDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutWrittenDefaults);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => key !== '_generated' && !(key === 'many' && entry === false))
+      .map(([key, entry]) => [key, withoutWrittenDefaults(entry)]),
+  );
+}
+
+describe('the saved version 1 contracts behind the SQL hash tests', () => {
+  it.each(['postgres', 'postgres-many-constructs'])(
+    'reads %s.json, and prints it back with the same content',
+    (name) => {
+      const saved: unknown = JSON.parse(
+        readFileSync(
+          new URL(
+            `../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/${name}.json`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      );
+      const printed = new PostgresContractSerializer().serializeContract(contractFromJson(saved));
+      expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
+    },
+  );
 });

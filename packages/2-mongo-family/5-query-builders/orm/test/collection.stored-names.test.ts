@@ -25,8 +25,6 @@ const createdAtDefaults: MutationDefaults = {
   applyMutationDefaults: (options) =>
     applyMutationDefaults(
       buildExecutionSection({
-        target: 'mongo',
-        targetFamily: 'mongo',
         defaults: [
           {
             ref: { namespace: '__unbound__', entry: 'users', field: 'created_at' },
@@ -183,7 +181,7 @@ describe('a model whose fields are stored under other names', () => {
         message: `Model "User" has no field "${name}"`,
       });
       await expect(users.create({ [name]: 'x' } as never)).rejects.toThrow(unknown);
-      await expect(users.where({ id: 'u1' }).update({ [name]: 'x' } as never)).rejects.toThrow(
+      await expect(users.where({ id: 'u1' }).updateFirst({ [name]: 'x' } as never)).rejects.toThrow(
         unknown,
       );
       expect(() => users.where({ [name]: 'x' } as never)).toThrow(unknown);
@@ -232,7 +230,7 @@ describe('a model whose fields are stored under other names', () => {
     const users = createMongoCollection(collectionContext(contract, executor), 'User').where({
       id: 'u1',
     });
-    const updated = await users.update((u) => [u.displayName.set('Grace')]);
+    const updated = await users.updateFirst((u) => [u.displayName.set('Grace')]);
     const upserted = await users.upsert({
       create: { displayName: 'Ada', createdAt: 'now' } as never,
       update: { email: 'a@b.c' },
@@ -258,10 +256,10 @@ describe('a model whose fields are stored under other names', () => {
       userRow,
       userRow,
     ]);
-    await expect(users.update({ id: 'u2' } as never)).rejects.toMatchObject({
+    await expect(users.updateFirst({ id: 'u2' } as never)).rejects.toMatchObject({
       code: 'ORM.FIELD_IMMUTABLE',
     });
-    await expect(users.update((u) => [u.id.set('u2')])).rejects.toMatchObject({
+    await expect(users.updateFirst((u) => [u.id.set('u2')])).rejects.toMatchObject({
       code: 'ORM.FIELD_IMMUTABLE',
     });
   });

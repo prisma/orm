@@ -6,15 +6,16 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import { createControlClient, enrichContract } from '@internal/cli/control-api';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import citext from '@internal/extension-citext/control';
 import citextRuntime from '@internal/extension-citext/runtime';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import postgresFacade from '@internal/postgres/runtime';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -59,7 +60,7 @@ function createClient() {
     family: sql,
     target: postgres,
     adapter: postgresAdapter,
-    driver: postgresDriver,
+    driver: postgresDriverDescriptor,
     extensions: [citext],
   });
 }
@@ -84,6 +85,7 @@ describe('a citext column applied with db init', () => {
     writeFileSync(schemaPath, `// use prisma-8\n\n${schemaText}`, 'utf-8');
     process.chdir(testDir);
     const contractConfig = prismaContract('./schema.prisma', {
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     });
@@ -101,7 +103,9 @@ describe('a citext column applied with db init', () => {
     });
     if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure, null, 2));
     const enriched = enrichContract(loaded.value, [postgres, postgresAdapter, citext]);
-    const emitted = await emit(enriched, stack, sqlEmission, sqlContractCanonicalizationHooks);
+    const emitted = await emit(enriched, stack, sqlEmission, {
+      normalizeStorage: normalizeSqlStorage,
+    });
     return JSON.parse(emitted.contractJson) as Record<string, unknown>;
   }
 
@@ -136,11 +140,11 @@ describe('a citext column applied with db init', () => {
             migrationsDir,
             strict: true,
             skipSchema: false,
-            skipMarker: false,
+            skipSignature: false,
           });
           if (!verified.ok) throw new Error(JSON.stringify(verified.failure, null, 2));
           verify = {
-            markerDrift: verified.value.markerDrift,
+            signatureDrift: verified.value.signatureDrift,
             unclaimed: verified.value.unclaimed,
             issues: [...verified.value.schemaResults.values()].flatMap(
               (result) => result.schema.issues,
@@ -179,7 +183,7 @@ describe('a citext column applied with db init', () => {
           }).toEqual({
             installedBefore: 0,
             columnType: [{ type: 'citext' }],
-            verify: { markerDrift: null, unclaimed: [], issues: [] },
+            verify: { signatureDrift: null, unclaimed: [], issues: [] },
             found: [{ id: 1, email: 'a@x.com' }],
           });
         } finally {

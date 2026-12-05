@@ -1,4 +1,3 @@
-import { postgresAdapterCapabilities } from '@internal/adapter-postgres/adapter';
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import {
@@ -33,6 +32,7 @@ import {
   type SqlRuntimeExtensionDescriptor,
 } from '@internal/sql-runtime';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
+import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { expect } from 'vitest';
 import { resolveIncludeRelation } from '../src/collection-contract';
 import {
@@ -154,6 +154,11 @@ export function deserializeTestContract(json: unknown = contractJson): Contract 
   return postgresContractSerializer.deserializeContract(json) as Contract;
 }
 
+/** A mutable copy of `contract` in the form contract.json stores it. */
+export function storedTestContract(contract: Contract): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(postgresContractSerializer.serializeContract(contract)));
+}
+
 const baseTestContract = deserializeTestContract();
 
 export type TestContract = Contract;
@@ -171,15 +176,17 @@ export function getTestContract(): TestContract {
  * etc. — and want the override's literal types preserved so capability-
  * dependent type checks remain meaningful.
  *
- * The result widens `TestContract`'s `capabilities` slot to the caller's
- * `TCaps`, which the framework `Contract` interface already permits
- * (`capabilities: Record<string, Record<string, boolean>>`).
+ * The result widens `TestContract`'s `requiredCapabilities` to the caller's
+ * `TCaps`, a list of capability keys, as the framework `Contract` permits.
  */
-export function withCapabilities<TCaps extends Record<string, Record<string, boolean>>>(
-  contract: TestContract,
+export function withCapabilities<
+  TContract extends FrameworkContract<SqlStorage>,
+  const TCaps extends readonly string[],
+>(
+  contract: TContract,
   capabilities: TCaps,
-): Omit<TestContract, 'capabilities'> & { readonly capabilities: TCaps } {
-  return { ...contract, capabilities };
+): Omit<TContract, 'requiredCapabilities'> & { readonly requiredCapabilities: TCaps } {
+  return { ...contract, requiredCapabilities: capabilities };
 }
 
 export function withPatchedDomainModels<T extends FrameworkContract<SqlStorage>>(
@@ -275,7 +282,6 @@ export function buildTestContextFromContract<TContract extends FrameworkContract
   options?: {
     readonly mutationDefaultGenerators?: ReadonlyArray<RuntimeMutationDefaultGenerator>;
     readonly extensions?: ReadonlyArray<SqlRuntimeExtensionDescriptor<'postgres'>>;
-    readonly adapter?: typeof postgresAdapter;
   },
 ): ExecutionContext<TContract> {
   const generators = options?.mutationDefaultGenerators ?? [];
@@ -302,24 +308,37 @@ export function buildTestContextFromContract<TContract extends FrameworkContract
     contract,
     stack: createSqlExecutionStack({
       target: postgresTarget,
-      adapter: options?.adapter ?? postgresAdapter,
+      adapter: postgresAdapter,
       extensions,
     }),
   });
 }
 
-/** The Postgres adapter, reporting that the database cannot run the one-query include, so includes load with one query per relation. */
-export const perRelationPostgresAdapter: typeof postgresAdapter = {
-  ...postgresAdapter,
-  capabilities: {
-    ...postgresAdapterCapabilities,
-    sql: {
-      ...postgresAdapterCapabilities.sql,
-      outerReferencesInDerivedTables: false,
-      jsonAggWithoutTruncation: false,
-    },
-  },
+/** The capabilities without which the database cannot run the one-query include, so includes load with one query per relation. */
+export const oneQueryIncludeKeys = [
+  'db.outerReferencesInDerivedTables',
+  'db.jsonAggWithoutTruncation',
+] as const;
+
+function without<Key extends string, Removed extends Key>(
+  keys: readonly Key[],
+  removed: readonly Removed[],
+): readonly Exclude<Key, Removed>[] {
+  return keys.filter((key): key is Exclude<Key, Removed> => !removed.some((r) => r === key));
+}
+
+// The capabilities a contract gets from `requiredCapabilities: [...postgres18]` with some left out. With `withCapabilities`, a test gives a contract one of these, with a type that matches it.
+const postgres18 = postgresCapabilitiesByVersion[18];
+export const statedCapabilities = {
+  perRelation: without(postgres18, oneQueryIncludeKeys),
+  withoutReturning: without(postgres18, ['db.returning']),
+  perRelationWithoutReturning: without(postgres18, [...oneQueryIncludeKeys, 'db.returning']),
 };
+
+/** `contract` with the capabilities of a database that cannot run the one-query include. */
+export function perRelation<TContract extends FrameworkContract<SqlStorage>>(contract: TContract) {
+  return withCapabilities(contract, statedCapabilities.perRelation);
+}
 
 const testContext: ExecutionContext<TestContract> = buildTestContextFromContract(baseTestContract);
 
@@ -376,7 +395,7 @@ export interface MockRuntime extends RuntimeQueryable {
  * exercised on a polymorphic target.
  */
 export function buildMixedPolyContract(): TestContract {
-  const raw = JSON.parse(JSON.stringify(getTestContract()));
+  const raw = JSON.parse(JSON.stringify(contractJson));
 
   const domainModels = unboundDomainModels(raw);
   domainModels['Task'] = {
@@ -552,7 +571,7 @@ export function buildMixedPolyContract(): TestContract {
  * so no joins — only discriminator + variant base-table column projection).
  */
 export function buildStiPolyContract(): TestContract {
-  const raw = JSON.parse(JSON.stringify(getTestContract()));
+  const raw = JSON.parse(JSON.stringify(contractJson));
   const domainModels = unboundDomainModels(raw);
 
   const userModel = domainModels['User']!;

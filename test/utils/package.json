@@ -1,6 +1,6 @@
 {
   "name": "@repo/test-utils",
-  "version": "8.0.0-rc.25",
+  "version": "8.0.0-rc.28",
   "private": true,
   "type": "module",
   "sideEffects": false,
@@ -14,15 +14,16 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.25",
-    "@internal/utils": "workspace:8.0.0-rc.25"
+    "@internal/contract": "workspace:8.0.0-rc.28",
+    "@internal/utils": "workspace:8.0.0-rc.28",
+    "arktype": "catalog:"
   },
   "devDependencies": {
-    "@repo/tsconfig": "workspace:8.0.0-rc.25",
+    "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@prisma/dev": "catalog:",
     "@types/pg": "catalog:",
     "pg": "catalog:",
-    "@repo/tsdown": "workspace:8.0.0-rc.25",
+    "@repo/tsdown": "workspace:8.0.0-rc.28",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
@@ -73,9 +74,17 @@
       "types": "./dist/exports/mysql-database.d.mts",
       "import": "./dist/exports/mysql-database.mjs"
     },
+    "./another-arktype-copy": {
+      "types": "./dist/exports/another-arktype-copy.d.mts",
+      "import": "./dist/exports/another-arktype-copy.mjs"
+    },
     "./ci": {
       "types": "./dist/exports/ci.d.mts",
       "import": "./dist/exports/ci.mjs"
+    },
+    "./json-schema-param-keys": {
+      "types": "./dist/exports/json-schema-param-keys.d.mts",
+      "import": "./dist/exports/json-schema-param-keys.mjs"
     }
   }
 }

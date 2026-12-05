@@ -17,6 +17,7 @@ import { buildSelectAst, emptyState } from '../../src/runtime/builder-base';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 import { usersScope } from './test-helpers';
 
 const countOnlyAggregateRegistry = {
@@ -44,27 +45,28 @@ const countOnlyAggregateRegistry = {
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: countOnlyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],
 };
 
-function dbWith(capabilities: Record<string, Record<string, boolean>>) {
-  const contract = validateSqlContractFully<Contract>({ ...contractJson, capabilities });
+function dbWith(capabilities: readonly string[]) {
+  const contract = validateSqlContractFully<Contract>({
+    ...contractJson,
+    requiredCapabilities: capabilities,
+  });
   return sql({
     context: { ...stubBase, contract } as unknown as ExecutionContext<typeof contract>,
     rawCodecInferer: { inferCodec: () => 'pg/text@1' },
   });
 }
 
-const db = () => dbWith(contractJson.capabilities);
+const db = () => dbWith(contractJson.requiredCapabilities);
 
-const withoutFlag = (group: 'sql' | 'postgres', flag: string) =>
-  dbWith({
-    ...contractJson.capabilities,
-    [group]: { ...contractJson.capabilities[group], [flag]: false },
-  });
+const withoutFlag = (flag: string) =>
+  dbWith(contractJson.requiredCapabilities.filter((key) => key !== `db.${flag}`));
 
 const lockIncompatible = (conflict: string, message: string) =>
   expect.objectContaining({
@@ -78,7 +80,7 @@ const capabilityMissing = (method: string, capability: string) =>
   expect.objectContaining({
     name: 'StructuredError',
     code: 'ORM.CAPABILITY_MISSING',
-    message: `${method}() requires capability ${capability}`,
+    message: `\`${method}()\` is unavailable: your contract declares no dependency on \`${capability}\`. To enable it, add \`${capability}\` to your contract's required capabilities.`,
     meta: { method, capability },
   });
 
@@ -225,29 +227,29 @@ describe('row locking', () => {
 
   describe('capabilities', () => {
     it.each([
-      { method: 'forUpdate', group: 'sql' },
-      { method: 'forShare', group: 'sql' },
-      { method: 'forNoKeyUpdate', group: 'postgres' },
-      { method: 'forKeyShare', group: 'postgres' },
-    ] as const)('$method throws without $group.$method', ({ method, group }) => {
-      const query = withoutFlag(group, method).public.users.select('id') as unknown as Record<
+      { method: 'forUpdate' },
+      { method: 'forShare' },
+      { method: 'forNoKeyUpdate' },
+      { method: 'forKeyShare' },
+    ] as const)('$method throws without db.$method', ({ method }) => {
+      const query = withoutFlag(method).public.users.select('id') as unknown as Record<
         string,
         () => unknown
       >;
 
-      expect(() => query[method]!()).toThrow(capabilityMissing(method, `${group}.${method}`));
+      expect(() => query[method]!()).toThrow(capabilityMissing(method, `db.${method}`));
     });
 
     it.each([
       { flag: 'lockOf', options: { of: ['users'] } },
       { flag: 'lockNowait', options: { nowait: true } },
       { flag: 'lockSkipLocked', options: { skipLocked: true } },
-    ])('an option throws without sql.$flag', ({ flag, options }) => {
-      const query = withoutFlag('sql', flag).public.users.select('id') as unknown as {
+    ])('an option throws without db.$flag', ({ flag, options }) => {
+      const query = withoutFlag(flag).public.users.select('id') as unknown as {
         forUpdate(options: unknown): unknown;
       };
 
-      expect(() => query.forUpdate(options)).toThrow(capabilityMissing('forUpdate', `sql.${flag}`));
+      expect(() => query.forUpdate(options)).toThrow(capabilityMissing('forUpdate', `db.${flag}`));
     });
 
     it('refuses nowait and skipLocked together', () => {

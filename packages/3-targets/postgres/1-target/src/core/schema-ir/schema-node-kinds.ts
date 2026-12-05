@@ -4,6 +4,7 @@ import {
   relationalNodeGranularity,
   type SqlSchemaIRNode,
 } from '@internal/sql-schema-ir/types';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * A Postgres schema-diff-tree node: a `SqlSchemaIRNode` that also implements
@@ -30,8 +31,9 @@ export const PostgresSchemaNodeKind = {
   extension: 'postgres-extension',
 } as const;
 
-export type PostgresSchemaNodeKind =
-  (typeof PostgresSchemaNodeKind)[keyof typeof PostgresSchemaNodeKind];
+export type PostgresSchemaNodeKind = NonExhaustive<
+  (typeof PostgresSchemaNodeKind)[keyof typeof PostgresSchemaNodeKind]
+>;
 
 /**
  * The one real map from a Postgres-specific `nodeKind` to the
@@ -63,7 +65,7 @@ function isPostgresSchemaNodeKind(nodeKind: string): nodeKind is PostgresSchemaN
 
 /** Looks up the subject granularity for a Postgres-specific `nodeKind`. */
 export function postgresNodeGranularity(nodeKind: PostgresSchemaNodeKind): DiffSubjectGranularity {
-  return POSTGRES_NODE_GRANULARITY[nodeKind];
+  return postgresDiffSubjectGranularity(nodeKind);
 }
 
 /**
@@ -77,9 +79,10 @@ export function postgresNodeGranularity(nodeKind: PostgresSchemaNodeKind): DiffS
  * capability) — never stamped onto the issue or the node.
  */
 export function postgresDiffSubjectGranularity(nodeKind: string): DiffSubjectGranularity {
-  return isPostgresSchemaNodeKind(nodeKind)
-    ? postgresNodeGranularity(nodeKind)
-    : relationalNodeGranularity(nodeKind);
+  return (
+    (isPostgresSchemaNodeKind(nodeKind) ? POSTGRES_NODE_GRANULARITY[nodeKind] : undefined) ??
+    relationalNodeGranularity(nodeKind)
+  );
 }
 
 /**
@@ -104,7 +107,9 @@ const POSTGRES_NODE_ENTITY_KIND: Partial<Readonly<Record<PostgresSchemaNodeKind,
 
 /** Looks up the storage entityKind for a Postgres-specific `nodeKind`. */
 export function postgresNodeEntityKind(nodeKind: PostgresSchemaNodeKind): string | undefined {
-  return POSTGRES_NODE_ENTITY_KIND[nodeKind];
+  return Object.hasOwn(POSTGRES_NODE_ENTITY_KIND, nodeKind)
+    ? POSTGRES_NODE_ENTITY_KIND[nodeKind]
+    : undefined;
 }
 
 /**

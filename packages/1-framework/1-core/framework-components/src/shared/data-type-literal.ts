@@ -11,7 +11,7 @@
 
 import type { JsonValue } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import {
   type DataTypeId,
   type DataTypeLookup,
@@ -102,7 +102,7 @@ function tagValue(
   try {
     return surface.support.lookup.get(type)?.valueFrom(value, {});
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }
@@ -143,7 +143,7 @@ function storedUnder(
   try {
     return type.toContract(type.valueFrom(json, receiver.params));
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }
@@ -292,7 +292,7 @@ function writeListCast(
   try {
     cast = listCast.cast(elements);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
   const stored = storedUnder(cast, receiver, surface.support.lookup);

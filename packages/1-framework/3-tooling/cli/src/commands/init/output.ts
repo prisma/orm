@@ -44,9 +44,10 @@ export const InitOutputSchema = type({
    * `@prisma/orm-*` packages it names as peers, directly or through another,
    * and the other required peers those name, such as `temporal-polyfill`),
    * what init did:
-   * installed it at `version`, found it already listed at that version, left
-   * it at another version (and warned), or, under `--skip-install`, left it
-   * for the application to install.
+   * installed it at `version`, the line it writes in `package.json` (a version
+   * or a range), found it already listed at that line, left it at another
+   * version (and warned), or, under `--skip-install`, left it for the
+   * application to install.
    */
   packagesInstalled: {
     status: "'installed'|'skipped'|'failed'",
@@ -155,7 +156,7 @@ export const NEXT_STEPS_BEFORE_SCAFFOLD: readonly string[] = [
   '2. Run `prisma orm init` again.',
 ];
 export const DB_SIGN_STEP =
-  'Adopt your existing database: `prisma db sign` verifies it against the contract and records the signing marker and the `db` ref. It makes no change to the database schema.';
+  'Adopt your existing database: `prisma db sign` verifies it against the contract and records the contract signature and the `db` ref. It makes no change to the database schema.';
 export const PRISMA7_ROUTES_STEP =
   'Move your routes one at a time to the Prisma 8 client in src/prisma/db.ts.';
 export const PRISMA7_LOOP_STEP =

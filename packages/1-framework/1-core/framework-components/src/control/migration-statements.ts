@@ -1,4 +1,6 @@
 import { asNamespaceId, type ContractWithDomain, type NamespaceId } from '@internal/contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { UNBOUND_NAMESPACE_ID } from '../ir/namespace';
 
 /** A model: its namespace and its name as the contract source writes it, never a table name. */
@@ -68,12 +70,15 @@ export interface ResolvedNamespaceRenameStatement {
 }
 
 /** A rename: `from` is a coordinate of the origin contract and `to` one of the destination contract. */
-export type ResolvedRenameStatement =
+export type ResolvedRenameStatement = NonExhaustive<
   | ResolvedNamespaceRenameStatement
   | ResolvedModelRenameStatement
   | ResolvedFieldRenameStatement
   | ResolvedEnumValueRenameStatement
-  | ResolvedValueObjectFieldRenameStatement;
+  | ResolvedValueObjectFieldRenameStatement,
+  'entity',
+  'kind'
+>;
 
 /** A field whose values the migration converts to its new type with code the user writes. */
 export interface ResolvedFieldConvertStatement {
@@ -111,12 +116,19 @@ export interface ResolvedVariantConvertStatement {
  * A statement resolved against the origin and destination contracts into domain coordinates. `kind`
  * names what the statement asks the plan to do, and `entity` the kind of coordinate it names.
  */
-export type ResolvedMigrationStatement =
+export type ResolvedMigrationStatement = NonExhaustive<
   | ResolvedRenameStatement
-  | ResolvedFieldConvertStatement
-  | ResolvedFieldBackfillStatement
-  | ResolvedValueObjectFieldBackfillStatement
-  | ResolvedVariantConvertStatement;
+  | NonExhaustive<
+      | ResolvedFieldConvertStatement
+      | ResolvedFieldBackfillStatement
+      | ResolvedValueObjectFieldBackfillStatement
+      | ResolvedVariantConvertStatement,
+      'entity',
+      'kind'
+    >,
+  'kind',
+  'entity'
+>;
 
 export function isRenameStatement(
   statement: ResolvedMigrationStatement,
@@ -130,12 +142,14 @@ export function isRenameStatement(
  * the database knows it by. Told apart by `kind`, not by a statement's `entity`, because a storage
  * name is not an entity of the contract.
  */
-export type MigrationSubject =
+export type MigrationSubject = NonExhaustive<
   | ({ readonly kind: 'model' } & ModelCoordinate)
   | ({ readonly kind: 'field' } & FieldCoordinate)
   | ({ readonly kind: 'enumValue' } & EnumValueCoordinate)
   | ({ readonly kind: 'valueObjectField' } & ValueObjectFieldCoordinate)
-  | { readonly kind: 'storage'; readonly name: string };
+  | { readonly kind: 'storage'; readonly name: string },
+  'kind'
+>;
 
 /** A key that is equal for two subjects exactly when they name the same thing. */
 export function migrationSubjectKey(subject: MigrationSubject): string {
@@ -155,6 +169,10 @@ export function migrationSubjectKey(subject: MigrationSubject): string {
       ]);
     case 'storage':
       return JSON.stringify(['storage', subject.name]);
+    default: {
+      const later: FutureCase = subject.kind;
+      throw new InvariantError(`A migration subject has the kind "${later}".`);
+    }
   }
 }
 
@@ -174,7 +192,7 @@ export interface MigrationAccessChange extends MigrationOperationSubject {
  * How an operation loses its subject's data: `drop` removes the subject, and `typeChange` keeps the
  * field but changes its type, which loses the values that do not fit the new one.
  */
-export type MigrationDataLossKind = 'drop' | 'typeChange';
+export type MigrationDataLossKind = NonExhaustive<'drop' | 'typeChange'>;
 
 /** An operation that loses data: its subject, how it loses that subject's data, and how to keep it. */
 export interface MigrationDataLoss extends MigrationOperationSubject {
@@ -311,60 +329,69 @@ export interface ValueObjectFieldCoordinateJson {
 }
 
 /** A resolved statement in JSON output, with each coordinate written as `*CoordinateJson`. */
-export type MigrationStatementJson =
-  | {
-      readonly kind: 'rename';
-      readonly entity: 'namespace';
-      readonly from: { readonly namespaceId: NamespaceId };
-      readonly to: { readonly namespaceId: NamespaceId };
-    }
-  | {
-      readonly kind: 'rename';
-      readonly entity: 'model';
-      readonly from: ModelCoordinateJson;
-      readonly to: ModelCoordinateJson;
-    }
-  | {
-      readonly kind: 'rename';
-      readonly entity: 'field';
-      readonly from: FieldCoordinateJson;
-      readonly to: FieldCoordinateJson;
-    }
-  | {
-      readonly kind: 'rename';
-      readonly entity: 'enumValue';
-      readonly from: EnumValueCoordinateJson;
-      readonly to: EnumValueCoordinateJson;
-    }
-  | {
-      readonly kind: 'rename';
-      readonly entity: 'valueObjectField';
-      readonly from: ValueObjectFieldCoordinateJson;
-      readonly to: ValueObjectFieldCoordinateJson;
-    }
-  | {
-      readonly kind: 'convert' | 'backfill';
-      readonly entity: 'field';
-      readonly field: FieldCoordinateJson;
-    }
-  | {
-      readonly kind: 'backfill';
-      readonly entity: 'valueObjectField';
-      readonly field: ValueObjectFieldCoordinateJson;
-    }
-  | {
-      readonly kind: 'convert';
-      readonly entity: 'model';
-      readonly model: ModelCoordinateJson;
-    };
+export type MigrationStatementJson = NonExhaustive<
+  NonExhaustive<
+    | {
+        readonly kind: 'rename';
+        readonly entity: 'namespace';
+        readonly from: { readonly namespaceId: NamespaceId };
+        readonly to: { readonly namespaceId: NamespaceId };
+      }
+    | {
+        readonly kind: 'rename';
+        readonly entity: 'model';
+        readonly from: ModelCoordinateJson;
+        readonly to: ModelCoordinateJson;
+      }
+    | {
+        readonly kind: 'rename';
+        readonly entity: 'field';
+        readonly from: FieldCoordinateJson;
+        readonly to: FieldCoordinateJson;
+      }
+    | {
+        readonly kind: 'rename';
+        readonly entity: 'enumValue';
+        readonly from: EnumValueCoordinateJson;
+        readonly to: EnumValueCoordinateJson;
+      }
+    | {
+        readonly kind: 'rename';
+        readonly entity: 'valueObjectField';
+        readonly from: ValueObjectFieldCoordinateJson;
+        readonly to: ValueObjectFieldCoordinateJson;
+      }
+    | {
+        readonly kind: 'convert' | 'backfill';
+        readonly entity: 'field';
+        readonly field: FieldCoordinateJson;
+      }
+    | {
+        readonly kind: 'backfill';
+        readonly entity: 'valueObjectField';
+        readonly field: ValueObjectFieldCoordinateJson;
+      }
+    | {
+        readonly kind: 'convert';
+        readonly entity: 'model';
+        readonly model: ModelCoordinateJson;
+      },
+    'entity',
+    'kind'
+  >,
+  'kind',
+  'entity'
+>;
 
 /** A subject in JSON output: `namespaceId` is left out for the unbound namespace. */
-export type MigrationSubjectJson =
+export type MigrationSubjectJson = NonExhaustive<
   | ({ readonly kind: 'model' } & ModelCoordinateJson)
   | ({ readonly kind: 'field' } & FieldCoordinateJson)
   | ({ readonly kind: 'enumValue' } & EnumValueCoordinateJson)
   | ({ readonly kind: 'valueObjectField' } & ValueObjectFieldCoordinateJson)
-  | { readonly kind: 'storage'; readonly name: string };
+  | { readonly kind: 'storage'; readonly name: string },
+  'kind'
+>;
 
 /** An enum value coordinate read from its JSON form, in which the unbound namespace is left out. */
 export function enumValueCoordinateFromJson(json: EnumValueCoordinateJson): EnumValueCoordinate {
@@ -392,18 +419,32 @@ function coordinateJson<T extends { readonly namespaceId: NamespaceId }>(
 export function migrationStatementJson(
   statement: ResolvedMigrationStatement,
 ): MigrationStatementJson {
-  switch (statement.kind) {
-    case 'convert':
-      return statement.entity === 'model'
-        ? { ...statement, model: coordinateJson(statement.model) }
-        : { ...statement, field: coordinateJson(statement.field) };
-    case 'backfill':
-      return statement.entity === 'field'
-        ? { ...statement, field: coordinateJson<FieldCoordinate>(statement.field) }
-        : { ...statement, field: coordinateJson<ValueObjectFieldCoordinate>(statement.field) };
-    case 'rename':
-      return renameStatementJson(statement);
+  if (statement.kind === 'rename') return renameStatementJson(statement);
+  if (statement.kind !== 'convert' && statement.kind !== 'backfill') {
+    const later: FutureCase = statement.kind;
+    throw futureStatement({ kind: later, entity: statement.entity });
   }
+  switch (statement.entity) {
+    case 'model':
+      return { ...statement, model: coordinateJson(statement.model) };
+    case 'field':
+      return { ...statement, field: coordinateJson<FieldCoordinate>(statement.field) };
+    case 'valueObjectField':
+      return { ...statement, field: coordinateJson<ValueObjectFieldCoordinate>(statement.field) };
+    default: {
+      const later: FutureCase = statement.entity;
+      throw futureStatement({ kind: statement.kind, entity: later });
+    }
+  }
+}
+
+function futureStatement(statement: {
+  readonly kind: string;
+  readonly entity: string;
+}): InvariantError {
+  return new InvariantError(
+    `A migration statement has the kind "${statement.kind}" and the entity "${statement.entity}".`,
+  );
 }
 
 function renameStatementJson(statement: ResolvedRenameStatement): MigrationStatementJson {
@@ -438,6 +479,10 @@ function renameStatementJson(statement: ResolvedRenameStatement): MigrationState
         from: coordinateJson(statement.from),
         to: coordinateJson(statement.to),
       };
+    default: {
+      const later: FutureCase = statement.entity;
+      throw futureStatement({ kind: statement.kind, entity: later });
+    }
   }
 }
 
@@ -478,6 +523,10 @@ export function migrationSubjectJson(subject: MigrationSubject): MigrationSubjec
       };
     case 'storage':
       return subject;
+    default: {
+      const later: FutureCase = subject.kind;
+      throw new InvariantError(`A migration subject has the kind "${later}".`);
+    }
   }
 }
 
@@ -518,6 +567,10 @@ export function describeMigrationStatement(
     }
     return `rename model "${qualifiedModelText(from)}" to "${qualifiedModelText(to)}"`;
   }
+  if (statement.entity !== 'field') {
+    const later: FutureCase = statement.entity;
+    throw futureStatement({ kind: statement.kind, entity: later });
+  }
   const model = modelStatementText(contract, statement.to);
   return `rename field "${model}.${statement.from.field}" to "${model}.${statement.to.field}"`;
 }
@@ -526,15 +579,19 @@ function describeDataStatement(
   statement: Exclude<ResolvedMigrationStatement, ResolvedRenameStatement>,
   contract: ContractWithDomain,
 ): string {
+  if (statement.kind !== 'convert' && statement.kind !== 'backfill') {
+    const later: FutureCase = statement.kind;
+    throw futureStatement({ kind: later, entity: statement.entity });
+  }
   if (statement.entity === 'field') {
     return `${statement.kind} field "${fieldStatementText(contract, statement.field)}"`;
   }
   if (statement.entity === 'valueObjectField') {
     return `${statement.kind} value object field "${valueObjectFieldStatementText(contract, statement.field)}"`;
   }
-  if (statement.kind === 'convert') {
+  if (statement.entity === 'model') {
     return `convert variant "${modelStatementText(contract, statement.model)}"`;
   }
-  const unknown: never = statement;
-  return unknown;
+  const later: FutureCase = statement.entity;
+  throw futureStatement({ kind: statement.kind, entity: later });
 }

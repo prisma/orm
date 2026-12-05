@@ -1,15 +1,23 @@
 import type {
   MigrationAccessChange,
+  MigrationPackage,
   MigrationPlan,
   MigrationPlanOperation,
 } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
+import {
+  isStructuredError,
+  type StructuredError,
+  structuredError,
+} from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { EMPTY_CONTRACT_HASH } from '../../constants';
 import { findPathWithDecision } from '../../migration-graph';
-import type { MigrationOps, OnDiskMigrationPackage } from '../../package';
+import type { MigrationOps } from '../../package';
 import { requireHeadRef } from '../aggregate';
-import type { ContractMarkerRecordLike } from '../marker-types';
 import type { AggregateMigrationEdgeRef, PerSpacePlan } from '../planner-types';
+import type { ContractSignatureRecordLike } from '../signature-types';
 import type { AggregateContractSpace } from '../types';
 
 /**
@@ -21,15 +29,23 @@ import type { AggregateContractSpace } from '../types';
  * these into {@link import('../planner-types').PlannerError}
  * variants.
  */
-export type ResolveRecordedPathOutcome =
+export type ResolveRecordedPathOutcome = NonExhaustive<
   | { readonly kind: 'ok'; readonly result: PerSpacePlan }
   | { readonly kind: 'unreachable' }
-  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] };
+  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] },
+  'kind'
+>;
+
+/** What a path is resolved over: a space's migration packages, held in memory or read from disk, with its head ref, graph and contract. */
+export interface ContractSpaceWithGraph
+  extends Pick<AggregateContractSpace, 'spaceId' | 'headRef' | 'graph' | 'contract'> {
+  readonly packages: readonly MigrationPackage[];
+}
 
 export interface ResolveRecordedPathInputs {
   readonly aggregateTargetId: string;
-  readonly space: AggregateContractSpace;
-  readonly currentMarker: ContractMarkerRecordLike | null;
+  readonly space: ContractSpaceWithGraph;
+  readonly currentSignature: ContractSignatureRecordLike | null;
   /**
    * Optional ref name to decorate the resulting `PathDecision`. Used by
    * `migrate` to surface the user-supplied `--to <name>` in
@@ -45,9 +61,45 @@ export interface ResolveRecordedPathInputs {
   ) => readonly MigrationAccessChange[];
 }
 
+/** A refusal to read an operation that does not say which migration it is in, with that migration and space added. */
+function namingTheMigration(
+  error: StructuredError,
+  dirName: string,
+  spaceId: string,
+): StructuredError {
+  return structuredError(error.code, error.message, {
+    why: `In migration "${dirName}" of space "${spaceId}": ${error.why ?? error.message}`,
+    ...ifDefined('fix', error.fix),
+    ...ifDefined('nextActions', error.nextActions),
+    ...ifDefined('docsUrl', error.docsUrl),
+    meta: { ...error.meta, migration: dirName, space: spaceId },
+    cause: error,
+  });
+}
+
+/** The access changes of one migration's operations; a family that refuses an operation names its position in the migration, and this names the migration. */
+function accessChangesOfMigration(
+  input: Pick<ResolveRecordedPathInputs, 'accessChangesOf'>,
+  pkg: MigrationPackage,
+  spaceId: string,
+): readonly MigrationAccessChange[] {
+  try {
+    return input.accessChangesOf(pkg.ops);
+  } catch (error) {
+    if (
+      isStructuredError(error) &&
+      error.code === 'MIGRATION.INVALID_OPERATION_ENTRY' &&
+      error.meta?.['migration'] === undefined
+    ) {
+      throw namingTheMigration(error, pkg.dirName, spaceId);
+    }
+    throw error;
+  }
+}
+
 /**
  * Resolve a contract space's hydrated migration graph to the path from the
- * live marker to `space.headRef.hash`, covering every required invariant.
+ * live signature to `space.headRef.hash`, covering every required invariant.
  *
  * Pure synchronous function — no I/O. The aggregate's loader has
  * already integrity-checked every package and reconstructed the graph;
@@ -55,22 +107,22 @@ export interface ResolveRecordedPathInputs {
  * assembles a `MigrationPlan` with `targetId` set from the aggregate (no
  * placeholder cast).
  *
- * Required invariants are computed as `headRef.invariants \ marker.invariants`
- * — the marker already declares some invariants satisfied; the path
+ * Required invariants are computed as `headRef.invariants \ signature.invariants`
+ * — the signature already declares some invariants satisfied; the path
  * only needs to provide the remainder. Mirrors today's
  * `computeExtensionSpaceApplyPath` semantics.
  */
 export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRecordedPathOutcome {
-  const { aggregateTargetId, space, currentMarker, refName } = input;
+  const { aggregateTargetId, space, currentSignature, refName } = input;
   const headRef = requireHeadRef(space);
   const graph = space.graph();
-  const packagesByMigrationHash = new Map<string, OnDiskMigrationPackage>(
+  const packagesByMigrationHash = new Map<string, MigrationPackage>(
     space.packages.map((pkg) => [pkg.metadata.migrationHash, pkg]),
   );
 
-  const fromHash = currentMarker?.storageHash ?? EMPTY_CONTRACT_HASH;
-  const markerInvariants = new Set(currentMarker?.invariants ?? []);
-  const required = new Set(headRef.invariants.filter((id) => !markerInvariants.has(id)));
+  const fromHash = currentSignature?.storageHash ?? EMPTY_CONTRACT_HASH;
+  const signatureInvariants = new Set(currentSignature?.invariants ?? []);
+  const required = new Set(headRef.invariants.filter((id) => !signatureInvariants.has(id)));
 
   const outcome = findPathWithDecision(graph, fromHash, headRef.hash, {
     required,
@@ -91,11 +143,11 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
   for (const edge of outcome.decision.selectedPath) {
     const pkg = packagesByMigrationHash.get(edge.migrationHash);
     if (!pkg) {
-      throw new InternalError(
+      throw new InvariantError(
         `Migration package missing for edge ${edge.migrationHash} in space "${space.spaceId}". The hydrated migration graph and packagesByMigrationHash map are out of sync — this should be unreachable; report.`,
       );
     }
-    for (const change of input.accessChangesOf(pkg.ops)) {
+    for (const change of accessChangesOfMigration(input, pkg, space.spaceId)) {
       accessChanges.push({ ...change, operationIndex: pathOps.length + change.operationIndex });
     }
     for (const op of pkg.ops) pathOps.push(op);
@@ -115,7 +167,7 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
   const plan: MigrationPlan = {
     targetId: aggregateTargetId,
     spaceId: space.spaceId,
-    origin: currentMarker === null ? null : { storageHash: currentMarker.storageHash },
+    origin: currentSignature === null ? null : { storageHash: currentSignature.storageHash },
     destination: { storageHash: headRef.hash },
     operations: pathOps,
     providedInvariants: [...providedInvariantsSet].sort(),

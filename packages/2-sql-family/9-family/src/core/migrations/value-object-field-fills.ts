@@ -18,6 +18,7 @@ import {
 import { declaredJsonType } from '@internal/sql-contract/codec-json-type';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import { acceptedByDataType } from './accepted-by-data-type';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
 import { handWrittenMigrationAdvice } from './hand-written-migration';
@@ -56,7 +57,7 @@ export interface StoredKeyFill {
  * names the statement that would fill it, and `temporaryValue` fills it with one temporary value
  * when its codec has one.
  */
-export type UnnamedFieldFill = 'refuse' | 'temporaryValue';
+export type UnnamedFieldFill = NonExhaustive<'refuse' | 'temporaryValue'>;
 
 /**
  * A policy that allows `data` operations plans a migration whose `migration.ts` the user can fill,

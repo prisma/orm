@@ -60,6 +60,7 @@ import { assertWireNamePrefixLength, normalizeSqlBody } from '@internal/sql-sche
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import type { FutureCase } from '@internal/utils/types';
 import { PG_ENUM_CODEC_ID, PG_TIMESTAMPTZ_DATE_CODEC_ID } from './codec-ids';
 import { postgresError } from './errors';
 import {
@@ -727,13 +728,13 @@ function isFieldName(value: unknown): value is string {
  */
 type PslFullTextIndexProblem = Exclude<
   FullTextIndexProblem,
-  { readonly kind: 'unique' | 'no-fields' }
+  { readonly kind: 'unique' | 'no-fields' | FutureCase }
 >;
 
 function isPslFullTextIndexProblem(
   problem: FullTextIndexProblem,
 ): problem is PslFullTextIndexProblem {
-  return problem.kind !== 'unique' && problem.kind !== 'no-fields';
+  return Object.hasOwn(FULL_TEXT_INDEX_PROBLEM_CODES, problem.kind);
 }
 
 const FULL_TEXT_INDEX_PROBLEM_CODES: Record<

@@ -19,8 +19,8 @@ describe.each(includeStrategies)('integration/include (%s)', (strategy) => {
     'depth-1 include against an emitted contract sends one statement, or one per relation (regression guard for namespaced capability lookup)',
     async () => {
       // Guards against regressing single-query include dispatch. The
-      // default `getTestContract()` carries `postgres: { lateral: true,
-      // jsonAgg: true, ... }` — the emitter's actual output shape. A
+      // default `getTestContract()` lists `db.lateral`, `db.jsonAgg`
+      // and the other one-query include keys, as emit writes them. A
       // depth-1 include must resolve in one SQL execution, not two,
       // against a real driver.
       await withCollectionRuntime(async (runtime) => {

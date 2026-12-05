@@ -10,6 +10,7 @@ import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import type { AuthoringTypeConstructorDescriptor } from '@internal/framework-components/authoring';
 import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
+import type { MongoContract } from '@internal/mongo-contract';
 import {
   describeUnsupportedMongoAttribute,
   interpretPslDocumentToMongoContract,
@@ -70,7 +71,7 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public' as const,
 };
 
@@ -122,7 +123,7 @@ function interpretMongoPsl(schema: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
+      capabilities: [],
     },
   });
   return withSeedDiagnostics(
@@ -171,7 +172,7 @@ function interpretSqlPsl(schema: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: { entries: {}, lookup: postgresDataTypeLookup, dataTypeOfCodec: () => undefined },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   return withSeedDiagnostics(
@@ -211,6 +212,8 @@ function valueObjectRef(namespaceId: string, entityName: string) {
   };
 }
 
+const mongoSerializer = new MongoContractSerializer();
+
 describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
   it('PSL → interpret → validate → ORM create and read', async () => {
     const result = interpretMongoPsl(mongoPsl);
@@ -225,7 +228,9 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     expect(userFields['homeAddress']!.type.kind).toBe('valueObject');
 
     const validated = {
-      contract: new MongoContractSerializer().deserializeContract(contract),
+      contract: mongoSerializer.deserializeContract(
+        mongoSerializer.serializeContract(contract as MongoContract),
+      ),
     };
 
     const context = executionContextFor(validated.contract);
@@ -259,7 +264,11 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     const result = interpretMongoPsl(mongoPsl);
     if (!result.ok) throw new Error(`Interpretation failed: ${result.failure.summary}`);
 
-    const validated = { contract: new MongoContractSerializer().deserializeContract(result.value) };
+    const validated = {
+      contract: mongoSerializer.deserializeContract(
+        mongoSerializer.serializeContract(result.value as MongoContract),
+      ),
+    };
     const context = executionContextFor(validated.contract);
     const orm = mongoOrm({ context, runtime: ctx.runtime });
     const userCollection = orm['User']!;
@@ -273,9 +282,9 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     } as unknown as CreateUser);
 
     const { MongoFieldFilter } = await import('@internal/mongo-query-ast/execution');
-    const updated = await userCollection.where(MongoFieldFilter.eq('name', 'Bob')).update({
+    const updated = await userCollection.where(MongoFieldFilter.eq('name', 'Bob')).updateFirst({
       homeAddress: { street: '789 Pine Rd', city: 'Capital City', zip: '99999' },
-    } as unknown as Parameters<ReturnType<typeof userCollection.where>['update']>[0]);
+    } as unknown as Parameters<ReturnType<typeof userCollection.where>['updateFirst']>[0]);
 
     expect(updated).toMatchObject({
       name: 'Bob',
@@ -299,7 +308,11 @@ type Address {
     const result = interpretMongoPsl(schema);
     if (!result.ok) throw new Error(`Interpretation failed: ${result.failure.summary}`);
 
-    const validated = { contract: new MongoContractSerializer().deserializeContract(result.value) };
+    const validated = {
+      contract: mongoSerializer.deserializeContract(
+        mongoSerializer.serializeContract(result.value as MongoContract),
+      ),
+    };
     const context = executionContextFor(validated.contract);
     const orm = mongoOrm({ context, runtime: ctx.runtime });
     const userCollection = orm['User']!;

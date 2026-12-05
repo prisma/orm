@@ -5,7 +5,6 @@ import { flag } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { join, resolve } from 'pathe';
-import { createControlClient } from '../../control-api/client';
 import type { ContractSpaceSeedPhaseRecord } from '../../control-api/operations/contract-space-seed-phase';
 import type { MigrationPlanResult } from '../../control-api/operations/migration-plan';
 import { executeMigrationPlanCommand } from '../../control-api/operations/migration-plan';
@@ -356,6 +355,11 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
           ...ifDefined('name', args.flags.name),
           ...ifDefined('from', args.flags.from),
           ...ifDefined('to', args.flags.to),
+          statementArgs: ctx.statements
+            .values()
+            .flatMap(({ verb, text }) =>
+              isStatementVerb(verb) ? [statementFlag({ verb, text })] : [],
+            ),
           statements: (['rename', 'convert', 'backfill'] as const).flatMap((verb) =>
             ctx.statements.take(verb).map(({ text }) => ({ verb, text })),
           ),
@@ -401,5 +405,3 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
     },
   });
 }
-
-export const migrationPlanCommand = createMigrationPlanCommand(createControlClient);

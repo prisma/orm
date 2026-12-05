@@ -26,12 +26,15 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import {
   errorStatementInvalid,
   errorStatementOriginUnknown,
   errorStatementUnresolved,
 } from '../../utils/cli-errors';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { parseConsentStatement } from './parse-consent';
 import { type ParsedFieldStatement, parseFieldStatement } from './parse-field-statement';
 import {
@@ -67,6 +70,8 @@ export interface ResolveStatementsInput {
   readonly statements: readonly StatementText[];
   readonly origin: StatementOrigin;
   readonly destination: ContractWithDomain;
+  /** The command line whose `--config` and `--db` the advice of a missing origin repeats. */
+  readonly invocation?: CliInvocation;
 }
 
 type Side = 'old' | 'new';
@@ -140,6 +145,8 @@ type ValueObjectLookup =
   | ({ readonly kind: 'missing' | 'refused' } & Refusal);
 
 interface ResolutionState {
+  /** The `contract emit` the advice prints, which follows every change of the contract source. */
+  readonly emit: string;
   readonly origin: NamedContract;
   readonly destination: NamedContract;
   readonly originOfRenamedModel: Map<string, ModelCoordinate>;
@@ -536,6 +543,7 @@ function joinedAs(texts: readonly string[]): string {
  * reading when more than one does.
  */
 function oneReading(
+  emit: string,
   text: string,
   primary: Result<SideReading, Refusal>,
   others: readonly Result<SideReading, Refusal>[],
@@ -554,7 +562,12 @@ function oneReading(
     fix:
       unnameable === undefined
         ? `Name it with its namespace: ${written.join(', ')}.`
-        : `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} cannot be named apart from it: rename ${readings.map(readingContainer).join(' or ')} so that only one reading resolves.`,
+        : `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} can only be written "${text}", which also reads as ${readings
+            .filter((reading) => reading !== unnameable)
+            .map(readingText)
+            .join(
+              ' and as ',
+            )}. To refer to the ${ENTITY_WORDS[unnameable.entity]}, rename ${readings.map(readingContainer).join(' or ')} in the contract source so that only one reading resolves; then run ${emit}; then run the command again.`,
   });
 }
 
@@ -692,14 +705,14 @@ function readSide(
     if (qualified.ok && dotted.ok) {
       return notOk({
         reason: `"${first}.${second}.${third}" resolves both as namespace "${first}" model "${second}" field "${third}" and as model "${first}" field "${second}.${third}"`,
-        fix: `Give the field a stored name without "." with @map, or rename namespace "${first}" or model "${first}", so that only one reading resolves.`,
+        fix: `Rename namespace "${first}" or model "${first}" in the contract source so that only one reading resolves; then run ${state.emit}; then run the command again.`,
       });
     }
     const asField = qualified.ok || !dotted.ok ? qualified : dotted;
     const asEnumValue = readEnumValue(state, side, first, second, third);
     const asValueObjectField = readValueObjectField(state, side, first, second, third);
     if (asField.ok || asEnumValue.ok || asValueObjectField.ok) {
-      return oneReading(segments.join('.'), asField, [asEnumValue, asValueObjectField]);
+      return oneReading(state.emit, segments.join('.'), asField, [asEnumValue, asValueObjectField]);
     }
     const throughModel = valueObjectFieldThroughModel(contract, first, second, third);
     if (throughModel !== undefined) return notOk(throughModel);
@@ -724,7 +737,7 @@ function readSide(
     });
   }
   if (asModel.ok || asField.ok || asEnumValue.ok || asValueObjectField.ok) {
-    return oneReading(`${first}.${second}`, asModel.ok ? asModel : asField, [
+    return oneReading(state.emit, `${first}.${second}`, asModel.ok ? asModel : asField, [
       asEnumValue,
       asValueObjectField,
     ]);
@@ -816,7 +829,9 @@ function resolveModelRename(
     modelAt(state.origin.contract, to) !== undefined &&
     modelAt(state.destination.contract, from) !== undefined
   ) {
-    return notOk(swapRefusal(statement, 'model', qualifiedModel(from), qualifiedModel(to)));
+    return notOk(
+      swapRefusal(state.emit, statement, 'model', qualifiedModel(from), qualifiedModel(to)),
+    );
   }
   if (modelAt(state.origin.contract, to) !== undefined) {
     return notOk(
@@ -961,6 +976,7 @@ function resolveFieldRename(
   if (hasField(from.model, to.coordinate.field) && hasField(to.model, from.coordinate.field)) {
     return notOk(
       swapRefusal(
+        state.emit,
         statement,
         'field',
         `${toModel}.${from.coordinate.field}`,
@@ -973,7 +989,7 @@ function resolveFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${to.coordinate.field}" already exists on the origin model "${qualifiedModel(from.coordinate)}", so it cannot be the new name of a field.`,
-        newNameTakenFix(statement, from.coordinate.field, to.coordinate.field),
+        newNameTakenFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
       ),
     );
   }
@@ -982,7 +998,7 @@ function resolveFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${from.coordinate.field}" still exists on the destination model "${toModel}", so it was not renamed.`,
-        oldNameReusedFix(statement, from.coordinate.field, to.coordinate.field),
+        oldNameReusedFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
       ),
     );
   }
@@ -1049,7 +1065,13 @@ function resolveEnumValueRename(
   const oldInDestination = to.members.includes(oldMember);
   if (newInOrigin && oldInDestination) {
     return notOk(
-      swapRefusal(statement, 'enumValue', `${newEnum}.${oldMember}`, `${newEnum}.${newMember}`),
+      swapRefusal(
+        state.emit,
+        statement,
+        'enumValue',
+        `${newEnum}.${oldMember}`,
+        `${newEnum}.${newMember}`,
+      ),
     );
   }
   if (newInOrigin) {
@@ -1141,6 +1163,7 @@ function resolveValueObjectFieldRename(
   if (newInOrigin && oldInDestination) {
     return notOk(
       swapRefusal(
+        state.emit,
         statement,
         'valueObjectField',
         `${newValueObject}.${oldField}`,
@@ -1153,7 +1176,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${newField}" already exists in the origin value object "${oldValueObject}", so it cannot be the new name of a field.`,
-        newNameTakenFix(statement, oldField, newField),
+        newNameTakenFix(state.emit, statement, oldField, newField),
       ),
     );
   }
@@ -1162,7 +1185,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${oldField}" still exists in the destination value object "${newValueObject}", so it was not renamed.`,
-        oldNameReusedFix(statement, oldField, newField),
+        oldNameReusedFix(state.emit, statement, oldField, newField),
       ),
     );
   }
@@ -1181,13 +1204,23 @@ function resolveValueObjectFieldRename(
 }
 
 /** How to rename a field onto a name another field of the origin holds: free the name in one migration, then rename. */
-function newNameTakenFix(statement: ParsedRename, oldName: string, newName: string): string {
-  return `${CHECK_NAMES_FIX} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract so that field has its new name or is gone, and plan only that; then give "${oldName}" the name "${newName}" and plan it with ${statementFlag(statement)}.`;
+function newNameTakenFix(
+  emit: string,
+  statement: ParsedRename,
+  oldName: string,
+  newName: string,
+): string {
+  return `${CHECK_NAMES_FIX} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract source so that field has its new name or is gone, run ${emit}, and plan only that; then give "${oldName}" the name "${newName}", run ${emit} again, and plan it with ${statementFlag(statement)}.`;
 }
 
 /** How to give a renamed field's old name to another field: rename in one migration, then add or rename the other. */
-function oldNameReusedFix(statement: ParsedRename, oldName: string, newName: string): string {
-  return `${CHECK_NAMES_FIX} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}" and plan that.`;
+function oldNameReusedFix(
+  emit: string,
+  statement: ParsedRename,
+  oldName: string,
+  newName: string,
+): string {
+  return `${CHECK_NAMES_FIX} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract source so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", run ${emit}, and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}", run ${emit} again, and plan that.`;
 }
 
 /**
@@ -1195,6 +1228,7 @@ function oldNameReusedFix(statement: ParsedRename, oldName: string, newName: str
  * Statements resolve against contracts, so the swap takes three plans through a temporary name.
  */
 function swapRefusal(
+  emit: string,
   statement: ParsedRename,
   entity: 'model' | 'field' | 'enumValue' | 'valueObjectField',
   first: string,
@@ -1214,7 +1248,7 @@ function swapRefusal(
   return errorStatementInvalid(
     statement,
     `"${first}" and "${second}" swap names: each is both an old name and a new name, and statements cannot swap names in one plan.`,
-    `Make the swap in three plans. First change the contract so that "${first}" has a temporary name, and plan it with --${verb} ${oldName}:${temporary}. Then give "${second}" the name "${first}", and plan it with --${verb} ${newName}:${oldName}. Then give the temporary name the name "${second}", and plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
+    `Make the swap in three plans. First, in the contract source, give "${first}" a temporary name; then run ${emit}; then plan it with --${verb} ${oldName}:${temporary}. Second, give "${second}" the name "${first}"; then run ${emit}; then plan it with --${verb} ${newName}:${oldName}. Third, rename the ${ENTITY_WORDS[entity]} with the temporary name to "${second}"; then run ${emit}; then plan it with --${verb} ${temporary}:${newName}.${keptNames}`,
   );
 }
 
@@ -1507,6 +1541,10 @@ function typeText(type: ContractFieldType): string {
       return type.entityName;
     case 'union':
       return type.members.map(typeText).join(' | ');
+    default: {
+      const later: FutureCase = type.kind;
+      throw new InvariantError(`A contract field has a type of the kind "${later}".`);
+    }
   }
 }
 
@@ -1884,7 +1922,7 @@ export function resolveStatements(
       continue;
     }
     if (input.origin.kind === 'missing') {
-      return notOk(errorStatementOriginUnknown(input.origin));
+      return notOk(errorStatementOriginUnknown(input.origin, input.invocation));
     }
     if (entry.verb === 'rename') {
       const statement = parseRenameStatement({ ...entry, verb: entry.verb });
@@ -1898,6 +1936,7 @@ export function resolveStatements(
   }
   if (input.origin.kind === 'missing') return ok([]);
   const state: ResolutionState = {
+    emit: `\`${cliCommand(input.invocation, 'contract emit')}\``,
     origin: { name: 'origin', contract: input.origin.contract },
     destination: { name: 'destination', contract: input.destination },
     originOfRenamedModel: new Map(),

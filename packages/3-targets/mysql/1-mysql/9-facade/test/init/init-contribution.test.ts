@@ -60,6 +60,8 @@ describe('the MySQL init contribution', () => {
     expect(text).not.toMatch(/\{\{\w+\}\}/);
     expect(text).toContain('This project is set up for MySQL.');
     expect(text).toContain('DATABASE_URL="mysql://user:password@localhost:3306/mydb"');
+    expect(text).toContain("import { definePrismaConfig } from 'prisma/config';");
+    expect(text).not.toContain('cli-engine');
     expect(text).toContain("import { db } from './src/prisma/db';");
     expect(text).toContain('db.orm.User');
     expect(text).toContain(contribution.contractSample(mode));

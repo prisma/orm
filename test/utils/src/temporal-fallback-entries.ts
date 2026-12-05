@@ -17,8 +17,6 @@ export interface TemporalFallbackTarget {
     readonly dir: string;
     readonly minimumEntries: number;
   };
-  /** The exports maps yield more application entries than this, so a broken exports map fails. Defaults to 100. */
-  readonly minimumApplicationEntries?: number;
   /** Application entries the exports maps must yield, as `<package> <subpath>`. */
   readonly expectedApplicationEntries: readonly string[];
   /** Every entry that loads `temporal-polyfill`, as `<package> <subpath>`. */
@@ -65,7 +63,11 @@ function entriesOf(packageDir: string, label: string): readonly Entry[] {
   const exports = isRecord(manifest) ? manifest['exports'] : undefined;
   if (!isRecord(exports)) throw new Error(`${label} has no exports map`);
   return Object.entries(exports).flatMap(([subpath, target]) => {
-    if (typeof target !== 'string' || !target.endsWith('.mjs')) return [];
+    if (subpath === './package.json') return [];
+    if (typeof target !== 'string' || !target.endsWith('.mjs'))
+      throw new Error(
+        `${label} exports ${subpath} as something other than a built module, which this check does not read`,
+      );
     const file = join(packageDir, target);
     if (!existsSync(file)) throw new Error(`${file} is not built`);
     return [{ label, subpath, file }];
@@ -155,7 +157,7 @@ export function describeTemporalFallbackEntries(target: TemporalFallbackTarget):
 
   describe(`which published ${target.name} entries load temporal-polyfill`, () => {
     it('the exports maps yield application entries to check', () => {
-      expect(applicationEntries.length).toBeGreaterThan(target.minimumApplicationEntries ?? 100);
+      expect(applicationEntries.length).toBeGreaterThan(0);
       expect(applicationEntries.map(nameOf)).toEqual(
         expect.arrayContaining([...target.expectedApplicationEntries]),
       );

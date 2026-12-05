@@ -9,6 +9,7 @@ import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import type { ExtensionPackRef, TargetPackRef } from '@internal/framework-components/components';
+import type { ProvidedCapabilities } from '@internal/sql-contract/capability-providers';
 import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
 import type {
   AuthoredStorageTypeInstance,
@@ -327,15 +328,15 @@ export interface TableNode extends TableProperties {
 
 /** A component whose capabilities a contract carries, such as an adapter. */
 export type CapabilityContributor = {
-  readonly capabilities: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
+  readonly capabilities: ProvidedCapabilities;
 };
 
 export interface ContractDefinition {
   readonly target: TargetPackRef<'sql', string>;
   readonly defaultControlPolicy?: ControlPolicy;
   readonly extensions?: Record<string, ExtensionPackRef<'sql', string>>;
-  /** Capabilities of the stack the contract runs with beyond its target's and extensions', such as its adapter's. They join the target's and the extensions', as `prisma contract emit` joins them. */
-  readonly capabilities?: CapabilityContributor['capabilities'];
+  /** Capabilities the contract requires beside its target's, joined as `prisma contract emit` joins them: the author's list together with what the stack's components provide, such as the SQLite adapter's list. */
+  readonly requiredCapabilities?: readonly string[];
   /**
    * Test-fixture escape hatch: pins the emitted `storage.storageHash`
    * instead of computing it from content. A pinned hash is not

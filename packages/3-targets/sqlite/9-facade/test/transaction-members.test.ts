@@ -54,7 +54,7 @@ describe('a sqlite transaction', () => {
     const db = sqlite({
       contract,
       path,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [activityTracer(started)],
       collections: { Post: PostCollection },
       transactionOptions: { isolationLevel: 'Serializable' },
@@ -101,7 +101,7 @@ describe('a selected SQLite transaction that rolls back', () => {
     const db = sqlite({
       contract,
       path,
-      verifyMarker: false,
+      verifyContractSignature: false,
       transactionOptions: { isolationLevel: 'Serializable', timeout: 100 },
     });
     const closed = vi.spyOn(DatabaseSync.prototype, 'close');
@@ -112,7 +112,7 @@ describe('a selected SQLite transaction that rolls back', () => {
       let late: (() => Promise<unknown>) | undefined;
       await expect(
         db.transaction(async (tx) => {
-          await tx.orm.Post.where({ id: 1 }).select('id', 'views').update({ views: 42 });
+          await tx.orm.Post.where({ id: 1 }).select('id', 'views').updateFirst({ views: 42 });
           written = true;
           parked = tx
             .query(
@@ -144,7 +144,7 @@ describe('a selected SQLite transaction that rolls back', () => {
     }
   });
   it('preserves stored rows and allows the next transaction to commit', async () => {
-    const db = sqlite({ contract, path, verifyMarker: false });
+    const db = sqlite({ contract, path, verifyContractSignature: false });
     const failure = new Error('callback failed');
     try {
       const before = await db.orm.Post.select('id', 'views').all();
@@ -171,7 +171,7 @@ describe('a prepared ORM read on a sqlite transaction', () => {
     const db = sqlite({
       contract,
       path,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [activityTracer(started)],
     });
     const ids = await db.prepare({}, () => db.orm.Post.select('id').prepared.all());
@@ -190,17 +190,17 @@ describe('a prepared ORM read on a sqlite transaction', () => {
   });
 });
 
-describe('the sqlite ORM', () => {
-  it('offers fragment on db.orm and tx.orm', async () => {
-    const db = sqlite({ contract, path, verifyMarker: false });
-    const titledHello = db.orm.fragment(
+describe('the sqlite fragment member', () => {
+  it('offers fragment on db and tx', async () => {
+    const db = sqlite({ contract, path, verifyContractSignature: false });
+    const titledHello = db.fragment(
       { title: { codecId: 'sqlite/text@1', nullable: false } },
       (rows) => rows.where((r) => r.title.eq('Hello')),
     );
 
     const fromClient = await db.orm.Post.with(titledHello).select('id').all();
     const fromTransaction = await db.transaction(async (tx) => {
-      const titledOther = tx.orm.fragment(
+      const titledOther = tx.fragment(
         { title: { codecId: 'sqlite/text@1', nullable: false } },
         (rows) => rows.where((r) => r.title.eq('Other')),
       );

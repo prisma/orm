@@ -38,6 +38,7 @@ describe('ref set', () => {
       },
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'staging'), 'utf-8'))).toEqual({
+      formatVersion: 1,
       hash: HASH_A,
       invariants: [],
     });
@@ -72,6 +73,7 @@ describe('ref set', () => {
       },
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'))).toEqual({
+      formatVersion: 1,
       hash: HASH_A,
       invariants: ['split-user-name'],
       policies,
@@ -159,6 +161,70 @@ describe('ref set', () => {
     expect(run.presented?.data).toMatchObject({ hash: HASH_A });
   });
 
+  it('resolves a path to a migration directory, as migration plan prints it', async () => {
+    const { dir, initialDirName } = await seedRefProject();
+
+    const run = await harness().run(
+      ['migration', 'ref', 'set', 'staging', `migrations/app/${initialDirName}`, '--json'],
+      { cwd: dir },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+  });
+
+  it('resolves <path>^ to the source contract of that migration', async () => {
+    const { dir, secondDirName } = await seedRefProject();
+
+    const run = await harness().run(
+      ['migration', 'ref', 'set', 'staging', `migrations/app/${secondDirName}^`, '--json'],
+      { cwd: dir },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+  });
+
+  it('refuses a path that is not a migration directory of the app space', async () => {
+    const { dir, initialDirName } = await seedRefProject();
+
+    const run = await harness().run(
+      ['migration', 'ref', 'set', 'staging', `elsewhere/${initialDirName}`, '--json'],
+      { cwd: dir },
+    );
+
+    expect(run.exitCode).toBe(2);
+    expect(run.json.at(-1)).toMatchObject({
+      kind: 'result',
+      envelope: { ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } },
+    });
+    expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
+  });
+
+  it.each(['@contract', '@db'])(
+    'refuses the reserved reference %s, naming what the argument takes',
+    async (input) => {
+      const { dir } = await seedRefProject();
+
+      const run = await harness().run(['migration', 'ref', 'set', 'staging', input, '--json'], {
+        cwd: dir,
+      });
+
+      expect(run.exitCode).toBe(2);
+      expect(run.json.at(-1)).toMatchObject({
+        kind: 'result',
+        envelope: {
+          ok: false,
+          error: {
+            code: 'MIGRATION.REF_WRONG_GRAMMAR',
+            why: `"${input}" is a reserved reference; the contract argument takes a contract recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
+          },
+        },
+      });
+      expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
+    },
+  );
+
   it('overwrites an existing pointer', async () => {
     const { dir } = await seedRefProject();
     const cli = harness();
@@ -170,6 +236,7 @@ describe('ref set', () => {
 
     expect(run.exitCode).toBe(0);
     expect(JSON.parse(await readFile(refPointerPath(dir, 'staging'), 'utf-8'))).toEqual({
+      formatVersion: 1,
       hash: HASH_B,
       invariants: [],
     });
@@ -220,6 +287,7 @@ describe('ref set', () => {
 
     expect(run.exitCode).toBe(0);
     expect(JSON.parse(await readFile(refPointerPath(dir, 'staging'), 'utf-8'))).toEqual({
+      formatVersion: 1,
       hash: HASH_B,
       invariants: [],
     });
@@ -243,21 +311,32 @@ describe('ref set', () => {
     });
   });
 
-  it('refuses the empty-database sentinel hash', async () => {
-    const { dir } = await seedRefProject();
+  it.each([
+    { form: '@empty', input: () => '@empty' },
+    { form: 'its hash', input: () => EMPTY_CONTRACT_HASH },
+    { form: '<first migration>^', input: (first: string) => `${first}^` },
+  ])('refuses the empty contract written as $form with one code', async ({ input }) => {
+    const { dir, initialDirName } = await seedRefProject();
+    const typed = input(initialDirName);
 
-    const run = await harness().run(
-      ['migration', 'ref', 'set', 'staging', EMPTY_CONTRACT_HASH, '--json'],
-      {
-        cwd: dir,
-      },
-    );
+    const run = await harness().run(['migration', 'ref', 'set', 'staging', typed, '--json'], {
+      cwd: dir,
+    });
 
     expect(run.exitCode).toBe(2);
     expect(run.json.at(-1)).toMatchObject({
       kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.REF_SET_EMPTY_SENTINEL' } },
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
+          summary: `A ref cannot point at the empty contract: "${typed}"`,
+          why: `"${typed}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
+          meta: { input: typed, hash: EMPTY_CONTRACT_HASH },
+        },
+      },
     });
+    expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
   });
 
   it('refuses a contract whose bundle never got its snapshot written', async () => {

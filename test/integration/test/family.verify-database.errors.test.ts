@@ -3,23 +3,29 @@ import { dirname, join, resolve } from 'node:path';
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import {
   createControlStack,
   type VerifyDatabaseResult,
 } from '@internal/framework-components/control';
-import { defineContract, field, model } from '@internal/postgres/contract-builder';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
-import { seedTestMarker } from '@internal/sql-runtime/test/utils';
+import { seedTestSignature } from '@internal/sql-runtime/test/utils';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { emit } from '../utils/emit';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import { createIntegrationTestDir } from './utils/cli-test-helpers';
 
 /**
@@ -27,6 +33,7 @@ import { createIntegrationTestDir } from './utils/cli-test-helpers';
  */
 function createTestContract(): Contract<SqlStorage> {
   const contractObj = defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     models: {
       User: model('User', {
         fields: {
@@ -60,7 +67,7 @@ async function emitContract(
     family: sql,
     target: postgres,
     adapter: postgresAdapter,
-    driver: postgresDriver,
+    driver: postgresDriverDescriptor,
     extensions: [],
   });
 
@@ -69,7 +76,7 @@ async function emitContract(
       postgres.contractSerializer.serializeContract(
         c as Parameters<typeof postgres.contractSerializer.serializeContract>[0],
       ),
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
 
   // Write contract files
@@ -98,7 +105,7 @@ function loadContract(testDir: string): { contract: Contract; contractPath: stri
       family: sql,
       target: postgres,
       adapter: postgresAdapter,
-      driver: postgresDriver,
+      driver: postgresDriverDescriptor,
       extensions: [],
     }),
   );
@@ -107,7 +114,7 @@ function loadContract(testDir: string): { contract: Contract; contractPath: stri
 }
 
 /**
- * Verifies the database marker against the contract using the family instance.
+ * Verifies the database signature against the contract using the family instance.
  * Creates a driver, family instance, and calls verify() with proper cleanup.
  */
 async function verifyDatabase(options: {
@@ -118,14 +125,14 @@ async function verifyDatabase(options: {
 }): Promise<VerifyDatabaseResult> {
   const { contract, dbUrl, contractPath, configPath } = options;
 
-  const driver = await postgresDriver.create(dbUrl);
+  const driver = await postgresDriverDescriptor.create(dbUrl);
   try {
     const familyInstance = sql.create(
       createControlStack({
         family: sql,
         target: postgres,
         adapter: postgresAdapter,
-        driver: postgresDriver,
+        driver: postgresDriverDescriptor,
         extensions: [],
       }),
     );
@@ -144,7 +151,7 @@ async function verifyDatabase(options: {
 
 describe('family instance verify - errors', () => {
   it(
-    'reports error when marker is missing via driver',
+    'reports error when signature is missing via driver',
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         const testDirWithDb = createIntegrationTestDir();
@@ -155,8 +162,8 @@ describe('family instance verify - errors', () => {
           const contractWithDb = await emitContract(testContract, testDirWithDb);
 
           await withClient(connectionString, async (client) => {
-            // Setup marker schema and table but don't write marker
-            await bootstrapPostgresSignMarkerTables(client);
+            // Setup signature schema and table but don't write signature
+            await bootstrapPostgresSignTables(client);
           });
 
           // Load contract and verify
@@ -176,11 +183,11 @@ describe('family instance verify - errors', () => {
 
           expect(result).toMatchObject({
             ok: false,
-            code: 'CONTRACT.MARKER_MISSING',
-            summary: 'Marker missing',
+            code: 'CONTRACT.SIGNATURE_MISSING',
+            summary: 'Contract signature missing',
             contract: expectedContract,
           });
-          expect(result.marker).toBeUndefined();
+          expect(result.signature).toBeUndefined();
         } finally {
           if (existsSync(testDirWithDb)) {
             rmSync(testDirWithDb, { recursive: true, force: true });
@@ -203,15 +210,13 @@ describe('family instance verify - errors', () => {
           const contractWithDb = await emitContract(testContract, testDirWithDb);
 
           await withClient(connectionString, async (client) => {
-            // Setup marker schema and table
-            await bootstrapPostgresSignMarkerTables(client);
+            // Setup signature schema and table
+            await bootstrapPostgresSignTables(client);
 
-            // Write marker with different hash
-            await seedTestMarker(client, {
+            // Write signature with different hash
+            await seedTestSignature(client, {
               storageHash: 'different-hash',
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
-              contractJson: contractWithDb,
-              canonicalVersion: 1,
             });
           });
 
@@ -232,10 +237,10 @@ describe('family instance verify - errors', () => {
 
           expect(result).toMatchObject({
             ok: false,
-            code: 'CONTRACT.MARKER_MISMATCH',
-            summary: 'Hash mismatch',
+            code: 'CONTRACT.SIGNATURE_MISMATCH',
+            summary: 'The database is signed with a different contract',
             contract: expectedContract,
-            marker: { storageHash: 'different-hash' },
+            signature: { storageHash: 'different-hash' },
           });
         } finally {
           if (existsSync(testDirWithDb)) {
@@ -259,15 +264,13 @@ describe('family instance verify - errors', () => {
           const contractWithDb = await emitContract(testContract, testDirWithDb);
 
           await withClient(connectionString, async (client) => {
-            // Setup marker schema and table
-            await bootstrapPostgresSignMarkerTables(client);
+            // Setup signature schema and table
+            await bootstrapPostgresSignTables(client);
 
-            // Write marker with different profileHash
-            await seedTestMarker(client, {
+            // Write signature with different profileHash
+            await seedTestSignature(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: 'different-profile-hash',
-              contractJson: contractWithDb,
-              canonicalVersion: 1,
             });
           });
 
@@ -288,10 +291,10 @@ describe('family instance verify - errors', () => {
 
           expect(result).toMatchObject({
             ok: false,
-            code: 'CONTRACT.MARKER_MISMATCH',
-            summary: 'Hash mismatch',
+            code: 'CONTRACT.SIGNATURE_MISMATCH',
+            summary: 'The database is signed for other capabilities',
             contract: expectedContract,
-            marker: { profileHash: 'different-profile-hash' },
+            signature: { profileHash: 'different-profile-hash' },
           });
         } finally {
           if (existsSync(testDirWithDb)) {
@@ -316,7 +319,7 @@ describe('family instance verify - errors', () => {
 
           // Create an invalid contract IR (missing storageHash/target)
           const invalidContract = {
-            schemaVersion: '1',
+            formatVersion: 1,
             targetFamily: 'sql',
             storage: {
               tables: {},
@@ -355,13 +358,11 @@ describe('family instance verify - errors', () => {
           const contractWithDb = await emitContract(testContract, testDirWithDb);
 
           await withClient(connectionString, async (client) => {
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
 
-            await seedTestMarker(client, {
+            await seedTestSignature(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
-              contractJson: contractWithDb,
-              canonicalVersion: 1,
             });
           });
 

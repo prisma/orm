@@ -1,3 +1,5 @@
+import type { NonExhaustive } from '@internal/utils/types';
+
 /** One object shape a collection validator describes: a root model's fields, or a variant's. */
 export interface ValidatorShape {
   readonly properties: Readonly<Record<string, unknown>>;
@@ -134,7 +136,7 @@ export function validatorDocumentShapesOf(jsonSchema: unknown): readonly Validat
 /** A shape of another validator of the collection that describes the same kind of document, and which rule of `sameKindOfDocumentIn` found it. */
 export interface SameKindOfDocument {
   readonly shape: ValidatorDocumentShape;
-  readonly matchedBy: 'key' | 'root' | 'discriminatorValue';
+  readonly matchedBy: NonExhaustive<'key' | 'root' | 'discriminatorValue'>;
 }
 
 /**

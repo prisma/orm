@@ -95,7 +95,7 @@ describe('PostgresMigrationPlanner - unique constraints vs indexes (structural n
           },
         }),
       },
-      pgVersion: '',
+      serverVersionNumber: undefined,
       roles: [],
       existingSchemas: [],
     });
@@ -239,7 +239,7 @@ function createTestContract(tables: Record<string, StorageTableInput> = {}): Con
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

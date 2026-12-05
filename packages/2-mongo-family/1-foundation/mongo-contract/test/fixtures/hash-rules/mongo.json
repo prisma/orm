@@ -1,0 +1,141 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Post": {
+      "namespace": "__unbound__",
+      "model": "Post"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "__unbound__": {
+        "models": {
+          "Post": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false,
+                "many": false
+              },
+              "createdAt": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/date@1"
+                },
+                "nullable": false,
+                "many": false
+              },
+              "updatedAt": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/date@1"
+                },
+                "nullable": false,
+                "many": false
+              },
+              "touchedAt": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/date@1"
+                },
+                "nullable": false,
+                "many": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Post",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "createdAt": {
+                  "field": "createdAt"
+                },
+                "updatedAt": {
+                  "field": "updatedAt"
+                },
+                "touchedAt": {
+                  "field": "touchedAt"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "execution": {
+    "executionHash": "6fc07402d36e91e7299f2ea7bcd0e111fc8e892f9f57df44db01dced7db4acf9",
+    "mutations": {
+      "defaults": [
+        {
+          "ref": {
+            "namespace": "__unbound__",
+            "entry": "Post",
+            "field": "createdAt"
+          },
+          "onCreate": {
+            "kind": "generator",
+            "id": "timestampNow"
+          }
+        },
+        {
+          "ref": {
+            "namespace": "__unbound__",
+            "entry": "Post",
+            "field": "touchedAt"
+          },
+          "onCreate": {
+            "kind": "generator",
+            "id": "timestampNow"
+          },
+          "onUpdate": {
+            "kind": "generator",
+            "id": "timestampNow"
+          }
+        },
+        {
+          "ref": {
+            "namespace": "__unbound__",
+            "entry": "Post",
+            "field": "updatedAt"
+          },
+          "onCreate": {
+            "kind": "generator",
+            "id": "timestampNow"
+          },
+          "onUpdate": {
+            "kind": "generator",
+            "id": "timestampNow"
+          }
+        }
+      ]
+    }
+  },
+  "storage": {
+    "storageHash": "c103378fa91af273b72cd52827a1090d8bda1b9a5786bf590b8d80392fec872a",
+    "namespaces": {
+      "__unbound__": {
+        "id": "__unbound__",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Post": {
+              "kind": "mongo-collection"
+            }
+          }
+        }
+      }
+    }
+  }
+}

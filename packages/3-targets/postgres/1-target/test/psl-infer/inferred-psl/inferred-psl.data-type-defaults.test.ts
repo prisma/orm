@@ -2,7 +2,7 @@ import { inferredTypeConstructors } from '@internal/family-sql/psl-build';
 import type { Codec } from '@internal/framework-components/codec';
 import { type SqlColumnIRInput, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { pgTimestamp } from '../../../src/core/data-types';
 import { inferredColumnDefaults } from '../../../src/core/psl-infer/infer-default-codec';
@@ -313,7 +313,7 @@ describe('a failure the default checks do not expect', () => {
           ? {
               ...textDescriptor,
               factory: () => () => {
-                throw new InternalError('a codec pack broke an invariant');
+                throw new InvariantError('a codec pack broke an invariant');
               },
             }
           : inferBuildContext.codecLookup.descriptorFor(id),

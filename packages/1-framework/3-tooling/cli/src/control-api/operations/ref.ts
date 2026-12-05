@@ -11,7 +11,11 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
-import { parseContractRef } from '@internal/migration-tools/ref-resolution';
+import {
+  EMPTY_CONTRACT_REF,
+  isReservedContractRef,
+  parseContractRef,
+} from '@internal/migration-tools/ref-resolution';
 import type { RefEntry } from '@internal/migration-tools/refs';
 import {
   advanceRef,
@@ -32,7 +36,11 @@ import {
   errorRuntime,
   mapRefResolutionError,
 } from '../../utils/cli-errors';
-import { resolveMigrationPaths } from '../../utils/command-helpers';
+import { migrationDirResolutionFor, resolveMigrationPaths } from '../../utils/command-helpers';
+import {
+  RECORDED_CONTRACT_REF_FORMS,
+  reservedContractRefRefusal,
+} from '../../utils/contract-ref-forms';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
@@ -77,6 +85,19 @@ export async function executeRefSetCommand(
   if (!validateRefName(name)) {
     return notOk(cliErrorInvalidRefName(name));
   }
+  if (isReservedContractRef(contractInput) && contractInput !== EMPTY_CONTRACT_REF) {
+    return notOk(
+      mapRefResolutionError(
+        reservedContractRefRefusal({
+          input: contractInput,
+          argument: 'the contract argument',
+          accepted: 'a contract recorded in the migrations directory',
+          forms: RECORDED_CONTRACT_REF_FORMS,
+          fix: 'Name a contract recorded in the migrations directory; `{bin} migration list` shows the migrations.',
+        }),
+      ),
+    );
+  }
 
   const config = options.config;
   try {
@@ -93,7 +114,11 @@ export async function executeRefSetCommand(
     if (validateRefValue(contractInput)) {
       resolvedHash = contractInput;
     } else {
-      const refResult = parseContractRef(contractInput, { graph, refs });
+      const refResult = parseContractRef(contractInput, {
+        graph,
+        refs,
+        migrationDirResolution: migrationDirResolutionFor(config, options.cwd),
+      });
       if (!refResult.ok) {
         return notOk(mapRefResolutionError(refResult.failure));
       }
@@ -101,7 +126,7 @@ export async function executeRefSetCommand(
     }
 
     if (resolvedHash === EMPTY_CONTRACT_HASH) {
-      return notOk(errorRefSetEmptySentinel(resolvedHash));
+      return notOk(errorRefSetEmptySentinel(contractInput, resolvedHash));
     }
     if (!isGraphNode(resolvedHash, graph)) {
       return notOk(errorRefSetHashNotInGraph(resolvedHash, [...graph.nodes].sort()));
@@ -126,7 +151,7 @@ export async function executeRefSetCommand(
         return notOk(
           errorFileNotFound(contractJsonPath, {
             why: `Migration bundle for hash ${resolvedHash} is missing its contract snapshot at ${contractJsonPath}`,
-            fix: 'Restore migrations/snapshots/ from version control, or re-run the command that produced this migration to regenerate its snapshot.',
+            fix: readError.fix,
           }),
         );
       }

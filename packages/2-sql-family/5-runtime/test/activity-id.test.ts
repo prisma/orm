@@ -57,7 +57,7 @@ function createSetup(middleware: readonly SqlMiddleware[]) {
     stackInstance,
     context,
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
   return { runtime, adapter, driver };

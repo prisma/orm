@@ -55,7 +55,7 @@ const target = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
+  capabilities: [],
   defaultNamespaceId: 'public',
   authoring: { type: authoringTypes },
 };
@@ -123,7 +123,7 @@ async function roundTrippedDefaults(columns: readonly SqlColumnIRInput[]) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   const emitted = withSeedDiagnostics(

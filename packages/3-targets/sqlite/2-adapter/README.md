@@ -22,7 +22,7 @@ Provide SQLite-specific adapter implementation, codecs, and capabilities. Enable
   - Lower SQL ASTs to SQLite dialect SQL
   - Render JSON aggregation (`json_group_array`, `json_object`) and scalar subqueries
   - Advertise SQLite capabilities (`jsonAgg`, `returning`; no `lateral`, no `enums`)
-  - Provide target-specific marker SQL via `readMarkerStatement()` on `AdapterProfile`
+  - Provide target-specific contract signature SQL via `readSignatureStatement()` on `AdapterProfile`
   - Map SQLite errors to `RuntimeError` envelope
 - **Codec Definitions**: Define SQLite codecs for type conversion
   - Codecs for TEXT, INTEGER, REAL, BLOB, BOOLEAN (INTEGER 0/1), JSON (TEXT), BIGINT (INTEGER), and the date and time types, each stored as TEXT: an instant read as a `Date`, a `Temporal.Instant` or its text, a date and a time of day read as text or Temporal, and an ISO 8601 duration
@@ -141,14 +141,23 @@ flowchart TD
 
 ## Capabilities
 
-The adapter declares the following SQLite capabilities:
+The adapter declares one fixed list of capability keys, `sqliteAdapterCapabilities` in `src/core/capabilities.ts`, and `prisma contract emit` writes them into the contract's `requiredCapabilities`. The database's keys start with `db.`, and the connection's with `conn.`:
 
-- **`sql.orderBy: true`** -- Supports ORDER BY clauses
-- **`sql.limit: true`** -- Supports LIMIT clauses
-- **`sql.lateral: false`** -- No LATERAL join support
-- **`sql.jsonAgg: true`** -- Supports JSON aggregation via `json_group_array()`
-- **`sql.returning: true`** -- Supports RETURNING clauses for DML operations (SQLite 3.35+)
-- **`sql.enums: false`** -- No native enum support
+- **`db.orderBy`**: `ORDER BY` clauses.
+- **`db.limit`**: `LIMIT` clauses.
+- **`db.jsonAgg`**: JSON aggregation, through `json_group_array()`.
+- **`db.outerReferencesInDerivedTables`**: a derived table can refer to a column of the outer query.
+- **`db.jsonAggWithoutTruncation`**: JSON aggregation never cuts its result short.
+- **`db.returning`**: `RETURNING` clauses on insert, update and delete (SQLite 3.35 and later).
+- **`db.foreignKeys`**: foreign keys.
+- **`db.insertOnConflictSkip`**: `createAll(rows, { onConflict: 'skip' })`.
+- **`db.insertOnConflictWithoutTarget`**: the same option without `conflictOn`.
+- **`db.insertOnConflictTarget`**: a conflict clause that names its columns.
+- **`conn.interactiveTransactions`**: `transaction()`.
+
+It does not list `db.lateral`, since SQLite has no `LATERAL` join, or `db.enums`, since SQLite has no native enum type.
+
+With `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation` all listed, the ORM client loads includes with one query. The list does not change within a major version: emit writes it into every contract, so a change would change each contract's profile hash. A test pins it.
 
 ## JSON Aggregation
 

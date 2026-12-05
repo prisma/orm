@@ -1,3 +1,4 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type { CrossReference } from './cross-reference';
 import type { EntityCoordinate } from './entity-coordinate';
 import type { JsonValue } from './types';
@@ -19,7 +20,10 @@ export type UnionFieldType = {
   readonly members: ReadonlyArray<ScalarFieldType | ValueObjectReference>;
 };
 
-export type ContractFieldType = ScalarFieldType | ValueObjectReference | UnionFieldType;
+export type ContractFieldType = NonExhaustive<
+  ScalarFieldType | ValueObjectReference | UnionFieldType,
+  'kind'
+>;
 
 export type ContractField = {
   readonly nullable: boolean;

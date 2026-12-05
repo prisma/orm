@@ -53,7 +53,7 @@ function interpret(source: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: ['db.scalarList'],
     },
   });
   return withSeedDiagnostics(
@@ -69,7 +69,7 @@ function interpret(source: string) {
         targetId: 'postgres',
         id: 'postgres',
         version: '0.0.1',
-        capabilities: {},
+        capabilities: [],
         defaultNamespaceId: 'public',
       },
       createNamespace: postgresCreateNamespace,
