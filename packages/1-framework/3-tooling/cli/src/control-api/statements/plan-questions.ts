@@ -395,7 +395,7 @@ function backfillPlanText(
     case 'at-target':
       return `no migration can be planned to write ${values} either. ${plan.reason}`;
     default:
-      return `plan the change with ${quotedPlan(plan)} to write ${values} in migration.ts, ${plan.afterPlan}`;
+      return `plan the change with ${quotedPlan(plan)}; then write ${values} in the migration.ts that plan writes; then ${plan.afterPlan}`;
   }
 }
 
@@ -449,7 +449,7 @@ function lossText(
  */
 export function originSnapshotRecovery(invocation: CliInvocation | undefined): string {
   return [
-    'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run this command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+    'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
     ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
   ].join('\n');
 }

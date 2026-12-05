@@ -92,10 +92,10 @@ it('preserves prepared refs and stable slots in shorthand, callback, relations, 
   const mixed = collection
     .where((user) =>
       AndExpr.of([
-        user.id.in([id, 2, id]),
-        user.id.notIn([3, id]),
-        user.email.like(email),
-        user.invitedById.eq(id),
+        user.id.in([id, 2, id]).buildAst(),
+        user.id.notIn([3, id]).buildAst(),
+        user.email.like(email).buildAst(),
+        user.invitedById.eq(id).buildAst(),
       ]),
     )
     .select('id')

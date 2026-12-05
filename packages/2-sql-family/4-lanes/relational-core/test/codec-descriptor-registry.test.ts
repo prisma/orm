@@ -2,7 +2,7 @@ import type { CodecDescriptor } from '@internal/framework-components/codec';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import type { AnyCodecDescriptor } from '../src/ast/codec-types';
 import { buildCodecDescriptorRegistry } from '../src/codec-descriptor-registry';
@@ -233,5 +233,17 @@ describe('booleanCodecIdOf', () => {
     expect(() =>
       booleanCodecIdOf(contextWith(buildCodecDescriptorRegistry([stub('lib/a@1')]))),
     ).toThrow(InvariantError);
+  });
+
+  it('reads the descriptors of a context once, and each context gets its own id', () => {
+    const boolOf = (id: string) => ({ ...stub(id), traits: ['boolean'] }) as AnyCodecDescriptor;
+    const registry = buildCodecDescriptorRegistry([boolOf('lib/bool@1')]);
+    const values = vi.spyOn(registry, 'values');
+    const context = contextWith(registry);
+    const other = contextWith(buildCodecDescriptorRegistry([boolOf('lib/other@1')]));
+    expect([booleanCodecIdOf(context), booleanCodecIdOf(context), booleanCodecIdOf(other)]).toEqual(
+      ['lib/bool@1', 'lib/bool@1', 'lib/other@1'],
+    );
+    expect(values).toHaveBeenCalledTimes(1);
   });
 });

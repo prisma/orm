@@ -232,7 +232,7 @@ type PredicateOperand<T, CodecId extends string> =
   | T
   | Expression<{ codecId: CodecId; nullable: false; many?: never }>;
 
-type HasComparisonMethods = Pick<ComparisonMethodFns<never>, 'isNull'>;
+type HasComparisonMethods = { isNull(): unknown };
 
 type NullableColumnOperand<CodecId extends string> = Expression<{
   codecId: CodecId;
@@ -246,7 +246,81 @@ export type ListParameterOperand<CodecId extends string> = Expression<
   ListScopeField<CodecId, false, false>
 >;
 
-export type ComparisonMethodFns<T, CodecId extends string = never, ListOperand = never> = {
+type FieldCondition<ConditionCodecId extends string, N extends boolean> = Expression<{
+  codecId: ConditionCodecId;
+  nullable: true extends N ? true : false;
+}>;
+
+/** The comparison methods that return an expression of the contract's boolean codec, nullable when the field or an operand is, except `isNull`, `isNotNull`, and `eq` and `neq` with `null`, which never are. A field of the model accessor uses these, so its comparison is accepted as a filter and wherever an expression of that codec is. */
+type TypedComparisonMethodFns<
+  T,
+  CodecId extends string,
+  ListOperand,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+> = {
+  eq: EqualityCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  neq: EqualityCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  gt: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  lt: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  gte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  lte: OrderCondition<T, CodecId, ConditionCodecId, FieldNullable>;
+  like(pattern: PredicateOperand<string, CodecId>): FieldCondition<ConditionCodecId, FieldNullable>;
+  in: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
+  notIn: MembershipCondition<T, ConditionCodecId, FieldNullable, ListOperand>;
+  isNull(): FieldCondition<ConditionCodecId, false>;
+  isNotNull(): FieldCondition<ConditionCodecId, false>;
+  asc: Orderable['asc'];
+  desc: Orderable['desc'];
+};
+
+type EqualityCondition<
+  T,
+  CodecId extends string,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+> = {
+  method(value: Extract<T, null>): FieldCondition<ConditionCodecId, false>;
+  method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(
+    value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
+  ): FieldCondition<ConditionCodecId, true>;
+}['method'];
+
+type OrderCondition<
+  T,
+  CodecId extends string,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+> = {
+  method(value: Exclude<T, null>): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(value: T | NullableColumnOperand<CodecId>): FieldCondition<ConditionCodecId, true>;
+}['method'];
+
+type MembershipCondition<
+  T,
+  ConditionCodecId extends string,
+  FieldNullable extends boolean,
+  ListOperand,
+> = {
+  method(
+    values: readonly Exclude<T, null>[] | ListOperand,
+  ): FieldCondition<ConditionCodecId, FieldNullable>;
+  method(values: readonly T[]): FieldCondition<ConditionCodecId, true>;
+}['method'];
+
+export type ComparisonMethodFns<
+  T,
+  CodecId extends string = never,
+  ListOperand = never,
+  ConditionCodecId extends string = never,
+  FieldNullable extends boolean = boolean,
+> = [ConditionCodecId] extends [never]
+  ? UntypedComparisonMethodFns<T, CodecId, ListOperand>
+  : TypedComparisonMethodFns<T, CodecId, ListOperand, ConditionCodecId, FieldNullable>;
+
+/** The comparison methods that return a syntax-tree node, which has no codec and no nullability and is accepted only as a filter. The result of an operation on a field and the comparisons of `having` use these. */
+type UntypedComparisonMethodFns<T, CodecId extends string, ListOperand> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   neq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   gt(value: T | NullableColumnOperand<CodecId>): AnyExpression;
@@ -278,10 +352,23 @@ export type Orderable = {
  *
  * - `traits: []` → always available (isNull, isNotNull)
  */
-export type ComparisonMethods<T, Traits, CodecId extends string = never, ListOperand = never> = {
+export type ComparisonMethods<
+  T,
+  Traits,
+  CodecId extends string = never,
+  ListOperand = never,
+  ConditionCodecId extends string = never,
+  FieldNullable extends boolean = boolean,
+> = {
   [K in keyof ComparisonMethodsMeta as [ComparisonMethodsMeta[K]['traits'][number]] extends [Traits]
     ? K
-    : never]: ComparisonMethodFns<PredicateOperand<T, CodecId>, CodecId, ListOperand>[K];
+    : never]: ComparisonMethodFns<
+    PredicateOperand<T, CodecId>,
+    CodecId,
+    ListOperand,
+    ConditionCodecId,
+    FieldNullable
+  >[K];
 };
 
 type QueryOperationReturnTraits<
@@ -446,7 +533,9 @@ export type CodecField<
     CodecInput<TContract, CodecId> | (Nullable extends true ? null : never),
     CodecTraits<TContract, CodecId>,
     CodecId,
-    ListParameterOperand<CodecId>
+    ListParameterOperand<CodecId>,
+    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    Nullable
   > &
   CodecOperations<TContract, CodecId>;
 
@@ -461,7 +550,10 @@ export type CodecListField<
     | ReadonlyArray<CodecInput<TContract, CodecId> | (ElementNullable extends true ? null : never)>
     | (Nullable extends true ? null : never),
     CodecTraits<TContract, CodecId>,
-    CodecId
+    CodecId,
+    never,
+    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    Nullable
   > &
   CodecOperations<TContract, CodecId>;
 
@@ -608,7 +700,7 @@ export type RelationPredicate<
 > = (
   model: ModelAccessor<TContract, ModelName, NsId>,
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
-) => Condition;
+) => Condition<TContract>;
 
 export type RelationPredicateInput<
   TContract extends Contract<SqlStorage>,
@@ -710,7 +802,9 @@ type ScalarModelAccessor<
       FieldInputJsType<TContract, ModelName, K, NsId>,
       FieldTraits<TContract, ModelName, K, NsId>,
       FieldCodecId<TContract, ModelName, K, NsId>,
-      FieldListParameterOperand<TContract, ModelName, K, NsId>
+      FieldListParameterOperand<TContract, ModelName, K, NsId>,
+      BooleanCodecId<ExtractCodecTypes<TContract>>,
+      FieldNullable<TContract, ModelName, K, NsId>
     > &
     FieldOperations<TContract, NsId, ModelName, K>;
 };
@@ -774,13 +868,19 @@ export type VariantAwareModelAccessor<
     : ModelAccessor<TContract, ModelName, NsId>
   : ModelAccessor<TContract, ModelName, NsId>;
 
-/** A condition: an ORM filter expression, or a condition from `fns`. */
-export type Condition =
+/** A condition: an ORM filter expression, or an expression of the contract's boolean codec. */
+export type Condition<TContract extends Contract<SqlStorage>> =
   | AnyExpression
-  | Expression<{ codecId: string; nullable: boolean; many?: never }>;
+  | Expression<{
+      codecId: BooleanCodecId<ExtractCodecTypes<TContract>>;
+      nullable: boolean;
+      many?: never;
+    }>;
 
-/** What a `where` callback may return: a filter, or a condition from `fns`. */
-export type WhereCallbackResult = WhereArg | Condition;
+/** What a `where` callback may return: a filter, or a condition of the contract. */
+export type WhereCallbackResult<TContract extends Contract<SqlStorage>> =
+  | WhereArg
+  | Condition<TContract>;
 
 type IsBooleanCodec<
   CodecId,
@@ -1925,22 +2025,23 @@ export type ScalarUpdateValues<
   {
     [K in keyof FieldsOf<TContract, ModelName, NsId> & string]?:
       | FieldInputJsType<TContract, ModelName, K, NsId>
-      | Expression<{
-          codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-          nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
-          input?: FieldInputJsType<TContract, ModelName, K, NsId>;
-        }>;
+      | Expression<
+          {
+            codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+            nullable: FieldNullable<TContract, ModelName, K, NsId> extends true ? boolean : false;
+            input?: FieldInputJsType<TContract, ModelName, K, NsId>;
+          } & ([ModelFieldDef<TContract, ModelName, K, NsId>] extends [
+            { readonly many: { readonly elementNullable: boolean } },
+          ]
+            ? unknown
+            : { many?: never })
+        >;
   } & WithoutDiscriminator<TContract, ModelName, NsId>
 >;
 
-export type ExactUpdateValues<
-  Values,
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string = never,
-> = Values &
-  ScalarUpdateValues<TContract, ModelName, NsId> & {
-    [K in Exclude<keyof Values, keyof ScalarUpdateValues<TContract, ModelName, NsId>>]: never;
+export type ExactKeys<Values, Allowed> = Values &
+  Allowed & {
+    [K in Exclude<keyof Values, keyof Allowed>]: never;
   };
 
 export type ResolvedCreateInput<
@@ -2140,7 +2241,7 @@ export type RelationMutationFilter<
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => WhereCallbackResult)
+    ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
 
 export type RelationMutationUpdateAllData<
@@ -2985,15 +3086,20 @@ export type MutationCreateInputWithRelations<
 > = NestedCreateInput<TContract, ModelName, NsId> &
   AtLeastOne<RelationMutationFields<TContract, ModelName, 'create', NsId>>;
 
+type UpdateRelationFields<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = [RelationNames<TContract, ModelName, ConcreteNsId<NsId>>] extends [never]
+  ? unknown
+  : RelationMutationFields<TContract, ModelName, 'update', NsId>;
+
 export type MutationUpdateInput<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = ClosedWhenEmpty<
-  Partial<DefaultModelInputRow<TContract, ModelName, NsId>> &
-    WithoutDiscriminator<TContract, ModelName, NsId> &
-    RelationMutationFields<TContract, ModelName, 'update', NsId>
->;
+> = ScalarUpdateValues<TContract, ModelName, NsId> &
+  UpdateRelationFields<TContract, ModelName, NsId>;
 
 type ModelRelations<
   TContract extends Contract<SqlStorage>,

@@ -747,6 +747,18 @@ describe('migrate', () => {
       },
     );
 
+    it('tells the client the --to it was given as written, and no ref when it names none', async () => {
+      const cwd = await buildProject();
+
+      await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', '@empty', '--json'], { cwd });
+
+      const invocation = mocks.migrate.mock.calls[0]?.[0].invocation;
+      expect({
+        targetArgument: invocation?.targetArgument,
+        targetRef: invocation?.targetRef,
+      }).toEqual({ targetArgument: '@empty', targetRef: undefined });
+    });
+
     it('tells the client the run advances no ref when the CI variable is set', async () => {
       const cwd = await buildProject();
 
@@ -1027,12 +1039,12 @@ describe('migrate', () => {
         nextActions: [
           {
             kind: 'edit-file',
-            label: `If the contract source does not describe the schema you want, change it to resolve the issues listed, re-run \`prisma-test contract emit\`, delete \`migrations/app/20261015T1200_initial\` (copy any code you wrote in its migration.ts first), plan it again with \`prisma-test migration plan --from ${C1} --name initial\`, put any code you copied into the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`prisma-test db migrate\``,
+            label: `If the contract source does not describe the schema you want, change it to resolve the issues listed; then run \`prisma-test contract emit\`; then copy any code you wrote in the migration.ts of \`migrations/app/20261015T1200_initial\`; then delete \`migrations/app/20261015T1200_initial\`; then plan the migration again with \`prisma-test migration plan --from ${C1} --name initial\`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`prisma-test db migrate\``,
           },
           {
             kind: 'edit-file',
             label:
-              'If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed, run `node migrations/app/20261015T1200_initial/migration.ts`, and run `prisma-test db migrate`',
+              'If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `prisma-test db migrate`',
           },
         ],
         meta: {

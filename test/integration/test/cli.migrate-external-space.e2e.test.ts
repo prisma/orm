@@ -196,7 +196,7 @@ withTempDir(({ createTempDir }) => {
           expect(planChoice).toBe(
             'Plan the missing edge with `prisma-test migration plan --from @empty`. The database has no contract signature, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `prisma-test db sign`, then plan from there.',
           );
-          expect(applyChoice).toBe('Then apply it with `prisma-test db migrate`');
+          expect(applyChoice).toBe('Then run `prisma-test db migrate`');
           const [planCommand, migrateCommand] = [planChoice, applyChoice].map(
             (label) => /`(prisma-test [^`]*)`/.exec(label ?? '')?.[1],
           );

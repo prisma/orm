@@ -7,7 +7,11 @@ import {
   OrExpr,
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
-import { isExpression } from '@internal/sql-relational-core/expression';
+import {
+  type Expression,
+  ExpressionImpl,
+  isExpression,
+} from '@internal/sql-relational-core/expression';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { columnOfCallerField, getModelFieldColumns, modelOf } from './collection-contract';
 import { hasTrait } from './column-codec';
@@ -18,32 +22,75 @@ import type { AliasedTable } from './table-scope';
 import type { Condition, ShorthandWhereFilter } from './types';
 import { paramRefForStorageColumn } from './where-binding';
 
+type AnyCondition = Condition<Contract<SqlStorage>>;
+
+type TypedOperand = Expression<{ codecId: string; nullable: boolean; many?: never }>;
+
+type TypedOperands = readonly [TypedOperand, ...TypedOperand[]];
+
+type Combined<T extends TypedOperands> = Expression<{
+  codecId: T[number]['returnType']['codecId'];
+  nullable: true extends T[number]['returnType']['nullable'] ? true : false;
+}>;
+
+type TypedCodecId<T> = Extract<T, TypedOperand>['returnType']['codecId'];
+
+type NodeOrCondition<T extends readonly AnyCondition[], Node> = T extends readonly []
+  ? Node
+  : true extends { [K in keyof T]: T[K] extends AnyExpression ? true : false }[number]
+    ? Node
+    : Node | Expression<{ codecId: TypedCodecId<T[number]>; nullable: boolean }>;
+
 /** The filter expression of a condition: a condition from `fns` becomes its AST. */
-export function conditionExpr(condition: Condition): AnyExpression {
+export function conditionExpr(condition: AnyCondition): AnyExpression {
   return isFunctionCondition(condition) ? condition.buildAst() : condition;
 }
 
 /** A `where` callback's result as a filter: a condition from `fns` becomes its AST. */
-export function whereArgOf(result: WhereArg | Condition): WhereArg {
+export function whereArgOf(result: WhereArg | AnyCondition): WhereArg {
   return isFunctionCondition(result) ? result.buildAst() : result;
 }
 
 function isFunctionCondition(
-  value: Condition | WhereArg,
-): value is Exclude<Condition, AnyExpression> {
+  value: AnyCondition | WhereArg,
+): value is Exclude<AnyCondition, AnyExpression> {
   return isExpression(value);
 }
 
-export function and(...exprs: Condition[]): AndExpr {
-  return AndExpr.of(exprs.map(conditionExpr));
+function allTyped(exprs: readonly AnyCondition[]): exprs is TypedOperands {
+  return exprs.length > 0 && exprs.every(isExpression);
 }
 
-export function or(...exprs: Condition[]): OrExpr {
-  return OrExpr.of(exprs.map(conditionExpr));
+function combined(exprs: TypedOperands, ast: AnyExpression) {
+  return new ExpressionImpl(ast, {
+    codecId: exprs[0].returnType.codecId,
+    nullable: exprs.some((expr) => expr.returnType.nullable),
+  });
 }
 
-export function not(expr: Condition): AnyExpression {
-  return conditionExpr(expr).not();
+export function and<T extends TypedOperands>(...exprs: T): Combined<T>;
+export function and<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, AndExpr>;
+export function and(...exprs: AnyCondition[]): AndExpr | TypedOperand {
+  const ast = AndExpr.of(exprs.map(conditionExpr));
+  return allTyped(exprs) ? combined(exprs, ast) : ast;
+}
+
+export function or<T extends TypedOperands>(...exprs: T): Combined<T>;
+export function or<T extends readonly AnyCondition[]>(...exprs: T): NodeOrCondition<T, OrExpr>;
+export function or(...exprs: AnyCondition[]): OrExpr | TypedOperand {
+  const ast = OrExpr.of(exprs.map(conditionExpr));
+  return allTyped(exprs) ? combined(exprs, ast) : ast;
+}
+
+export function not<C extends string, N extends boolean>(
+  expr: Expression<{ codecId: C; nullable: N; many?: never }>,
+): Expression<{ codecId: C; nullable: N }>;
+export function not<T extends AnyCondition>(
+  expr: T & AnyCondition,
+): NodeOrCondition<[T], AnyExpression>;
+export function not(expr: AnyCondition): AnyExpression | TypedOperand {
+  const ast = conditionExpr(expr).not();
+  return isFunctionCondition(expr) ? combined([expr], ast) : ast;
 }
 
 export function all(): AnyExpression {

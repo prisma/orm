@@ -55,14 +55,17 @@ beforeEach(async () => {
   }
 });
 
+/** One edge for `plan`; a plan with a dataTransform, which only a migration.ts holds, runs as an application migration. */
 function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
-  return [
-    buildFabricatedMigrationEdge({
-      currentSignatureStorageHash: plan.origin?.storageHash,
-      destinationStorageHash: plan.destination.storageHash,
-      operationCount: plan.operations.length,
-    }),
-  ];
+  const edge = buildFabricatedMigrationEdge({
+    currentSignatureStorageHash: plan.origin?.storageHash,
+    destinationStorageHash: plan.destination.storageHash,
+    operationCount: plan.operations.length,
+  });
+  const withData = plan.operations.some(
+    (operation) => Reflect.get(operation as object, 'operationClass') === 'data',
+  );
+  return [withData ? { ...edge, dirName: '20261201T0000_change' } : edge];
 }
 
 function makeContract(

@@ -3,6 +3,7 @@ import { flags, live, refused, STATUS, users } from './mongo-enum-fixtures';
 import {
   contract,
   type FieldTypeSpec,
+  NS,
   plan,
   planned,
   schemaCollection,
@@ -23,7 +24,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, "active" to "archived" and "archived" to "active", and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans: first give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1"; give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2"; and plan and apply that; then give "Status.ACTIVE" the stored value "archived"; give "Status.ARCHIVED" the stored value "active"; and plan again.',
+        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. Make the change in two plans. First, in the contract source, give "Status.ACTIVE" a stored value no member stores, such as "prisma_swap_1" and give "Status.ARCHIVED" a stored value no member stores, such as "prisma_swap_2"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.ACTIVE" the stored value "archived" and give "Status.ARCHIVED" the stored value "active"; then run `prisma contract emit`; then plan again.',
       },
     ]);
   });
@@ -37,7 +38,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
       }),
     );
     expect(refusal?.why).toContain(
-      'first give "Status.A" a stored value no member stores, such as "0"; give "Status.B" a stored value no member stores, such as "1";',
+      'First, in the contract source, give "Status.A" a stored value no member stores, such as "0" and give "Status.B" a stored value no member stores, such as "1"; then run `prisma contract emit`; then plan and apply that.',
     );
   });
 
@@ -50,7 +51,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
       }),
     );
     expect(refusal?.why).toContain(
-      'first give "Status.A" a stored value no member stores, such as "0"; give "Status.B" a stored value no member stores, such as "2";',
+      'First, in the contract source, give "Status.A" a stored value no member stores, such as "0" and give "Status.B" a stored value no member stores, such as "2"; then run `prisma contract emit`; then plan and apply that.',
     );
   });
 
@@ -67,7 +68,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
       }),
     );
     expect(refusal?.why).toContain(
-      'first give "Status.A" a stored value no member stores, such as 0; give "Status.B" a stored value no member stores, such as 2;',
+      'First, in the contract source, give "Status.A" a stored value no member stores, such as 0 and give "Status.B" a stored value no member stores, such as 2; then run `prisma contract emit`; then plan and apply that.',
     );
   });
 
@@ -85,7 +86,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.A" and "Status.B" move stored values along a chain, "a" to "b" and "b" to "c", and a rewrite of one would write a value another still has to read',
-        why: 'MongoDB applies a migration\'s operations one at a time, without a transaction, and knows that an operation already ran only from the documents. A rewrite of a value that another rewrite of the same migration writes would act on what that one wrote when the migration runs again after a later operation stops. Make the change in two plans: first give "Status.A" a stored value no member stores, such as "prisma_swap_1"; give "Status.B" the stored value "c"; and plan and apply that; then give "Status.A" the stored value "b"; and plan again.',
+        why: 'MongoDB applies a migration\'s operations one at a time, without a transaction, and knows that an operation already ran only from the documents. A rewrite of a value that another rewrite of the same migration writes would act on what that one wrote when the migration runs again after a later operation stops. Make the change in two plans. First, in the contract source, give "Status.A" a stored value no member stores, such as "prisma_swap_1" and give "Status.B" the stored value "c"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.A" the stored value "b"; then run `prisma contract emit`; then plan again.',
       },
     ]);
   });
@@ -104,7 +105,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored value of enum value "Status.A" from "a" to "x": the origin enum stores "x" as enum value "Status.X"',
-        why: 'A changed stored value is rewritten in every document that holds it, so the documents of "Status.A" would hold "x" as the documents of "Status.X" do, and their data would merge. Make the change in two plans: first remove enum value "Status.X", and plan and apply that; then give "Status.A" the stored value "x", and plan again. The first plan asks about the documents that hold "x". If you answer it with --delete Status.X, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to "a" there to merge their data with the data of "Status.A" on purpose.',
+        why: 'A changed stored value is rewritten in every document that holds it, so the documents of "Status.A" would hold "x" as the documents of "Status.X" do, and their data would merge. Make the change in two plans. First, in the contract source, remove enum value "Status.X"; then run `prisma contract emit`; then plan and apply that. Second, give "Status.A" the stored value "x"; then run `prisma contract emit`; then plan again. The first plan asks about the documents that hold "x". If you answer it with --delete Status.X, a required field cannot lose its value: before that plan applies, delete those documents in the database, or set them to "a" there to merge their data with the data of "Status.A" on purpose.',
       },
     ]);
   });
@@ -123,7 +124,7 @@ describe('MongoMigrationPlanner, enum values that keep their names and trade or 
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.YES" and "Status.NO" move stored values in a cycle, true to false and false to true, and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so keep the stored values of this enum in the contract.',
+        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so put back the stored values of this enum in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -149,7 +150,7 @@ describe('MongoMigrationPlanner, an enum value change with no statement that a c
         kind: 'unsupportedOperation',
         summary:
           'Cannot replace enum value "Status.ARCHIVED" inside field "status" in collection "users": it is a time-series collection',
-        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the stored value cannot be replaced in the documents. Keep the enum value's stored value in the contract, then run this command again.",
+        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the stored value cannot be replaced in the documents. Put back the enum value's old stored value in the contract source; then run `prisma contract emit`; then run the command again.",
       },
     ]);
   });
@@ -247,13 +248,13 @@ describe('MongoMigrationPlanner, a boolean enum swap the plan cannot give a hand
         kind: 'unsupportedOperation',
         summary:
           'Cannot replace enum value "Status.YES" inside field "flag" of model "User" in collection "people": model "Admin" stores it in the same collection',
-        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections, or keep its stored value true in the contract.',
+        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections. Or give the enum value its stored value true again in the contract source; then run `prisma contract emit`; then run the command again.',
       },
       {
         kind: 'unsupportedOperation',
         summary:
           'Cannot replace enum value "Status.NO" inside field "flag" of model "User" in collection "people": model "Admin" stores it in the same collection',
-        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections, or keep its stored value false in the contract.',
+        why: 'Collection "people" stores several models and no discriminator tells their documents apart, so replacing the value would replace it in the documents of "Admin" too. To replace it in "User" documents only, move the models to separate collections. Or give the enum value its stored value false again in the contract source; then run `prisma contract emit`; then run the command again.',
       },
     ]);
   });
@@ -286,8 +287,71 @@ describe('MongoMigrationPlanner, a boolean enum swap the plan cannot give a hand
         kind: 'unsupportedOperation',
         summary:
           'Cannot change the stored values of enum "Status": enum values "Status.YES" and "Status.NO" move stored values in a cycle, true to false and false to true, and a rewrite of one would overwrite the other before it is read',
-        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so keep the stored values of this enum in the contract.',
+        why: 'The plan rewrites a changed stored value in every document that holds it, one value at a time, so when values trade places, whichever is rewritten first overwrites the other before it is read. A boolean enum has no third value to move a stored value to, so the change cannot be split into two steps. A swap of the two values cannot be made so that a migration that stops part way can run again to finish, so put back the stored values of this enum in the contract source; then run `prisma contract emit`; then run the command again.',
       },
+    ]);
+  });
+
+  it('refuses a value change under a stored name MongoDB cannot rewrite, and gives the ways that work', () => {
+    const dotted = (seed: string, members: Readonly<Record<string, unknown>>) =>
+      users(seed, members, {
+        models: {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'status'],
+            types: { status: { ...STATUS, nullable: true } },
+            storedAs: { status: 'st.atus' },
+          },
+        },
+      });
+    expect(
+      refused(
+        plan({
+          from: dotted('from', { ACTIVE: 'active', ARCHIVED: 'archived' }),
+          to: dotted('to', { ACTIVE: 'active', ARCHIVED: 'old' }),
+          schema: live,
+        }),
+      ),
+    ).toEqual([
+      {
+        kind: 'unsupportedOperation',
+        summary:
+          'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "old": the stored name "st.atus" cannot be rewritten',
+        why: 'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the value there. Give the enum value its stored value "archived" again in the contract source; then run `prisma contract emit`; then run the command again.',
+      },
+    ]);
+  });
+
+  it('refuses a rename statement under a stored name MongoDB cannot rewrite, and gives the ways that work', () => {
+    const dotted = (seed: string, members: Readonly<Record<string, unknown>>) =>
+      users(seed, members, {
+        models: {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'status'],
+            types: { status: { ...STATUS, nullable: true } },
+            storedAs: { status: 'st.atus' },
+          },
+        },
+      });
+    expect(
+      refused(
+        plan({
+          from: dotted('from', { ACTIVE: 'active', ARCHIVED: 'archived' }),
+          to: dotted('to', { ACTIVE: 'active', RETIRED: 'retired' }),
+          schema: live,
+          statements: [
+            {
+              kind: 'rename',
+              entity: 'enumValue',
+              from: { namespaceId: NS, enum: 'Status', member: 'ARCHIVED' },
+              to: { namespaceId: NS, enum: 'Status', member: 'RETIRED' },
+            },
+          ],
+        }),
+      ).map(({ why }) => why),
+    ).toEqual([
+      'MongoDB reads a name containing "." as a path into embedded documents, so the plan cannot rewrite the value there. In the contract source, give "Status.RETIRED" the stored value "archived", or put the enum value back and leave out this statement; then run `prisma contract emit`; then run the command again.',
     ]);
   });
 });

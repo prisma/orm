@@ -1,8 +1,10 @@
-import type { and } from '@prisma/orm-family-sql/orm-client';
+import type { SqlStorage } from '@prisma/orm-family-sql/contract/types';
+import type { Condition as OrmCondition } from '@prisma/orm-family-sql/orm-client';
+import type { Contract } from '@prisma/orm-framework/contract/types';
 import { blindCast } from '@prisma/orm-framework/utils/casts';
 
 /** A filter the ORM client's `and`, `or` and `where` accept. */
-export type Condition = Parameters<typeof and>[number];
+export type Condition = OrmCondition<Contract<SqlStorage>>;
 
 export type Row = Record<string, unknown>;
 

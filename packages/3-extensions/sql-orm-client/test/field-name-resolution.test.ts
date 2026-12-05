@@ -219,8 +219,8 @@ describe('the where and orderBy accessor', () => {
       'public',
       'Thing',
       createCollectionTables(contract, 'public', 'Thing'),
-    ) as unknown as Record<string, { eq(value: string): unknown }>;
-    expect(thing['then']!.eq('x')).toEqual(
+    ) as unknown as Record<string, { eq(value: string): { buildAst(): unknown } }>;
+    expect(thing['then']!.eq('x').buildAst()).toEqual(
       new BinaryExpr('eq', ColumnRef.of('things', 'then'), expect.anything()),
     );
   });
