@@ -171,6 +171,22 @@ describe('Studio URL validation', () => {
     expect(new URL(createPoolMock.mock.calls[0][0]).pathname).toBe('/db')
   })
 
+  test.each(['constructor:example', 'constructor://example'])(
+    'rejects inherited-object-property protocols with the unsupported-protocol error: %s',
+    async (connectionString) => {
+      const { Studio } = await import('../Studio')
+
+      const result = await Studio.new('prisma').parse(
+        ['--browser', 'none', '--port', '5555', '--url', connectionString],
+        defaultTestConfig(),
+      )
+
+      expect(result).toBeInstanceOf(Error)
+      expect((result as Error).name).toBe('UserFacingError')
+      expect((result as Error).message).toContain('Prisma Studio is not supported for the "constructor" protocol.')
+    },
+  )
+
   test.each(['prisma://aws.prisma-data.net/xyz', 'prisma+postgres://accelerate.prisma-data.net/xyz'])(
     'rejects Accelerate connection strings: %s',
     async (connectionString) => {

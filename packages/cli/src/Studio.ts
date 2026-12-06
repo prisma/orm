@@ -274,7 +274,12 @@ export class Studio implements Command {
       return new UserFacingError(ACCELERATE_UNSUPPORTED_MESSAGE)
     }
 
-    const studioStuff = CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF[protocol]
+    // Guard against inherited property names like `constructor`, which would otherwise
+    // resolve to a truthy value and crash with a TypeError instead of the
+    // unsupported-protocol error below.
+    const studioStuff = Object.hasOwn(CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF, protocol)
+      ? CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF[protocol]
+      : undefined
 
     if (!studioStuff) {
       return new UserFacingError(`Prisma Studio is not supported for the "${protocol}" protocol.`)
