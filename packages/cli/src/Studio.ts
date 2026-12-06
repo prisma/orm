@@ -260,7 +260,11 @@ export class Studio implements Command {
       )
     }
 
-    const protocol = connectionString.split('://')[0].toLowerCase()
+    // The protocol is everything before the first `:`, not `://`. SQLite connection strings like
+    // `file:./dev.db` contain no `://`, and `sqlserver://host;database=...` strings are not valid
+    // WHATWG URLs, so splitting on `://` fails to identify either protocol.
+    // https://github.com/prisma/studio/issues/1578
+    const protocol = connectionString.split(':')[0].toLowerCase()
 
     if (!PROTOCOLS_SKIPPING_URL_VALIDATION.has(protocol) && !URL.canParse(connectionString)) {
       return new UserFacingError('The provided database URL is not valid.')
