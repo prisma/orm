@@ -494,12 +494,7 @@ export async function buildReadAggregate(
     const formatFailure = formatVersionFailure(error);
     if (formatFailure !== undefined) return notOk(formatFailure);
     if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
-      envelopeRefusal =
-        error instanceof SyntaxError
-          ? `${resolveContractPath(config)} is not valid JSON: ${error.message}`
-          : error instanceof Error
-            ? error.message
-            : String(error);
+      envelopeRefusal = error instanceof Error ? error.message : String(error);
     }
   }
 

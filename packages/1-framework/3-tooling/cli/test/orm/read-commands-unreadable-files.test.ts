@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { offlineConfig, removeOfflineProjects, seedDbRef } from './fixtures/offline-project';
 import {
@@ -321,7 +321,9 @@ describe('a listing meets a contract.json that is not JSON', () => {
           expect.objectContaining({
             code: 'CONTRACT.UNREADABLE',
             severity: 'warn',
-            summary: expect.stringContaining(`${project.contractPath} is not valid JSON`),
+            summary: expect.stringContaining(
+              `${relative(process.cwd(), project.contractPath)} is not valid JSON`,
+            ),
           }),
         ],
       });

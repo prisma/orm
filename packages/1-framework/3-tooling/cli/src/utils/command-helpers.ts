@@ -192,7 +192,16 @@ export async function readContractEnvelope(config: {
 }): Promise<ContractEnvelope> {
   const contractPath = resolveContractPath(config);
   const content = await readFile(contractPath, 'utf-8');
-  const parsed: unknown = JSON.parse(content);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch (error) {
+    throw new CliStructuredError(
+      'CONTRACT.VALIDATION_FAILED',
+      `Contract at ${relative(process.cwd(), contractPath)} is not valid JSON: ${error instanceof Error ? error.message : String(error)}. Run \`{bin} contract emit\` to regenerate.`,
+      { where: { path: contractPath }, cause: error },
+    );
+  }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new CliStructuredError(
       'CONTRACT.VALIDATION_FAILED',

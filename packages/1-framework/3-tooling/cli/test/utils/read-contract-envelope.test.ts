@@ -62,6 +62,18 @@ describe('readContractEnvelope', () => {
     });
   });
 
+  it('refuses a contract that is not valid JSON, naming the file', async () => {
+    await writeFile(contractPath, '{"target": "postgres", "storage": {');
+    await expect(
+      readContractEnvelope({ contract: { output: contractPath } }),
+    ).rejects.toMatchObject({
+      name: 'CliStructuredError',
+      code: 'CONTRACT.VALIDATION_FAILED',
+      where: { path: contractPath },
+      cause: expect.any(SyntaxError),
+    });
+  });
+
   it('refuses a contract with no version field', async () => {
     await writeContract({});
     await expect(
