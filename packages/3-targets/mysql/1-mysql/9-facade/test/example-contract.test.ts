@@ -16,12 +16,8 @@ describe('the example contract on MySQL', () => {
       capabilities: [
         'conn.interactiveTransactions',
         'db.defaultInInsert',
-        'db.enums',
-        'db.foreignKeys',
         'db.jsonAgg',
         'db.jsonAggWithoutTruncation',
-        'db.limit',
-        'db.orderBy',
         'db.outerReferencesInDerivedTables',
       ],
     });

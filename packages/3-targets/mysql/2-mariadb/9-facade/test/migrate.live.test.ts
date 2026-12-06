@@ -14,28 +14,35 @@ import mariadb from '@internal/target-mariadb/control';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  mariadb10_11,
+  mariadbDriver as mariadbDriverCapabilities,
+} from '../src/exports/contract-builder';
 import { emitFixture } from './emit';
 
 /** A table with one key on a `Bytes`, a `Json` or a `String(storage: text)` field, as `key` says. */
 function contractWithKeyOn(key: 'bytes' | 'json' | 'text', kind: 'id' | 'unique') {
-  return defineContract({}, ({ field, model, type }) => {
-    const column = {
-      bytes: () => field.column(type.Bytes()),
-      json: () => field.column(type.Json()),
-      text: () => field.column(type.String({ storage: 'text' })),
-    }[key]();
-    return {
-      models: {
-        Keyed: model('Keyed', {
-          fields:
-            kind === 'id'
-              ? { key: column.id() }
-              : { id: field.column(type.Int()).id(), key: column.unique() },
-        }),
-      },
-    };
-  });
+  return defineContract(
+    { requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities] },
+    ({ field, model, type }) => {
+      const column = {
+        bytes: () => field.column(type.Bytes()),
+        json: () => field.column(type.Json()),
+        text: () => field.column(type.String({ storage: 'text' })),
+      }[key]();
+      return {
+        models: {
+          Keyed: model('Keyed', {
+            fields:
+              kind === 'id'
+                ? { key: column.id() }
+                : { id: field.column(type.Int()).id(), key: column.unique() },
+          }),
+        },
+      };
+    },
+  );
 }
 
 const SERVER = 'MARIADB_URL';

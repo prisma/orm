@@ -36,7 +36,6 @@ async function load(schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
 }
 
@@ -56,7 +55,6 @@ async function loadPrisma7(schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
 }
 

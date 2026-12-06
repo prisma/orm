@@ -5,8 +5,8 @@
 ## Decision
 
 Define a versioned capability schema and a discovery flow where:
-- On PostgreSQL the target declares the capabilities each database version provides and the driver those its connection provides, and a contract lists the capabilities its author writes, from the lists exported for each version and for the driver's connection ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
-- On MySQL, MariaDB and SQLite the adapter declares a fixed list, which emit writes into every contract; their targets and drivers declare none. MongoDB's components declare none
+- On every SQL database the target declares the capabilities each database version provides and the driver those its connection provides, and a contract lists the capabilities its author writes, from the lists exported for each version and for the driver's connection ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
+- No adapter declares capabilities. MongoDB's components declare none
 - Compile profiles (target-specific lowerers, e.g. `sql/pg`) consume capabilities to choose deterministic lowering strategies
 - Lanes and plugins branch on capabilities, never on target strings
 - The runtime goes by the contract's capabilities; they change only when the contract is emitted again

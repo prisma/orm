@@ -19,7 +19,14 @@ import {
   type Runtime,
   type RuntimeTransaction,
 } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
@@ -123,6 +130,7 @@ const Post = model('Post', {
   relations: { author: rel.belongsTo(User, { from: 'userId', to: 'id' }).sql({ fk: {} }) },
 }).sql({ table: 'posts' });
 const sqliteContract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   models: {
     User: User.relations({ posts: rel.hasMany(() => Post, { by: 'userId' }) }).sql({
       table: 'users',

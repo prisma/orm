@@ -1,4 +1,5 @@
 export type {
+  CapabilitiesByVersion,
   CapabilityKeysIn,
   CapabilityProvider,
   ConnectionCapabilities,

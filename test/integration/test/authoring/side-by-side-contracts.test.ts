@@ -54,7 +54,6 @@ const sqlSourceContext: ContractSourceContext = {
   controlMutationDefaults: sqlStack.controlMutationDefaults,
   generatorFunctions: sqlStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: sqlStack.capabilities,
 };
 
 const mongoSourceContext: ContractSourceContext = {
@@ -67,7 +66,6 @@ const mongoSourceContext: ContractSourceContext = {
   controlMutationDefaults: mongoStack.controlMutationDefaults,
   generatorFunctions: mongoStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: mongoStack.capabilities,
 };
 
 type FixtureName = 'postgres' | 'mongo';

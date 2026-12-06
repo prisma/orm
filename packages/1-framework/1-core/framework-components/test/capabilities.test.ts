@@ -1,28 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capabilityKeysDeclaredBy, unionCapabilityKeys } from '../src/shared/capabilities';
-
-describe('unionCapabilityKeys', () => {
-  it('gives each key once, in the order it first appears', () => {
-    expect(
-      unionCapabilityKeys(
-        ['db.returning', 'db.lateral'],
-        ['conn.interactiveTransactions', 'db.returning'],
-        ['db.distinctOn'],
-      ),
-    ).toEqual(['db.returning', 'db.lateral', 'conn.interactiveTransactions', 'db.distinctOn']);
-  });
-
-  it('returns a fresh list and leaves its inputs as they are', () => {
-    const base = Object.freeze(['db.lateral']);
-    const result = unionCapabilityKeys(base, Object.freeze(['db.returning']));
-
-    expect({ result, base, same: result === base }).toEqual({
-      result: ['db.lateral', 'db.returning'],
-      base: ['db.lateral'],
-      same: false,
-    });
-  });
-});
+import { capabilityKeysDeclaredBy } from '../src/shared/capabilities';
 
 describe('capabilityKeysDeclaredBy', () => {
   it('gives the list a component declares, and none for a component that declares none', () => {

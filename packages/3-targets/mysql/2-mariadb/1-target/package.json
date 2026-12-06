@@ -50,6 +50,8 @@
     "./migration": "./dist/migration.mjs",
     "./pack": "./dist/pack.mjs",
     "./runtime": "./dist/runtime.mjs",
+    "./server-version": "./dist/server-version.mjs",
+    "./server-version-range": "./dist/server-version-range.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

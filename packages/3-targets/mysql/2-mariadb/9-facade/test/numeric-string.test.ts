@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import { defineContract, mariadb10_11, mariadbDriver } from '../src/exports/contract-builder';
 import { emitFixture } from './emit';
 
 const tenZero = {
@@ -13,16 +13,19 @@ const tenZero = {
 function storageWith(args: readonly [] | readonly [number] | readonly [number, number]) {
   return JSON.parse(
     JSON.stringify(
-      defineContract({}, ({ type, field, model }) => ({
-        models: {
-          Price: model('Price', {
-            fields: {
-              id: field.column(type.Int()).id(),
-              v: field.column(type.NumericString(...args)).default('12.0'),
-            },
-          }),
-        },
-      })).storage,
+      defineContract(
+        { requiredCapabilities: [...mariadb10_11, ...mariadbDriver] },
+        ({ type, field, model }) => ({
+          models: {
+            Price: model('Price', {
+              fields: {
+                id: field.column(type.Int()).id(),
+                v: field.column(type.NumericString(...args)).default('12.0'),
+              },
+            }),
+          },
+        }),
+      ).storage,
     ),
   );
 }

@@ -14,6 +14,7 @@ import type {
 import { validateSqliteIsolationLevel } from '@internal/target-sqlite/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { sqliteDriverCapabilities } from './core/capabilities';
 import { closeDatabase, wasClosedByDriver } from './database-state';
 import { prepareExact, safeIntegersAsNumbers } from './exact-integers';
 import { normalizeSqliteError } from './normalize-error';
@@ -220,6 +221,7 @@ function unboundQuery<Row>(): AsyncIterable<Row> {
 export class SqliteDriver implements SqliteRuntimeDriver {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
+  readonly capabilities = sqliteDriverCapabilities;
 
   #state: DriverState;
 

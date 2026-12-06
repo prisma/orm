@@ -67,7 +67,6 @@ async function author(
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   return result.ok
     ? { ok: true, onCreate: result.value.execution?.mutations.defaults[0]?.onCreate }

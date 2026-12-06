@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mariadb",
-  "profileHash": "f26d30e72634e3535892ae35da967d869ed1eaf231dbe26e3d066c16fe87fe1d",
+  "profileHash": "0e8ffed86522284e9c730b79f48c7d1dac389ab8d1782194341d688be0542cee",
   "roots": {
     "Account": {
       "model": "Account",
@@ -1685,11 +1685,7 @@
   "requiredCapabilities": [
     "conn.interactiveTransactions",
     "db.defaultInInsert",
-    "db.enums",
-    "db.foreignKeys",
-    "db.jsonAgg",
-    "db.limit",
-    "db.orderBy"
+    "db.jsonAgg"
   ],
   "extensions": {},
   "meta": {},

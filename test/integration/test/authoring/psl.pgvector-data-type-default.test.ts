@@ -106,7 +106,6 @@ model Document {
           controlMutationDefaults: stack.controlMutationDefaults,
           generatorFunctions: stack.generatorFunctions,
           resolvedInputs: [schemaPath],
-          capabilities: stack.capabilities,
         });
         if (!pslResult.ok) {
           throw new Error(JSON.stringify(pslResult.failure.diagnostics, null, 2));

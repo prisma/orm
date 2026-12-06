@@ -2,7 +2,7 @@ import type { ResolvedMigrationStatement } from '@internal/framework-components/
 import mysql from '@internal/target-mysql/control';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, mysql8_4, mysqlDriver } from '../../src/exports/contract-builder';
 import { frameworkComponents, loadExampleContract } from '../example-contract';
 import { contractWithNickname } from './contracts';
 import { ADDITIVE, createPlanner, EVERY_CLASS, executedSql, planFrom } from './planner-harness';
@@ -11,22 +11,27 @@ function accountWith(
   email: 'String' | 'Int' | 'optional String' | 'String with default' | 'no email',
   extra?: 'required nickname',
 ) {
-  return defineContract({}, ({ field, model, type }) => ({
-    models: {
-      Account: model('Account', {
-        fields: {
-          id: field.column(type.Int()).id(),
-          ...(email === 'String' ? { email: field.column(type.String()) } : {}),
-          ...(email === 'Int' ? { email: field.column(type.Int()) } : {}),
-          ...(email === 'optional String' ? { email: field.column(type.String()).optional() } : {}),
-          ...(email === 'String with default'
-            ? { email: field.column(type.String()).default('none') }
-            : {}),
-          ...(extra === 'required nickname' ? { nickname: field.column(type.String()) } : {}),
-        },
-      }),
-    },
-  }));
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+    ({ field, model, type }) => ({
+      models: {
+        Account: model('Account', {
+          fields: {
+            id: field.column(type.Int()).id(),
+            ...(email === 'String' ? { email: field.column(type.String()) } : {}),
+            ...(email === 'Int' ? { email: field.column(type.Int()) } : {}),
+            ...(email === 'optional String'
+              ? { email: field.column(type.String()).optional() }
+              : {}),
+            ...(email === 'String with default'
+              ? { email: field.column(type.String()).default('none') }
+              : {}),
+            ...(extra === 'required nickname' ? { nickname: field.column(type.String()) } : {}),
+          },
+        }),
+      },
+    }),
+  );
 }
 
 function conflictsOf(result: ReturnType<typeof planFrom>) {

@@ -35,7 +35,6 @@ async function load(schema: string) {
     generatorFunctions: stack.generatorFunctions,
     dataTypes: stack.dataTypes,
     resolvedInputs: [path],
-    capabilities: stack.capabilities,
   });
 }
 

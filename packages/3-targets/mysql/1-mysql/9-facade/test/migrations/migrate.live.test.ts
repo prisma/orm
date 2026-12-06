@@ -13,7 +13,11 @@ import { acquireSignatureLock, releaseSignatureLock } from '@internal/target-mys
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  mysql8_4,
+  mysqlDriver as mysqlDriverCapabilities,
+} from '../../src/exports/contract-builder';
 import { emitFixture } from '../emit';
 import { exampleTablesDdl, frameworkComponents, loadExampleContract } from '../example-contract';
 import {
@@ -52,13 +56,16 @@ function failingPlan(contract: Contract<SqlStorage>): MigrationPlan {
 }
 
 function auditContract() {
-  return defineContract({}, ({ field, model, type }) => ({
-    models: {
-      AuditLog: model('AuditLog', {
-        fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
-      }),
-    },
-  }));
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+    ({ field, model, type }) => ({
+      models: {
+        AuditLog: model('AuditLog', {
+          fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
+        }),
+      },
+    }),
+  );
 }
 
 async function withDriver<T>(
