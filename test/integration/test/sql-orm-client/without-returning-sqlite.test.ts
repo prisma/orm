@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
@@ -14,6 +13,10 @@ import {
   delegatingActivitySource,
   type SqlMiddleware,
 } from '@internal/sql-runtime';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import sqliteTarget from '@internal/target-sqlite/runtime';
@@ -48,7 +51,7 @@ interface Harness {
 
 const adapterWithoutReturning = {
   ...sqliteAdapter,
-  capabilities: sqliteAdapterCapabilities.filter(
+  capabilities: [...sqlite3_38, ...sqliteDriverCapabilities].filter(
     (capability) => capability !== 'db.returning' && capability !== 'db.insertOnConflictTarget',
   ),
 };

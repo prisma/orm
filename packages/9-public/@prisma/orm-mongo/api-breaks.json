@@ -1546,5 +1546,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "This path forwards `@prisma/orm-framework/components/runtime`, which no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5e19d627ba75a187",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./control",
+    "export": "createMongoControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ba2f4a77c9784772",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   }
 ]

@@ -9,7 +9,13 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { createRawLane, sql } from '@internal/sql-builder/runtime';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -42,7 +48,10 @@ const Archive = model('Archive', {
   },
 }).sql({ table: 'archive' });
 
-const contract = defineContract({ models: { User, Post, Archive } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User, Post, Archive },
+});
 
 describe('integration: SQLite raw statement with an embedded builder query', {
   timeout: timeouts.databaseOperation,

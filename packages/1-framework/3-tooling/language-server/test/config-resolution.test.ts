@@ -77,7 +77,6 @@ function stubStackWithContext(): ControlStack {
       generatorDescriptors: [],
     },
     generatorFunctions: stubGeneratorFunctions,
-    capabilities: ['db.scalarList'],
   } as unknown as ControlStack;
 }
 
@@ -371,7 +370,6 @@ describe('interpretation resolution', () => {
     expect(context?.codecLookup).toBe(stack.codecLookup);
     expect(context?.controlMutationDefaults).toBe(stack.controlMutationDefaults);
     expect(context?.generatorFunctions).toBe(stack.generatorFunctions);
-    expect(context?.capabilities).toBe(stack.capabilities);
     expect(context?.resolvedInputs).toEqual([pathToFileURL('/abs/schema.prisma').toString()]);
     expect(context?.defaultNamespaceId).toBe('demo_default');
   });

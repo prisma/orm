@@ -1,5 +1,4 @@
 import type { ControlDriverDescriptor } from '@internal/framework-components/control';
-import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import type { Connection } from 'mariadb';
 import { expectTypeOf, test } from 'vitest';
@@ -7,13 +6,10 @@ import mysqlControlDriver, {
   createMysqlControlDriverDescriptor,
   MysqlControlDriver,
 } from '../src/core/migrations/control-driver';
-import {
-  MysqlDriver,
-  type MysqlDriverCreateOptions,
-  type MysqlRuntimeDriver,
-} from '../src/core/runtime/mysql-driver';
+import { MysqlDriver } from '../src/core/runtime/mysql-driver';
 import mysqlRuntimeDriver, {
   createMysqlRuntimeDriverDescriptor,
+  type MysqlRuntimeDriverDescriptor,
 } from '../src/core/runtime/runtime-driver';
 
 test('the driver descriptors carry the target id they are built for, and MySQL by default', () => {
@@ -28,20 +24,11 @@ test('the driver descriptors carry the target id they are built for, and MySQL b
       target: { targetId: 'mariadb', displayName: 'MariaDB' },
       checkViolationErrors: [4025],
     }),
-  ).toEqualTypeOf<
-    RuntimeDriverDescriptor<
-      'sql',
-      'mariadb',
-      MysqlDriverCreateOptions,
-      MysqlRuntimeDriver<'mariadb'>
-    >
-  >();
+  ).toEqualTypeOf<MysqlRuntimeDriverDescriptor<'mariadb'>>();
   expectTypeOf(mysqlControlDriver).toEqualTypeOf<
     ControlDriverDescriptor<'sql', 'mysql', MysqlControlDriver>
   >();
-  expectTypeOf(mysqlRuntimeDriver).toEqualTypeOf<
-    RuntimeDriverDescriptor<'sql', 'mysql', MysqlDriverCreateOptions, MysqlRuntimeDriver>
-  >();
+  expectTypeOf(mysqlRuntimeDriver).toEqualTypeOf<MysqlRuntimeDriverDescriptor<'mysql'>>();
   expectTypeOf<MysqlControlDriver['targetId']>().toEqualTypeOf<'mysql'>();
   expectTypeOf<MysqlDriver<'mariadb'>['targetId']>().toEqualTypeOf<'mariadb'>();
 });

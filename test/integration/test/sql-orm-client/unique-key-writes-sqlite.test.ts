@@ -12,7 +12,13 @@ import {
   createSqlExecutionStack,
   type SqlMiddleware,
 } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -28,7 +34,10 @@ const User = model('User', {
   },
 }).sql({ table: 'users' });
 
-const contract = defineContract({ models: { User } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User },
+});
 
 const schemaSql = `
   create table users (id integer primary key, name text not null, email text not null unique);

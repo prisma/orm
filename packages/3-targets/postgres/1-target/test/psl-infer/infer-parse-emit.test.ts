@@ -46,7 +46,6 @@ const target = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: [],
   defaultNamespaceId: 'public',
   authoring: { type: authoringTypes },
 };
@@ -71,7 +70,6 @@ function parseAndEmit(source: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   return withSeedDiagnostics(
@@ -80,7 +78,7 @@ function parseAndEmit(source: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target,
       createNamespace: postgresCreateNamespace,
     }),

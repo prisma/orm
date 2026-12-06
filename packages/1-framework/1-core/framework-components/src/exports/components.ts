@@ -22,7 +22,7 @@ export type {
   SettledAggregateOverloads,
 } from '../shared/aggregate-overloads';
 export { settleAggregateOverloads } from '../shared/aggregate-overloads';
-export { capabilityKeysDeclaredBy, unionCapabilityKeys } from '../shared/capabilities';
+export { capabilityKeysDeclaredBy } from '../shared/capabilities';
 export type {
   AdapterDescriptor,
   AdapterInstance,

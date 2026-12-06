@@ -34,7 +34,6 @@ async function load(schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   return { schemaPath, result };
 }

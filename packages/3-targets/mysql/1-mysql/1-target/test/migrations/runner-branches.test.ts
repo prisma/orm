@@ -42,6 +42,7 @@ function setup(scenario: Scenario) {
     async query(sql: string) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
+      if (sql.startsWith('SELECT VERSION()')) return { rows: [{ version: '8.4.3' }] };
       return { rows: [{ result: scenario.holds?.(sql) === false ? '0' : '1' }] };
     },
     async close() {},
@@ -109,6 +110,7 @@ function run(
     destinationContract: {
       storage: { storageHash: plan.contractHash ?? DEST },
       profileHash: 'p',
+      requiredCapabilities: [],
     } as never,
     policy: { allowedOperationClasses: plan.classes ?? ['additive'] },
     frameworkComponents: [],

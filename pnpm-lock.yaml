@@ -4585,6 +4585,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/target-package-config
+      '@internal/ts-render':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../1-framework/1-core/ts-render
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
@@ -4787,6 +4790,9 @@ importers:
       '@internal/driver-mariadb':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
+      '@internal/driver-mysql':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../1-mysql/3-driver
       '@internal/family-sql':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/9-family
@@ -4821,9 +4827,6 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
     devDependencies:
-      '@internal/driver-mysql':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../../1-mysql/3-driver
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/1-core/framework-components
@@ -5694,6 +5697,9 @@ importers:
       '@internal/target-sqlite':
         specifier: workspace:8.0.0-rc.28
         version: link:../1-target
+      '@internal/ts-render':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/1-core/ts-render
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils

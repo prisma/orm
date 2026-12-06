@@ -10,7 +10,7 @@ export type CapabilityProvider = typeof DATABASE | typeof CONNECTION;
 /** What a contract requires: the keys of every capability it depends on, as its author lists them. */
 export type RequiredCapabilities = readonly string[];
 
-/** What a component provides: the keys of the capabilities a target, adapter or driver declares. */
+/** What a component provides: the keys of the capabilities a target declares for a database version, or a driver for its connection. */
 export type ProvidedCapabilities = readonly string[];
 
 /** A capability the database provides, such as `db.returning`. */
@@ -22,7 +22,12 @@ export type ConnectionCapabilityKey = `${typeof CONNECTION}.${string}`;
 /** Capabilities a database provides, such as one version's row in a target's table of versions. */
 export type DatabaseCapabilities = readonly DatabaseCapabilityKey[];
 
-/** Capabilities a connection provides, as its driver declares them, or on MySQL, MariaDB and SQLite its adapter. */
+/** For each version a target supports, the database capabilities that version provides. A key is a whole major version (`15`) or `major.minor` (`'8.4'`). */
+export type CapabilitiesByVersion = Readonly<
+  Record<number | `${number}.${number}`, DatabaseCapabilities>
+>;
+
+/** Capabilities a connection provides, as its driver declares them. */
 export type ConnectionCapabilities = readonly ConnectionCapabilityKey[];
 
 /** The keys in `keys` that `provider` is expected to provide. */

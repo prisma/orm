@@ -123,7 +123,6 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: EMPTY_DATA_TYPES,
       resolvedInputs: [],
-      capabilities: [],
     };
 
     const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
@@ -231,7 +230,6 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: EMPTY_DATA_TYPES,
       resolvedInputs: [],
-      capabilities: [],
     };
 
     const { diagnostics } = createBinder({ symbolTable, sources, context });
@@ -301,7 +299,6 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: EMPTY_DATA_TYPES,
       resolvedInputs: [],
-      capabilities: [],
     };
 
     const { diagnostics } = createBinder({ symbolTable, sources, context });

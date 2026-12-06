@@ -5,6 +5,7 @@ import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
+import { sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
 import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
@@ -20,6 +21,7 @@ async function loadSqlite(pslSchema: string, schemaPath = newSchemaPath()) {
   return prismaContract(schemaPath, {
     target: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
   }).source.load({
     composedExtensions: [],
     defaultNamespaceId: sqliteStack.target.defaultNamespaceId,
@@ -30,7 +32,6 @@ async function loadSqlite(pslSchema: string, schemaPath = newSchemaPath()) {
     controlMutationDefaults: sqliteStack.controlMutationDefaults,
     generatorFunctions: sqliteStack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: sqliteStack.capabilities,
   });
 }
 

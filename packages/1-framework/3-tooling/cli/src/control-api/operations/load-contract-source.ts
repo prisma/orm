@@ -335,7 +335,6 @@ async function askSource(
     generatorFunctions: stack.generatorFunctions,
     dataTypes: stack.dataTypes,
     resolvedInputs: await unlessAborted(expandContractInputs(source.inputs)),
-    capabilities: stack.capabilities,
     defaultNamespaceId: stack.target.defaultNamespaceId,
   };
 

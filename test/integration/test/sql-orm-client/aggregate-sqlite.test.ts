@@ -8,7 +8,13 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -25,7 +31,10 @@ const Post = model('Post', {
   },
 }).sql({ table: 'agg_posts' });
 
-const contract = defineContract({ models: { Post } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { Post },
+});
 const namespaceId = UNBOUND_NAMESPACE_ID;
 
 async function createRuntime(path: string) {

@@ -25,7 +25,6 @@ export function contractSourceContextFromControlStack(
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [],
-    capabilities: stack.capabilities,
     defaultNamespaceId: stack.target.defaultNamespaceId,
     ...overrides,
   };

@@ -13,6 +13,10 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTargetControl from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
@@ -68,6 +72,7 @@ async function authorContract(directory: string) {
   const result = await prismaContract(schemaPath, {
     target: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   }).source.load({
     composedExtensions: [],
     defaultNamespaceId: stack.target.defaultNamespaceId,
@@ -78,7 +83,6 @@ async function authorContract(directory: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
   const contract = sql

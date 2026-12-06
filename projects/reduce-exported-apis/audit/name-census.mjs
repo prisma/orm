@@ -35,9 +35,9 @@ const reexportLine = /^export (?:type )?([A-Za-z_$][\w$]*)(?: = ([A-Za-z_$][\w$]
 const everythingLine = /^everything from ([^,\s]+)/;
 
 /**
- * The main commit this slice started from. A target package's names are those its api.txt listed there or lists now, so a name the slice stops publishing keeps its row; `published` says whether api.txt still lists it.
+ * The main commit this slice last merged. A target package's names are those its api.txt listed there or lists now, so a name the slice stops publishing keeps its row; `published` says whether api.txt still lists it.
  */
-export const baseline = 'f527bedaa5d4acbd4cf89015cf8bf729609f06f1';
+export const baseline = 'a62d38a1ead06d13f221b9ea5238d3b94fd925f2';
 
 const apiFileOf = (shell) => `${publicDir}/${shell.replace('@prisma/', '')}/api.txt`;
 

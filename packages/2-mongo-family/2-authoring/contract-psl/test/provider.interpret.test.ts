@@ -62,7 +62,6 @@ function createMongoTestContext(overrides?: Partial<ContractSourceContext>): Con
     },
     generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: [],
     ...overrides,
   };
 }

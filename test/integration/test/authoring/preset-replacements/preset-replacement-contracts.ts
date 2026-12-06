@@ -22,7 +22,11 @@ import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
 import postgresControl from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
@@ -31,7 +35,7 @@ import sqliteControl from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { emit } from '../../../utils/emit';
-import { postgresPslContext } from '../../utils/postgres-psl-context';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 import type {
   MongoHelpers,
   MongoRow,
@@ -100,7 +104,7 @@ export function interpretPostgres(schema: string): Interpreted {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -119,7 +123,7 @@ export function interpretSqlite(schema: string): Interpreted {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -164,18 +168,21 @@ export function postgresTs(rows: readonly SqlRow<PostgresHelpers>[]): Contract {
 }
 
 export function sqliteTs(rows: readonly SqlRow<SqliteHelpers>[]): Contract {
-  return defineSqliteContract({}, (helpers) => ({
-    models: Object.fromEntries(
-      rows.map((row) => {
-        const value = row.ts(helpers);
-        const fields =
-          row.id === true
-            ? { id: value }
-            : { id: helpers.field.column(helpers.type.Int()).id(), value };
-        return [row.model, helpers.model(row.model, { fields }).sql({ table: row.model })];
-      }),
-    ),
-  }));
+  return defineSqliteContract(
+    { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+    (helpers) => ({
+      models: Object.fromEntries(
+        rows.map((row) => {
+          const value = row.ts(helpers);
+          const fields =
+            row.id === true
+              ? { id: value }
+              : { id: helpers.field.column(helpers.type.Int()).id(), value };
+          return [row.model, helpers.model(row.model, { fields }).sql({ table: row.model })];
+        }),
+      ),
+    }),
+  );
 }
 
 export function mongoTs(rows: readonly MongoRow[]): Contract {

@@ -179,6 +179,7 @@ const postgresRuntimeDriverDescriptor: Omit<
   'capabilities'
 > & { readonly capabilities: typeof postgresDriverCapabilities } = {
   ...postgresDriverDescriptorMeta,
+  capabilities: postgresDriverCapabilities,
   create(
     options?: PostgresDriverCreateOptions,
     sessionSettings?: SessionSettings,

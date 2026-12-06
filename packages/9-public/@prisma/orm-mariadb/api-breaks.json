@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mariadb/adapter`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mariadb/adapter`, which publishes the same module. It no longer exports `mariadbAdapterCapabilities`: the adapter declares no capabilities, so spread `mariadb10_11` and `mariadbDriver` instead."
   },
   {
     "path": "./adapter/adapter",
@@ -15,7 +15,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mariadb/adapter/adapter`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mariadb/adapter/adapter`, which publishes the same module. It no longer exports `mariadbAdapterCapabilities`: the adapter declares no capabilities, so spread `mariadb10_11` and `mariadbDriver` instead."
   },
   {
     "path": "./adapter/control",
@@ -1526,8 +1526,44 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "545f7eae17e9115a",
-    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+    "fingerprint": "2815be719f6578ba",
+    "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. The client also refuses, when it type-checks, a contract that requires a capability its adapter and driver do not provide."
+  },
+  {
+    "path": "./config",
+    "export": "MariadbConfigOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b374e7d100fcd079",
+    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4fc65e32ee52234e",
+    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "23fb9c49981cfc59",
+    "reason": "A contract lists the capabilities it requires: `defineContract` takes `requiredCapabilities`, such as `[...mariadb10_11, ...mariadbDriver]`, and refuses a contract without it. The upgrade instructions add the list."
+  },
+  {
+    "path": "./control",
+    "export": "createMariadbControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "15662c5df26d30d1",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
     "path": "./components/runtime",

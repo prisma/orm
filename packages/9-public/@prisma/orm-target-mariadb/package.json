@@ -53,6 +53,8 @@
     "./target/migration": "./dist/target__migration.mjs",
     "./target/pack": "./dist/target__pack.mjs",
     "./target/runtime": "./dist/target__runtime.mjs",
+    "./target/server-version": "./dist/target__server-version.mjs",
+    "./target/server-version-range": "./dist/target__server-version-range.mjs",
     "./package.json": "./package.json"
   },
   "repository": {

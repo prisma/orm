@@ -10,7 +10,11 @@ import mysql from '@internal/target-mysql/control';
 import mysqlPackRef from '@internal/target-mysql/pack';
 import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  mysql8_4,
+  mysqlDriver as mysqlDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -30,7 +34,7 @@ function emit(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...mysql8_4, ...mysqlDriverCapabilities]),
       target: mysqlPackRef,
       createNamespace: mysqlCreateNamespace,
     }),
@@ -232,20 +236,23 @@ describe('a MySQL convenience date and time type', () => {
 
 describe('a MySQL convenience date and time type in the TypeScript builder', () => {
   it('chooses the codec and precision of the explicit type it becomes', () => {
-    const contract = defineContract({}, ({ type, field, model }) => ({
-      models: {
-        Event: model('Event', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            at: field.column(type.DateTime()),
-            exactAt: field.column(type.DateTime({ as: 'temporal', storage: 'timestamp' })),
-            day: field.column(type.Date()),
-            opensAt: field.column(type.Time({ as: 'temporal', precision: 3 })),
-            lasts: field.column(type.Duration()),
-          },
-        }).sql({ table: 'event' }),
-      },
-    }));
+    const contract = defineContract(
+      { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+      ({ type, field, model }) => ({
+        models: {
+          Event: model('Event', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              at: field.column(type.DateTime()),
+              exactAt: field.column(type.DateTime({ as: 'temporal', storage: 'timestamp' })),
+              day: field.column(type.Date()),
+              opensAt: field.column(type.Time({ as: 'temporal', precision: 3 })),
+              lasts: field.column(type.Duration()),
+            },
+          }).sql({ table: 'event' }),
+        },
+      }),
+    );
     const columns = contract.storage.namespaces['__unbound__']?.entries.table?.['event']?.columns;
     expect({
       at: [columns?.['at']?.codecId, columns?.['at']?.typeParams],

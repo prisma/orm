@@ -64,6 +64,8 @@ export interface MysqlCatalogRows {
   readonly indexes: readonly MysqlIndexRow[];
   readonly constraints: readonly MysqlConstraintRow[];
   readonly foreignKeys: readonly MysqlForeignKeyRow[];
+  /** The server's version text, such as `8.4.3-log`, or `undefined` when it reports none. */
+  readonly databaseVersionText?: string | undefined;
 }
 
 /** The indexes the contract declares, which introspection tells apart from the ones MySQL reports on its own. */
@@ -376,5 +378,5 @@ export async function buildMysqlSchemaIR(
       ),
     );
   }
-  return new SqlSchemaIR({ tables });
+  return new SqlSchemaIR({ tables, databaseVersionText: rows.databaseVersionText });
 }

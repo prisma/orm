@@ -4,7 +4,11 @@ import {
   postgres18,
   postgresDriver,
 } from '@internal/postgres/contract-builder';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import { describe, expect, it } from 'vitest';
 import {
   emitPostgres,
@@ -130,19 +134,22 @@ function postgresKeyAndForeignKey(written: 'alias' | 'char'): Contract {
 }
 
 function sqliteKeyAndForeignKey(written: 'alias' | 'char'): Contract {
-  return defineSqliteContract({}, ({ field, model, rel, gen, type }) => {
-    const column = () => field.column(written === 'alias' ? type.sql.Ulid() : type.sql.Char(26));
-    const Author = model('Author', { fields: { id: column().id().onCreate(gen.ulid()) } });
-    const Post = model('Post', {
-      fields: { id: field.column(type.Int()).id(), authorId: column() },
-    });
-    return {
-      models: {
-        Author: Author.relations({ posts: rel.hasMany(Post, { by: 'authorId' }) }),
-        Post: Post.relations({ author: rel.belongsTo(Author, { from: 'authorId', to: 'id' }) }),
-      },
-    };
-  });
+  return defineSqliteContract(
+    { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+    ({ field, model, rel, gen, type }) => {
+      const column = () => field.column(written === 'alias' ? type.sql.Ulid() : type.sql.Char(26));
+      const Author = model('Author', { fields: { id: column().id().onCreate(gen.ulid()) } });
+      const Post = model('Post', {
+        fields: { id: field.column(type.Int()).id(), authorId: column() },
+      });
+      return {
+        models: {
+          Author: Author.relations({ posts: rel.hasMany(Post, { by: 'authorId' }) }),
+          Post: Post.relations({ author: rel.belongsTo(Author, { from: 'authorId', to: 'id' }) }),
+        },
+      };
+    },
+  );
 }
 
 describe('a generated id column alias in TypeScript on a key and the foreign key that copies it', () => {

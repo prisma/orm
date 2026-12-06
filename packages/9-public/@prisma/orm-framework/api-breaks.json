@@ -172,15 +172,6 @@
   },
   {
     "path": "./components",
-    "export": "ControlAdapterDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a683688bded31f2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./components",
     "export": "ControlDriverDescriptor",
     "test": "type",
     "kind": "break",
@@ -196,15 +187,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cd8dd17a0c3cbaa2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./components",
-    "export": "ControlFamilyDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a683688bded31f2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./components",
@@ -244,15 +226,6 @@
   },
   {
     "path": "./components",
-    "export": "ControlStack",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a683688bded31f2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./components",
     "export": "ControlTargetDescriptor",
     "test": "type",
     "kind": "break",
@@ -268,15 +241,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a84b63c2fa359dc9",
     "reason": "It uses SchemaLabelPartRole and SchemaViewNodeKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./components",
-    "export": "CreateControlStackInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1025a7d45a02e22e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./components",
@@ -1486,15 +1450,6 @@
   },
   {
     "path": "./components",
-    "export": "createControlStack",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e595a9f1739838ee",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./components",
     "export": "createExecutionStack",
     "test": "value",
     "kind": "break",
@@ -2251,15 +2206,6 @@
   },
   {
     "path": "./components/control",
-    "export": "ControlAdapterDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a683688bded31f2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./components/control",
     "export": "ControlDriverDescriptor",
     "test": "type",
     "kind": "break",
@@ -2275,15 +2221,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cd8dd17a0c3cbaa2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./components/control",
-    "export": "ControlFamilyDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a683688bded31f2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./components/control",
@@ -2323,15 +2260,6 @@
   },
   {
     "path": "./components/control",
-    "export": "ControlStack",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a683688bded31f2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./components/control",
     "export": "ControlTargetDescriptor",
     "test": "type",
     "kind": "break",
@@ -2347,15 +2275,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a84b63c2fa359dc9",
     "reason": "It uses SchemaLabelPartRole and SchemaViewNodeKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./components/control",
-    "export": "CreateControlStackInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1025a7d45a02e22e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./components/control",
@@ -2977,15 +2896,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Renamed to `compareDatabasePolicies` and `DatabasePoliciesComparison`, which compare the policies a database's config records; they no longer take a marker."
-  },
-  {
-    "path": "./components/control",
-    "export": "createControlStack",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e595a9f1739838ee",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./components/control",
@@ -3772,15 +3682,6 @@
   },
   {
     "path": "./config",
-    "export": "ContractSourceContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "969e531964d727ed",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set GeneratorFunctionResolution.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config",
     "export": "ContractSourceDiagnostic",
     "test": "type",
     "kind": "break",
@@ -3826,15 +3727,6 @@
   },
   {
     "path": "./config",
-    "export": "PrismaConfig",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d941877c0b40294e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractSourceProvider.format, which is now open: it is written with NonExhaustive, which adds a member whose format is a FutureCase, so a later 8.x release may add a contract source format, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config",
     "export": "PslContractSourceProvider",
     "test": "type",
     "kind": "break",
@@ -3850,24 +3742,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5ad011cbfcc20d26",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set GeneratorFunctionResolution.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config",
-    "export": "defineConfig",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "084cd3b60f364587",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractSourceProvider.format, which is now open: it is written with NonExhaustive, which adds a member whose format is a FutureCase, so a later 8.x release may add a contract source format, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config",
-    "export": "normalizeContractConfig",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d4de7b2e33788766",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set GeneratorFunctionResolution.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractSourceProvider.format, which is now open: it is written with NonExhaustive, which adds a member whose format is a FutureCase, so a later 8.x release may add a contract source format, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./config/config-types",
@@ -3880,15 +3754,6 @@
   },
   {
     "path": "./config/config-types",
-    "export": "ContractSourceContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "969e531964d727ed",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set GeneratorFunctionResolution.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config/config-types",
     "export": "ContractSourceDiagnostic",
     "test": "type",
     "kind": "break",
@@ -3934,15 +3799,6 @@
   },
   {
     "path": "./config/config-types",
-    "export": "PrismaConfig",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d941877c0b40294e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractSourceProvider.format, which is now open: it is written with NonExhaustive, which adds a member whose format is a FutureCase, so a later 8.x release may add a contract source format, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config/config-types",
     "export": "PslContractSourceProvider",
     "test": "type",
     "kind": "break",
@@ -3958,24 +3814,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5ad011cbfcc20d26",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set GeneratorFunctionResolution.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config/config-types",
-    "export": "defineConfig",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "084cd3b60f364587",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the markers or in the application space's marker, and `databaseConfigLocation`, which names where the database records it; marker reads carry no policies on PostgreSQL. A family's control instance has two more required members: `readDatabaseConfig`, which reads the database's config (its policies) as one record for the whole database, whether the target keeps it apart from the signatures or in the application space's contract signature, and `databaseConfigLocation`, which names where the database records it; signature reads carry no policies on PostgreSQL. It uses `ControlFamilyInstance`, `ContractSignatureRecord`, `SpaceToSign`, `SpaceSignOutcome`, `VerifyDatabaseResult` and `ContractSignatureHashes`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `SpaceMarkerConflict` is `SpaceSignConflict`, the property `marker` is `signature` and `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`. It uses the sets GeneratorFunctionResolution.false.reason, SpaceSignConflict.reason and SpaceSignOutcome.status, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractSourceProvider.format, which is now open: it is written with NonExhaustive, which adds a member whose format is a FutureCase, so a later 8.x release may add a contract source format, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./config/config-types",
-    "export": "normalizeContractConfig",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d4de7b2e33788766",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set GeneratorFunctionResolution.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractSourceProvider.format, which is now open: it is written with NonExhaustive, which adds a member whose format is a FutureCase, so a later 8.x release may add a contract source format, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./contract",
@@ -5983,15 +5821,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f10b7ec2174ca02c",
     "reason": "It uses PslDiagnosticCode, ResolvedAttributeArg.kind, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set TaggedLiteralCanonicalization.false.reason, which is now open: it is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./psl-parser/interpret",
-    "export": "hasPslInterpreter",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c13b161b44539a82",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ArgTypeVariant, AttributeSymbol.level, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the sets GeneratorFunctionResolution.false.reason and TaggedLiteralCanonicalization.false.reason, which are now open: each is written with NonExhaustive, which adds a member whose value is a FutureCase, so a later 8.x release may add a value, and code that switches over one needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses the set ContractSourceProvider.format, which is now open: it is written with NonExhaustive, which adds a member whose format is a FutureCase, so a later 8.x release may add a contract source format, and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses a data type, whose `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, and which declares its parameters as `paramKeys`. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
   },
   {
     "path": "./psl-parser/interpret",
@@ -10195,5 +10024,176 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-framework/components/execution no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
+    "export": "ControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb50b62ee9baba93",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components",
+    "export": "ControlFamilyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb50b62ee9baba93",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components",
+    "export": "ControlStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb50b62ee9baba93",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components",
+    "export": "CreateControlStackInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bfc431013fbc01e6",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components",
+    "export": "createControlStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "91907680089ac005",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb50b62ee9baba93",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlFamilyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb50b62ee9baba93",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb50b62ee9baba93",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components/control",
+    "export": "CreateControlStackInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bfc431013fbc01e6",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components/control",
+    "export": "createControlStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "91907680089ac005",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./config",
+    "export": "ContractSourceContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "032fa4ed24bfa3f9",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./config",
+    "export": "PrismaConfig",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "af155220f634b3cf",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7fcce0da461cc698",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./config/config-types",
+    "export": "ContractSourceContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "032fa4ed24bfa3f9",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./config/config-types",
+    "export": "PrismaConfig",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "af155220f634b3cf",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./config/config-types",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7fcce0da461cc698",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./psl-parser/interpret",
+    "export": "hasPslInterpreter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "21c8d3303586e7c2",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./components",
+    "export": "unionCapabilityKeys",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: nothing merges capability lists into a contract any more. A contract requires the list its author writes (ADR 335)."
+  },
+  {
+    "path": "./components/components",
+    "export": "unionCapabilityKeys",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: nothing merges capability lists into a contract any more. A contract requires the list its author writes (ADR 335)."
   }
 ]

@@ -1,13 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { orm } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import sqliteTarget from '@internal/target-sqlite/runtime';
@@ -35,7 +38,9 @@ const schema = `
 
 const adapterWithoutReturning = {
   ...sqliteAdapter,
-  capabilities: sqliteAdapterCapabilities.filter((capability) => capability !== 'db.returning'),
+  capabilities: [...sqlite3_38, ...sqliteDriverCapabilities].filter(
+    (capability) => capability !== 'db.returning',
+  ),
 };
 
 type Db = ReturnType<typeof orm<Contract>>[typeof UNBOUND_NAMESPACE_ID];

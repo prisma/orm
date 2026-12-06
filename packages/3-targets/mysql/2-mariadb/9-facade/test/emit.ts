@@ -3,6 +3,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import mariadb from '@internal/target-mariadb/control';
 import { resolve } from 'pathe';
 import { defineConfig } from '../src/config/define-config';
+import { mariadb10_11, mariadbDriver } from '../src/contract/contract-capabilities';
 import { createMariadbControlClient } from '../src/exports/control';
 
 export interface EmittedContract {
@@ -18,8 +19,11 @@ export function emitFixture(name: string): Promise<EmittedContract> {
 
 /** Emits the contract file `test/fixtures/<fileName>`, a Prisma schema or a TypeScript contract, for MariaDB in memory, as `contract emit` does. */
 export async function emitContractFile(fileName: string): Promise<EmittedContract> {
+  const path = resolve(import.meta.dirname, 'fixtures', fileName);
   const { contract } = defineConfig({
-    contract: resolve(import.meta.dirname, 'fixtures', fileName),
+    contract: path.endsWith('.ts')
+      ? (path as `${string}.ts`)
+      : { path, requiredCapabilities: [...mariadb10_11, ...mariadbDriver] },
   });
   if (contract?.typesModule === undefined) {
     throw new Error('defineConfig set no contract types module');

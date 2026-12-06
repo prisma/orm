@@ -64,7 +64,6 @@ describe('defineConfig with a glob contract path', () => {
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs,
-      capabilities: stack.capabilities,
     };
 
     const result = await config.contract?.source.load(context);

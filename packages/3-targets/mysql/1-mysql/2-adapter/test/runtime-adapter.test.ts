@@ -14,7 +14,6 @@ import mysqlRuntimeTarget, {
   createMysqlRuntimeTargetDescriptor,
 } from '@internal/target-mysql/runtime';
 import { describe, expect, it } from 'vitest';
-import { mysqlAdapterCapabilities } from '../src/core/capabilities';
 import { mysqlAdapterDescriptorMeta } from '../src/core/descriptor-meta';
 import { mysqlRawCodecInferer } from '../src/core/raw-codec-inferer';
 import mysqlRuntimeAdapter, {
@@ -64,7 +63,7 @@ function createAdapter() {
 }
 
 describe('the MySQL runtime adapter', () => {
-  it('reports the adapter capabilities and lowers a select with the MySQL renderer', () => {
+  it('reports no capabilities and lowers a select with the MySQL renderer', () => {
     const adapter = createAdapter();
     const ast = SelectAst.from(TableSource.named('user')).withProjection([
       ProjectionItem.of('id', ColumnRef.of('user', 'id')),
@@ -73,7 +72,7 @@ describe('the MySQL runtime adapter', () => {
       profile: { id: adapter.profile.id, capabilities: adapter.profile.capabilities },
       lowered: adapter.lower(ast, { contract: undefined as never }),
     }).toEqual({
-      profile: { id: 'mysql/default@1', capabilities: mysqlAdapterCapabilities },
+      profile: { id: 'mysql/default@1', capabilities: [] },
       lowered: {
         sql: 'SELECT `user`.`id` AS `id` FROM `user`',
         params: [],
@@ -88,7 +87,6 @@ describe('the MySQL runtime adapter', () => {
         ...mysqlAdapterDescriptorMeta,
         targetId: 'other',
         id: 'other',
-        capabilities: [],
       },
       target: other,
       renderer: (codecs, target) => new MysqlSqlRenderer(codecs, target),

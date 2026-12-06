@@ -26,11 +26,14 @@ function recorder(options: RecorderOptions = {}) {
         ? 'GET_LOCK'
         : sql.startsWith('SELECT RELEASE_LOCK')
           ? 'RELEASE_LOCK'
-          : sql;
+          : sql.startsWith('SELECT VERSION()')
+            ? 'VERSION'
+            : sql;
       events.push(name);
       const thrown = options.throwOn?.(name);
       if (thrown !== undefined) throw thrown;
       if (name === 'GET_LOCK') return { rows: [{ acquired: '1' }] };
+      if (name === 'VERSION') return { rows: [{ version: '8.4.3' }] };
       if (sql.startsWith('POST')) {
         const seen = (postchecksSeen.get(sql) ?? 0) + 1;
         postchecksSeen.set(sql, seen);
@@ -99,7 +102,7 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
       space,
       plan: planFor(space),
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: { storage: { storageHash: HASH }, requiredCapabilities: [] } as never,
       policy: { allowedOperationClasses: ['additive'] },
       frameworkComponents: [],
       migrationEdges: [
@@ -116,13 +119,14 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
 }
 
 describe('the MySQL migration runner', () => {
-  it('applies, verifies and marks each space in turn, holding the signature lock throughout', async () => {
+  it('reads the server version, then applies, verifies and marks each space in turn, holding the signature lock throughout', async () => {
     const recorded = recorder();
     const result = await run(recorded, ['ext', 'app']);
     expect({ ok: result.ok, events: recorded.events }).toEqual({
       ok: true,
       events: [
         'GET_LOCK',
+        'VERSION',
         'readSignature',
         'POST ext',
         'PRE ext',
@@ -307,7 +311,7 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: { storage: { storageHash: HASH }, requiredCapabilities: [] } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],
@@ -368,7 +372,7 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: { storage: { storageHash: HASH }, requiredCapabilities: [] } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],

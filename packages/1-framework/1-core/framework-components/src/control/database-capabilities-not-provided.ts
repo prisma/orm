@@ -74,7 +74,7 @@ function findingText(database: string, finding: DatabaseCapabilitiesNotProvidedF
     case 'older-than-supported':
       return `This release of Prisma requires ${database} ${finding.oldestSupported} or later. This database runs ${database} ${finding.databaseVersion}. Upgrade the database to ${database} ${finding.oldestSupported} or later.`;
     case 'version-not-read':
-      return `Prisma could not read this database's ${database} version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a ${database} server, and that ${finding.versionQuery} returns its version there.`;
+      return `Prisma could not read this database's ${database} version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a ${database} database, and that ${finding.versionQuery} returns its version there.`;
     default: {
       const later: FutureCase = finding.kind;
       throw new InvariantError(`A database finding of kind "${later}" has no wording.`);

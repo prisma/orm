@@ -68,7 +68,6 @@ describe.each([
         controlMutationDefaults: stack.controlMutationDefaults,
         generatorFunctions: stack.generatorFunctions,
         resolvedInputs: [schemaPath],
-        capabilities: stack.capabilities,
       });
     }
 
