@@ -116,7 +116,9 @@ const CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF: Record<string, StudioStuff | n
   file: {
     adapter: 'sqlite',
     async createExecutor(uri, relativeTo) {
-      const path = uri.replace('file:', '')
+      // Strip the scheme case-insensitively (e.g. `FILE:dev.db` is also recognized
+      // as SQLite), preserving the case of the database path.
+      const path = uri.replace(/^file:/i, '')
 
       const isInMemory = path === ':memory:'
 

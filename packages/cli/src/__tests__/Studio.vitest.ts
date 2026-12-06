@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 import { defaultTestConfig } from '@prisma/config'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -230,6 +232,20 @@ describe('Studio SQLite connection strings', () => {
       expect(startStudioServerMock).toHaveBeenCalledTimes(1)
     },
   )
+
+  test('resolves the database path case-insensitively while preserving the path case', async () => {
+    const { Studio } = await import('../Studio')
+
+    const result = await Studio.new('prisma').parse(
+      ['--browser', 'none', '--port', '5555', '--url', 'FILE:Dev.Db'],
+      defaultTestConfig(),
+    )
+
+    expect(result).toBe('')
+    expect(DatabaseSyncMock).toHaveBeenCalledTimes(1)
+    expect(DatabaseSyncMock.mock.calls[0][0]).toBe(resolve(process.cwd(), 'Dev.Db'))
+    expect(createNodeSQLiteExecutorMock).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('Studio port selection', () => {
