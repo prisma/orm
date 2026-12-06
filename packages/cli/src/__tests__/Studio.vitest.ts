@@ -1,6 +1,5 @@
-import { resolve } from 'node:path'
-
 import { defaultTestConfig } from '@prisma/config'
+import { resolve } from 'pathe'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const createPoolMock = vi.fn(() => ({ end: vi.fn() }))
