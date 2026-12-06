@@ -1,10 +1,13 @@
 import {
+  anyNullable,
   buildOperation,
   type CodecExpression,
   codecOf,
   type Expression,
+  type OperandNullable,
   toExpr,
 } from '@internal/sql-relational-core/expression';
+import { blindCast } from '@internal/utils/casts';
 import type { CodecTypes, ParameterizedOutputTypesForTypeParams } from '../types/codec-types';
 import type { QueryOperationTypes, QueryOperationTypesForCodecs } from '../types/operation-types';
 import { pgvectorAuthoringTypes } from './authoring';
@@ -17,43 +20,38 @@ const pgvectorTypeId = 'pg/vector@1' as const;
 type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown }>;
 
 export function pgvectorQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
+  const vectorOp = (method: string, template: string) => ({
+    self: { codecId: pgvectorTypeId },
+    impl: <
+      Self extends CodecExpression<'pg/vector@1', boolean, CT>,
+      Other extends CodecExpression<'pg/vector@1', boolean, CT>,
+    >(
+      self: Self,
+      other: Other,
+    ): Expression<{ codecId: 'pg/float8@1'; nullable: OperandNullable<Self | Other> }> => {
+      const selfCodec = codecOf(self);
+      return blindCast<
+        Expression<{ codecId: 'pg/float8@1'; nullable: OperandNullable<Self | Other> }>,
+        'anyNullable computes OperandNullable from operands at runtime'
+      >(
+        buildOperation({
+          method,
+          args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
+          returns: {
+            codecId: 'pg/float8@1',
+            nullable: anyNullable([self, other]),
+          },
+          lowering: {
+            targetFamily: 'sql',
+            template,
+          },
+        }),
+      );
+    },
+  });
   return {
-    cosineDistance: {
-      self: { codecId: pgvectorTypeId },
-      impl: (
-        self: CodecExpression<'pg/vector@1', boolean, CT>,
-        other: CodecExpression<'pg/vector@1', boolean, CT>,
-      ): Expression<{ codecId: 'pg/float8@1'; nullable: false }> => {
-        const selfCodec = codecOf(self);
-        return buildOperation({
-          method: 'cosineDistance',
-          args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
-          returns: { codecId: 'pg/float8@1', nullable: false },
-          lowering: {
-            targetFamily: 'sql',
-            template: '{{self}} <=> {{arg0}}',
-          },
-        });
-      },
-    },
-    cosineSimilarity: {
-      self: { codecId: pgvectorTypeId },
-      impl: (
-        self: CodecExpression<'pg/vector@1', boolean, CT>,
-        other: CodecExpression<'pg/vector@1', boolean, CT>,
-      ): Expression<{ codecId: 'pg/float8@1'; nullable: false }> => {
-        const selfCodec = codecOf(self);
-        return buildOperation({
-          method: 'cosineSimilarity',
-          args: [toExpr(self, selfCodec), toExpr(other, selfCodec)],
-          returns: { codecId: 'pg/float8@1', nullable: false },
-          lowering: {
-            targetFamily: 'sql',
-            template: '1 - ({{self}} <=> {{arg0}})',
-          },
-        });
-      },
-    },
+    cosineDistance: vectorOp('cosineDistance', '{{self}} <=> {{arg0}}'),
+    cosineSimilarity: vectorOp('cosineSimilarity', '1 - ({{self}} <=> {{arg0}})'),
   };
 }
 
