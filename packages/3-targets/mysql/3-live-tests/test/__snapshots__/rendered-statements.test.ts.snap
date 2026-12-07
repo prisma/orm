@@ -204,7 +204,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           9007199254740993n,
         ],
-        "sql": "SELECT \`id\` AS \`id\` FROM \`Counter\` WHERE (\`Counter\`.\`big\` + 0 = ?1)",
+        "sql": "SELECT \`id\` AS \`id\` FROM \`Counter\` WHERE ((\`Counter\`.\`big\` + 0) = ?1)",
       },
     ],
   },
@@ -355,7 +355,7 @@ exports[`the statements MySQL live tests send > runs raw SQL 1`] = `
           "ADMIN",
           14,
         ],
-        "sql": "INSERT INTO Post (id, title, authorId) SELECT c.id, CONCAT(?1, c.title), c.authorId FROM (SELECT \`Post\`.\`id\` + ?2 AS \`id\`, \`Post\`.\`title\` AS \`title\`, \`Post\`.\`authorId\` AS \`authorId\` FROM \`Post\` INNER JOIN \`User\` ON (\`User\`.\`id\` = \`Post\`.\`authorId\`) WHERE (\`User\`.\`role\` = ?3)) AS c WHERE c.id < ?4",
+        "sql": "INSERT INTO Post (id, title, authorId) SELECT c.id, CONCAT(?1, c.title), c.authorId FROM (SELECT (\`Post\`.\`id\` + ?2) AS \`id\`, \`Post\`.\`title\` AS \`title\`, \`Post\`.\`authorId\` AS \`authorId\` FROM \`Post\` INNER JOIN \`User\` ON (\`User\`.\`id\` = \`Post\`.\`authorId\`) WHERE (\`User\`.\`role\` = ?3)) AS c WHERE c.id < ?4",
       },
       {
         "params": [

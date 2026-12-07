@@ -397,7 +397,7 @@ exports[`MySQL lowering of a statement embedded in raw SQL > renders a select pa
       "value": 2,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((\`user\`.\`email\` = ?1) AND EXISTS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE (\`user\`.\`id\` > ?2)))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((\`user\`.\`email\` = ?1) AND (EXISTS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE (\`user\`.\`id\` > ?2))))",
 }
 `;
 
@@ -590,7 +590,7 @@ exports[`MySQL lowering of expressions > renders raw SQL fragments and raw queri
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` > ?1",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` > ?1)",
 }
 `;
 

@@ -29,7 +29,7 @@ function statements(runtime: MockRuntime, contract: unknown = withReturningCapab
 }
 
 const postSet =
-  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1';
+  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = ("posts"."views" + 1)';
 
 describe('updateFirst with a callback', () => {
   it('sets a plain value as a parameter and expressions as SQL in one UPDATE … RETURNING', async () => {

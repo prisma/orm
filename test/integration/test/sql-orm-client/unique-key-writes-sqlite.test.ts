@@ -238,4 +238,4 @@ const everyUser = (users: Harness['users']) =>
     .all();
 
 const callbackSet =
-  'UPDATE "users" SET "name" = ?1, "email" = "users"."name", "id" = "users"."id" + 10 WHERE ("users"."id" = ?2)';
+  'UPDATE "users" SET "name" = ?1, "email" = "users"."name", "id" = ("users"."id" + 10) WHERE ("users"."id" = ?2)';

@@ -273,7 +273,7 @@ describe('raw-query postgres lowering of embedded statements', () => {
     const lowered = lower({ ast: outer });
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE (("user"."email" = $1) AND EXISTS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > $2)))',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE (("user"."email" = $1) AND (EXISTS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > $2))))',
     );
     expect(lowered.params).toEqual([
       { kind: 'literal', value: 'a@b.example' },

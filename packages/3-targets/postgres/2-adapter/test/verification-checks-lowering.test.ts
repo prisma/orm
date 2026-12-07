@@ -93,7 +93,7 @@ describe('constraintExistsAst lowering — pg_constraint EXISTS checks', () => {
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
       `SELECT (EXISTS (${innerBody} WHERE ` +
-        '(("c"."conname" = $1) AND ("n"."nspname" = current_schema())' +
+        '(("c"."conname" = $1) AND ("n"."nspname" = (current_schema()))' +
         '))) AS "result"',
     );
     expect(result.params).toEqual(['user_pkey']);
@@ -261,7 +261,7 @@ describe('D3 catalog check builders — lowering pins', () => {
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
 
     expect(result.sql).toBe(
-      'SELECT (EXISTS (SELECT 1 AS "one" FROM "pg_attrdef" AS "d" INNER JOIN "pg_attribute" AS "a" ON (("a"."attrelid" = "d"."adrelid") AND ("a"."attnum" = "d"."adnum")) INNER JOIN "pg_depend" AS "dep" ON ("dep"."objid" = "d"."oid") WHERE (("d"."adrelid" = (to_regclass($1))) AND ("a"."attname" = $2) AND ("dep"."classid" = \'pg_attrdef\'::regclass) AND ("dep"."refclassid" = \'pg_class\'::regclass) AND ("dep"."refobjid" = (pg_get_serial_sequence($3, $4)::regclass))))) AS "result"',
+      'SELECT (EXISTS (SELECT 1 AS "one" FROM "pg_attrdef" AS "d" INNER JOIN "pg_attribute" AS "a" ON (("a"."attrelid" = "d"."adrelid") AND ("a"."attnum" = "d"."adnum")) INNER JOIN "pg_depend" AS "dep" ON ("dep"."objid" = "d"."oid") WHERE (("d"."adrelid" = (to_regclass($1))) AND ("a"."attname" = $2) AND ("dep"."classid" = (\'pg_attrdef\'::regclass)) AND ("dep"."refclassid" = (\'pg_class\'::regclass)) AND ("dep"."refobjid" = (pg_get_serial_sequence($3, $4)::regclass))))) AS "result"',
     );
     expect(result.params).toEqual(['"public"."Post"', 'serial', '"public"."Post"', 'serial']);
   });

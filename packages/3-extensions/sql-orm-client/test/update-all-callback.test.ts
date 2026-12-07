@@ -36,7 +36,7 @@ function statements(runtime: MockRuntime, contract: unknown = withReturningCapab
 }
 
 const postUpdate = {
-  sql: 'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE ("posts"."id" = $2)',
+  sql: 'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = ("posts"."views" + 1) WHERE ("posts"."id" = $2)',
   params: ['Draft', 1],
 };
 

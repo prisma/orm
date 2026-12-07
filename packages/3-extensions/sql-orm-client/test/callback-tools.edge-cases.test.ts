@@ -125,7 +125,7 @@ describe('a value from fns', () => {
       .orderBy((u, { fns }) => fns.raw`lower(${u.name})`.returns('pg/text@1').asc());
 
     expect(usersSql(users.state)).toBe(
-      'SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY lower("users"."name") ASC',
+      'SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (lower("users"."name")) ASC',
     );
   });
 });

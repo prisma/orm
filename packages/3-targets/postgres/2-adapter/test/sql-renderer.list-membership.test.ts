@@ -172,7 +172,7 @@ describe('in and notIn with a list expression', () => {
       render(selectWhere(BinaryExpr.eq(ColumnRef.of('item', 'code'), schema))),
     ]).toEqual([
       'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = (lower("item"."code")))',
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = current_schema())',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = (current_schema()))',
     ]);
   });
 

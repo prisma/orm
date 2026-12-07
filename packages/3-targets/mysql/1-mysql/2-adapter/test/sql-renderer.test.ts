@@ -520,7 +520,10 @@ describe('MySQL lowering of expressions', () => {
     expect([
       whereOf(raw),
       sqlOf(RawQueryAst.affectedCount(['SELECT ', ParamRef.of(1), ' + 1'])),
-    ]).toEqual(['SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`id` > ?1', 'SELECT ?1 + 1']);
+    ]).toEqual([
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`id` > ?1)',
+      'SELECT ?1 + 1',
+    ]);
   });
 });
 
@@ -890,7 +893,7 @@ describe('MySQL lowering of a statement embedded in raw SQL', () => {
     expect(
       lower(selectId.withWhere(AndExpr.of([BinaryExpr.eq(email, ParamRef.of('a@b.c')), exists]))),
     ).toEqual({
-      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE ((`user`.`email` = ?1) AND EXISTS (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE (`user`.`id` > ?2)))',
+      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE ((`user`.`email` = ?1) AND (EXISTS (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE (`user`.`id` > ?2))))',
       params: [
         { kind: 'literal', value: 'a@b.c' },
         { kind: 'literal', value: 2 },

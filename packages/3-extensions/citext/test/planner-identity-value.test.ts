@@ -126,7 +126,7 @@ describe('adding a NOT NULL citext column with no default to an existing table',
       execute: addEmail.execute.map((step) => step.sql),
     }).toEqual({
       precheck: [
-        'SELECT (NOT EXISTS (SELECT 1 AS "one" FROM "information_schema"."columns" WHERE (("table_schema" = current_schema()) AND ("table_name" = $1) AND ("column_name" = $2)))) AS "result"',
+        'SELECT (NOT EXISTS (SELECT 1 AS "one" FROM "information_schema"."columns" WHERE (("table_schema" = (current_schema())) AND ("table_name" = $1) AND ("column_name" = $2)))) AS "result"',
       ],
       execute: [
         `ALTER TABLE "user" ADD COLUMN "email" citext DEFAULT ('') NOT NULL`,

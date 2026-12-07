@@ -189,7 +189,7 @@ describe('the callback tools', () => {
     );
 
     expect(usersSql(users.state)).toBe(
-      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE ("users"."id" = $1)',
+      'SELECT "users"."id" AS "id" FROM "public"."users" WHERE ("users"."id" = ($1))',
     );
   });
 
