@@ -63,7 +63,7 @@ describe.each(['app', 'extension'] as const)('the %s check-expectation detection
 
   it('stops matching an ops.json once it is written again, and never matches one of data checks only', () => {
     expect([
-      matches('check-expectation', sqlOps),
+      matches('check-expectation', renderedBefore(sqlOps)),
       matches('check-expectation', mongoOps),
       matches('check-expectation', dataOnlyOps),
     ]).toEqual([false, false, false]);
