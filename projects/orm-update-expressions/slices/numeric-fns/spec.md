@@ -16,6 +16,8 @@ _Parent project: `projects/orm-update-expressions/`. This is slice 9 of its plan
 > - Every binary expression and every operation template renders inside its own parentheses, in all three adapters. No adapter distinguishes arithmetic from other binary operators.
 > - `main` was merged twice, with #31320, which reserves the target operation names and keys the operation registry by name and codec.
 
+> **Amended 2026-12-07 by the operator's decisions in the fourth review of the pull request.** The adapters hold no grouping logic: a null check, `NOT`, `EXISTS` and a raw SQL expression render their own parentheses too, and nothing decides parentheses from the kind of a child node. Section 3 describes the result.
+
 ## At a glance
 
 The SQL query builder's `fns` gains `add`, `subtract`, `multiply` and `divide` on Postgres, MySQL, MariaDB and SQLite, and integer division on MySQL, MariaDB and SQLite. `add`, `subtract` and `multiply` return an expression of their first argument's codec, nullable when either argument is. Each target declares its operations, and `divide` has the result type its database computes.
@@ -117,14 +119,14 @@ The SQLite, MySQL and MariaDB `contract.d.ts` files are regenerated with `pnpm f
 
 How the three adapters render:
 
-- Every binary expression is `(left op right)`, comparisons included, and every operation template is wrapped in parentheses, in every position. No position adds grouping of its own for these two kinds, and no adapter distinguishes arithmetic from other binary operators.
+- Every expression that is more than a single token renders inside its own parentheses, in every position: a binary expression (`(left op right)`, comparisons included), an operation template, a null check, `NOT`, `EXISTS`, a raw SQL expression, and an `AND` or `OR` group. A column, a parameter, a literal, a function call, a cast, an aggregate, a list and a subquery delimit themselves.
+- No adapter decides parentheses from the kind of a child node, and no adapter distinguishes arithmetic from other binary operators. The functions that did (`PREDICATE_KINDS`, `groupedLeftOperand`, `groupedRightOperand`, `isAtomicExpressionKind` on Postgres and their SQLite and MySQL counterparts) are removed.
 - Each adapter has one table from operator to SQL token. `add`, `subtract`, `multiply` and `divide` are `+`, `-`, `*` and `/`; `integerDivide` is `DIV` on MySQL and has no token on Postgres and SQLite.
 - An operator without a token is refused with `RUNTIME.AST_UNSUPPORTED`, naming the operator. That rule is what refuses an `integerDivide` node on Postgres and SQLite, whose targets never build one.
-- Raw SQL renders as written; whoever writes raw SQL with an operator in it parenthesizes it.
-- A group of conditions joined by `AND` or `OR` keeps its own parentheses, also around a single condition.
+- A whole raw statement (`db.raw.sql`) renders as written. An empty `IN` renders `FALSE` and an empty `NOT IN` `TRUE`.
 - An adapter adds no cast and decides nothing about division.
 
-The SQL text of comparisons and operations is also what migrations store in their checks. A stored migration still verifies; running an applied migration's `migration.ts` again writes the new text and a new hash. Upgrade instructions under `upgrade-instructions/pending/sql-expressions-in-parentheses/` say so.
+The SQL text of these expressions is also what migrations store in their checks. A stored migration still verifies; running an applied migration's `migration.ts` again writes the new text and a new hash. On SQLite, MySQL and MariaDB a few trees that rendered with the wrong grouping before now return the right rows. Upgrade instructions under `upgrade-instructions/pending/sql-expressions-in-parentheses/` cover both.
 
 ### 4. Division, per target (operator's decisions of 2026-11-30 and 2026-12-03)
 
@@ -220,7 +222,7 @@ One vertical addition: the numeric operations, their declaration in each target,
 | Edge case | Disposition | Notes |
 | --------- | ----------- | ----- |
 | Nested arithmetic and operator precedence | Handled in the adapters | `fns.multiply(fns.add(a, 1), 2)` renders `((a + 1) * 2)`: every binary expression renders in its own parentheses. Tests render nested calls on each adapter. |
-| An arithmetic call placed into raw SQL or another operation's template; an operation as an operand of arithmetic | Handled in the adapters | Found in review on 2026-12-03. Both follow from the general rule: a binary expression and an operation template each bring their own parentheses. Raw SQL used as an operand is not wrapped. |
+| An arithmetic call placed into raw SQL or another operation's template; an operation as an operand of arithmetic | Handled in the adapters | Found in review on 2026-12-03. Both follow from the general rule: every expression that is more than a single token brings its own parentheses, a raw SQL expression included. |
 | A test helper that recognises SQL by a pattern | Checked | Found in review on 2026-12-04: a fake MySQL driver stopped matching reads after the SQL gained parentheses, and a regenerated snapshot recorded the resulting failure. Fixed, and every such helper was checked. |
 | A column of a parameterized numeric codec (`numeric(10,2)`, `decimal`) | Tested | The plain argument is bound with the column's codec reference, and the result decodes as the column does. Type parameters are not compared in the types (project spec, decision 4). |
 | `bigint` and `Decimal` values | Tested | The plain argument is typed by the codec's `input`, so a `pg/int8@1` column takes a `bigint`. Nothing converts a value to a JS number. |
