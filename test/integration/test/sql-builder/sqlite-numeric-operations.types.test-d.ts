@@ -20,6 +20,8 @@ declare const amount: Column<'sqlite/decimal@1', false>;
 declare const maybeVisits: Column<'sqlite/integer@1', true>;
 declare const ratio: Column<'sqlite/real@1', false>;
 declare const count: Column<'sqlite/bigintnumber@1', false>;
+declare const genericInt: Column<'sql/int@1', false>;
+declare const genericFloat: Column<'sql/float@1', false>;
 declare const db: SqliteClient<Contract>;
 
 test('a SQLite contract types the operations by the first argument codec', () => {
@@ -50,4 +52,12 @@ test('an integer column is set from integerDivide, not from divide', () => {
   db.sql.invoice.update((f, fns) => ({ visits: fns.integerDivide(f.visits, 3) }));
   // @ts-expect-error divide returns a real, which an integer column does not take
   db.sql.invoice.update((f, fns) => ({ visits: fns.divide(f.visits, 3) }));
+});
+
+test('the family int and float codecs divide as SQLite integers and reals do', () => {
+  expectTypeOf(fns.divide(genericInt, 3)).toEqualTypeOf<Column<'sqlite/real@1', false>>();
+  expectTypeOf(fns.divide(genericFloat, 2)).toEqualTypeOf<Column<'sqlite/real@1', false>>();
+  expectTypeOf(fns.integerDivide(genericInt, 3)).toEqualTypeOf<Column<'sql/int@1', false>>();
+  // @ts-expect-error a float has no integer division
+  fns.integerDivide(genericFloat, 2);
 });
