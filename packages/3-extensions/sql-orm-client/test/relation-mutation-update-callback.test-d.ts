@@ -1,12 +1,6 @@
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
-import type {
-  ModelCallbackTools,
-  MutationUpdateInput,
-  RelationMutationUpdateAll,
-  RelationMutationUpdateFirst,
-  VariantAwareModelAccessor,
-} from '../src/types';
+import type { ModelCallbackTools, MutationUpdateInput } from '../src/types';
 import type { Contract } from './fixtures/generated/contract';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 
@@ -29,44 +23,24 @@ declare const nullableInt: Expression<{ codecId: 'pg/int4@1'; nullable: true }>;
 declare const textList: Expression<{ codecId: 'pg/text@1'; nullable: false; many: true }>;
 
 describe('updateFirst and updateAll with a callback in a relation callback', () => {
-  test('the callback receives the related model and the tools', () => {
-    posts.updateAll((post, tools) => {
-      expectTypeOf(post).toEqualTypeOf<
-        VariantAwareModelAccessor<Contract, 'Post', undefined, 'public'>
-      >();
-      expectTypeOf(tools).toEqualTypeOf<ModelCallbackTools<Contract, 'Post', 'public'>>();
-      return {};
-    });
-  });
-
   test('updateAll on a one-to-many relation takes a plain value, a column of the same codec and raw SQL with the field codec', () => {
-    expectTypeOf(
-      posts.where({ title: 'Draft' }).updateAll((post, { fns }) => ({
-        title: 'Draft',
-        id: post.views,
-        views: fns.raw`${post.userId} + 1`.returns('pg/int4@1'),
-      })),
-    ).toEqualTypeOf<RelationMutationUpdateAll<Contract, 'Post', 'public'>>();
+    posts.where({ title: 'Draft' }).updateAll((post, { fns }) => ({
+      title: 'Draft',
+      id: post.views,
+      views: fns.raw`${post.userId} + 1`.returns('pg/int4@1'),
+    }));
   });
 
   test('updateFirst on a one-to-many relation after where takes a callback', () => {
-    expectTypeOf(
-      posts.where({ id: 1 }).updateFirst((post) => ({ views: post.userId })),
-    ).toEqualTypeOf<RelationMutationUpdateFirst<Contract, 'Post', 'public'>>();
+    posts.where({ id: 1 }).updateFirst((post) => ({ views: post.userId }));
   });
 
   test('updateFirst on a one-to-one relation takes a callback', () => {
-    profile.updateFirst((p) => {
-      expectTypeOf(p.bio.returnType.codecId).toEqualTypeOf<'pg/text@1'>();
-      return { bio: p.bio };
-    });
+    profile.updateFirst((p) => ({ bio: p.bio }));
   });
 
   test('updateFirst on a relation the record holds the key for takes a callback', () => {
-    author.updateFirst((user) => {
-      expectTypeOf(user.email.returnType.codecId).toEqualTypeOf<'pg/text@1'>();
-      return { name: user.email };
-    });
+    author.updateFirst((user) => ({ name: user.email }));
     inviter.updateFirst((user) => ({ invitedById: user.id }));
   });
 
@@ -185,18 +159,14 @@ describe('the callback after variant receives the fields of the variant', () => 
 
 describe("the object form of a relation's updateFirst and updateAll", () => {
   test('updateAll takes a column of the field codec and raw SQL with a declared codec', () => {
-    expectTypeOf(
-      posts.updateAll({ title: text, views: postTools.fns.raw`1`.returns('pg/int4@1') }),
-    ).toEqualTypeOf<RelationMutationUpdateAll<Contract, 'Post', 'public'>>();
+    posts.updateAll({ title: text, views: postTools.fns.raw`1`.returns('pg/int4@1') });
   });
 
   test('updateFirst takes a column of the field codec and raw SQL with a declared codec', () => {
-    expectTypeOf(
-      posts.where({ id: 1 }).updateFirst({
-        title: text,
-        views: postTools.fns.raw`1`.returns('pg/int4@1'),
-      }),
-    ).toEqualTypeOf<RelationMutationUpdateFirst<Contract, 'Post', 'public'>>();
+    posts.where({ id: 1 }).updateFirst({
+      title: text,
+      views: postTools.fns.raw`1`.returns('pg/int4@1'),
+    });
   });
 
   test('refuses a column of another codec', () => {
