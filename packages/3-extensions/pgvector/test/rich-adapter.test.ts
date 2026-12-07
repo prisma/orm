@@ -142,7 +142,7 @@ describe('Postgres rich AST lowering', () => {
     expect(lowered.sql).toContain('json_agg(json_build_object');
     expect(lowered.sql).toContain('ORDER BY "post_rows"."title" ASC');
     expect(lowered.sql).toContain('LIMIT 10 OFFSET 5');
-    expect(lowered.sql).toContain('WHERE ("user"."id" = $1)');
+    expect(lowered.sql).toContain('WHERE "user"."id" = $1');
   });
 
   it('lowers typed operations and casts vector parameters', () => {
@@ -186,7 +186,7 @@ describe('Postgres rich AST lowering', () => {
     const lowered = adapter.lower(ast, { contract, params: [] });
 
     expect(lowered.sql).toContain(
-      '(SELECT COUNT(*) AS "cnt" FROM "post" WHERE ("post"."user_id" = "user"."id")) AS "post_count"',
+      '(SELECT COUNT(*) AS "cnt" FROM "post" WHERE "post"."user_id" = "user"."id") AS "post_count"',
     );
   });
 
@@ -232,7 +232,7 @@ describe('Postgres rich AST lowering', () => {
       .withReturning([ProjectionItem.of('id', ColumnRef.of('user', 'id'))]);
     const updateSql = adapter.lower(updateAst, { contract }).sql;
     expect(updateSql).toBe(
-      'UPDATE "user" SET "email" = $1 WHERE ("user"."id" = $2) RETURNING "user"."id"',
+      'UPDATE "user" SET "email" = $1 WHERE "user"."id" = $2 RETURNING "user"."id"',
     );
 
     const deleteAst = DeleteAst.from(TableSource.named('user'))
@@ -244,7 +244,7 @@ describe('Postgres rich AST lowering', () => {
       )
       .withReturning([ProjectionItem.of('id', ColumnRef.of('user', 'id'))]);
     const deleteSql = adapter.lower(deleteAst, { contract }).sql;
-    expect(deleteSql).toBe('DELETE FROM "user" WHERE ("user"."id" = $1) RETURNING "user"."id"');
+    expect(deleteSql).toBe('DELETE FROM "user" WHERE "user"."id" = $1 RETURNING "user"."id"');
   });
 
   it('renders RETURNING with `AS <alias>` when the projection alias differs from the column name', () => {

@@ -67,7 +67,7 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
     const { sql, params } = driver.calls.at(-1)!;
     expect(sql).toBe(
       'INSERT INTO "prisma_signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
-        "VALUES (?1, ?2, ?3, ?4, (strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
+        "VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
     );
     expect(sql).not.toContain('ON CONFLICT');
     expect(params[0]).toBe('app');
@@ -86,10 +86,10 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
       'INSERT INTO "prisma_signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
-        "VALUES (?1, ?2, ?3, ?4, (strftime('%Y-%m-%dT%H:%M:%fZ','now'))) " +
+        "VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ','now')) " +
         'ON CONFLICT ("space") DO UPDATE SET "core_hash" = excluded."core_hash", ' +
         '"profile_hash" = excluded."profile_hash", ' +
-        "\"signed_at\" = (strftime('%Y-%m-%dT%H:%M:%fZ','now')), " +
+        "\"signed_at\" = strftime('%Y-%m-%dT%H:%M:%fZ','now'), " +
         '"invariants" = excluded."invariants"',
     );
     expect(params).toEqual(['app', 'core', 'prof', '["inv-a","inv-b"]']);
@@ -111,8 +111,8 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
     const update = driver.calls.at(-1)!;
     expect(update.sql).toBe(
       'UPDATE "prisma_signatures" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
-        '"signed_at" = (strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')), "invariants" = ?3 ' +
-        'WHERE (("prisma_signatures"."space" = ?4) AND ("prisma_signatures"."core_hash" = ?5)) ' +
+        '"signed_at" = strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\'), "invariants" = ?3 ' +
+        'WHERE ("prisma_signatures"."space" = ?4 AND "prisma_signatures"."core_hash" = ?5) ' +
         'RETURNING "space"',
     );
     // union({a,b}, {b,c}) deduped + sorted, JSON-encoded — not the incoming set verbatim.
@@ -130,8 +130,8 @@ describe('SqliteControlAdapter signature/ledger write lowering', () => {
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
       'UPDATE "prisma_signatures" SET "core_hash" = ?1, "profile_hash" = ?2, ' +
-        "\"signed_at\" = (strftime('%Y-%m-%dT%H:%M:%fZ','now')) " +
-        'WHERE (("prisma_signatures"."space" = ?3) AND ("prisma_signatures"."core_hash" = ?4)) ' +
+        "\"signed_at\" = strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
+        'WHERE ("prisma_signatures"."space" = ?3 AND "prisma_signatures"."core_hash" = ?4) ' +
         'RETURNING "space"',
     );
     expect(params).toEqual(['to', 'prof', 'app', 'from']);

@@ -48,7 +48,7 @@ const collections = { Post: PostCollection };
 const url = 'postgres://localhost:5432/db';
 
 const titledSelect =
-  'SELECT "posts"."id" AS "id", "posts"."title" AS "title", "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM "public"."posts" WHERE ("posts"."title" = $1)';
+  'SELECT "posts"."id" AS "id", "posts"."title" AS "title", "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM "public"."posts" WHERE "posts"."title" = $1';
 
 afterEach(() => {
   statements.length = 0;

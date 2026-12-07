@@ -36,21 +36,21 @@ exports[`MySQL lowering of NULLS FIRST and NULLS LAST > binds a param the sort k
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY ((\`user\`.\`id\` = ?1) IS NULL) ASC, (\`user\`.\`id\` = ?1) ASC",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY \`user\`.\`id\` = ?1 IS NULL ASC, \`user\`.\`id\` = ?1 ASC",
 }
 `;
 
 exports[`MySQL lowering of NULLS FIRST and NULLS LAST > leads with an IS NULL sort key, since MySQL has no NULLS clause 1`] = `
 {
   "params": [],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY (\`user\`.\`email\` IS NULL) ASC, \`user\`.\`email\` ASC, (\`user\`.\`id\` IS NULL) DESC, \`user\`.\`id\` DESC",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` ORDER BY \`user\`.\`email\` IS NULL ASC, \`user\`.\`email\` ASC, \`user\`.\`id\` IS NULL DESC, \`user\`.\`id\` DESC",
 }
 `;
 
 exports[`MySQL lowering of a row value IN a subquery > renders the row value and the subquery 1`] = `
 {
   "params": [],
-  "sql": "SELECT \`tag\`.\`id\` AS \`id\` FROM \`tag\` WHERE ((\`tag\`.\`tenant_id\`, \`tag\`.\`id\`) IN (SELECT \`ut\`.\`tenant_id\` AS \`tenant_id\`, \`ut\`.\`tag_id\` AS \`tag_id\` FROM \`user_tags\` AS \`ut\` WHERE (\`ut\`.\`user_id\` = 1)))",
+  "sql": "SELECT \`tag\`.\`id\` AS \`id\` FROM \`tag\` WHERE (\`tag\`.\`tenant_id\`, \`tag\`.\`id\`) IN (SELECT \`ut\`.\`tenant_id\` AS \`tenant_id\`, \`ut\`.\`tag_id\` AS \`tag_id\` FROM \`user_tags\` AS \`ut\` WHERE \`ut\`.\`user_id\` = 1)",
 }
 `;
 
@@ -69,7 +69,7 @@ exports[`MySQL lowering of a select > binds a prepared param by name 1`] = `
       "name": "email",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`email\` = ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`email\` = ?1",
 }
 `;
 
@@ -85,7 +85,7 @@ exports[`MySQL lowering of a select > binds each param to its own numbered place
       "value": "group",
     },
   ],
-  "sql": "SELECT COUNT(*) AS \`n\` FROM \`user\` GROUP BY (\`user\`.\`email\` = ?2) HAVING (COUNT(*) > ?1)",
+  "sql": "SELECT COUNT(*) AS \`n\` FROM \`user\` GROUP BY \`user\`.\`email\` = ?2 HAVING COUNT(*) > ?1",
 }
 `;
 
@@ -101,7 +101,7 @@ exports[`MySQL lowering of a select > binds each param to its own numbered place
       "value": "on",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` INNER JOIN \`post\` ON ((\`post\`.\`authorId\` = \`user\`.\`id\`) AND (\`post\`.\`title\` = ?2)) WHERE (\`user\`.\`email\` = ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` INNER JOIN \`post\` ON (\`post\`.\`authorId\` = \`user\`.\`id\` AND \`post\`.\`title\` = ?2) WHERE \`user\`.\`email\` = ?1",
 }
 `;
 
@@ -117,7 +117,7 @@ exports[`MySQL lowering of a select > binds each param to its own numbered place
       "value": "arg",
     },
   ],
-  "sql": "SELECT (LOCATE(?2, (\`user\`.\`email\` = ?1))) AS \`v\`",
+  "sql": "SELECT LOCATE(?2, \`user\`.\`email\` = ?1) AS \`v\`",
 }
 `;
 
@@ -133,7 +133,7 @@ exports[`MySQL lowering of a select > binds each param to its own numbered place
       "value": "projection",
     },
   ],
-  "sql": "SELECT ?2 AS \`p\` FROM (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`email\` = ?1)) AS \`u\`",
+  "sql": "SELECT ?2 AS \`p\` FROM (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`email\` = ?1) AS \`u\`",
 }
 `;
 
@@ -145,7 +145,7 @@ exports[`MySQL lowering of a select > casts a decimal param to a DECIMAL that ho
       "value": "1",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,0)))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,0))",
 }
 `;
 
@@ -157,7 +157,7 @@ exports[`MySQL lowering of a select > casts a decimal param to a DECIMAL that ho
       "value": "1",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,25)))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,25))",
 }
 `;
 
@@ -177,7 +177,7 @@ exports[`MySQL lowering of a select > numbers params in the order the runtime en
       "value": 3,
     },
   ],
-  "sql": "SELECT ?1 AS \`p\` FROM \`user\` WHERE (\`user\`.\`email\` = ?2) LIMIT ?3",
+  "sql": "SELECT ?1 AS \`p\` FROM \`user\` WHERE \`user\`.\`email\` = ?2 LIMIT ?3",
 }
 `;
 
@@ -189,21 +189,21 @@ exports[`MySQL lowering of a select > quotes identifiers with backticks and writ
       "value": "a@b.c",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`email\` = ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`email\` = ?1",
 }
 `;
 
 exports[`MySQL lowering of a select > renders DISTINCT, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT and OFFSET in order 1`] = `
 {
   "params": [],
-  "sql": "SELECT DISTINCT \`user\`.\`email\` AS \`email\`, COUNT(*) AS \`n\` FROM \`user\` WHERE (\`user\`.\`id\` > 0) GROUP BY \`user\`.\`email\` HAVING (COUNT(\`user\`.\`id\`) > 1) ORDER BY \`user\`.\`email\` DESC LIMIT 10 OFFSET 5",
+  "sql": "SELECT DISTINCT \`user\`.\`email\` AS \`email\`, COUNT(*) AS \`n\` FROM \`user\` WHERE \`user\`.\`id\` > 0 GROUP BY \`user\`.\`email\` HAVING COUNT(\`user\`.\`id\`) > 1 ORDER BY \`user\`.\`email\` DESC LIMIT 10 OFFSET 5",
 }
 `;
 
 exports[`MySQL lowering of a select > renders inner, left and right joins 1`] = `
 {
   "params": [],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` INNER JOIN \`post\` ON \`post\`.\`authorId\` = \`user\`.\`id\` LEFT JOIN \`post\` ON (\`user\`.\`id\` = 1) RIGHT JOIN \`post\` ON \`post\`.\`authorId\` = \`user\`.\`id\`",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` INNER JOIN \`post\` ON \`post\`.\`authorId\` = \`user\`.\`id\` LEFT JOIN \`post\` ON \`user\`.\`id\` = 1 RIGHT JOIN \`post\` ON \`post\`.\`authorId\` = \`user\`.\`id\`",
 }
 `;
 
@@ -222,7 +222,7 @@ exports[`MySQL lowering of a select > writes a decimal param cast to DECIMAL(65,
       "value": "0.1",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,30)))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,30))",
 }
 `;
 
@@ -238,7 +238,7 @@ exports[`MySQL lowering of a select > writes a decimal param cast to DECIMAL(65,
       "value": "99",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`amount\` IN (CAST(?1 AS DECIMAL(65,30)), CAST(?2 AS DECIMAL(65,30))))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`amount\` IN (CAST(?1 AS DECIMAL(65,30)), CAST(?2 AS DECIMAL(65,30)))",
 }
 `;
 
@@ -250,7 +250,7 @@ exports[`MySQL lowering of a select > writes a decimal param cast to DECIMAL(65,
       "name": "a",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,30)))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`amount\` = CAST(?1 AS DECIMAL(65,30))",
 }
 `;
 
@@ -293,7 +293,7 @@ exports[`MySQL lowering of a select > writes an integer param as a bare placehol
       "value": 9007199254740993n,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`big\` = ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`big\` = ?1",
 }
 `;
 
@@ -305,7 +305,7 @@ exports[`MySQL lowering of a select > writes an integer param as a bare placehol
       "value": 1n,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`big\` IN (?1))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`big\` IN (?1)",
 }
 `;
 
@@ -317,7 +317,7 @@ exports[`MySQL lowering of a select > writes an integer param as a bare placehol
       "name": "b",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`t\`.\`big\` = ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`t\`.\`big\` = ?1",
 }
 `;
 
@@ -333,7 +333,7 @@ exports[`MySQL lowering of a select > writes an integer param as a bare placehol
       "value": 9,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (?1 < ?2)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ?1 < ?2",
 }
 `;
 
@@ -361,7 +361,7 @@ exports[`MySQL lowering of a select > writes an integer param as a bare placehol
       "value": "x",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`email\` = ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`email\` = ?1",
 }
 `;
 
@@ -381,7 +381,7 @@ exports[`MySQL lowering of a statement embedded in raw SQL > numbers params befo
       "value": 3,
     },
   ],
-  "sql": "WITH n AS (SELECT ?1 AS v) SELECT * FROM (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE (\`user\`.\`id\` > ?2) AND \`user\`.\`id\` < ?3) AS t",
+  "sql": "WITH n AS (SELECT ?1 AS v) SELECT * FROM (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?2 AND \`user\`.\`id\` < ?3) AS t",
 }
 `;
 
@@ -397,7 +397,7 @@ exports[`MySQL lowering of a statement embedded in raw SQL > renders a select pa
       "value": 2,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((\`user\`.\`email\` = ?1) AND (EXISTS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE (\`user\`.\`id\` > ?2))))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`email\` = ?1 AND EXISTS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?2))",
 }
 `;
 
@@ -409,7 +409,7 @@ exports[`MySQL lowering of a statement embedded in raw SQL > splices a multi-col
       "value": 5,
     },
   ],
-  "sql": "SELECT * FROM (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE (\`user\`.\`id\` > ?1)) AS t",
+  "sql": "SELECT * FROM (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?1) AS t",
 }
 `;
 
@@ -421,7 +421,7 @@ exports[`MySQL lowering of a statement embedded in raw SQL > splices a select af
       "value": 5,
     },
   ],
-  "sql": "INSERT INTO archive (id, email) SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE (\`user\`.\`id\` > ?1)",
+  "sql": "INSERT INTO archive (id, email) SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?1",
 }
 `;
 
@@ -433,14 +433,14 @@ exports[`MySQL lowering of a statement embedded in raw SQL > splices a select in
       "value": 5,
     },
   ],
-  "sql": "WITH x AS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE (\`user\`.\`id\` > ?1)) SELECT id FROM x",
+  "sql": "WITH x AS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?1) SELECT id FROM x",
 }
 `;
 
 exports[`MySQL lowering of expressions > renders AND, OR, NOT, null checks and EXISTS, and empty AND and OR as constants 1`] = `
 {
   "params": [],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (((\`user\`.\`email\` IS NULL) OR (\`user\`.\`id\` IS NOT NULL)) AND (NOT (EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`))) AND (NOT EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`)))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((\`user\`.\`email\` IS NULL OR \`user\`.\`id\` IS NOT NULL) AND NOT (EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`)) AND NOT EXISTS (SELECT \`user\`.\`id\` AS \`id\` FROM \`user\`))",
 }
 `;
 
@@ -470,14 +470,14 @@ exports[`MySQL lowering of expressions > renders IN and NOT IN lists, and an emp
       "value": 2,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` IN (?1, ?2))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` IN (?1, ?2)",
 }
 `;
 
 exports[`MySQL lowering of expressions > renders IN and NOT IN lists, and an empty list as a constant 2`] = `
 {
   "params": [],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` NOT IN (3))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` NOT IN (3)",
 }
 `;
 
@@ -540,14 +540,14 @@ exports[`MySQL lowering of expressions > renders an identifier, a function call,
 exports[`MySQL lowering of expressions > renders an identifier, a function call, a cast, a CASE and a scalar subquery 4`] = `
 {
   "params": [],
-  "sql": "SELECT CASE WHEN (\`user\`.\`id\` = 1) THEN 10 ELSE 20 END AS \`v\`",
+  "sql": "SELECT CASE WHEN \`user\`.\`id\` = 1 THEN 10 ELSE 20 END AS \`v\`",
 }
 `;
 
 exports[`MySQL lowering of expressions > renders an identifier, a function call, a cast, a CASE and a scalar subquery 5`] = `
 {
   "params": [],
-  "sql": "SELECT CASE WHEN (\`user\`.\`id\` IS NULL) THEN \`user\`.\`id\` END AS \`v\`",
+  "sql": "SELECT CASE WHEN \`user\`.\`id\` IS NULL THEN \`user\`.\`id\` END AS \`v\`",
 }
 `;
 
@@ -566,7 +566,7 @@ exports[`MySQL lowering of expressions > renders an operation from its template,
       "value": "x",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((CONCAT(LOWER(\`user\`.\`email\`), ?1)) = 1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (CONCAT(LOWER(\`user\`.\`email\`), ?1)) = 1",
 }
 `;
 
@@ -578,7 +578,7 @@ exports[`MySQL lowering of expressions > renders an operation from its template,
       "value": "x",
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE ((CONCAT(LOWER(\`user\`.\`email\`), ?1)) IS NULL)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (CONCAT(LOWER(\`user\`.\`email\`), ?1)) IS NULL",
 }
 `;
 
@@ -590,7 +590,7 @@ exports[`MySQL lowering of expressions > renders raw SQL fragments and raw queri
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` > ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` > ?1",
 }
 `;
 
@@ -614,7 +614,7 @@ exports[`MySQL lowering of expressions > renders the eq operator 1`] = `
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` = ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` = ?1",
 }
 `;
 
@@ -626,7 +626,7 @@ exports[`MySQL lowering of expressions > renders the gt operator 1`] = `
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` > ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` > ?1",
 }
 `;
 
@@ -638,7 +638,7 @@ exports[`MySQL lowering of expressions > renders the gte operator 1`] = `
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` >= ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` >= ?1",
 }
 `;
 
@@ -650,7 +650,7 @@ exports[`MySQL lowering of expressions > renders the isDistinctFrom operator 1`]
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (NOT (\`user\`.\`id\` <=> ?1))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE NOT (\`user\`.\`id\` <=> ?1)",
 }
 `;
 
@@ -662,7 +662,7 @@ exports[`MySQL lowering of expressions > renders the isNotDistinctFrom operator 
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` <=> ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` <=> ?1",
 }
 `;
 
@@ -674,7 +674,7 @@ exports[`MySQL lowering of expressions > renders the like operator 1`] = `
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` LIKE ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` LIKE ?1",
 }
 `;
 
@@ -721,7 +721,7 @@ exports[`MySQL lowering of expressions > renders the lt operator 1`] = `
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` < ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` < ?1",
 }
 `;
 
@@ -733,7 +733,7 @@ exports[`MySQL lowering of expressions > renders the lte operator 1`] = `
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` <= ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` <= ?1",
 }
 `;
 
@@ -745,7 +745,7 @@ exports[`MySQL lowering of expressions > renders the neq operator 1`] = `
       "value": 1,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` <> ?1)",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE \`user\`.\`id\` <> ?1",
 }
 `;
 
@@ -785,7 +785,7 @@ exports[`MySQL lowering of writes > writes an update and a delete with the table
       "value": 1,
     },
   ],
-  "sql": "UPDATE \`user\` AS \`u\` SET \`email\` = ?1, \`role\` = ?2 WHERE (\`u\`.\`id\` = ?3)",
+  "sql": "UPDATE \`user\` AS \`u\` SET \`email\` = ?1, \`role\` = ?2 WHERE \`u\`.\`id\` = ?3",
 }
 `;
 
@@ -797,7 +797,7 @@ exports[`MySQL lowering of writes > writes an update and a delete with the table
       "value": 1,
     },
   ],
-  "sql": "DELETE FROM \`user\` AS \`u\` WHERE (\`u\`.\`id\` = ?1)",
+  "sql": "DELETE FROM \`user\` AS \`u\` WHERE \`u\`.\`id\` = ?1",
 }
 `;
 

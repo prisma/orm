@@ -125,7 +125,7 @@ describe('a value from fns', () => {
       .orderBy((u, { fns }) => fns.raw`lower(${u.name})`.returns('pg/text@1').asc());
 
     expect(usersSql(users.state)).toBe(
-      'SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (lower("users"."name")) ASC',
+      'SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY lower("users"."name") ASC',
     );
   });
 });
@@ -183,7 +183,7 @@ describe('the indexes of a collection narrowed by variant', () => {
     });
 
     expect(sqlOf(poly, compileSelect(poly, 'Task', filtered.state))).toBe(
-      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE (("tasks"."type" = $1) AND ("tasks"."project_id" = $2))',
+      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE ("tasks"."type" = $1 AND "tasks"."project_id" = $2)',
     );
   });
 });

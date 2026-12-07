@@ -16,7 +16,7 @@ describe('integration: Postgres accepts each row-locking clause the builder rend
       .public.users.select('id', 'name')
       .where((f, fns) => fns.eq(f.id, 1));
   const aliceSql =
-    'SELECT "id" AS "id", "name" AS "name" FROM "public"."users" WHERE ("users"."id" = $1)';
+    'SELECT "id" AS "id", "name" AS "name" FROM "public"."users" WHERE "users"."id" = $1';
 
   const lockedByThisTransaction = () =>
     db()
@@ -74,7 +74,7 @@ describe('integration: Postgres accepts each row-locking clause the builder rend
       .build();
 
     expect(lower(plan).sql).toBe(
-      'SELECT "name" AS "name", "title" AS "title" FROM "public"."users" AS "u" INNER JOIN "public"."posts" ON ("u"."id" = "posts"."user_id") WHERE ("u"."id" = $1) FOR UPDATE OF "u"',
+      'SELECT "name" AS "name", "title" AS "title" FROM "public"."users" AS "u" INNER JOIN "public"."posts" ON "u"."id" = "posts"."user_id" WHERE "u"."id" = $1 FOR UPDATE OF "u"',
     );
     expect(await inTransaction(plan)).toEqual([{ name: 'Bob', title: 'Bobs Post' }]);
   });
@@ -89,7 +89,7 @@ describe('integration: Postgres accepts each row-locking clause the builder rend
       .build();
 
     expect(lower(plan).sql).toBe(
-      'SELECT "id" AS "id", "title" AS "title" FROM "public"."posts" WHERE ("posts"."views" > $1) ORDER BY "views" ASC LIMIT 1 FOR UPDATE SKIP LOCKED',
+      'SELECT "id" AS "id", "title" AS "title" FROM "public"."posts" WHERE "posts"."views" > $1 ORDER BY "views" ASC LIMIT 1 FOR UPDATE SKIP LOCKED',
     );
     expect(await inTransaction(plan)).toEqual([{ id: 2, title: 'Second Post' }]);
   });

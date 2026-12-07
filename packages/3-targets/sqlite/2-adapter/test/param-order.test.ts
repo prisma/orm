@@ -147,31 +147,31 @@ describe('SQLite parameter numbering', () => {
     {
       name: 'a join condition parameter and a where parameter',
       ast: joinConditionAndWhere,
-      sql: 'SELECT "post"."title" AS "title" FROM "post" INNER JOIN "user" ON (("post"."userId" = "user"."id") AND ("user"."email" = ?2)) WHERE ("post"."views" > ?1)',
+      sql: 'SELECT "post"."title" AS "title" FROM "post" INNER JOIN "user" ON ("post"."userId" = "user"."id" AND "user"."email" = ?2) WHERE "post"."views" > ?1',
       params: [5, 'a@x'],
     },
     {
       name: 'a derived join source parameter and a where parameter',
       ast: derivedJoinSourceAndWhere,
-      sql: 'SELECT "user"."email" AS "email", "popular"."title" AS "title" FROM "user" INNER JOIN (SELECT "post"."userId" AS "userId", "post"."title" AS "title" FROM "post" WHERE ("post"."views" > ?2)) AS "popular" ON ("user"."id" = "popular"."userId") WHERE ("user"."email" = ?1)',
+      sql: 'SELECT "user"."email" AS "email", "popular"."title" AS "title" FROM "user" INNER JOIN (SELECT "post"."userId" AS "userId", "post"."title" AS "title" FROM "post" WHERE "post"."views" > ?2) AS "popular" ON "user"."id" = "popular"."userId" WHERE "user"."email" = ?1',
       params: ['a@x', 5],
     },
     {
       name: 'a group by parameter and a having parameter',
       ast: groupByAndHaving,
-      sql: 'SELECT ("post"."views" > ?1) AS "popular", COUNT(*) AS "total" FROM "post" GROUP BY ("post"."views" > ?3) HAVING (COUNT(*) > ?2)',
+      sql: 'SELECT "post"."views" > ?1 AS "popular", COUNT(*) AS "total" FROM "post" GROUP BY "post"."views" > ?3 HAVING COUNT(*) > ?2',
       params: [5, 1, 5],
     },
     {
       name: 'a group by parameter and an order by parameter',
       ast: groupByAndOrderBy,
-      sql: 'SELECT COUNT(*) AS "total" FROM "post" GROUP BY ("post"."userId" = ?2) ORDER BY (COUNT(*) = ?1) DESC',
+      sql: 'SELECT COUNT(*) AS "total" FROM "post" GROUP BY "post"."userId" = ?2 ORDER BY COUNT(*) = ?1 DESC',
       params: [2, 1],
     },
     {
       name: 'a derived from source parameter and a projection parameter',
       ast: derivedFromAndProjection,
-      sql: 'SELECT (SELECT COUNT(*) AS "n" FROM "post" AS "c" WHERE ("c"."views" < ?2)) AS "quiet", "p"."title" AS "title" FROM (SELECT "post"."title" AS "title" FROM "post" WHERE ("post"."userId" = ?1)) AS "p" ORDER BY "p"."title" ASC',
+      sql: 'SELECT (SELECT COUNT(*) AS "n" FROM "post" AS "c" WHERE "c"."views" < ?2) AS "quiet", "p"."title" AS "title" FROM (SELECT "post"."title" AS "title" FROM "post" WHERE "post"."userId" = ?1) AS "p" ORDER BY "p"."title" ASC',
       params: [1, 5],
     },
     {
@@ -183,13 +183,13 @@ describe('SQLite parameter numbering', () => {
     {
       name: 'an operation template that writes its argument after its receiver',
       ast: operationArgumentBeforeSelf,
-      sql: 'SELECT "post"."title" AS "title" FROM "post" WHERE (?2 = substr(concat(?1, "post"."title"), 1, 2)) ORDER BY "post"."title" ASC',
+      sql: 'SELECT "post"."title" AS "title" FROM "post" WHERE ?2 = substr(concat(?1, "post"."title"), 1, 2) ORDER BY "post"."title" ASC',
       params: ['p', 'pp'],
     },
     {
       name: 'one parameter written twice',
       ast: repeatedParam,
-      sql: 'SELECT "post"."title" AS "title" FROM "post" WHERE ((substr("post"."title", ?1, ?2) = ?3) AND ("post"."title" != ?3))',
+      sql: 'SELECT "post"."title" AS "title" FROM "post" WHERE (substr("post"."title", ?1, ?2) = ?3 AND "post"."title" != ?3)',
       params: [1, 1, 'p'],
     },
   ])('lowers $name', ({ ast, sql, params }) => {

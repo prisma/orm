@@ -100,7 +100,7 @@ describe('raw-query postgres lowering', () => {
 
     const lowered = lower(plan);
 
-    expect(lowered.sql).toBe('SELECT (lower("user"."email")) AS email FROM "user"');
+    expect(lowered.sql).toBe('SELECT lower("user"."email") AS email FROM "user"');
     expect(lowered.params).toEqual([]);
   });
 
@@ -180,7 +180,7 @@ describe('raw-query postgres lowering of embedded statements', () => {
     ]);
 
     expect(lowered.sql).toBe(
-      'INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > $1) RETURNING id',
+      'INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > $1 RETURNING id',
     );
     expect(lowered.params).toEqual([{ kind: 'literal', value: 5 }]);
   });
@@ -189,7 +189,7 @@ describe('raw-query postgres lowering of embedded statements', () => {
     const lowered = lowerParts(['WITH x AS (', selectUsers(int4(5)), ') SELECT id FROM x']);
 
     expect(lowered.sql).toBe(
-      'WITH x AS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > $1)) SELECT id FROM x',
+      'WITH x AS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > $1) SELECT id FROM x',
     );
   });
 
@@ -197,7 +197,7 @@ describe('raw-query postgres lowering of embedded statements', () => {
     const lowered = lowerParts(['SELECT * FROM (', selectUsers(int4(5)), ') AS t']);
 
     expect(lowered.sql).toBe(
-      'SELECT * FROM (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > $1)) AS t',
+      'SELECT * FROM (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > $1) AS t',
     );
   });
 
@@ -219,7 +219,7 @@ describe('raw-query postgres lowering of embedded statements', () => {
     ]);
 
     expect(lowered.sql).toBe(
-      'WITH u AS (UPDATE "user" SET "email" = $1 WHERE ("user"."id" = $2) RETURNING "user"."id"), d AS (DELETE FROM "user" WHERE ("user"."id" = $3) RETURNING "user"."id") SELECT id FROM u UNION ALL SELECT id FROM d',
+      'WITH u AS (UPDATE "user" SET "email" = $1 WHERE "user"."id" = $2 RETURNING "user"."id"), d AS (DELETE FROM "user" WHERE "user"."id" = $3 RETURNING "user"."id") SELECT id FROM u UNION ALL SELECT id FROM d',
     );
     expect(lowered.params).toEqual([
       { kind: 'literal', value: 'new@b.example' },
@@ -252,7 +252,7 @@ describe('raw-query postgres lowering of embedded statements', () => {
     ]);
 
     expect(lowered.sql).toBe(
-      'WITH n AS (SELECT $1 AS v) INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > $2) AND "user"."id" < $3 RETURNING id',
+      'WITH n AS (SELECT $1 AS v) INSERT INTO archive (id, email) SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > $2 AND "user"."id" < $3 RETURNING id',
     );
     expect(lowered.params).toEqual([
       { kind: 'literal', value: 1 },
@@ -273,7 +273,7 @@ describe('raw-query postgres lowering of embedded statements', () => {
     const lowered = lower({ ast: outer });
 
     expect(lowered.sql).toBe(
-      'SELECT "user"."id" AS "id" FROM "user" WHERE (("user"."email" = $1) AND (EXISTS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE ("user"."id" > $2))))',
+      'SELECT "user"."id" AS "id" FROM "user" WHERE ("user"."email" = $1 AND EXISTS (SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "user" WHERE "user"."id" > $2))',
     );
     expect(lowered.params).toEqual([
       { kind: 'literal', value: 'a@b.example' },

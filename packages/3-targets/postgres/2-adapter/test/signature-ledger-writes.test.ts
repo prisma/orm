@@ -50,7 +50,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     const { sql, params } = driver.calls.find((call) => call.sql.startsWith('INSERT'))!;
     expect(sql).toBe(
       'INSERT INTO "prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
-        'VALUES ($1, $2, $3, $4::text[], (now()))',
+        'VALUES ($1, $2, $3, $4::text[], now())',
     );
     expect(params[0]).toBe('app');
     expect(params[1]).toBe('core');
@@ -69,9 +69,9 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
       'INSERT INTO "prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
-        'VALUES ($1, $2, $3, $4::text[], (now())) ' +
+        'VALUES ($1, $2, $3, $4::text[], now()) ' +
         'ON CONFLICT ("space") DO UPDATE SET "core_hash" = excluded."core_hash", ' +
-        '"profile_hash" = excluded."profile_hash", "signed_at" = (now()), "invariants" = excluded."invariants"',
+        '"profile_hash" = excluded."profile_hash", "signed_at" = now(), "invariants" = excluded."invariants"',
     );
     expect(params).toEqual(['app', 'core', 'prof', ['inv-a', 'inv-b']]);
   });
@@ -111,8 +111,8 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     const update = driver.calls.at(-1)!;
     expect(update.sql).toBe(
       'UPDATE "prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
-        '"signed_at" = (now()), "invariants" = $3::text[] ' +
-        'WHERE (("signatures"."space" = $4) AND ("signatures"."core_hash" = $5)) RETURNING "signatures"."space"',
+        '"signed_at" = now(), "invariants" = $3::text[] ' +
+        'WHERE ("signatures"."space" = $4 AND "signatures"."core_hash" = $5) RETURNING "signatures"."space"',
     );
     // union({a,b}, {b,c}) deduped + sorted — not the incoming set verbatim.
     expect(update.params).toEqual(['to', 'prof', ['inv-a', 'inv-b', 'inv-c'], 'app', 'from']);
@@ -129,8 +129,8 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
       'UPDATE "prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
-        '"signed_at" = (now()) ' +
-        'WHERE (("signatures"."space" = $3) AND ("signatures"."core_hash" = $4)) RETURNING "signatures"."space"',
+        '"signed_at" = now() ' +
+        'WHERE ("signatures"."space" = $3 AND "signatures"."core_hash" = $4) RETURNING "signatures"."space"',
     );
     expect(params).toEqual(['to', 'prof', 'app', 'from']);
     expect(matched).toBe(false);

@@ -123,7 +123,7 @@ describe('MySQL lowering of an update or delete whose statement reads the writte
       same: refusalOf(deleteLeaves('app'), twoDatabases),
     }).toEqual({
       other:
-        'DELETE FROM `app`.`task` WHERE (NOT EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `archive`.`task` AS `task_2` WHERE (`task_2`.`parentId` = `task`.`id`)))',
+        'DELETE FROM `app`.`task` WHERE NOT EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `archive`.`task` AS `task_2` WHERE `task_2`.`parentId` = `task`.`id`)',
       same: { ...refusal, message: refusal.message.replace('`task`', '`app`.`task`') },
     });
   });
@@ -157,13 +157,13 @@ describe('MySQL lowering of an update or delete whose statement reads the writte
       ),
     }).toEqual({
       update: {
-        sql: 'UPDATE `user` SET `email` = ?1 WHERE (EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE (`post`.`authorId` = `user`.`id`)))',
+        sql: 'UPDATE `user` SET `email` = ?1 WHERE EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE `post`.`authorId` = `user`.`id`)',
         params: [{ kind: 'literal', value: 'x' }],
       },
       delete:
-        'DELETE FROM `user` WHERE (EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE (`post`.`authorId` = `user`.`id`)))',
+        'DELETE FROM `user` WHERE EXISTS (SELECT `post`.`id` AS `_exists` FROM `post` AS `post` WHERE `post`.`authorId` = `user`.`id`)',
       select:
-        'SELECT `task`.`id` AS `id` FROM `task` WHERE (EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `task` AS `task_2` WHERE (`task_2`.`parentId` = `task`.`id`)))',
+        'SELECT `task`.`id` AS `id` FROM `task` WHERE EXISTS (SELECT `task_2`.`parentId` AS `_exists` FROM `task` AS `task_2` WHERE `task_2`.`parentId` = `task`.`id`)',
       derived:
         'SELECT `p`.`_exists` AS `id` FROM (SELECT `post`.`id` AS `_exists` FROM `post` AS `post`) AS `p`',
     });

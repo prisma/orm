@@ -212,7 +212,7 @@ describe('contributed collection methods', {
       const [plan] = captured;
       if (plan === undefined) throw new Error('the query sent no plan');
       expect(lower(plan).sql).toBe(
-        'SELECT "posts"."id" AS "id", "posts"."title" AS "title" FROM "public"."posts" WHERE (("posts"."embedding" <=> $1::vector) < $2) ORDER BY ("posts"."embedding" <=> $1::vector) ASC',
+        'SELECT "posts"."id" AS "id", "posts"."title" AS "title" FROM "public"."posts" WHERE ("posts"."embedding" <=> $1::vector) < $2 ORDER BY "posts"."embedding" <=> $1::vector ASC',
       );
     });
 

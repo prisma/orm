@@ -29,7 +29,7 @@ function statements(runtime: MockRuntime, contract: unknown = withReturningCapab
 }
 
 const postSet =
-  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = ("posts"."views" + 1)';
+  'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1';
 
 describe('updateFirst with a callback', () => {
   it('sets a plain value as a parameter and expressions as SQL in one UPDATE … RETURNING', async () => {
@@ -49,7 +49,7 @@ describe('updateFirst with a callback', () => {
       row: { id: 1, title: 'Draft' },
       statements: [
         {
-          sql: `${postSet} WHERE ("posts"."id" = $2) RETURNING "posts"."id", "posts"."title"`,
+          sql: `${postSet} WHERE "posts"."id" = $2 RETURNING "posts"."id", "posts"."title"`,
           params: ['Draft', 1],
         },
       ],
@@ -74,15 +74,15 @@ describe('updateFirst with a callback', () => {
       row: { id: 1, title: 'Draft' },
       statements: [
         {
-          sql: 'SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE ("posts"."id" = $1)',
+          sql: 'SELECT "posts"."id" AS "id" FROM "public"."posts" WHERE "posts"."id" = $1',
           params: [1],
         },
         {
-          sql: `${postSet} WHERE (("posts"."id" = $2) AND ("posts"."id" = $3))`,
+          sql: `${postSet} WHERE ("posts"."id" = $2 AND "posts"."id" = $3)`,
           params: ['Draft', 1, 1],
         },
         {
-          sql: 'SELECT "posts"."id" AS "id", "posts"."title" AS "title" FROM "public"."posts" WHERE ("posts"."id" = $1)',
+          sql: 'SELECT "posts"."id" AS "id", "posts"."title" AS "title" FROM "public"."posts" WHERE "posts"."id" = $1',
           params: [1],
         },
       ],
@@ -105,7 +105,7 @@ describe('updateFirst with a callback', () => {
       row: { id: 1, name: 'ada@example.com' },
       statements: [
         {
-          sql: 'UPDATE "public"."users" SET "name" = "users"."email" WHERE ("users"."id" = $1) RETURNING "users"."id", "users"."name"',
+          sql: 'UPDATE "public"."users" SET "name" = "users"."email" WHERE "users"."id" = $1 RETURNING "users"."id", "users"."name"',
           params: [1],
         },
         {
@@ -126,7 +126,7 @@ describe('updateFirst with a callback', () => {
     };
 
     const select =
-      'SELECT "users"."id" AS "id", "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = $1)';
+      'SELECT "users"."id" AS "id", "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = $1';
     const sent = { row: { id: 1, name: 'Ada' }, statements: [{ sql: select, params: [1] }] };
     expect([await run(true), await run(false)]).toEqual([sent, sent]);
   });
@@ -143,7 +143,7 @@ describe('updateFirst with a callback', () => {
 
     expect(statements(runtime, contract)).toEqual([
       {
-        sql: 'UPDATE "public"."event" SET "touchedBy" = "event"."revision", "revision" = $1 WHERE ("event"."id" = $2) RETURNING "event"."id", "event"."revision", "event"."touchedBy"',
+        sql: 'UPDATE "public"."event" SET "touchedBy" = "event"."revision", "revision" = $1 WHERE "event"."id" = $2 RETURNING "event"."id", "event"."revision", "event"."touchedBy"',
         params: [expect.any(String), 1],
       },
     ]);
@@ -205,7 +205,7 @@ describe('updateFirst with an expression in the object form', () => {
       row: { id: 1, title: 'Draft' },
       statements: [
         {
-          sql: 'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."user_id" WHERE ("posts"."id" = $2) RETURNING "posts"."id", "posts"."title"',
+          sql: 'UPDATE "public"."posts" SET "title" = $1, "views" = "posts"."user_id" WHERE "posts"."id" = $2 RETURNING "posts"."id", "posts"."title"',
           params: ['Draft', 1],
         },
       ],

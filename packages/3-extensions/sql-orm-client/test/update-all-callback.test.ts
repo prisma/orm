@@ -36,7 +36,7 @@ function statements(runtime: MockRuntime, contract: unknown = withReturningCapab
 }
 
 const postUpdate = {
-  sql: 'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = ("posts"."views" + 1) WHERE ("posts"."id" = $2)',
+  sql: 'UPDATE "public"."posts" SET "title" = $1, "user_id" = "posts"."views", "views" = "posts"."views" + 1 WHERE "posts"."id" = $2',
   params: ['Draft', 1],
 };
 
@@ -93,7 +93,7 @@ describe('updateAll and updateAndCount with a callback', () => {
 
     expect(statements(runtime, contract)).toEqual([
       {
-        sql: 'UPDATE "public"."event" SET "touchedBy" = "event"."revision", "id" = $1, "revision" = $2 WHERE ("event"."id" = $3)',
+        sql: 'UPDATE "public"."event" SET "touchedBy" = "event"."revision", "id" = $1, "revision" = $2 WHERE "event"."id" = $3',
         params: [2, expect.any(String), 1],
       },
     ]);

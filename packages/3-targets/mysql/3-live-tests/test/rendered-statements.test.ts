@@ -14,7 +14,7 @@ const postRow = { id: '1', title: 'Alpha', authorId: '1', posts: '[]' };
 /** Answers a select from `User`, `Post` or `Tick` with the stored rows it asks for by key, or one row, so a write that reads its rows back goes on. */
 const storedRows: Answer = (sql, params) => {
   if (!sql.startsWith('SELECT')) return [];
-  if (/ FROM `User` WHERE \(`User`\.`id` IN /.test(sql)) return params.map(userRow);
+  if (/ FROM `User` WHERE `User`\.`id` IN /.test(sql)) return params.map(userRow);
   if (/ FROM `User`/.test(sql)) return [{ ...userRow(1), posts: '[]' }];
   if (/ FROM `Post`/.test(sql)) return [postRow];
   if (/ FROM `Tick`/.test(sql)) return params.map((at) => ({ at, label: 'tick' }));

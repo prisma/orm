@@ -43,7 +43,7 @@ describe('postgis operations', () => {
       ['contains', 'ST_Contains({{self}}, {{arg0}})'],
       ['within', 'ST_Within({{self}}, {{arg0}})'],
       ['intersects', 'ST_Intersects({{self}}, {{arg0}})'],
-      ['intersectsBbox', '{{self}} && {{arg0}}'],
+      ['intersectsBbox', '({{self}} && {{arg0}})'],
     ];
 
     for (const [method, template] of cases) {

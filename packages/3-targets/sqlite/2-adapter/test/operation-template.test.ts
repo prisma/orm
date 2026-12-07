@@ -45,7 +45,7 @@ describe('SQLite operation templates', () => {
     const database = new DatabaseSync(':memory:');
     database.exec(`CREATE TABLE item (name TEXT NOT NULL); INSERT INTO item VALUES ('a');`);
 
-    expect(lowerSql(ast)).toBe(`SELECT ("item"."name" || '-$&-$''-$$-') AS "value" FROM "item"`);
+    expect(lowerSql(ast)).toBe(`SELECT "item"."name" || '-$&-$''-$$-' AS "value" FROM "item"`);
     expect(
       database
         .prepare(lowerSql(ast))
@@ -61,9 +61,7 @@ describe('SQLite operation templates', () => {
       LiteralExpr.of('!'),
     ]);
 
-    expect(lowerSql(ast)).toBe(
-      `SELECT ("item"."name" || '{{arg1}}' || '!') AS "value" FROM "item"`,
-    );
+    expect(lowerSql(ast)).toBe(`SELECT "item"."name" || '{{arg1}}' || '!' AS "value" FROM "item"`);
   });
 
   it('rejects a template that references a missing argument', () => {

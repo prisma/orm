@@ -9,7 +9,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           1,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`Author\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('body', \`notes__rows\`.\`body\`, 'summary', \`notes__rows\`.\`summary\`) ORDER BY \`notes__rows\`.\`notes__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`notes\` FROM (SELECT \`Note\`.\`body\` AS \`body\`, \`Note\`.\`summary\` AS \`summary\`, \`Note\`.\`id\` AS \`notes__order_0\` FROM \`Note\` WHERE (\`Note\`.\`authorId\` = \`Author\`.\`id\`) ORDER BY \`Note\`.\`id\` ASC) AS \`notes__rows\`) AS \`notes\` FROM \`Author\` WHERE (\`Author\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`Author\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('body', \`notes__rows\`.\`body\`, 'summary', \`notes__rows\`.\`summary\`) ORDER BY \`notes__rows\`.\`notes__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`notes\` FROM (SELECT \`Note\`.\`body\` AS \`body\`, \`Note\`.\`summary\` AS \`summary\`, \`Note\`.\`id\` AS \`notes__order_0\` FROM \`Note\` WHERE \`Note\`.\`authorId\` = \`Author\`.\`id\` ORDER BY \`Note\`.\`id\` ASC) AS \`notes__rows\`) AS \`notes\` FROM \`Author\` WHERE \`Author\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -20,7 +20,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           3,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT JSON_OBJECT('rows', \`posts__combine__rows\`.\`posts\`, 'count', \`posts__combine__count\`.\`posts\`) AS \`posts\` FROM (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`title\` ASC LIMIT 2) AS \`posts__rows\`) AS \`posts__combine__rows\` INNER JOIN (SELECT JSON_OBJECT('value', CAST(COUNT(*) AS CHAR)) AS \`posts\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`)) AS \`posts__combine__count\` ON TRUE) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` <= ?1) ORDER BY \`User\`.\`id\` ASC",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT JSON_OBJECT('rows', \`posts__combine__rows\`.\`posts\`, 'count', \`posts__combine__count\`.\`posts\`) AS \`posts\` FROM (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`title\` ASC LIMIT 2) AS \`posts__rows\`) AS \`posts__combine__rows\` INNER JOIN (SELECT JSON_OBJECT('value', CAST(COUNT(*) AS CHAR)) AS \`posts\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\`) AS \`posts__combine__count\` ON TRUE) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` <= ?1 ORDER BY \`User\`.\`id\` ASC",
       },
     ],
   },
@@ -31,7 +31,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           3,
         ],
-        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`, 'posts', \`author__rows\`.\`posts\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`email\` AS \`email\`, (SELECT JSON_OBJECT('value', CAST(COUNT(*) AS CHAR)) AS \`posts\` FROM \`Post\` AS \`Post_2\` WHERE (\`Post_2\`.\`authorId\` = \`User\`.\`id\`)) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = \`Post\`.\`authorId\`)) AS \`author__rows\`) AS \`author\` FROM \`Post\` WHERE (\`Post\`.\`id\` >= ?1) ORDER BY \`Post\`.\`id\` ASC",
+        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`, 'posts', \`author__rows\`.\`posts\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`email\` AS \`email\`, (SELECT JSON_OBJECT('value', CAST(COUNT(*) AS CHAR)) AS \`posts\` FROM \`Post\` AS \`Post_2\` WHERE \`Post_2\`.\`authorId\` = \`User\`.\`id\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = \`Post\`.\`authorId\`) AS \`author__rows\`) AS \`author\` FROM \`Post\` WHERE \`Post\`.\`id\` >= ?1 ORDER BY \`Post\`.\`id\` ASC",
       },
     ],
   },
@@ -42,7 +42,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           4,
         ],
-        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('role', \`author__rows\`.\`role\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = \`Post\`.\`authorId\`)) AS \`author__rows\`) AS \`author\` FROM \`Post\` WHERE (\`Post\`.\`id\` >= ?1) ORDER BY \`Post\`.\`id\` ASC",
+        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('role', \`author__rows\`.\`role\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = \`Post\`.\`authorId\`) AS \`author__rows\`) AS \`author\` FROM \`Post\` WHERE \`Post\`.\`id\` >= ?1 ORDER BY \`Post\`.\`id\` ASC",
       },
     ],
   },
@@ -53,7 +53,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           1,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`Account\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('id', CAST(\`events__rows\`.\`id\` AS CHAR), 'at', \`events__rows\`.\`at\`) ORDER BY \`events__rows\`.\`events__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`events\` FROM (SELECT \`Event\`.\`id\` AS \`id\`, \`Event\`.\`at\` AS \`at\`, \`Event\`.\`id\` AS \`events__order_0\` FROM \`Event\` WHERE (\`Event\`.\`accountId\` = \`Account\`.\`id\`) ORDER BY \`Event\`.\`id\` DESC) AS \`events__rows\`) AS \`events\` FROM \`Account\` WHERE (\`Account\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`Account\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('id', CAST(\`events__rows\`.\`id\` AS CHAR), 'at', \`events__rows\`.\`at\`) ORDER BY \`events__rows\`.\`events__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`events\` FROM (SELECT \`Event\`.\`id\` AS \`id\`, \`Event\`.\`at\` AS \`at\`, \`Event\`.\`id\` AS \`events__order_0\` FROM \`Event\` WHERE \`Event\`.\`accountId\` = \`Account\`.\`id\` ORDER BY \`Event\`.\`id\` DESC) AS \`events__rows\`) AS \`events\` FROM \`Account\` WHERE \`Account\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -64,13 +64,13 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           1,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`title\` DESC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`title\` DESC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`title\` ASC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`title\` ASC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -81,7 +81,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           1,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`title\` ASC LIMIT 1 OFFSET 1) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`title\` ASC LIMIT 1 OFFSET 1) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -92,31 +92,31 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', CAST(COUNT(*) AS CHAR)) AS \`posts\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`)) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', CAST(COUNT(*) AS CHAR)) AS \`posts\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', CAST(SUM(\`Post\`.\`id\`) AS CHAR)) AS \`posts\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`)) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', CAST(SUM(\`Post\`.\`id\`) AS CHAR)) AS \`posts\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', (CAST(SUM(\`Post\`.\`id\`) AS DOUBLE) / COUNT(\`Post\`.\`id\`))) AS \`posts\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`)) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', CAST(SUM(\`Post\`.\`id\`) AS DOUBLE) / COUNT(\`Post\`.\`id\`)) AS \`posts\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', MIN(\`Post\`.\`title\`)) AS \`posts\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`)) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', MIN(\`Post\`.\`title\`)) AS \`posts\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', MAX(\`Post\`.\`title\`)) AS \`posts\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`)) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT JSON_OBJECT('value', MAX(\`Post\`.\`title\`)) AS \`posts\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -127,13 +127,13 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           1,
         ],
-        "sql": "SELECT \`Account\`.\`id\` AS \`id\`, (SELECT JSON_OBJECT('value', CAST(SUM(\`Event\`.\`id\`) AS CHAR)) AS \`events\` FROM \`Event\` WHERE (\`Event\`.\`accountId\` = \`Account\`.\`id\`)) AS \`events\` FROM \`Account\` WHERE (\`Account\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`Account\`.\`id\` AS \`id\`, (SELECT JSON_OBJECT('value', CAST(SUM(\`Event\`.\`id\`) AS CHAR)) AS \`events\` FROM \`Event\` WHERE \`Event\`.\`accountId\` = \`Account\`.\`id\`) AS \`events\` FROM \`Account\` WHERE \`Account\`.\`id\` = ?1 LIMIT 1",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`Account\`.\`id\` AS \`id\`, (SELECT JSON_OBJECT('value', CAST(SUM(\`Event\`.\`id\`) AS CHAR)) AS \`events\` FROM \`Event\` WHERE (\`Event\`.\`accountId\` = \`Account\`.\`id\`)) AS \`events\` FROM \`Account\` WHERE (\`Account\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`Account\`.\`id\` AS \`id\`, (SELECT JSON_OBJECT('value', CAST(SUM(\`Event\`.\`id\`) AS CHAR)) AS \`events\` FROM \`Event\` WHERE \`Event\`.\`accountId\` = \`Account\`.\`id\`) AS \`events\` FROM \`Account\` WHERE \`Account\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -144,7 +144,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           2,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`, 'author', \`posts__rows\`.\`author\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`, 'posts', \`author__rows\`.\`posts\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User_2\`.\`email\` AS \`email\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('id', \`posts__rows_2\`.\`id\`) ORDER BY \`posts__rows_2\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post_2\`.\`id\` AS \`id\`, \`Post_2\`.\`id\` AS \`posts__order_0\` FROM \`Post\` AS \`Post_2\` WHERE (\`Post_2\`.\`authorId\` = \`User_2\`.\`id\`) ORDER BY \`Post_2\`.\`id\` DESC) AS \`posts__rows_2\`) AS \`posts\` FROM \`User\` AS \`User_2\` WHERE (\`User_2\`.\`id\` = \`Post\`.\`authorId\`)) AS \`author__rows\`) AS \`author\`, \`Post\`.\`id\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`id\` ASC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`, 'author', \`posts__rows\`.\`author\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`, 'posts', \`author__rows\`.\`posts\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User_2\`.\`email\` AS \`email\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('id', \`posts__rows_2\`.\`id\`) ORDER BY \`posts__rows_2\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post_2\`.\`id\` AS \`id\`, \`Post_2\`.\`id\` AS \`posts__order_0\` FROM \`Post\` AS \`Post_2\` WHERE \`Post_2\`.\`authorId\` = \`User_2\`.\`id\` ORDER BY \`Post_2\`.\`id\` DESC) AS \`posts__rows_2\`) AS \`posts\` FROM \`User\` AS \`User_2\` WHERE \`User_2\`.\`id\` = \`Post\`.\`authorId\`) AS \`author__rows\`) AS \`author\`, \`Post\`.\`id\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`id\` ASC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -153,7 +153,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
     "statements": [
       {
         "params": [],
-        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('id', \`author__rows\`.\`id\`, 'email', \`author__rows\`.\`email\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE (\`User\`.\`id\` = \`Post\`.\`authorId\`)) AS \`author__rows\`) AS \`author\` FROM \`Post\` ORDER BY \`Post\`.\`id\` ASC",
+        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('id', \`author__rows\`.\`id\`, 'email', \`author__rows\`.\`email\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE \`User\`.\`id\` = \`Post\`.\`authorId\`) AS \`author__rows\`) AS \`author\` FROM \`Post\` ORDER BY \`Post\`.\`id\` ASC",
       },
     ],
   },
@@ -162,7 +162,7 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
     "statements": [
       {
         "params": [],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`, 'author', \`posts__rows\`.\`author\`) ORDER BY \`posts__rows\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User_2\`.\`email\` AS \`email\` FROM \`User\` AS \`User_2\` WHERE (\`User_2\`.\`id\` = \`Post\`.\`authorId\`)) AS \`author__rows\`) AS \`author\`, \`Post\`.\`id\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`id\` DESC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` ORDER BY \`User\`.\`id\` ASC",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`id\` AS \`id\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`, 'author', \`posts__rows\`.\`author\`) ORDER BY \`posts__rows\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User_2\`.\`email\` AS \`email\` FROM \`User\` AS \`User_2\` WHERE \`User_2\`.\`id\` = \`Post\`.\`authorId\`) AS \`author__rows\`) AS \`author\`, \`Post\`.\`id\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`id\` DESC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` ORDER BY \`User\`.\`id\` ASC",
       },
     ],
   },
@@ -173,11 +173,11 @@ exports[`the statements MySQL live tests send > reads includes through the ORM 1
         "params": [
           1,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('authorId', \`posts__rows\`.\`authorId\`, 'id', \`posts__rows\`.\`id\`, 'title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`authorId\` AS \`authorId\`, \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`title\` DESC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('authorId', \`posts__rows\`.\`authorId\`, 'id', \`posts__rows\`.\`id\`, 'title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` DESC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`authorId\` AS \`authorId\`, \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\`, \`Post\`.\`title\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`title\` DESC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
       {
         "params": [],
-        "sql": "SELECT \`Post\`.\`authorId\` AS \`authorId\`, \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`, 'id', \`author__rows\`.\`id\`, 'role', \`author__rows\`.\`role\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = \`Post\`.\`authorId\`)) AS \`author__rows\`) AS \`author\` FROM \`Post\` ORDER BY \`Post\`.\`id\` ASC",
+        "sql": "SELECT \`Post\`.\`authorId\` AS \`authorId\`, \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', \`author__rows\`.\`email\`, 'id', \`author__rows\`.\`id\`, 'role', \`author__rows\`.\`role\`)), JSON_ARRAY()) AS \`author\` FROM (SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = \`Post\`.\`authorId\`) AS \`author__rows\`) AS \`author\` FROM \`Post\` ORDER BY \`Post\`.\`id\` ASC",
       },
     ],
   },
@@ -193,7 +193,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           2,
         ],
-        "sql": "SELECT COUNT(*) AS \`count\`, SUM(\`Post\`.\`authorId\`) AS \`total\`, (CAST(SUM(\`Post\`.\`authorId\`) AS DOUBLE) / COUNT(\`Post\`.\`authorId\`)) AS \`mean\`, MIN(\`Post\`.\`title\`) AS \`first\`, MAX(\`Post\`.\`title\`) AS \`last\` FROM \`Post\` WHERE (\`Post\`.\`id\` >= ?1)",
+        "sql": "SELECT COUNT(*) AS \`count\`, SUM(\`Post\`.\`authorId\`) AS \`total\`, CAST(SUM(\`Post\`.\`authorId\`) AS DOUBLE) / COUNT(\`Post\`.\`authorId\`) AS \`mean\`, MIN(\`Post\`.\`title\`) AS \`first\`, MAX(\`Post\`.\`title\`) AS \`last\` FROM \`Post\` WHERE \`Post\`.\`id\` >= ?1",
       },
     ],
   },
@@ -204,7 +204,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           9007199254740993n,
         ],
-        "sql": "SELECT \`id\` AS \`id\` FROM \`Counter\` WHERE ((\`Counter\`.\`big\` + 0) = ?1)",
+        "sql": "SELECT \`id\` AS \`id\` FROM \`Counter\` WHERE \`Counter\`.\`big\` + 0 = ?1",
       },
     ],
   },
@@ -215,7 +215,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           9007199254740993n,
         ],
-        "sql": "SELECT \`Counter\`.\`id\` AS \`id\`, \`Counter\`.\`big\` AS \`big\` FROM \`Counter\` WHERE (\`Counter\`.\`big\` = ?1) ORDER BY \`Counter\`.\`id\` ASC",
+        "sql": "SELECT \`Counter\`.\`id\` AS \`id\`, \`Counter\`.\`big\` AS \`big\` FROM \`Counter\` WHERE \`Counter\`.\`big\` = ?1 ORDER BY \`Counter\`.\`id\` ASC",
       },
     ],
   },
@@ -226,7 +226,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           "ADMIN",
         ],
-        "sql": "SELECT \`id\` AS \`id\`, \`email\` AS \`email\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1) ORDER BY \`id\` ASC",
+        "sql": "SELECT \`id\` AS \`id\`, \`email\` AS \`email\` FROM \`User\` WHERE \`User\`.\`role\` = ?1 ORDER BY \`id\` ASC",
       },
     ],
   },
@@ -238,7 +238,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
           "ADMIN",
           "Delta",
         ],
-        "sql": "SELECT \`email\` AS \`email\`, \`title\` AS \`title\` FROM \`User\` INNER JOIN (SELECT \`authorId\` AS \`authorId\`, \`title\` AS \`title\` FROM \`Post\` WHERE (\`Post\`.\`title\` = ?2)) AS \`titled\` ON (\`User\`.\`id\` = \`titled\`.\`authorId\`) WHERE (\`User\`.\`role\` = ?1)",
+        "sql": "SELECT \`email\` AS \`email\`, \`title\` AS \`title\` FROM \`User\` INNER JOIN (SELECT \`authorId\` AS \`authorId\`, \`title\` AS \`title\` FROM \`Post\` WHERE \`Post\`.\`title\` = ?2) AS \`titled\` ON \`User\`.\`id\` = \`titled\`.\`authorId\` WHERE \`User\`.\`role\` = ?1",
       },
     ],
   },
@@ -250,7 +250,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
           "b@example.com",
           "Beta",
         ],
-        "sql": "SELECT \`User\`.\`role\` AS \`role\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('title', \`posts__rows\`.\`title\`)), JSON_ARRAY()) AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE ((\`Post\`.\`authorId\` = \`User\`.\`id\`) AND (\`Post\`.\`title\` = ?2))) AS \`posts__rows\`) AS \`posts\` FROM (SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, ROW_NUMBER() OVER (PARTITION BY \`User\`.\`role\` ORDER BY \`User\`.\`role\` ASC) AS \`__prisma_distinct_rn\` FROM \`User\` WHERE (\`User\`.\`email\` = ?1)) AS \`User\` WHERE (\`User\`.\`__prisma_distinct_rn\` = 1)",
+        "sql": "SELECT \`User\`.\`role\` AS \`role\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('title', \`posts__rows\`.\`title\`)), JSON_ARRAY()) AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\` AND \`Post\`.\`title\` = ?2)) AS \`posts__rows\`) AS \`posts\` FROM (SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, ROW_NUMBER() OVER (PARTITION BY \`User\`.\`role\` ORDER BY \`User\`.\`role\` ASC) AS \`__prisma_distinct_rn\` FROM \`User\` WHERE \`User\`.\`email\` = ?1) AS \`User\` WHERE \`User\`.\`__prisma_distinct_rn\` = 1",
       },
     ],
   },
@@ -274,7 +274,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           "ADMIN",
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE (\`User\`.\`role\` = ?1) ORDER BY \`User\`.\`email\` ASC LIMIT 2",
+        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE \`User\`.\`role\` = ?1 ORDER BY \`User\`.\`email\` ASC LIMIT 2",
       },
     ],
   },
@@ -285,7 +285,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           3,
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -306,7 +306,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
           "Beta",
           "ADMIN",
         ],
-        "sql": "SELECT \`email\` AS \`email\`, \`title\` AS \`title\` FROM \`User\` INNER JOIN \`Post\` ON ((\`User\`.\`id\` = \`Post\`.\`authorId\`) AND (\`User\`.\`role\` = ?2)) WHERE (\`Post\`.\`title\` = ?1)",
+        "sql": "SELECT \`email\` AS \`email\`, \`title\` AS \`title\` FROM \`User\` INNER JOIN \`Post\` ON (\`User\`.\`id\` = \`Post\`.\`authorId\` AND \`User\`.\`role\` = ?2) WHERE \`Post\`.\`title\` = ?1",
       },
     ],
   },
@@ -336,7 +336,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1) LIMIT 1",
+        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE \`User\`.\`id\` = ?1 LIMIT 1",
       },
     ],
   },
@@ -355,13 +355,13 @@ exports[`the statements MySQL live tests send > runs raw SQL 1`] = `
           "ADMIN",
           14,
         ],
-        "sql": "INSERT INTO Post (id, title, authorId) SELECT c.id, CONCAT(?1, c.title), c.authorId FROM (SELECT (\`Post\`.\`id\` + ?2) AS \`id\`, \`Post\`.\`title\` AS \`title\`, \`Post\`.\`authorId\` AS \`authorId\` FROM \`Post\` INNER JOIN \`User\` ON (\`User\`.\`id\` = \`Post\`.\`authorId\`) WHERE (\`User\`.\`role\` = ?3)) AS c WHERE c.id < ?4",
+        "sql": "INSERT INTO Post (id, title, authorId) SELECT c.id, CONCAT(?1, c.title), c.authorId FROM (SELECT \`Post\`.\`id\` + ?2 AS \`id\`, \`Post\`.\`title\` AS \`title\`, \`Post\`.\`authorId\` AS \`authorId\` FROM \`Post\` INNER JOIN \`User\` ON \`User\`.\`id\` = \`Post\`.\`authorId\` WHERE \`User\`.\`role\` = ?3) AS c WHERE c.id < ?4",
       },
       {
         "params": [
           10,
         ],
-        "sql": "SELECT \`id\` AS \`id\`, \`title\` AS \`title\`, \`authorId\` AS \`authorId\` FROM \`Post\` WHERE (\`Post\`.\`id\` > ?1) ORDER BY \`id\` ASC",
+        "sql": "SELECT \`id\` AS \`id\`, \`title\` AS \`title\`, \`authorId\` AS \`authorId\` FROM \`Post\` WHERE \`Post\`.\`id\` > ?1 ORDER BY \`id\` ASC",
       },
     ],
   },
@@ -446,7 +446,7 @@ exports[`the statements MySQL live tests send > runs work in transactions 1`] = 
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
     ],
   },
@@ -465,7 +465,7 @@ exports[`the statements MySQL live tests send > runs work in transactions 1`] = 
         "params": [
           10,
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
       {
         "params": [
@@ -479,7 +479,7 @@ exports[`the statements MySQL live tests send > runs work in transactions 1`] = 
         "params": [
           11,
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`id\` AS \`id\`, \`User\`.\`email\` AS \`email\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
     ],
   },
@@ -502,7 +502,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
     ],
   },
@@ -523,7 +523,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
           "2024-01-02 03:04:05.678",
           "2024-01-02 03:04:05.123",
         ],
-        "sql": "SELECT \`Tick\`.\`at\` AS \`at\`, \`Tick\`.\`label\` AS \`label\` FROM \`Tick\` WHERE (\`Tick\`.\`at\` IN (?1, ?2))",
+        "sql": "SELECT \`Tick\`.\`at\` AS \`at\`, \`Tick\`.\`label\` AS \`label\` FROM \`Tick\` WHERE \`Tick\`.\`at\` IN (?1, ?2)",
       },
     ],
   },
@@ -537,18 +537,18 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
       },
       {
         "params": 500,
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, …",
-        "sqlLength": 3006,
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?…",
+        "sqlLength": 3004,
       },
       {
         "params": 500,
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, …",
-        "sqlLength": 3006,
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?…",
+        "sqlLength": 3004,
       },
       {
         "params": 200,
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, …",
-        "sqlLength": 1206,
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?…",
+        "sqlLength": 1204,
       },
     ],
   },
@@ -571,7 +571,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
           10,
           11,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` IN (?1, ?2))",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` IN (?1, ?2)",
       },
       {
         "params": [
@@ -584,7 +584,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
     ],
   },
@@ -620,7 +620,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
       {
         "params": [
@@ -633,7 +633,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           1,
         ],
-        "sql": "SELECT \`Post\`.\`authorId\` AS \`authorId\`, \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE (\`Post\`.\`id\` = ?1)",
+        "sql": "SELECT \`Post\`.\`authorId\` AS \`authorId\`, \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE \`Post\`.\`id\` = ?1",
       },
     ],
   },
@@ -652,7 +652,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           0,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
     ],
   },
@@ -678,7 +678,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           1,
         ],
-        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`id\` AS \`posts__order_0\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\`) ORDER BY \`Post\`.\`id\` ASC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, (SELECT CASE WHEN COUNT(*) = 0 THEN JSON_ARRAY() ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_OBJECT('title', \`posts__rows\`.\`title\`) ORDER BY \`posts__rows\`.\`posts__order_0\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\`, \`Post\`.\`id\` AS \`posts__order_0\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = \`User\`.\`id\` ORDER BY \`Post\`.\`id\` ASC) AS \`posts__rows\`) AS \`posts\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
     ],
   },
@@ -689,7 +689,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           1,
         ],
-        "sql": "SELECT \`Post\`.\`id\` AS \`id\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = ?1)",
+        "sql": "SELECT \`Post\`.\`id\` AS \`id\` FROM \`Post\` WHERE \`Post\`.\`authorId\` = ?1",
       },
       {
         "params": [
@@ -697,32 +697,32 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
           1,
           1,
         ],
-        "sql": "UPDATE \`Post\` SET \`title\` = ?1 WHERE ((\`Post\`.\`authorId\` = ?2) AND (\`Post\`.\`id\` = ?3))",
+        "sql": "UPDATE \`Post\` SET \`title\` = ?1 WHERE (\`Post\`.\`authorId\` = ?2 AND \`Post\`.\`id\` = ?3)",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE (\`Post\`.\`id\` = ?1)",
+        "sql": "SELECT \`Post\`.\`id\` AS \`id\`, \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE \`Post\`.\`id\` = ?1",
       },
       {
         "params": [
           "Edited",
         ],
-        "sql": "SELECT \`Post\`.\`id\` AS \`id\` FROM \`Post\` WHERE (\`Post\`.\`title\` = ?1) ORDER BY \`Post\`.\`id\` ASC",
+        "sql": "SELECT \`Post\`.\`id\` AS \`id\` FROM \`Post\` WHERE \`Post\`.\`title\` = ?1 ORDER BY \`Post\`.\`id\` ASC",
       },
       {
         "params": [
           "Edited",
           1,
         ],
-        "sql": "DELETE FROM \`Post\` WHERE ((\`Post\`.\`title\` = ?1) AND (\`Post\`.\`id\` = ?2))",
+        "sql": "DELETE FROM \`Post\` WHERE (\`Post\`.\`title\` = ?1 AND \`Post\`.\`id\` = ?2)",
       },
       {
         "params": [
           2,
         ],
-        "sql": "DELETE FROM \`Post\` WHERE (\`Post\`.\`authorId\` = ?1)",
+        "sql": "DELETE FROM \`Post\` WHERE \`Post\`.\`authorId\` = ?1",
       },
       {
         "params": [],
@@ -737,7 +737,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`id\` AS \`id\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
       {
         "params": [
@@ -745,13 +745,13 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
           1,
           1,
         ],
-        "sql": "UPDATE \`User\` SET \`role\` = ?1 WHERE ((\`User\`.\`id\` = ?2) AND (\`User\`.\`id\` = ?3))",
+        "sql": "UPDATE \`User\` SET \`role\` = ?1 WHERE (\`User\`.\`id\` = ?2 AND \`User\`.\`id\` = ?3)",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
       {
         "params": [
@@ -765,7 +765,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           "a@example.com",
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`email\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
       },
       {
         "params": [
@@ -778,27 +778,27 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           "b@example.com",
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`email\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
       },
       {
         "params": [
           "ADMIN",
           "USER",
         ],
-        "sql": "UPDATE \`User\` SET \`role\` = ?1 WHERE (\`User\`.\`role\` = ?2)",
+        "sql": "UPDATE \`User\` SET \`role\` = ?1 WHERE \`User\`.\`role\` = ?2",
       },
       {
         "params": [
           1,
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`id\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`id\` = ?1",
       },
       {
         "params": [
           1,
           1,
         ],
-        "sql": "DELETE FROM \`User\` WHERE ((\`User\`.\`id\` = ?1) AND (\`User\`.\`id\` = ?2))",
+        "sql": "DELETE FROM \`User\` WHERE (\`User\`.\`id\` = ?1 AND \`User\`.\`id\` = ?2)",
       },
       {
         "params": [],
@@ -821,7 +821,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           "B@Example.com",
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE (\`User\`.\`email\` = ?1)",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
       },
     ],
   },

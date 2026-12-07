@@ -105,7 +105,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
         );
 
         expect(byIds.sql).toBe(
-          'SELECT "id" AS "id", "name" AS "name" FROM "public"."company" WHERE ("company"."id" = ANY($1::int8[])) ORDER BY "id" ASC',
+          'SELECT "id" AS "id", "name" AS "name" FROM "public"."company" WHERE "company"."id" = ANY($1::int8[]) ORDER BY "id" ASC',
         );
         expect(await byIds.query(runtime, { ids: [] })).toEqual([]);
         expect(await byIds.query(runtime, { ids: [2n] })).toEqual([{ id: 2n, name: 'Globex' }]);
@@ -133,7 +133,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
             .build(),
         );
 
-        expect(notIds.sql).toContain('WHERE ("company"."id" <> ALL($1::int8[]))');
+        expect(notIds.sql).toContain('WHERE "company"."id" <> ALL($1::int8[])');
         expect(await notIds.query(runtime, { ids: [] })).toEqual([
           { id: 1n },
           { id: 2n },
@@ -212,7 +212,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
             .build(),
         );
 
-        expect(tagged.sql).toContain('WHERE ($1 = ANY("company"."tags"))');
+        expect(tagged.sql).toContain('WHERE $1 = ANY("company"."tags")');
         expect(await tagged.query(runtime, { tag: 'blue' })).toEqual([{ id: 1n }]);
         expect(await tagged.query(runtime, { tag: 'purple' })).toEqual([]);
       });
@@ -236,7 +236,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
             .build(),
         );
 
-        expect(tagged.sql).toContain('WHERE ($1 = ANY("company"."tags"))');
+        expect(tagged.sql).toContain('WHERE $1 = ANY("company"."tags")');
         expect(await tagged.query(runtime, { tag: 'blue' })).toEqual([{ id: 10n }]);
       });
     },
@@ -381,7 +381,7 @@ describe('a prepared list parameter on PostgreSQL', () => {
           .orderBy('id')
           .build();
 
-        expect(db.toSql(equal).sql).toContain('WHERE ("company"."tags" = $1::text[])');
+        expect(db.toSql(equal).sql).toContain('WHERE "company"."tags" = $1::text[]');
         expect(await runtime.query(equal)).toEqual([{ id: 1n }]);
         expect(await runtime.query(unequal)).toEqual([{ id: 1n }, { id: beyondDoublePrecision }]);
       });

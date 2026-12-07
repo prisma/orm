@@ -102,8 +102,8 @@ describe('in and notIn with a list expression', () => {
       render(selectWhere(BinaryExpr.in(id, list('pg/int8@1')))),
       render(selectWhere(BinaryExpr.notIn(id, list('pg/int8@1')))),
     ]).toEqual([
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."id" = ANY($1::int8[]))',
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."id" <> ALL($1::int8[]))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" = ANY($1::int8[])',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" <> ALL($1::int8[])',
     ]);
   });
 
@@ -113,7 +113,7 @@ describe('in and notIn with a list expression', () => {
     );
 
     expect(render(ast)).toBe(
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = ANY("item"."codes"))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY("item"."codes")',
     );
   });
 
@@ -127,7 +127,7 @@ describe('in and notIn with a list expression', () => {
     });
 
     expect(render(selectWhere(BinaryExpr.in(lower, list('pg/text@1'))))).toBe(
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ((lower("item"."code")) = ANY($1::text[]))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE (lower("item"."code")) = ANY($1::text[])',
     );
   });
 
@@ -141,8 +141,8 @@ describe('in and notIn with a list expression', () => {
       render(selectWhere(BinaryExpr.in(notExists, list('pg/bool@1')))),
       render(selectWhere(BinaryExpr.in(notExists, ListExpression.of([flag(true)])))),
     ]).toEqual([
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ((NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) = ANY($1::bool[]))',
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ((NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) IN ($1))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE (NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) = ANY($1::bool[])',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE (NOT EXISTS (SELECT "item"."id" AS "id" FROM "item")) IN ($1)',
     ]);
   });
 
@@ -150,7 +150,7 @@ describe('in and notIn with a list expression', () => {
     const flag = ColumnRef.of('item', 'flag');
 
     expect(render(selectWhere(BinaryExpr.eq(flag, NullCheckExpr.isNull(id))))).toBe(
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."flag" = ("item"."id" IS NULL))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."flag" = ("item"."id" IS NULL)',
     );
   });
 
@@ -171,8 +171,8 @@ describe('in and notIn with a list expression', () => {
       render(selectWhere(BinaryExpr.eq(ColumnRef.of('item', 'code'), lower))),
       render(selectWhere(BinaryExpr.eq(ColumnRef.of('item', 'code'), schema))),
     ]).toEqual([
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = (lower("item"."code")))',
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = (current_schema()))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = lower("item"."code")',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = current_schema()',
     ]);
   });
 
@@ -185,8 +185,8 @@ describe('in and notIn with a list expression', () => {
       render(selectWhere(BinaryExpr.eq(flag, AndExpr.of([one, two])))),
       render(selectWhere(BinaryExpr.eq(OrExpr.of([one, two]), flag))),
     ]).toEqual([
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."flag" = (("item"."id" = $1) AND ("item"."id" = $2)))',
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ((("item"."id" = $1) OR ("item"."id" = $2)) = "item"."flag")',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."flag" = ("item"."id" = $1 AND "item"."id" = $2)',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."id" = $1 OR "item"."id" = $2) = "item"."flag"',
     ]);
   });
 
@@ -205,8 +205,8 @@ describe('in and notIn with a list expression', () => {
     );
 
     expect([render(fixed), render(subquery)]).toEqual([
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."id" IN ($1))',
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."id" IN (SELECT "item"."id" AS "id" FROM "item"))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" IN ($1)',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" IN (SELECT "item"."id" AS "id" FROM "item")',
     ]);
   });
 
@@ -244,8 +244,8 @@ describe('a cast of a char or bit parameter names its type without a length', ()
         selectWhere(BinaryExpr.in(ColumnRef.of('item', 'code'), list('pg/bit@1', { length: 3 }))),
       ),
     ]).toEqual([
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = ANY($1::bpchar[]))',
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = ANY($1::varbit[]))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY($1::bpchar[])',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY($1::varbit[])',
     ]);
   });
 
@@ -270,13 +270,13 @@ describe('a cast of a char or bit parameter names its type without a length', ()
     });
 
     expect(render(selectWhere(BinaryExpr.in(ColumnRef.of('item', 'code'), statuses)))).toBe(
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = ANY($1::"user_role"[]))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = ANY($1::"user_role"[])',
     );
   });
 
   it('keeps the read-as cast of a money list', () => {
     expect(render(selectWhere(BinaryExpr.in(id, list('pg/money@1'))))).toBe(
-      'SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."id" = ANY($1::numeric[]::money[]))',
+      'SELECT "item"."id" AS "id" FROM "item" WHERE "item"."id" = ANY($1::numeric[]::money[])',
     );
   });
 
@@ -288,6 +288,6 @@ describe('a cast of a char or bit parameter names its type without a length', ()
       ),
     );
 
-    expect(render(ast)).toBe('SELECT "item"."id" AS "id" FROM "item" WHERE ("item"."code" = $1)');
+    expect(render(ast)).toBe('SELECT "item"."id" AS "id" FROM "item" WHERE "item"."code" = $1');
   });
 });

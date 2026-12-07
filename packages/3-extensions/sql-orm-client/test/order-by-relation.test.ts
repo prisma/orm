@@ -75,7 +75,7 @@ describe('orderBy through a to-one relation', () => {
       OrderByItem.asc(ColumnRef.of('posts', 'id')),
     ]);
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "posts"."id" AS "id" FROM "public"."posts" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = "posts"."user_id")) ASC, "posts"."id" ASC"`,
+      `"SELECT "posts"."id" AS "id" FROM "public"."posts" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC, "posts"."id" ASC"`,
     );
   });
 
@@ -96,7 +96,7 @@ describe('orderBy through a to-one relation', () => {
       ),
     ]);
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT "users_2"."name" AS "name" FROM "public"."users" AS "users_2" WHERE ("users_2"."id" = "users"."invited_by_id")) DESC NULLS LAST"`,
+      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT "users_2"."name" AS "name" FROM "public"."users" AS "users_2" WHERE "users_2"."id" = "users"."invited_by_id") DESC NULLS LAST"`,
     );
   });
 });
@@ -181,7 +181,7 @@ describe('orderBy a to-many relation count', () => {
       ),
     ]);
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id")) DESC"`,
+      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE "posts"."user_id" = "users"."id") DESC"`,
     );
   });
 
@@ -212,7 +212,7 @@ describe('orderBy a to-many relation count', () => {
     ]);
     expect(plan.params).toEqual([10]);
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $1))) DESC"`,
+      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id" AND "posts"."views" > $1)) DESC"`,
     );
   });
 
@@ -227,7 +227,7 @@ describe('orderBy a to-many relation count', () => {
 
     expect(plan.params).toEqual(['a', 10]);
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id" FROM "public"."users" WHERE ("users"."name" = $1) ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE (("posts"."user_id" = "users"."id") AND ("posts"."views" > $2))) DESC"`,
+      `"SELECT "users"."id" AS "id" FROM "public"."users" WHERE "users"."name" = $1 ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id" AND "posts"."views" > $2)) DESC"`,
     );
   });
 
@@ -273,7 +273,7 @@ describe('orderBy a to-many relation count', () => {
       ),
     ]);
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."tags" INNER JOIN "public"."user_tags" ON ("user_tags"."tag_id" = "tags"."id") WHERE ("user_tags"."user_id" = "users"."id")) ASC"`,
+      `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."tags" INNER JOIN "public"."user_tags" ON "user_tags"."tag_id" = "tags"."id" WHERE "user_tags"."user_id" = "users"."id") ASC"`,
     );
   });
 });
@@ -304,7 +304,7 @@ describe('orderBy a relation inside an include', () => {
     const plan = compileSelectWithIncludes(baseContract, getTestAggregates(), 'User', state);
 
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "users"."address" AS "address", "users"."email" AS "email", "users"."id" AS "id", "users"."invited_by_id" AS "invited_by_id", "users"."name" AS "name", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id") ORDER BY "posts__rows"."posts__order_0" DESC), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id", (SELECT COUNT(*) AS "count" FROM "public"."comments" WHERE ("comments"."post_id" = "posts"."id")) AS "posts__order_0" FROM "public"."posts" WHERE ("posts"."user_id" = "users"."id") ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."comments" WHERE ("comments"."post_id" = "posts"."id")) DESC) AS "posts__rows") AS "posts" FROM "public"."users""`,
+      `"SELECT "users"."address" AS "address", "users"."email" AS "email", "users"."id" AS "id", "users"."invited_by_id" AS "invited_by_id", "users"."name" AS "name", (SELECT coalesce(json_agg(json_build_object('id', "posts__rows"."id") ORDER BY "posts__rows"."posts__order_0" DESC), json_build_array()) AS "posts" FROM (SELECT "posts"."id" AS "id", (SELECT COUNT(*) AS "count" FROM "public"."comments" WHERE "comments"."post_id" = "posts"."id") AS "posts__order_0" FROM "public"."posts" WHERE "posts"."user_id" = "users"."id" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."comments" WHERE "comments"."post_id" = "posts"."id") DESC) AS "posts__rows") AS "posts" FROM "public"."users""`,
     );
   });
 
@@ -317,7 +317,7 @@ describe('orderBy a relation inside an include', () => {
     const plan = compileSelectWithIncludes(baseContract, getTestAggregates(), 'User', state);
 
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "users"."address" AS "address", "users"."email" AS "email", "users"."id" AS "id", "users"."invited_by_id" AS "invited_by_id", "users"."name" AS "name", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id") ORDER BY "invitedUsers__rows"."invitedUsers__order_0" ASC), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id", (SELECT "users_3"."name" AS "name" FROM "public"."users" AS "users_3" WHERE ("users_3"."id" = "users_2"."invited_by_id")) AS "invitedUsers__order_0" FROM "public"."users" AS "users_2" WHERE ("users_2"."invited_by_id" = "users"."id") ORDER BY (SELECT "users_3"."name" AS "name" FROM "public"."users" AS "users_3" WHERE ("users_3"."id" = "users_2"."invited_by_id")) ASC) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users""`,
+      `"SELECT "users"."address" AS "address", "users"."email" AS "email", "users"."id" AS "id", "users"."invited_by_id" AS "invited_by_id", "users"."name" AS "name", (SELECT coalesce(json_agg(json_build_object('id', "invitedUsers__rows"."id") ORDER BY "invitedUsers__rows"."invitedUsers__order_0" ASC), json_build_array()) AS "invitedUsers" FROM (SELECT "users_2"."id" AS "id", (SELECT "users_3"."name" AS "name" FROM "public"."users" AS "users_3" WHERE "users_3"."id" = "users_2"."invited_by_id") AS "invitedUsers__order_0" FROM "public"."users" AS "users_2" WHERE "users_2"."invited_by_id" = "users"."id" ORDER BY (SELECT "users_3"."name" AS "name" FROM "public"."users" AS "users_3" WHERE "users_3"."id" = "users_2"."invited_by_id") ASC) AS "invitedUsers__rows") AS "invitedUsers" FROM "public"."users""`,
     );
   });
 });
@@ -336,7 +336,7 @@ describe('orderBy a relation under a paginated aggregate', () => {
     );
 
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."views" AS "views" FROM "public"."posts" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = "posts"."user_id")) ASC LIMIT 2) AS "posts""`,
+      `"SELECT SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."views" AS "views" FROM "public"."posts" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC LIMIT 2) AS "posts""`,
     );
   });
 });
@@ -358,7 +358,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
     );
 
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."views" AS "views" FROM (SELECT "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = "posts"."user_id")) AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = "posts"."user_id")) ASC NULLS LAST) AS "__prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE ("posts"."__prisma_distinct_rn" = 1) ORDER BY "posts"."__order_0" ASC NULLS LAST LIMIT 2) AS "posts""`,
+      `"SELECT SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."views" AS "views" FROM (SELECT "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC NULLS LAST) AS "__prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE "posts"."__prisma_distinct_rn" = 1 ORDER BY "posts"."__order_0" ASC NULLS LAST LIMIT 2) AS "posts""`,
     );
   });
 
@@ -377,7 +377,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
     );
 
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "posts"."user_id" AS "user_id", SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = "posts"."user_id")) AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE ("users"."id" = "posts"."user_id")) ASC) AS "__prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE ("posts"."__prisma_distinct_rn" = 1) ORDER BY "posts"."__order_0" ASC) AS "posts" GROUP BY "posts"."user_id""`,
+      `"SELECT "posts"."user_id" AS "user_id", SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC) AS "__prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE "posts"."__prisma_distinct_rn" = 1 ORDER BY "posts"."__order_0" ASC) AS "posts" GROUP BY "posts"."user_id""`,
     );
   });
 });
