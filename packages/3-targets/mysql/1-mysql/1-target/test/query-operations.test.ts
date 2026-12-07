@@ -86,4 +86,18 @@ describe('the MySQL arithmetic operations', () => {
       expect(result.returnType).toEqual({ codecId, nullable: true, codec: { codecId } });
     },
   );
+
+  it('divide returns a bare decimal for a decimal column, without the column precision and scale', () => {
+    const price = new ExpressionImpl(ColumnRef.of('t', 'price'), {
+      codecId: 'mysql/decimal@1' as const,
+      nullable: false as const,
+      codec: { codecId: 'mysql/decimal@1', typeParams: { precision: 10, scale: 2 } },
+    });
+
+    expect(operations.divide.impl(price, 3).returnType).toEqual({
+      codecId: 'mysql/decimal@1',
+      nullable: false,
+      codec: { codecId: 'mysql/decimal@1' },
+    });
+  });
 });

@@ -40,7 +40,7 @@ export function numericOperationEntry<
   ResultCodecIds extends Readonly<Record<string, string>> = SameCodecIds<NumericCodecId<CT>>,
 >(
   node: (self: AnyExpression, other: AnyExpression) => AnyExpression,
-  resultCodecId?: (codecId: string) => string,
+  resultCodecId?: (codecId: string) => string | undefined,
 ): NumericOperationEntry<CT, ResultCodecIds> {
   const impl = (self: Expression<ScopeField>, other: unknown): Expression<ScopeField> => {
     const codecId = resultCodecId?.(self.returnType.codecId);
@@ -49,12 +49,7 @@ export function numericOperationEntry<
       returnType: {
         codecId: codecId ?? self.returnType.codecId,
         nullable: self.returnType.nullable || (isExpression(other) && other.returnType.nullable),
-        ...ifDefined(
-          'codec',
-          codecId === undefined || codecId === self.returnType.codecId
-            ? self.returnType.codec
-            : { codecId },
-        ),
+        ...ifDefined('codec', codecId === undefined ? self.returnType.codec : { codecId }),
       },
       buildAst: () => ast,
     };

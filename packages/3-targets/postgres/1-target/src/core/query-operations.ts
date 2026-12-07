@@ -177,7 +177,7 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     multiply: numericOperationEntry((self, other) => new BinaryExpr('multiply', self, other)),
     divide: numericOperationEntry(
       (self, other) => new BinaryExpr('divide', self, other),
-      (codecId) => (codecId === PG_UNBOUNDED_INT_CODEC_ID ? PG_NUMERIC_CODEC_ID : codecId),
+      (codecId) => (codecId === PG_UNBOUNDED_INT_CODEC_ID ? PG_NUMERIC_CODEC_ID : undefined),
     ),
     ilike: {
       self: { traits: ['textual'] },

@@ -88,10 +88,10 @@ describe('numericOperationEntry', () => {
     );
   });
 
-  it('keeps the first argument codec reference, type parameters included, when the result codec a target gives is the same', () => {
+  it('keeps the first argument codec reference, type parameters included, where the target gives no result codec for it', () => {
     const quotient = numericOperationEntry<CT>(
       (self, other) => new BinaryExpr('divide', self, other),
-      (id) => id,
+      () => undefined,
     );
     const price = new ExpressionImpl(ColumnRef.of('item', 'price'), numeric);
 
