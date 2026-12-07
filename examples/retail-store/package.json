@@ -36,7 +36,7 @@
     "lucide-react": "^1.28.0",
     "mongodb": "catalog:",
     "next": "^16.4.5",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.34",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.6.0",

@@ -24,14 +24,14 @@
     "@prisma/orm-postgres": "workspace:8.0.0-rc.28",
     "@prisma/orm-target-postgres": "workspace:8.0.0-rc.28",
     "@prisma/orm-toolchain": "workspace:8.0.0-rc.28",
-    "@react-router/node": "^8.5.1",
-    "@react-router/serve": "^8.5.1",
+    "@react-router/node": "^8.5.3",
+    "@react-router/serve": "^8.5.3",
     "dotenv": "^17.4.2",
-    "isbot": "^5.2.3",
+    "isbot": "^5.2.5",
     "pg": "catalog:",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.3.1"
+    "react-router": "^8.5.3"
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
@@ -45,7 +45,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "pathe": "^2.0.3",
-    "temporal-polyfill": "^1.0.8",
+    "temporal-polyfill": "^1.0.9",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-tsconfig-paths": "^6.1.1",

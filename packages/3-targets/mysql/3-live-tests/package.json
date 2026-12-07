@@ -33,7 +33,7 @@
     "@prisma/cli-engine": "0.10.4",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
-    "temporal-polyfill": "^1.0.8",
+    "temporal-polyfill": "^1.0.9",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

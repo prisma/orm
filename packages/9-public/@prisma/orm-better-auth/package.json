@@ -41,10 +41,10 @@
     "@repo/tsdown": "workspace:8.0.0-rc.28",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "pathe": "^2.0.3",
     "pg": "catalog:",
-    "temporal-polyfill": "^1.0.8",
+    "temporal-polyfill": "^1.0.9",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -24,7 +24,7 @@
     "@prisma/orm-postgres": "workspace:8.0.0-rc.28",
     "@prisma/orm-target-postgres": "workspace:8.0.0-rc.28",
     "@prisma/orm-toolchain": "workspace:8.0.0-rc.28",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "dotenv": "^17.4.2",
     "next": "^16.4.5",
     "pg": "catalog:",
