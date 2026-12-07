@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { integerNumberColumn } from '@internal/adapter-sqlite/column-types';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import sqlite from '@internal/sqlite/runtime';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
@@ -26,7 +32,10 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
   `);
   database.close();
   const db = sqlite({
-    contract: defineContract({ models: { Post } }),
+    contract: defineContract({
+      models: { Post },
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+    }),
     path,
     verifyContractSignature: false,
   });
