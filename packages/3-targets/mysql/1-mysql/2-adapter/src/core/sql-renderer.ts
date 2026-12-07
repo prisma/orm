@@ -91,6 +91,14 @@ const GROUP_CONCAT_HINT = '/*+ SET_VAR(group_concat_max_len = 4294967295) */';
 /** MySQL's documented way to write an `OFFSET` with no `LIMIT`: the largest row count it takes. */
 const NO_LIMIT = '18446744073709551615';
 
+const ARITHMETIC_OPERATORS: Readonly<Record<string, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+  integerDivide: 'DIV',
+};
+
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
   eq: '=',
   neq: '<>',
@@ -102,11 +110,6 @@ const BINARY_OPERATORS: Readonly<Record<string, string>> = {
   like: 'LIKE',
   in: 'IN',
   notIn: 'NOT IN',
-  add: '+',
-  subtract: '-',
-  multiply: '*',
-  divide: '/',
-  integerDivide: 'DIV',
 };
 
 /** Text that is not JSON, written in place of an array MySQL could not build because it is larger than a packet, so the cast fails. MySQL's error does not show this text: the user sees `Invalid JSON text in argument 1 to function cast_as_json`, which names neither the include nor the packet size. The text counts the rows only so that MySQL evaluates it when it is reached, not while preparing the statement. */
@@ -128,6 +131,36 @@ function nodeKind(value: unknown): string {
 
 function invalid(node: string, message: string): Error {
   return mysqlError('RUNTIME.AST_INVALID', message, { meta: { node } });
+}
+
+/** Whether an operand must be parenthesised before an operator is written after it. A new expression kind fails to compile here until someone decides. */
+function needsGrouping(expr: AnyExpression): boolean {
+  switch (expr.kind) {
+    case 'operation':
+    case 'subquery':
+      return true;
+    case 'column-ref':
+    case 'identifier-ref':
+    case 'aggregate':
+    case 'window-func':
+    case 'function-call':
+    case 'cast':
+    case 'case':
+    case 'json-object':
+    case 'json-array-agg':
+    case 'binary':
+    case 'and':
+    case 'or':
+    case 'exists':
+    case 'null-check':
+    case 'not':
+    case 'param-ref':
+    case 'prepared-param-ref':
+    case 'literal':
+    case 'list':
+    case 'raw-expr':
+      return false;
+  }
 }
 
 /** Refuses the expression a codec wrapped a parameter in unless it holds that parameter exactly once: a parameter dropped or repeated would leave the statement's placeholders out of step with its values. */
@@ -473,11 +506,11 @@ export class MysqlSqlRenderer {
           ? 'FALSE'
           : `(${expr.exprs.map((part) => this.renderExpr(part, ctx)).join(' OR ')})`;
       case 'exists':
-        return `(${expr.notExists ? 'NOT ' : ''}EXISTS (${this.renderSelect(expr.subquery, ctx)}))`;
+        return `${expr.notExists ? 'NOT ' : ''}EXISTS (${this.renderSelect(expr.subquery, ctx)})`;
       case 'null-check':
         return this.renderNullCheck(expr, ctx);
       case 'not':
-        return `(NOT ${this.renderExpr(expr.expr, ctx)})`;
+        return `NOT (${this.renderExpr(expr.expr, ctx)})`;
       case 'param-ref':
       case 'prepared-param-ref':
         return this.renderParam(expr, ctx);
@@ -486,7 +519,7 @@ export class MysqlSqlRenderer {
       case 'list':
         return this.renderList(expr, ctx);
       case 'raw-expr':
-        return `(${this.renderParts(expr.parts, ctx)})`;
+        return this.renderParts(expr.parts, ctx);
       default:
         return assertNever(expr, `Unsupported expression node kind: ${nodeKind(expr)}`);
     }
@@ -572,15 +605,11 @@ export class MysqlSqlRenderer {
 
   /** Renders each `{{self}}` and `{{argN}}` where the template writes it. */
   private renderOperation(expr: OperationExpr, ctx: RenderContext): string {
-    const rendered = expr.lowering.template.replace(
-      /\{\{(self|arg(\d+))\}\}/g,
-      (_match, _name, index) => {
-        if (index === undefined) return this.renderExpr(expr.self, ctx);
-        const arg = expr.args[Number(index)];
-        return arg === undefined ? '' : this.renderExpr(arg, ctx);
-      },
-    );
-    return `(${rendered})`;
+    return expr.lowering.template.replace(/\{\{(self|arg(\d+))\}\}/g, (_match, _name, index) => {
+      if (index === undefined) return this.renderExpr(expr.self, ctx);
+      const arg = expr.args[Number(index)];
+      return arg === undefined ? '' : this.renderExpr(arg, ctx);
+    });
   }
 
   private renderSubquery(expr: SubqueryExpr, ctx: RenderContext, columns = 1): string {
@@ -596,8 +625,13 @@ export class MysqlSqlRenderer {
     return `(${this.renderSelect(expr.query, ctx)})`;
   }
 
+  private grouped(expr: AnyExpression, ctx: RenderContext): string {
+    const rendered = this.renderExpr(expr, ctx);
+    return needsGrouping(expr) ? `(${rendered})` : rendered;
+  }
+
   private renderNullCheck(expr: NullCheckExpr, ctx: RenderContext): string {
-    return `(${this.renderExpr(expr.expr, ctx)} ${expr.isNull ? 'IS NULL' : 'IS NOT NULL'})`;
+    return `${this.grouped(expr.expr, ctx)} ${expr.isNull ? 'IS NULL' : 'IS NOT NULL'}`;
   }
 
   private renderBinary(expr: BinaryExpr, ctx: RenderContext): string {
@@ -612,20 +646,31 @@ export class MysqlSqlRenderer {
       );
     }
     const { op } = expr;
-    const left = this.renderExpr(expr.left, ctx);
-    const right =
-      expr.right.kind === 'subquery' && expr.left.kind === 'list'
-        ? this.renderSubquery(expr.right, ctx, expr.left.values.length)
-        : this.renderExpr(expr.right, ctx);
-    if (op === 'isDistinctFrom') return `(NOT (${left} <=> ${right}))`;
+    const arithmeticToken = Object.hasOwn(ARITHMETIC_OPERATORS, op)
+      ? ARITHMETIC_OPERATORS[op]
+      : undefined;
+    if (arithmeticToken !== undefined) {
+      return `(${this.arithmeticOperand(expr.left, ctx)} ${arithmeticToken} ${this.arithmeticOperand(expr.right, ctx)})`;
+    }
     const token = Object.hasOwn(BINARY_OPERATORS, op) ? BINARY_OPERATORS[op] : undefined;
-    if (token === undefined) {
+    if (op !== 'isDistinctFrom' && token === undefined) {
       throw this.unsupported(
         'binary-operator',
         `${this.target.displayName} has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
       );
     }
-    return `(${left} ${token} ${right})`;
+    const left = this.grouped(expr.left, ctx);
+    const right =
+      expr.right.kind === 'subquery' && expr.left.kind === 'list'
+        ? this.renderSubquery(expr.right, ctx, expr.left.values.length)
+        : this.renderExpr(expr.right, ctx);
+    if (op === 'isDistinctFrom') return `NOT (${left} <=> ${right})`;
+    return `${left} ${token} ${right}`;
+  }
+
+  private arithmeticOperand(expr: AnyExpression, ctx: RenderContext): string {
+    const rendered = this.renderExpr(expr, ctx);
+    return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
   }
 
   private renderList(expr: ListExpression, ctx: RenderContext): string {
@@ -704,7 +749,8 @@ export class MysqlSqlRenderer {
     );
     if (wrapped === ref) return placeholder;
     assertWrapsParameterOnce(wrapped, ref, ref.codec);
-    return this.renderExpr(wrapped, { ...ctx, wrappedParameter: ref });
+    const rendered = this.renderExpr(wrapped, { ...ctx, wrappedParameter: ref });
+    return wrapped.kind === 'function-call' || wrapped.kind === 'cast' ? rendered : `(${rendered})`;
   }
 
   private projectThroughCodec(
@@ -765,7 +811,7 @@ export class MysqlSqlRenderer {
     const nullsKey =
       item.nulls === undefined
         ? ''
-        : `(${this.renderExpr(item.expr, ctx)} IS NULL) ${NULLS_KEY_DIRECTION[item.nulls]}, `;
+        : `${this.grouped(item.expr, ctx)} IS NULL ${NULLS_KEY_DIRECTION[item.nulls]}, `;
     return `${nullsKey}${this.renderExpr(item.expr, ctx)} ${ORDER_DIRECTION[item.dir]}`;
   }
 

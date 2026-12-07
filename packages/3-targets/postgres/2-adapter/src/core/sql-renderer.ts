@@ -511,7 +511,99 @@ function renderNullCheck(
   pim: ParamIndexMap,
 ): string {
   const rendered = renderExpr(expr.expr, contract, pim);
-  return expr.isNull ? `(${rendered} IS NULL)` : `(${rendered} IS NOT NULL)`;
+  const renderedExpr =
+    isAtomicExpressionKind(expr.expr.kind) || isArithmetic(expr.expr) ? rendered : `(${rendered})`;
+  return expr.isNull ? `${renderedExpr} IS NULL` : `${renderedExpr} IS NOT NULL`;
+}
+
+/**
+ * Atomic expression kinds whose rendered SQL is already self-delimited (a column reference, parameter, literal, function call, aggregate, etc.) and therefore does not need surrounding parentheses when used as the left operand of a postfix predicate like `IS NULL` or `IS NOT NULL`, or as either operand of a binary infix operator.
+ *
+ * Anything not in this set is treated as composite (binary, AND/OR/NOT, EXISTS, nested IS NULL, subqueries, operation templates) and gets wrapped to preserve grouping.
+ */
+function isAtomicExpressionKind(kind: AnyExpression['kind']): boolean {
+  switch (kind) {
+    case 'column-ref':
+    case 'identifier-ref':
+    case 'param-ref':
+    case 'prepared-param-ref':
+    case 'literal':
+    case 'aggregate':
+    case 'window-func':
+    case 'function-call':
+    case 'cast':
+    case 'case':
+    case 'json-object':
+    case 'json-array-agg':
+    case 'list':
+      return true;
+    case 'subquery':
+    case 'operation':
+    case 'binary':
+    case 'and':
+    case 'or':
+    case 'exists':
+    case 'null-check':
+    case 'not':
+    case 'raw-expr':
+      return false;
+  }
+}
+
+/** Predicates that bind looser than a comparison, so an operand of one kind is grouped. `AND` and `OR` render their own parentheses. */
+const PREDICATE_KINDS: ReadonlySet<AnyExpression['kind']> = new Set([
+  'binary',
+  'not',
+  'null-check',
+  'exists',
+]);
+
+/** A comparison's left operand, grouped when it is a predicate, an operation or a subquery. */
+function groupedLeftOperand(node: AnyExpression, rendered: string): string {
+  if (isArithmetic(node)) return rendered;
+  return PREDICATE_KINDS.has(node.kind) || node.kind === 'operation' || node.kind === 'subquery'
+    ? `(${rendered})`
+    : rendered;
+}
+
+/** A comparison's right operand, grouped when it is a predicate. Operations and raw SQL render as written: every operation the targets ship binds tighter than a comparison, and grouping one would change migration SQL already stored in users' projects. */
+function groupedRightOperand(node: AnyExpression, rendered: string): string {
+  if (isArithmetic(node)) return rendered;
+  return PREDICATE_KINDS.has(node.kind) ? `(${rendered})` : rendered;
+}
+
+const ARITHMETIC_OPERATORS: Readonly<Record<string, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
+const COMPARISON_OPERATORS: Readonly<Record<string, string>> = {
+  eq: '=',
+  neq: '!=',
+  isNotDistinctFrom: 'IS NOT DISTINCT FROM',
+  isDistinctFrom: 'IS DISTINCT FROM',
+  gt: '>',
+  lt: '<',
+  gte: '>=',
+  lte: '<=',
+  like: 'LIKE',
+  in: 'IN',
+  notIn: 'NOT IN',
+};
+
+function isArithmetic(node: AnyExpression): boolean {
+  return node.kind === 'binary' && Object.hasOwn(ARITHMETIC_OPERATORS, node.op);
+}
+
+function arithmeticOperand(
+  node: AnyExpression,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  const rendered = renderExpr(node, contract, pim);
+  return node.kind === 'operation' || node.kind === 'raw-expr' ? `(${rendered})` : rendered;
 }
 
 function renderListOperandMembership(
@@ -527,27 +619,10 @@ function renderListOperandMembership(
     );
   }
   const left = renderExpr(expr.left, contract, pim);
+  const leftRendered = groupedLeftOperand(expr.left, left);
   const right = renderExpr(expr.right, contract, pim);
-  return expr.op === 'in' ? `(${left} = ANY(${right}))` : `(${left} <> ALL(${right}))`;
+  return expr.op === 'in' ? `${leftRendered} = ANY(${right})` : `${leftRendered} <> ALL(${right})`;
 }
-
-const BINARY_OPERATORS: Readonly<Record<string, string>> = {
-  eq: '=',
-  neq: '!=',
-  isNotDistinctFrom: 'IS NOT DISTINCT FROM',
-  isDistinctFrom: 'IS DISTINCT FROM',
-  gt: '>',
-  lt: '<',
-  gte: '>=',
-  lte: '<=',
-  like: 'LIKE',
-  in: 'IN',
-  notIn: 'NOT IN',
-  add: '+',
-  subtract: '-',
-  multiply: '*',
-  divide: '/',
-};
 
 function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIndexMap): string {
   if (expr.right.kind === 'list' && expr.right.values.length === 0) {
@@ -562,7 +637,13 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     return renderListOperandMembership(expr, contract, pim);
   }
   const { op } = expr;
-  const token = Object.hasOwn(BINARY_OPERATORS, op) ? BINARY_OPERATORS[op] : undefined;
+  const arithmeticToken = Object.hasOwn(ARITHMETIC_OPERATORS, op)
+    ? ARITHMETIC_OPERATORS[op]
+    : undefined;
+  if (arithmeticToken !== undefined) {
+    return `(${arithmeticOperand(expr.left, contract, pim)} ${arithmeticToken} ${arithmeticOperand(expr.right, contract, pim)})`;
+  }
+  const token = Object.hasOwn(COMPARISON_OPERATORS, op) ? COMPARISON_OPERATORS[op] : undefined;
   if (token === undefined) {
     throw adapterError(
       'RUNTIME.AST_UNSUPPORTED',
@@ -571,17 +652,42 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     );
   }
 
-  const left = renderExpr(expr.left, contract, pim);
-  const right =
-    expr.right.kind === 'subquery'
-      ? renderSubqueryExpr(
-          expr.right,
-          contract,
-          pim,
-          expr.left.kind === 'list' ? expr.left.values.length : 1,
-        )
-      : renderExpr(expr.right, contract, pim);
-  return `(${left} ${token} ${right})`;
+  const leftExpr = expr.left;
+  const left = renderExpr(leftExpr, contract, pim);
+  const leftRendered = groupedLeftOperand(leftExpr, left);
+
+  const rightNode = expr.right;
+  let right: string;
+  switch (rightNode.kind) {
+    case 'list':
+      right = renderListLiteral(rightNode, contract, pim);
+      break;
+    case 'subquery':
+      right = renderSubqueryExpr(
+        rightNode,
+        contract,
+        pim,
+        leftExpr.kind === 'list' ? leftExpr.values.length : 1,
+      );
+      break;
+    case 'literal':
+      right = renderLiteral(rightNode);
+      break;
+    case 'column-ref':
+      right = renderColumn(rightNode);
+      break;
+    case 'param-ref':
+    case 'prepared-param-ref':
+      right = renderParamRef(rightNode, pim);
+      break;
+    default: {
+      const rendered = renderExpr(rightNode, contract, pim);
+      right = groupedRightOperand(rightNode, rendered);
+      break;
+    }
+  }
+
+  return `${leftRendered} ${token} ${right}`;
 }
 
 function renderListLiteral(
@@ -813,12 +919,12 @@ function renderExpr(expr: AnyExpression, contract: PostgresContract, pim: ParamI
     case 'exists': {
       const notKeyword = node.notExists ? 'NOT ' : '';
       const subquery = renderSelect(node.subquery, contract, pim);
-      return `(${notKeyword}EXISTS (${subquery}))`;
+      return `${notKeyword}EXISTS (${subquery})`;
     }
     case 'null-check':
       return renderNullCheck(node, contract, pim);
     case 'not':
-      return `(NOT ${renderExpr(node.expr, contract, pim)})`;
+      return `NOT (${renderExpr(node.expr, contract, pim)})`;
     case 'param-ref':
     case 'prepared-param-ref':
       return renderParamRef(node, pim);
@@ -907,7 +1013,7 @@ function renderOperation(
   });
 
   // Resolve `{{self}}` and `{{argN}}` from the original template in a single pass. Doing this with sequential `String.prototype.replace` calls is unsafe: a substituted fragment can itself contain text that matches a later token (e.g. an arg literal containing the substring `{{arg1}}`), and the next iteration would corrupt it. A single regex callback never re-scans already-substituted output.
-  const rendered = expr.lowering.template.replace(
+  return expr.lowering.template.replace(
     /\{\{self\}\}|\{\{arg(\d+)\}\}/g,
     (token, argIndex: string | undefined) => {
       if (token === '{{self}}') {
@@ -924,7 +1030,6 @@ function renderOperation(
       return arg;
     },
   );
-  return `(${rendered})`;
 }
 
 function renderJoin(join: JoinAst, contract: PostgresContract, pim: ParamIndexMap): string {
@@ -1155,5 +1260,5 @@ function renderParts(
 }
 
 function renderRawExpr(node: RawExpr, contract: PostgresContract, pim: ParamIndexMap): string {
-  return `(${renderParts(node.parts, contract, pim)})`;
+  return renderParts(node.parts, contract, pim);
 }
