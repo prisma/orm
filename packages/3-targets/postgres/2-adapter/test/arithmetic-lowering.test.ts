@@ -4,6 +4,7 @@ import {
   ColumnRef,
   LiteralExpr,
   OperationExpr,
+  ParamRef,
   ProjectionItem,
   RawExpr,
   SelectAst,
@@ -138,6 +139,16 @@ describe('Postgres adapter arithmetic', () => {
     );
     expect(selectValue(new BinaryExpr('multiply', raw(['1 + 1']), id))).toBe(
       'SELECT ((1 + 1) * "post"."id") AS "value" FROM "post"',
+    );
+  });
+
+  it('writes a parameter operand with its cast, so an expression of parameters alone has a type', () => {
+    const param = (n: number) => ParamRef.of(n, { codec: { codecId: 'pg/int4@1' } });
+    expect(selectValue(new BinaryExpr('add', param(1), param(2)))).toBe(
+      'SELECT ($1::int4 + $2::int4) AS "value" FROM "post"',
+    );
+    expect(selectValue(new BinaryExpr('multiply', id, param(2)))).toBe(
+      'SELECT ("post"."id" * $1::int4) AS "value" FROM "post"',
     );
   });
 

@@ -602,6 +602,9 @@ function arithmeticOperand(
   contract: PostgresContract,
   pim: ParamIndexMap,
 ): string {
+  if (node.kind === 'param-ref' || node.kind === 'prepared-param-ref') {
+    return renderParamRef(node, pim, true);
+  }
   const rendered = renderExpr(node, contract, pim);
   return node.kind === 'operation' || node.kind === 'raw-expr' ? `(${rendered})` : rendered;
 }
@@ -970,6 +973,7 @@ function renderParamRef(ref: AnyParamRef, pim: ParamIndexMap, forceCast = false)
     pim.types,
     ref.codec.many,
     ref.codec.typeParams,
+    forceCast,
   );
 }
 
