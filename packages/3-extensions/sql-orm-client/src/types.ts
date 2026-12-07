@@ -2272,24 +2272,6 @@ type RelationUpdateCallback<
   [K in Extract<keyof Values, ParentLinkFields>]: never;
 };
 
-export type UpdateCallback<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  VariantValue extends string | undefined,
-  NsId extends string,
-> = (
-  model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-  tools: ModelCallbackTools<TContract, ModelName, NsId>,
-) => Readonly<Record<string, unknown>>;
-
-export type RelationMutationUpdateData<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string = never,
-> =
-  | RelationMutationUpdateAllData<TContract, ModelName, never, NsId>
-  | UpdateCallback<TContract, ModelName, undefined, NsId>;
-
 export interface RelationMutationUpdateAll<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2297,7 +2279,7 @@ export interface RelationMutationUpdateAll<
 > {
   readonly kind: 'updateAll';
   readonly state: CollectionState;
-  readonly data: RelationMutationUpdateData<TContract, ModelName, NsId>;
+  readonly data: RelationMutationUpdateAllData<TContract, ModelName, never, NsId>;
 }
 
 export interface RelationMutationDeleteAll {
@@ -2312,7 +2294,7 @@ export interface RelationMutationUpdateFirst<
 > {
   readonly kind: 'updateFirst';
   readonly state: CollectionState;
-  readonly data: RelationMutationUpdateData<TContract, ModelName, NsId>;
+  readonly data: RelationMutationUpdateAllData<TContract, ModelName, never, NsId>;
 }
 
 export interface RelationMutationDeleteFirst {

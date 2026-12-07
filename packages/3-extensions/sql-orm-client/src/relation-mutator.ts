@@ -1,11 +1,15 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
+import { withScopeCopy } from './collection-tables';
+import { createModelAccessor, createModelCallbackTools } from './model-accessor';
 import type {
   CollectionState,
   ConflictRowCreateInput,
   FilteredRelationMutator,
+  ModelCallbackTools,
   MutationCreateInput,
   NestedCreateOptions,
   RelationMutation,
@@ -13,8 +17,9 @@ import type {
   RelationMutationCreate,
   RelationMutationDisconnect,
   RelationMutationFilter,
-  RelationMutationUpdateData,
+  RelationMutationUpdateAllData,
   RelationMutator,
+  VariantAwareModelAccessor,
 } from './types';
 
 export interface RelationCollection<
@@ -22,30 +27,60 @@ export interface RelationCollection<
   ModelName extends string,
 > {
   readonly state: CollectionState;
+  readonly ctx: { readonly context: ExecutionContext<Contract<SqlStorage>> };
+  readonly modelName: string;
+  readonly namespaceId: string;
   where(
     filter: RelationMutationFilter<TContract, ModelName>,
   ): RelationCollection<TContract, ModelName>;
   variant(value: string): RelationCollection<TContract, ModelName>;
 }
 
-function createFilteredRelationMutator<
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
->(
-  related: RelationCollection<TContract, ModelName>,
-): FilteredRelationMutator<TContract, ModelName> {
+type RelationUpdateData =
+  | RelationMutationUpdateAllData<Contract<SqlStorage>, string>
+  | ((
+      model: VariantAwareModelAccessor<Contract<SqlStorage>, string, undefined, never>,
+      tools: ModelCallbackTools<Contract<SqlStorage>, string, never>,
+    ) => RelationMutationUpdateAllData<Contract<SqlStorage>, string>);
+
+function dataOf(
+  related: RelationCollection<Contract<SqlStorage>, string>,
+  data: RelationUpdateData,
+): RelationMutationUpdateAllData<Contract<SqlStorage>, string> {
+  if (typeof data !== 'function') {
+    return { ...data };
+  }
+  const { context } = related.ctx;
+  const tables = withScopeCopy(related.state.tables);
   return {
-    where(input: RelationMutationFilter<TContract, ModelName>) {
-      return createFilteredRelationMutator<TContract, ModelName>(related.where(input));
+    ...data(
+      createModelAccessor(
+        context,
+        related.namespaceId,
+        related.modelName,
+        tables,
+        related.state.variantValue,
+      ),
+      createModelCallbackTools(context, related.modelName, tables),
+    ),
+  };
+}
+
+function createFilteredRelationMutator(
+  related: RelationCollection<Contract<SqlStorage>, string>,
+): FilteredRelationMutator<Contract<SqlStorage>, string> {
+  return {
+    where(input: RelationMutationFilter<Contract<SqlStorage>, string>) {
+      return createFilteredRelationMutator(related.where(input));
     },
-    updateAll(data: RelationMutationUpdateData<TContract, ModelName>) {
-      return { kind: 'updateAll', state: related.state, data: copyOf(data) };
+    updateAll(data: RelationUpdateData) {
+      return { kind: 'updateAll', state: related.state, data: dataOf(related, data) };
     },
     deleteAll() {
       return { kind: 'deleteAll', state: related.state };
     },
-    updateFirst(data: RelationMutationUpdateData<TContract, ModelName>) {
-      return { kind: 'updateFirst', state: related.state, data: copyOf(data) };
+    updateFirst(data: RelationUpdateData) {
+      return { kind: 'updateFirst', state: related.state, data: dataOf(related, data) };
     },
     deleteFirst() {
       return { kind: 'deleteFirst', state: related.state };
@@ -53,63 +88,60 @@ function createFilteredRelationMutator<
   };
 }
 
-function copyOf<TContract extends Contract<SqlStorage>, ModelName extends string>(
-  data: RelationMutationUpdateData<TContract, ModelName>,
-): RelationMutationUpdateData<TContract, ModelName> {
-  return typeof data === 'function' ? data : { ...data };
-}
-
 export function createRelationMutator<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
->(related: RelationCollection<TContract, ModelName>): RelationMutator<TContract, ModelName> {
+>(related: RelationCollection<TContract, ModelName>): RelationMutator<TContract, ModelName>;
+export function createRelationMutator(
+  related: RelationCollection<Contract<SqlStorage>, string>,
+): RelationMutator<Contract<SqlStorage>, string> {
   const mutator = {
-    ...createFilteredRelationMutator<TContract, ModelName>(related),
+    ...createFilteredRelationMutator(related),
     create(
       data:
-        | MutationCreateInput<TContract, ModelName>
-        | ConflictRowCreateInput<TContract, ModelName>
+        | MutationCreateInput<Contract<SqlStorage>, string>
+        | ConflictRowCreateInput<Contract<SqlStorage>, string>
         | readonly (
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
+            | MutationCreateInput<Contract<SqlStorage>, string>
+            | ConflictRowCreateInput<Contract<SqlStorage>, string>
           )[],
-      options?: NestedCreateOptions<TContract, ModelName>,
+      options?: NestedCreateOptions<Contract<SqlStorage>, string>,
     ) {
       const rows = Array.isArray(data) ? [...data] : [data];
       return {
         kind: 'create',
         data: rows,
         ...ifDefined('options', options),
-      } as RelationMutationCreate<TContract, ModelName>;
+      } as RelationMutationCreate<Contract<SqlStorage>, string>;
     },
     variant(value: string) {
       const variantCollection = related.variant(value);
       const { state } = variantCollection;
       const { variantValue } = state;
       return {
-        ...createFilteredRelationMutator<TContract, ModelName>(variantCollection),
+        ...createFilteredRelationMutator(variantCollection),
         create: (
           data:
-            | MutationCreateInput<TContract, ModelName>
-            | ConflictRowCreateInput<TContract, ModelName>
+            | MutationCreateInput<Contract<SqlStorage>, string>
+            | ConflictRowCreateInput<Contract<SqlStorage>, string>
             | readonly (
-                | MutationCreateInput<TContract, ModelName>
-                | ConflictRowCreateInput<TContract, ModelName>
+                | MutationCreateInput<Contract<SqlStorage>, string>
+                | ConflictRowCreateInput<Contract<SqlStorage>, string>
               )[],
-          options?: NestedCreateOptions<TContract, ModelName>,
-        ): RelationMutationCreate<TContract, ModelName> => ({
+          options?: NestedCreateOptions<Contract<SqlStorage>, string>,
+        ): RelationMutationCreate<Contract<SqlStorage>, string> => ({
           ...mutator.create(data, options),
           ...ifDefined('variant', variantValue),
         }),
         connect: (
           criteria: Record<string, unknown> | readonly Record<string, unknown>[],
-        ): RelationMutationConnect<TContract, ModelName> => ({
+        ): RelationMutationConnect<Contract<SqlStorage>, string> => ({
           ...mutator.connect(criteria),
           state,
         }),
         disconnect: (
           criteria?: readonly Record<string, unknown>[],
-        ): RelationMutationDisconnect<TContract, ModelName> => ({
+        ): RelationMutationDisconnect<Contract<SqlStorage>, string> => ({
           ...mutator.disconnect(criteria),
           state,
         }),
@@ -120,22 +152,22 @@ export function createRelationMutator<
       return {
         kind: 'connect',
         criteria: values,
-      } as RelationMutationConnect<TContract, ModelName>;
+      } as RelationMutationConnect<Contract<SqlStorage>, string>;
     },
     disconnect(criteria?: readonly Record<string, unknown>[]) {
       if (!criteria) {
         return {
           kind: 'disconnect',
-        } as RelationMutationDisconnect<TContract, ModelName>;
+        } as RelationMutationDisconnect<Contract<SqlStorage>, string>;
       }
 
       return {
         kind: 'disconnect',
         criteria: [...criteria],
-      } as RelationMutationDisconnect<TContract, ModelName>;
+      } as RelationMutationDisconnect<Contract<SqlStorage>, string>;
     },
   };
-  return mutator as RelationMutator<TContract, ModelName>;
+  return mutator as RelationMutator<Contract<SqlStorage>, string>;
 }
 
 export function isRelationMutationDescriptor(
@@ -147,10 +179,7 @@ export function isRelationMutationDescriptor(
 
   const candidate = value as { kind?: unknown; state?: unknown; data?: unknown };
   if (candidate.kind === 'updateFirst') {
-    return (
-      hasFilters(candidate.state) &&
-      (isRecord(candidate.data) || typeof candidate.data === 'function')
-    );
+    return hasFilters(candidate.state) && isRecord(candidate.data);
   }
   if (candidate.kind === 'deleteFirst') {
     return hasFilters(candidate.state);

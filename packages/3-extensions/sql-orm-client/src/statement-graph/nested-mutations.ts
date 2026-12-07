@@ -27,10 +27,8 @@ import {
   createCollectionTables,
   createStatementTables,
   requireVariantTable,
-  withScopeCopy,
 } from '../collection-tables';
 import { shorthandToWhereExpr } from '../filters';
-import { createModelAccessor, createModelCallbackTools } from '../model-accessor';
 import {
   countMutationWhere,
   type InsertConflict,
@@ -54,12 +52,7 @@ import {
 } from '../relation-mutations';
 import { storageTableForContract } from '../storage-resolution';
 import type { AliasedTable } from '../table-scope';
-import type {
-  MutationCreateInput,
-  MutationUpdateInput,
-  RelationMutation,
-  RelationMutationUpdateData,
-} from '../types';
+import type { MutationCreateInput, MutationUpdateInput, RelationMutation } from '../types';
 import { type CollectionState, emptyState } from '../types';
 import { Assert } from './assert';
 import {
@@ -114,13 +107,6 @@ type FilteredWrite = Extract<
   { kind: 'updateAll' | 'deleteAll' | 'updateFirst' | 'deleteFirst' }
 >;
 type SingleRowWrite = Extract<Mutation, { kind: 'updateFirst' | 'deleteFirst' }>;
-
-interface RelatedWrite {
-  readonly context: ExecutionContext;
-  readonly state: CollectionState;
-  readonly modelName: string;
-  readonly namespaceId: string;
-}
 
 export interface ParentRow {
   readonly rowBeforeWrite: NodeId | undefined;
@@ -604,7 +590,7 @@ function addLinkedRowWrite(
     );
     return;
   }
-  const set = updateValuesOf(related, updateDataOf(related, mutation.data));
+  const set = updateValuesOf(related, mutation.data);
   if (Object.keys(set).length > 0) {
     addUpdateFirst(
       b,
@@ -613,20 +599,6 @@ function addLinkedRowWrite(
       throughUpdatedParent(contract, model, parent, relation, mutation.state.tables),
     );
   }
-}
-
-function updateDataOf(
-  { context, state, modelName, namespaceId }: RelatedWrite,
-  data: RelationMutationUpdateData<Contract<SqlStorage>, string>,
-): Readonly<Record<string, unknown>> {
-  if (typeof data !== 'function') {
-    return data;
-  }
-  const tables = withScopeCopy(state.tables);
-  return data(
-    createModelAccessor(context, namespaceId, modelName, tables, state.variantValue),
-    createModelCallbackTools(context, modelName, tables),
-  );
 }
 
 function throughUpdatedParent(
@@ -991,7 +963,7 @@ function addFilteredWrite(
     addDeleteFirst(b, related, keyFilters);
     return;
   }
-  const set = updateValuesOf(related, updateDataOf(related, mutation.data));
+  const set = updateValuesOf(related, mutation.data);
   const linkFields = relation.through === undefined ? relation.on.targetFields : [];
   const linking = linkFields.filter((field) =>
     Object.hasOwn(
