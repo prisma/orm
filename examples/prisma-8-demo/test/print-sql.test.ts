@@ -6,7 +6,7 @@ describe('the demo client', () => {
     const plan = db.orm.public.User.admins().select('id', 'email').prepared.all().plan;
 
     expect(db.toSql(plan)).toEqual({
-      sql: 'SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "public"."user" WHERE ("user"."kind" = $1)',
+      sql: 'SELECT "user"."id" AS "id", "user"."email" AS "email" FROM "public"."user" WHERE "user"."kind" = $1',
       params: ['admin'],
     });
   });
