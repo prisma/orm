@@ -67,7 +67,7 @@ The compiled form of a query. Before anything touches the database, Prisma 8 com
 
 ### Adapter
 
-The piece that connects Prisma 8 to a specific database. For SQL targets, the adapter translates queries into the correct dialect. For MongoDB, the adapter dispatches commands to the `mongodb` Node.js driver. On PostgreSQL the adapter provides no [capabilities](#capability): the target says what each database version provides, and the driver what its connection provides. The other databases' adapters still declare a fixed list.
+The piece that connects Prisma 8 to a specific database. For SQL targets, the adapter translates queries into the correct dialect. For MongoDB, the adapter dispatches commands to the `mongodb` Node.js driver. An adapter provides no [capabilities](#capability): the target says what each database version provides, and the driver what its connection provides.
 
 ### Driver
 
@@ -253,7 +253,7 @@ Each plane has its own stack type:
 
 ### Capability
 
-A specific feature that a database version or a connection **provides** and a contract **requires** (e.g., `RETURNING` clauses, interactive transactions). Capabilities are your contract's dependencies. You write the list where you write the contract, from the sets Prisma exports: `requiredCapabilities: [...postgres17, ...postgresDriver]` on PostgreSQL; other databases' contracts take a fixed list from their adapter. Each key says who provides it: `db.returning` the database, `conn.interactiveTransactions` the connection. `contract.json` stores the list as `requiredCapabilities`. Signing a database checks that it provides the `db.` capabilities the contract requires, and creating a client checks that its connection provides the `conn.` ones, so you find out about a missing capability before any query runs. A feature whose capability your contract does not require is unavailable until you add it to the list. A database that lacks a capability is not drift: no change to its tables can add it, so it is reported as its own failure, with no advice to update the database.
+A specific feature that a database version or a connection **provides** and a contract **requires** (e.g., `RETURNING` clauses, interactive transactions). Capabilities are your contract's dependencies. You write the list where you write the contract, from the lists Prisma exports: `requiredCapabilities: [...postgres17, ...postgresDriver]` on PostgreSQL, `[...mysql8_4, ...mysqlDriver]` on MySQL, `[...mariadb10_11, ...mariadbDriver]` on MariaDB, `[...sqlite3_38, ...sqliteDriver]` on SQLite. Each key says who provides it: `db.returning` the database, `conn.interactiveTransactions` the connection. `contract.json` stores the list as `requiredCapabilities`, sorted and without duplicates. Signing a database checks that it provides the `db.` capabilities the contract requires, and creating a client checks that its connection provides the `conn.` ones, so you find out about a missing capability before any query runs. A feature whose capability your contract does not require is unavailable until you add it to the list. A database that lacks a capability is not drift: no change to its tables can add it, so it is reported as its own failure, with no advice to update the database.
 
 ### Codec
 
@@ -269,19 +269,19 @@ A type, in PSL or the TypeScript builder, that fixes one codec, so it fixes both
 
 ### Prisma space
 
-The [contract space](architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md), named `_prisma`, for the tables Prisma keeps for itself in a database: the [marker](#marker), the [ledger](#ledger) and, on PostgreSQL, a store of contracts by hash. The target package carries its contract and migrations. A command that changes a database (`db init`, `db update`, `db migrate`, `db sign`) brings it up to date from the installed package before it reads anything, so these tables are always in a form the installed release can use, and the user runs no extra command. PostgreSQL does this today; the other targets still create these tables on first use. It is never copied into the user's repository and is not listed among their spaces. On PostgreSQL the tables are in the schema `prisma`. See [ADR 339](architecture%20docs/adrs/ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md).
+The [contract space](architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md), named `_prisma`, for the tables Prisma keeps for itself in a database: the [contract signatures](#contract-signature), the [ledger](#ledger) and, on PostgreSQL, a store of contracts by hash. The target package carries its contract and migrations. A command that changes a database (`db init`, `db update`, `db migrate`, `db sign`) brings it up to date from the installed package before it reads anything, so these tables are always in a form the installed release can use, and the user runs no extra command. PostgreSQL and SQLite do this today; MySQL, MariaDB and MongoDB still create these tables on first use. It is never copied into the user's repository and is not listed among their spaces. On PostgreSQL the tables are in the schema `prisma`. See [ADR 339](architecture%20docs/adrs/ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md).
 
-### Marker
+### Contract signature
 
-A small record stored in the database that tracks which contract the database is currently migrated to. Before running queries or migrations, Prisma 8 checks that the marker matches the contract the application is carrying. This catches situations where the database and application have drifted out of sync — for example, if a migration was run but the application wasn't redeployed. There is one marker per contract space. On PostgreSQL each is a row of `prisma.signatures`. A marker records a space's signature, not the database's policies: those are the [database config](#database-config), which on SQLite, MySQL, MariaDB and MongoDB is still kept in the application space's marker, under `meta.policies`, and is read apart from the markers on every target.
+A small record stored in the database that says which contract a contract space was last signed with: the space's storage and profile hashes, when it was signed, and the invariants it records. Before running queries or migrations, Prisma 8 checks that the contract signature matches the contract the application is carrying. This catches a database and an application that have drifted apart, for example when a migration ran but the application was not redeployed. There is one signature per contract space; `db sign` and the migration runner write it. On PostgreSQL each is a row of `prisma.signatures`, on SQLite a row of `prisma_signatures`, on MySQL a row of `_prisma_marker`, and on MongoDB a document of `_prisma_migrations`. A signature records a space's contract, not the database's policies: those are the [database config](#database-config), kept in `prisma.config` on PostgreSQL and `prisma_config` on SQLite, and on MySQL, MariaDB and MongoDB still in the application space's signature, under `meta.policies`; it is read apart from the signatures on every target. Formerly *marker*. Not a cryptographic signature, nor a function or attribute signature.
 
 ### Database Config
 
-The settings a database records for itself as a whole, one record per database, apart from every contract space's [marker](#marker). Today it holds one setting, the database's policies: its [change policy](#change-policy) and [data protection policy](#data-protection-policy). On PostgreSQL it is the one row of the table `prisma.config`; on SQLite, MySQL, MariaDB and MongoDB it is kept in the application space's marker under `meta.policies`. A family reads it with `readDatabaseConfig` and names where it is kept, for messages, with `databaseConfigLocation`. Not the project's config file, `prisma.config.ts`. See [ADR 320](architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+The settings a database records for itself as a whole, one record per database, apart from every contract space's [contract signature](#contract-signature). Today it holds one setting, the database's policies: its [change policy](#change-policy) and [data protection policy](#data-protection-policy). On PostgreSQL it is the one row of the table `prisma.config`, and on SQLite the one row of `prisma_config`; on MySQL, MariaDB and MongoDB it is kept in the application space's contract signature under `meta.policies`. A family reads it with `readDatabaseConfig` and names where it is kept, for messages, with `databaseConfigLocation`. Not the project's config file, `prisma.config.ts`. See [ADR 320](architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 
 ### Change Policy
 
-The strategies a database may be changed by, recorded in the database (`prisma.config` on PostgreSQL, the application space's [marker](#marker) elsewhere): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [ADR 320](architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+The strategies a database may be changed by, recorded in the database's [database config](#database-config) (`prisma.config` on PostgreSQL, `prisma_config` on SQLite, the application space's [contract signature](#contract-signature) on MySQL, MariaDB and MongoDB): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [ADR 320](architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 
 ### Data Protection Policy
 
@@ -323,7 +323,7 @@ A unit of intent that takes the database from one **contract** to another. On di
 
 ### Migrate (verb)
 
-The act of advancing a *live database instance* along the migration graph. The canonical command is `prisma db migrate [--to <contract>]`: walks from the database marker's current contract to the named target contract, executing each migration on the live database. When the target is a [ref](#ref-contract-ref) that declares policies, `migrate` also brings the database to that ref's [change policy](#change-policy) and [data protection policy](#data-protection-policy), with the consent of `--permit-policy-change`. `migrate` is forward-only — it never reverses, never rewinds, never resets.
+The act of advancing a *live database instance* along the migration graph. The canonical command is `prisma db migrate [--to <contract>]`: walks from the contract the database's signature names to the named target contract, executing each migration on the live database. When the target is a [ref](#ref-contract-ref) that declares policies, `migrate` also brings the database to that ref's [change policy](#change-policy) and [data protection policy](#data-protection-policy), with the consent of `--permit-policy-change`. `migrate` is forward-only — it never reverses, never rewinds, never resets.
 
 ### Migration Graph
 
@@ -331,7 +331,7 @@ The directed graph of contracts (nodes) connected by migrations (edges). Built b
 
 ### Ref (Contract Ref)
 
-A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`{hash, invariants}`, plus an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have); the contract it names resolves through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` by that hash. Refs are environment-named (`production`, `staging`) and describe *where CD will `migrate --to` next* in that environment. The default `db` ref records dev-database checkpoint state for offline planning; it is written by `db init`, `db update`, and `db sign`. Managed via `prisma migration ref set|list|delete`; its `policies` are read and written with `prisma migration ref policy show|set|delete` or by editing the file, and change a database only when its owner applies them in a deploy ([ADR 334](architecture%20docs/adrs/ADR%20334%20-%20A%20person%20changes%20the%20policies%20a%20ref%20declares%20by%20hand%20or%20with%20migration%20ref%20policy.md)). See [ADR 218 — Refs with paired contract snapshots](architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md) (paired-snapshot part superseded — see its Status note) and [ADR 240 — Contract snapshots live in a content-addressed store](architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md).
+A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`{hash, invariants}`, plus an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have); the contract it names resolves through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` by that hash. Refs are environment-named (`production`, `staging`) and describe *where CD will `migrate --to` next* in that environment. The default `db` ref records dev-database checkpoint state for offline planning; it is written by `db init`, `db update` and `db migrate` from the config outside CI ([ADR 343](architecture%20docs/adrs/ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md)), and by `db sign`. Managed via `prisma migration ref set|list|delete`; its `policies` are read and written with `prisma migration ref policy show|set|delete` or by editing the file, and change a database only when its owner applies them in a deploy ([ADR 334](architecture%20docs/adrs/ADR%20334%20-%20A%20person%20changes%20the%20policies%20a%20ref%20declares%20by%20hand%20or%20with%20migration%20ref%20policy.md)). See [ADR 218 — Refs with paired contract snapshots](architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md) (paired-snapshot part superseded — see its Status note) and [ADR 240 — Contract snapshots live in a content-addressed store](architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md).
 
 A ref is a specific kind of [contract reference](#contract-reference) — the named, file-backed, persistent kind.
 
@@ -344,11 +344,11 @@ Two different things, which share the word.
 
 ### Ledger
 
-An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [marker](#marker) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma space](#prisma-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
+An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma space](#prisma-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
 
 ### Drift
 
-Divergence between contract and database. Taxonomy includes marker-level (missing, corrupt, stale, hash mismatch), schema-level (manual DDL, partial execution, concurrent execution), graph-level (orphan database, no path, path breakage, cycle), transactional, cache/replica freshness, and canonicalization drift.
+Divergence between contract and database. Taxonomy includes drift in the contract signature (missing, corrupt, stale, hash mismatch), schema-level (manual DDL, partial execution, concurrent execution), graph-level (orphan database, no path, path breakage, cycle), transactional, cache/replica freshness, and canonicalization drift.
 
 ### Storage Hash
 
@@ -360,7 +360,7 @@ The content-addressed hash over a migration's `(strippedManifest, ops)`. The ide
 
 ### Contract Reference
 
-The argument grammar for "name a contract" across every flag and positional that accepts one (`db migrate --to`, `db update --to`, `db sign [<contract>]`, `migration plan --from`, `migration status --to/--from`, `migration ref set`'s second argument). All forms resolve to a contract storage hash:
+The argument grammar for "name a contract" across every flag and positional that accepts one (`db migrate --to`, `db migrate --show --from/--to`, `db update --to`, `db sign [<contract>]`, `migration plan --from/--to`, `migration new --from`, `migration status --to/--from`, `migration ref set`'s second argument). All forms resolve to a contract storage hash:
 
 | Form | Meaning |
 | --- | --- |
@@ -368,9 +368,9 @@ The argument grammar for "name a contract" across every flag and positional that
 | `<ref-name>` | The contract the named ref points at |
 | `<migration-dir-name>` | The migration's `to`-contract |
 | `<migration-dir-name>^` | The migration's `from`-contract |
-| `<filesystem-path>` | The contract file at that path (prefixed with `./`) |
+| `<migration-dir-path>` and `<migration-dir-path>^` | The same as the directory name and `<migration-dir-name>^`: a path, resolved against the working directory (absolute paths work too), to a directory directly inside the app space's migrations directory, as `migration plan` prints it |
 
-Ambiguity within a namespace (two hashes sharing a short prefix; a hex-named directory colliding with a hash prefix) produces an explicit error with candidate listing — the same rule Git uses for short SHAs.
+Ambiguity within a namespace (two hashes sharing a short prefix; a hex-named directory colliding with a hash prefix) produces an explicit error with candidate listing — the same rule Git uses for short SHAs. The reserved references `@contract`, `@db` and `@empty`, and which argument accepts which, are in the [contract-reference grammar](architecture%20docs/subsystems/7.%20Migration%20System.md#contract-reference-grammar).
 
 ### Migration Reference
 
@@ -385,7 +385,7 @@ The CLI distinguishes contract-grammar input where a migration is expected (or v
 
 ### `db verify`
 
-A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--marker-only|--strict]`. Returns ok / not-ok with a structured envelope. Does not mutate.
+A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--signature-only|--strict]`. Returns ok / not-ok with a structured envelope. Does not mutate.
 
 ### `migration check`
 

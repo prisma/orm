@@ -19,7 +19,7 @@ export type StorageHash =
   StorageHashBase<'51b96fc3f3cec922ebb38d9868ec0ff63b9dbe3c6339193b8edd3c329266019f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'cb30990c2aaf11fdd6b7c1e1962d3be8e70174f2f3da97c6eb5a4753a6f60e38'>;
+  ProfileHashBase<'36473b56ac1d47fe6097dab19b41f3fa8106ebdf7761f2d82c2a34450b908961'>;
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -764,19 +764,13 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: {
-    readonly conn: { readonly interactiveTransactions: true };
-    readonly db: {
-      readonly defaultInInsert: true;
-      readonly enums: true;
-      readonly foreignKeys: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly outerReferencesInDerivedTables: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.defaultInInsert'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.outerReferencesInDerivedTables'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

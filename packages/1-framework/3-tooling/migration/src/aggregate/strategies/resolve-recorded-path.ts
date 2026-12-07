@@ -11,12 +11,13 @@ import {
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { EMPTY_CONTRACT_HASH } from '../../constants';
 import { findPathWithDecision } from '../../migration-graph';
 import type { MigrationOps } from '../../package';
 import { requireHeadRef } from '../aggregate';
-import type { ContractMarkerRecordLike } from '../marker-types';
 import type { AggregateMigrationEdgeRef, PerSpacePlan } from '../planner-types';
+import type { ContractSignatureRecordLike } from '../signature-types';
 import type { AggregateContractSpace } from '../types';
 
 /**
@@ -28,11 +29,12 @@ import type { AggregateContractSpace } from '../types';
  * these into {@link import('../planner-types').PlannerError}
  * variants.
  */
-export type ResolveRecordedPathOutcome =
+export type ResolveRecordedPathOutcome = NonExhaustive<
   | { readonly kind: 'ok'; readonly result: PerSpacePlan }
   | { readonly kind: 'unreachable' }
-  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] },
+  'kind'
+>;
 
 /** What a path is resolved over: a space's migration packages, held in memory or read from disk, with its head ref, graph and contract. */
 export interface ContractSpaceWithGraph
@@ -43,7 +45,7 @@ export interface ContractSpaceWithGraph
 export interface ResolveRecordedPathInputs {
   readonly aggregateTargetId: string;
   readonly space: ContractSpaceWithGraph;
-  readonly currentMarker: ContractMarkerRecordLike | null;
+  readonly currentSignature: ContractSignatureRecordLike | null;
   /**
    * Optional ref name to decorate the resulting `PathDecision`. Used by
    * `migrate` to surface the user-supplied `--to <name>` in
@@ -97,7 +99,7 @@ function accessChangesOfMigration(
 
 /**
  * Resolve a contract space's hydrated migration graph to the path from the
- * live marker to `space.headRef.hash`, covering every required invariant.
+ * live signature to `space.headRef.hash`, covering every required invariant.
  *
  * Pure synchronous function — no I/O. The aggregate's loader has
  * already integrity-checked every package and reconstructed the graph;
@@ -105,22 +107,22 @@ function accessChangesOfMigration(
  * assembles a `MigrationPlan` with `targetId` set from the aggregate (no
  * placeholder cast).
  *
- * Required invariants are computed as `headRef.invariants \ marker.invariants`
- * — the marker already declares some invariants satisfied; the path
+ * Required invariants are computed as `headRef.invariants \ signature.invariants`
+ * — the signature already declares some invariants satisfied; the path
  * only needs to provide the remainder. Mirrors today's
  * `computeExtensionSpaceApplyPath` semantics.
  */
 export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRecordedPathOutcome {
-  const { aggregateTargetId, space, currentMarker, refName } = input;
+  const { aggregateTargetId, space, currentSignature, refName } = input;
   const headRef = requireHeadRef(space);
   const graph = space.graph();
   const packagesByMigrationHash = new Map<string, MigrationPackage>(
     space.packages.map((pkg) => [pkg.metadata.migrationHash, pkg]),
   );
 
-  const fromHash = currentMarker?.storageHash ?? EMPTY_CONTRACT_HASH;
-  const markerInvariants = new Set(currentMarker?.invariants ?? []);
-  const required = new Set(headRef.invariants.filter((id) => !markerInvariants.has(id)));
+  const fromHash = currentSignature?.storageHash ?? EMPTY_CONTRACT_HASH;
+  const signatureInvariants = new Set(currentSignature?.invariants ?? []);
+  const required = new Set(headRef.invariants.filter((id) => !signatureInvariants.has(id)));
 
   const outcome = findPathWithDecision(graph, fromHash, headRef.hash, {
     required,
@@ -165,7 +167,7 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
   const plan: MigrationPlan = {
     targetId: aggregateTargetId,
     spaceId: space.spaceId,
-    origin: currentMarker === null ? null : { storageHash: currentMarker.storageHash },
+    origin: currentSignature === null ? null : { storageHash: currentSignature.storageHash },
     destination: { storageHash: headRef.hash },
     operations: pathOps,
     providedInvariants: [...providedInvariantsSet].sort(),

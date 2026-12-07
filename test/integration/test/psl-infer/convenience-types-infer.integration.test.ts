@@ -154,7 +154,7 @@ describe('contract infer over date and time columns', { concurrent: false }, () 
               plan: planned.plan,
               migrationEdges: [
                 buildFabricatedMigrationEdge({
-                  currentMarkerStorageHash: planned.plan.origin?.storageHash,
+                  currentSignatureStorageHash: planned.plan.origin?.storageHash,
                   destinationStorageHash: planned.plan.destination.storageHash,
                   operationCount: planned.plan.operations.length,
                 }),

@@ -82,15 +82,15 @@ const contractUnreadableDiagnosticSchema = type({
   hints: 'string[]',
 });
 
-const markerMissingDiagnosticSchema = type({
-  code: '"CONTRACT.MARKER_MISSING"',
+const signatureMissingDiagnosticSchema = type({
+  code: '"CONTRACT.SIGNATURE_MISSING"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
 });
 
-const markerNotInHistoryDiagnosticSchema = type({
-  code: '"MIGRATION.MARKER_NOT_IN_HISTORY"',
+const signatureNotInGraphDiagnosticSchema = type({
+  code: '"MIGRATION.SIGNATURE_NOT_IN_GRAPH"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
@@ -119,8 +119,8 @@ const unreadableFileDiagnosticSchema = type({
 });
 
 export const statusDiagnosticSchema = contractUnreadableDiagnosticSchema
-  .or(markerMissingDiagnosticSchema)
-  .or(markerNotInHistoryDiagnosticSchema)
+  .or(signatureMissingDiagnosticSchema)
+  .or(signatureNotInGraphDiagnosticSchema)
   .or(policiesUnreadableDiagnosticSchema)
   .or(missingInvariantsDiagnosticSchema)
   .or(unreadableFileDiagnosticSchema);
@@ -136,22 +136,14 @@ export const migrationStatusSpaceSchema = type({
 
 export type MigrationStatusSpace = typeof migrationStatusSpaceSchema.infer;
 
-/** A policy value as a string: a later release may write one this release does not name. */
-const changeStrategies = type('string[]');
-const dataLossLevel = type('string');
-const accessWideningLevel = type('string');
+/** A policy setting and its values as strings: a later release may write a setting or a value this release does not name. */
+const policyValue = type('string | string[]');
 
 const policyDifferenceSchema = type({
-  setting: '"change"',
-  declared: changeStrategies,
-  inForce: changeStrategies,
-})
-  .or({ setting: '"dataProtection.dataLoss"', declared: dataLossLevel, inForce: dataLossLevel })
-  .or({
-    setting: '"dataProtection.accessWidening"',
-    declared: accessWideningLevel,
-    inForce: accessWideningLevel,
-  });
+  setting: 'string',
+  declared: policyValue,
+  inForce: policyValue,
+});
 
 export const migrationStatusJsonResultSchema = successEnvelopeBaseSchema.and(
   type({

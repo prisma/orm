@@ -37,7 +37,7 @@ export type FieldProxy<AvailableScope extends Scope> = {
 export type ExpressionBuilder<AvailableScope extends Scope, QC extends QueryContext> = (
   fields: FieldProxy<AvailableScope>,
   fns: Functions<QC>,
-) => Expression<BooleanCodecType>;
+) => Expression<BooleanCodecType<QC['codecTypes']>>;
 
 export type OrderByDirection = 'asc' | 'desc';
 

@@ -1,4 +1,5 @@
 import { tsQuotedTextSource, tsTemplateText } from '@internal/ts-render';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * `text` is the canonical value of the literal. Every failure `offset` is an
@@ -7,21 +8,22 @@ import { tsQuotedTextSource, tsTemplateText } from '@internal/ts-render';
  */
 export type TaggedLiteralCanonicalization =
   | { readonly ok: true; readonly text: string }
-  | {
-      readonly ok: false;
-      readonly reason: 'nul' | 'too-large';
-      readonly offset: number;
-    };
+  | NonExhaustive<
+      { readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number },
+      'reason'
+    >;
 
 export const TAGGED_LITERAL_MAX_BYTES = 65536;
 
 /** The message a tagged literal's canonicalization failure is reported with, in PSL and in TypeScript. */
-export function describeTaggedLiteralFailure(reason: 'nul' | 'too-large'): string {
+export function describeTaggedLiteralFailure(reason: NonExhaustive<'nul' | 'too-large'>): string {
   switch (reason) {
     case 'nul':
       return 'Tagged literals must not contain NUL characters.';
     case 'too-large':
       return `Tagged literal exceeds ${TAGGED_LITERAL_MAX_BYTES} bytes.`;
+    default:
+      return 'Tagged literal text cannot be read.';
   }
 }
 

@@ -265,9 +265,9 @@ Enum enforcement and membership lists are **storage facts**:
 - changing `checks[]`
 - changing native enum `storage.types.*.typeParams.values`
 
-All must be treated as storage changes and should affect `storageHash` (and therefore marker verification expectations).
+All must be treated as storage changes and should affect `storageHash` (and therefore contract signature verification expectations).
 
-Execution helpers derived from storage do not need to affect marker verification.
+Execution helpers derived from storage do not need to affect signature verification.
 
 ## FAQ
 

@@ -106,7 +106,6 @@ function pslIndexes() {
       controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   const result = withSeedDiagnostics(
@@ -115,7 +114,7 @@ function pslIndexes() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),

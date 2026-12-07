@@ -1,6 +1,13 @@
 import type { ExtractCodecTypes } from '@internal/sql-contract/types';
 import { expectTypeOf, test } from 'vitest';
-import { defineContract, field, model, rel } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver,
+} from '../../src/exports/contract-builder';
 import sqlite from '../../src/exports/runtime';
 
 const integer = { codecId: 'sqlite/integer@1' } as const;
@@ -15,6 +22,7 @@ const Post = model('Post', {
 });
 
 const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
   models: {
     User: model('User', {
       fields: {
@@ -29,7 +37,7 @@ const contract = defineContract({
   },
 });
 
-const db = sqlite({ contract, path: ':memory:', verifyMarker: false });
+const db = sqlite({ contract, path: ':memory:', verifyContractSignature: false });
 
 test('the codec types are the target codec types', () => {
   expectTypeOf<

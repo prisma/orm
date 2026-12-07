@@ -90,7 +90,6 @@ function buildPslContract(psl: string = PSL) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
     },
   });
   return withSeedDiagnostics(
@@ -99,14 +98,13 @@ function buildPslContract(psl: string = PSL) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       target: {
         kind: 'target' as const,
         familyId: 'sql' as const,
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
         defaultNamespaceId: 'public',
       },
       createNamespace: postgresCreateNamespace,

@@ -2,6 +2,7 @@ import type { BooleanCodecType, Expression } from '@internal/sql-builder/types';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { fullTextDocument, tsquery } from '@internal/target-postgres/full-text';
 import { expectTypeOf, test } from 'vitest';
+import type { CodecTypes } from '../fixtures/generated/contract';
 import { db } from './preamble';
 
 test('extension function in select expression', () => {
@@ -43,7 +44,7 @@ test('ilike filters text fields in where', () => {
 test('ilike returns boolean expression', () => {
   db.public.users.select('id').where((f, fns) => {
     const result = fns.ilike(f.name, '%test%');
-    expectTypeOf(result).toExtend<Expression<BooleanCodecType>>();
+    expectTypeOf(result).toExtend<Expression<BooleanCodecType<CodecTypes>>>();
     return result;
   });
 });
@@ -154,7 +155,7 @@ test('rank and headline options are typed', () => {
   );
 
   db.public.users.select('id').select('snippet', (f, fns) =>
-    // @ts-expect-error startSel is the marker text, not a number
+    // @ts-expect-error startSel is the selector text, not a number
     fns.fullTextHeadline(f.name, fns.websearchToTsquery('alice'), { startSel: 1 }),
   );
 });

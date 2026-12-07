@@ -161,8 +161,8 @@ export async function uniquelyFilteredChains() {
   expectTypeOf(await posts.firstById('p1')).toEqualTypeOf<PostRow | null>();
   expectTypeOf(await posts.firstOrThrowById('p1')).toEqualTypeOf<PostRow>();
   expectTypeOf(await posts.byId('p1').firstOrThrow()).toEqualTypeOf<PostRow>();
-  expectTypeOf(await posts.byId('p1').update({ title: 'y' })).toEqualTypeOf<PostRow | null>();
-  expectTypeOf(await posts.byId('p1').delete()).toEqualTypeOf<PostRow | null>();
+  expectTypeOf(await posts.byId('p1').updateFirst({ title: 'y' })).toEqualTypeOf<PostRow | null>();
+  expectTypeOf(await posts.byId('p1').deleteFirst()).toEqualTypeOf<PostRow | null>();
   expectTypeOf<keyof CollectionRowOf<ReturnType<PostLibrary['byIdWithUser']>>>().toEqualTypeOf<
     PostKey | 'user'
   >();

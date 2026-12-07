@@ -1,6 +1,16 @@
-import type { QueryOperationTypesBase } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
+import type { Contract } from '@internal/contract/types';
+import type {
+  ExtractCodecTypes,
+  QueryOperationNames,
+  QueryOperationOverloads,
+  QueryOperationsNamed,
+  QueryOperationTypesBase,
+  SqlStorage,
+} from '@internal/sql-contract/types';
+import type { SqlOperationEntry, SqlQueryOperations } from '@internal/sql-operations';
+import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
+import { structuredError } from '@internal/utils/structured-error';
 import type { CodecRef } from './ast/codec-types';
 import {
   AndExpr,
@@ -15,6 +25,7 @@ import {
   type SelectAst,
   SubqueryExpr,
 } from './ast/types';
+import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import {
   type CodecExpression,
   type CodecTypesBase,
@@ -29,8 +40,50 @@ import {
   toExpr,
 } from './expression';
 import { ExpressionImpl } from './expression-impl';
+import type { ExecutionContext } from './query-lane-context';
 
-export type BooleanCodecType = { codecId: 'pg/bool@1'; nullable: boolean };
+type CodecTypes = Record<string, { readonly input: unknown }>;
+
+export type BooleanCodecId<CT extends CodecTypes> = CodecIdsWithTrait<CT, ['boolean']>;
+
+const booleanCodecIds = new WeakMap<ExecutionContext, string>();
+
+export function booleanCodecIdOf<TContract extends Contract<SqlStorage>>(
+  context: ExecutionContext<TContract>,
+): BooleanCodecId<ExtractCodecTypes<TContract>> {
+  let codecId = booleanCodecIds.get(context);
+  if (codecId === undefined) {
+    const descriptor = [...context.codecDescriptors.values()].find(({ traits }) =>
+      traits.includes('boolean'),
+    );
+    assertDefined(descriptor, 'The stack registers no codec with the boolean trait');
+    codecId = descriptor.codecId;
+    booleanCodecIds.set(context, codecId);
+  }
+  return blindCast<
+    BooleanCodecId<ExtractCodecTypes<TContract>>,
+    'the descriptor registry of a context is built from its contract, so its codec with the boolean trait is the one the contract codec types name'
+  >(codecId);
+}
+
+export type BooleanCodecType<CT extends CodecTypes, N extends boolean = boolean> = {
+  codecId: BooleanCodecId<CT>;
+  nullable: N;
+};
+
+type AnyTrue<N extends boolean> = true extends N ? true : false;
+
+type OperandNullable<T> = T extends null
+  ? true
+  : T extends { readonly returnType: { readonly nullable: infer N extends boolean } }
+    ? AnyTrue<N>
+    : false;
+
+type OperandsNullable<T> = AnyTrue<OperandNullable<T>>;
+
+export type FunctionCondition<CT extends CodecTypes, N extends boolean = boolean> = Expression<
+  BooleanCodecType<CT, N>
+>;
 
 export declare const SubqueryMarker: unique symbol;
 
@@ -40,14 +93,19 @@ export type Subquery<RowType extends Record<string, ScopeField>> = {
   getRowFields(): Record<string, ScopeField>;
 };
 
-/** What the function surface reads from a query context: the codec types and the registered query operations. */
+/** What the function surface reads from a query context: the codec types and the registered query operations, one record for each package that contributes some. */
 export type FunctionsContext = {
   readonly codecTypes: CodecTypesBase;
   readonly queryOperationTypes: QueryOperationTypesBase;
 };
 
+type ImplOf<Op> = Op extends { readonly impl: infer Impl } ? Impl : never;
+
+/** Each operation under its name; two packages' operations with one name become overloads of one function. */
 type DeriveExtFunctions<OT extends QueryOperationTypesBase> = {
-  [K in keyof OT]: OT[K]['impl'];
+  [Name in QueryOperationNames<OT>]: QueryOperationOverloads<
+    ImplOf<QueryOperationsNamed<OT, Name>>
+  >;
 };
 
 /** The codec's raw `input` type, which a comparison falls back to when no operand is a column. */
@@ -63,39 +121,88 @@ type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
 >(
   a: ComparisonOperand<CodecId, N, Input>,
   b: ComparisonOperand<CodecId, N, Input>,
-) => Expression<BooleanCodecType>;
+) => FunctionCondition<CT, AnyTrue<N>>;
 
-type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
-  <CodecId extends string>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean }>,
-    subquery: Subquery<Record<string, { codecId: CodecId; nullable: boolean }>>,
-  ): Expression<BooleanCodecType>;
+type ListInput<CodecId extends string, CT extends CodecTypes> = ReadonlyArray<CodecInput<
+  CodecId,
+  CT
+> | null>;
+
+type Equality<CT extends CodecTypes> = {
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean; input?: Input }>,
-    values: Array<
-      Expression<{ codecId: CodecId; nullable: boolean; many?: never }> | NoInfer<Input> | null
-    >,
-  ): Expression<BooleanCodecType>;
-};
-
-export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
-  eq: <CodecId extends string, Input = CodecInput<CodecId, CT>>(
-    a: ComparisonOperand<CodecId, boolean, Input> | null,
-    b: ComparisonOperand<CodecId, boolean, Input> | null,
-  ) => Expression<BooleanCodecType>;
-  ne: <CodecId extends string, N extends boolean, Input = CodecInput<CodecId, CT>>(
+    a: ComparisonOperand<CodecId, boolean, Input>,
+    b: null,
+  ): FunctionCondition<CT, false>;
+  <CodecId extends string, Input = CodecInput<CodecId, CT>>(
+    a: null,
+    b: ComparisonOperand<CodecId, boolean, Input>,
+  ): FunctionCondition<CT, false>;
+  <CodecId extends string, N extends boolean, Input = CodecInput<CodecId, CT>>(
     a: ComparisonOperand<CodecId, N, Input> | null,
     b: ComparisonOperand<CodecId, N, Input> | null,
-  ) => Expression<BooleanCodecType>;
+  ): FunctionCondition<CT, AnyTrue<N>>;
+  <CodecId extends string, Input = ListInput<CodecId, CT>>(
+    a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
+    b: null,
+  ): FunctionCondition<CT, false>;
+  <CodecId extends string, N extends boolean, M extends boolean>(
+    a: Expression<{ codecId: CodecId; nullable: N; many: true }>,
+    b: Expression<{ codecId: NoInfer<CodecId>; nullable: M; many: true }>,
+  ): FunctionCondition<CT, AnyTrue<N | M>>;
+  <CodecId extends string, N extends boolean, Input = ListInput<CodecId, CT>>(
+    a: Expression<{ codecId: CodecId; nullable: N; many: true; input?: Input }>,
+    b: NoInfer<Input>,
+  ): FunctionCondition<CT, AnyTrue<N>>;
+  <CodecId extends string, Input = ListInput<CodecId, CT>>(
+    a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
+    b:
+      | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>
+      | NoInfer<Input>
+      | null,
+  ): FunctionCondition<CT, true>;
+};
+
+type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
+  <CodecId extends string, N extends boolean, M extends boolean>(
+    expr: Expression<{ codecId: CodecId; nullable: N; many?: never }>,
+    subquery: Subquery<Record<string, { codecId: CodecId; nullable: M }>>,
+  ): FunctionCondition<CT, AnyTrue<N | M>>;
+  <
+    CodecId extends string,
+    N extends boolean,
+    V extends
+      | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many?: never }>
+      | NoInfer<Input>
+      | null,
+    Input = CodecInput<CodecId, CT>,
+  >(
+    expr: Expression<{ codecId: CodecId; nullable: N; many?: never; input?: Input }>,
+    values: V[],
+  ): FunctionCondition<CT, AnyTrue<N | OperandsNullable<V>>>;
+  <CodecId extends string, N extends boolean, L extends boolean>(
+    expr: Expression<{ codecId: CodecId; nullable: N; many?: never }>,
+    list: Expression<{ codecId: NoInfer<CodecId>; nullable: L; many: true }>,
+  ): FunctionCondition<CT, AnyTrue<N | L>>;
+};
+
+type Logical<CT extends CodecTypes> = <
+  T extends CodecExpression<BooleanCodecId<CT>, boolean, CT>[],
+>(
+  ...operands: T
+) => FunctionCondition<CT, OperandsNullable<T[number]>>;
+
+export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
+  eq: Equality<CT>;
+  ne: Equality<CT>;
   gt: Comparison<CT>;
   gte: Comparison<CT>;
   lt: Comparison<CT>;
   lte: Comparison<CT>;
-  and: (...ands: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>;
-  or: (...ors: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>;
+  and: Logical<CT>;
+  or: Logical<CT>;
 
-  exists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>;
-  notExists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>;
+  exists: (subquery: Subquery<Record<string, ScopeField>>) => FunctionCondition<CT, false>;
+  notExists: (subquery: Subquery<Record<string, ScopeField>>) => FunctionCondition<CT, false>;
 
   in: MembershipTest<CT>;
   notIn: MembershipTest<CT>;
@@ -107,15 +214,12 @@ export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown
 export type Functions<QC extends FunctionsContext> = BuiltinFunctions<QC['codecTypes']> &
   DeriveExtFunctions<QC['queryOperationTypes']>;
 
-type CodecTypes = Record<string, { readonly input: unknown }>;
 // Runtime-level ExprOrVal — accepts any codec, any nullability. Concrete codec typing lives on the public BuiltinFunctions surface.
 type ExprOrVal<CodecId extends string = string, N extends boolean = boolean> = CodecExpression<
   CodecId,
   N,
   CodecTypes
 >;
-
-const BOOL_FIELD: BooleanCodecType = { codecId: 'pg/bool@1', nullable: false };
 
 /**
  * Resolve a binary-comparison operand into an AST expression, threading the column-bound side's {@link CodecRef} to the raw-value side.
@@ -139,8 +243,24 @@ function toLiteralExpr(value: unknown): AstExpression {
   return new LiteralExpr(value);
 }
 
-function boolExpr(astNode: AstExpression): ExpressionImpl<BooleanCodecType> {
-  return new ExpressionImpl(astNode, BOOL_FIELD);
+function isNullableOperand(operand: unknown): boolean {
+  return operand === null || (isExpression(operand) && operand.returnType.nullable);
+}
+
+function anyNullable(operands: readonly unknown[]): boolean {
+  return operands.some(isNullableOperand);
+}
+
+type MembershipOperand =
+  | Subquery<Record<string, ScopeField>>
+  | Expression<ScopeField>
+  | ExprOrVal[];
+
+function membershipNullable(expr: Expression<ScopeField>, operand: MembershipOperand): boolean {
+  if (isNullableOperand(expr)) return true;
+  if (Array.isArray(operand)) return anyNullable(operand);
+  if ('returnType' in operand) return operand.returnType.nullable;
+  return Object.values(operand.getRowFields()).some((field) => field.nullable);
 }
 
 function binaryWithSharedCodec(
@@ -155,88 +275,170 @@ function binaryWithSharedCodec(
   return build(left, right);
 }
 
-function eq(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanCodecType> {
-  if (b === null) return boolExpr(NullCheckExpr.isNull(toExpr(a)));
-  if (a === null) return boolExpr(NullCheckExpr.isNull(toExpr(b)));
-  return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('eq', l, r)));
+function eq(a: ExprOrVal, b: ExprOrVal): AstExpression {
+  if (b === null) return NullCheckExpr.isNull(toExpr(a));
+  if (a === null) return NullCheckExpr.isNull(toExpr(b));
+  return binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('eq', l, r));
 }
 
-function ne(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanCodecType> {
-  if (b === null) return boolExpr(NullCheckExpr.isNotNull(toExpr(a)));
-  if (a === null) return boolExpr(NullCheckExpr.isNotNull(toExpr(b)));
-  return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('neq', l, r)));
+function ne(a: ExprOrVal, b: ExprOrVal): AstExpression {
+  if (b === null) return NullCheckExpr.isNotNull(toExpr(a));
+  if (a === null) return NullCheckExpr.isNotNull(toExpr(b));
+  return binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('neq', l, r));
 }
 
-function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): ExpressionImpl<BooleanCodecType> {
-  return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r)));
+function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): AstExpression {
+  return binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r));
 }
 
 function inOrNotIn(
   expr: Expression<ScopeField>,
-  valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
+  operand: MembershipOperand,
   op: 'in' | 'notIn',
-): ExpressionImpl<BooleanCodecType> {
+): AstExpression {
   const left = expr.buildAst();
-  const leftCodec = codecOf(expr);
   const binaryFn = op === 'in' ? BinaryExpr.in : BinaryExpr.notIn;
 
-  if (Array.isArray(valuesOrSubquery)) {
-    const refs = valuesOrSubquery.map((v) => resolveOperand(v, leftCodec));
-    return boolExpr(binaryFn(left, ListExpression.of(refs)));
+  if (Array.isArray(operand)) {
+    const leftCodec = codecOf(expr);
+    const refs = operand.map((v) => resolveOperand(v, leftCodec));
+    return binaryFn(left, ListExpression.of(refs));
   }
-  return boolExpr(binaryFn(left, SubqueryExpr.of(valuesOrSubquery.buildAst())));
+  const right = operand.buildAst();
+  if (right.kind === 'select') return binaryFn(left, SubqueryExpr.of(right));
+  if (!('returnType' in operand) || operand.returnType.many !== true) {
+    throw structuredError(
+      'ORM.ARGUMENT_INVALID',
+      `\`${op}\` takes an array of values, a subquery or an expression holding an array, such as a list parameter or a list column; it was given an expression of one value.`,
+      {
+        fix: `Pass the values as an array, as in \`fns.${op}(f.id, [value])\`, or declare the prepared parameter with \`many\`.`,
+        meta: { op },
+      },
+    );
+  }
+  return binaryFn(left, right);
 }
 
-function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
+function createBuiltinFunctions(rawCodecInferer: RawCodecInferer, booleanCodecId: string) {
+  const condition = (nullable: boolean, build: () => AstExpression) => {
+    return new ExpressionImpl(build(), { codecId: booleanCodecId, nullable });
+  };
+  const equality = (a: ExprOrVal, b: ExprOrVal) => a !== null && b !== null && anyNullable([a, b]);
   return {
-    eq: (a: ExprOrVal, b: ExprOrVal) => eq(a, b),
-    ne: (a: ExprOrVal, b: ExprOrVal) => ne(a, b),
-    gt: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'gt'),
-    gte: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'gte'),
-    lt: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'lt'),
-    lte: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'lte'),
-    and: (...exprs: ExprOrVal<'pg/bool@1', boolean>[]) =>
-      boolExpr(AndExpr.of(exprs.map(toLiteralExpr))),
-    or: (...exprs: ExprOrVal<'pg/bool@1', boolean>[]) =>
-      boolExpr(OrExpr.of(exprs.map(toLiteralExpr))),
+    eq: (a: ExprOrVal, b: ExprOrVal) => condition(equality(a, b), () => eq(a, b)),
+    ne: (a: ExprOrVal, b: ExprOrVal) => condition(equality(a, b), () => ne(a, b)),
+    gt: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'gt')),
+    gte: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'gte')),
+    lt: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'lt')),
+    lte: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'lte')),
+    and: (...exprs: ExprOrVal[]) =>
+      condition(anyNullable(exprs), () => AndExpr.of(exprs.map(toLiteralExpr))),
+    or: (...exprs: ExprOrVal[]) =>
+      condition(anyNullable(exprs), () => OrExpr.of(exprs.map(toLiteralExpr))),
     exists: (subquery: Subquery<Record<string, ScopeField>>) =>
-      boolExpr(ExistsExpr.exists(subquery.buildAst())),
+      condition(false, () => ExistsExpr.exists(subquery.buildAst())),
     notExists: (subquery: Subquery<Record<string, ScopeField>>) =>
-      boolExpr(ExistsExpr.notExists(subquery.buildAst())),
-    in: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) => inOrNotIn(expr, valuesOrSubquery, 'in'),
-    notIn: (
-      expr: Expression<ScopeField>,
-      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
-    ) => inOrNotIn(expr, valuesOrSubquery, 'notIn'),
+      condition(false, () => ExistsExpr.notExists(subquery.buildAst())),
+    in: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      condition(membershipNullable(expr, operand), () => inOrNotIn(expr, operand, 'in')),
+    notIn: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
+      condition(membershipNullable(expr, operand), () => inOrNotIn(expr, operand, 'notIn')),
     raw: createRawSql(rawCodecInferer),
-  } satisfies BuiltinFunctions<CodecTypes>;
+  } satisfies Record<keyof BuiltinFunctions<CodecTypes>, unknown>;
+}
+
+function isListArgument(argument: Expression<ScopeField>): boolean {
+  return argument.returnType.many === true || codecOf(argument)?.many === true;
+}
+
+function describeArgument(argument: unknown): string {
+  if (isExpression(argument)) {
+    return isListArgument(argument)
+      ? `a list of codec "${argument.returnType.codecId}"`
+      : `codec "${argument.returnType.codecId}"`;
+  }
+  if (argument === null || argument === undefined) return `${argument}, which has no codec`;
+  if (Array.isArray(argument)) return 'an array, which has no codec';
+  const kind = typeof argument;
+  return `${kind === 'object' ? 'an' : 'a'} ${kind}, which has no codec`;
+}
+
+function whatOperationsApplyTo(name: string, operations: SqlQueryOperations): readonly string[] {
+  const codecIds = [...operations.byCodecId]
+    .filter(([, named]) => named.has(name))
+    .map(([codecId]) => `codec "${codecId}"`);
+  const forLists = operations.byName.get(name)?.some((entry) => entry.self?.many === true);
+  return forLists ? [...codecIds, 'list fields'] : codecIds;
+}
+
+/**
+ * The operation among those with one name that `fns.<name>` calls with these arguments: the one for the codec of the first argument, or for list fields when it is a list. When that chooses none, the only operation an extension provides under the name, so a call an extension's user wrote keeps its meaning when the target later adds an operation of that name for another codec.
+ */
+function operationForFirstArgument(
+  name: string,
+  candidates: readonly SqlOperationEntry[],
+  operations: SqlQueryOperations,
+  first: unknown,
+): SqlOperationEntry {
+  const byCodec = isExpression(first)
+    ? isListArgument(first)
+      ? candidates.find((candidate) => candidate.self?.many === true)
+      : operations.byCodecId.get(first.returnType.codecId)?.get(name)
+    : undefined;
+  if (byCodec !== undefined) return byCodec;
+  const [onlyFromAnExtension, ...moreFromExtensions] = operations.fromExtensions.get(name) ?? [];
+  if (onlyFromAnExtension !== undefined && moreFromExtensions.length === 0) {
+    return onlyFromAnExtension;
+  }
+  const appliesTo = whatOperationsApplyTo(name, operations);
+  throw structuredError(
+    'RUNTIME.ARGUMENT_INVALID',
+    `fns.${name} received a first argument of ${describeArgument(first)}. Several packages provide an operation named "${name}", and fns.${name} chooses one by the codec of its first argument: they apply to ${appliesTo.join(' or ')}. Pass a column or an expression of one of those as the first argument.`,
+    {
+      meta: {
+        helper: name,
+        argument: 'first',
+        received: describeArgument(first),
+        appliesTo,
+      },
+    },
+  );
 }
 
 /**
  * The function surface for a contract: the built-in functions, and each registered query operation's implementation under its name.
+ *
+ * An operation wins over a built-in function of its name; the registry refuses, from every package, the names the built-in functions have in 8.0. When several packages provide an operation with one name, each call chooses as `operationForFirstArgument` describes.
  */
 export function createFunctions<QC extends FunctionsContext>(
-  operations: Readonly<Record<string, SqlOperationEntry>>,
+  operations: SqlQueryOperations,
   rawCodecInferer: RawCodecInferer,
+  booleanCodecId: string,
 ): Functions<QC> {
-  const builtins = createBuiltinFunctions(rawCodecInferer);
+  const builtins = createBuiltinFunctions(rawCodecInferer, booleanCodecId);
 
   return new Proxy(
     blindCast<Functions<QC>, 'proxy exposes built-in and registered SQL functions dynamically'>({}),
     {
       get(_target, prop: string) {
+        const candidates = operations.byName.get(prop);
+        const [only, ...others] = candidates ?? [];
+        if (only !== undefined && others.length === 0) return only.impl;
+        if (candidates !== undefined && only !== undefined) {
+          return (...args: never[]) =>
+            operationForFirstArgument(prop, candidates, operations, args[0]).impl(...args);
+        }
+
         if (Object.hasOwn(builtins, prop)) {
           return blindCast<
             Record<string, unknown>,
             'built-in function names are checked as own properties'
           >(builtins)[prop];
         }
-
-        const op = operations[prop];
-        if (op) return op.impl;
         return undefined;
       },
     },

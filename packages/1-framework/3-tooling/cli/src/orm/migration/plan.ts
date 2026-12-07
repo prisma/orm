@@ -355,6 +355,11 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
           ...ifDefined('name', args.flags.name),
           ...ifDefined('from', args.flags.from),
           ...ifDefined('to', args.flags.to),
+          statementArgs: ctx.statements
+            .values()
+            .flatMap(({ verb, text }) =>
+              isStatementVerb(verb) ? [statementFlag({ verb, text })] : [],
+            ),
           statements: (['rename', 'convert', 'backfill'] as const).flatMap((verb) =>
             ctx.statements.take(verb).map(({ text }) => ({ verb, text })),
           ),

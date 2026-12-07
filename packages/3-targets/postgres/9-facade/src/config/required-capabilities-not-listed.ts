@@ -2,17 +2,15 @@ import type {
   ContractConfig,
   ContractSourceContext,
   ContractSourceDiagnostic,
-  ContractSourceProvider,
 } from '@internal/config/config-types';
-import { mergeCapabilityMatrices } from '@internal/framework-components/components';
-import { hasPslInterpreter, type PslInterpretCapable } from '@internal/psl-parser/interpret';
-import { capabilitiesFromKeys } from '@internal/sql-contract-ts/contract-builder';
-import { type ImportRequirement, renderImports, TsExpression } from '@internal/ts-render';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
+import type { RebuildWithRequiredCapabilities } from '@internal/sql-contract-psl/provider';
+import { renderImports, type TsExpression } from '@internal/ts-render';
 import {
   defaultRequiredCapabilities,
   hasDefaultRequiredCapabilities,
 } from '../contract/contract-capabilities';
-import { RequiredCapabilitiesList } from '../contract/required-capabilities-list';
+import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
 import { contractBuilderModule } from './components';
 import { configModule } from './module-base';
 
@@ -33,7 +31,7 @@ export interface RequiredCapabilitiesPlace {
 export function inDefineContract(path: string): RequiredCapabilitiesPlace {
   return {
     key: 'requiredCapabilities',
-    value: new RequiredCapabilitiesList(contractBuilderModule),
+    value: new RequiredCapabilitiesList(contractBuilderModule, defaultRequiredCapabilityLists),
     where: 'in defineContract',
     path,
     alreadyImported: [],
@@ -53,21 +51,6 @@ export function asTheContractEntry(
     path,
     alreadyImported,
   };
-}
-
-class RequiredCapabilitiesCall extends TsExpression {
-  readonly #required = new RequiredCapabilitiesList(configModule);
-
-  renderTypeScript(): string {
-    return `postgresRequiredCapabilities(${this.#required.renderTypeScript()})`;
-  }
-
-  importRequirements(): readonly ImportRequirement[] {
-    return [
-      { moduleSpecifier: configModule, symbol: 'postgresRequiredCapabilities' },
-      ...this.#required.importRequirements(),
-    ];
-  }
 }
 
 /** The warning the commands that load the contract source report for a contract that lists no required capabilities: what to write and its import. Prisma 8.0 removes it. */
@@ -116,64 +99,33 @@ export function warnWhenRequiredCapabilitiesDefaulted(
   };
 }
 
-const defaultCapabilities = capabilitiesFromKeys(defaultRequiredCapabilities);
-
-function withDefaultCapabilities(context: ContractSourceContext): ContractSourceContext {
-  return {
-    ...context,
-    capabilities: mergeCapabilityMatrices(context.capabilities, [
-      { capabilities: defaultCapabilities },
-    ]),
-  };
-}
-
 const inTheSourceOptions: Omit<RequiredCapabilitiesPlace, 'path'> = {
   key: 'requiredCapabilities',
-  value: new RequiredCapabilitiesCall(),
+  value: new RequiredCapabilitiesList(configModule, defaultRequiredCapabilityLists),
   where: 'in the options of the contract source given to defineConfig',
   alreadyImported: [],
 };
 
-function sourceWithDefaultCapabilities(
-  source: ContractSourceProvider,
-  place: RequiredCapabilitiesPlace,
-): ContractSourceProvider {
-  const load: ContractSourceProvider['load'] = async (context) => {
-    const result = await source.load(withDefaultCapabilities(context));
-    if (result.ok) reportNotListed(context, place);
-    return result;
-  };
-  if (!hasPslInterpreter(source)) return { ...source, load };
-  const interpreting: PslInterpretCapable = {
-    ...source,
-    load,
-    interpret: (input, context) => source.interpret(input, withDefaultCapabilities(context)),
-  };
-  return interpreting;
-}
-
 /**
- * A ready `ContractConfig`, such as `prismaContract(...)` or `typescriptContract(contract)`, given the default required capabilities and the warning when its source lists none. Prisma 8.0 removes this default and requires the list.
+ * A ready `ContractConfig`, such as `prismaContract(...)` or `typescriptContract(contract)`, given the default required capabilities and the warning when its source lists none, and refused by `refuse` when it was built for another target. Prisma 8.0 removes this default and requires the list.
  *
- * `givenNoCapabilities` is whether the Prisma schema source was built with no `requiredCapabilities` option, read before any wrapper spreads the source. Such a source loads, and is interpreted in the editor, with the default added to the capabilities it sees; one given `requiredCapabilities`, even `{}`, is left as written. A TypeScript contract built by `defineContract` without a list already has the default.
+ * `rebuild` is how to build the Prisma schema source again with a list, recorded when it was built with no `requiredCapabilities` option, read before any wrapper spreads the source. Such a source is built again with the default, and warns each time it loads; one given `requiredCapabilities`, even `[]`, is left as written. A TypeScript contract built by `defineContract` without a list already has the default.
  */
 export function defaultRequiredCapabilitiesOfReadySource(
   config: ContractConfig,
-  givenNoCapabilities: boolean,
+  rebuild: RebuildWithRequiredCapabilities | undefined,
+  refuse: (config: ContractConfig) => ContractConfig,
 ): ContractConfig {
-  const { source } = config;
-  const path = source.inputs?.[0];
-  if (givenNoCapabilities) {
-    return {
-      ...config,
-      source: sourceWithDefaultCapabilities(source, {
-        ...inTheSourceOptions,
-        path: path ?? 'config',
-      }),
-    };
+  const path = config.source.inputs?.[0];
+  if (rebuild !== undefined) {
+    return warnWhenRequiredCapabilitiesDefaulted(
+      refuse(rebuild(defaultRequiredCapabilities)),
+      { ...inTheSourceOptions, path: path ?? 'config' },
+      () => true,
+    );
   }
   return warnWhenRequiredCapabilitiesDefaulted(
-    config,
+    refuse(config),
     inDefineContract(path ?? 'typescriptContract'),
     hasDefaultRequiredCapabilities,
   );

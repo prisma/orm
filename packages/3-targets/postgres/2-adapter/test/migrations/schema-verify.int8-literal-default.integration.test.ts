@@ -78,7 +78,7 @@ function moneyContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

@@ -24,10 +24,7 @@ const observingContract: Contract<SqlStorageType> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  requiredCapabilities: {
-    ...postgresCapabilitiesByVersion[15],
-    conn: { interactiveTransactions: true },
-  },
+  requiredCapabilities: [...postgresCapabilitiesByVersion[15], 'conn.interactiveTransactions'],
   extensions: {},
   meta: {},
 };
@@ -62,10 +59,7 @@ describe('PostgreSQL verification checks the database provides what the contract
   it('fails a contract that requires a database capability no row of the table provides, even under an observing policy', () => {
     const withUnknownCapability = {
       ...observingContract,
-      requiredCapabilities: {
-        ...observingContract.requiredCapabilities,
-        db: { ...observingContract.requiredCapabilities['db'], someNewThing: true },
-      },
+      requiredCapabilities: [...observingContract.requiredCapabilities, 'db.someNewThing'],
     };
 
     expect(verify(150004, withUnknownCapability)).toMatchObject({
@@ -109,7 +103,7 @@ describe('PostgreSQL verification checks the database provides what the contract
       ok: false,
       code: VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
       summary:
-        "Prisma could not read this database's PostgreSQL version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a PostgreSQL server, and that SHOW server_version_num returns its version there.",
+        "Prisma could not read this database's PostgreSQL version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a PostgreSQL database, and that SHOW server_version_num returns its version there.",
     });
   });
 });

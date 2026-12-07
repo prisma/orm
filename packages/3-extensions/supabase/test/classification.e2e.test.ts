@@ -77,7 +77,7 @@ function buildAppContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -220,7 +220,7 @@ describe('supabase external-schema classification (db init + db verify)', () => 
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: false,
+          skipSignature: false,
         });
 
         expect(

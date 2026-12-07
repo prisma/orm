@@ -3,6 +3,7 @@ import {
   computeProfileHash,
   computeStorageHash,
 } from '@internal/contract/hashing';
+import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import {
   type Contract,
   type ContractEnum,
@@ -26,7 +27,6 @@ import type {
   DataTypeLookup,
   TypeLookups,
 } from '@internal/framework-components/codec';
-import { mergeCapabilityMatrices } from '@internal/framework-components/components';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   type CheckExpressionRenderer,
@@ -49,7 +49,6 @@ import {
 import { validateStorageSemantics } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { enabledCapabilities } from './capabilities';
 import type { ContractDefinition } from './contract-definition';
 import { contractError } from './contract-errors';
 import { describeModel, type ModelDescription } from './describe-model';
@@ -533,11 +532,8 @@ export function buildSqlContractFromDefinition(
     }
   }
 
-  const requiredCapabilities = enabledCapabilities(
-    mergeCapabilityMatrices({}, [
-      definition.target,
-      { capabilities: definition.requiredCapabilities },
-    ]),
+  const requiredCapabilities = [...new Set(definition.requiredCapabilities ?? [])].sort(
+    compareCodeUnits,
   );
   const profileHash = computeProfileHash({
     requiredCapabilities,

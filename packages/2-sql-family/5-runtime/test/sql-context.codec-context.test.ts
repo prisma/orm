@@ -26,7 +26,7 @@ function dataTypeOf(codecId: string): string {
 }
 
 /**
- * `forColumn(table, column)` dispatch materializes a shared codec instance keyed by `(codecId, typeParams)` and exposes it through a `SqlCodecInstanceContext` whose `name` carries the shared marker (`<codec:codecId>` or `<col:Table.column>`). Multiple columns whose `CodecRef`s canonicalize to the same key share that single instance and aggregate their sites into `usedAt`.
+ * `forColumn(table, column)` dispatch materializes a shared codec instance keyed by `(codecId, typeParams)` and exposes it through a `SqlCodecInstanceContext` whose `name` carries the shared signature (`<codec:codecId>` or `<col:Table.column>`). Multiple columns whose `CodecRef`s canonicalize to the same key share that single instance and aggregate their sites into `usedAt`.
  */
 describe('buildContractCodecRegistry — per-column codec instance context', () => {
   function createCtxCapturingExtension(captures: SqlCodecInstanceContext[]): {
@@ -102,7 +102,7 @@ describe('buildContractCodecRegistry — per-column codec instance context', () 
         },
       }),
       extensions: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       meta: {},
     };
   }
@@ -234,7 +234,7 @@ describe('buildContractCodecRegistry — forCodecRef content-keyed cache', () =>
       roots: {},
       storage,
       extensions: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       meta: {},
     };
   }
@@ -435,7 +435,7 @@ describe('buildContractCodecRegistry — forColumn delegates to forCodecRef', ()
         },
       }),
       extensions: {},
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       meta: {},
     };
   }

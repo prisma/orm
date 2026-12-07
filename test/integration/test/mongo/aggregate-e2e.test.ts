@@ -44,7 +44,7 @@ const controlAdapter = new MongoControlAdapterImpl();
  * per-space runner, and asserts:
  *
  * - Happy path: `execute` applies app and extension plans
- *   in caller order against a live `MongoMemoryReplSet`; both markers
+ *   in caller order against a live `MongoMemoryReplSet`; both signatures
  *   advance to their pinned hashes; per-space strict schema verify
  *   (the default, run inside `execute` after each apply)
  *   passes.
@@ -121,7 +121,7 @@ function buildAppContract(): MongoContract {
       },
       storageHash: coreHash('p5-app-contract'),
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('p5-app-profile'),
     meta: {},
@@ -197,7 +197,7 @@ describe('Mongo contract-space aggregate e2e', {
     await db.dropDatabase();
   });
 
-  it('applies app + extension across spaces, advances both markers, and strict per-space verify passes', async () => {
+  it('applies app + extension across spaces, advances both signatures, and strict per-space verify passes', async () => {
     const appContract = buildAppContract();
     const appOps = planFor(appContract, null);
     const extOps = planFor(extContract, null);
@@ -243,12 +243,14 @@ describe('Mongo contract-space aggregate e2e', {
         MONGO_TEST_SPACE_ID,
       ]);
 
-      // Both markers advanced — per-space marker-level atomicity gated on
+      // Both signatures advanced — per-space signature-level atomicity gated on
       // post-apply strict verify (option C, recorded in spec § Atomicity).
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
-      expect(markers.size).toBe(2);
-      expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
-      expect(markers.get(MONGO_TEST_SPACE_ID)?.storageHash).toBe(extContract.storage.storageHash);
+      const signatures = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
+      expect(signatures.size).toBe(2);
+      expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
+      expect(signatures.get(MONGO_TEST_SPACE_ID)?.storageHash).toBe(
+        extContract.storage.storageHash,
+      );
 
       // Sanity: the fixture's collection landed with its unique index
       // and validator from the planner-derived ops.

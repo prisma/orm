@@ -82,7 +82,7 @@ async function pushContract(connectionString: string): Promise<void> {
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),
@@ -126,15 +126,9 @@ describe('ports/prisma/functional/issues-unmapped-driver-error-user-facing', () 
         const base = serializer.deserializeContract(
           JSON.parse(JSON.stringify(contractJson)),
         ) as PortContract;
-        const contract = {
-          ...base,
-          requiredCapabilities: {
-            ...base.requiredCapabilities,
-            db: { ...base.requiredCapabilities['db'], returning: true },
-          },
-        } as PortContract;
+        const contract = base;
 
-        const db = postgres({ contract, url: connectionString, verifyMarker: false });
+        const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
         const runtime = await db.connect();
         try {
           const error = await db.orm.public.User.upsert({

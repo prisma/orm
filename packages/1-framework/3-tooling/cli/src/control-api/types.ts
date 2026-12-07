@@ -4,7 +4,11 @@ import type {
   ContractSourceProvider,
   PrismaConfig,
 } from '@internal/config/config-types';
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type { AuthoringPslBlockDescriptorNamespace } from '@internal/framework-components/authoring';
 import type {
   ControlAdapterDescriptor,
@@ -37,6 +41,7 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import type { NamedRef } from '@internal/migration-tools/refs';
 import type { InstalledContractSpaceApplied } from '@internal/migration-tools/spaces';
 import type { Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { CliStructuredError } from '../utils/cli-errors';
 import type { DataProtectionKey } from '../utils/policy-settings';
 import type { CliInvocation } from '../utils/printed-command';
@@ -98,7 +103,7 @@ export type CreateControlClient = (options: ControlClientOptions) => ControlClie
 /**
  * Action names for control-api operations that can emit progress events.
  */
-export type ControlActionName =
+export type ControlActionName = NonExhaustive<
   | 'dbInit'
   | 'dbUpdate'
   | 'dbVerify'
@@ -108,7 +113,7 @@ export type ControlActionName =
   | 'schemaVerify'
   | 'introspect'
   | 'emit'
-  | (string & {});
+>;
 
 /**
  * Progress event emitted during control-api operation execution.
@@ -123,7 +128,7 @@ export type ControlActionName =
  * Events are delivered via an optional `onProgress` callback to avoid polluting
  * return types. If the callback is absent, operations emit no events (zero overhead).
  */
-export type ControlProgressEvent =
+export type ControlProgressEvent = NonExhaustive<
   | {
       readonly action: ControlActionName;
       readonly kind: 'spanStart';
@@ -135,13 +140,10 @@ export type ControlProgressEvent =
       readonly action: ControlActionName;
       readonly kind: 'spanEnd';
       readonly spanId: string;
-      readonly outcome: 'ok' | 'skipped' | 'error';
-    }
-  | {
-      readonly action: ControlActionName;
-      readonly kind: '%future added value';
-      readonly spanId: string;
-    };
+      readonly outcome: NonExhaustive<'ok' | 'skipped' | 'error'>;
+    },
+  'kind'
+>;
 
 /**
  * Callback function for receiving progress events during control-api operations.
@@ -232,7 +234,7 @@ export interface DbInitOptions
   /**
    * Mode for the dbInit operation.
    * - 'plan': Returns planned operations without applying
-   * - 'apply': Applies operations and writes marker
+   * - 'apply': Applies operations and writes signature
    */
   readonly mode: 'plan' | 'apply';
   /**
@@ -265,7 +267,7 @@ export interface DbUpdateOptions
   extends PlannerWarningsListener,
     PrismaSpaceListener,
     UnrecordedSnapshotListener {
-  /** Called when the contract snapshot the database's marker names cannot be read: the run plans on without the contract the database is at. */
+  /** Called when the contract snapshot the database's signature names cannot be read: the run plans on without the contract the database is at. */
   readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
@@ -274,7 +276,7 @@ export interface DbUpdateOptions
   /**
    * Mode for the dbUpdate operation.
    * - 'plan': Returns planned operations without applying
-   * - 'apply': Applies operations and writes marker/ledger
+   * - 'apply': Applies operations and writes signature/ledger
    */
   readonly mode: 'plan' | 'apply';
   /**
@@ -309,7 +311,7 @@ export interface DbUpdateOptions
   readonly migrationsDir: string;
   /**
    * The statements as the user wrote them, in the order given. A `rename`
-   * resolves against the contract the database marker names, read from the
+   * resolves against the contract the database signature names, read from the
    * snapshot store, and the destination contract; a `delete` or `allow`
    * answers the question about the subject it names.
    */
@@ -326,18 +328,18 @@ export interface DbUpdateOptions
 }
 
 /**
- * The verification lanes the client offers: `full` runs the marker check and
- * the schema check, `marker-only` maps to `skipSchema: true`, and
- * `schema-only` runs {@link ControlClient.dbVerify} with `skipMarker: true`.
+ * The verification lanes the client offers: `full` runs the signature check and
+ * the schema check, `signature-only` maps to `skipSchema: true`, and
+ * `schema-only` runs {@link ControlClient.dbVerify} with `skipSignature: true`.
  */
-export type DbVerifyMode = 'full' | 'marker-only' | 'schema-only';
+export type DbVerifyMode = 'full' | 'signature-only' | 'schema-only';
 
 /**
  * Options for the dbVerify operation.
  *
  * Drives the loader → aggregate-verifier pipeline. `strict` maps to
  * `verifyMigration({ mode: 'strict' | 'lenient' })`; `skipSchema`
- * mirrors the `--marker-only` CLI flag and short-circuits the schema
+ * mirrors the `--signature-only` CLI flag and short-circuits the schema
  * portion of the verifier.
  */
 export interface DbVerifyOptions {
@@ -351,9 +353,9 @@ export interface DbVerifyOptions {
   readonly migrationsDir: string;
   readonly strict: boolean;
   readonly skipSchema: boolean;
-  readonly skipMarker: boolean;
+  readonly skipSignature: boolean;
   readonly connection?: unknown;
-  /** The command line the advice of a marker mismatch repeats: its `--config` and `--db`. */
+  /** The command line the advice of a signature mismatch repeats: its `--config` and `--db`. */
   readonly invocation?: CliInvocation;
   readonly onProgress?: OnControlProgress;
 }
@@ -429,17 +431,17 @@ export interface EmitOptions {
  *
  * Surfaces the canonical schedule shape — extensions alphabetically,
  * then app — together with the operations attributed to each space and,
- * when the run was applied, the resulting per-space marker hash.
+ * when the run was applied, the resulting per-space signature hash.
  *
  * Every space involved in a run is observable in the success summary,
- * including its post-apply marker — the per-space marker is visible
+ * including its post-apply signature — the per-space signature is visible
  * to the user instead of being collapsed into a single ambiguous
  * top-level hash.
  */
 export interface PerSpaceExecutionEntry {
   readonly spaceId: string;
   /** `'app'` for the application's contract space; `'extension'` for any extension space. */
-  readonly kind: 'app' | 'extension';
+  readonly kind: NonExhaustive<'app' | 'extension'>;
   /**
    * Operations attributed to this space (display ops). In `mode: 'plan'`
    * this is the planned set; in `mode: 'apply'` it is the same set
@@ -451,11 +453,11 @@ export interface PerSpaceExecutionEntry {
     readonly operationClass: string;
   }>;
   /**
-   * Post-apply marker hash for this space. Present only when the run
+   * Post-apply signature hash for this space. Present only when the run
    * was applied (i.e. `mode: 'apply'` and the runner returned ok).
    * Equals the per-space plan's `destination.storageHash`.
    */
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
   };
 }
@@ -464,7 +466,7 @@ export interface PerSpaceExecutionEntry {
  * Successful dbInit result.
  */
 export interface DbInitSuccess {
-  readonly mode: 'plan' | 'apply' | (string & {});
+  readonly mode: NonExhaustive<'plan' | 'apply'>;
   readonly plan: {
     readonly operations: ReadonlyArray<{
       readonly id: string;
@@ -488,7 +490,7 @@ export interface DbInitSuccess {
     readonly operationsPlanned: number;
     readonly operationsExecuted: number;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
     readonly profileHash?: string;
   };
@@ -524,7 +526,7 @@ export interface AskedAccessChange extends AskedSubject, MigrationAccessChange {
  */
 export interface DbUpdateSuccess
   extends MigrationPlanSubjects<AskedDataLoss, AskedAccessChange, TemporaryValueReport> {
-  readonly mode: 'plan' | 'apply' | (string & {});
+  readonly mode: NonExhaustive<'plan' | 'apply'>;
   /** The namespaces the application space's plan removes and adds, when its planner reports them. */
   readonly namespaces?: MigrationPlanNamespaces;
   readonly plan: {
@@ -550,7 +552,7 @@ export interface DbUpdateSuccess
     readonly operationsPlanned: number;
     readonly operationsExecuted: number;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
     readonly profileHash?: string;
   };
@@ -589,9 +591,11 @@ export interface DbUpdateSuccess
  * A type change that failed, as the advice for it names it: the field as a `convert` statement
  * names it, who converted its values, and why it failed (see {@link FailedTypeChange}).
  */
-export type FailedTypeChangeReport =
+export type FailedTypeChangeReport = NonExhaustive<
   | (Pick<FailedCast, 'by' | 'reason'> & { readonly field: string })
-  | (Pick<FailedConversion, 'by' | 'reason'> & { readonly field: string });
+  | (Pick<FailedConversion, 'by' | 'reason'> & { readonly field: string }),
+  'by'
+>;
 
 /** A check that failed before its operation ran. */
 export interface FailedPrecheckReport {
@@ -599,9 +603,9 @@ export interface FailedPrecheckReport {
   /** The check, as the operation describes it. */
   readonly description: string;
   /**
-   * Whether the failing space's plan starts from the contract its marker names. True only for `db migrate` on a database with a marker; `db init` and `db update` plan from no origin, so it is false for them whatever the database holds.
+   * Whether the failing space's plan starts from the contract its signature names. True only for `db migrate` on a database with a signature; `db init` and `db update` plan from no origin, so it is false for them whatever the database holds.
    */
-  readonly planStartsFromMarker: boolean;
+  readonly planStartsFromSignature: boolean;
 }
 
 /** What a runner failure's advice names, in the words the advice uses. Only the CLI knows these. */
@@ -645,7 +649,7 @@ export interface RowsWithoutValueReport {
    * `nullValues`: rows hold no value for the field. `newField`: the field is new, and can be added only where there are no
    * rows. `backfillMissedRows`: the migration's backfill step for the field left rows without a value.
    */
-  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows' | (string & {});
+  readonly reason: NonExhaustive<'nullValues' | 'newField' | 'backfillMissedRows'>;
   /** How many rows have no value. */
   readonly rows: number;
   /** Whether the field is its model's discriminator, which the contract cannot make optional. */
@@ -677,11 +681,9 @@ export interface EmitSuccess {
 /**
  * Failure codes for emit operation.
  */
-export type EmitFailureCode =
-  | 'CONTRACT_SOURCE_INVALID'
-  | 'CONTRACT_VALIDATION_FAILED'
-  | 'EMIT_FAILED'
-  | (string & {});
+export type EmitFailureCode = NonExhaustive<
+  'CONTRACT_SOURCE_INVALID' | 'CONTRACT_VALIDATION_FAILED' | 'EMIT_FAILED'
+>;
 
 /**
  * Failure details for emit operation.
@@ -720,7 +722,7 @@ export type MigrateTarget =
  * Options for the aggregate-walking `migrate` operation.
  *
  * The control-api operation is responsible for: loading the
- * contract-space aggregate, reading per-space marker rows from the
+ * contract-space aggregate, reading per-space signature rows from the
  * live database, plotting per-space paths via `resolveRecordedPath`
  * (replay-only — no synth, no introspection), and dispatching
  * through the shared `runMigration` primitive. The CLI command
@@ -783,7 +785,7 @@ export interface MigrationApplyStep {
  * `migrationsApplied` count semantics (each entry is one migration
  * directory) so `applied.length === migrationsApplied`.
  *
- * Per-space aggregate detail (markers, ops grouped by space) lives
+ * Per-space aggregate detail (signatures, ops grouped by space) lives
  * on `perSpace[]`; this list is the per-edge view.
  */
 export interface MigrateRanEntry {
@@ -797,8 +799,8 @@ export interface MigrateRanEntry {
 
 /**
  * Successful migrate result. Carries both the top-level fields
- * (`markerHash` is the **app space's** post-migrate marker) and the
- * per-space breakdown (`perSpace` — markers / operations in canonical
+ * (`signatureHash` is the **app space's** post-migrate signature) and the
+ * per-space breakdown (`perSpace` — signatures / operations in canonical
  * schedule order).
  */
 /**
@@ -829,7 +831,7 @@ export interface MigratePathDecision {
 
 export interface MigrateSuccess {
   readonly migrationsApplied: number;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly applied: readonly MigrateRanEntry[];
   readonly summary: string;
   /**
@@ -880,10 +882,30 @@ export interface ContractEmitOptions {
    * resolution against cwd is the caller's responsibility.
    */
   readonly outputPath?: string;
+  /** Give the snapshot of the emitted contract, under its storage hash in the migrations directory, the emitted required capabilities and profile hash when it holds others. Off by default; ignored with `outputPath`. */
+  readonly updateSnapshotProfile?: boolean;
   /** Optional AbortSignal for cancelling the in-flight emit */
   readonly signal?: AbortSignal;
   /** Optional progress callback for observing source-resolution and emit spans */
   readonly onProgress?: OnControlProgress;
+}
+
+/** The snapshot of the emitted contract that `contract emit` gave the emitted profile. */
+export interface RewrittenSnapshot {
+  readonly dir: string;
+  readonly previousProfileHash: string;
+  readonly profileHash: string;
+}
+
+/** The snapshot of the emitted contract that `contract emit` could not give the emitted profile, and why. */
+export interface SnapshotLeftAlone {
+  readonly dir: string;
+  readonly kind: NonExhaustive<
+    'unreadable' | 'content-mismatch' | 'other-target' | 'no-profile' | 'fails-validation'
+  >;
+  readonly reason: string;
+  /** Whether commands that read the snapshot as it is stored, such as `db migrate --to <ref>`, refuse it. Those that do not refuse it sign new databases with its profile. */
+  readonly refusedByReaders: boolean;
 }
 
 /**
@@ -909,6 +931,10 @@ export interface ContractEmitResult {
   };
   /** Each file or directory written under the migrations directory for a composed extension pack's space, with that space's id. Empty when nothing there changed or the contract went to an output path of its own. */
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
+  /** The snapshot of this contract, when `updateSnapshotProfile` gave it the emitted profile in place of another. */
+  readonly rewrittenSnapshot?: RewrittenSnapshot;
+  /** The snapshot of this contract, when `updateSnapshotProfile` could not tell its profile or could not give it the emitted one. */
+  readonly snapshotLeftAlone?: SnapshotLeftAlone;
   /**
    * Warning surfaced by `validateContractDeps` after a successful publication.
    * Callers (CLI, Vite plugin) decide how to render this; the operation does
@@ -964,7 +990,7 @@ export interface ControlClient {
   close(): Promise<void>;
 
   /**
-   * Verifies database marker matches the contract.
+   * Verifies database signature matches the contract.
    * Compares storageHash and profileHash.
    *
    * @returns Structured result (ok: false for mismatch, not throwing)
@@ -1007,12 +1033,12 @@ export interface ControlClient {
    *
    * Loader → aggregate-verifier pipeline:
    * - The loader catches layout / drift / disjointness violations.
-   * - The aggregate verifier surfaces marker-vs-on-disk drift and orphan
-   *   markers, and (unless `skipSchema` is true) per-space schema
+   * - The aggregate verifier surfaces signature-vs-on-disk drift and orphan
+   *   signatures, and (unless `skipSchema` is true) per-space schema
    *   verification with pre-projection (closes F23).
    *
    * @returns Result pattern: per-space verify results on success;
-   *          structured CLI error on marker / loader failure.
+   *          structured CLI error on signature / loader failure.
    * @throws If not connected or infrastructure failure
    */
   dbVerify(options: DbVerifyOptions): Promise<ExecuteDbVerifyResult>;
@@ -1033,19 +1059,17 @@ export interface ControlClient {
   bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>;
 
   /**
-   * Reads the contract marker from the database.
-   * Returns null if no marker exists (fresh database).
+   * Reads the contract signature from the database.
+   * Returns null if no signature exists (fresh database).
    *
    * @throws If not connected or infrastructure failure
    */
-  readMarker(): Promise<ContractMarkerRecord | null>;
+  readSignature(): Promise<ContractSignatureRecord | null>;
 
   /**
-   * Reads every marker row (one per contract space). Used by the
-   * per-space verifier to detect orphan marker rows and marker-vs-on-disk
-   * drift after a database connection has been established.
+   * Reads the signature row of every contract space recorded in the database, except the Prisma space, which holds Prisma's own tables. A space the project no longer declares, such as a removed extension's or another application's, is included.
    */
-  readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
   /**
    * Reads the database's config, which records its policies: the one record for the whole database, whatever contract spaces it has signed.
@@ -1053,16 +1077,14 @@ export interface ControlClient {
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
 
   /**
-   * Reads the per-migration ledger journal for `space` in apply order.
-   * Returns an empty array when the ledger store does not yet exist or
-   * has no rows for that space.
+   * Reads the per-migration ledger journal for `space` in apply order, or, without `space`, for every contract space recorded in the database except the Prisma space, which holds Prisma's own tables. Returns an empty array when the ledger store does not yet exist or has no rows for that space.
    */
   readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>;
 
   /**
    * First brings the Prisma space up to date, as {@link ControlClient.bringPrismaSpaceUpToDate} does, and returns a failure of that as its failure. Then advances the database along the migration graph to the target contract, with full execution checks.
    * The Prisma space's phase commits first and stays applied when a later space fails. On a target whose DDL is transactional a failure rolls back every application and extension space; otherwise the operations that already ran stay applied.
-   * Resume-safe: re-running after failure picks up from the marker of each space.
+   * Resume-safe: re-running after failure picks up from the signature of each space.
    *
    * @param options.contract - The target contract to migrate to
    * @param options.migrationsDir - Root migrations directory (`migrations/` under the project)

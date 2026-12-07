@@ -1,5 +1,6 @@
 import type { DefaultRefusal } from '@internal/sql-contract-psl/resolution';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 /** Why the column refused the value, as a phrase following `@default `. */
 export function refusalReason(refusal: DefaultRefusal): string {
@@ -23,7 +24,7 @@ export function refusalReason(refusal: DefaultRefusal): string {
     case 'refused-by-codec':
       return `holds a value${at} that ${refusal.codecId} does not read: ${refusal.message}`;
     default: {
-      const later: '%future added value' = refusal.kind;
+      const later: FutureCase = refusal.kind;
       throw new InvariantError(`A default refusal of kind "${later}" has no wording.`);
     }
   }

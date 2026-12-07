@@ -19,7 +19,7 @@ export type StorageHash =
   StorageHashBase<'46a5bd1133794f57ab17c46834b834a034cbddc10e07df71163e082d497d298d'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'5a57a7853888f090898f8dcfb6e1d6c2c65cad6a6c858492c7f7cb43a253d351'>;
+  ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -440,21 +440,16 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: {
-    readonly conn: { readonly interactiveTransactions: true };
-    readonly db: {
-      readonly foreignKeys: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

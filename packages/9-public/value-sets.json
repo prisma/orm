@@ -7,6 +7,12 @@
       "reason": "A store keeps these values and, if it serialises them, branches on kind; a new kind changes what every store must handle, so it is a major change."
     },
     {
+      "package": "@prisma/orm-extension-pgvector",
+      "type": "VectorConversionCode",
+      "status": "input",
+      "reason": "A caller passes it to PgVectorCodec.assertVector() as the code of the error to raise; nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
+    },
+    {
       "package": "@prisma/orm-family-mongo",
       "type": "AnyMongoCommand",
       "status": "closed",
@@ -38,6 +44,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "AnyMongoSchemaNode.nodeKind",
+      "status": "closed",
+      "reason": "Each node kind has a required method on MongoSchemaVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "AnyMongoWireCommand",
       "status": "closed",
       "reason": "MongoDB commands we send; renderers and visitors are exhaustive over them, and any other command goes as a raw command, so in 8.x no new command kind is added and the set changes only in a major version."
@@ -53,6 +65,12 @@
       "type": "BsonDateField.codecId",
       "status": "input",
       "reason": "The codecs a date expression helper accepts for an argument users pass in; a new codec only widens what it accepts."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "BuildRefusal.relationNullability.contradiction",
+      "status": "closed",
+      "reason": "A to-one relation is declared optional or required, and the contradiction names the declaration its foreign key fields disagree with. There is no third declaration, so the set is complete by its nature."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -158,6 +176,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "LeadingMatch",
+      "status": "type-parameter",
+      "reason": "A type-level marker of the query builder's state; no value of it exists at run time."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "MongoAggExpr",
       "status": "closed",
       "reason": "Each kind has a required method on MongoAggExprVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
@@ -218,6 +242,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "MongoIncludeExpr.cardinality",
+      "status": "closed",
+      "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "MongoIndexFieldValue",
       "status": "input",
       "reason": "Users write it in the contract and we read it; MongoDB may add values (the driver types the option as a string), which we add as an addition that breaks no one, and a catch-all member would remove the spelling check."
@@ -239,6 +269,18 @@
       "type": "MongoLoweredDraft",
       "status": "closed",
       "reason": "MongoDB commands we send; renderers and visitors are exhaustive over them, and any other command goes as a raw command, so in 8.x no new command kind is added and the set changes only in a major version."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "MongoLoweredDraft.findOneAndUpdate.returnDocument",
+      "status": "closed",
+      "reason": "Fixed by its meaning: MongoDB returns the document as it was before or after the update."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "MongoLoweredDraft.rawFindOneAndUpdate.returnDocument",
+      "status": "closed",
+      "reason": "Fixed by its meaning: MongoDB returns the document as it was before or after the update."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -281,6 +323,12 @@
       "type": "MongoSchemaValidatorOptions.validationLevel",
       "status": "input",
       "reason": "Users write it in the contract and we read it; MongoDB may add values (the driver types the option as a string), which we add as an addition that breaks no one, and a catch-all member would remove the spelling check."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "MongoStatisticsCommand",
+      "status": "type-parameter",
+      "reason": "MongoPreparedFor uses it only to work out whether prepare() returns an execution or a statement; no value of it is handed to users."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -329,6 +377,18 @@
       "type": "RefusalKey",
       "status": "closed",
       "reason": "The parts of a contract definition a refusal can point at; a new part is a change of the definition language, which needs a major version. The refusals themselves (BuildRefusal) are open."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "TypedUpdateOp.$pop.direction",
+      "status": "input",
+      "reason": "A user builds an update operator with the query builder and passes it to an update; only our own code reads it, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "type": "TypedUpdateOp.op",
+      "status": "input",
+      "reason": "A user builds an update operator with the query builder and passes it to an update; only our own code reads it, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -410,6 +470,12 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "AsciiCharacter",
+      "status": "closed",
+      "reason": "Fixed by ASCII: the printable characters that DerivedWireNamePrefix computes a derived index name from, one character at a time."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "BinaryOp",
       "status": "closed",
       "reason": "Users only pass these names in when they build a query; the readers that switch over them are renderers, ours and any target's, which must render every value. A new value would break every renderer, so in 8.x none is added and the set changes only in a major version. An operator an extension needs is a contributed operation (OperationExpr) of its own."
@@ -467,6 +533,12 @@
       "type": "GeneratedIdColumnAlias",
       "status": "input",
       "reason": "The aliases users write for a generated id column; Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "IncludeRefinementTerminals",
+      "status": "type-parameter",
+      "reason": "The collection methods IncludeRefinementCollection leaves out; it keys a type, and no value of it exists at run time."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -530,15 +602,33 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "MarkerReadResult",
+      "type": "ContractSignatureReadResult",
       "status": "closed",
-      "reason": "Fixed by its meaning: the marker row is present, absent, or its table is missing."
+      "reason": "Fixed by its meaning: the signature row is present, absent, or its table is missing."
     },
     {
       "package": "@prisma/orm-family-sql",
       "type": "ModelStorageEffect",
       "status": "closed",
       "reason": "Fixed by its meaning: a rename changes a column or table name, moves a table, or changes nothing in storage."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "NamingStrategy",
+      "status": "input",
+      "reason": "Users pass it in the naming options of ContractInput; the contract builder reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "NestedCreateConflictAction",
+      "status": "input",
+      "reason": "Users pass it as the conflict option of a nested create; the ORM reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "OrderByDirection",
+      "status": "input",
+      "reason": "Users pass it as the direction option of orderBy(); the SQL builder reads it."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -566,9 +656,27 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "RelationCardinalityTag",
+      "status": "closed",
+      "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "RelationMutation",
+      "status": "input",
+      "reason": "A user's nested-mutation callback returns it, built with the mutator the ORM hands it, and only the ORM reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "RelationNode.cardinality",
       "status": "closed",
       "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "RelationWrites",
+      "status": "type-parameter",
+      "reason": "The bound of the Writes parameter of RelationMutator and VariantRelationMutator; it keys types, and no value of it exists at run time."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -587,6 +695,12 @@
       "type": "ResolvedValueObjectFieldType",
       "status": "closed",
       "reason": "The field types a value object's schema can hold, following the contract's field-type alphabet; a new one is a change of the contract format, which needs a major version."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "SharedStorage.kind",
+      "status": "closed",
+      "reason": "Complete by its nature: storage that cannot be renamed whole is shared because objects stored in it move elsewhere or objects from elsewhere move into its name, and those are the two directions."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -638,7 +752,7 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "VerifyMarkerOption",
+      "type": "VerifyContractSignatureOption",
       "status": "input",
       "reason": "An option users pass in; adding a value never breaks them, and a catch-all member would remove the spelling check."
     },
@@ -662,6 +776,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "ArgTypeContext",
+      "status": "type-parameter",
+      "reason": "The bound of ContextForRequirement, which picks the attribute context type that oneOf() accepts; no value of it exists at run time."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "AttributeLevel",
       "status": "input",
       "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
@@ -674,9 +794,21 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "BlockSpec.mode",
+      "status": "input",
+      "reason": "An extension returns a block's spec from its block descriptor, and only the PSL parser and the language server read it; a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "BuiltinGeneratorId",
       "status": "input",
       "reason": "Users name a generator by this id in a contract source; our code reads it. A new generator breaks no one, and a catch-all member would remove the check of the id's spelling."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "CallArgumentDescriptor",
+      "status": "input",
+      "reason": "Users pass it to mapPslHelperArgs() to describe each argument a helper takes."
     },
     {
       "package": "@prisma/orm-framework",
@@ -716,6 +848,18 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "ContractNonJunctionRelation.cardinality",
+      "status": "closed",
+      "reason": "A relation without a junction holds one row or many on each side: one-to-one, one-to-many or many-to-one. The set is complete by its nature."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "ContractReferenceRelation.cardinality",
+      "status": "closed",
+      "reason": "A relation by reference is one-to-one, one-to-many, many-to-one or many-to-many. The set is complete by its nature."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "ContractToOneRelation.cardinality",
       "status": "closed",
       "reason": "The other side of a to-one relation holds one row or many, so it is one-to-one or many-to-one. The set is complete by its nature."
@@ -734,9 +878,21 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "DataTypeParamKind",
+      "status": "closed",
+      "reason": "A data type's parameter is either required or optional; the framework and every reader of DataType.paramKeys branch on exactly these two, so another kind would change what every reader must handle, a major change."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "DataTypeWrittenForm",
       "status": "input",
       "reason": "A data type's authoring entry declares how its values are written; the framework's cast rule reads it."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "DataTypeWrittenForm.plain.syntax",
+      "status": "input",
+      "reason": "A data type's authoring entry declares which plain syntax its values are written in; the framework's cast rule reads it."
     },
     {
       "package": "@prisma/orm-framework",
@@ -800,6 +956,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "FractionForm",
+      "status": "input",
+      "reason": "Users pass it to dateTimeStringNow(), instantStringNow() and timeStringNow() to choose how fractional seconds are written."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "GeneratorPhase",
       "status": "input",
       "reason": "Passed to the functions that build a generator attribute spec, which read it; no exported function gives it to users."
@@ -815,6 +977,12 @@
       "type": "GreenElement",
       "status": "closed",
       "reason": "An element of a PSL syntax tree is a node or a token; that is what an element is, so the set is complete by its nature. New syntax adds a SyntaxKind or a TokenKind, which are open."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "HelperArgumentDescriptor",
+      "status": "input",
+      "reason": "Users pass it to validateAuthoringHelperArguments() to describe each argument a helper takes."
     },
     {
       "package": "@prisma/orm-framework",
@@ -896,6 +1064,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "SpaceSigned.status",
+      "status": "closed",
+      "reason": "Complete by its nature: a signature write that succeeded found no signature, the same hashes, or other hashes."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "StoredFileKind",
       "status": "input",
       "reason": "A stored format names it in the StoredFormat it declares, which readFormatVersion() reads. Callers only pass it in, and a new kind only widens what they may pass."
@@ -914,6 +1088,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "TemporalFromTextResult",
+      "status": "closed",
+      "reason": "Complete by its nature: temporalFromText() read the text as a value or could not."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "TemporalTag",
       "status": "input",
       "reason": "A codec author passes it to temporalToText and names it in a codec's identity, and our codecs read it; adding a value never breaks them, and a catch-all member would remove their spelling check."
@@ -923,6 +1103,30 @@
       "type": "ToOneRelationNullabilityContradiction",
       "status": "closed",
       "reason": "A to-one relation is declared optional or required, and the contradiction names the declaration its foreign key fields disagree with. There is no third declaration, so the set is complete by its nature."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.by",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.commit.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.release.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "TransactionSettlement.rollback.outcome",
+      "status": "input",
+      "reason": "A family's runtime passes how a transaction ended to the transaction's activity run; only our own code reads it, and middleware receives a different object."
     },
     {
       "package": "@prisma/orm-framework",
@@ -943,6 +1147,12 @@
       "reason": "Built from what users pass to the client (a client, a pool or a URL) and read only by the driver; adding a value never breaks them, and a catch-all member would remove their spelling check."
     },
     {
+      "package": "@prisma/orm-postgres",
+      "type": "RlsEntityHandle.entityKind",
+      "status": "input",
+      "reason": "A user builds these handles with the contract builder's helpers and passes them into the contract; only our own code reads the kind, and a catch-all member would remove the check of its spelling."
+    },
+    {
       "package": "@prisma/orm-target-mongo",
       "type": "MongoBinding",
       "status": "input",
@@ -953,6 +1163,42 @@
       "type": "PlanCallsResult",
       "status": "closed",
       "reason": "Fixed by its meaning: planning calls succeeds or fails."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "AttributeLevel",
+      "status": "input",
+      "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "ControlTargetKeysMysqlBuilds",
+      "status": "type-parameter",
+      "reason": "The keys of a target descriptor that the MySQL target builds itself, left out of what MysqlControlTargetOptions.descriptorMeta takes; it keys a type, and no value of it exists at run time."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "EntityDeclaration",
+      "status": "type-parameter",
+      "reason": "The bound of the D parameter of ResolvedEntityReference and EntityRefArgType. A spec author chooses the kind of declaration with an EntitySelector and receives that kind; a catch-all member would add a kind no selector asks for."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "EntitySelector",
+      "status": "input",
+      "reason": "An attribute spec author passes it to say which declarations an entity reference may name; the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "GreenElement",
+      "status": "closed",
+      "reason": "An element of a PSL syntax tree is a node or a token; that is what an element is, so the set is complete by its nature. New syntax adds a SyntaxKind or a TokenKind, which are open."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "IdentifierArgType",
+      "status": "input",
+      "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
     },
     {
       "package": "@prisma/orm-target-mysql",
@@ -971,6 +1217,24 @@
       "type": "MysqlSqlToken",
       "status": "closed",
       "reason": "Fixed by its meaning: the token classes the SQL tokenizer splits text into: words, quoted text, comments, whitespace, symbols and placeholders."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "MysqlTargetErrorCode",
+      "status": "input",
+      "reason": "Callers pass it to mysqlError() as the code of the error to raise; the error users receive types its code with the framework's open set, and a catch-all member here would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
+      "type": "AlterColumnTypeClass",
+      "status": "input",
+      "reason": "Users pass it as the operationClass option of alterColumnType() in a migration they write."
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
+      "type": "AnyAlterTableAction",
+      "status": "input",
+      "reason": "Users only pass these actions in, inside the DDL nodes they give PostgresControlAdapter.lower() and lowerToExecuteRequest(); nothing published hands one to them, and only our own DDL renderer, the one implementation of its visitor, reads them."
     },
     {
       "package": "@prisma/orm-target-postgres",
@@ -998,9 +1262,51 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
+      "type": "RenamableConstraintKind",
+      "status": "input",
+      "reason": "Users pass it as the kind option of renameConstraint() in a migration they write."
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
       "type": "RlsPolicyOperation",
       "status": "closed",
       "reason": "Fixed by its meaning: the five commands PostgreSQL's CREATE POLICY accepts."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "AttributeLevel",
+      "status": "input",
+      "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "EntityDeclaration",
+      "status": "type-parameter",
+      "reason": "The bound of the D parameter of ResolvedEntityReference and EntityRefArgType. A spec author chooses the kind of declaration with an EntitySelector and receives that kind; a catch-all member would add a kind no selector asks for."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "EntitySelector",
+      "status": "input",
+      "reason": "An attribute spec author passes it to say which declarations an entity reference may name; the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "GreenElement",
+      "status": "closed",
+      "reason": "An element of a PSL syntax tree is a node or a token; that is what an element is, so the set is complete by its nature. New syntax adds a SyntaxKind or a TokenKind, which are open."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "IdentifierArgType",
+      "status": "input",
+      "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "PrismaTableName",
+      "status": "input",
+      "reason": "The names of the tables SQLite keeps Prisma's own records in. A caller passes them to prismaTablesMissingSummary(); a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
     },
     {
       "package": "@prisma/orm-target-sqlite",
@@ -1019,6 +1325,12 @@
       "type": "ConfigSection",
       "status": "input",
       "reason": "Command authors pass sections to loadConfigForSections() and requireConfigSections(), where a misspelt section would silently skip its diagnostics. No exported property hands the set out typed: a diagnostic carries its section in the untyped meta.section, which a caller reads by narrowing with isConfigSection()."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "DatabasePosition",
+      "status": "closed",
+      "reason": "Complete by its nature: the contract signature could not be read, was read and is absent, or was read and names a contract."
     },
     {
       "package": "@prisma/orm-toolchain",
@@ -1066,7 +1378,25 @@
       "package": "@prisma/orm-toolchain",
       "type": "InstalledSpacePosition",
       "status": "closed",
-      "reason": "Complete by its nature: a marker is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
+      "reason": "Complete by its nature: a contract signature is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "MigrateTarget",
+      "status": "input",
+      "reason": "Users pass it as the target option of ControlClient.migrate()."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "MigrationEdgeAnnotation.pathHighlight",
+      "status": "closed",
+      "reason": "Complete by its nature: an edge is on the highlighted path or off it. ADR 227 adds a new kind of annotation as a new field, not as a value."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "MigrationEdgeAnnotation.status",
+      "status": "closed",
+      "reason": "Complete by its nature: a migration is applied to the database or it is not. ADR 227 adds a new kind of annotation as a new field, not as a value."
     },
     {
       "package": "@prisma/orm-toolchain",
@@ -1091,6 +1421,12 @@
       "type": "VerifierInput.mode",
       "status": "input",
       "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "PrismaViteDevServerPayload.type",
+      "status": "input",
+      "reason": "The messages the Vite plugin sends to Vite's dev server; Vite reads them, and nothing hands a value of it to users."
     }
   ]
 }

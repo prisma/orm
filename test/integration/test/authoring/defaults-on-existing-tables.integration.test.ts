@@ -35,6 +35,7 @@ import {
   authorSqlContractFromPsl,
   postgresFrameworkComponents,
 } from '../scalar-lists/psl-list-authoring';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 
 const EVERY_CLASS = { allowedOperationClasses: ['additive', 'widening', 'destructive'] } as const;
 
@@ -74,7 +75,8 @@ const sqliteControl = (() => {
     family,
     planner: sqlite.createPlanner(sqliteAdapter.create(sqliteStack)),
     runner: sqlite.createRunner(family),
-    createPrismaTables: async () => {},
+    createPrismaTables: (driver: Driver) =>
+      createSqlitePrismaTables(driver as Parameters<typeof createSqlitePrismaTables>[0]),
     frameworkComponents: sqliteFrameworkComponents,
   };
 })();
@@ -108,7 +110,7 @@ async function move(
         plan: planned.plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: planned.plan.origin?.storageHash,
+            currentSignatureStorageHash: planned.plan.origin?.storageHash,
             destinationStorageHash: planned.plan.destination.storageHash,
             operationCount: operations.length,
           }),

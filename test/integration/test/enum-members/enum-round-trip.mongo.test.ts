@@ -47,7 +47,6 @@ const sourceContext: ContractSourceContext = {
   controlMutationDefaults: stack.controlMutationDefaults,
   generatorFunctions: stack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: stack.capabilities,
 };
 
 /** The stored form of one member for each data type a codec an enum can use represents, and a stored value that is not a member. */

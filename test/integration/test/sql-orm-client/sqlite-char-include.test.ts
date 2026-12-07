@@ -8,7 +8,14 @@ import sqliteDriver from '@internal/driver-sqlite/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -30,7 +37,10 @@ const Series = model('Series', {
   relations: { points: rel.hasMany(() => PointBase, { by: 'seriesId' }) },
 }).sql({ table: 'char_series' });
 
-const contract = defineContract({ models: { Series, Point: PointBase } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { Series, Point: PointBase },
+});
 const stack = createSqlExecutionStack({
   target: sqliteTarget,
   adapter: sqliteAdapter,

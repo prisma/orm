@@ -1,5 +1,7 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type { MigrationEdge, MigrationGraph } from '../graph';
 import type { Refs } from '../refs';
+import type { MigrationDirResolution } from './migration-dir-path';
 
 /** Context required to resolve a contract or migration reference. */
 export interface RefResolutionContext {
@@ -11,9 +13,11 @@ export interface RefResolutionContext {
    * "the working contract the app carries."
    */
   readonly contractHash?: string;
+  /** Without it, a path to a migration directory names nothing. */
+  readonly migrationDirResolution?: MigrationDirResolution;
 }
 
-export type ContractRefProvenance =
+export type ContractRefProvenance = NonExhaustive<
   | { readonly kind: 'hash'; readonly input: string }
   | { readonly kind: 'ref'; readonly refName: string }
   | { readonly kind: 'migration-to'; readonly dirName: string }
@@ -25,8 +29,8 @@ export type ContractRefProvenance =
   | { readonly kind: 'reserved-contract' }
   /**
    * Resolved from the `@db` reserved reference. The `hash` field is a placeholder
-   * that must not be used: callers that accept `@db` test `isLiveMarkerRef`
-   * before parsing and resolve it from the live marker.
+   * that must not be used: callers that accept `@db` test `isLiveSignatureRef`
+   * before parsing and resolve it from the live signature.
    */
   | { readonly kind: 'reserved-db' }
   /**
@@ -34,8 +38,9 @@ export type ContractRefProvenance =
    * (`EMPTY_CONTRACT_HASH`), the origin with no prior storage state.
    * Offline-resolvable.
    */
-  | { readonly kind: 'reserved-empty' }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'reserved-empty' },
+  'kind'
+>;
 
 /** A resolved contract reference: the target hash and how it was derived. */
 export interface ContractRef {
@@ -43,10 +48,11 @@ export interface ContractRef {
   readonly provenance: ContractRefProvenance;
 }
 
-export type MigrationRefProvenance =
+export type MigrationRefProvenance = NonExhaustive<
   | { readonly kind: 'dir-name'; readonly dirName: string }
-  | { readonly kind: 'hash'; readonly input: string }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'hash'; readonly input: string },
+  'kind'
+>;
 
 /** A resolved migration reference. */
 export interface MigrationRef {
@@ -60,20 +66,22 @@ export interface MigrationRef {
 export interface RefResolutionNotFound {
   readonly kind: 'not-found';
   readonly input: string;
-  readonly grammar: 'contract' | 'migration' | (string & {});
+  readonly grammar: NonExhaustive<'contract' | 'migration'>;
+  /** Why a path names nothing, when the input looks like one. */
+  readonly reason?: string;
 }
 
 export interface RefResolutionAmbiguous {
   readonly kind: 'ambiguous';
   readonly input: string;
   readonly candidates: readonly string[];
-  readonly grammar: 'contract' | 'migration' | (string & {});
+  readonly grammar: NonExhaustive<'contract' | 'migration'>;
 }
 
 export interface RefResolutionWrongGrammar {
   readonly kind: 'wrong-grammar';
   readonly input: string;
-  readonly expectedGrammar: 'contract' | 'migration' | (string & {});
+  readonly expectedGrammar: NonExhaustive<'contract' | 'migration'>;
   readonly message: string;
   readonly fix: string;
 }
@@ -84,12 +92,13 @@ export interface RefResolutionInvalidFormat {
   readonly reason: string;
 }
 
-export type RefResolutionError =
+export type RefResolutionError = NonExhaustive<
   | RefResolutionNotFound
   | RefResolutionAmbiguous
   | RefResolutionWrongGrammar
-  | RefResolutionInvalidFormat
-  | { readonly kind: '%future added value'; readonly input: string };
+  | RefResolutionInvalidFormat,
+  'kind'
+>;
 
 const FULL_HASH_PATTERN = /^([0-9a-f]{64}|empty)$/;
 const HEX_PREFIX_PATTERN = /^[0-9a-f]{6,}$/;

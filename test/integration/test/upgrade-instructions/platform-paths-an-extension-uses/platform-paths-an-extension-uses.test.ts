@@ -1,28 +1,49 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'pathe';
+import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
+import { apiLines, exportKeys } from '../published-surface';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/platform-paths-an-extension-uses/app/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
   extension:
-    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
 } as const;
 
 const GUIDE_PATHS = {
-  app: 'upgrade-instructions/pending/platform-paths-an-extension-uses/app/instructions.md',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
   extension:
-    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/instructions.md',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
 } as const;
 
 /** The script of the step before, whose output this step's script takes in. */
-const FACADE_SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+/**
+ * The script of the `contract-signature-names` change, which the release runs after this one: it
+ * renames the names a path still exports under a new name, such as `ContractMarkerRecordLike`.
+ */
+const SIGNATURE_SCRIPT_PATHS = {
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
   extension:
-    'upgrade-instructions/pending/facade-paths-an-application-uses/extension/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
+} as const;
+
+const FACADE_SCRIPT_PATHS = {
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+  extension:
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
 } as const;
 
 type Audience = keyof typeof SCRIPT_PATHS;
@@ -43,7 +64,7 @@ const LAST_RELEASE_EXPORTS: Readonly<Record<(typeof PLATFORM)[number], readonly 
 
 /**
  * Each path release 8.0.0-rc.25 published that this change removes or that no longer exports some of
- * its names, with the names it exported at that release. `scripts/generate-platform-paths-tables.mjs` writes it.
+ * its names, with the names it exported at that release. Frozen when 8.0.0-rc.26 shipped this change's script.
  */
 const removedPaths: ReadonlyArray<{ readonly path: string; readonly names: readonly string[] }> =
   JSON.parse(readFileSync(join(here, 'fixtures/removed-paths.json'), 'utf8'));
@@ -96,11 +117,8 @@ function subpathOf(specifier: string): string {
 }
 
 function publishedPaths(packageName: string): ReadonlySet<string> {
-  const manifest: { exports?: Record<string, unknown> } = JSON.parse(
-    readFileSync(join(repoRoot, 'packages/9-public', packageName, 'package.json'), 'utf8'),
-  );
   return new Set(
-    Object.keys(manifest.exports ?? {})
+    exportKeys(packageName)
       .filter((subpath) => subpath !== './package.json')
       .map((subpath) => (subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`)),
   );
@@ -111,12 +129,11 @@ const isPublished = (specifier: string) => publishedPaths(packageOf(specifier)).
 const DECLARED_NAME =
   /^(?:export\s+)?(?:type\s+)?(?:abstract\s+)?(?:class|function|const|let|type|interface|enum|namespace)\s+([\w$]+)/;
 
-/** The names `specifier` exports in the build, read from its package's `api.txt`. */
+/** The names `specifier` exports in the build, read from its package's `api.txt` as 8.0.0-rc.26 published it. */
 function exportedNames(specifier: string): ReadonlySet<string> {
-  const apiFile = join(repoRoot, 'packages/9-public', packageOf(specifier), 'api.txt');
   const prefix = `${subpathOf(specifier)}: `;
   const names = new Set<string>();
-  for (const line of readFileSync(apiFile, 'utf8').split('\n')) {
+  for (const line of apiLines(packageOf(specifier))) {
     if (!line.startsWith(prefix)) continue;
     const rest = line.slice(prefix.length);
     const everything = /^everything from (\S+)$/.exec(rest)?.[1];
@@ -194,12 +211,14 @@ describe.each(AUDIENCES)('the %s script', (audience) => {
     const root = project({ 'src/imports.ts': source });
 
     expect(run(SCRIPT_PATHS[audience], root)).toMatch(/^src\/imports\.ts\n/);
+    run(SIGNATURE_SCRIPT_PATHS[audience], root);
     const rewritten = readFileSync(join(root, 'src/imports.ts'), 'utf8');
 
     expect(unpublishedImports(rewritten).sort()).toEqual(
       expectedLeftovers(removedPaths.map(({ path }) => path)),
     );
     run(SCRIPT_PATHS[audience], root);
+    run(SIGNATURE_SCRIPT_PATHS[audience], root);
     expect(readFileSync(join(root, 'src/imports.ts'), 'utf8')).toBe(rewritten);
   });
 
@@ -325,6 +344,15 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
     );
   });
 
+  it('keeps the type modifier of a local re-export it renames', () => {
+    const root = project({ 'src/type-local-alias.ts': fixture('alias/type-local-alias.ts') });
+
+    expect(run(SCRIPT_PATHS[audience], root)).toBe('src/type-local-alias.ts\n');
+    expect(readFileSync(join(root, 'src/type-local-alias.ts'), 'utf8')).toBe(
+      fixture('alias/type-local-alias.output.ts'),
+    );
+  });
+
   it('renames the marker field and a check of the old class name in a file that imports from Prisma', () => {
     const root = project({ 'src/renamed.ts': fixture('renamed/input.ts') });
 
@@ -366,18 +394,18 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
   });
 });
 
-// The guide's control client example is a file the example application type-checks, so the two cannot drift apart.
-const CONTROL_CLIENT_EXAMPLE = 'examples/prisma-8-demo/prisma/control-client-example.ts';
+// A copy of `examples/prisma-8-demo/prisma/control-client-example.ts`, which the example application type-checked, as 8.0.0-rc.26 shipped this guide.
+const CONTROL_CLIENT_EXAMPLE = 'fixtures/control-client-example.ts.txt';
 
 describe.each(AUDIENCES)('the %s guide’s control client example', (audience) => {
-  it('is the file the example application type-checks', () => {
+  it('is the file the example application type-checked when the guide shipped', () => {
     const guide = readFileSync(join(repoRoot, GUIDE_PATHS[audience]), 'utf8');
     const section = guide.slice(
       guide.indexOf('Code that called the emitter or the PSL interpreter directly'),
     );
     const block = /```ts\n([\s\S]*?)```/.exec(section)?.[1];
 
-    expect(block).toBe(readFileSync(join(repoRoot, CONTROL_CLIENT_EXAMPLE), 'utf8'));
+    expect(block).toBe(readFileSync(join(here, CONTROL_CLIENT_EXAMPLE), 'utf8'));
   });
 });
 
@@ -484,4 +512,184 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
       expect(detects(`import { ${name} } from '${EXAMPLE_RUNTIME}';`)).toBe(true);
     }
   });
+});
+
+describe.each(AUDIENCES)('the %s script, given a local binding of a renamed name', (audience) => {
+  it('renames uses of the import and leaves the local binding and its uses alone', () => {
+    const root = project({ 'src/shadow.ts': fixture('shadow/input.ts') });
+    run(SCRIPT_PATHS[audience], root);
+    expect(readFileSync(join(root, 'src/shadow.ts'), 'utf8')).toBe(fixture('shadow/output.ts'));
+  });
+
+  it('renames members read through a namespace import and leaves those read through a local binding of its name alone', () => {
+    const root = project({ 'src/namespace.ts': fixture('shadow/namespace.ts') });
+    run(SCRIPT_PATHS[audience], root);
+    expect(readFileSync(join(root, 'src/namespace.ts'), 'utf8')).toBe(
+      fixture('shadow/namespace.output.ts'),
+    );
+  });
+
+  it.each(['C:\\project\\src\\shadow.ts', '/project/src/lib/../shadow.ts'])(
+    'does the same for a file named %s',
+    async (fileName) => {
+      const {
+        rewriteWith,
+      }: {
+        rewriteWith: (compiler: typeof ts, fileName: string, source: string) => { source: string };
+      } = await import(join(repoRoot, SCRIPT_PATHS[audience]));
+      expect(rewriteWith(ts, fileName, fixture('shadow/input.ts')).source).toBe(
+        fixture('shadow/output.ts'),
+      );
+    },
+  );
+});
+
+describe.each(AUDIENCES)('the %s script, when TypeScript fails', (audience) => {
+  const files = {
+    'src/a.ts': fixture('stops/a.ts.txt'),
+    'src/shadow.ts': fixture('shadow/input.ts'),
+  };
+
+  function runFailing(script: string, root: string): string {
+    const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+    expect(result.stdout).toBe('');
+    expect(result.status).toBe(1);
+    return result.stderr;
+  }
+
+  it('changes no file when it finds no `typescript` package', () => {
+    const scriptDir = mkdtempSync(join(tmpdir(), 'platform-paths-an-extension-uses-script-'));
+    workDirs.push(scriptDir);
+    const script = join(scriptDir, 'platform-paths-an-extension-uses.ts');
+    cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+    const root = project(files);
+
+    const stderr = runFailing(script, root);
+
+    expect(stderr).toContain('found no `typescript` package');
+    expect(stderr).toContain('The script changed no file.');
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
+
+  const TYPESCRIPT_7 = {
+    'node_modules/typescript/package.json': '{"name":"typescript","main":"index.cjs"}',
+    'node_modules/typescript/index.cjs': "module.exports = { version: '7.0.2' };\n",
+  };
+  const realTypeScript = createRequire(import.meta.url).resolve('typescript');
+
+  function scriptCopy(): string {
+    const scriptDir = mkdtempSync(join(tmpdir(), 'platform-paths-an-extension-uses-script-'));
+    workDirs.push(scriptDir);
+    const script = join(scriptDir, 'platform-paths-an-extension-uses.ts');
+    cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+    return script;
+  }
+
+  it('changes no file, and says it needs TypeScript 5 or 6, when the `typescript` it finds has no compiler, as in TypeScript 7', () => {
+    const script = scriptCopy();
+    const root = project({ ...files, ...TYPESCRIPT_7 });
+
+    const stderr = runFailing(script, root);
+
+    expect(stderr).toContain(
+      'This script reads code with the TypeScript compiler, and the `typescript` package it found, version 7.0.2, has no compiler: the `typescript` package of TypeScript 7 exports only its version. The script needs TypeScript 5 or 6. There are two ways to give it one. The first changes nothing in the project: make an empty folder outside the project, write a `package.json` in it that holds `{"type": "module"}`, run `pnpm add typescript@5` in that folder, copy this script into it, and run the copy with the project folder as its argument: `node <folder>/platform-paths-an-extension-uses.ts <project folder>`. Without that `package.json`, Node prints a `MODULE_TYPELESS_PACKAGE_JSON` warning, which is harmless. The second installs TypeScript 5 in the project for the run: `pnpm add -D typescript@5`, with `-w` added at the root of a pnpm workspace. It changes `package.json` and the lockfile, so after the run put back the `typescript` version you had, with `pnpm add -D typescript@<your version>` (with `-w` again where you used it), or `pnpm remove typescript` if the project had none; do not use `git checkout` on those files, which would also undo the other uncommitted changes the upgrade made to them.',
+    );
+    expect(stderr).toContain('The script changed no file.');
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
+
+  it('uses the TypeScript beside the script when the project’s has no compiler', () => {
+    const script = scriptCopy();
+    const besideScript = join(dirname(script), 'node_modules/typescript');
+    mkdirSync(besideScript, { recursive: true });
+    writeFileSync(join(besideScript, 'package.json'), '{"name":"typescript","main":"index.cjs"}');
+    writeFileSync(
+      join(besideScript, 'index.cjs'),
+      `module.exports = require(${JSON.stringify(realTypeScript)});\n`,
+    );
+    const root = project({ ...files, ...TYPESCRIPT_7 });
+
+    const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+
+    expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
+    expect(readFileSync(join(root, 'src/a.ts'), 'utf8')).not.toBe(files['src/a.ts']);
+  });
+
+  it('reports an unexpected error as a fault in the script, and changes no file', () => {
+    const root = project({
+      ...files,
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.cjs"}',
+      'node_modules/typescript/index.cjs': `module.exports = { ...require(${JSON.stringify(realTypeScript)}), createProgram: () => { throw new TypeError('boom'); } };\n`,
+    });
+
+    const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+    expect(stderr).toMatch(
+      /^The script failed on an unexpected error, before it changed any file\. This is a fault in the script; report it to Prisma with this output:\nTypeError: boom\n/,
+    );
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
+
+  it('changes no file when TypeScript does not take in one of them', () => {
+    const root = project({
+      ...files,
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.cjs"}',
+      'node_modules/typescript/index.cjs': `module.exports = { ...require(${JSON.stringify(createRequire(import.meta.url).resolve('typescript'))}), createProgram: () => ({ getSourceFile: () => undefined }) };\n`,
+    });
+
+    const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+    expect(stderr).toContain('TypeScript did not take in');
+    expect(stderr).toContain('The script changed no file.');
+    for (const [path, content] of Object.entries(files))
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(content);
+  });
+});
+
+describe.each(AUDIENCES)('the %s script, when a write fails', (audience) => {
+  it.skipIf(process.getuid?.() === 0)(
+    'names the files it changed and the files it did not, and exits 1',
+    () => {
+      const files: Record<string, string> = {
+        'a/x.ts': fixture('stops/a.ts.txt'),
+        'b/y.ts': fixture('stops/a.ts.txt'),
+        'c.ts': fixture('stops/a.ts.txt'),
+      };
+      const root = project(files);
+      const readOnly = join(root, 'b/y.ts');
+      chmodSync(readOnly, 0o444);
+      try {
+        const result = spawnSync(process.execPath, [join(repoRoot, SCRIPT_PATHS[audience]), root], {
+          encoding: 'utf8',
+        });
+        const [, list = ''] = result.stderr.split(
+          'The script changed the files listed above, and none of these:\n',
+        );
+        const notWritten = list
+          .split('\n')
+          .filter((line) => line.startsWith('  '))
+          .map((line) => line.trim());
+        const written = result.stdout.split('\n').filter(Boolean);
+        const failed = /The write to (.+) failed, so that file may be partly written\./.exec(
+          result.stderr,
+        )?.[1];
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(
+          'Fix the cause and run the script again, or restore the changed files from version control.',
+        );
+        expect(failed).toBe('b/y.ts');
+        expect([...written, failed, ...notWritten].sort()).toEqual(Object.keys(files).sort());
+        for (const path of [...written, ...notWritten])
+          expect(readFileSync(join(root, path), 'utf8') === files[path], path).toBe(
+            notWritten.includes(path),
+          );
+      } finally {
+        chmodSync(readOnly, 0o644);
+      }
+    },
+  );
 });

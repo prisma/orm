@@ -4,6 +4,7 @@
  */
 
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type ArkError, type } from 'arktype';
 import { type MigrationRunnerFailure, migrationRunnerFailure } from './control-migration-types';
 import { APP_SPACE_ID } from './control-spaces';
@@ -22,9 +23,9 @@ export const ACCESS_WIDENING_LEVELS = [
 ] as const;
 
 /** How a database may change: through migrations (`migrate`), through `db update` (`reconcile`), or both. */
-export type ChangeStrategy = (typeof CHANGE_STRATEGIES)[number] | (string & {});
-export type DataLossLevel = (typeof DATA_LOSS_LEVELS)[number] | (string & {});
-export type AccessWideningLevel = (typeof ACCESS_WIDENING_LEVELS)[number] | (string & {});
+export type ChangeStrategy = NonExhaustive<(typeof CHANGE_STRATEGIES)[number]>;
+export type DataLossLevel = NonExhaustive<(typeof DATA_LOSS_LEVELS)[number]>;
+export type AccessWideningLevel = NonExhaustive<(typeof ACCESS_WIDENING_LEVELS)[number]>;
 
 /** The policies in force on a database, every setting filled. */
 export interface DatabasePolicies {
@@ -56,7 +57,7 @@ export const DATA_PROTECTION_KEYS = [
   'accessWidening',
 ] as const satisfies readonly (keyof DatabasePolicies['dataProtection'])[];
 
-/** The key of the application space's marker's `meta` that holds the database's policies, on a target that records them there. */
+/** The key of the application space's signature's `meta` that holds the database's policies, on a target that records them there. */
 export const DATABASE_POLICIES_META_KEY = 'policies';
 
 export const DEFAULT_DATABASE_POLICIES: DatabasePolicies = {
@@ -173,7 +174,7 @@ export function databasePoliciesOf(
 }
 
 /** A setting whose value differs between two sets of policies, named by its key path in a ref's `policies`. */
-export type DatabasePolicyDifference =
+export type DatabasePolicyDifference = NonExhaustive<
   | {
       readonly setting: 'change';
       readonly declared: readonly ChangeStrategy[];
@@ -188,7 +189,9 @@ export type DatabasePolicyDifference =
       readonly setting: 'dataProtection.accessWidening';
       readonly declared: AccessWideningLevel;
       readonly inForce: AccessWideningLevel;
-    };
+    },
+  'setting'
+>;
 
 /** The settings `declared` carries whose value differs from the one in force, in a fixed order. */
 export function databasePolicyDifferences(
@@ -263,15 +266,15 @@ export function movedDatabasePoliciesWhy(
 }
 
 /**
- * `MIGRATION.MARKER_CAS_FAILURE` for a run whose checked policies moved before it changed anything:
- * the meta carries the policies checked and found, not the marker's hashes.
+ * `MIGRATION.CONCURRENT_CHANGE` for a run whose checked policies moved before it changed anything:
+ * the meta carries the policies checked and found, not the signature's hashes.
  */
 export function databasePoliciesMovedFailure(
   checked: DatabasePolicies,
   found: DatabasePolicies,
-): MigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE' } {
+): MigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.MARKER_CAS_FAILURE',
+    'MIGRATION.CONCURRENT_CHANGE',
     "The database's policies changed during the run",
     {
       why: `${movedDatabasePoliciesWhy('this run', checked, found)} Run the command again to check them anew.`,

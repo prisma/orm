@@ -94,6 +94,7 @@ function describeUnsupportedTestAttribute(
 ): DescribeUnsupportedAttribute {
   return ({ attribute, level, owner, field }) => {
     if (level === 'model') {
+      if (!('node' in owner)) return undefined;
       return {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
         message: `Model "${owner.name}" uses unsupported attribute "@@${attribute.name}"`,

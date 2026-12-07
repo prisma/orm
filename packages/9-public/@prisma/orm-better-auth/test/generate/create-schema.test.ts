@@ -1,7 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'pathe';
 import { describe, expect, it } from 'vitest';
-import { configWithContract, inDirectory, passOutput, useGenerateProjects } from './projects';
+import {
+  configWithContract,
+  configWithPrismaSchema,
+  inDirectory,
+  passOutput,
+  useGenerateProjects,
+} from './projects';
 import { appPsl, twoFactorCode, twoFactorSummary } from './sources';
 
 const { fixture, projectWith, generate, refusalFor } = useGenerateProjects();
@@ -37,7 +43,7 @@ describe('createSchema for auth generate', () => {
 
   it('finds the contract through prisma.config.ts in the working directory', async () => {
     const dir = await projectWith({
-      'prisma.config.ts': configWithContract("{ contract: './prisma/contract.prisma' }"),
+      'prisma.config.ts': configWithPrismaSchema('./prisma/contract.prisma'),
       'prisma/contract.prisma': appPsl,
     });
     expect(await inDirectory(dir, () => generate())).toEqual({
@@ -48,7 +54,7 @@ describe('createSchema for auth generate', () => {
 
   it('skips a file the config matches that is not a Prisma 8 contract, as emitting does', async () => {
     const dir = await projectWith({
-      'prisma.config.ts': configWithContract("{ contract: './prisma/*.prisma' }"),
+      'prisma.config.ts': configWithPrismaSchema('./prisma/*.prisma'),
       'prisma/contract.prisma': appPsl,
       'prisma/schema.prisma': 'model Old {\n  id Int @id\n}\n',
     });
@@ -61,9 +67,11 @@ describe('createSchema for auth generate', () => {
   it('prints the message for a contract read from a Prisma 7 schema', async () => {
     const dir = await projectWith({
       'prisma.config.ts': `import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig } from '@prisma/orm-sqlite/config';
+import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
 
-const orm = defineConfig({ contract: './prisma/schema.prisma' });
+const orm = defineConfig({
+  contract: { path: './prisma/schema.prisma', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+});
 const source = { ...orm.contract.source, parserOptions: { grammar: 'prisma-7' } };
 
 export default definePrismaConfig({ orm: { ...orm, contract: { ...orm.contract, source } } });
@@ -97,7 +105,7 @@ export default definePrismaConfig({ orm: { ...orm, contract: { ...orm.contract, 
 
   it('prints the message when the contract inputs prisma.config.ts names match no file', async () => {
     const dir = await projectWith({
-      'prisma.config.ts': configWithContract("{ contract: './prisma/*.prisma' }"),
+      'prisma.config.ts': configWithPrismaSchema('./prisma/*.prisma'),
     });
     const expected = await refusalFor(
       `\`auth generate\` did not change your contract, because the contract inputs prisma.config.ts names match no file: prisma/*.prisma. ${passOutput}`,
@@ -107,7 +115,7 @@ export default definePrismaConfig({ orm: { ...orm, contract: { ...orm.contract, 
 
   it('prints the message when none of the files prisma.config.ts names starts with the Prisma 8 line', async () => {
     const dir = await projectWith({
-      'prisma.config.ts': configWithContract("{ contract: './prisma/*.prisma' }"),
+      'prisma.config.ts': configWithPrismaSchema('./prisma/*.prisma'),
       'prisma/schema.prisma': 'model Old {\n  id Int @id\n}\n',
     });
     const expected = await refusalFor(

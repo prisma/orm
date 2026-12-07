@@ -6,6 +6,7 @@ import {
   type CodecListField,
   Collection,
   type Filtered,
+  fragmentMember,
   type ModelAccessor,
   type ModelCallbackTools,
   orderByField,
@@ -28,24 +29,25 @@ declare const runtime: Runtime;
 declare const context: ExecutionContext<Contract>;
 
 const client = orm({ runtime, context });
+const { fragment } = fragmentMember<Contract>();
 
 export const titleSummary = client.public.Post.fragment((posts) =>
   posts.select('id', 'title').include('user'),
 );
 
-export const firstPage = client.fragment({ title: field.column(type.String()) }, (rows) =>
+export const firstPage = fragment({ title: field.column(type.String()) }, (rows) =>
   rows.limit(10).offset(0),
 );
 
 export const unexpiredPosts = (now: Temporal.Instant) => client.public.Post.with(unexpired(now));
 
 export const labelled = (labels: readonly string[]) =>
-  client.fragment({ labels: field.column(type.String()).many() }, (rows) =>
+  fragment({ labels: field.column(type.String()).many() }, (rows) =>
     rows.where((row) => row.labels.eq(labels)),
   );
 
 export const unexpired = (now: Temporal.Instant) =>
-  client.fragment({ expiresAt: field.column(type.DateTime({ as: 'temporal' })) }, (rows) =>
+  fragment({ expiresAt: field.column(type.DateTime({ as: 'temporal' })) }, (rows) =>
     rows.where((row) => row.expiresAt.gt(now)).orderBy((row) => row.expiresAt.asc()),
   );
 
@@ -190,7 +192,7 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
   }
 
   updateRow() {
-    return this.filtered().update({ title: 'y' });
+    return this.filtered().updateFirst({ title: 'y' });
   }
 
   updateRows() {
@@ -202,7 +204,7 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
   }
 
   deleteRow() {
-    return this.filtered().delete();
+    return this.filtered().deleteFirst();
   }
 
   deleteRows() {

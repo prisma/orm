@@ -9,6 +9,7 @@ import { APP_SPACE_ID, createControlStack } from '@internal/framework-components
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
+import { sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
 import postgres from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import sqlite from '@internal/target-sqlite/control';
@@ -68,6 +69,7 @@ async function authorSqliteContractFromPsl(pslSchema: string) {
   return prismaContract(schemaPath, {
     target: sqlitePackRef,
     createNamespace: sqliteCreateNamespace,
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
   }).source.load({
     composedExtensions: [],
     defaultNamespaceId: sqliteStack.target.defaultNamespaceId,
@@ -78,7 +80,6 @@ async function authorSqliteContractFromPsl(pslSchema: string) {
     controlMutationDefaults: sqliteStack.controlMutationDefaults,
     generatorFunctions: sqliteStack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: sqliteStack.capabilities,
   });
 }
 
@@ -110,7 +111,7 @@ async function applyContract(connectionString: string, contract: Contract<SqlSto
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),

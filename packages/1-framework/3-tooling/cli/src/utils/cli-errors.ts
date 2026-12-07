@@ -14,7 +14,6 @@ import {
   errorContractValidationFailed,
   errorDatabaseConnectionRequired,
   errorDriverRequired,
-  errorFamilyReadMarkerSqlRequired,
   errorFileNotFound,
   errorInvalidOutputFormat,
   errorMigrationCliInvalidConfigArg,
@@ -46,7 +45,7 @@ import {
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
-  noMarkerText,
+  noSignatureText,
   onlyWhenEmpty,
   planAction,
   printedChoicePlan,
@@ -58,10 +57,9 @@ import {
 } from './printed-command';
 
 export {
-  errorHashMismatch,
-  errorMarkerMissing,
-  errorMarkerRequired,
   errorRuntime,
+  errorSignatureMismatch,
+  errorSignatureMissing,
   errorTargetMismatch,
 } from '@internal/errors/execution';
 export {
@@ -73,6 +71,7 @@ export {
 } from '@internal/errors/migration';
 
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 export {
   CliStructuredError,
@@ -83,7 +82,6 @@ export {
   errorContractValidationFailed,
   errorDatabaseConnectionRequired,
   errorDriverRequired,
-  errorFamilyReadMarkerSqlRequired,
   errorFileNotFound,
   errorInvalidOutputFormat,
   errorMigrationCliInvalidConfigArg,
@@ -214,7 +212,7 @@ function notSignedSentence(
 }
 
 /**
- * `db sign` wrote the markers, then failed to write one or more refs or their snapshots. The database is signed; running the command again writes the refs. The error also names the spaces it did not sign: those whose schema failed verification, those whose marker changed while it ran, and those whose marker lacks invariants their head ref requires, and it carries each of those spaces' findings.
+ * `db sign` wrote the signatures, then failed to write one or more refs or their snapshots. The database is signed; running the command again writes the refs. The error also names the spaces it did not sign: those whose schema failed verification, those whose signature changed while it ran, and those whose signature lacks invariants their head ref requires, and it carries each of those spaces' findings.
  */
 export function errorSignRefsNotWritten(options: {
   readonly signedSpaces: readonly string[];
@@ -247,10 +245,10 @@ export function errorSignRefsNotWritten(options: {
     unwrittenRefs,
     rerunCommand,
   } = options;
-  const markers =
+  const signatures =
     signedSpaces.length === 1
-      ? `the marker of space ${quotedSpaces(signedSpaces)} holds its contract`
-      : `the markers of spaces ${quotedSpaces(signedSpaces)} hold their contracts`;
+      ? `the contract signature of space ${quotedSpaces(signedSpaces)} holds its contract`
+      : `the contract signatures of spaces ${quotedSpaces(signedSpaces)} hold their contracts`;
   const notSigned =
     notSignedSentence(
       failedSpaces,
@@ -264,13 +262,13 @@ export function errorSignRefsNotWritten(options: {
     ) +
     notSignedSentence(
       conflictSpaces,
-      'its marker changed while db sign ran',
-      'their markers changed while db sign ran',
+      'its signature changed while db sign ran',
+      'their signatures changed while db sign ran',
     ) +
     notSignedSentence(
       refusedSpaces.map(({ space }) => space),
-      'its marker does not record invariants its head ref requires',
-      'their markers do not record invariants their head refs require',
+      'its signature does not record invariants its head ref requires',
+      'their signatures do not record invariants their head refs require',
     );
   const refs = unwrittenRefs
     .map((ref) => `ref "${ref.name}" of space "${ref.space}" (${ref.reason})`)
@@ -280,8 +278,8 @@ export function errorSignRefsNotWritten(options: {
     'MIGRATION.SIGN_REFS_NOT_WRITTEN',
     `Database signed, but ${count} ${count === 1 ? 'ref was' : 'refs were'} not written`,
     {
-      why: `The database was signed: ${markers}.${notSigned} These refs were not written: ${refs}.`,
-      fix: `Fix what stopped the write, then run \`${rerunCommand}\` again: the markers already hold the contracts, so it writes only the refs.`,
+      why: `The database was signed: ${signatures}.${notSigned} These refs were not written: ${refs}.`,
+      fix: `Fix what stopped the write, then run \`${rerunCommand}\` again: the signatures already hold the contracts, so it writes only the refs.`,
       nextActions: [
         runCommandAction('Sign again to write the refs that were not written', rerunCommand),
         ...(refusedSpaces.length === 0 || options.migrateCommand === undefined
@@ -346,20 +344,17 @@ export function errorRefSetHashNotInGraph(
   );
 }
 
-export function errorRefSetEmptySentinel(hash: string): ActionableCliError {
+export function errorRefSetEmptySentinel(input: string, hash: string): ActionableCliError {
+  const fix =
+    'Point the ref at a contract a migration leads to; `{bin} migration list` shows them.';
   return new ActionableCliError(
     'MIGRATION.REF_SET_EMPTY_SENTINEL',
-    `Cannot set ref to the empty-database sentinel: ${hash}`,
+    `A ref cannot point at the empty contract: "${input}"`,
     {
-      why: 'The empty-database sentinel is a planner internal; it is not a valid ref target.',
-      fix: 'Set the ref to a contract hash from the migration graph, or use another ref name.',
-      nextActions: [
-        chooseAction('Set the ref to a contract hash from the migration graph'),
-        chooseAction('Or use another ref name'),
-      ],
-      meta: {
-        hash,
-      },
+      why: `"${input}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
+      fix,
+      nextActions: [chooseAction(fix)],
+      meta: { input, hash },
     },
   );
 }
@@ -546,7 +541,7 @@ function originChoices(space: PlanSpace, reason: string, invocation: CliInvocati
       ? `\`${onlyRecorded}\``
       : `a contract \`${cliCommand(invocation, 'migration list')}\` shows${
           recorded.length > 1
-            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows the contract the database's marker names)`
+            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows the contract the database's signature names)`
             : ''
         }`
   }`;
@@ -877,7 +872,7 @@ export function errorStatementNeedsMigrationFile(
     `db update cannot carry out ${listed}`,
     {
       why,
-      fix: `Plan the change with ${quotedPlan(plan)}, fill in the migration.ts it writes, ${plan.afterPlan}. Or leave out these statements: db update then asks before it loses any data.`,
+      fix: `Plan the change with ${quotedPlan(plan)}; then fill in the migration.ts that plan writes; then ${plan.afterPlan}. Or leave out these statements: db update then asks before it loses any data.`,
       nextActions: [
         planAction('Plan the change into a migration file to fill in', plan),
         chooseAction('Or run db update without these statements'),
@@ -1000,9 +995,9 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   const emit = cliCommand(invocation, 'contract emit');
   const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
   return [
-    `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
+    `1. Put the contract source back to the version the database is at; then run \`${emit}\`.`,
     `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
-    `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
   ];
 }
 
@@ -1021,9 +1016,9 @@ export function errorStatementOriginUnknown(
   if (origin.hash === null) {
     return new ActionableCliError(
       'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
-      'Cannot resolve statements: the database has no marker',
+      'Cannot resolve statements: the database has no contract signature',
       {
-        why: 'The database has no marker: Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename.',
+        why: 'The database has no contract signature: Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename.',
         fix: `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
         nextActions: [
           chooseAction(
@@ -1078,7 +1073,7 @@ export function errorStatementOriginUnknown(
           cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
         ),
         chooseAction(
-          'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
+          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
         ),
       ],
       meta,
@@ -1118,7 +1113,7 @@ const RENAMES_AND_DATA_NEED_MORE =
 
 /**
  * The `meta` of `MIGRATION.PATH_UNREACHABLE`: no path joins the two hashes in the space's graph
- * (`pathUnreachable`, where a space with no marker starts from the empty contract's hash), or the
+ * (`pathUnreachable`, where a space with no signature starts from the empty contract's hash), or the
  * space has no migrations at all (`neverPlanned`).
  */
 export type PathUnreachableMeta =
@@ -1160,7 +1155,7 @@ export function planThenApply(
   const applyCommand = cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? to);
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
-  const adoptFirst = noMarkerText(invocation, plan);
+  const adoptFirst = noSignatureText(invocation, plan);
   const emptyOnly = onlyWhenEmpty(adoptFirst, plan);
   return {
     fix: [
@@ -1180,7 +1175,7 @@ export function planThenApply(
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
         : chooseAction(
-            `${emptyOnly ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${applyCommand}\``,
+            `${emptyOnly ? 'Then, on an empty database, run' : 'Then run'} \`${applyCommand}\``,
           ),
       chooseAction(ROLLBACK_IS_DESTRUCTIVE),
       chooseAction(RENAMES_AND_DATA_NEED_MORE),
@@ -1242,7 +1237,7 @@ export function errorPathUnreachable(
 
 /**
  * Shared "needs a live database" precondition for read verbs that consult the
- * marker/ledger (`migration log`, `migration status`). A command needs both a
+ * signature/ledger (`migration log`, `migration status`). A command needs both a
  * connection string and a control-plane driver; either missing yields the same
  * `CONFIG.DB_CONNECTION_REQUIRED` envelope with `meta.missingFlags` (canonical long-form flags
  * per CLI Style Guide §Errors) so callers can react programmatically. Returns
@@ -1298,7 +1293,7 @@ export function errorAmbiguousMigrationRef(
 function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
   switch (grammar) {
     case 'contract':
-      return 'Provide a valid contract hash, ref name, or migration directory name.';
+      return 'Provide a valid contract hash, ref name, or migration directory name or path.';
     case 'migration':
       return 'Provide a valid migration directory name or migration hash.';
     default:
@@ -1314,7 +1309,9 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
         'MIGRATION.REF_NOT_FOUND',
         `Not a known ${error.grammar} reference: "${error.input}"`,
         {
-          why: `No ${error.grammar} matching "${error.input}" exists in the migration graph or refs index.`,
+          why:
+            error.reason ??
+            `No ${error.grammar} matching "${error.input}" exists in the migration graph or refs index.`,
           fix,
           nextActions: [chooseAction(fix)],
           meta: { input: error.input, grammar: error.grammar },
@@ -1347,15 +1344,17 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
         `Invalid reference format: "${error.input}"`,
         {
           why: error.reason,
-          fix: 'Provide a valid contract hash, ref name, or migration directory name.',
+          fix: 'Provide a valid contract hash, ref name, or migration directory name or path.',
           nextActions: [
-            chooseAction('Provide a valid contract hash, ref name, or migration directory name'),
+            chooseAction(
+              'Provide a valid contract hash, ref name, or migration directory name or path',
+            ),
           ],
           meta: { input: error.input },
         },
       );
     default: {
-      const later: '%future added value' = error.kind;
+      const later: FutureCase = error.kind;
       throw new InvariantError(`A ref resolution failed with a failure of kind "${later}".`);
     }
   }

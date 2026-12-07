@@ -5,17 +5,18 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
+import { apiLines, exportKeys } from '../published-surface';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
   extension:
-    'upgrade-instructions/pending/facade-paths-an-application-uses/extension/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
 } as const;
 
 const GUIDE_PATHS = {
-  app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/instructions.md',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
   extension:
-    'upgrade-instructions/pending/facade-paths-an-application-uses/extension/instructions.md',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
 } as const;
 
 type Audience = keyof typeof SCRIPT_PATHS;
@@ -29,8 +30,8 @@ const repoRoot = join(here, '../../../../..');
  * Each removed facade path and the module it forwarded, read from the
  * `./<path>: everything from <module>` lines of the facades' `api.txt` at the
  * commit before the facades stopped forwarding them. The families have since
- * renamed `contract/canonicalization-hooks` to `contract/normal-form`, so those
- * rows name the new path.
+ * renamed `contract/canonicalization-hooks` to `contract/normal-form`, and MySQL
+ * `target/marker-lock` to `target/signature-lock`, so those rows name the new path.
  */
 const forwardedPaths: ReadonlyArray<{ readonly path: string; readonly forwarded: string }> =
   JSON.parse(readFileSync(join(here, 'fixtures/forwarded-paths.json'), 'utf8'));
@@ -57,10 +58,7 @@ function subpathOf(specifier: string): string {
 }
 
 function publishedPaths(packageName: string): readonly string[] {
-  const manifest: { exports?: Record<string, unknown> } = JSON.parse(
-    readFileSync(join(repoRoot, 'packages/9-public', packageName, 'package.json'), 'utf8'),
-  );
-  return Object.keys(manifest.exports ?? {})
+  return exportKeys(packageName)
     .filter((subpath) => subpath !== './package.json')
     .map((subpath) => (subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`));
 }
@@ -70,12 +68,11 @@ const keptPaths = FACADES.flatMap((facade) => publishedPaths(`@prisma/orm-${faca
 const DECLARED_NAME =
   /^(?:export\s+)?(?:type\s+)?(?:abstract\s+)?(?:class|function|const|let|type|interface|enum|namespace)\s+([\w$]+)/;
 
-/** The names `specifier` exports, read from its package's `api.txt`. */
+/** The names `specifier` exports, read from its package's `api.txt` as 8.0.0-rc.26 published it. */
 function exportedNames(specifier: string): ReadonlySet<string> {
-  const apiFile = join(repoRoot, 'packages/9-public', packageOf(specifier), 'api.txt');
   const prefix = `${subpathOf(specifier)}: `;
   const names = new Set<string>();
-  for (const line of readFileSync(apiFile, 'utf8').split('\n')) {
+  for (const line of apiLines(packageOf(specifier))) {
     if (!line.startsWith(prefix)) continue;
     const rest = line.slice(prefix.length);
     const everything = /^everything from (\S+)$/.exec(rest)?.[1];

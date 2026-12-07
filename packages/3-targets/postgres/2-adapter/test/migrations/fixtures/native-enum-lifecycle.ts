@@ -222,7 +222,6 @@ export function buildContractFromPsl(psl: string, control: ControlPolicy): Contr
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
     },
   });
   const result = withSeedDiagnostics(
@@ -231,7 +230,7 @@ export function buildContractFromPsl(psl: string, control: ControlPolicy): Contr
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       // Carries the REAL Postgres target pack's authoring contributions
       // (`postgresTargetDescriptor.authoring`, including `qualifyColumnType` =
       // `postgresQualifyColumnType`), which schema-qualifies a `pg.enum` column's
@@ -245,7 +244,6 @@ export function buildContractFromPsl(psl: string, control: ControlPolicy): Contr
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
         defaultNamespaceId: 'public',
         ...ifDefined('authoring', postgresTargetDescriptor.authoring),
       },

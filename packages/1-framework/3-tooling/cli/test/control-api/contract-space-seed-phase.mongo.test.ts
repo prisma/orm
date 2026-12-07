@@ -78,7 +78,7 @@ interface MongoShapedExtensionContract {
     };
     readonly storageHash: string;
   };
-  readonly requiredCapabilities: Record<string, never>;
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: Record<string, never>;
   readonly profileHash: string;
   readonly meta: Record<string, never>;
@@ -106,7 +106,7 @@ function buildMongoExtensionContract(): MongoShapedExtensionContract {
       },
       storageHash: coreHash('e'.repeat(64)),
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('mongo-ext-profile'),
     meta: {},

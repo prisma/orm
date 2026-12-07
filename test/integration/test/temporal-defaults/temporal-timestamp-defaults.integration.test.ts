@@ -28,7 +28,7 @@ describe('temporal.timestamp and temporal.timestamptz with onCreate: now, onUpda
         ).toBeLessThan(60_000);
 
         await new Promise((resolve) => setTimeout(resolve, 5));
-        const updated = await db.public.Stamp.where({ id: 1 }).update({ label: 'b' });
+        const updated = await db.public.Stamp.where({ id: 1 }).updateFirst({ label: 'b' });
 
         expect(updated?.label).toBe('b');
         expect(updated?.updatedAt).toBeInstanceOf(Temporal.PlainDateTime);
@@ -47,7 +47,7 @@ describe('temporal.timestamp and temporal.timestamptz with onCreate: now, onUpda
         expect(created.updatedAtTz).toBeInstanceOf(Temporal.Instant);
 
         await new Promise((resolve) => setTimeout(resolve, 5));
-        const updated = await db.public.Stamp.where({ id: 2 }).update({ label: 'b' });
+        const updated = await db.public.Stamp.where({ id: 2 }).updateFirst({ label: 'b' });
 
         expect(updated?.updatedAtTz).toBeInstanceOf(Temporal.Instant);
         expect(Temporal.Instant.compare(updated!.updatedAtTz, created.updatedAtTz)).toBeGreaterThan(

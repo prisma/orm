@@ -1,3 +1,4 @@
+import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
 import { expectTypeOf, test } from 'vitest';
 import type { CreateInput, DefaultModelRow, MutationUpdateInput } from '../src/types';
 import type { Contract, FieldInputTypes, FieldOutputTypes } from './fixtures/generated/contract';
@@ -14,9 +15,9 @@ test('create input uses the codec input type', () => {
 });
 
 test('update input uses the codec input type', () => {
-  expectTypeOf<MutationUpdateInput<Contract, 'Tag'>['id']>().toEqualTypeOf<
-    TagIdInput | undefined
-  >();
+  expectTypeOf<
+    Exclude<MutationUpdateInput<Contract, 'Tag'>['id'], Expression<ScopeField>>
+  >().toEqualTypeOf<TagIdInput | undefined>();
 });
 
 test('the input and output types of a refined char column differ', () => {

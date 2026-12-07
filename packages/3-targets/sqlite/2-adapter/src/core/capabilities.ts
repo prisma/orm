@@ -1,24 +1,4 @@
-import type {
-  ConnectionCapabilities,
-  DatabaseCapabilities,
-} from '@internal/sql-contract/capability-providers';
-
-export const sqliteAdapterCapabilities = Object.freeze({
-  db: {
-    orderBy: true,
-    limit: true,
-    lateral: false,
-    jsonAgg: true,
-    outerReferencesInDerivedTables: true,
-    jsonAggWithoutTruncation: true,
-    returning: true,
-    foreignKeys: true,
-    enums: false,
-    insertOnConflictSkip: true,
-    insertOnConflictWithoutTarget: true,
-    insertOnConflictTarget: true,
-  },
-  conn: {
-    interactiveTransactions: true,
-  },
-} as const satisfies DatabaseCapabilities & ConnectionCapabilities);
+/**
+ * SQLite's adapter declares no capabilities: every SQLite capability key names a fact about the SQLite library, which the target declares by version, or about the connection, which the driver declares.
+ */
+export const sqliteAdapterCapabilities = Object.freeze([] as const);

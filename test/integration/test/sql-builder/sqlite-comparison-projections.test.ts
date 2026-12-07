@@ -9,7 +9,13 @@ import { instantiateExecutionStack } from '@internal/framework-components/execut
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sql } from '@internal/sql-builder/runtime';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -31,7 +37,10 @@ const Post = model('Post', {
   },
 }).sql({ table: 'posts' });
 
-const contract = defineContract({ models: { User, Post } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User, Post },
+});
 
 describe('integration: SQLite comparison projections', {
   timeout: timeouts.databaseOperation,
@@ -75,7 +84,7 @@ describe('integration: SQLite comparison projections', {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it('reads fns.eq and fns.exists projections as the integers SQLite returns', async () => {
+  it('reads fns.eq and fns.exists projections as booleans', async () => {
     const users = db[UNBOUND_NAMESPACE_ID].users;
     const posts = db[UNBOUND_NAMESPACE_ID].posts;
     const rows = await runtime.query(
@@ -92,8 +101,8 @@ describe('integration: SQLite comparison projections', {
     );
 
     expect(rows).toEqual([
-      { id: 1, isAlice: 1, hasPosts: 1 },
-      { id: 2, isAlice: 0, hasPosts: 0 },
+      { id: 1, isAlice: true, hasPosts: true },
+      { id: 2, isAlice: false, hasPosts: false },
     ]);
   });
 });

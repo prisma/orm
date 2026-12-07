@@ -33,7 +33,7 @@ const contract: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -43,12 +43,12 @@ const destination = {
   profileHash: contract.profileHash,
 };
 
-/** A family whose application marker is already at the contract, recording the writes the runner asks of it. */
+/** A family whose application signature is already at the contract, recording the writes the runner asks of it. */
 function familyAtDestination() {
   const writes: string[] = [];
   const family = {
-    markerLocation: 'prisma.signatures',
-    readMarker: async () => ({
+    signatureLocation: 'prisma.signatures',
+    readSignature: async () => ({
       ...destination,
       contractJson: null,
       canonicalVersion: null,
@@ -59,11 +59,11 @@ function familyAtDestination() {
     }),
     introspect: async () => ({}),
     verifySchema: () => ({ ok: true }),
-    initMarker: async () => {
-      writes.push('initMarker');
+    initSignature: async () => {
+      writes.push('initSignature');
     },
-    updateMarker: async () => {
-      writes.push('updateMarker');
+    updateSignature: async () => {
+      writes.push('updateSignature');
       return true;
     },
     writeLedgerEntry: async () => {
@@ -89,7 +89,7 @@ const driver: SqlControlDriverInstance<string> = {
 describe('the PostgreSQL runner on a run that changes only the policies', () => {
   it('records them through the family, and signs nothing and writes no ledger entry', async () => {
     const { family, writes } = familyAtDestination();
-    const runner = createPostgresMigrationRunner(family, { 17: { db: {} } });
+    const runner = createPostgresMigrationRunner(family, { 17: [] });
 
     const result = await runner.execute({
       driver,

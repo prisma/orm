@@ -117,7 +117,6 @@ function pslToContract(schema: string): MongoContract {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   const result = withSeedDiagnostics(

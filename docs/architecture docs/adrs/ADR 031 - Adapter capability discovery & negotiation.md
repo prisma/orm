@@ -52,14 +52,14 @@ Each capability is declared by the component that knows the fact ([ADR 335](ADR%
 - **The driver** declares what the connection provides
   - Example: interactive transactions
 
-On PostgreSQL the contract's author writes the list of capabilities the contract requires, from the list the target exports for each database version and the list the driver exports for its connection. The other targets' contracts take a fixed list from their adapter until each gets its own table.
+On every SQL database the contract's author writes the list of capabilities the contract requires, from the list the target exports for each database version and the list the driver exports for its connection.
 
 ### Verification (pinned profile)
 
 On PostgreSQL, during verification (`prisma db verify`, `prisma db sign`, and before the runner applies):
 1. The adapter reads the server's version during introspection
 2. The target compares the capabilities the contract requires of the database with what that version provides
-3. On success, `db sign` and the runner write the contract's `storageHash` and `profileHash` to the marker, and `db verify` writes nothing; on failure nothing is signed or applied, and the error states the versions involved
+3. On success, `db sign` and the runner write the contract's `storageHash` and `profileHash` to the contract signature, and `db verify` writes nothing; on failure nothing is signed or applied, and the error states the versions involved
 
 When a client is created, the capabilities the contract requires of the connection are compared with what the adapter and driver declare. The runtime does not probe the database.
 
@@ -76,9 +76,9 @@ defineContract({
 
 ### Profile hash
 
-- `profileHash` is derived from the contract alone: the capabilities it lists in `requiredCapabilities` that are on ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). No adapter pin enters it.
-- Included in artifacts and in the database marker; Plans may carry it in `meta` for diagnostics.
-- Used to enforce equality with the marker at runtime; caches may key on `(sqlFingerprint, coreHash, profileHash)` for clarity.
+- `profileHash` is derived from the contract alone: the sorted list of keys in `requiredCapabilities` ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). No adapter pin enters it.
+- Included in artifacts and in the database's contract signature; Plans may carry it in `meta` for diagnostics.
+- Used to enforce equality with the signature at runtime; caches may key on `(sqlFingerprint, coreHash, profileHash)` for clarity.
 
 ## Lane behavior on missing capabilities
 

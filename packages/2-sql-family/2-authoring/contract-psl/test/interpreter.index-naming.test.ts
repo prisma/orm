@@ -23,7 +23,7 @@ describe('index naming at PSL lowering', () => {
       controlMutationDefaults: builtinControlMutationDefaults,
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      requiredCapabilities: { db: { scalarList: true } },
+      requiredCapabilities: ['db.scalarList'],
     });
   }
 
@@ -79,7 +79,7 @@ describe('@@index matrix threading at PSL lowering', () => {
       controlMutationDefaults: builtinControlMutationDefaults,
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      requiredCapabilities: { db: { scalarList: true } },
+      requiredCapabilities: ['db.scalarList'],
     });
   }
 

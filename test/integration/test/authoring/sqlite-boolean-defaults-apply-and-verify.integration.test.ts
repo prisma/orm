@@ -12,10 +12,17 @@ import {
 } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 
 const controlStack = createControlStack({
   family: sql,
@@ -29,6 +36,7 @@ const planner = sqliteTarget.createPlanner(sqliteAdapter.create(controlStack));
 const frameworkComponents = [sqliteTarget, sqliteAdapter] as const;
 
 const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   models: {
     Account: model('Account', {
       fields: {
@@ -62,6 +70,7 @@ describe('a Boolean column with a default on SQLite', () => {
       }
       const operations = await Promise.all(planResult.plan.operations);
       const createTable = operations.find((op) => op.id === 'table.account');
+      await createSqlitePrismaTables(driver);
       const applied = await sqliteTarget.createRunner(familyInstance).execute({
         driver,
         perSpaceOptions: [
@@ -70,7 +79,7 @@ describe('a Boolean column with a default on SQLite', () => {
             plan: planResult.plan,
             migrationEdges: [
               buildFabricatedMigrationEdge({
-                currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+                currentSignatureStorageHash: planResult.plan.origin?.storageHash,
                 destinationStorageHash: planResult.plan.destination.storageHash,
                 operationCount: planResult.plan.operations.length,
               }),

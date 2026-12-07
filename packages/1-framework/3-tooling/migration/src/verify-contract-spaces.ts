@@ -1,4 +1,5 @@
 import { readdir, stat } from 'node:fs/promises';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
 import { MANIFEST_FILE } from './io';
 import { APP_SPACE_ID, RESERVED_SPACE_SUBDIR_NAMES } from './space-layout';
@@ -13,7 +14,7 @@ function hasErrnoCode(error: unknown, code: string): boolean {
  * alphabetically) — i.e. any non-dot-prefixed, non-reserved
  * ({@link RESERVED_SPACE_SUBDIR_NAMES}) subdirectory whose root does
  * **not** contain a `migration.json` manifest. The manifest is the
- * structural marker of a user-authored migration directory (see
+ * structural signature of a user-authored migration directory (see
  * `readMigrationsDir` in `./io`); directory names themselves belong to
  * the user and are not part of the contract. The reserved-name filter
  * keeps `migrations/snapshots/` (the contract snapshot store) from ever
@@ -24,7 +25,7 @@ function hasErrnoCode(error: unknown, code: string): boolean {
  *
  * Reads only the user's repo. **No descriptor import.** The caller
  * (verifier) feeds the result into {@link verifyContractSpaces} alongside
- * the loaded-space set and the marker rows.
+ * the loaded-space set and the signature rows.
  */
 export async function listContractSpaceDirectories(
   projectMigrationsDir: string,
@@ -66,9 +67,9 @@ export async function listContractSpaceDirectories(
 
 /**
  * On-disk head value (`(hash, invariants)`) for one contract space.
- * The verifier compares this against the marker row for the same space
+ * The verifier compares this against the signature row for the same space
  * to detect drift between the user-emitted artifacts and the live DB
- * marker.
+ * signature.
  */
 export interface ContractSpaceHeadRecord {
   readonly hash: string;
@@ -76,11 +77,11 @@ export interface ContractSpaceHeadRecord {
 }
 
 /**
- * Marker row read from the target's marker store (one per `space`).
- * Caller resolves these via the family runtime's marker reader before
+ * Signature row read from the target's signature store (one per `space`).
+ * Caller resolves these via the family runtime's signature reader before
  * invoking {@link verifyContractSpaces}.
  */
-export interface SpaceMarkerRecord {
+export interface SpaceSignatureRecord {
   readonly hash: string;
   readonly invariants: readonly string[];
 }
@@ -112,22 +113,22 @@ export interface VerifyContractSpacesInputs {
   readonly headRefsBySpace: ReadonlyMap<string, ContractSpaceHeadRecord>;
 
   /**
-   * Marker rows keyed by `space`, read from the target's marker store.
+   * Signature rows keyed by `space`, read from the target's signature store.
    */
-  readonly markerRowsBySpace: ReadonlyMap<string, SpaceMarkerRecord>;
+  readonly signatureRowsBySpace: ReadonlyMap<string, SpaceSignatureRecord>;
 
-  /** Where the target keeps the markers, as the remediation names it: the target's `markerLocation`. */
-  readonly markerLocation: string;
+  /** Where the target keeps the signatures, as the remediation names it: the target's `signatureLocation`. */
+  readonly signatureLocation: string;
 }
 
-export type SpaceVerifierViolation =
+export type SpaceVerifierViolation = NonExhaustive<
   | {
       readonly kind: 'declaredButUnmigrated';
       readonly spaceId: string;
       readonly remediation: string;
     }
   | {
-      readonly kind: 'orphanMarker';
+      readonly kind: 'orphanSignature';
       readonly spaceId: string;
       readonly remediation: string;
     }
@@ -140,21 +141,18 @@ export type SpaceVerifierViolation =
       readonly kind: 'hashMismatch';
       readonly spaceId: string;
       readonly priorHeadHash: string;
-      readonly markerHash: string;
+      readonly signatureHash: string;
       readonly remediation: string;
     }
   | {
       readonly kind: 'invariantsMismatch';
       readonly spaceId: string;
       readonly onDiskInvariants: readonly string[];
-      readonly markerInvariants: readonly string[];
+      readonly signatureInvariants: readonly string[];
       readonly remediation: string;
-    }
-  | {
-      readonly kind: '%future added value';
-      readonly spaceId: string;
-      readonly remediation: string;
-    };
+    },
+  'kind'
+>;
 
 export type VerifyContractSpacesResult =
   | { readonly ok: true }
@@ -171,19 +169,19 @@ export type VerifyContractSpacesResult =
  *   excluded — the per-space verifier is scoped to extension spaces;
  *   the app is verified through the aggregate path):
  *   - If no contract-space dir on disk → `declaredButUnmigrated`.
- *   - Else if `markerRowsBySpace` lacks an entry → no violation here;
+ *   - Else if `signatureRowsBySpace` lacks an entry → no violation here;
  *     the live-DB compare done outside this helper is where the
  *     absence shows up.
- *   - Else compare marker hash / invariants vs. on-disk head hash /
+ *   - Else compare signature hash / invariants vs. on-disk head hash /
  *     invariants → `hashMismatch` / `invariantsMismatch` on drift.
  * - For every contract-space dir on disk that is not in `loadedSpaces` →
  *   `orphanSpaceDir`.
- * - For every marker row whose `space` is not in `loadedSpaces` →
- *   `orphanMarker`. The app-space marker is always loaded (`'app'` is
+ * - For every signature row whose `space` is not in `loadedSpaces` →
+ *   `orphanSignature`. The app-space signature is always loaded (`'app'` is
  *   in `loadedSpaces` by definition).
  *
  * Output is deterministic: violations are sorted first by `kind`
- * (`declaredButUnmigrated` → `orphanMarker` → `orphanSpaceDir` →
+ * (`declaredButUnmigrated` → `orphanSignature` → `orphanSpaceDir` →
  * `hashMismatch` → `invariantsMismatch`) then by `spaceId`. Two callers
  * passing equivalent inputs see byte-identical violation lists.
  *
@@ -209,32 +207,32 @@ export function verifyContractSpaces(
     }
 
     const head = inputs.headRefsBySpace.get(spaceId);
-    const marker = inputs.markerRowsBySpace.get(spaceId);
-    if (!head || !marker) {
+    const signature = inputs.signatureRowsBySpace.get(spaceId);
+    if (!head || !signature) {
       continue;
     }
 
-    if (head.hash !== marker.hash) {
+    if (head.hash !== signature.hash) {
       violations.push({
         kind: 'hashMismatch',
         spaceId,
         priorHeadHash: head.hash,
-        markerHash: marker.hash,
-        remediation: `Marker row for space '${spaceId}' is keyed at ${marker.hash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
+        signatureHash: signature.hash,
+        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.hash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
       });
       continue;
     }
 
     const onDiskInvariants = [...head.invariants].sort();
-    const markerInvariants = new Set(marker.invariants);
-    const missing = onDiskInvariants.filter((id) => !markerInvariants.has(id));
+    const signatureInvariants = new Set(signature.invariants);
+    const missing = onDiskInvariants.filter((id) => !signatureInvariants.has(id));
     if (missing.length > 0) {
       violations.push({
         kind: 'invariantsMismatch',
         spaceId,
         onDiskInvariants,
-        markerInvariants: [...marker.invariants].sort(),
-        remediation: `Marker row for space '${spaceId}' is missing invariants [${missing.map((s) => JSON.stringify(s)).join(', ')}]. Run \`{bin} db update\` to apply the corresponding data-transform migrations.`,
+        signatureInvariants: [...signature.invariants].sort(),
+        remediation: `Contract signature row for space '${spaceId}' is missing invariants [${missing.map((s) => JSON.stringify(s)).join(', ')}]. Run \`{bin} db update\` to apply the corresponding data-transform migrations.`,
       });
     }
   }
@@ -249,12 +247,12 @@ export function verifyContractSpaces(
     }
   }
 
-  for (const space of [...inputs.markerRowsBySpace.keys()].sort()) {
+  for (const space of [...inputs.signatureRowsBySpace.keys()].sort()) {
     if (!inputs.loadedSpaces.has(space)) {
       violations.push({
-        kind: 'orphanMarker',
+        kind: 'orphanSignature',
         spaceId: space,
-        remediation: `Orphan marker row for space '${space}' (no longer in extensions); remediation: manually delete the row from \`${inputs.markerLocation}\`.`,
+        remediation: `Orphan contract signature row for space '${space}' (no longer in extensions); remediation: manually delete the row from \`${inputs.signatureLocation}\`.`,
       });
     }
   }
@@ -263,17 +261,17 @@ export function verifyContractSpaces(
     return { ok: true };
   }
 
-  const kindOrder: Record<SpaceVerifierViolation['kind'], number> = {
+  const kindOrder: Readonly<Record<string, number>> = {
     declaredButUnmigrated: 0,
-    orphanMarker: 1,
+    orphanSignature: 1,
     orphanSpaceDir: 2,
     hashMismatch: 3,
     invariantsMismatch: 4,
-    '%future added value': 5,
-  };
+  } satisfies Record<Exclude<SpaceVerifierViolation['kind'], FutureCase>, number>;
+  const orderOf = (kind: string) => (Object.hasOwn(kindOrder, kind) ? kindOrder[kind] : 5) ?? 5;
 
   violations.sort((a, b) => {
-    const k = kindOrder[a.kind] - kindOrder[b.kind];
+    const k = orderOf(a.kind) - orderOf(b.kind);
     if (k !== 0) return k;
     if (a.spaceId < b.spaceId) return -1;
     if (a.spaceId > b.spaceId) return 1;

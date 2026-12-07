@@ -32,6 +32,7 @@ import {
 } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { sqlEmitterError } from './errors';
 
 /**
@@ -240,7 +241,7 @@ export const sqlEmission = {
       .map((imp) => `${imp.alias}<CodecTypes>`);
     const queryOperationTypes =
       queryOperationAliases.length > 0
-        ? queryOperationAliases.join(' & ')
+        ? queryOperationAliases.join(' | ')
         : 'Record<string, never>';
 
     return [
@@ -543,6 +544,6 @@ function generateStorageNamespacesType(namespaces: SqlStorage['namespaces']): st
   return `{ ${parts.join('; ')} }`;
 }
 
-function unknownDefault(columnDefault: { readonly kind: '%future added value' }): never {
+function unknownDefault(columnDefault: { readonly kind: FutureCase }): never {
   throw new InvariantError(`A column default has the kind "${columnDefault.kind}".`);
 }

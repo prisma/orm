@@ -14,8 +14,8 @@ const makeInput = (
 ): SpaceApplyInput<FakeOp> => ({
   spaceId,
   migrationDirectory: `/repo/migrations/${spaceId === 'app' ? '' : spaceId}`,
-  currentMarkerHash: null,
-  currentMarkerInvariants: [],
+  currentSignatureHash: null,
+  currentSignatureInvariants: [],
   path: ops,
 });
 
@@ -72,7 +72,7 @@ describe('concatenateSpaceApplyInputs', () => {
     expect(concatenateSpaceApplyInputs([])).toEqual([]);
   });
 
-  it('preserves each input verbatim (path arrays, marker fields, directory)', () => {
+  it('preserves each input verbatim (path arrays, signature fields, directory)', () => {
     const input = makeInput('cipherstash', [{ id: 'op-1' }, { id: 'op-2' }]);
     const result = concatenateSpaceApplyInputs([input]);
     expect(result[0]).toBe(input);

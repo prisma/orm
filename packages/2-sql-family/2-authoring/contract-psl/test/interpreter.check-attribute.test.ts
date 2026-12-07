@@ -30,7 +30,7 @@ function interpret(schema: string) {
     controlMutationDefaults: builtinControlMutationDefaults,
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    requiredCapabilities: { db: { scalarList: true, checkConstraint: true } },
+    requiredCapabilities: ['db.checkConstraint', 'db.scalarList'],
   });
 }
 
@@ -335,7 +335,7 @@ model Order {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        requiredCapabilities: { db: {} },
+        requiredCapabilities: [],
         controlMutationDefaults: builtinControlMutationDefaults,
       },
     );
@@ -369,7 +369,7 @@ model Order {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        requiredCapabilities: {},
+        requiredCapabilities: [],
         controlMutationDefaults: builtinControlMutationDefaults,
       },
     );

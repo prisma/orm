@@ -4,11 +4,22 @@ import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import sqliteDriver from '@internal/driver-sqlite/control';
 import sql from '@internal/family-sql/control';
-import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  APP_SPACE_ID,
+  createControlStack,
+  PRISMA_SPACE_ID,
+} from '@internal/framework-components/control';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from './sqlite-bootstrap';
 
 const familyInstance = sql.create(
   createControlStack({
@@ -23,6 +34,7 @@ const familyInstance = sql.create(
 const firstContract = familyInstance.deserializeContract(
   sqliteTarget.contractSerializer.serializeContract(
     defineContract({
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       models: {
         User: model('User', { fields: { id: field.column(integerNumberColumn).id() } }).sql({
           table: 'user',
@@ -35,6 +47,7 @@ const firstContract = familyInstance.deserializeContract(
 const secondContract = familyInstance.deserializeContract(
   sqliteTarget.contractSerializer.serializeContract(
     defineContract({
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       models: {
         User: model('User', {
           fields: {
@@ -58,17 +71,18 @@ describe('family instance signSpaces on SQLite', () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it('leaves every marker as it was when a later marker write fails', async () => {
+  it('leaves every signature as it was when a later signature write fails', async () => {
     const driver = await sqliteDriver.create(join(directory, 'test.db'));
     try {
+      await createSqlitePrismaTables(driver);
       await familyInstance.signSpaces({
         driver,
         spaces: [{ space: APP_SPACE_ID, contract: firstContract, expected: null }],
       });
       await driver.query(`
-        CREATE TRIGGER refuse_extension_marker BEFORE INSERT ON _prisma_marker
+        CREATE TRIGGER refuse_extension_signature BEFORE INSERT ON prisma_signatures
         WHEN NEW.space = 'ext'
-        BEGIN SELECT RAISE(ABORT, 'marker write refused'); END
+        BEGIN SELECT RAISE(ABORT, 'signature write refused'); END
       `);
 
       await expect(
@@ -86,12 +100,14 @@ describe('family instance signSpaces on SQLite', () => {
             { space: 'ext', contract: secondContract, expected: null },
           ],
         }),
-      ).rejects.toThrow(/marker write refused/);
+      ).rejects.toThrow(/signature write refused/);
 
-      const markers = await familyInstance.readAllMarkers({ driver });
-      expect([...markers].map(([space, marker]) => [space, marker.storageHash])).toEqual([
-        [APP_SPACE_ID, firstContract.storage.storageHash],
-      ]);
+      const signatures = await familyInstance.readAllSignatures({ driver });
+      expect(
+        [...signatures]
+          .filter(([space]) => space !== PRISMA_SPACE_ID)
+          .map(([space, signature]) => [space, signature.storageHash]),
+      ).toEqual([[APP_SPACE_ID, firstContract.storage.storageHash]]);
       expect(secondContract.storage.storageHash).not.toBe(firstContract.storage.storageHash);
     } finally {
       await driver.close();

@@ -33,6 +33,7 @@ import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
 import {
@@ -48,6 +49,7 @@ import {
 import {
   contractTypesModuleOf,
   getTargetMigrations,
+  migrationDirResolutionFor,
   migrationModuleOf,
   resolveContractPath,
   resolveMigrationPaths,
@@ -79,6 +81,7 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
+import { statementFlag } from '../statements/statement-flag';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
@@ -128,6 +131,11 @@ export interface MigrationPlanOptions {
    */
   readonly statements?: readonly StatementText[];
   /**
+   * Every statement flag the command line gave, `--delete` and `--allow` included, repeated in the
+   * commands a refusal prints. Defaults to the flags of `statements`.
+   */
+  readonly statementArgs?: readonly string[];
+  /**
    * Asks what each operation that would lose data means, before anything is
    * written. A delete answer consents to the loss; a rename answer is planned
    * again with the other renames and must remove the loss.
@@ -168,12 +176,19 @@ function placeholderSummary(
   return `Planned ${planned} with placeholder(s) — edit migration.ts, then run ${commands} to self-emit`;
 }
 
-/** The invocation the plan's printed commands repeat: `migration plan` takes no `--db`. */
-function invocationOf(options: MigrationPlanOptions): CliInvocation {
-  return cliInvocation(
-    { cwd: options.cwd, configPath: options.configPath, config: options.config },
-    undefined,
-  );
+/**
+ * The command line the plan's printed commands repeat: `migration plan` takes no `--db`; the run's
+ * `--to` as given, and the ref it resolved to once known.
+ */
+function invocationOf(options: MigrationPlanOptions, toRef?: NamedRef): CliInvocation {
+  return {
+    ...cliInvocation(
+      { cwd: options.cwd, configPath: options.configPath, config: options.config },
+      undefined,
+    ),
+    ...ifDefined('targetArgument', options.to),
+    ...ifDefined('targetRef', toRef?.name),
+  };
 }
 
 /** The origin of a plan from an empty database: no models, so no statement resolves. */
@@ -220,7 +235,7 @@ export function planOrigin(resolution: FromResolution): {
     case 'auto-baseline':
       return { ...start, fromContractInStore: true, isAutoBaseline: true };
     default: {
-      const later: '%future added value' = resolution.kind;
+      const later: FutureCase = resolution.kind;
       throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
     }
   }
@@ -676,9 +691,11 @@ async function executeMigrationPlanCommandInner(
   }
   const resolutionSpace = tolerantAggregateResult.value.app;
 
+  const migrationDirResolution = migrationDirResolutionFor(config, cwd);
   const resolutionResult = await resolveFromForPlan({
     optionsFrom: options.from,
     space: resolutionSpace,
+    migrationDirResolution,
     invocation: invocationOf(options),
   });
 
@@ -716,6 +733,7 @@ async function executeMigrationPlanCommandInner(
   if (options.to !== undefined) {
     const toResolution = await resolveToForPlan(options.to, {
       space: resolutionSpace,
+      migrationDirResolution,
       invocation: invocationOf(options),
     });
     if (!toResolution.ok) {
@@ -792,7 +810,7 @@ async function executeMigrationPlanCommandInner(
 
   // Check for no-op (same hash means no changes). Auto-baseline is exempt:
   // an empty graph with db ref at the current contract still needs a
-  // null → fromHash baseline bundle so migrate can anchor the marker.
+  // null → fromHash baseline bundle so migrate can anchor the signature.
   if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0) {
     const result: MigrationPlanResult = {
       ok: true,
@@ -884,7 +902,10 @@ async function executeMigrationPlanCommandInner(
         : refuseForbiddenChanges({
             appSpaceId: aggregate.app.spaceId,
             command: 'migration plan',
-            invocation: invocationOf(options),
+            invocation: {
+              ...invocationOf(options, toRef),
+              statementArgs: options.statementArgs ?? statementTexts.map(statementFlag),
+            },
             migrationPlan: {
               from: migrationPlanFromRun(options.from, fromResolution),
               to: migrationPlanTo(

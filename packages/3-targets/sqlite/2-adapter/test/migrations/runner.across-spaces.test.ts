@@ -34,7 +34,7 @@ const extensionContract: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -142,8 +142,8 @@ describe('SqliteMigrationRunner.execute', {
     testDb?.cleanup();
   });
 
-  it('applies plans for multiple spaces inside one transaction and writes per-space markers', async () => {
-    testDb = createTestDatabase();
+  it('applies plans for multiple spaces inside one transaction and writes per-space signatures', async () => {
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 
@@ -177,14 +177,14 @@ describe('SqliteMigrationRunner.execute', {
       throw new Error(formatRunnerFailure(result.failure));
     }
 
-    const markers = await driver.query<{ space: string; core_hash: string }>(
-      'SELECT space, core_hash FROM _prisma_marker ORDER BY space',
+    const signatures = await driver.query<{ space: string; core_hash: string }>(
+      "SELECT space, core_hash FROM prisma_signatures WHERE space <> '_prisma' ORDER BY space",
     );
-    expect(markers.rows.map((r) => r.space)).toEqual(['app', 'ext']);
-    expect(markers.rows.find((r) => r.space === 'app')!.core_hash).toBe(
+    expect(signatures.rows.map((r) => r.space)).toEqual(['app', 'ext']);
+    expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
       appContract.storage.storageHash,
     );
-    expect(markers.rows.find((r) => r.space === 'ext')!.core_hash).toBe(
+    expect(signatures.rows.find((r) => r.space === 'ext')!.core_hash).toBe(
       extensionContract.storage.storageHash,
     );
 
@@ -200,7 +200,7 @@ describe('SqliteMigrationRunner.execute', {
   });
 
   it('rolls back ALL spaces when any one fails (locks AM4-rollback)', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 
@@ -249,23 +249,23 @@ describe('SqliteMigrationRunner.execute', {
     );
     expect(helperTable.rows[0]!.cnt).toBe(0);
 
-    // No marker rows should exist (the marker table itself may have
+    // No signature rows should exist (the signature table itself may have
     // been created if it survived the rollback through SQLite's
     // BEGIN EXCLUSIVE — but typically also rolls back; either way no
     // rows are expected).
-    const markerExists = await driver.query<{ cnt: number }>(
-      "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = '_prisma_marker'",
+    const signatureExists = await driver.query<{ cnt: number }>(
+      "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = 'prisma_signatures'",
     );
-    if (markerExists.rows[0]!.cnt > 0) {
-      const markerCount = await driver.query<{ cnt: number }>(
-        'SELECT COUNT(*) as cnt FROM _prisma_marker',
+    if (signatureExists.rows[0]!.cnt > 0) {
+      const signatureCount = await driver.query<{ cnt: number }>(
+        "SELECT COUNT(*) as cnt FROM prisma_signatures WHERE space <> '_prisma'",
       );
-      expect(markerCount.rows[0]!.cnt).toBe(0);
+      expect(signatureCount.rows[0]!.cnt).toBe(0);
     }
   });
 
   it('returns ok with empty results for an empty perSpaceOptions list', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
 

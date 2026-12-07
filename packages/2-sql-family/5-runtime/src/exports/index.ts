@@ -19,7 +19,7 @@ export type {
   TransactionActivity,
   TransactionEnded,
 } from '@internal/framework-components/runtime';
-export type { MarkerReadResult } from '@internal/sql-relational-core/ast';
+export type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 export {
   type ActivityExecuteOptions,
   type ActivityHandle,
@@ -49,6 +49,7 @@ export { budgets } from '../middleware/budgets';
 export type { LintsOptions } from '../middleware/lints';
 export { lints } from '../middleware/lints';
 export type { SqlMiddleware, SqlMiddlewareContext } from '../middleware/sql-middleware';
+export { listParameterElementsMayBeNull } from '../prepared/bind-site-params';
 export {
   type PreparedStatementExecuteTarget as Ea_PreparedStatementExecuteTarget,
   preparedStatementExecute as ea_preparedStatementExecute,
@@ -75,11 +76,11 @@ export type {
   PreparedStatement,
 } from '../prepared/types';
 export type {
-  MarkerReader,
+  ContractSignatureReader,
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
   TelemetryOutcome,
-  VerifyMarkerOption,
+  VerifyContractSignatureOption,
 } from '../runtime-spi';
 export type {
   ExecutionContext,

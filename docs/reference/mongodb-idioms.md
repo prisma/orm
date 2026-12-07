@@ -282,7 +282,7 @@ db.posts.updateOne(
 )
 ```
 
-**PN implication**: The ORM's `update()` should support `$set` (implicit for plain data) and expose `$inc`, `$currentDate` as Mongo-native extensions.
+**PN implication**: The ORM's `updateFirst()` should support `$set` (implicit for plain data) and expose `$inc`, `$currentDate` as Mongo-native extensions.
 
 ### Atomic array mutations
 

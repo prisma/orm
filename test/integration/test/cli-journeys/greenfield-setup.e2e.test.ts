@@ -4,7 +4,7 @@
  * A developer starts a new project with an empty database and walks through
  * the full initialization lifecycle: emit a contract, dry-run the init to
  * preview planned operations, apply it for real, confirm idempotency on
- * re-run, then verify the marker and schema (tolerant and strict). Finishes
+ * re-run, then verify the signature and schema (tolerant and strict). Finishes
  * with schema inspection and JSON output variants of full and schema-only verify.
  */
 
@@ -62,13 +62,13 @@ withTempDir(({ createTempDir }) => {
           `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'user'`,
         );
         expect(tablesAfterInit.rows.length, 'A.03: user table created').toBe(1);
-        // Verify marker created
-        const marker = await sql(
+        // Verify signature created
+        const signature = await sql(
           db.connectionString,
           "SELECT core_hash, profile_hash FROM prisma.signatures WHERE space = 'app'",
         );
-        expect(marker.rows.length, 'A.03: marker created').toBe(1);
-        expect(marker.rows[0]?.['core_hash'], 'A.03: marker has core_hash').toBeDefined();
+        expect(signature.rows.length, 'A.03: signature created').toBe(1);
+        expect(signature.rows[0]?.['core_hash'], 'A.03: signature has core_hash').toBeDefined();
 
         // A.04: db init (idempotent)
         const initAgain = await runDbInit(ctx);
@@ -98,7 +98,7 @@ withTempDir(({ createTempDir }) => {
         expect(engineDocument(verifyJson), 'A.09: json ok').toMatchObject({
           ok: true,
           contract: { storageHash: expect.any(String) },
-          marker: { storageHash: expect.any(String) },
+          signature: { storageHash: expect.any(String) },
         });
 
         // A.10: db verify --schema-only --json

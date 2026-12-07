@@ -63,6 +63,12 @@ function generateEnumMemberTypesBlock(
   return `{ ${entries.join('; ')} }`;
 }
 
+/** The list of required capabilities as an array of the union of its keys, the type a contract built in TypeScript has too: a union cannot be sorted into a tuple at the type level. */
+function requiredCapabilitiesType(keys: readonly string[]): string {
+  if (keys.length === 0) return 'readonly never[]';
+  return `readonly (${keys.map((key) => serializeValue(key)).join(' | ')})[]`;
+}
+
 export function generateContractDts(
   contract: Contract,
   emitter: EmissionSpi,
@@ -204,7 +210,7 @@ type ContractBase = Omit<
 ${domainNamespacesType};
     };
   };
-  readonly requiredCapabilities: ${serializeValue(contract.requiredCapabilities)};
+  readonly requiredCapabilities: ${requiredCapabilitiesType(contract.requiredCapabilities)};
   readonly extensions: ${serializeValue(contract.extensions)};${executionClause}
   readonly meta: ${serializeValue(contract.meta)};
   readonly profileHash: ProfileHash;

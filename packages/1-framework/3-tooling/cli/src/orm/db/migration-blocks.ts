@@ -1,4 +1,5 @@
 import type { OperationPreview } from '@internal/framework-components/control';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, TreeNode } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import type { MigrationPlanArguments } from '../../control-api/operations/plan-arguments';
@@ -35,12 +36,19 @@ function operationNode(operation: PlannedOperation): TreeNode {
 }
 
 function spaceLabel(space: PerSpaceExecutionEntry): string {
-  return space.kind === 'app' ? 'App space' : `Extension space: ${space.spaceId}`;
+  switch (space.kind) {
+    case 'app':
+      return 'App space';
+    case 'extension':
+      return `Extension space: ${space.spaceId}`;
+    default:
+      throw new InvariantError(`A run reported a contract space of kind "${space.kind}".`);
+  }
 }
 
 /**
  * One root per contract space, in the schedule order the runner used. A
- * space's post-apply marker is the last child of its own space, so the engine
+ * space's post-apply signature is the last child of its own space, so the engine
  * draws it under the operations it signs.
  */
 function spaceNodes(
@@ -53,12 +61,12 @@ function spaceNodes(
       ...(space.operations.length === 0
         ? [{ label: [{ text: '(no operations)', tone: 'muted' as const }] }]
         : space.operations.map(operationNode)),
-      ...(mode === 'apply' && space.marker !== undefined
+      ...(mode === 'apply' && space.signature !== undefined
         ? [
             {
               label: [
-                { text: 'marker ', tone: 'muted' as const },
-                { text: space.marker.storageHash, tone: 'identifier' as const },
+                { text: 'signed with contract ', tone: 'muted' as const },
+                { text: space.signature.storageHash, tone: 'identifier' as const },
               ],
             },
           ]
@@ -163,7 +171,7 @@ function temporaryValueBlocks(
       case 'at-target':
         return ` No migration can be planned to choose it. ${plan.reason}.`;
       default:
-        return ` To choose the value instead, plan a migration with ${quotedPlan(plan)}, ${plan.afterPlan}.`;
+        return ` To choose the value instead, plan a migration with ${quotedPlan(plan)}; then ${plan.afterPlan}.`;
     }
   };
   const get = result.mode === 'plan' ? 'would get' : 'got';
@@ -320,25 +328,28 @@ function planBlocks(
 }
 
 /**
- * The app-space marker, for a result that carried no per-space breakdown. The
- * label names what the marker covers rather than calling it "the" signature.
+ * The app-space signature, for a result that carried no per-space breakdown. The
+ * label names what the signature covers rather than calling it "the" signature.
  */
-function fallbackMarkerBlocks(result: MigrationCommandResult): readonly Block[] {
-  const marker = result.marker;
-  if (marker === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
+function fallbackSignatureBlocks(result: MigrationCommandResult): readonly Block[] {
+  const signature = result.signature;
+  if (signature === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
     return [];
   }
   return [
     {
       kind: 'fields',
       rows: [
-        { label: 'App-space marker', value: [{ text: marker.storageHash, tone: 'identifier' }] },
-        ...(marker.profileHash === undefined
+        {
+          label: 'App-space contract signature',
+          value: [{ text: signature.storageHash, tone: 'identifier' }],
+        },
+        ...(signature.profileHash === undefined
           ? []
           : [
               {
                 label: 'Profile hash',
-                value: [{ text: marker.profileHash, tone: 'identifier' as const }],
+                value: [{ text: signature.profileHash, tone: 'identifier' as const }],
               },
             ]),
       ],
@@ -384,7 +395,7 @@ function applyBlocks(
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...permittedStatementBlocks(result),
-    ...fallbackMarkerBlocks(result),
+    ...fallbackSignatureBlocks(result),
     ...(advanced === null || advanced === undefined
       ? []
       : [

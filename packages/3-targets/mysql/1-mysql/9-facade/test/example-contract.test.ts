@@ -13,21 +13,13 @@ describe('the example contract on MySQL', () => {
     const contract = loadExampleContract();
     expect({ target: contract.target, capabilities: contract.requiredCapabilities }).toEqual({
       target: 'mysql',
-      capabilities: {
-        db: {
-          defaultInInsert: true,
-          enums: true,
-          foreignKeys: true,
-          jsonAgg: true,
-          jsonAggWithoutTruncation: true,
-          limit: true,
-          orderBy: true,
-          outerReferencesInDerivedTables: true,
-        },
-        conn: {
-          interactiveTransactions: true,
-        },
-      },
+      capabilities: [
+        'conn.interactiveTransactions',
+        'db.defaultInInsert',
+        'db.jsonAgg',
+        'db.jsonAggWithoutTruncation',
+        'db.outerReferencesInDerivedTables',
+      ],
     });
   });
 

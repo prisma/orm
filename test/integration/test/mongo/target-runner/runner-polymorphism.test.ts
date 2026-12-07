@@ -165,7 +165,6 @@ function makeContractFromPsl(): MongoContract {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   const result = withSeedDiagnostics(
@@ -234,7 +233,7 @@ async function applyPolymorphicMigration() {
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: plan.origin?.storageHash,
+        currentSignatureStorageHash: plan.origin?.storageHash,
         destinationStorageHash: plan.destination.storageHash,
         operationCount: plan.operations.length,
       }),

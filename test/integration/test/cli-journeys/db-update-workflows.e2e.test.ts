@@ -8,7 +8,7 @@
  *     drops a column, test that --no-interactive and --yes refuse it and name
  *     the question, that --confirm answers nothing, and that --delete applies.
  *
- * Marker-aware violations (orphan markers, declared-but-unmigrated
+ * Signature-aware violations (orphan signatures, declared-but-unmigrated
  * extension spaces) are caught by the contract-space verifier — see
  * `cli.db-init.contract-space-verifier.test.ts` and
  * `cli.db-update.contract-space-verifier.test.ts`.

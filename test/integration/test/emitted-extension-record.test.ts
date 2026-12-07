@@ -5,11 +5,7 @@ import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvector from '@internal/extension-pgvector/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -50,7 +46,7 @@ describe('the record an emitted contract keeps of an extension', () => {
     );
     process.chdir(testDir);
     const loaded = await prismaContract('./schema.prisma', {
-      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }).source.load({
@@ -63,7 +59,6 @@ describe('the record an emitted contract keeps of an extension', () => {
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs: [schemaPath],
-      capabilities: stack.capabilities,
     });
     if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure, null, 2));
     return emit(
@@ -81,7 +76,6 @@ describe('the record an emitted contract keeps of an extension', () => {
     };
 
     expect(contract.extensions['pgvector']).toEqual({
-      capabilities: pgvector.capabilities,
       familyId: 'sql',
       id: 'pgvector',
       kind: 'extension',

@@ -16,7 +16,7 @@ A one-shot benchmark, not a CI gate. The script was kept outside the committed s
 - `verifyContractSpaces` — pure structural verifier; no IO.
 - `planAllSpaces` — pure deterministic fan-out; no IO.
 
-**What we do not measure.** End-to-end `emit + dbInit` against PGlite. That path is dominated by PGlite startup (~hundreds of ms per fresh DB) and single-statement DDL latency, neither of which scales with extension count; folding both scenarios into the same DB instance turns the bench into a state-management exercise (marker rows, drop-and-recreate) that obscures the framework signal we actually care about. See "Limitations" below.
+**What we do not measure.** End-to-end `emit + dbInit` against PGlite. That path is dominated by PGlite startup (~hundreds of ms per fresh DB) and single-statement DDL latency, neither of which scales with extension count; folding both scenarios into the same DB instance turns the bench into a state-management exercise (contract signature rows, drop-and-recreate) that obscures the framework signal we actually care about. See "Limitations" below.
 
 **Workload.** Two scenarios on the same synthetic project layout under a fresh `mkdtemp` directory:
 

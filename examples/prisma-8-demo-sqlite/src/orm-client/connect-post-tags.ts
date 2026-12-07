@@ -8,7 +8,7 @@ import { db } from '../prisma/db';
 export async function ormClientConnectPostTags(postId: string, tagIds: readonly string[]) {
   return db.orm.Post.where({ id: postId })
     .include('tags', (tag) => tag.select('id', 'label').orderBy((t) => t.label.asc()))
-    .update({
+    .updateFirst({
       tags: (t) => t.connect(tagIds.map((id) => ({ id }))),
     });
 }

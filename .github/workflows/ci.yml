@@ -68,8 +68,10 @@ jobs:
       - name: Type check examples
         run: pnpm typecheck:examples
 
-  lint:
-    name: Lint
+  # Lint is split into parallel jobs of similar length; the `lint` job below
+  # reports their combined result under the required check name "Lint".
+  lint-packages:
+    name: Lint (packages)
     # Depends on build only for cache coherence: build is the single writer of
     # the shared Turbo/pnpm caches, so every other job restores an exact-key
     # hit and skips saving. The build step below just restores that cache.
@@ -79,13 +81,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The per-PR gates diff HEAD against the branch this PR targets;
-          # needs enough history for `git diff origin/<base>..HEAD` to resolve.
-          fetch-depth: 0
-      - name: Fetch the base branch this PR targets
-        env:
-          BASE: ${{ github.base_ref || 'main' }}
-        run: git fetch --no-tags origin "$BASE:refs/remotes/origin/$BASE"
       - uses: ./.github/actions/setup
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -99,6 +94,44 @@ jobs:
         run: pnpm lint:packages
       - name: Lint examples
         run: pnpm lint:examples
+
+  lint-script-tests:
+    name: Lint (script tests)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages (restored from Turbo cache)
+        run: pnpm build
+      - name: Test scripts/
+        run: pnpm test:scripts
+
+  lint-repository:
+    name: Lint (repository checks)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The checks below need every commit and tag (merge base, last release
+          # tag) but only a few files' contents, which git fetches when read.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Fetch the base branch this PR targets
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+        run: git fetch --no-tags origin "$BASE:refs/remotes/origin/$BASE"
+      - uses: ./.github/actions/setup
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages (restored from Turbo cache)
+        run: pnpm build
       - name: Validate rules
         run: pnpm lint:rules
       - name: Validate rule symlinks
@@ -115,8 +148,6 @@ jobs:
         run: pnpm lint:manifests
       - name: Lint workflow triggers (forbid Pwn Request pattern)
         run: pnpm lint:workflows
-      - name: Test scripts/
-        run: pnpm test:scripts
       - name: Check the committed API lists match the build
         id: api-check
         run: pnpm api:check
@@ -140,6 +171,8 @@ jobs:
         run: pnpm lint:consumer-internal-imports
       - name: Lint the legacy product name
         run: pnpm lint:legacy-name
+      - name: Lint the old word for the contract signature
+        run: pnpm lint:marker-word
       - name: Lint vitest timeout budgets
         run: pnpm lint:vitest-timeouts
 
@@ -157,9 +190,24 @@ jobs:
           BASE: ${{ github.base_ref || 'main' }}
         run: pnpm check:release-notes --mode pr --prev "origin/$BASE"
 
+  lint:
+    name: Lint
+    needs: [lint-packages, lint-script-tests, lint-repository]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every lint job succeeded
+        if: ${{ always() }}
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: |
+          echo "$RESULTS"
+          test "$FAILED" = false
+
   api-compat:
     name: API compatibility
-    # Depends on build only for its caches, as Lint does.
+    # Depends on build only for its caches, as the lint jobs do.
     needs: [build, changes]
     runs-on: ubuntu-latest
     timeout-minutes: 45

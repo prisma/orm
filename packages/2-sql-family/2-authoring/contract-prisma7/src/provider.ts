@@ -2,12 +2,9 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import { validateContractDomain } from '@internal/contract/validate-domain';
-import {
-  type CapabilityMatrix,
-  mergeCapabilityMatrices,
-} from '@internal/framework-components/components';
 import type { ParseDiagnostic, SourceFile } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   validateModelStorageReferences,
@@ -28,8 +25,8 @@ export interface Prisma7ContractOptions {
   readonly binding: Prisma7TargetBinding;
   readonly output?: string;
   readonly defaultControlPolicy?: ControlPolicy;
-  /** Capabilities the contract requires beyond those of the configured components, such as the connection's. */
-  readonly requiredCapabilities?: CapabilityMatrix;
+  /** The capabilities the contract requires, as its author lists them. No component adds to them. */
+  readonly requiredCapabilities?: RequiredCapabilities;
 }
 
 function defaultOutputFromSchemaPath(schemaPath: string): string {
@@ -189,12 +186,7 @@ export function prisma7Contract(
             composedExtensions: context.composedExtensions,
             composedExtensionContracts: context.composedExtensionContracts,
             defaultNamespaceId: context.defaultNamespaceId,
-            requiredCapabilities:
-              options.requiredCapabilities === undefined
-                ? context.capabilities
-                : mergeCapabilityMatrices(context.capabilities, [
-                    { capabilities: options.requiredCapabilities },
-                  ]),
+            requiredCapabilities: options.requiredCapabilities ?? [],
           });
           if (!interpreted.ok) return interpreted;
           contract = applySqlSpecifierControlPolicy(
@@ -223,6 +215,10 @@ export function prisma7Contract(
     },
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),
   };
-  if (options.requiredCapabilities === undefined) recordSourceGivenNoCapabilities(config.source);
+  if (options.requiredCapabilities === undefined) {
+    recordSourceGivenNoCapabilities(config.source, (requiredCapabilities) =>
+      prisma7Contract(schemaPath, { ...options, requiredCapabilities }),
+    );
+  }
   return config;
 }

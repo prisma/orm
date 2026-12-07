@@ -152,7 +152,7 @@ export interface PostgresCodecConformanceCase {
   readonly nullValue?: true;
   /**
    * How this case currently fails, when it does. The suite asserts that a marked
-   * case still fails *and still fails this way*, so neither the marker nor its
+   * case still fails *and still fails this way*, so neither the mark nor its
    * recorded kind can rot as projections change.
    */
   readonly notYetCanonical?: ExpectedProjectionFailure;
@@ -205,9 +205,9 @@ function buildConformanceContract(): PostgresContract {
     roots: {},
     domain: { namespaces: { [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: {} } } },
     storage,
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
-    profileHash: computeProfileHash({ requiredCapabilities: {} }),
+    profileHash: computeProfileHash({ requiredCapabilities: [] }),
     meta: {},
   };
 }

@@ -602,7 +602,7 @@ describe('migration plan', () => {
       expect(!result.ok && result.failure.toEnvelope().nextActions).toEqual([
         {
           kind: 'user-choice',
-          label: `To write the rewrites by hand, plan the change without --rename Legacy:Archive with \`{bin} migration plan --from ${HASH_FROM} --delete audit_log\`, add the rewrites the message describes to the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate --db <url>\``,
+          label: `To write the rewrites by hand, plan the change without --rename Legacy:Archive with \`{bin} migration plan --from ${HASH_FROM} --delete audit_log\`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --db <url>\``,
         },
       ]);
     });
@@ -635,7 +635,7 @@ describe('migration plan', () => {
         {
           kind: 'user-choice',
           label:
-            'To write the rewrites by hand, plan the change without --rename Legacy:Archive with `{bin} migration plan --from db --delete audit_log`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --db <url>`',
+            'To write the rewrites by hand, plan the change without --rename Legacy:Archive with `{bin} migration plan --from db --delete audit_log`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --db <url>`',
         },
       ]);
     });
@@ -691,7 +691,7 @@ describe('migration plan', () => {
       expect((await plannedDirs(project)).length).toBe(2);
     });
 
-    it('lists the delete under Statements applied, and keeps the marker on the operation', async () => {
+    it('lists the delete under Statements applied, and keeps the signature on the operation', async () => {
       const project = await losingProject();
 
       const run = await harness(project, { script: losingScript }).run(

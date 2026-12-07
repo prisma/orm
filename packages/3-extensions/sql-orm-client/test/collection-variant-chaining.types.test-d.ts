@@ -120,9 +120,11 @@ describe('a write on a polymorphic base', () => {
     type TaskRow = CollectionRowOf<TaskCollection>;
     expectTypeOf<Extract<TaskRow, { type: 'bug' }>['severity']>().toEqualTypeOf<string>();
     const titled = tasks.titled('x');
-    expectTypeOf(await titled.update({ title: 'y' })).toEqualTypeOf<TaskRow | null>();
+    expectTypeOf(await titled.updateFirst({ title: 'y' })).toEqualTypeOf<TaskRow | null>();
     expectTypeOf(await titled.deleteAll().toArray()).toEqualTypeOf<TaskRow[]>();
-    expectTypeOf<Awaited<ReturnType<TaskCollection['update']>>>().toEqualTypeOf<TaskRow | null>();
+    expectTypeOf<
+      Awaited<ReturnType<TaskCollection['updateFirst']>>
+    >().toEqualTypeOf<TaskRow | null>();
 
     const withProject = titled.include('project');
     type TaskWithProjectRow = CollectionRowOf<typeof withProject>;
@@ -131,7 +133,7 @@ describe('a write on a polymorphic base', () => {
       Extract<TaskWithProjectRow, { type: 'bug' }>['severity']
     >().toEqualTypeOf<string>();
     expectTypeOf(
-      await withProject.update({ title: 'y' }),
+      await withProject.updateFirst({ title: 'y' }),
     ).toEqualTypeOf<TaskWithProjectRow | null>();
     expectTypeOf(await withProject.deleteAll().toArray()).toEqualTypeOf<TaskWithProjectRow[]>();
   });

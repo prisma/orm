@@ -1,16 +1,19 @@
-import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
-import { parseMarkerRowSafely, withMarkerReadErrorHandling } from '@internal/errors/execution';
+import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
+import {
+  parseSignatureRowSafely,
+  withSignatureReadErrorHandling,
+} from '@internal/errors/execution';
 import { contractColumns, readColumnDefault } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { codecForRef, type DataType } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
+  type ContractSignatureInsert,
   type ControlStack,
   DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  type MarkerDestination,
-  type MarkerInsert,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import {
@@ -25,25 +28,26 @@ import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { assembleMysqlCodecRegistry, type MysqlCodecRegistry } from '@internal/target-mysql/codecs';
 import {
   buildControlTableBootstrapQueries,
-  buildSignMarkerBootstrapQueries,
+  buildSignBootstrapQueries,
 } from '@internal/target-mysql/contract-free';
 import { LEDGER_TABLE_NAME, MARKER_TABLE_NAME } from '@internal/target-mysql/control-tables';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { mysqlQueryNotYetSupported } from '@internal/target-mysql/errors';
-import { withMarkerLock } from '@internal/target-mysql/marker-lock';
+import { readMysqlVersionText } from '@internal/target-mysql/server-version';
+import { withSignatureLock } from '@internal/target-mysql/signature-lock';
 import { structuredError } from '@internal/utils/structured-error';
-import { decodeMysqlMarkerRow, readMarkerResult, readMarkerRows } from '../marker-read';
+import { decodeMysqlSignatureRow, readSignatureResult, readSignatureRows } from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';
 import { buildMysqlSchemaIR, type MysqlCatalogRows } from './introspection';
 import {
-  compareAndSwapMarkerRow,
+  compareAndSwapSignatureRow,
   insertLedgerRow,
-  insertMarkerRow,
+  insertSignatureRow,
   readLedgerEntries,
-  recordPoliciesInAppMarker,
-  upsertMarkerRow,
-} from './marker-ledger';
+  recordPoliciesInAppSignature,
+  upsertSignatureRow,
+} from './signature-ledger';
 
 /** Reads the catalog of the driver's database as MySQL reports it. A target that extends MySQL reads its own catalog and converts its rows to MySQL's form, so MySQL's introspection reads them unchanged. */
 export type MysqlCatalogReader = (
@@ -65,12 +69,13 @@ function unsupportedDdl(ast: DdlNode): Error {
 }
 
 /**
- * The MySQL control adapter, for MySQL or a target that extends it. It introspects the connection's database from `information_schema`, creates, reads and writes the marker and ledger tables, takes the marker lock, and runs work in a transaction. Query lowering refuses with `RUNTIME.AST_UNSUPPORTED`.
+ * The MySQL control adapter, for MySQL or a target that extends it. It introspects the connection's database from `information_schema`, creates, reads and writes the signature and ledger tables, takes the signature lock, and runs work in a transaction. Query lowering refuses with `RUNTIME.AST_UNSUPPORTED`.
  */
 export class MysqlControlAdapter<TargetId extends string> implements SqlControlAdapter<TargetId> {
   readonly familyId = 'sql' as const;
-  readonly markerLocation = MARKER_TABLE_NAME;
-  readonly databaseConfigLocation = `the application space's marker in ${MARKER_TABLE_NAME}`;
+  readonly signatureLocation = MARKER_TABLE_NAME;
+  readonly databaseConfigLocation =
+    `the application space's contract signature in ${MARKER_TABLE_NAME}`;
 
   /** `declaredDataTypes` are the stack's data types, which introspection resolves each column's reported type over. */
   constructor(
@@ -84,8 +89,8 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     return buildControlTableBootstrapQueries();
   }
 
-  bootstrapSignMarkerQueries(): readonly MysqlDdlNode[] {
-    return buildSignMarkerBootstrapQueries();
+  bootstrapSignQueries(): readonly MysqlDdlNode[] {
+    return buildSignBootstrapQueries();
   }
 
   lower(ast: AnyQueryAst | DdlNode): LoweredStatement {
@@ -127,41 +132,41 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     );
   }
 
-  async readMarker(
+  async readSignature(
     driver: SqlControlDriverInstance<TargetId>,
     space: string,
-  ): Promise<ContractMarkerRecord | null> {
-    const result = await readMarkerResult(driver, space);
+  ): Promise<ContractSignatureRecord | null> {
+    const result = await readSignatureResult(driver, space);
     return result.kind === 'present' ? result.record : null;
   }
 
-  /** MySQL and MariaDB record the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
+  /** MySQL and MariaDB record the database's policies in the application space's signature, under `meta.policies`, so its config is read from that signature. */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<DatabaseConfigRecord> {
-    const marker = await this.readMarker(driver, APP_SPACE_ID);
-    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
+    const signature = await this.readSignature(driver, APP_SPACE_ID);
+    return { policies: signature?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
-  async readAllMarkers(
+  async readAllSignatures(
     driver: SqlControlDriverInstance<TargetId>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-    return withMarkerReadErrorHandling(
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+    return withSignatureReadErrorHandling(
       async () => {
-        const markers = new Map<string, ContractMarkerRecord>();
-        for (const row of (await readMarkerRows(driver, undefined)) ?? []) {
+        const signatures = new Map<string, ContractSignatureRecord>();
+        for (const row of (await readSignatureRows(driver, undefined)) ?? []) {
           const space = String(row['space']);
-          markers.set(
+          signatures.set(
             space,
-            parseMarkerRowSafely(row, () => decodeMysqlMarkerRow(row), {
+            parseSignatureRowSafely(row, () => decodeMysqlSignatureRow(row), {
               space,
-              markerLocation: MARKER_TABLE_NAME,
+              signatureLocation: MARKER_TABLE_NAME,
             }),
           );
         }
-        return markers;
+        return signatures;
       },
-      { space: APP_SPACE_ID, markerLocation: MARKER_TABLE_NAME },
+      { space: APP_SPACE_ID, signatureLocation: MARKER_TABLE_NAME },
     );
   }
 
@@ -169,43 +174,43 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     driver: SqlControlDriverInstance<TargetId>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    return withMarkerReadErrorHandling(() => readLedgerEntries(driver, space), {
+    return withSignatureReadErrorHandling(() => readLedgerEntries(driver, space), {
       space: space ?? '*',
-      markerLocation: LEDGER_TABLE_NAME,
+      signatureLocation: LEDGER_TABLE_NAME,
     });
   }
 
-  async insertMarker(
+  async insertSignature(
     driver: SqlControlDriverInstance<TargetId>,
     space: string,
-    destination: MarkerInsert,
+    destination: ContractSignatureInsert,
   ): Promise<void> {
-    await insertMarkerRow(driver, space, destination);
+    await insertSignatureRow(driver, space, destination);
   }
 
-  async initMarker(
+  async initSignature(
     driver: SqlControlDriverInstance<TargetId>,
     space: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void> {
-    await upsertMarkerRow(driver, space, destination);
+    await upsertSignatureRow(driver, space, destination);
   }
 
-  /** MySQL and MariaDB record the database's policies in the application space's marker; see {@link recordPoliciesInAppMarker}. */
+  /** MySQL and MariaDB record the database's policies in the application space's signature; see {@link recordPoliciesInAppSignature}. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<TargetId>,
     policies: DatabasePolicies,
   ): Promise<void> {
-    await recordPoliciesInAppMarker(driver, policies);
+    await recordPoliciesInAppSignature(driver, policies);
   }
 
-  async updateMarker(
+  async updateSignature(
     driver: SqlControlDriverInstance<TargetId>,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
   ): Promise<boolean> {
-    return compareAndSwapMarkerRow(driver, space, expectedFrom, destination);
+    return compareAndSwapSignatureRow(driver, space, expectedFrom, destination);
   }
 
   async writeLedgerEntry(
@@ -223,15 +228,15 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     await insertLedgerRow(driver, space, entry);
   }
 
-  /** Takes no lock: MySQL's `GET_LOCK` lives for the session, not the transaction, so {@link holdMarkerLock} takes it around the transaction instead. */
-  async lockMarker(_driver: SqlControlDriverInstance<TargetId>): Promise<void> {}
+  /** Takes no lock: MySQL's `GET_LOCK` lives for the session, not the transaction, so {@link holdSignatureLock} takes it around the transaction instead. */
+  async lockSignature(_driver: SqlControlDriverInstance<TargetId>): Promise<void> {}
 
-  /** Takes `GET_LOCK` before `work` runs and releases it when `work` ends, so `db sign` creates the marker table, whose DDL would end a transaction, under the lock. */
-  async holdMarkerLock<T>(
+  /** Takes `GET_LOCK` before `work` runs and releases it when `work` ends, so `db sign` creates the signature table, whose DDL would end a transaction, under the lock. */
+  async holdSignatureLock<T>(
     driver: SqlControlDriverInstance<TargetId>,
     work: () => Promise<T>,
   ): Promise<T> {
-    return withMarkerLock(driver, work);
+    return withSignatureLock(driver, work);
   }
 
   async withTransaction<T>(
@@ -267,7 +272,10 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<SqlSchemaIR> {
     const columns = contractColumns(contract);
     return buildMysqlSchemaIR(
-      await this.readCatalog(driver),
+      {
+        ...(await this.readCatalog(driver)),
+        databaseVersionText: await readMysqlVersionText(driver),
+      },
       this.declaredDataTypes,
       async (tableName, columnName, rawDefault, body) => {
         const column = columns.columnOf(undefined, tableName, columnName);

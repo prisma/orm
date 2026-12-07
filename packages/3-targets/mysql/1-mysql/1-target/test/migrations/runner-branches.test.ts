@@ -1,4 +1,4 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import type {
   SqlControlFamilyInstance,
   SqlMigrationPlanOperation,
@@ -15,7 +15,7 @@ const ORIGIN = 'sha256:origin';
 type Op = SqlMigrationPlanOperation<MysqlPlanTargetDetails>;
 
 interface Scenario {
-  readonly marker?: Partial<ContractMarkerRecord> | null;
+  readonly signature?: Partial<ContractSignatureRecord> | null;
   readonly holds?: (sql: string) => boolean;
   readonly casWins?: boolean;
   readonly verifies?: boolean;
@@ -42,21 +42,22 @@ function setup(scenario: Scenario) {
     async query(sql: string) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
+      if (sql.startsWith('SELECT VERSION()')) return { rows: [{ version: '8.4.3' }] };
       return { rows: [{ result: scenario.holds?.(sql) === false ? '0' : '1' }] };
     },
     async close() {},
   } as unknown as SqlControlDriverInstance<'mysql'>;
-  const marker =
-    scenario.marker === undefined || scenario.marker === null
+  const signature =
+    scenario.signature === undefined || scenario.signature === null
       ? null
-      : { storageHash: ORIGIN, profileHash: 'p', invariants: [], ...scenario.marker };
+      : { storageHash: ORIGIN, profileHash: 'p', invariants: [], ...scenario.signature };
   const family = {
     bootstrapControlTableQueries: () => [{}],
     async lowerAst() {
       return { sql: 'CREATE TABLE IF NOT EXISTS control', params: [] };
     },
-    async readMarker() {
-      return marker;
+    async readSignature() {
+      return signature;
     },
     async introspect() {
       return {};
@@ -66,11 +67,11 @@ function setup(scenario: Scenario) {
         ? { ok: false, summary: 'Schema differs', schema: { issues: [] } }
         : { ok: true };
     },
-    async initMarker() {
-      events.push('initMarker');
+    async initSignature() {
+      events.push('initSignature');
     },
-    async updateMarker() {
-      events.push('updateMarker');
+    async updateSignature() {
+      events.push('updateSignature');
       return scenario.casWins !== false;
     },
     async writeLedgerEntry() {
@@ -109,6 +110,7 @@ function run(
     destinationContract: {
       storage: { storageHash: plan.contractHash ?? DEST },
       profileHash: 'p',
+      requiredCapabilities: [],
     } as never,
     policy: { allowedOperationClasses: plan.classes ?? ['additive'] },
     frameworkComponents: [],
@@ -157,22 +159,22 @@ describe('the MySQL migration runner, refusing an apply', () => {
       'MIGRATION.POLICY_VIOLATION',
     ],
     [
-      'a plan with an origin and no marker',
-      { marker: null },
+      'a plan with an origin and no signature',
+      { signature: null },
       { origin: { storageHash: ORIGIN } },
-      'MIGRATION.MARKER_ORIGIN_MISMATCH',
+      'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
     ],
     [
-      'a marker at another contract',
-      { marker: { storageHash: 'sha256:elsewhere' } },
+      'a signature at another contract',
+      { signature: { storageHash: 'sha256:elsewhere' } },
       { origin: { storageHash: ORIGIN } },
-      'MIGRATION.MARKER_ORIGIN_MISMATCH',
+      'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
     ],
     [
-      'a marker at another profile',
-      { marker: {} },
+      'a signature at another profile',
+      { signature: {} },
       { origin: { storageHash: ORIGIN, profileHash: 'other' } },
-      'MIGRATION.MARKER_ORIGIN_MISMATCH',
+      'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
     ],
     [
       'a failed precheck',
@@ -188,10 +190,10 @@ describe('the MySQL migration runner, refusing an apply', () => {
     ],
     ['a schema that does not verify', { verifies: false }, {}, 'MIGRATION.SCHEMA_VERIFY_FAILED'],
     [
-      'a marker another process advanced',
-      { marker: {}, casWins: false },
+      'a signature another process advanced',
+      { signature: {}, casWins: false },
       { origin: { storageHash: ORIGIN } },
-      'MIGRATION.MARKER_CAS_FAILURE',
+      'MIGRATION.CONCURRENT_CHANGE',
     ],
   ] as const)('refuses %s', async (_name, scenario, plan, code) => {
     const result = await run(scenario, plan).execute();
@@ -201,8 +203,8 @@ describe('the MySQL migration runner, refusing an apply', () => {
   it.each([
     ['a schema that does not verify', { verifies: false }, {}],
     [
-      'a marker another process advanced',
-      { marker: {}, casWins: false },
+      'a signature another process advanced',
+      { signature: {}, casWins: false },
       { origin: { storageHash: ORIGIN } },
     ],
   ] as const)(
@@ -216,9 +218,9 @@ describe('the MySQL migration runner, refusing an apply', () => {
     },
   );
 
-  it('names the moved storage hash as the reason a marker another process advanced fails', async () => {
+  it('names the moved storage hash as the reason a signature another process advanced fails', async () => {
     const result = await run(
-      { marker: {}, casWins: false },
+      { signature: {}, casWins: false },
       { origin: { storageHash: ORIGIN } },
     ).execute();
     expect(result.ok ? undefined : result.failure.meta).toMatchObject({
@@ -240,7 +242,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
 describe('the MySQL migration runner, applying', () => {
   it('writes nothing for a self edge that changes nothing', async () => {
     const applied = run(
-      { marker: { storageHash: DEST } },
+      { signature: { storageHash: DEST } },
       { origin: { storageHash: DEST }, operations: [] },
     );
     const result = await applied.execute();
@@ -256,12 +258,12 @@ describe('the MySQL migration runner, applying', () => {
     expect(applied.events.filter((event) => event === 'EXEC')).toEqual(['EXEC']);
   });
 
-  it('advances an existing marker by compare-and-swap', async () => {
-    const applied = run({ marker: {} }, { origin: { storageHash: ORIGIN } });
+  it('advances an existing signature by compare-and-swap', async () => {
+    const applied = run({ signature: {} }, { origin: { storageHash: ORIGIN } });
     expect((await applied.execute()).ok).toBe(true);
     expect(
-      applied.events.filter((event) => /Marker|Ledger|TRANSACTION|COMMIT/.test(event)),
-    ).toEqual(['START TRANSACTION', 'updateMarker', 'writeLedgerEntry', 'COMMIT']);
+      applied.events.filter((event) => /Signature|Ledger|TRANSACTION|COMMIT/.test(event)),
+    ).toEqual(['START TRANSACTION', 'updateSignature', 'writeLedgerEntry', 'COMMIT']);
   });
 
   it('applies nothing for no spaces', async () => {

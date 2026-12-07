@@ -153,7 +153,7 @@ describe('integration: rawSql expression in typed builder', {
       context,
       adapter: stackInstance.adapter,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       ...(middleware ? { middleware } : {}),
     });
   }

@@ -1,6 +1,9 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { NOT_RECORDED_REASON } from './plan-origins';
 import { dbUpdateError, migrateError } from './runner-failure-errors';
+
+const LATER = 'later' as unknown as FutureCase;
 
 const runnerFailed = {
   summary: 'Operation alterType.user.age failed during execution: alter type of "age"',
@@ -24,7 +27,7 @@ describe('the advice for a type change whose cast failed', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      `A value of field "User.age" cannot be converted to its new type by the database's cast. Plan the change with \`{bin} migration plan --from ${FROM} --convert User.age\`, write the conversion in the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate\`. Or: Change the value the failure names so the database's cast accepts it, then re-run \`{bin} db update\`.`,
+      `A value of field "User.age" cannot be converted to its new type by the database's cast. Plan the change with \`{bin} migration plan --from ${FROM} --convert User.age\`; then write the conversion in the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate\`. Or: Change the value the failure names so the database's cast accepts it, then run \`{bin} db update\`.`,
     );
   });
 
@@ -42,7 +45,7 @@ describe('the advice for a type change whose cast failed', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      `A value of field "My Model.age" cannot be converted to its new type by the database's cast. \`migrations/app/20261012T1041_lossy/migration.ts\` changes field "My Model.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values there, run \`node migrations/app/20261012T1041_lossy/migration.ts\`, and re-run \`{bin} db migrate\`. Or: Change the value the failure names so the database's cast accepts it, then re-run \`{bin} db migrate\`. Or: Delete \`migrations/app/20261012T1041_lossy\` (copy any code you wrote in its migration.ts first), plan it again with \`{bin} migration plan --from ${FROM} --name lossy --convert 'My Model.age'\`, adding any other statements you planned it with except any \`--delete 'My Model.age'\`, fill in the migration.ts it writes, run that migration.ts with the \`node\` command \`migration plan\` prints, and run \`{bin} db migrate\`.`,
+      `A value of field "My Model.age" cannot be converted to its new type by the database's cast. \`migrations/app/20261012T1041_lossy/migration.ts\` changes field "My Model.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values; then run \`node migrations/app/20261012T1041_lossy/migration.ts\`; then run \`{bin} db migrate\`. Or: Change the value the failure names so the database's cast accepts it, then run \`{bin} db migrate\`. Or: Copy any code you wrote in the migration.ts of \`migrations/app/20261012T1041_lossy\`; then delete \`migrations/app/20261012T1041_lossy\`; then plan the migration again with \`{bin} migration plan --from ${FROM} --name lossy --convert 'My Model.age'\`, adding any other statements you planned the migration with except any \`--delete 'My Model.age'\`; then add the code you copied to the migration.ts that plan writes, and fill in the rest of it; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\`.`,
     );
   });
 
@@ -61,6 +64,33 @@ describe('the advice for a type change whose cast failed', () => {
     );
   });
 
+  it.each([
+    [
+      'the failed migration',
+      { directory: `${PROJECT}/migrations/app/20261012T1041_lossy`, from: FROM },
+      'The change of field "User.age" to its new type failed. Check how `migrations/app/20261012T1041_lossy/migration.ts` converts the values of field "User.age"; then run `node migrations/app/20261012T1041_lossy/migration.ts`; then run `{bin} db migrate`.',
+    ],
+    [
+      'a migration it does not know',
+      undefined,
+      'The change of field "User.age" to its new type failed. Find the migration that changes field "User.age" with `{bin} migration list`; then check how it converts the values of the field; then run `{bin} db migrate`.',
+    ],
+  ])(
+    'advises on a type change converted in a way a later release adds, naming no cast, for %s',
+    (_, failedMigration, fix) => {
+      expect(
+        migrateError(
+          {
+            ...runnerFailed,
+            failedTypeChange: { field: 'User.age', by: LATER, reason: 'timedOut' },
+            ...(failedMigration === undefined ? {} : { failedMigration }),
+          },
+          FROM_PROJECT,
+        ).fix,
+      ).toBe(fix);
+    },
+  );
+
   it('says the failed migration casts the field with a cast the database does not have, when it has none', () => {
     const advice = migrateError(
       {
@@ -72,7 +102,7 @@ describe('the advice for a type change whose cast failed', () => {
     ).fix;
 
     expect(advice).toMatch(
-      /^The database has no cast from the old type of field "User\.age" to its new type\. `migrations\/app\/20261012T1041_lossy\/migration\.ts` changes field "User\.age" with a cast the database does not have between these types: replace it with your own conversion of the values there, run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`, and re-run `\{bin\} db migrate`\. Or: Delete /,
+      /^The database has no cast from the old type of field "User\.age" to its new type\. `migrations\/app\/20261012T1041_lossy\/migration\.ts` changes field "User\.age" with a cast the database does not have between these types: replace it with your own conversion of the values; then run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`; then run `\{bin\} db migrate`\. Or: Copy any code /,
     );
   });
 
@@ -121,7 +151,7 @@ describe('the advice for a type change whose cast failed', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'The conversion of field "User.age" left a value its new type cannot hold. Fix the conversion in `migrations/app/20261012T1041_age/migration.ts`, run `node migrations/app/20261012T1041_age/migration.ts`, and re-run `{bin} db migrate`.',
+      'The conversion of field "User.age" left a value its new type cannot hold. Fix the conversion in `migrations/app/20261012T1041_age/migration.ts`; then run `node migrations/app/20261012T1041_age/migration.ts`; then run `{bin} db migrate`.',
     );
   });
 
@@ -132,7 +162,7 @@ describe('the advice for a type change whose cast failed', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'The database has no cast from the old type of field "T.d" to its new type. Find the migration that changes field "T.d" with `{bin} migration list`, delete its directory (copy any code you wrote in its migration.ts first), plan it again from the contract it starts from with `--convert T.d`, write the conversion in the migration.ts it writes, run that migration.ts with the `node` command `migration plan` prints, and apply it with `{bin} db migrate`.',
+      'The database has no cast from the old type of field "T.d" to its new type. Find the migration that changes field "T.d" with `{bin} migration list`; then copy any code you wrote in its migration.ts; then delete its directory; then plan the migration again from the contract it starts from with `--convert T.d`; then add the code you copied to the migration.ts that plan writes, and write the conversion in it; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`.',
     );
   });
 
@@ -147,7 +177,7 @@ describe('the advice for a type change whose cast failed', () => {
         { cwd: PROJECT, configPath: 'prisma.config.ts', dbGiven: true },
       ).fix;
     const rest =
-      ' Fix the conversion in `migrations/app/20261012T1041_age/migration.ts`, run `node migrations/app/20261012T1041_age/migration.ts --config prisma.config.ts`, and re-run `{bin} db migrate --config prisma.config.ts --db <url>`.';
+      ' Fix the conversion in `migrations/app/20261012T1041_age/migration.ts`; then run `node migrations/app/20261012T1041_age/migration.ts --config prisma.config.ts`; then run `{bin} db migrate --config prisma.config.ts --db <url>`.';
     expect([advice('value'), advice('invalidResult'), advice('expressionError')]).toEqual([
       `The conversion of field "User.age" failed on a value its new type cannot hold.${rest}`,
       `The conversion of field "User.age" left a value its new type cannot hold.${rest}`,
@@ -161,7 +191,7 @@ describe('the advice for a type change whose cast failed', () => {
       migrateError(runnerFailed, FROM_PROJECT).fix,
     ]).toEqual([
       'Resolve the cause the failure names, then re-run `{bin} db update`.',
-      'Resolve the cause the failure names, then re-run `{bin} db migrate`.',
+      'Resolve the cause the failure names, then run `{bin} db migrate`.',
     ]);
   });
 
@@ -172,7 +202,7 @@ describe('the advice for a type change whose cast failed', () => {
       migrateError(runnerFailed, invocation).fix,
     ]).toEqual([
       'Resolve the cause the failure names, then re-run `{bin} db update --config app/prisma.config.ts --db <url>`.',
-      'Resolve the cause the failure names, then re-run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
+      'Resolve the cause the failure names, then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
     ]);
   });
 
@@ -186,7 +216,7 @@ describe('the advice for a type change whose cast failed', () => {
   it('re-runs db migrate as the user typed it in the general advice', () => {
     const invocation = { ...FROM_PROJECT, rerunArgs: ['--to', 'production'] };
     expect(migrateError(runnerFailed, invocation).fix).toBe(
-      'Resolve the cause the failure names, then re-run `{bin} db migrate --to production`.',
+      'Resolve the cause the failure names, then run `{bin} db migrate --to production`.',
     );
   });
 });
@@ -208,7 +238,7 @@ describe('the advice for a failed migration an extension ships', () => {
 
     expect(error.fix).not.toContain('migration plan --');
     expect(error.nextActions?.map(({ label }) => label)).toEqual([
-      'Resolve the cause the failure names, then re-run `{bin} db migrate`',
+      'Resolve the cause the failure names, then run `{bin} db migrate`',
       'The failed migration belongs to extension space "pgvector", whose migrations come with the extension and `migration plan` does not plan, so do not edit or plan it again; ask the extension\'s author for a version whose migrations apply to this database',
     ]);
   });

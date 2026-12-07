@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "5a57a7853888f090898f8dcfb6e1d6c2c65cad6a6c858492c7f7cb43a253d351",
+  "profileHash": "9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20",
   "roots": {
     "account": {
       "model": "Account",
@@ -235,23 +235,16 @@
     },
     "storageHash": "c1219865ff4a58020a07d442ced1f19e42a39f828924406c44350214f5766493"
   },
-  "requiredCapabilities": {
-    "conn": {
-      "interactiveTransactions": true
-    },
-    "db": {
-      "foreignKeys": true,
-      "insertOnConflictSkip": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictWithoutTarget": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "limit": true,
-      "orderBy": true,
-      "outerReferencesInDerivedTables": true,
-      "returning": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.outerReferencesInDerivedTables",
+    "db.returning"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

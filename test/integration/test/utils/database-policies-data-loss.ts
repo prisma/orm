@@ -9,7 +9,7 @@ import type { DataLossLevel } from '@internal/framework-components/control';
 import { expect, it } from 'vitest';
 import type { WithPolicyProject } from './database-policies-enforcement';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   ledgerLength,
   type PolicyProject,
@@ -39,7 +39,7 @@ function recordedWith(dataLoss: DataLossLevel) {
   };
 }
 
-/** Records `dataLoss` in the marker of a database at `hash`, through a ref and `--permit-policy-change`. */
+/** Records `dataLoss` in the signature of a database at `hash`, through a ref and `--permit-policy-change`. */
 async function recordDataLoss(
   project: PolicyProject,
   hash: string,
@@ -74,7 +74,7 @@ async function emitRenamed(project: PolicyProject): Promise<void> {
 /** What the database holds, which a refused run must leave as it was. */
 async function stateOf(project: PolicyProject) {
   return {
-    storageHash: (await appMarker(project))?.storageHash,
+    storageHash: (await appSignature(project))?.storageHash,
     policies: await recordedPolicies(project),
     ledger: await ledgerLength(project),
     schema: await schemaOf(project),
@@ -245,7 +245,7 @@ export function definePolicyDataLossJourneys(
 
         expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
         expect({
-          storageHash: (await appMarker(project))?.storageHash,
+          storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
         }).toEqual({ storageHash: renamed, policies: recordedWith('data-loss-with-consent') });
       });
@@ -316,6 +316,13 @@ export function definePolicyDataLossJourneys(
         expect(errorOf(refused)).toMatchObject({
           code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
           summary: 'production declares a data protection policy that forbids data loss',
+          nextActions: [
+            {
+              label: expect.stringContaining(
+                'run the command again without --to and without the --delete statements. That run goes to the emitted contract, not to the one `production` names',
+              ),
+            },
+          ],
           meta: {
             command: 'migration plan',
             operations: [{ setting: 'dataLoss', spaceId: 'app', subject: 'User.name' }],

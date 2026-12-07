@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 /** No target contributes aggregates to these plan-shape cases; resolution answers nothing and the codec slot stays empty. */
 const emptyAggregateRegistry = {
@@ -17,7 +18,8 @@ const sqlContract = validateSqlContractFully<Contract>(contractJson);
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],

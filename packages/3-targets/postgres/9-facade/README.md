@@ -39,7 +39,7 @@ export default definePrismaConfig({
 });
 ```
 
-`requiredCapabilities` is the list of every capability the contract requires, each as its key, such as `db.returning`. A key names who provides it: `db.` for the database, `conn.` for the connection. It must not be empty, and is all the emitted contract requires: nothing is added to it. A Prisma schema contract written before the list existed, as a bare path (`contract: './prisma/contract.prisma'`) or an entry without it, requires the newest version's list and the driver's, which `prisma orm init` writes, and the commands that load the contract source, `prisma contract emit` and `prisma contract print` among them, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`, showing the entry to write and its import. That default is a stopgap: Prisma 8.0 removes it and requires the list. `postgres15`, `postgres16`, `postgres17` and `postgres18` list what each supported PostgreSQL version provides, built from the target's table, and `postgresDriver` what the connection of this package's driver provides (`conn.interactiveTransactions`); `@prisma/orm-postgres/config` and `@prisma/orm-postgres/contract-builder` export them. Spread the oldest version the database runs and the driver's, and filter out or leave out what the application does not use. A TypeScript contract (`contract: './prisma/contract.ts'`) lists them in `defineContract` instead, and the config refuses them in its entry. The facade gives the list to the contract source; the target, adapter and driver in the config add nothing at emit. A contract source the config builds itself, such as `prismaContract(...)`, takes `postgresRequiredCapabilities([...postgres18, ...postgresDriver])` from `@prisma/orm-postgres/config` as its `requiredCapabilities`. Passed to this `defineConfig` without `requiredCapabilities`, until Prisma 8.0, it is read with the same default, so a scalar list or `@@check` works, and it gets the same warning. In a config built with the core `defineConfig`, which names the target, adapter and driver itself, it gets no default: after the next emit its contract lists no capabilities, so the features that need a capability, such as `transaction()`, are refused, includes still work with one query per relation, and a schema with a scalar list or `@@check` does not emit. Add `requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])` to such a source before emitting. `postgresRequiredCapabilities` has no default. A `db.` key that no PostgreSQL version in the target's table provides, such as a mistyped one, is emitted as written, and `prisma db sign`, `prisma db verify` and the migration commands refuse every database for it as an unrecognized capability (`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, and `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` from the migration commands).
+`requiredCapabilities` is the list of every capability the contract requires, each as its key, such as `db.returning`. A key names who provides it: `db.` for the database, `conn.` for the connection. It must not be empty, and is all the emitted contract requires: nothing is added to it. A Prisma schema contract written before the list existed, as a bare path (`contract: './prisma/contract.prisma'`) or an entry without it, requires the newest version's list and the driver's, which `prisma orm init` writes, and the commands that load the contract source, `prisma contract emit` and `prisma contract print` among them, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`, showing the entry to write and its import. That default is a stopgap: Prisma 8.0 removes it and requires the list. `postgres15`, `postgres16`, `postgres17` and `postgres18` list what each supported PostgreSQL version provides, built from the target's table, and `postgresDriver` what the connection of this package's driver provides (`conn.interactiveTransactions`); `@prisma/orm-postgres/config` and `@prisma/orm-postgres/contract-builder` export them. Spread the oldest version the database runs and the driver's, and filter out or leave out what the application does not use. A TypeScript contract (`contract: './prisma/contract.ts'`) lists them in `defineContract` instead, and the config refuses them in its entry. The facade gives the list to the contract source; the target, adapter and driver in the config add nothing at emit. A contract source the config builds itself, such as `prismaContract(...)`, takes `[...postgres18, ...postgresDriver]` from `@prisma/orm-postgres/config` as its `requiredCapabilities`. Passed to this `defineConfig` without `requiredCapabilities`, until Prisma 8.0, it is read with the same default, so a scalar list or `@@check` works, and it gets the same warning. In a config built with the core `defineConfig`, which names the target, adapter and driver itself, it gets no default: after the next emit its contract lists no capabilities, so the features that need a capability, such as `transaction()`, are refused, includes still work with one query per relation, and a schema with a scalar list or `@@check` does not emit. Add `requiredCapabilities: [...postgres18, ...postgresDriver]` to such a source before emitting. A `db.` key that no PostgreSQL version in the target's table provides, such as a mistyped one, is emitted as written, and `prisma db sign`, `prisma db verify` and the migration commands refuse every database for it as an unrecognized capability (`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, and `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` from the migration commands).
 
 The default export must be the value `definePrismaConfig` returns, with the ORM settings nested under `orm`; the CLI rejects a bare `defineConfig` result with `CONFIG.VERSION_MARKER_MISSING`. (Inside this repository the facade import is `@internal/postgres/config`, and most examples import `definePrismaConfig` from `@prisma/cli-engine`; see the contributor note under `prisma7Schema` below.)
 
@@ -98,7 +98,6 @@ import {
   defineConfig as ormConfig,
   postgres18,
   postgresDriver,
-  postgresRequiredCapabilities,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
 import postgresPack from '@prisma/orm-postgres/target';
@@ -110,7 +109,7 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },
@@ -214,7 +213,7 @@ These changes are not specific to a Prisma 7 schema. They apply to any Postgres 
 - `db.context`
 - `db.stack`
 
-Creating a client opens no connection; its only side effect is the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning, logged once when the client's connection does not provide a capability the contract requires, unless `verifyMarker: false` is passed, which also turns off the marker check (see `log` below). The pool is created on the first query, `db.runtime()` or `db.connect(...)`.
+Creating a client opens no connection; its only side effect is the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning, logged once when the client's connection does not provide a capability the contract requires, unless `verifyContractSignature: false` is passed, which also turns off the contract signature check (see `log` below). The pool is created on the first query, `db.runtime()` or `db.connect(...)`.
 Connection binding can be provided up front (`url`, `pg`, `binding`) or deferred via `db.connect(...)`.
 `postgres()` checks the database input when it is called and fails with `RUNTIME.BINDING_INVALID` if it is wrong: `null` or a value of the wrong type as `url`, `pg` or `binding`; more than one of them; a `url` that is empty, cannot be parsed or is not `postgres://` or `postgresql://`; a `binding` whose `kind` is not `'url'`, `'pgPool'` or `'pgClient'`; and a `binding` whose `url` is not such a string, or whose `pool` or `client` is not an object. The error never contains the value, so a connection string passed by mistake never puts its password in an error.
 
@@ -245,7 +244,7 @@ Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ 
 
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-postgres/family-runtime`. It receives:
 
-- the marker warnings `CONTRACT.MARKER_MISSING`, `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_READ_FAILED` and `CONTRACT.MARKER_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
+- the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
 - the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when the client is created and its connection does not provide a capability the contract requires;
 - the warnings `lints()` emits for rules whose severity is `warn`;
 - `budgets()` violations, only in `mode: 'permissive'` (see *Running plans and rendering SQL*);
@@ -255,7 +254,7 @@ Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`
 
 Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass a logger that does nothing: `log: { info() {}, warn() {}, error() {} }`. `postgresServerless()` accepts the same option.
 
-`verifyMarker: false` turns off the marker check, its warnings and the capability warning.
+`verifyContractSignature: false` turns off the signature check, its warnings and the capability warning.
 
 ### Running plans and rendering SQL
 
@@ -307,6 +306,29 @@ for await (const row of rows) console.log(row.id);
 const rowOrNull = await first.query(db.runtime(), {});
 const sqlRows = await byId.query(db.runtime(), { id: 1 });
 ```
+
+A parameter declared with `many: { elementNullable }` holds a whole list. It is the right operand of `in` and `notIn` in both lanes, and one statement serves every list length:
+
+```ts
+const ids = { codecId: 'pg/int4@1', many: { elementNullable: false } } as const;
+const usersById = await db.prepare({ ids }, (params) =>
+  db.sql.public.users.select('id').where((f, fns) => fns.in(f.id, params.ids)).build(),
+);
+const ormUsersExcept = await db.prepare({ ids }, (params) =>
+  db.orm.public.User.where((user) => user.id.notIn(params.ids)).select('id').prepared.all(),
+);
+await usersById.query(db.runtime(), { ids: [1, 2, 3] }); // WHERE "users"."id" = ANY($1::int4[])
+```
+
+- `in` renders as `= ANY($1::int4[])` and `notIn` as `<> ALL($1::int4[])`, which match `IN` and `NOT IN` row for row. An empty list matches no row for `in` and every row for `notIn`. A `null` list (declared `nullable: true`) matches no row for either.
+- With `elementNullable: true`, a `null` element makes `notIn` match no row, as in `NOT IN`.
+- The SQL builder also takes a list column on the right: with a scalar parameter declared as `{ tag: 'pg/text@1' }`, `fns.in(params.tag, f.tags)` renders `$1 = ANY("posts"."tags")` for a `tags String[]` column of `posts`. The left operand of `in` is always an expression, such as a column or a parameter, never a plain value.
+- The SQL builder's `fns.eq` and `fns.ne` compare a list column with a list parameter, another list of the same element type, or an array: `fns.eq(f.tags, params.tags)`.
+- The ORM takes a list parameter only on a scalar field, and only when neither the list nor its elements may be null; otherwise it refuses with `ORM.FILTER_UNSUPPORTED`.
+- A value that is neither an array nor `null` fails when the statement runs, with `RUNTIME.ENCODE_FAILED`. `null` is not checked at run time, as for a single-value parameter: it binds SQL `NULL` and matches no row.
+- A list of values of a native enum column (`pg/enum@1`) names the enum's database type in `typeParams`, as the column does: for a native enum type `user_role`, `{ codecId: 'pg/enum@1', typeParams: { typeName: 'user_role' }, many: { elementNullable: false } }` renders `= ANY($1::"user_role"[])`. An enum stored as text uses its text codec, such as `pg/text@1`.
+- A list parameter needs `db.scalarList` in the contract's `requiredCapabilities` (every list from `postgres15` to `postgres18` includes it); without it `prepare` throws `ORM.CAPABILITY_MISSING`.
+- A list parameter gives one SQL text for every length. When a list's length or values matter to the query plan, for example when one value is far more common than the others, a literal `IN` list may plan better.
 
 Pass a compatible runtime, connection or transaction explicitly to `query(target, params, options?)`. A prepared statement runs on what it is given, wherever it was prepared: `ps.query(tx, params)` inside `db.transaction(async (tx) => ...)` runs inside the transaction. ORM `all` returns a thenable async row stream; `first` returns a row-or-null promise; `firstOrThrow` returns a row promise that rejects with `RUNTIME.NO_ROWS` when no row matches. For descriptions built with `.prepared.aggregate(selector, configure?)`, `query` returns an aggregate object promise on ungrouped collections (`Promise<AggregateResult<Spec>>`), or an array promise after `groupBy(...)` (`Promise<Array<GroupKeys & AggregateResult<Spec>>>`). See the [ORM composition reference](../../../3-extensions/sql-orm-client/README.md#prepared-row-descriptions) for aggregate examples, HAVING, supported predicates, includes and pagination.
 

@@ -1,8 +1,8 @@
 import { expectTypeOf, test } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '../../src/exports/contract-builder';
 
 test('each scalar convenience call has the type of the explicit type helper it chooses', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ({ type }) => {
     expectTypeOf(type.Int()).toEqualTypeOf(type.IntegerNumber());
     expectTypeOf(type.Int({ storage: 'integer' })).toEqualTypeOf(type.IntegerNumber());
     expectTypeOf(type.BigInt()).toEqualTypeOf(type.IntegerBigInt());
@@ -30,7 +30,7 @@ test('each scalar convenience call has the type of the explicit type helper it c
 });
 
 test('a scalar convenience call with no row does not compile', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ({ type }) => {
     // @ts-expect-error Int stores only integer
     type.Int({ storage: 'text' });
     // @ts-expect-error BigInt reads only bigint or number

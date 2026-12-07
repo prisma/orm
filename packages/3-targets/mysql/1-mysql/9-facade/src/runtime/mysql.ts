@@ -14,8 +14,9 @@ import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   type CollectionClasses,
+  type FragmentMember,
+  fragmentMember,
   type NoCollectionClasses,
-  type OrmClientRootMembers,
   orm as ormBuilder,
   type PreparedFrom,
   type PrepareMember,
@@ -34,6 +35,7 @@ import type {
   SqlExecutionStackWithDriver,
   SqlRuntimeAdapterDescriptor,
   SqlRuntimeAdapterInstance,
+  StackProvides,
   ToSqlMember,
   TransactionContext,
 } from '@internal/sql-runtime';
@@ -76,27 +78,21 @@ type UnboundOrm<
   TCollections extends CollectionClasses,
 > = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID];
 
-/** The models of MySQL's single namespace, and `fragment` unless a model is named `fragment`. */
+/** The models of MySQL's single namespace. */
 export type MysqlOrm<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
-> = 'fragment' extends keyof UnboundOrm<TContract, TCollections>
-  ? UnboundOrm<TContract, TCollections>
-  : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>;
+> = UnboundOrm<TContract, TCollections>;
 
 function mysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>(
   orm: OrmClient<TContract, TCollections>,
 ): MysqlOrm<TContract, TCollections> {
   const namespace = orm[UNBOUND_NAMESPACE_ID];
   assertDefined(namespace, 'the unbound namespace always exists on a mysql builder output');
-  const withFragment: object =
-    Reflect.get(namespace, 'fragment') === undefined
-      ? Object.create(namespace, { fragment: { value: Reflect.get(orm, 'fragment') } })
-      : namespace;
   return blindCast<
     MysqlOrm<TContract, TCollections>,
     'OrmClient<TContract> indexed by a literal key widens NsId to string; Collection is invariant in NsId via row/mutation-input types, so the indexed-access type cannot be proven to match the literal-keyed OrmNamespace without this cast'
-  >(withFragment);
+  >(namespace);
 }
 
 /** The query members of a MySQL client, which its transactions offer with the same types. */
@@ -104,6 +100,7 @@ export interface MysqlQueryMembers<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends PrepareMember<TContract>,
+    FragmentMember<TContract>,
     RuntimeScope,
     ToSqlMember {
   readonly sql: UnboundSql<TContract>;
@@ -196,6 +193,7 @@ function buildMysqlTransactionMembers<
     prepare(declaration, callback) {
       return prepareQuery(prepareRuntime, declaration, callback);
     },
+    ...fragmentMember<TContract>(),
   };
 }
 
@@ -222,30 +220,47 @@ export type MysqlOptions<
 /** The URL schemes `mysql()` accepts, which a target that extends MySQL accepts too. */
 export const mysqlUrlSchemes: readonly string[] = ['mysql'];
 
+type MysqlClientDriverDescriptor<TargetId extends string> = RuntimeDriverDescriptor<
+  'sql',
+  TargetId,
+  MysqlDriverCreateOptions,
+  MysqlRuntimeDriver<TargetId>
+>;
+
 /** The components a client of MySQL, or of a target that extends it, is built from, and the URL schemes it accepts. The client names the database by the target's display name. */
 export interface MysqlClientComponents<
   TargetId extends string,
   TAdapterInstance extends
     SqlRuntimeAdapterInstance<TargetId> = SqlRuntimeAdapterInstance<TargetId>,
+  Adapter extends SqlRuntimeAdapterDescriptor<
+    TargetId,
+    TAdapterInstance
+  > = SqlRuntimeAdapterDescriptor<TargetId, TAdapterInstance>,
+  Driver extends MysqlClientDriverDescriptor<TargetId> = MysqlClientDriverDescriptor<TargetId>,
 > {
   readonly target: MysqlRuntimeTargetDescriptor<TargetId>;
-  readonly adapter: SqlRuntimeAdapterDescriptor<TargetId, TAdapterInstance>;
-  readonly driver: RuntimeDriverDescriptor<
-    'sql',
-    TargetId,
-    MysqlDriverCreateOptions,
-    MysqlRuntimeDriver<TargetId>
-  >;
+  readonly adapter: Adapter;
+  readonly driver: Driver;
   /** The URL schemes the client accepts, without the colon, as in `mysql`. */
   readonly urlSchemes: readonly string[];
 }
 
-/** A client function of `TargetId`: `mysql`, or the function of a target that extends MySQL. */
-export type MysqlClientFactory<TargetId extends string> = <
+/** What a client's stack provides: the capabilities its runtime adapter and driver descriptors declare. */
+interface ProvidingDescriptor {
+  readonly capabilities?: unknown;
+}
+
+/** A client function of `TargetId`, `mysql` or the function of a target that extends MySQL, which runs with the runtime adapter `Adapter` and the runtime driver `Driver`. Creating a client from a contract whose type requires a connection capability they do not provide is a type error that names it. */
+export type MysqlClientFactory<
+  TargetId extends string,
+  Adapter extends ProvidingDescriptor,
+  Driver extends ProvidingDescriptor,
+> = <
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 >(
-  options: MysqlOptions<TContract, TCollections, TargetId>,
+  options: MysqlOptions<TContract, TCollections, TargetId> &
+    StackProvides<TContract, { readonly adapter: Adapter; readonly driver: Driver }>,
 ) => MysqlClient<TContract, TCollections, TargetId>;
 
 /**
@@ -254,7 +269,11 @@ export type MysqlClientFactory<TargetId extends string> = <
 export function createMysqlClient<
   TargetId extends string,
   TAdapterInstance extends SqlRuntimeAdapterInstance<TargetId>,
->(components: MysqlClientComponents<TargetId, TAdapterInstance>): MysqlClientFactory<TargetId> {
+  Adapter extends SqlRuntimeAdapterDescriptor<TargetId, TAdapterInstance>,
+  Driver extends MysqlClientDriverDescriptor<TargetId>,
+>(
+  components: MysqlClientComponents<TargetId, TAdapterInstance, Adapter, Driver>,
+): MysqlClientFactory<TargetId, Adapter, Driver> {
   const { target, urlSchemes } = components;
   const { validateContract } = createMysqlContractValidation(target.targetId);
   return function createClient<
@@ -287,6 +306,7 @@ export function createMysqlClient<
       raw: rawSqlTag,
       enums,
       toSql,
+      fragment,
     }: MysqlStaticContext<TContract> = buildMysqlStaticContext<TContract, TargetId>(
       contract,
       context,
@@ -410,6 +430,7 @@ export function createMysqlClient<
       enums,
       raw: rawSqlTag,
       toSql,
+      fragment,
       context,
       contract,
       stack,
@@ -520,11 +541,12 @@ export function createMysqlClient<
  * export const db = mysql({ contract, url: process.env.DATABASE_URL });
  * ```
  */
-const mysql: MysqlClientFactory<MysqlTargetId> = createMysqlClient({
-  target: mysqlTarget,
-  adapter: mysqlAdapter,
-  driver: mysqlDriver,
-  urlSchemes: mysqlUrlSchemes,
-});
+const mysql: MysqlClientFactory<MysqlTargetId, typeof mysqlAdapter, typeof mysqlDriver> =
+  createMysqlClient({
+    target: mysqlTarget,
+    adapter: mysqlAdapter,
+    driver: mysqlDriver,
+    urlSchemes: mysqlUrlSchemes,
+  });
 
 export default mysql;

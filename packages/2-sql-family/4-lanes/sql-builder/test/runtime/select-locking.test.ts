@@ -17,6 +17,7 @@ import { buildSelectAst, emptyState } from '../../src/runtime/builder-base';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 import { usersScope } from './test-helpers';
 
 const countOnlyAggregateRegistry = {
@@ -44,13 +45,14 @@ const countOnlyAggregateRegistry = {
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
   aggregateDescriptors: countOnlyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],
 };
 
-function dbWith(capabilities: Record<string, Record<string, boolean>>) {
+function dbWith(capabilities: readonly string[]) {
   const contract = validateSqlContractFully<Contract>({
     ...contractJson,
     requiredCapabilities: capabilities,
@@ -64,10 +66,7 @@ function dbWith(capabilities: Record<string, Record<string, boolean>>) {
 const db = () => dbWith(contractJson.requiredCapabilities);
 
 const withoutFlag = (flag: string) =>
-  dbWith({
-    ...contractJson.requiredCapabilities,
-    db: { ...contractJson.requiredCapabilities.db, [flag]: false },
-  });
+  dbWith(contractJson.requiredCapabilities.filter((key) => key !== `db.${flag}`));
 
 const lockIncompatible = (conflict: string, message: string) =>
   expect.objectContaining({

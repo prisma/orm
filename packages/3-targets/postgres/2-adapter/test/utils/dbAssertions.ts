@@ -5,7 +5,9 @@ import { expect } from 'vitest';
  * Asserts that no signature or ledger writes have occurred in the database, other than the rows of the
  * `_prisma` contract space that created the tables.
  */
-export async function expectNoMarkerOrLedgerWrites(driver: PostgresControlDriver): Promise<void> {
+export async function expectNoSignatureOrLedgerWrites(
+  driver: PostgresControlDriver,
+): Promise<void> {
   const signaturesTableExists = await driver.query<{ exists: boolean }>(
     `select to_regclass('prisma.signatures') is not null as exists`,
   );

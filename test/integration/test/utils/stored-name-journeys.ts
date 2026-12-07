@@ -6,6 +6,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { RESERVED_TABLE_NAMES } from '@internal/target-sqlite/contract-free';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { expect } from 'vitest';
@@ -106,8 +107,10 @@ export async function tableNames(journey: StoredNameJourney): Promise<readonly s
   const query =
     journey.database.kind === 'postgres'
       ? "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '\\_prisma%' ORDER BY tablename"
-      : "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_prisma%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
-  return (await rows(journey, query)).map((row) => String(row['name']));
+      : "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
+  return (await rows(journey, query))
+    .map((row) => String(row['name']))
+    .filter((name) => !RESERVED_TABLE_NAMES.has(name));
 }
 
 export async function columnNames(

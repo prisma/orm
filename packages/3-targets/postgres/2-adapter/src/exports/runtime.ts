@@ -13,7 +13,7 @@ import {
 } from '@internal/target-postgres/codecs';
 import { postgresNowGenerators } from '@internal/target-postgres/runtime';
 import { createPostgresAdapterWithCodecRegistry, postgresRawCodecInferer } from '../core/adapter';
-import type { postgresAdapterCapabilities } from '../core/capabilities';
+import { postgresAdapterCapabilities } from '../core/capabilities';
 import { postgresAdapterDescriptorMeta } from '../core/descriptor-meta';
 import type { PostgresContract, PostgresLoweredStatement } from '../core/types';
 
@@ -49,6 +49,7 @@ const postgresRuntimeAdapterDescriptor: Omit<
   'capabilities'
 > & { readonly capabilities: typeof postgresAdapterCapabilities } = {
   ...postgresAdapterDescriptorMeta,
+  capabilities: postgresAdapterCapabilities,
   codecs: () => Array.from(postgresCodecRegistry.values()),
   mutationDefaultGenerators: createPostgresMutationDefaultGenerators,
   rawCodecInferer: postgresRawCodecInferer,

@@ -8,16 +8,15 @@ import type { CollectionState, IncludeExpr } from './types';
 export type IncludeStrategy = 'join' | 'query';
 
 const oneQueryIncludeCapabilities = [
-  'jsonAgg',
-  'outerReferencesInDerivedTables',
-  'jsonAggWithoutTruncation',
+  `${DATABASE}.jsonAgg`,
+  `${DATABASE}.outerReferencesInDerivedTables`,
+  `${DATABASE}.jsonAggWithoutTruncation`,
 ] as const;
 
 function oneQueryIncludeCapabilitiesMissing(contract: Contract<SqlStorage>): readonly string[] {
-  const database = contract.requiredCapabilities[DATABASE];
-  return oneQueryIncludeCapabilities
-    .filter((capability) => database?.[capability] !== true)
-    .map((capability) => `${DATABASE}.${capability}`);
+  return oneQueryIncludeCapabilities.filter(
+    (capability) => !contract.requiredCapabilities.includes(capability),
+  );
 }
 
 export function selectIncludeStrategy(contract: Contract<SqlStorage>): IncludeStrategy {

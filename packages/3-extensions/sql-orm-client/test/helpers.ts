@@ -18,11 +18,6 @@ import {
 import type { RuntimeMutationDefaultGenerator } from '@internal/framework-components/runtime';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  type CapabilityKey,
-  capabilitiesFromKeys,
-  capabilityKeysOf,
-} from '@internal/sql-contract-ts/contract-builder';
 import type { Codec, SelectAst, SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { SqlExecutionPlan, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
@@ -181,13 +176,12 @@ export function getTestContract(): TestContract {
  * etc. — and want the override's literal types preserved so capability-
  * dependent type checks remain meaningful.
  *
- * The result widens `TestContract`'s `capabilities` slot to the caller's
- * `TCaps`, which the framework `Contract` interface already permits
- * (`capabilities: Record<string, Record<string, boolean>>`).
+ * The result widens `TestContract`'s `requiredCapabilities` to the caller's
+ * `TCaps`, a list of capability keys, as the framework `Contract` permits.
  */
 export function withCapabilities<
   TContract extends FrameworkContract<SqlStorage>,
-  TCaps extends Record<string, Record<string, boolean>>,
+  const TCaps extends readonly string[],
 >(
   contract: TContract,
   capabilities: TCaps,
@@ -326,7 +320,7 @@ export const oneQueryIncludeKeys = [
   'db.jsonAggWithoutTruncation',
 ] as const;
 
-function without<Key extends CapabilityKey, Removed extends Key>(
+function without<Key extends string, Removed extends Key>(
   keys: readonly Key[],
   removed: readonly Removed[],
 ): readonly Exclude<Key, Removed>[] {
@@ -334,13 +328,11 @@ function without<Key extends CapabilityKey, Removed extends Key>(
 }
 
 // The capabilities a contract gets from `requiredCapabilities: [...postgres18]` with some left out. With `withCapabilities`, a test gives a contract one of these, with a type that matches it.
-const postgres18 = capabilityKeysOf(postgresCapabilitiesByVersion[18]);
+const postgres18 = postgresCapabilitiesByVersion[18];
 export const statedCapabilities = {
-  perRelation: capabilitiesFromKeys(without(postgres18, oneQueryIncludeKeys)),
-  withoutReturning: capabilitiesFromKeys(without(postgres18, ['db.returning'])),
-  perRelationWithoutReturning: capabilitiesFromKeys(
-    without(postgres18, [...oneQueryIncludeKeys, 'db.returning']),
-  ),
+  perRelation: without(postgres18, oneQueryIncludeKeys),
+  withoutReturning: without(postgres18, ['db.returning']),
+  perRelationWithoutReturning: without(postgres18, [...oneQueryIncludeKeys, 'db.returning']),
 };
 
 /** `contract` with the capabilities of a database that cannot run the one-query include. */

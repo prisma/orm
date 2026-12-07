@@ -22,7 +22,7 @@ describe('hasMigrationPath', () => {
 });
 
 describe('migrationsToTarget', () => {
-  const marker = (storageHash: string, invariants: readonly string[] = []) => ({
+  const signature = (storageHash: string, invariants: readonly string[] = []) => ({
     storageHash,
     invariants,
   });
@@ -31,22 +31,22 @@ describe('migrationsToTarget', () => {
     { ...entry(HASH_A, HASH_B, 'm2'), invariants: ['backfill-email'] },
   ]);
 
-  it('is on-disk when a migration path leads from the marker to the target', () => {
-    expect(migrationsToTarget({ graph }, marker(HASH_A), { hash: HASH_B, invariants: [] })).toEqual(
-      { kind: 'on-disk' },
-    );
+  it('is on-disk when a migration path leads from the signature to the target', () => {
+    expect(
+      migrationsToTarget({ graph }, signature(HASH_A), { hash: HASH_B, invariants: [] }),
+    ).toEqual({ kind: 'on-disk' });
   });
 
-  it('starts a database with no marker at the empty contract', () => {
+  it('starts a database with no signature at the empty contract', () => {
     expect(migrationsToTarget({ graph }, undefined, { hash: HASH_B, invariants: [] })).toEqual({
       kind: 'on-disk',
     });
   });
 
   it('needs none when the database is already at the target, where db migrate does nothing', () => {
-    expect(migrationsToTarget({ graph }, marker(HASH_B), { hash: HASH_B, invariants: [] })).toEqual(
-      { kind: 'none-needed' },
-    );
+    expect(
+      migrationsToTarget({ graph }, signature(HASH_B), { hash: HASH_B, invariants: [] }),
+    ).toEqual({ kind: 'none-needed' });
   });
 
   it('is on-disk when the database is at the target and a migration that keeps the contract provides an invariant it lacks', () => {
@@ -55,7 +55,7 @@ describe('migrationsToTarget', () => {
       { ...entry(HASH_B, HASH_B, 'm2'), invariants: ['seeded'] },
     ]);
     expect(
-      migrationsToTarget({ graph: seeds }, marker(HASH_B), {
+      migrationsToTarget({ graph: seeds }, signature(HASH_B), {
         hash: HASH_B,
         invariants: ['seeded'],
       }),
@@ -64,7 +64,7 @@ describe('migrationsToTarget', () => {
 
   it('names the invariants no migration provides when the database is at the target', () => {
     expect(
-      migrationsToTarget({ graph }, marker(HASH_B), {
+      migrationsToTarget({ graph }, signature(HASH_B), {
         hash: HASH_B,
         invariants: ['seeded', 'indexed'],
       }),
@@ -80,7 +80,7 @@ describe('migrationsToTarget', () => {
       [HASH_B, HASH_A, undefined].map((emittedHash) =>
         migrationsToTarget(
           { graph, ...(emittedHash === undefined ? {} : { emittedHash }) },
-          marker(HASH_B),
+          signature(HASH_B),
           target,
         ),
       ),
@@ -105,19 +105,19 @@ describe('migrationsToTarget', () => {
 
   it('is not on disk when no path from elsewhere provides an invariant the target requires', () => {
     expect(
-      migrationsToTarget({ graph }, marker(HASH_A), {
+      migrationsToTarget({ graph }, signature(HASH_A), {
         hash: HASH_B,
         invariants: ['backfill-email'],
       }),
     ).toEqual({ kind: 'plan-needed', missingInvariants: ['backfill-email'] });
   });
 
-  it('counts an invariant a migration on the path provides, or the marker already records', () => {
+  it('counts an invariant a migration on the path provides, or the signature already records', () => {
     const target = { hash: HASH_B, invariants: ['backfill-email', 'seeded'] };
     expect(
-      migrationsToTarget({ graph: withInvariant }, marker(HASH_A, ['seeded']), target),
+      migrationsToTarget({ graph: withInvariant }, signature(HASH_A, ['seeded']), target),
     ).toEqual({ kind: 'on-disk' });
-    expect(migrationsToTarget({ graph: withInvariant }, marker(HASH_A), target)).toEqual({
+    expect(migrationsToTarget({ graph: withInvariant }, signature(HASH_A), target)).toEqual({
       kind: 'plan-needed',
       missingInvariants: ['backfill-email', 'seeded'],
     });

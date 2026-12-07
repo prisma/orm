@@ -57,7 +57,7 @@ function configDeclaringTypesFrom(output: string): configLoader.PrismaConfig {
         load: async () => ({
           ok: true,
           value: blindCast<Contract, 'an empty contract'>({
-            requiredCapabilities: {},
+            requiredCapabilities: [],
             extensions: {},
           }),
         }),
@@ -83,7 +83,7 @@ describe('the dependency warning of contract emit', () => {
 
   it('names every package the components declare a type import from that is not installed', async () => {
     emit.mockResolvedValueOnce({
-      storageHash: 'storage',
+      storageHash: 'a'.repeat(64),
       profileHash: 'profile',
       contractJson: '{}',
       contractDts: 'export {};\n',

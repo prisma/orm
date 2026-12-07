@@ -373,10 +373,10 @@ describe('postgres target query operations', () => {
   it('registers every operation in a SQL operation registry', () => {
     const registry = createSqlOperationRegistry();
     for (const [name, op] of Object.entries(operations())) {
-      registry.register(name, op);
+      registry.register(name, op, 'postgres');
     }
 
-    const entries = registry.entries();
+    const byName = registry.settle([], 'postgres').byName;
     for (const method of [
       'ilike',
       'fullTextMatches',
@@ -384,7 +384,7 @@ describe('postgres target query operations', () => {
       'fullTextHeadline',
       ...PARSERS,
     ]) {
-      expect(entries[method]).toBeDefined();
+      expect(byName.get(method)).toHaveLength(1);
     }
   });
 

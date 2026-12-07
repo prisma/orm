@@ -19,6 +19,7 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { handWrittenMigrationSteps } from './hand-written-migration';
 import {
   fieldColumn,
@@ -264,7 +265,7 @@ function leaveOutShared(moving: string): string {
 }
 
 const HAND_WRITTEN_WITH_MIGRATION_PLAN =
-  'To keep the data with migration plan, write this change as a hand-written migration instead: ';
+  'To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: ';
 
 function tableKey(table: ModelTable): string {
   return JSON.stringify([table.namespaceId, table.table]);
@@ -487,7 +488,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       case 'valueObjectField':
         return ok(PLANNED_WITH_DIFF);
       default: {
-        const later: '%future added value' = statement.entity;
+        const later: FutureCase = statement.entity;
         throw new InvariantError(`A rename statement has the entity "${later}".`);
       }
     }
@@ -1118,7 +1119,7 @@ function operationsOutsideStatementPlanner(
     case 'convert':
       return operationsOfDataStatement(statement);
     default: {
-      const later: '%future added value' = statement.kind;
+      const later: FutureCase = statement.kind;
       throw new InvariantError(`A migration statement has the kind "${later}".`);
     }
   }
@@ -1134,7 +1135,7 @@ function operationsOfDataStatement(
     case 'model':
       return PLANNED_WITH_DIFF;
     default: {
-      const later: '%future added value' = statement.entity;
+      const later: FutureCase = statement.entity;
       throw new InvariantError(
         `A migration statement has the kind "${statement.kind}" and the entity "${later}".`,
       );

@@ -28,7 +28,7 @@ Provide PostgreSQL-specific adapter implementation, codecs, and capabilities. En
   - Wire format to JavaScript type decoding
   - JavaScript type to wire format encoding
 - **Storage Type Control Hooks**: Provide control-plane hooks for contract-defined storage types (e.g., enums)
-- **Control-plane Array Reads**: Parse raw Postgres array text for marker invariants, enum-member aggregation, policy roles, and index reloptions before shared validation or IR construction; native JS arrays are not accepted as a second framing representation.
+- **Control-plane Array Reads**: Parse raw Postgres array text for contract signature invariants, enum-member aggregation, policy roles, and index reloptions before shared validation or IR construction; native JS arrays are not accepted as a second framing representation.
 - **Codec Types**: Export TypeScript types for PostgreSQL codecs
 - **Descriptors**: Provide adapter descriptors declaring capabilities and codec type imports
 
@@ -171,7 +171,7 @@ flowchart TD
 
 ### Control-plane array framing
 
-The runtime list decoder handles ordinary query rows, but control-plane reads such as marker verification and introspection bypass SQL runtime row decoding. The adapter therefore normalizes array-valued control fields by calling the Postgres target's raw array-text parser before handing semantic values to shared validators. This keeps marker `invariants`, enum labels, policy roles, and index reloptions on the same target-owned framing rule without teaching the shared SQL validators about Postgres array syntax.
+The runtime list decoder handles ordinary query rows, but control-plane reads such as contract signature verification and introspection bypass SQL runtime row decoding. The adapter therefore normalizes array-valued control fields by calling the Postgres target's raw array-text parser before handing semantic values to shared validators. This keeps signature `invariants`, enum labels, policy roles, and index reloptions on the same target-owned framing rule without teaching the shared SQL validators about Postgres array syntax.
 
 ### Runtime
 
@@ -201,7 +201,7 @@ export default defineConfig({
 
 ## Capabilities
 
-The adapter declares no capabilities: `postgresAdapterCapabilities` is `{}`, exported from `@internal/adapter-postgres/capabilities`. Every PostgreSQL flag today is a fact about the database, so the target declares it, by version, in `postgresCapabilitiesByVersion`. The driver declares `conn.interactiveTransactions`.
+The adapter declares no capabilities: `postgresAdapterCapabilities` is `[]`, exported from `@internal/adapter-postgres/capabilities`. Every PostgreSQL capability key today names a fact about the database, so the target declares it, by version, in `postgresCapabilitiesByVersion`. The driver declares `conn.interactiveTransactions`.
 
 A contract's capabilities are only what its author lists in `requiredCapabilities`; the adapter adds none. The control adapter declares no capabilities either, since it is the adapter that migrates the database, not the one the application runs with.
 

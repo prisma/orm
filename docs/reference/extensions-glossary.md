@@ -14,7 +14,7 @@ A SHA-256 hash of the meaningful storage components (storage layout and related 
 A SHA-256 hash of execution defaults (for example, execution-time defaults or policies encoded under the `execution` section). Used to detect drift in execution semantics without altering the storage hash.
 
 ### ProfileHash
-A SHA-256 hash of the contract's `requiredCapabilities` section, the capabilities the contract requires ([ADR 332](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). It does not change the logical meaning of the data contract. `db sign` and the migration runner write it to the marker, and at runtime equality with the marker is enforced. Nothing is negotiated with the adapter: the contract's capabilities are fixed when it is emitted.
+A SHA-256 hash of the contract's `requiredCapabilities` section, the capabilities the contract requires ([ADR 332](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). It does not change the logical meaning of the data contract. `db sign` and the migration runner write it to the contract signature, and at runtime equality with the signature is enforced. Nothing is negotiated with the adapter: the contract's capabilities are fixed when it is emitted.
 
 ### Capability Key
 A canonical identifier for a feature that a database version or a connection provides and a contract requires (e.g., `db.lateral`, `db.returning`, `conn.interactiveTransactions`). The prefix names the provider: `db.` the database, `conn.` the connection. A published key does not change its meaning. Extension packs declare no capability keys. Used for feature gating. See the [capabilities reference](./capabilities.md).
@@ -57,7 +57,7 @@ A JSON document declaring pack metadata including namespace, version, supported 
 ## Runtime Integration
 
 ### Database Version
-On PostgreSQL, the target's table says which capabilities each database version provides. The facade exports a list of keys for each supported version (`postgres15` to `postgres18`) and one for the driver's connection (`postgresDriver`), and the author spreads the ones the contract requires into `requiredCapabilities`. Signing checks that the database's version provides them. Other targets' contracts take a fixed list from their adapter.
+On every SQL database, the target's table says which capabilities each database version provides. The facade exports a list of keys for each supported version (`postgres15` to `postgres18`, `mysql8_4`, `mariadb10_11`, `sqlite3_38`) and one for the driver's connection (`postgresDriver`, `mysqlDriver`, `mariadbDriver`, `sqliteDriver`), and the author spreads the ones the contract requires into `requiredCapabilities`. Signing checks that the database's version provides them.
 
 ### Codec Resolution
 The deterministic process of assembling active codecs with strict precedence: app-provided → pack codecs → adapter built-ins → driver fallbacks. Resolution is cached per contract type and adapter profile.

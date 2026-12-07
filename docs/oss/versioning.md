@@ -172,7 +172,7 @@ Your other lines keep their carets, and you update as usual. This works where th
 
 The `prisma` tool has version numbers of its own, because it brings together several tools and the ORM is only one of them. `init` installs it, and its line in `package.json` is not one of the lines above.
 
-The tool carries its own copy of the ORM's commands, from one ORM release. When you run an ORM command, that release must match your application's. The tool is being changed to compare the two and to stop, naming both versions, when they are on different releases. Until it does, a mismatch shows up as an error that does not name the versions. If an ORM command starts failing after you update `prisma`, either move your application's Prisma lines to the release the tool carries, or install the `prisma` version you had before.
+The tool depends on the ORM's packages at one exact version, and runs the ORM's commands from them. When you run an ORM command, your application's ORM packages must be that version. Since `prisma` 8.0.0-rc.37, the tool stops before an ORM command when your application has its own, separate copy of the ORM packages, with the error `CLI.SECOND_PACKAGE_COPY`. It names both versions and where each is installed, and says what to do. It stops even when the two are the same version installed twice, for example a `prisma` installed globally. Earlier releases of the tool fail later instead, with an error that does not name the versions. If the error says the two copies are the same version, run the `prisma` installed in your application, not a global one. If the versions differ, either move your application's Prisma lines to the version the tool carries, or install a `prisma` version that carries your application's version.
 
 ## Installing a version that is not the newest stable one
 
@@ -180,7 +180,8 @@ Running `npm install @prisma/orm-postgres` with no version gives you the version
 
 | Tag | What it gives you |
 | --- | --- |
-| `latest` | The newest GA version of a package. For a package that has never been GA, the newest version, whatever its level. Until release 8.0, the newest release candidate. |
+| `latest` | The newest release moved to `latest`: the newest GA version of a package, or, for a package that has never been GA, the newest version, whatever its level. Until release 8.0, the newest release candidate moved to it. A release reaches `latest` only once the Prisma ORM, Composer and `prisma` versions that work together are all out, which can be some hours after it is published. |
+| `next` | The newest published release of every package that `latest` will move to, from the moment it is published. Until `latest` is moved to the release, `next` is ahead of `latest`; after that they point at the same version. After a rollback, which moves `latest` back to an earlier release, `latest` stays behind `next` until `latest` is next moved forward. A package below GA that has had a GA version is published under its level's tag instead, never under `next`. |
 | `ea`, `preview`, `rc` | The newest version at that level, for a package that has already had a GA version. A plain install of such a package keeps giving you the last GA version. |
 | `dev` | A build of the newest commit on `main`, published on every push, such as `8.1.0-dev.4`. Use it to check whether a fix that is not released yet solves your problem. Install every one of our packages with this tag. After a publish that failed part-way, packages can come from different builds, even at the same version, so use it to try a change, not as a fixed set. It may be removed at any time. |
 

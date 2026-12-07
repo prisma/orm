@@ -8,7 +8,14 @@ import sqliteDriver from '@internal/driver-sqlite/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import { Collection, or } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -68,7 +75,10 @@ const User = UserBase.relations({
   tags: rel.manyToMany(() => Tag, { through: () => UserTag, from: 'userId', to: 'tagId' }),
 }).sql({ table: 'users' });
 
-const contract = defineContract({ models: { User, Tag, UserTag, Course, Enrollment } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User, Tag, UserTag, Course, Enrollment },
+});
 
 const schemaSql = `
   create table users (id integer primary key, name text not null);
@@ -153,14 +163,14 @@ describe('integration/nested updateAll() and deleteAll() on a many-to-many relat
   ];
 
   it(
-    'update() where().updateAll() on a junction relation changes a matching linked tag and leaves a matching tag linked only to another user unchanged',
+    'updateFirst() where().updateAll() on a junction relation changes a matching linked tag and leaves a matching tag linked only to another user unchanged',
     async () => {
       await withSqlite(twoUsersWithTagsSeedSql, async ({ users, rows }) => {
         const updated = await users
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name').orderBy((tag) => tag['id']!.asc()))
-          .update({
+          .updateFirst({
             tags: (tags) =>
               tags
                 .where((tag) => or(tag['name']!.eq('Rust'), tag['name']!.eq('Go')))
@@ -187,7 +197,7 @@ describe('integration/nested updateAll() and deleteAll() on a many-to-many relat
   );
 
   it(
-    'update() where().deleteAll() with cascading junction keys deletes a matching linked tag and its junction rows, leaving a matching tag linked only to another user',
+    'updateFirst() where().deleteAll() with cascading junction keys deletes a matching linked tag and its junction rows, leaving a matching tag linked only to another user',
     async () => {
       await withSqlite(
         twoUsersWithTagsSeedSql,
@@ -196,7 +206,7 @@ describe('integration/nested updateAll() and deleteAll() on a many-to-many relat
             .where({ id: 1 })
             .select('id', 'name')
             .include('tags', (tags) => tags.select('id', 'name'))
-            .update({
+            .updateFirst({
               tags: (tags) =>
                 tags.where((tag) => or(tag['name']!.eq('Rust'), tag['name']!.eq('Go'))).deleteAll(),
             });
@@ -222,7 +232,7 @@ describe('integration/nested updateAll() and deleteAll() on a many-to-many relat
   );
 
   it(
-    'update() where().updateAll() on a junction relation with a composite target key changes only the linked targets whose every key column matches',
+    'updateFirst() where().updateAll() on a junction relation with a composite target key changes only the linked targets whose every key column matches',
     async () => {
       await withSqlite(
         `
@@ -231,7 +241,7 @@ describe('integration/nested updateAll() and deleteAll() on a many-to-many relat
           insert into enrollments values (1, 1, 1), (1, 2, 2), (2, 1, 2);
         `,
         async ({ users, rows }) => {
-          await users.where({ id: 1 }).update({
+          await users.where({ id: 1 }).updateFirst({
             courses: (courses) => courses.where({ name: 'Math' }).updateAll({ name: 'Changed' }),
           });
 

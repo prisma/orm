@@ -228,10 +228,12 @@ withTempDir(({ createTempDir }) => {
         const contract = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8')) as {
           readonly target: string;
           readonly targetFamily: string;
-          readonly requiredCapabilities: Record<string, Record<string, boolean>>;
+          readonly requiredCapabilities: readonly string[];
           readonly profileHash: string;
         };
-        expect(Object.keys(contract.requiredCapabilities).sort()).toEqual(['conn', 'db']);
+        expect([
+          ...new Set(contract.requiredCapabilities.map((key) => key.slice(0, key.indexOf('.')))),
+        ]).toEqual(['conn', 'db']);
         expect(contract.profileHash).toBe(
           computeProfileHash({
             requiredCapabilities: contract.requiredCapabilities,

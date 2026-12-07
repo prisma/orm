@@ -7,8 +7,9 @@ import type { Expression } from '@internal/sql-relational-core/expression';
 import type { BindSiteParams } from '@internal/sql-runtime';
 import { expectTypeOf, test } from 'vitest';
 import type { shorthandToWhereExpr } from '../src/filters';
-import type { ModelAccessor, ShorthandWhereFilter } from '../src/types';
+import type { CodecField, CodecListField, ModelAccessor, ShorthandWhereFilter } from '../src/types';
 import { createCollectionFor } from './collection-fixtures';
+import { createFragmentsOrm, type SoftDeleteContract } from './fragments-fixture';
 import type { TestContract } from './helpers';
 
 declare const params: BindSiteParams<{
@@ -17,6 +18,12 @@ declare const params: BindSiteParams<{
   optional: { codecId: 'pg/int4@1'; nullable: true };
 }>;
 declare const many: Expression<{ codecId: 'pg/int4@1'; nullable: false; many: true }>;
+declare const lists: BindSiteParams<{
+  ids: { codecId: 'pg/int4@1'; many: { elementNullable: false } };
+  maybeIds: { codecId: 'pg/int4@1'; nullable: true; many: { elementNullable: false } };
+  idsWithNulls: { codecId: 'pg/int4@1'; many: { elementNullable: true } };
+  emails: { codecId: 'pg/text@1'; many: { elementNullable: false } };
+}>;
 
 test('prepared predicate positions preserve codec identity, scalar shape, nullability and traits', () => {
   const { collection } = createCollectionFor('User');
@@ -53,10 +60,24 @@ test('prepared predicate positions preserve codec identity, scalar shape, nullab
   collection.where((user) => user.id.in([params.id, params.optional]));
   // @ts-expect-error wrong codec in a fixed list
   collection.where((user) => user.id.notIn([params.email]));
-  // @ts-expect-error no dynamic list expression
-  collection.where((user) => user.id.in(many));
+  collection.where((user) => user.id.in(lists.ids));
+  collection.where((user) => user.id.notIn(lists.ids));
+  collection.where((user) => user.posts.some((post) => post.id.in(lists.ids)));
+  collection.select('id').prepared.first((user) => user.id.notIn(lists.ids));
+  // @ts-expect-error a list parameter of another element codec
+  collection.where((user) => user.id.in(lists.emails));
+  // @ts-expect-error a list parameter that may be null
+  collection.where((user) => user.id.in(lists.maybeIds));
+  // @ts-expect-error a list parameter whose elements may be null
+  collection.where((user) => user.id.notIn(lists.idsWithNulls));
+  // @ts-expect-error a scalar parameter where a list is required
+  collection.where((user) => user.id.in(params.id));
+  // @ts-expect-error a list parameter cannot stand in for one member of a fixed list
+  collection.where((user) => user.id.in([lists.ids]));
   // @ts-expect-error list expressions cannot stand in for individual scalar operands
   collection.where((user) => user.id.eq(many));
+  // @ts-expect-error a list parameter cannot stand in for a scalar operand
+  collection.where((user) => user.id.eq(lists.ids));
   // @ts-expect-error numeric fields have no textual trait
   collection.where((user) => user.id.like(params.email));
   // @ts-expect-error wrong terminal-filter codec
@@ -84,7 +105,7 @@ test('prepared shorthand does not add equality to an untraited codec', () => {
   expectTypeOf<typeof params.id>().not.toExtend<
     ShorthandWhereFilter<NoEqualityContract, 'public', 'User'>['id']
   >();
-  expectTypeOf<ModelAccessor<NoEqualityContract, 'User'>['id']['eq']>().toBeNever();
+  expectTypeOf<ModelAccessor<NoEqualityContract, 'User'>['id']>().not.toHaveProperty('eq');
 });
 
 type RefinedInputContract = ContractWithTypeMaps<
@@ -103,4 +124,24 @@ test('predicate literals take the field input type', () => {
   expectTypeOf<{ id: '42' }>().toExtend<FieldInputFilter>();
   expectTypeOf<{ id: 42 }>().not.toExtend<FieldInputFilter>();
   expectTypeOf<{ id: typeof params.optional }>().toExtend<FieldInputFilter>();
+});
+
+test('a list field does not take a list parameter in in or notIn', () => {
+  const { plain } = createFragmentsOrm();
+  plain.Tag.where((tag) => tag.labels.in([['a']]));
+  // @ts-expect-error a list field has no membership test against a list parameter
+  plain.Tag.where((tag) => tag.labels.in(lists.emails));
+  // @ts-expect-error a list field has no membership test against a list parameter
+  plain.Tag.where((tag) => tag.labels.notIn(lists.emails));
+});
+
+test('a codec field takes a list parameter and a codec list field does not', () => {
+  const textLists = {} as BindSiteParams<{
+    names: { codecId: 'pg/text@1'; many: { elementNullable: false } };
+  }>;
+  const title = {} as CodecField<SoftDeleteContract, 'pg/text@1'>;
+  const labels = {} as CodecListField<SoftDeleteContract, 'pg/text@1'>;
+  title.in(textLists.names);
+  // @ts-expect-error a list field has no membership test against a list parameter
+  labels.in(textLists.names);
 });

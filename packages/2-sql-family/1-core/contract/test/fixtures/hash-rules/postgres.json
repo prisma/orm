@@ -68,33 +68,29 @@
     }
   },
   "extensions": {},
-  "requiredCapabilities": {
-    "db": {
-      "scalarList": true,
-      "returning": true,
-      "outerReferencesInDerivedTables": true,
-      "lockSkipLocked": true,
-      "lockOf": true,
-      "lockNowait": true,
-      "lateral": true,
-      "jsonAggWithoutTruncation": true,
-      "jsonAgg": true,
-      "insertOnConflictWithoutTarget": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictSkip": true,
-      "forUpdate": true,
-      "forShare": true,
-      "defaultInInsert": true,
-      "checkConstraint": true,
-      "forNoKeyUpdate": true,
-      "forKeyShare": true,
-      "distinctOn": true
-    },
-    "conn": {
-      "interactiveTransactions": true
-    }
-  },
-  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.checkConstraint",
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.forKeyShare",
+    "db.forNoKeyUpdate",
+    "db.forShare",
+    "db.forUpdate",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.lateral",
+    "db.lockNowait",
+    "db.lockOf",
+    "db.lockSkipLocked",
+    "db.outerReferencesInDerivedTables",
+    "db.returning",
+    "db.scalarList"
+  ],
+  "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
   "meta": {},
   "storage": {
     "storageHash": "1f5b83bcf759a1e0003e1cd14de38894091856b7750960aeb97a3dace0c0c563",

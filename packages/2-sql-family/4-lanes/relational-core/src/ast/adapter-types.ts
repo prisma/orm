@@ -1,19 +1,19 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { SqlQueryable } from './driver-types';
 import type { LoweredStatement } from './types';
 
 export type AdapterTarget = string;
 
 /**
- * Outcome of an adapter's marker read. `no-table` means the marker storage itself is absent
+ * Outcome of an adapter's signature read. `no-table` means the signature storage itself is absent
  * (e.g. attaching to a database that was never `db init`'d); `absent` means the storage exists
  * but holds no row for the requested space; `present` carries the parsed record; `earlier-release`
  * means the storage is absent but an earlier release's form of it is there, which a command that
  * changes the database brings up to date. Callers distinguish these to produce appropriate log
  * diagnostics for each case.
  */
-export type MarkerReadResult =
-  | { readonly kind: 'present'; readonly record: ContractMarkerRecord }
+export type ContractSignatureReadResult =
+  | { readonly kind: 'present'; readonly record: ContractSignatureRecord }
   | { readonly kind: 'absent' }
   | { readonly kind: 'no-table' }
   | { readonly kind: 'earlier-release' };
@@ -21,11 +21,12 @@ export type MarkerReadResult =
 export interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget> {
   readonly id: string;
   readonly target: TTarget;
-  readonly capabilities: Record<string, unknown>;
+  /** The keys of the capabilities the adapter provides, such as `conn.interactiveTransactions`. */
+  readonly capabilities: readonly string[];
   /**
-   * Reads the contract marker via the supplied queryable. The adapter owns the full flow — probing for the marker storage, issuing the read, and decoding the row — so callers receive a tagged result rather than a raw driver error when the marker storage is absent.
+   * Reads the contract signature via the supplied queryable. The adapter owns the full flow — probing for the signature storage, issuing the read, and decoding the row — so callers receive a tagged result rather than a raw driver error when the signature storage is absent.
    */
-  readMarker(queryable: SqlQueryable): Promise<MarkerReadResult>;
+  readSignature(queryable: SqlQueryable): Promise<ContractSignatureReadResult>;
 }
 
 export interface LowererContext<TContract = unknown> {

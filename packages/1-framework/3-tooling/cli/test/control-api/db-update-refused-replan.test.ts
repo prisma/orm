@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs';
-import { asNamespaceId, type Contract, type ContractMarkerRecord } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  type ContractSignatureRecord,
+} from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -13,7 +17,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -45,7 +49,7 @@ function contractWithModels(storageHash: string, models: readonly string[]): Con
 const origin = contractWithModels(ORIGIN_HASH, ['Profile']);
 const destination = contractWithModels(DESTINATION_HASH, ['User']);
 
-const marker: ContractMarkerRecord = {
+const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
   contractJson: null,
@@ -58,8 +62,8 @@ const marker: ContractMarkerRecord = {
 
 const family = {
   familyId: 'sql',
-  readAllMarkers: async () => new Map([['app', marker]]),
-  readDatabaseConfig: async () => configOfAppMarker(new Map([['app', marker]])),
+  readAllSignatures: async () => new Map([['app', signature]]),
+  readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signature]])),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),
@@ -170,7 +174,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
       {
         kind: 'user-choice',
         label:
-          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --to production --delete Profile.nickname`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --to production`',
+          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --to production --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production`',
       },
     ]);
   });
@@ -182,7 +186,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
       {
         kind: 'user-choice',
         label:
-          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --delete Profile.nickname`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
+          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
       },
     ]);
   });

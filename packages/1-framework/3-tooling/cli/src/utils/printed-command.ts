@@ -1,5 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
 import {
@@ -7,7 +8,7 @@ import {
   type MigrationPlanArguments,
   type MigrationPlanTargetArgument,
   migrationPlanFromForStatements,
-  noMarkerReplayText,
+  noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
 import { chooseAction, runCommandAction } from './next-actions';
@@ -26,6 +27,10 @@ export interface CliInvocation {
   readonly rerunArgs?: readonly string[];
   /** The run's statements, as flags, which another command that plans the same change repeats. */
   readonly statementArgs?: readonly string[];
+  /** Whether the run was a dry run, which the `db update` operation sets from its mode; the re-run to the emitted contract keeps it. */
+  readonly dryRun?: boolean;
+  /** The run's `--to` as the user wrote it: a ref, a contract hash, or a migration's directory or name. */
+  readonly targetArgument?: string;
   /** The ref the run's `--to` named, when it named one. */
   readonly targetRef?: string;
   /** The ref the run advances once it has applied, when it advances one. */
@@ -90,12 +95,129 @@ export function dbMigrateRerun(invocation: CliInvocation): string {
  * that goes with it, and keeps the other flags.
  */
 export function dbMigrateToEmitted(invocation: CliInvocation): string {
+  return cliCommand(invocation, 'db migrate', flagsToEmitted(invocation));
+}
+
+/**
+ * The `db update` that follows a change of the contract source: like {@link dbMigrateToEmitted}, it
+ * goes to the new emitted contract, so it leaves out the user's `--to` and `--permit-policy-change`,
+ * and repeats the run's statements.
+ */
+export function dbUpdateToEmitted(
+  invocation: CliInvocation,
+  options: { readonly withoutVerbs?: readonly string[] } = {},
+): string {
+  return cliCommand(invocation, 'db update', [
+    ...(invocation.dryRun === true ? ['--dry-run'] : []),
+    ...flagsToEmitted(invocation),
+    ...statementsWithout(invocation, options.withoutVerbs ?? []),
+  ]);
+}
+
+/** Whether the run gave a statement with one of `verbs`, such as the `--delete` that answers a data loss question. */
+export function givesStatement(
+  invocation: CliInvocation | undefined,
+  verbs: readonly string[],
+): boolean {
+  return (invocation?.statementArgs ?? []).length !== statementsWithout(invocation, verbs).length;
+}
+
+function statementsWithout(
+  invocation: CliInvocation | undefined,
+  verbs: readonly string[],
+): readonly string[] {
+  return (invocation?.statementArgs ?? []).filter(
+    (flag) => !verbs.some((verb) => flag.split(/[\s=]/)[0] === `--${verb}`),
+  );
+}
+
+/**
+ * What becomes of the stopped run's `--to` when advice runs again to the emitted contract after a
+ * change of the contract source, as sentences without a final period: where this run goes instead;
+ * what becomes of the ref that `--to` named; and, when the stopped run had `--permit-policy-change`,
+ * how to record the ref's policies with `recordPolicies`, the command that ran, without its
+ * statements. `stoppedRun` names the run that stopped, such as "the refused run". After a dry run it
+ * says what an apply would do. Empty when the stopped run had no `--to`.
+ *
+ * `migration ref set` takes only a contract a migration on disk ends at. After `db migrate` or
+ * `migration plan` the emitted contract is one, once planned; after `db update` it usually is not,
+ * so there the advice says to add `--advance-ref` to the run instead (`refMovesBy`).
+ */
+export function afterRunToEmitted(
+  invocation: CliInvocation,
+  stoppedRun: string,
+  recordPolicies: string | undefined,
+  refMovesBy: 'refSet' | 'advanceRef',
+): readonly string[] {
+  const ref = invocation.targetRef;
+  const named =
+    ref === undefined
+      ? invocation.targetArgument === undefined
+        ? undefined
+        : `\`--to ${shellQuoted(invocation.targetArgument)}\``
+      : `\`${ref}\``;
+  if (named === undefined) return [];
+  const dryRun = invocation.dryRun === true;
+  const goes = dryRun
+    ? `Without --dry-run, that run would go to the emitted contract, not to the one ${named} names`
+    : `That run goes to the emitted contract, not to the one ${named} names`;
+  if (ref === undefined) return [goes];
+  const refSet = cliCommand(invocation, 'migration ref set', [
+    shellQuoted(ref),
+    CONTRACT_PLACEHOLDER,
+  ]);
+  const becomes =
+    invocation.refToAdvance === ref
+      ? [
+          dryRun
+            ? `Once it succeeds, it would also move \`${ref}\` to the emitted contract`
+            : `Once it succeeds, it moves \`${ref}\` to the emitted contract`,
+        ]
+      : [
+          dryRun
+            ? `\`${ref}\` would still name the contract ${stoppedRun} was going to`
+            : `\`${ref}\` still names the contract ${stoppedRun} was going to`,
+          refMovesBy === 'advanceRef'
+            ? `To also point it at the emitted contract, ${advanceRefStep(invocation, ref)}`
+            : `To point it at the emitted contract, run \`${refSet}\` with the emitted contract's hash`,
+        ];
+  const policies =
+    recordPolicies !== undefined && (invocation.rerunArgs ?? []).includes('--permit-policy-change')
+      ? [
+          dryRun
+            ? `That run would record none of \`${ref}\`'s policies`
+            : `That run records none of \`${ref}\`'s policies`,
+          `Once \`${ref}\` names the emitted contract, run \`${recordPolicies}\` to record them`,
+        ]
+      : [];
+  return [goes, ...becomes, ...policies];
+}
+
+/** `text` followed by `sentences`, each its own sentence; the result has no final period. */
+/** How to make the run to the emitted contract advance `ref`, given the advance-ref flags it repeats. */
+function advanceRefStep(invocation: CliInvocation, ref: string): string {
+  const args = invocation.rerunArgs ?? [];
+  const wanted = `\`--advance-ref ${shellQuoted(ref)}\``;
+  if (args.includes('--no-advance-ref')) {
+    return `replace \`--no-advance-ref\` with ${wanted} in that run`;
+  }
+  const given = args.indexOf('--advance-ref');
+  const other = given === -1 ? undefined : args[given + 1];
+  return other === undefined
+    ? `add ${wanted} to that run`
+    : `replace \`--advance-ref ${other}\` with ${wanted} in that run`;
+}
+
+export function withSentences(text: string, sentences: readonly string[]): string {
+  return [text, ...sentences].join('. ');
+}
+
+function flagsToEmitted(invocation: CliInvocation): readonly string[] {
   const given = invocation.rerunArgs ?? [];
-  const kept = given.filter(
+  return given.filter(
     (word, index) =>
       word !== '--to' && given[index - 1] !== '--to' && word !== '--permit-policy-change',
   );
-  return cliCommand(invocation, 'db migrate', kept);
 }
 
 /**
@@ -113,7 +235,10 @@ export function dbUpdateApplyCommand(
   return cliCommand(invocation, 'db migrate', [...target, ...given]);
 }
 
-/** The `db update` the user ran, with the flags they gave and `statements`, by default the run's own. */
+/**
+ * The `db update` the user ran, with the flags they gave and `statements`, by default the run's own.
+ * It always prints the apply, whatever the run's mode: after a dry run, the next step is to apply.
+ */
 export function dbUpdateRerun(
   invocation: CliInvocation,
   statements: readonly string[] = invocation.statementArgs ?? [],
@@ -213,7 +338,7 @@ export function printedPlan(
  *   with `apply`;
  * - `at-target`: the database is already there, as `reason` says, and there is nothing to move;
  * - `on-disk`: migrations on disk lead there; `reason` says why no plan is printed, `text` says to
- *   apply them with `apply`, and `adoptFirst`, for a database with no marker, how to adopt one that
+ *   apply them with `apply`, and `adoptFirst`, for a database with no signature, how to adopt one that
  *   is not empty before that;
  * - `none`: no `migration plan` moves it, for `reason`, which says what does where something can;
  *   `applyFirst` when the database has to apply migrations on disk before the command runs again.
@@ -232,7 +357,7 @@ export type PrintedWayToTarget =
 
 /**
  * The `db migrate` that applies migrations on disk the database has not applied, which `runs` as
- * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no marker;
+ * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no signature;
  * `text` says to run it and then the command again.
  */
 export interface ApplyFirst {
@@ -263,7 +388,7 @@ export function printedWayToTarget(
       };
     case 'on-disk': {
       const onDisk = `Migrations on disk already lead from the database to ${target}, so a migration planned now would be a second path between the same two contracts, and \`db migrate\` applies only one of them`;
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       const reason = adoptFirst === undefined ? onDisk : `${onDisk}. ${adoptFirst}`;
       const applyThem = onlyWhenEmpty(adoptFirst, plan)
         ? 'On an empty database, apply them'
@@ -279,14 +404,14 @@ export function printedWayToTarget(
     case 'at-target-missing-invariants': {
       const { missingInvariants, newMigration } = migrations;
       const finish = (migrationTs: string) =>
-        `add to ${migrationTs} ${transformsText(missingInvariants)}, run \`${writtenMigrationRunCommand(invocation)}\` for its directory, and apply it with \`${apply}\``;
+        `add to ${migrationTs} ${transformsText(missingInvariants)}; then run that migration.ts with \`${writtenMigrationRunCommand(invocation)}\`; then run \`${apply}\``;
       return {
         kind: 'none',
         reason: `The database is at ${target}, but no migration on disk provides ${invariantsText(missingInvariants)} it requires and the database does not record, and a plan from a contract to itself is empty. ${selfMigrationText(invocation, target, newMigration, finish)}`,
       };
     }
     case 'plan-needed': {
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       if (
         plan.startsAfterUnapplied === true &&
         carriesStatement(flags) &&
@@ -304,30 +429,36 @@ export function printedWayToTarget(
       if (printed.kind === 'none') return printed;
       const { missingInvariants } = migrations;
       const provide =
-        missingInvariants.length === 0 ? '' : `add to it ${transformsText(missingInvariants)}, `;
-      const run = `${provide}run \`${writtenMigrationRunCommand(invocation)}\` for the directory it writes`;
+        missingInvariants.length === 0
+          ? ''
+          : `add to it ${transformsText(missingInvariants)}; then `;
+      const run = `${provide}run the migration.ts that plan writes with \`${writtenMigrationRunCommand(invocation)}\``;
       return {
         ...printed,
         afterPlan:
           adoptFirst === undefined
-            ? `${run}, and apply it with \`${apply}\``
-            : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${apply}\``,
+            ? `${run}; then run \`${apply}\``
+            : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, run' : 'Then run'} \`${apply}\``,
       };
+    }
+    default: {
+      const later: FutureCase = migrations.kind;
+      throw new InvariantError(`The migrations to a plan's target are of kind "${later}".`);
     }
   }
 }
 
 /**
- * For a database with no marker in a space with migrations, why `db migrate` fits it only when it
+ * For a database with no signature in a space with migrations, why `db migrate` fits it only when it
  * is empty, and how to adopt it when it is not, or that `db sign` cannot when its change policy
  * refuses it.
  */
-export function noMarkerText(
+export function noSignatureText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
 ): string | undefined {
   if (plan.position?.kind !== 'unmarked' || plan.startsAfterUnapplied !== true) return undefined;
-  return noMarkerReplayText(
+  return noSignatureReplayText(
     plan.signRefused === true
       ? undefined
       : cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
@@ -335,7 +466,7 @@ export function noMarkerText(
   );
 }
 
-/** Whether advice for a database with no marker applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
+/** Whether advice for a database with no signature applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
 export function onlyWhenEmpty(
   adoptFirst: string | undefined,
   plan: MigrationPlanArguments,
@@ -346,7 +477,7 @@ export function onlyWhenEmpty(
 /**
  * Why advice that carries a statement prints no plan from `from`, past migrations on disk the
  * database has not applied: one of them may already make the change. It says to apply them first,
- * after `adoptFirst` for a database with no marker, then run the command again. It never offers
+ * after `adoptFirst` for a database with no signature, then run the command again. It never offers
  * `@empty` as where to apply them to, since that empties the database.
  */
 function applyUnappliedFirst(
@@ -397,14 +528,14 @@ function selfMigrationText(
   finish: (migrationTs: string) => string,
 ): string {
   if (newMigration === undefined) {
-    return `Write a migration from that contract to itself, ${finish('its migration.ts')}`;
+    return `Write a migration from that contract to itself; then ${finish('its migration.ts')}`;
   }
   const command = `\`${cliCommand(invocation, 'migration new', ['--from', newMigration.from])}\``;
   if (!newMigration.emitFirst) {
-    return `Write a migration from that contract to itself with ${command}, ${finish('its migration.ts')}`;
+    return `Write a migration from that contract to itself with ${command}; then ${finish('its migration.ts')}`;
   }
   const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
-  return `Change your contract source so it describes ${target} and run ${emit}, then write a migration from that contract to itself with ${command}. Then change your contract source back and run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
+  return `Change your contract source so it describes ${target}; then run ${emit}; then write a migration from that contract to itself with ${command}. Then change your contract source back; then run ${emit} again, because \`db update\` and \`migration plan\` target the emitted contract. Then ${finish("the new migration's migration.ts")}`;
 }
 
 function targetText(to: MigrationPlanTargetArgument): string {
@@ -416,7 +547,7 @@ function targetText(to: MigrationPlanTargetArgument): string {
     case 'none':
       return 'the contract the run moves it to';
     default: {
-      const later: '%future added value' = to.kind;
+      const later: FutureCase = to.kind;
       throw new InvariantError(`A plan target of kind "${later}" has no wording.`);
     }
   }
@@ -497,6 +628,22 @@ export function planAction(label: string, plan: PrintedPlan): NextAction {
 /** A plan argument that names where a plan starts or ends, written as flags. */
 type WrittenPlanArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous' | 'none' }>;
 
+/**
+ * The `migration new` that writes a migration starting at `from`, for code a user wrote by hand,
+ * named `name`. Where advice cannot name a start, it prints {@link CONTRACT_PLACEHOLDER}.
+ */
+export function printedNewMigration(
+  invocation: CliInvocation | undefined,
+  from: MigrationPlanArgument,
+  name: string,
+): string {
+  const fromWords =
+    from.kind === 'ambiguous' || from.kind === 'none'
+      ? ['--from', CONTRACT_PLACEHOLDER]
+      : argumentWords('--from', from);
+  return cliCommand(invocation, 'migration new', [...fromWords, '--name', name]);
+}
+
 function argumentWords(flag: string, argument: WrittenPlanArgument): readonly string[] {
   switch (argument.kind) {
     case 'reference':
@@ -504,7 +651,7 @@ function argumentWords(flag: string, argument: WrittenPlanArgument): readonly st
     case 'default':
       return [];
     default: {
-      const later: '%future added value' = argument.kind;
+      const later: FutureCase = argument.kind;
       throw new InvariantError(`A plan argument of kind "${later}" has no flags.`);
     }
   }

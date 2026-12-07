@@ -16,7 +16,6 @@ import {
   assembleGeneratorFunctions,
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
-  mergeCapabilityMatrices,
 } from '@internal/framework-components/components';
 import { sqlColumnLength } from '@internal/sql-contract/data-type';
 import {
@@ -36,6 +35,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type {
   AttachedEntities,
   CheckNode,
@@ -648,7 +648,54 @@ function resolveRelationNode(
     return lowerHasOwnershipRelation(relationName, relation, currentSpec, allSpecs);
   }
 
-  return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  if (relation.kind === 'manyToMany') {
+    return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  }
+
+  const later: FutureCase = relation.kind;
+  throw new InvariantError(
+    `Relation "${currentSpec.modelName}.${relationName}" is of kind "${later}".`,
+  );
+}
+
+const RELATION_KINDS: Readonly<Record<Exclude<RelationState['kind'], FutureCase>, true>> = {
+  belongsTo: true,
+  hasMany: true,
+  hasOne: true,
+  manyToMany: true,
+};
+const RELATION_MODEL_FORMS: Readonly<
+  Record<Exclude<RelationState['toModel']['kind'], FutureCase>, true>
+> = { relationModelName: true, lazyRelationModelName: true };
+
+/**
+ * Refuses a relation whose state this version cannot read: a relation the DSL builds always passes,
+ * so only a state written by hand reaches the refusal.
+ */
+function assertRelationsReadable(collection: RuntimeCollection): void {
+  for (const spec of collection.modelSpecs.values()) {
+    for (const [relationName, relationBuilder] of Object.entries(spec.relations)) {
+      const relation = relationBuilder.build();
+      const models = [
+        relation.toModel,
+        ...(relation.kind === 'manyToMany' ? [relation.through] : []),
+      ];
+      const unread = !Object.hasOwn(RELATION_KINDS, relation.kind)
+        ? `is of kind "${relation.kind}"`
+        : models
+            .filter((model) => !Object.hasOwn(RELATION_MODEL_FORMS, model.kind))
+            .map((model) => `names its model in a form of kind "${model.kind}"`)[0];
+      if (unread !== undefined) {
+        throw contractError(
+          'CONTRACT.RELATION_INVALID',
+          `Relation "${spec.modelName}.${relationName}" ${unread}, which this version does not read. Build it with rel.belongsTo(), rel.hasMany(), rel.hasOne() or rel.manyToMany().`,
+          {
+            meta: { modelName: spec.modelName, relationName, reason: 'relation-state-unreadable' },
+          },
+        );
+      }
+    }
+  }
 }
 
 function lowerLocalForeignKeyNode(
@@ -935,21 +982,34 @@ function resolveGeneratorCalls(input: {
       continue;
     }
     const meta = { modelName, fieldName, codecId: column.codecId, function: call.name };
-    if (resolution.reason === 'unknown-function') {
-      throw contractError(
-        'CONTRACT.DEFAULT_INVALID',
-        `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
-        { meta: { ...meta, reason: 'generator-unknown' } },
-      );
+    const applying = () =>
+      generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
+    switch (resolution.reason) {
+      case 'unknown-function':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": no pack in the contract declares the generator function "${call.name}".`,
+          { meta: { ...meta, reason: 'generator-unknown' } },
+        );
+      case 'refused':
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${resolution.message}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      case 'not-bound': {
+        const functions = applying();
+        throw contractError(
+          'CONTRACT.DEFAULT_INVALID',
+          `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${functions.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${functions.join(', ')}.`}`,
+          { meta: { ...meta, reason: 'generator-not-applicable' } },
+        );
+      }
+      default: {
+        const later: FutureCase = resolution.reason;
+        throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+      }
     }
-    const applying = generatorFunctions.functionsFor(column.codecId).map(({ name }) => `${name}()`);
-    throw contractError(
-      'CONTRACT.DEFAULT_INVALID',
-      resolution.reason === 'refused'
-        ? `Field "${modelName}.${fieldName}": ${resolution.message}`
-        : `Field "${modelName}.${fieldName}": ${call.name}() does not apply to codec "${column.codecId}". ${applying.length === 0 ? 'No generator function applies to this codec.' : `Functions that apply: ${applying.join(', ')}.`}`,
-      { meta: { ...meta, reason: 'generator-not-applicable' } },
-    );
   }
   return phases;
 }
@@ -1200,6 +1260,7 @@ function lowerModels(
   columnLength: ColumnLength,
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
 ): readonly ModelNode[] {
+  assertRelationsReadable(collection);
   emitTypedCrossModelFallbackWarnings(collection);
 
   return Array.from(collection.modelSpecs.values()).map((spec) =>
@@ -1362,15 +1423,6 @@ function lowerPackEntityHandles(
   return pack;
 }
 
-function requiredCapabilitiesOf(
-  definition: LoweringInput,
-): ContractDefinition['requiredCapabilities'] {
-  const { adapter, requiredCapabilities } = definition;
-  if (adapter?.capabilities === undefined) return requiredCapabilities;
-  if (requiredCapabilities === undefined) return adapter.capabilities;
-  return mergeCapabilityMatrices({}, [adapter, { capabilities: requiredCapabilities }]);
-}
-
 export function buildContractDefinition(definition: LoweringInput): ContractDefinition {
   refuseTypesKey(definition, 'buildContractDefinition');
   const collection = collectRuntimeModelSpecs(definition);
@@ -1393,7 +1445,7 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
     target: definition.target,
     ...ifDefined('defaultControlPolicy', definition.defaultControlPolicy),
     ...(definition.extensions ? { extensions: definition.extensions } : {}),
-    ...ifDefined('requiredCapabilities', requiredCapabilitiesOf(definition)),
+    ...ifDefined('requiredCapabilities', definition.requiredCapabilities),
     ...(definition.storageHash ? { storageHash: definition.storageHash } : {}),
     ...(definition.foreignKeyDefaults ? { foreignKeyDefaults: definition.foreignKeyDefaults } : {}),
     ...(Object.keys(collection.databaseTypes).length > 0

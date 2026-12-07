@@ -4,11 +4,7 @@ import postgresAdapter from '@internal/adapter-postgres/control';
 import { enrichContract } from '@internal/cli/control-api';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -25,7 +21,7 @@ async function load(schema: string) {
   const schemaPath = join(mkdtempSync(join(tmpdir(), 'psl-types-blocks-')), 'schema.prisma');
   writeFileSync(schemaPath, schema, 'utf-8');
   const result = await prismaContract(schemaPath, {
-    requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
   }).source.load({
@@ -38,7 +34,6 @@ async function load(schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   return { schemaPath, result };
 }

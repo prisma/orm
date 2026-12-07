@@ -35,7 +35,7 @@ const extensionContract: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  requiredCapabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -174,21 +174,21 @@ describe('PostgresMigrationRunner.execute', { concurrent: false }, () => {
     );
     expect(helperExists.rows[0]?.exists).toBe(false);
 
-    // No marker rows should exist for either space (the marker
+    // No signature rows should exist for either space (the signature
     // table itself may not have been created since the whole
     // transaction rolled back).
-    const markerSchemaExists = await driver!.query<{ exists: boolean }>(
+    const signatureSchemaExists = await driver!.query<{ exists: boolean }>(
       `select exists(select 1 from information_schema.schemata where schema_name = 'prisma') as exists`,
     );
-    if (markerSchemaExists.rows[0]?.exists) {
-      const markers = await driver!.query<{ space: string }>(
+    if (signatureSchemaExists.rows[0]?.exists) {
+      const signatures = await driver!.query<{ space: string }>(
         "select space from prisma.signatures where space <> '_prisma'",
       );
-      expect(markers.rows).toEqual([]);
+      expect(signatures.rows).toEqual([]);
     }
   });
 
-  it('commits per-space marker rows when all spaces succeed', {
+  it('commits per-space signature rows when all spaces succeed', {
     timeout: testTimeout,
   }, async () => {
     const runner = postgresTargetDescriptor.createRunner(familyInstance);
@@ -211,10 +211,10 @@ describe('PostgresMigrationRunner.execute', { concurrent: false }, () => {
 
     expect(result.ok).toBe(true);
 
-    const markerRow = await driver!.query<{ space: string; core_hash: string }>(
+    const signatureRow = await driver!.query<{ space: string; core_hash: string }>(
       "select space, core_hash from prisma.signatures where space <> '_prisma' order by space",
     );
-    expect(markerRow.rows).toEqual([
+    expect(signatureRow.rows).toEqual([
       {
         space: 'ext',
         core_hash: extensionContract.storage.storageHash,

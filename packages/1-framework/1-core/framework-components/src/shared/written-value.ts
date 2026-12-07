@@ -7,6 +7,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import type { CodecLookupWithDescriptors, CodecRef } from './codec-types';
 import {
   type DataTypeId,
@@ -22,13 +23,14 @@ import { codecForRef } from './resolve-codec';
 import { printedTaggedLiteralReadsBack, printTaggedLiteral } from './tagged-literal';
 
 /** One written value, in the syntax a contract source wrote it in. ADR 254. */
-export type WrittenValue =
+export type WrittenValue = NonExhaustive<
   | { readonly kind: 'tag'; readonly tag: string; readonly text: string }
   | { readonly kind: 'string'; readonly text: string }
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'number'; readonly text: string }
-  | { readonly kind: 'list'; readonly elements: readonly WrittenValue[] }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'list'; readonly elements: readonly WrittenValue[] },
+  'kind'
+>;
 
 export type WrittenScalar = Exclude<WrittenValue, { readonly kind: 'list' }>;
 
@@ -41,13 +43,17 @@ export interface DataTypeSupport {
   readonly textDataTypes?: readonly DataTypeId[];
 }
 
-export type ReadRefusal =
+export type ReadRefusal = NonExhaustive<
   | { readonly kind: 'unreadable'; readonly message: string }
   | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[] }
-  | { readonly kind: 'unwritable'; readonly syntax: 'string' | 'boolean' | 'number' }
-  | { readonly kind: '%future added value' };
+  | {
+      readonly kind: 'unwritable';
+      readonly syntax: NonExhaustive<'string' | 'boolean' | 'number'>;
+    },
+  'kind'
+>;
 
-export type CastRefusal =
+export type CastRefusal = NonExhaustive<
   | {
       readonly kind: 'no-cast';
       readonly receivingType: DataTypeId;
@@ -62,8 +68,9 @@ export type CastRefusal =
       readonly kind: 'refused-by-type';
       readonly receivingType: DataTypeId;
       readonly message: string;
-    }
-  | { readonly kind: '%future added value' };
+    },
+  'kind'
+>;
 
 /** A cast-rule refusal worded for a diagnostic. */
 export interface RefusalDescription {
@@ -77,10 +84,11 @@ export interface RefusalDescription {
 }
 
 /** A syntax a value is written in, with the phrase a diagnostic names it by. */
-export type WrittenForm =
+export type WrittenForm = NonExhaustive<
   | { readonly kind: 'tag'; readonly tag: string; readonly phrase: string }
-  | { readonly kind: 'string' | 'boolean' | 'number'; readonly phrase: string }
-  | { readonly kind: '%future added value'; readonly phrase: string };
+  | { readonly kind: 'string' | 'boolean' | 'number'; readonly phrase: string },
+  'kind'
+>;
 
 /** What a refusal tells the author to write: the forms the position admits, and an exact rewrite of the written value when there is one. */
 export interface RefusalGuidance {
@@ -118,7 +126,7 @@ export function describeRefusal(
         message: describeRefusedValueType(refusal, support, guidance),
       };
     default: {
-      const later: '%future added value' = refusal.kind;
+      const later: FutureCase = refusal.kind;
       throw new InvariantError(`A cast-rule refusal of kind "${later}" has no wording.`);
     }
   }
@@ -252,7 +260,7 @@ export function knownTags(support: DataTypeSupport): readonly string[] {
   );
 }
 
-function textOf(written: Exclude<WrittenScalar, { readonly kind: '%future added value' }>): string {
+function textOf(written: Exclude<WrittenScalar, { readonly kind: FutureCase }>): string {
   return written.kind === 'boolean' ? String(written.value) : written.text;
 }
 
@@ -287,8 +295,14 @@ export function readWrittenValue(
   support: DataTypeSupport,
   written: WrittenScalar,
 ): Result<DataTypeValue, ReadRefusal> {
-  if (written.kind === '%future added value') {
-    throw new InvariantError(`A value is written in the syntax "${written.kind}".`);
+  if (
+    written.kind !== 'tag' &&
+    written.kind !== 'string' &&
+    written.kind !== 'boolean' &&
+    written.kind !== 'number'
+  ) {
+    const later: FutureCase = written.kind;
+    throw new InvariantError(`A value is written in the syntax "${later}".`);
   }
   const found =
     written.kind === 'tag'

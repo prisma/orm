@@ -170,7 +170,6 @@ export const postgresTarget: TargetPackRef<'sql', 'postgres'> = {
   targetId: 'postgres',
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: 'public',
 };
 
@@ -187,7 +186,6 @@ export const postgresTargetRenderingChecks = {
   targetId: 'postgres',
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: 'public',
   authoring: { type: {}, renderCheckExpressions: testRenderCheckExpressions },
 } as const;
@@ -198,7 +196,6 @@ export const sqliteTarget: TargetPackRef<'sql', 'sqlite'> = {
   targetId: 'sqlite',
   id: 'sqlite',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: '__unbound__',
   supportsNamespaces: false,
   displayName: 'SQLite',
@@ -412,7 +409,6 @@ function contextForInterpretOptions(
     | 'dataTypes'
     | 'composedExtensions'
     | 'composedExtensionContracts'
-    | 'requiredCapabilities'
     | 'scalarColumnDescriptors'
     | 'target'
   >,
@@ -452,7 +448,6 @@ function contextForInterpretOptions(
     },
     generatorFunctions: options.generatorFunctions ?? EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: options.requiredCapabilities,
   };
 }
 
@@ -471,7 +466,7 @@ export function interpretSqlContract(
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, options.requiredCapabilities ?? []),
       target: options.target,
       createNamespace: options.createNamespace,
       ...(options.composedExtensionPackRefs?.length
@@ -535,7 +530,6 @@ export function createPostgresTestContext(
     generatorFunctions: fixtureGeneratorFunctions,
     ...fixtureInterpreterTypes,
     resolvedInputs: [],
-    capabilities: { db: { scalarList: true } },
     ...overrides,
   };
 }

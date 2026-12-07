@@ -6,6 +6,8 @@ import type {
   DataTypeLookup,
 } from '@internal/framework-components/codec';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
 import type {
   AuthoredStorageTypeInstance,
   SqlNamespaceBase,
@@ -25,10 +27,7 @@ import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import {
   type DefaultRequiredCapabilities,
   defaultRequiredCapabilities,
-  type PostgresRequiredCapabilities,
-  type RequiredCapabilities,
   recordDefaultRequiredCapabilities,
-  requiredCapabilitiesFor,
 } from './contract-capabilities';
 import type { ExtensionHandle } from './extension';
 import type { RlsEntityHandle } from './rls';
@@ -61,7 +60,7 @@ type PostgresResult<
       readonly enums?: Enums;
       readonly namespaces?: Namespaces;
       readonly adapter: typeof postgresAdapterContractContributions;
-      readonly requiredCapabilities: PostgresRequiredCapabilities<Required>;
+      readonly requiredCapabilities: Required;
       readonly foreignKeyDefaults?: ForeignKeyDefaults;
       readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
       readonly codecLookup: CodecLookupWithDescriptors;

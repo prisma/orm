@@ -163,7 +163,7 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 - ADR 028 — Migration structure & operations
 - ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 101 — Advisors framework
 - ADR 102 — Squash-first policy & squash advisor
 - [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithInvariants`, the discriminated `FindPathOutcome`, and the `(hash, requiredInvariants)` routing target tuple

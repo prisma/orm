@@ -8,6 +8,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { AuthoredColumnDefault } from './contract-definition';
 import { contractError } from './contract-errors';
 import { type ColumnSite, columnSiteMeta, columnSiteSubject } from './declaration-sites';
@@ -159,7 +160,7 @@ export function encodeColumnDefault(
     return { kind: 'function', expression: defaultInput.expression };
   }
   if (defaultInput.kind !== 'literal') {
-    const later: '%future added value' = defaultInput.kind;
+    const later: FutureCase = defaultInput.kind;
     throw new InvariantError(`A column default has the kind "${later}".`);
   }
   if ('inStoredForm' in defaultInput && defaultInput.inStoredForm === true) {

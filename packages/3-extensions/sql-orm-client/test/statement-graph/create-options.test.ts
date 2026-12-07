@@ -147,7 +147,7 @@ describe('create options on a relation', () => {
     );
     runtime.setNextResults([[{ id: 1 }], [{ ...post, user_id: 1, embedding: null }]]);
 
-    await collection.where({ id: 1 }).update({
+    await collection.where({ id: 1 }).updateFirst({
       posts: (posts: Mutator) =>
         posts.create(
           { ...post, comments: (comments: Mutator) => comments.create({ id: 3, body: 'Hi' }) },
@@ -216,7 +216,7 @@ describe('create options on a relation', () => {
     );
     runtime.setNextResults([[{ id: 1 }], [{ id: 'go', name: 'Go' }]]);
 
-    await collection.where({ id: 1 }).update({
+    await collection.where({ id: 1 }).updateFirst({
       tags: (tags: Mutator) =>
         tags.create({ id: 'go', name: 'go' }, { onConflict: 'connect', conflictOn: ['name'] }),
     } as never);
@@ -318,12 +318,12 @@ describe('create options on a relation', () => {
   ] as const;
 
   it.each(rejections)(
-    'rejects %s in update() before any statement, also when the parent filter matches no row',
+    'rejects %s in updateFirst() before any statement, also when the parent filter matches no row',
     async (_, input, code, message, meta) => {
       const { collection, runtime } = createCollectionFor('User');
       runtime.setNextResults([[]]);
 
-      await expect(collection.where({ id: 1 }).update(input as never)).rejects.toThrow(
+      await expect(collection.where({ id: 1 }).updateFirst(input as never)).rejects.toThrow(
         expect.objectContaining({ code, message, meta }),
       );
       expect(runtime.executions).toEqual([]);
@@ -352,7 +352,7 @@ describe('create options on a relation', () => {
       );
 
       await expect(
-        collection.where({ id: 1 }).update({
+        collection.where({ id: 1 }).updateFirst({
           posts: (posts: Mutator) => posts.create(rows, options),
         } as never),
       ).rejects.toThrow(
@@ -466,15 +466,13 @@ describe('onConflict in a row with a callback on a relation whose foreign key is
         Category,
       },
     }),
-    requiredCapabilities: {
-      db: {
-        defaultInInsert: true,
-        returning: true,
-        insertOnConflictSkip: true,
-        insertOnConflictTarget: true,
-        insertOnConflictWithoutTarget: true,
-      },
-    },
+    requiredCapabilities: [
+      'db.defaultInInsert',
+      'db.insertOnConflictSkip',
+      'db.insertOnConflictTarget',
+      'db.insertOnConflictWithoutTarget',
+      'db.returning',
+    ],
   };
   const context = { ...buildTestContextFromContract(contract), contract };
 
@@ -657,7 +655,7 @@ describe('onConflict on a create through variant()', () => {
     });
     runtime.setNextResults([[{ id: 1 }], [{ id: 2, title: 'Crash', type: 'bug', project_id: 1 }]]);
 
-    await projects.where({ id: 1 }).update({
+    await projects.where({ id: 1 }).updateFirst({
       tasks: (tasks: VariantMutator) =>
         tasks.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
     } as never);
@@ -697,7 +695,7 @@ describe('onConflict on a create through variant()', () => {
     runtime.setNextResults([[{ id: 1 }], [{ id: 2, title: 'Dark mode', type: 'feature' }]]);
 
     await expect(
-      comments.where({ id: 1 }).update({
+      comments.where({ id: 1 }).updateFirst({
         task: (task: VariantMutator) =>
           task.variant('bug').create({ id: 2, title: 'Crash' }, { onConflict: 'connect' }),
       } as never),

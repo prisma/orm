@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mariadb",
-  "profileHash": "24cb44283a4e5ad52d58d5e630844955849310e24a7f8ddc1e3bf7adbaff5d95",
+  "profileHash": "0e8ffed86522284e9c730b79f48c7d1dac389ab8d1782194341d688be0542cee",
   "roots": {
     "Event": {
       "model": "Event",
@@ -636,19 +636,11 @@
     },
     "storageHash": "51b96fc3f3cec922ebb38d9868ec0ff63b9dbe3c6339193b8edd3c329266019f"
   },
-  "requiredCapabilities": {
-    "conn": {
-      "interactiveTransactions": true
-    },
-    "db": {
-      "defaultInInsert": true,
-      "enums": true,
-      "foreignKeys": true,
-      "jsonAgg": true,
-      "limit": true,
-      "orderBy": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.defaultInInsert",
+    "db.jsonAgg"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

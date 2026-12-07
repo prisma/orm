@@ -39,7 +39,6 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type {
-  CapabilityMatrix,
   ExtensionPackRef,
   GeneratorFunctionRegistry,
   TargetPackRef,
@@ -133,6 +132,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { FutureCase } from '@internal/utils/types';
 import { compareStrings } from './compare-strings';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
@@ -211,7 +211,7 @@ export interface InterpretPslDocumentToSqlContractInput {
   readonly seedDiagnostics?: readonly ContractSourceDiagnostic[];
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  readonly requiredCapabilities: CapabilityMatrix;
+  readonly requiredCapabilities: readonly string[];
   /** Receives a warning for each field or type alias typed with a deprecated type name. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
@@ -531,7 +531,7 @@ interface BuildModelNodeInput {
   readonly symbolTable: SymbolTable;
   readonly diagnostics: PslDiagnosticCollector;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: CapabilityMatrix;
+  readonly capabilities: readonly string[];
   /**
    * Extension entities already lowered per namespace (the exact shape
    * `lowerExtensionBlocksForNamespace` produces), keyed by namespace id then
@@ -1010,7 +1010,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     if (modelAttribute.name === 'check') {
       const node = modelAttribute.node;
-      if (input.capabilities[DATABASE]?.['checkConstraint'] !== true) {
+      if (!input.capabilities.includes(`${DATABASE}.checkConstraint`)) {
         diagnostics.push({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(`\`@@check\` on model "${model.name}"`, [
@@ -2368,7 +2368,7 @@ function stiRefusalDiagnostic(
     return { code: PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT, message, ...at };
   }
   if (refusal.kind !== 'unique' && refusal.kind !== 'index') {
-    const later: '%future added value' = refusal.kind;
+    const later: FutureCase = refusal.kind;
     throw new InvariantError(
       `The PSL interpreter words every shared-table refusal of its own release, not "${later}".`,
     );

@@ -54,7 +54,6 @@ function interpret(schema: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: { entries: {}, lookup: postgresDataTypeLookup, dataTypeOfCodec: () => undefined },
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
     },
   });
   return withSeedDiagnostics(
@@ -63,7 +62,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       target: postgresPack,
       composedExtensionPackRefs: [fixturePack],
       createNamespace: postgresCreateNamespace,

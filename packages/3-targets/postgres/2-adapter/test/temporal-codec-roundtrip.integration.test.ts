@@ -94,7 +94,7 @@ function buildContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -158,7 +158,7 @@ describe('Temporal codecs round-trip through PostgreSQL', () => {
     const driver = postgresRuntimeDriverDescriptor.create();
     await driver.connect({ kind: 'pgClient', client, ownedByDriver: true });
     session = driver;
-    runtime = createTestRuntime({ stackInstance, context, driver, verifyMarker: false });
+    runtime = createTestRuntime({ stackInstance, context, driver, verifyContractSignature: false });
 
     await driver.execute({ sql: "SET TimeZone TO 'UTC'" });
     await driver.execute({

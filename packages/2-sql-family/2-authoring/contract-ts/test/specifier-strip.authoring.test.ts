@@ -122,7 +122,6 @@ const stubContext: ContractSourceContext = {
   },
   generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
   resolvedInputs: [],
-  capabilities: {},
 };
 
 describe('applySqlSpecifierControlPolicy', () => {
@@ -192,7 +191,7 @@ describe('applySqlSpecifierControlPolicy', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      requiredCapabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

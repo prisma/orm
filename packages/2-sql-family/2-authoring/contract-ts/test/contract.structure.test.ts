@@ -45,13 +45,13 @@ describe('SqlContractSerializer structure validation', () => {
     const withOptional = {
       ...validContractInput,
       profileHash: 'profile',
-      requiredCapabilities: { db: { enabled: true } },
+      requiredCapabilities: ['db.enabled'],
       extensions: { pack: { config: true } },
       meta: { key: 'value' },
       roots: {},
     };
     const result = validateSqlContractFully<Contract<SqlStorage>>(withOptional);
     expect(result.profileHash).toBe('profile');
-    expect(result.requiredCapabilities).toEqual({ db: { enabled: true } });
+    expect(result.requiredCapabilities).toEqual(['db.enabled']);
   });
 });

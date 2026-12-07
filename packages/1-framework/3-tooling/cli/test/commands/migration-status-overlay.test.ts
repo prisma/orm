@@ -42,7 +42,7 @@ describe('deriveStatusEdgeAnnotations', () => {
     const annotations = deriveStatusEdgeAnnotations({
       graph,
       targetHash: 'A',
-      originHash: 'off-graph-marker',
+      originHash: 'off-graph-signature',
       appliedMigrationHashes: new Set(),
       showAppliedOverlay: true,
     });
@@ -62,7 +62,7 @@ describe('deriveStatusEdgeAnnotations', () => {
     expect(statusForMigrationHash(m2Hash, annotations)).toBe('applied');
   });
 
-  it('marks every edge on the path when the marker is undefined', () => {
+  it('marks every edge on the path when the signature is undefined', () => {
     const graph = buildGraph([entry(ROOT, 'A', 'm1'), entry('A', 'B', 'm2')]);
     const annotations = deriveStatusEdgeAnnotations({
       graph,
@@ -75,7 +75,7 @@ describe('deriveStatusEdgeAnnotations', () => {
     expect(statusForMigrationHash('mid_m2', annotations)).toBe('pending');
   });
 
-  it('marks all edges applied when the marker is at the target', () => {
+  it('marks all edges applied when the signature is at the target', () => {
     const graph = buildGraph([entry(ROOT, 'A', 'm1'), entry('A', 'B', 'm2')]);
     const annotations = deriveStatusEdgeAnnotations({
       graph,

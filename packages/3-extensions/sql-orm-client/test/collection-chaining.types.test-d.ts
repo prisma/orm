@@ -101,8 +101,8 @@ describe('include', () => {
   test('after where, keeps the fact and returns the widened row from writes', async () => {
     const posts = Post.published().include('author');
     expectTypeOf(posts).toExtend<Filtered<PostCollection>>();
-    expectTypeOf(await posts.update({ title: 'x' })).toEqualTypeOf<AuthorRow | null>();
-    expectTypeOf(await posts.delete()).toEqualTypeOf<AuthorRow | null>();
+    expectTypeOf(await posts.updateFirst({ title: 'x' })).toEqualTypeOf<AuthorRow | null>();
+    expectTypeOf(await posts.deleteFirst()).toEqualTypeOf<AuthorRow | null>();
   });
 
   test('inside a refinement, include then orderBy keeps the nested row', async () => {
@@ -140,7 +140,7 @@ describe('select and variant leave the class', () => {
   });
 
   test('select keeps the facts', () => {
-    expectTypeOf(Post.published().select('id').update({ title: 'x' })).not.toBeAny();
+    expectTypeOf(Post.published().select('id').updateFirst({ title: 'x' })).not.toBeAny();
   });
 
   test('select drops the class methods', () => {

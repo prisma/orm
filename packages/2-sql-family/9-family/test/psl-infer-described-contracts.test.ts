@@ -115,7 +115,7 @@ function buildExtensionWithPublicTable(
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),

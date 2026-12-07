@@ -23,7 +23,7 @@
  */
 
 import type { Contract } from '@internal/contract/types';
-import { type DataTypeLookup, objectSchemaKeys } from '@internal/framework-components/codec';
+import type { DataTypeLookup } from '@internal/framework-components/codec';
 import type { OpFactoryCall } from '@internal/framework-components/control';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { sameSqlColumnType } from '@internal/sql-contract/data-type';
@@ -291,11 +291,9 @@ function codecOwnParams(
   column: StorageColumn,
   dataTypes: Pick<DataTypeLookup, 'get'>,
 ): Record<string, unknown> {
-  const declared = new Set<PropertyKey>(
-    objectSchemaKeys(dataTypes.get(column.dataType)?.params) ?? [],
-  );
+  const declared = dataTypes.get(column.dataType)?.paramKeys ?? {};
   return Object.fromEntries(
-    Object.entries(column.typeParams ?? {}).filter(([key]) => !declared.has(key)),
+    Object.entries(column.typeParams ?? {}).filter(([key]) => !Object.hasOwn(declared, key)),
   );
 }
 

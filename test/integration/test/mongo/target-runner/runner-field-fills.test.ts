@@ -50,7 +50,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
-  await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
   });
@@ -70,7 +70,7 @@ function usersContract(properties: Record<string, Record<string, unknown>>): Mon
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -144,11 +144,14 @@ async function run(operations: readonly AnyMongoMigrationOperation[], contract: 
   return runner.execute({
     plan,
     migrationEdges: [
-      buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: 'origin',
-        destinationStorageHash: 'dest',
-        operationCount: operations.length,
-      }),
+      {
+        ...buildFabricatedMigrationEdge({
+          currentSignatureStorageHash: 'origin',
+          destinationStorageHash: 'dest',
+          operationCount: operations.length,
+        }),
+        dirName: '20261201T0000_change',
+      },
     ],
     destinationContract: contract,
     policy,
@@ -394,7 +397,7 @@ describe('MongoMigrationRunner, a data transform whose update leaves documents i
         code: 'MIGRATION.POSTCHECK_FAILED',
         message:
           'Operation data_transform.User.age failed: after its update, 1 document in collection users still matches its check',
-        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. Change the update in the migration's migration.ts so it changes them too, run the file with node, then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
+        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
         meta: {
           collection: 'users',
           documents: 1,

@@ -15,6 +15,13 @@ const APP_DELETED = 'd'.repeat(64);
 const EXT_HEAD = 'e'.repeat(64);
 const EXT_OLD = 'f'.repeat(64);
 const EXT_DELETED = '9'.repeat(64);
+const EXT_MIDDLE = '8'.repeat(64);
+const APP_OLD_A = '1'.repeat(64);
+const APP_OLD_B = '2'.repeat(64);
+const EXT_OLD_MIDDLE = '3'.repeat(64);
+const EXT_OLD_HEAD = '4'.repeat(64);
+const EXT_LATER = '7'.repeat(64);
+const EXT_OLD_LATER = '5'.repeat(64);
 
 const CREATE_TABLE: MigrationPlanOperation = {
   id: 'table.post',
@@ -81,9 +88,26 @@ const pgvector = space({
   packages: [migration(EMPTY_CONTRACT_HASH, EXT_HEAD, '20260101T0000_ext_initial')],
   head: EXT_HEAD,
 });
+const pgvectorTwoMigrations = space({
+  spaceId: 'pgvector',
+  packages: [
+    migration(EMPTY_CONTRACT_HASH, EXT_MIDDLE, '20260101T0000_ext_initial'),
+    migration(EXT_MIDDLE, EXT_HEAD, '20260102T0000_ext_second'),
+  ],
+  head: EXT_HEAD,
+});
+const pgvectorThreeMigrations = space({
+  spaceId: 'pgvector',
+  packages: [
+    migration(EMPTY_CONTRACT_HASH, EXT_MIDDLE, '20260101T0000_ext_initial'),
+    migration(EXT_MIDDLE, EXT_LATER, '20260102T0000_ext_second'),
+    migration(EXT_LATER, EXT_HEAD, '20260103T0000_ext_third'),
+  ],
+  head: EXT_HEAD,
+});
 const supabase = space({ spaceId: 'supabase', packages: [], head: EXT_HEAD, control: 'external' });
 
-function markerAt(storageHash: string) {
+function signatureAt(storageHash: string) {
   return { storageHash, invariants: [] };
 }
 
@@ -91,14 +115,19 @@ const invocation = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
 function planned(args: {
   readonly extensions: ReadonlyArray<ReturnType<typeof space>>;
-  readonly markers: ReadonlyMap<string, { storageHash: string; invariants: readonly string[] }>;
+  readonly signatures: ReadonlyMap<string, { storageHash: string; invariants: readonly string[] }>;
   readonly appTargetHash?: string;
   readonly readLedger?: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
+  readonly appTargetRefName?: string;
 }) {
   return planEverySpace({
     aggregate: { targetId: 'postgres', app, extensions: args.extensions },
-    markers: args.markers,
-    appTarget: { hash: args.appTargetHash ?? APP_B, invariants: undefined, refName: undefined },
+    signatures: args.signatures,
+    appTarget: {
+      hash: args.appTargetHash ?? APP_B,
+      invariants: undefined,
+      refName: args.appTargetRefName,
+    },
     storageNameOf: (operation) => operation.id,
     accessChangesOf: () => [],
     migrationsDir: '/work/app/migrations',
@@ -108,49 +137,49 @@ function planned(args: {
   });
 }
 
-function planApp(liveMarker: string, targetHash = APP_B, onSpace = app) {
+function planApp(liveSignature: string, targetHash = APP_B, onSpace = app) {
   return planSpacePath({
     space: onSpace,
     aggregate: { targetId: 'postgres', app: onSpace },
     targetHash,
     refInvariants: undefined,
-    liveMarker: markerAt(liveMarker),
+    liveSignature: signatureAt(liveSignature),
     storageNameOf: (operation) => operation.id,
     accessChangesOf: () => [],
   });
 }
 
-describe('planSpacePath with a marker outside the graph', () => {
-  it('reports a marker that is not a graph node', () => {
+describe('planSpacePath with a signature outside the graph', () => {
+  it('reports a signature that is not a graph node', () => {
     expect(planApp(APP_DELETED)).toEqual({
-      kind: 'marker-outside-graph',
+      kind: 'signature-outside-graph',
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
     });
   });
 
-  it('reports the marker of an application space with no migrations', () => {
+  it('reports the signature of an application space with no migrations', () => {
     const withoutMigrations = space({ spaceId: 'app', packages: [], head: APP_B });
 
     expect(planApp(APP_DELETED, APP_B, withoutMigrations)).toEqual({
-      kind: 'marker-outside-graph',
+      kind: 'signature-outside-graph',
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
     });
   });
 
-  it('reports a marker outside the graph even when it is the target', () => {
+  it('reports a signature outside the graph even when it is the target', () => {
     expect(planApp(APP_DELETED, APP_DELETED)).toEqual({
-      kind: 'marker-outside-graph',
+      kind: 'signature-outside-graph',
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_DELETED,
     });
   });
 
-  it('plans the path when the marker is a graph node', () => {
+  it('plans the path when the signature is a graph node', () => {
     const outcome = planApp(APP_A);
 
     expect(
@@ -165,9 +194,9 @@ describe('planEverySpace', () => {
 
     const result = await planned({
       extensions: [supabase],
-      markers: new Map([
-        ['app', markerAt(APP_B)],
-        ['supabase', markerAt(EXT_OLD)],
+      signatures: new Map([
+        ['app', signatureAt(APP_B)],
+        ['supabase', signatureAt(EXT_OLD)],
       ]),
       readLedger,
     });
@@ -179,31 +208,31 @@ describe('planEverySpace', () => {
   it('refuses for an extension outside its graph before the application space fails to find a path', async () => {
     const result = await planned({
       extensions: [pgvector],
-      markers: new Map([
-        ['app', markerAt(APP_B)],
-        ['pgvector', markerAt(EXT_DELETED)],
+      signatures: new Map([
+        ['app', signatureAt(APP_B)],
+        ['pgvector', signatureAt(EXT_DELETED)],
       ]),
       appTargetHash: APP_ELSEWHERE,
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-      code: 'MIGRATION.MARKER_MISMATCH',
-      meta: { spaceId: 'pgvector', markerHash: EXT_DELETED, targetHash: EXT_HEAD },
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+      meta: { spaceId: 'pgvector', signatureHash: EXT_DELETED, targetHash: EXT_HEAD },
     });
   });
 
   it('refuses for the application space first when several spaces are outside their graphs', async () => {
     const result = await planned({
       extensions: [pgvector],
-      markers: new Map([
-        ['app', markerAt(APP_DELETED)],
-        ['pgvector', markerAt(EXT_DELETED)],
+      signatures: new Map([
+        ['app', signatureAt(APP_DELETED)],
+        ['pgvector', signatureAt(EXT_DELETED)],
       ]),
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       missingMigrations: [],
@@ -225,14 +254,14 @@ describe('planEverySpace', () => {
 
     const result = await planned({
       extensions: [],
-      markers: new Map([['app', markerAt(APP_DELETED)]]),
+      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
       readLedger,
     });
 
     expect(readLedger).toHaveBeenCalledWith('app');
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       lastGraphHash: APP_A,
@@ -243,7 +272,7 @@ describe('planEverySpace', () => {
   it('refuses without the history when the ledger cannot be read', async () => {
     const result = await planned({
       extensions: [],
-      markers: new Map([['app', markerAt(APP_DELETED)]]),
+      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
       readLedger: async () => {
         throw new Error('permission denied for table _prisma_ledger');
       },
@@ -251,16 +280,118 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      markerHash: APP_DELETED,
+      signatureHash: APP_DELETED,
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
     });
   });
 
+  function ledgerRow(space: string, migrationName: string, to: string): LedgerEntryRecord {
+    return {
+      space,
+      migrationName,
+      migrationHash: `sha256:old-${migrationName}`,
+      from: null,
+      to,
+      appliedAt: new Date(0),
+      operationCount: 1,
+    };
+  }
+
+  function commandsOf(result: Awaited<ReturnType<typeof planned>>) {
+    return result.ok
+      ? undefined
+      : result.failure.toEnvelope().nextActions.map((action) => action.command);
+  }
+
+  const appSignedByEarlierRelease = [
+    ledgerRow('app', '20260101T0000_initial', APP_OLD_A),
+    ledgerRow('app', '20260102T0000_second', APP_OLD_B),
+  ];
+  const extensionSignedByEarlierRelease = [
+    ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_MIDDLE),
+    ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_HEAD),
+  ];
+  const extensionInstalledByEarlierRelease = [
+    ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_HEAD),
+  ];
+  const RECONCILE = [`{bin} db update --to ${APP_B} --dry-run`, `{bin} db update --to ${APP_B}`];
+
+  function pointsToTheUpgradeGuide(result: Awaited<ReturnType<typeof planned>>) {
+    const actions = result.ok ? undefined : result.failure.toEnvelope().nextActions;
+    return (
+      actions?.length === 1 &&
+      actions[0]?.kind === 'user-choice' &&
+      actions[0].label.includes('Sign every database in that release') &&
+      !actions[0].label.includes('db sign')
+    );
+  }
+
+  it('points to the upgrade instructions, with no command, when the ledger shows an earlier release applied every migration', async () => {
+    const result = await planned({
+      extensions: [],
+      signatures: new Map([['app', signatureAt(APP_OLD_B)]]),
+      readLedger: async () => appSignedByEarlierRelease,
+    });
+
+    expect(pointsToTheUpgradeGuide(result)).toBe(true);
+  });
+
+  it('points there whatever state the extension spaces are in, since the instructions cover them', async () => {
+    const result = await planned({
+      extensions: [pgvectorTwoMigrations],
+      signatures: new Map([
+        ['app', signatureAt(APP_OLD_B)],
+        ['pgvector', signatureAt(EXT_MIDDLE)],
+      ]),
+      readLedger: async (spaceId) => (spaceId === 'app' ? appSignedByEarlierRelease : []),
+    });
+
+    expect(pointsToTheUpgradeGuide(result)).toBe(true);
+  });
+
+  it.each([
+    ['two migrations put it at its head', pgvectorTwoMigrations, extensionSignedByEarlierRelease],
+    ['the one migration it ships was applied', pgvector, extensionInstalledByEarlierRelease],
+    [
+      'its ledger puts it behind its head',
+      pgvectorThreeMigrations,
+      [
+        ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_OLD_MIDDLE),
+        ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_LATER),
+      ],
+    ],
+  ] as const)(
+    'points an extension space an earlier release migrated to the upgrade instructions when %s',
+    async (_, extension, extensionLedger) => {
+      const result = await planned({
+        extensions: [extension],
+        signatures: new Map([
+          ['app', signatureAt(APP_A)],
+          ['pgvector', signatureAt(extensionLedger.at(-1)?.to ?? EXT_OLD_HEAD)],
+        ]),
+        appTargetHash: APP_A,
+        readLedger: async (spaceId) => (spaceId === 'pgvector' ? extensionLedger : []),
+      });
+
+      expect(pointsToTheUpgradeGuide(result)).toBe(true);
+    },
+  );
+
+  it('gives the recovery of a database off its graph when the application ledger records one migration', async () => {
+    const result = await planned({
+      extensions: [],
+      signatures: new Map([['app', signatureAt(APP_OLD_A)]]),
+      readLedger: async () => appSignedByEarlierRelease.slice(0, 1),
+    });
+
+    expect(commandsOf(result)).toEqual(RECONCILE);
+  });
+
   it('gives the recovery the change policy of the refused space permits', async () => {
     const result = await planEverySpace({
       aggregate: { targetId: 'postgres', app, extensions: [] },
-      markers: new Map([['app', markerAt(APP_DELETED)]]),
+      signatures: new Map([['app', signatureAt(APP_DELETED)]]),
       appTarget: { hash: APP_B, invariants: undefined, refName: undefined },
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],

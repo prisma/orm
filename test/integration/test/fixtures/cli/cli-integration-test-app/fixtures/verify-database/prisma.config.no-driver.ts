@@ -6,7 +6,7 @@ import postgres from '@internal/target-postgres/control';
 import { definePrismaConfig } from '@prisma/cli-engine';
 import { contract } from './contract';
 
-// This config includes db.connection and family with readMarker but no driver
+// This config includes db.connection and family with readSignature but no driver
 export default definePrismaConfig({
   orm: ormConfig({
     family: sql,

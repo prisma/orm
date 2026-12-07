@@ -74,7 +74,7 @@ export interface RenderMigrationGraphSpaceTreeInput {
   /**
    * Whether this render is for the app space. When false, `contractHash` is not
    * forwarded to `buildMigrationGraphRows` (suppressing the floating working-
-   * contract node) and the `@contract` marker is suppressed. Defaults to `true`.
+   * contract node) and the `@contract` label is suppressed. Defaults to `true`.
    */
   readonly isAppSpace?: boolean;
 }

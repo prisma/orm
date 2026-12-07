@@ -1,16 +1,25 @@
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { EngineEvent } from '@prisma/cli-engine';
 import type { ControlProgressEvent, OnControlProgress } from '../control-api/types';
 
 type StepOutcome = Extract<EngineEvent, { kind: 'step-finished' }>['outcome'];
 
-const OUTCOMES: Record<Extract<ControlProgressEvent, { kind: 'spanEnd' }>['outcome'], StepOutcome> =
-  {
-    ok: 'ok',
-    skipped: 'skipped',
-    error: 'failed',
-  };
+function stepOutcome(
+  outcome: Extract<ControlProgressEvent, { kind: 'spanEnd' }>['outcome'],
+): StepOutcome {
+  switch (outcome) {
+    case 'ok':
+      return 'ok';
+    case 'skipped':
+      return 'skipped';
+    case 'error':
+      return 'failed';
+    default:
+      throw new InvariantError(`The control API reported a span that ended with "${outcome}".`);
+  }
+}
 
 /**
  * The control API's spans as engine events. A span's label is remembered when
@@ -30,7 +39,7 @@ export function controlProgressReporter(report: (event: EngineEvent) => void): O
       return;
     }
     if (event.kind !== 'spanEnd') {
-      const later: '%future added value' = event.kind;
+      const later: FutureCase = event.kind;
       throw new InvariantError(`The control API reported a progress event of kind "${later}".`);
     }
     const step = labels.get(event.spanId) ?? event.spanId;
@@ -39,7 +48,7 @@ export function controlProgressReporter(report: (event: EngineEvent) => void): O
       kind: 'step-finished',
       step,
       id: event.spanId,
-      outcome: OUTCOMES[event.outcome],
+      outcome: stepOutcome(event.outcome),
     });
   };
 }

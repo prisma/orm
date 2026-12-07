@@ -8,12 +8,15 @@ import type {
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
 import { ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { expectTypeOf, test } from 'vitest';
 import { defineConfig, type PrismaConfig } from '../src/config-types';
 import type {
+  ContractSourceContext,
   ContractSourceDiagnostic,
   ContractSourceFormat,
   ContractSourceProvider,
+  ContractSourceProviderBase,
   PslContractSourceProvider,
   TypeScriptContractSourceProvider,
 } from '../src/contract-source-types';
@@ -126,7 +129,7 @@ test('accepts contract source providers with declared inputs', () => {
   };
 
   const result = defineConfig(config);
-  expectTypeOf(result.contract!.source.format).toEqualTypeOf<'psl' | 'typescript'>();
+  expectTypeOf(result.contract!.source.format).toEqualTypeOf<'psl' | 'typescript' | FutureCase>();
   expectTypeOf(result.contract!.source.inputs).toEqualTypeOf<readonly string[] | undefined>();
   expectTypeOf(result.contract!.source.load).toEqualTypeOf<ContractSourceProvider['load']>();
 });
@@ -151,9 +154,18 @@ test('source diagnostics require a filename but not a span', () => {
   void missingFilename;
 });
 
-test('a contract source is PSL or TypeScript, and nothing else', () => {
-  expectTypeOf<ContractSourceProvider>().toEqualTypeOf<
+test('a contract source is PSL or TypeScript, or a format a later release may add', () => {
+  type LaterSource = Exclude<
+    ContractSourceProvider,
     PslContractSourceProvider | TypeScriptContractSourceProvider
+  >;
+  expectTypeOf<LaterSource>().toEqualTypeOf<{
+    readonly inputs?: readonly string[];
+    readonly load: ContractSourceProviderBase['load'];
+    readonly format: FutureCase;
+  }>();
+  expectTypeOf<ContractSourceProvider>().toEqualTypeOf<
+    PslContractSourceProvider | TypeScriptContractSourceProvider | LaterSource
   >();
   expectTypeOf<PslContractSourceProvider['format']>().toEqualTypeOf<'psl'>();
   expectTypeOf<TypeScriptContractSourceProvider['format']>().toEqualTypeOf<'typescript'>();
@@ -227,4 +239,8 @@ test('rejects mismatched target in adapter descriptor', () => {
   };
 
   void config;
+});
+
+test('a contract source context offers no capabilities', () => {
+  expectTypeOf<'capabilities'>().not.toExtend<keyof ContractSourceContext>();
 });

@@ -1,15 +1,18 @@
 import type { SqlPslBuildContext } from '@internal/family-sql/control';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it, vi } from 'vitest';
 import { describeFullTextIndexProblem } from '../src/core/full-text-index-definition';
 import { buildGeneratorAttributes } from '../src/core/psl-print/generated-values';
 import { postgresNodeEntityKind } from '../src/core/schema-ir/schema-node-kinds';
+
+const LATER = 'later' as unknown as FutureCase;
 
 vi.mock('@internal/family-sql/psl-build', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   generatorCallsFor: () => ({
     ok: false,
     refusal: {
-      kind: '%future added value',
+      kind: LATER,
       phase: 'onCreate',
       generator: { kind: 'generator', id: 'uuidv7' },
     },
@@ -23,8 +26,8 @@ vi.mock('@internal/sql-contract/data-type', async (importOriginal) => ({
 
 describe('defaults over sets a later release may add to', () => {
   it('words a full-text index problem of a kind it does not know by the kind', () => {
-    expect(describeFullTextIndexProblem('The index', { kind: '%future added value' })).toBe(
-      'The index breaks a full-text index rule this version does not name ("%future added value").',
+    expect(describeFullTextIndexProblem('The index', { kind: LATER })).toBe(
+      'The index breaks a full-text index rule this version does not name ("later").',
     );
   });
 

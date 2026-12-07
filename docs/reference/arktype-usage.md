@@ -336,7 +336,7 @@ Use `instanceof type.errors` to check for validation errors of a schema your own
 
 The exception is a schema another package hands you, such as an extension's index options, a pack's data-type parameter schema or an application's JSON schema. The package that built the schema can have its own copy of arktype, and its errors are not instances of your copy's `type.errors`, so the check would pass invalid values. Call `schema['~standard'].validate(value)` and read `issues` instead, and refuse a result that is a promise: these validators must answer synchronously. `allows` is no substitute: it skips morphs, so it accepts values the schema refuses.
 
-If you build a data type's parameter schema (`params` in `sqlDataType(...)`), build it with the same copy of arktype as `@prisma/orm-family-sql`. The framework's own check of data-type parameters tests the class of the errors, so it does not see the errors of a schema from another copy, and the parameters that schema refuses pass ([ADR 254](../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md)).
+A data type's parameter schema (`params` in `sqlDataType(...)`) may come from any copy of arktype: the framework checks parameters through Standard Schema and reads the parameter names from the `paramKeys` the type declares beside the schema, never from the schema's structure ([ADR 254](../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md)).
 
 ## Returning Validated Values
 

@@ -14,7 +14,6 @@ import mysqlRuntimeTarget, {
   createMysqlRuntimeTargetDescriptor,
 } from '@internal/target-mysql/runtime';
 import { describe, expect, it } from 'vitest';
-import { mysqlAdapterCapabilities } from '../src/core/capabilities';
 import { mysqlAdapterDescriptorMeta } from '../src/core/descriptor-meta';
 import { mysqlRawCodecInferer } from '../src/core/raw-codec-inferer';
 import mysqlRuntimeAdapter, {
@@ -22,7 +21,7 @@ import mysqlRuntimeAdapter, {
 } from '../src/core/runtime/runtime-adapter';
 import { MysqlSqlRenderer } from '../src/core/sql-renderer';
 
-const markerRow = {
+const signatureRow = {
   space: 'app',
   core_hash: 'sha256:core',
   profile_hash: 'sha256:profile',
@@ -34,12 +33,12 @@ const markerRow = {
   invariants: '[]',
 };
 
-function queryable(tables: readonly string[], markers: readonly Record<string, unknown>[]) {
+function queryable(tables: readonly string[], signatures: readonly Record<string, unknown>[]) {
   const requests: SqlExecuteRequest[] = [];
   const answer = (request: SqlExecuteRequest): readonly Record<string, unknown>[] =>
     request.sql.includes('information_schema.TABLES')
       ? tables.filter((name) => request.params?.[0] === name).map((name) => ({ TABLE_NAME: name }))
-      : markers;
+      : signatures;
   const target: SqlQueryable & { readonly requests: SqlExecuteRequest[] } = {
     requests,
     async *query<Row>(request: SqlExecuteRequest): AsyncIterable<Row> {
@@ -64,7 +63,7 @@ function createAdapter() {
 }
 
 describe('the MySQL runtime adapter', () => {
-  it('reports the adapter capabilities and lowers a select with the MySQL renderer', () => {
+  it('reports no capabilities and lowers a select with the MySQL renderer', () => {
     const adapter = createAdapter();
     const ast = SelectAst.from(TableSource.named('user')).withProjection([
       ProjectionItem.of('id', ColumnRef.of('user', 'id')),
@@ -73,7 +72,7 @@ describe('the MySQL runtime adapter', () => {
       profile: { id: adapter.profile.id, capabilities: adapter.profile.capabilities },
       lowered: adapter.lower(ast, { contract: undefined as never }),
     }).toEqual({
-      profile: { id: 'mysql/default@1', capabilities: mysqlAdapterCapabilities },
+      profile: { id: 'mysql/default@1', capabilities: [] },
       lowered: {
         sql: 'SELECT `user`.`id` AS `id` FROM `user`',
         params: [],
@@ -88,7 +87,6 @@ describe('the MySQL runtime adapter', () => {
         ...mysqlAdapterDescriptorMeta,
         targetId: 'other',
         id: 'other',
-        capabilities: {},
       },
       target: other,
       renderer: (codecs, target) => new MysqlSqlRenderer(codecs, target),
@@ -119,7 +117,7 @@ describe('the MySQL runtime adapter', () => {
       },
     }).toEqual({
       targetId: 'other',
-      profile: { id: 'other/default@1', target: 'other', capabilities: {} },
+      profile: { id: 'other/default@1', target: 'other', capabilities: [] },
     });
     expect(() => adapter.lower(fullJoin, { contract: undefined as never })).toThrow(
       expect.objectContaining({
@@ -136,13 +134,13 @@ describe('the MySQL runtime adapter', () => {
     );
   });
 
-  it('reads the marker from the control tables 2b writes', async () => {
+  it('reads the signature from the control tables 2b writes', async () => {
     const adapter = createAdapter();
-    const present = queryable(['_prisma_marker'], [markerRow]);
+    const present = queryable(['_prisma_marker'], [signatureRow]);
     expect({
-      noTable: await adapter.profile.readMarker(queryable([], [])),
-      absent: await adapter.profile.readMarker(queryable(['_prisma_marker'], [])),
-      present: await adapter.profile.readMarker(present),
+      noTable: await adapter.profile.readSignature(queryable([], [])),
+      absent: await adapter.profile.readSignature(queryable(['_prisma_marker'], [])),
+      present: await adapter.profile.readSignature(present),
       read: present.requests.at(-1),
     }).toEqual({
       noTable: { kind: 'no-table' },

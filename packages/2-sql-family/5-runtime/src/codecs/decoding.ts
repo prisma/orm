@@ -15,6 +15,7 @@ import type {
 import { blindCast } from '@internal/utils/casts';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 
 type ColumnRef = { table: string; column: string };
 
@@ -48,7 +49,7 @@ export interface DecodeContext {
    * runtime's own doing, while a row spec is the author's declaration about a
    * statement the runtime never inspected.
    */
-  readonly aliasSource: 'projection' | 'row-spec';
+  readonly aliasSource: NonExhaustive<'projection' | 'row-spec'>;
 }
 
 const WIRE_PREVIEW_LIMIT = 100;
@@ -326,6 +327,35 @@ async function decodeField(
  * - **Mid-flight aborts** race the per-cell `Promise.all` against the signal so the runtime returns promptly even when codec bodies ignore it. In-flight bodies that ignore the signal complete in the background (cooperative cancellation).
  * - Existing structured envelopes (any dotted-code error passing `isStructuredError`, e.g. `RUNTIME.DECODE_FAILED`) from codec bodies pass through unchanged (no double wrap).
  */
+function missingAliasError(
+  source: DecodeContext['aliasSource'],
+  alias: string,
+  aliases: ReadonlyArray<string>,
+  row: Record<string, unknown>,
+) {
+  switch (source) {
+    case 'row-spec':
+      return runtimeError(
+        'RUNTIME.RAW_ROW_COLUMN_MISSING',
+        `Raw statement result has no column "${alias}", which its row spec declares`,
+        { column: alias, declaredColumns: aliases, resultColumns: Object.keys(row) },
+      );
+    case 'projection':
+      return runtimeError('RUNTIME.DECODE_FAILED', `Row missing projection alias "${alias}"`, {
+        alias,
+        expectedAliases: aliases,
+        presentKeys: Object.keys(row),
+      });
+    default:
+      return runtimeError('RUNTIME.DECODE_FAILED', `Row missing column "${alias}"`, {
+        alias,
+        aliasSource: source,
+        expectedAliases: aliases,
+        presentKeys: Object.keys(row),
+      });
+  }
+}
+
 export async function decodeRow(
   row: Record<string, unknown>,
   decodeCtx: DecodeContext,
@@ -340,21 +370,7 @@ export async function decodeRow(
   if (decodeCtx.aliases !== undefined) {
     for (const alias of decodeCtx.aliases) {
       if (!Object.hasOwn(row, alias)) {
-        throw decodeCtx.aliasSource === 'row-spec'
-          ? runtimeError(
-              'RUNTIME.RAW_ROW_COLUMN_MISSING',
-              `Raw statement result has no column "${alias}", which its row spec declares`,
-              {
-                column: alias,
-                declaredColumns: decodeCtx.aliases,
-                resultColumns: Object.keys(row),
-              },
-            )
-          : runtimeError('RUNTIME.DECODE_FAILED', `Row missing projection alias "${alias}"`, {
-              alias,
-              expectedAliases: decodeCtx.aliases,
-              presentKeys: Object.keys(row),
-            });
+        throw missingAliasError(decodeCtx.aliasSource, alias, decodeCtx.aliases, row);
       }
     }
   }

@@ -38,7 +38,7 @@ const controlAdapter = new MongoControlAdapterImpl();
  * `MongoFamilyInstance` whose stack has **no codec runtime
  * instances loaded** (no `extensions`, no `controlStack`).
  *
- * Both markers advance because rehydrated ops carry every byte they
+ * Both signatures advance because rehydrated ops carry every byte they
  * need to execute — JSON Schema fragments, index keys, collection
  * options — inline. Apply-time never consults a codec runtime.
  *
@@ -116,7 +116,7 @@ function appContract(): MongoContract {
       },
       storageHash: coreHash('tc18-app-contract'),
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('tc18-app-profile'),
     meta: {},
@@ -153,7 +153,7 @@ function extContract(): MongoContract {
       },
       storageHash: coreHash('tc18-ext-contract'),
     },
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash('tc18-ext-profile'),
     meta: {},
@@ -272,10 +272,10 @@ describe('codec-rehydration guardrail', { timeout: timeouts.spinUpMongoMemorySer
       expect(result.ok).toBe(true);
       if (!result.ok) throw new Error('unreachable');
 
-      const markers = await controlAdapter.readAllMarkers(new MongoControlDriver(db, client));
-      expect(markers.size).toBe(2);
-      expect(markers.get(APP_SPACE_ID)?.storageHash).toBe(app.storage.storageHash);
-      expect(markers.get(EXT_SPACE)?.storageHash).toBe(ext.storage.storageHash);
+      const signatures = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
+      expect(signatures.size).toBe(2);
+      expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe(app.storage.storageHash);
+      expect(signatures.get(EXT_SPACE)?.storageHash).toBe(ext.storage.storageHash);
     } finally {
       await driver.close();
     }

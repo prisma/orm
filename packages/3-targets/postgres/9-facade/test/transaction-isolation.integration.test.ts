@@ -19,7 +19,7 @@ describe.each(['pooled', 'serverless'] as const)(
         const pool = new pg.Pool({ connectionString: database.connectionString, max: 1 });
         const options = {
           contract,
-          verifyMarker: false as const,
+          verifyContractSignature: false as const,
           transactionOptions: { isolationLevel: 'ReadCommitted' as const },
         };
         const db =

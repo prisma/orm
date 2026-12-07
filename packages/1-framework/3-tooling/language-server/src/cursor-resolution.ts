@@ -1,5 +1,6 @@
 import type { Binder, PslSymbol, Resolution } from '@internal/psl-parser';
 import type { SyntaxNode, SyntaxToken } from '@internal/psl-parser/syntax';
+import type { FutureCase } from '@internal/utils/types';
 
 export interface ResolvedNode {
   readonly node: SyntaxNode;
@@ -24,7 +25,7 @@ export function resolvedNodeAt(token: SyntaxToken, binder: Binder): ResolvedNode
 }
 
 /** A symbol of a kind this release declares. */
-export type DeclaredPslSymbol = Exclude<PslSymbol, { readonly kind: '%future added value' }>;
+export type DeclaredPslSymbol = Exclude<PslSymbol, { readonly kind: FutureCase }>;
 
 export function pslSymbolOf(resolution: Resolution): DeclaredPslSymbol | undefined {
   switch (resolution.kind) {
@@ -44,7 +45,9 @@ export function pslSymbolOf(resolution: Resolution): DeclaredPslSymbol | undefin
     case 'function':
     case 'constant':
     case 'unresolved':
-    case '%future added value':
+      return undefined;
+    default:
+      resolution.kind satisfies FutureCase;
       return undefined;
   }
 }

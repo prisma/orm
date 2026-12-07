@@ -305,7 +305,7 @@ export function refuseDeclaredExtensionTargetMismatch<
 }
 
 /**
- * Refuse an application contract emitted for another target than the config's, for example a `contract.json` left from before the project moved from MySQL to MariaDB. No hash covers the target, so its storage hash can still match the database's marker; this check is what stops a command from signing or migrating the database with it.
+ * Refuse an application contract emitted for another target than the config's, for example a `contract.json` left from before the project moved from MySQL to MariaDB. No hash covers the target, so its storage hash can still match the database's signature; this check is what stops a command from signing or migrating the database with it.
  */
 export function refuseAppContractTargetMismatch<TFamilyId extends string, TTargetId extends string>(
   inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
@@ -473,8 +473,8 @@ export async function buildReadAggregate(
       readonly accessChangesOf: (
         operations: readonly MigrationPlanOperation[],
       ) => readonly MigrationAccessChange[];
-      /** Where the family keeps its markers, which an unreadable marker's error names. */
-      readonly markerLocation: string;
+      /** Where the family keeps its signatures, which an unreadable signature's error names. */
+      readonly signatureLocation: string;
       /** Where the database records its config, which unreadable policies' error names. */
       readonly databaseConfigLocation: string;
       /** The family's contract reader, for a command that reads a stored contract it holds. */
@@ -547,7 +547,7 @@ export async function buildReadAggregate(
       storageNameOf: (operation: MigrationPlanOperation) => familyInstance.storageNameOf(operation),
       accessChangesOf: (operations: readonly MigrationPlanOperation[]) =>
         familyInstance.accessChangesOf(operations),
-      markerLocation: familyInstance.markerLocation,
+      signatureLocation: familyInstance.signatureLocation,
       databaseConfigLocation: familyInstance.databaseConfigLocation,
       deserializeContract,
       contractRefusal,

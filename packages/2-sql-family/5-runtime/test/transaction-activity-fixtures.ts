@@ -5,7 +5,7 @@ import type {
   RuntimeMode,
 } from '@internal/framework-components/runtime';
 import {
-  type MarkerReadResult,
+  type ContractSignatureReadResult,
   RawQueryAst,
   type SqlDriver,
   type SqlTransaction,
@@ -165,7 +165,7 @@ export interface SetupOptions {
   readonly failures?: DriverFailures;
   readonly activityFinalized?: SqlMiddleware['activityFinalized'];
   readonly beforeHookFailure?: Error;
-  readonly readMarker?: () => Promise<MarkerReadResult>;
+  readonly readSignature?: () => Promise<ContractSignatureReadResult>;
   readonly log?: Log;
   readonly mode?: RuntimeMode;
   /** Middleware registered after the recorder. */
@@ -187,12 +187,12 @@ export function createSetup(options: SetupOptions = {}) {
       ? recorderWithoutFinalized
       : { ...recorderWithoutFinalized, activityFinalized: recordFinalized };
   const stubAdapter = createStubAdapter();
-  const { readMarker } = options;
+  const { readSignature } = options;
   const adapter = {
     ...stubAdapter,
     __codecs: [...stubAdapter.__codecs, failingDecodeCodec, doublingCodec],
     profile:
-      readMarker === undefined ? stubAdapter.profile : { ...stubAdapter.profile, readMarker },
+      readSignature === undefined ? stubAdapter.profile : { ...stubAdapter.profile, readSignature },
   };
   const stack = createSqlExecutionStack({
     target: createTestTargetDescriptor(),
@@ -204,7 +204,7 @@ export function createSetup(options: SetupOptions = {}) {
     stackInstance: instantiateExecutionStack(stack),
     context: createTestContext(testContract, adapter),
     driver,
-    verifyMarker: readMarker === undefined ? false : 'onFirstUse',
+    verifyContractSignature: readSignature === undefined ? false : 'onFirstUse',
     middleware: [middleware, ...(options.middleware ?? [])],
     ...(options.log ? { log: options.log } : {}),
     ...(options.mode ? { mode: options.mode } : {}),

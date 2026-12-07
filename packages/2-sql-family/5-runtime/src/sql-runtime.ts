@@ -29,8 +29,8 @@ import type {
   Adapter,
   AnyQueryAst,
   ContractCodecRegistry,
+  ContractSignatureReadResult,
   LoweredStatement,
-  MarkerReadResult,
   PreparedExecuteRequest,
   SqlCodecCallContext,
   SqlConnection,
@@ -87,6 +87,7 @@ import { runBeforeCompileChain } from './middleware/before-compile-chain';
 import type { SqlMiddleware, SqlMiddlewareContext } from './middleware/sql-middleware';
 import { buildBindSiteParams } from './prepared/bind-site-params';
 import { encodePreparedParams, resolvePreparedSlotValues } from './prepared/encode-prepared';
+import { assertListParametersAvailable } from './prepared/list-parameters';
 import {
   type PreparedStatementExecuteTarget,
   preparedStatementExecute,
@@ -114,7 +115,7 @@ import type {
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
   TelemetryOutcome,
-  VerifyMarkerOption,
+  VerifyContractSignatureOption,
 } from './runtime-spi';
 import {
   type OpenTransaction,
@@ -143,7 +144,7 @@ export type Log = RuntimeLog;
 export type CloseRefusal = 'when-idle' | 'at-once';
 
 export interface RuntimeExecutionOptions {
-  readonly verifyMarker?: VerifyMarkerOption;
+  readonly verifyContractSignature?: VerifyContractSignatureOption;
   readonly middleware?: readonly SqlMiddleware[];
   readonly mode?: RuntimeMode;
   readonly log?: Log;
@@ -219,7 +220,7 @@ export interface TransactionContext extends RuntimeQueryable {
   transaction<R>(fn: (tx: TransactionContext) => PromiseLike<R>): Promise<R>;
 }
 
-export type { RuntimeTelemetryEvent, TelemetryOutcome, VerifyMarkerOption };
+export type { RuntimeTelemetryEvent, TelemetryOutcome, VerifyContractSignatureOption };
 
 interface PendingTelemetryData {
   readonly lane: string;
@@ -306,9 +307,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   private readonly contractCodecs: ContractCodecRegistry;
   private readonly codecDescriptors: CodecDescriptorRegistry;
   private readonly sqlCtx: ActivityContextFields<SqlMiddlewareContext>;
-  private readonly verifyMarkerOption: VerifyMarkerOption;
-  // Memoises the first verifyMarker() call so concurrent first calls share one read and one log line; a read that fails counts as that call and is not retried, except that a connection error clears it so the next call reads again. `null` until the first call; pre-resolved when `verifyMarkerOption === false`.
-  private verifyMarkerPromise: Promise<void> | null;
+  private readonly verifyContractSignatureOption: VerifyContractSignatureOption;
+  // Memoises the first verifyContractSignature() call so concurrent first calls share one read and one log line; a read that fails counts as that call and is not retried, except that a connection error clears it so the next call reads again. `null` until the first call; pre-resolved when `verifyContractSignatureOption === false`.
+  private verifyContractSignaturePromise: Promise<void> | null;
   private closePromise: Promise<void> | null;
   private readonly ownsDriver: boolean;
   private readonly closeRefusal: CloseRefusal;
@@ -360,7 +361,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       context,
       adapter,
       driver,
-      verifyMarker,
+      verifyContractSignature,
       middleware,
       mode,
       log,
@@ -394,7 +395,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     warnOfCapabilitiesNotProvided(
       context.contract,
       { adapter: adapter.profile, driver },
-      { log: sqlCtx.log, ...ifDefined('verifyMarker', verifyMarker) },
+      { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
     );
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
@@ -405,10 +406,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     this.contractCodecs = context.contractCodecs;
     this.codecDescriptors = context.codecDescriptors;
     this.sqlCtx = sqlCtx;
-    this.verifyMarkerOption = verifyMarker ?? 'onFirstUse';
+    this.verifyContractSignatureOption = verifyContractSignature ?? 'onFirstUse';
     this.closeRefusal = closeRefusal ?? 'when-idle';
     this.codecRegistryValidated = false;
-    this.verifyMarkerPromise = this.verifyMarkerOption === false ? Promise.resolve() : null;
+    this.verifyContractSignaturePromise =
+      this.verifyContractSignatureOption === false ? Promise.resolve() : null;
     this.closePromise = null;
     this.ownsDriver = ownsDriver ?? true;
     this._pendingTelemetry = null;
@@ -826,7 +828,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Returns a raw driver connection, after the contract marker check has finished through the driver; the check only logs, so a marker that cannot be read never stops the connection being taken; when the check's read fails with a connection error, this rejects with that error and takes no connection. Every connection the runtime or a subclass holds must come from here, so the check never waits for a connection its caller holds. SQL issued on it runs below the middleware/codec/telemetry pipeline. It carries its own lifecycle (`release`/`destroy`/`beginTransaction`); the caller owns disposal. It follows the runtime's close rule for connections: see {@link Runtime.close}. Pass the `activityParent` of the activity it is acquired for, so it is admitted after `close()` while that activity is open.
+   * Returns a raw driver connection, after the contract signature check has finished through the driver; the check only logs, so a signature that cannot be read never stops the connection being taken; when the check's read fails with a connection error, this rejects with that error and takes no connection. Every connection the runtime or a subclass holds must come from here, so the check never waits for a connection its caller holds. SQL issued on it runs below the middleware/codec/telemetry pipeline. It carries its own lifecycle (`release`/`destroy`/`beginTransaction`); the caller owns disposal. It follows the runtime's close rule for connections: see {@link Runtime.close}. Pass the `activityParent` of the activity it is acquired for, so it is admitted after `close()` while that activity is open.
    */
   protected async acquireRawConnection(
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
@@ -834,7 +836,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const endOperation = this.beginOperation(this.driver, options);
     let connection: SqlConnection;
     try {
-      await this.ensureMarkerChecked();
+      await this.ensureSignatureChecked();
       connection = await this.driver.acquireConnection();
     } finally {
       endOperation();
@@ -877,15 +879,17 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     this.familyAdapter.validatePlan(exec, this.contract);
     this._pendingTelemetry = null;
     this._telemetryCache = null;
-    await this.ensureMarkerChecked();
+    await this.ensureSignatureChecked();
   }
 
-  private ensureMarkerChecked(): Promise<void> {
-    this.verifyMarkerPromise ??= this.verifyMarker().catch((error: unknown) => {
-      this.verifyMarkerPromise = null;
-      throw error;
-    });
-    return this.verifyMarkerPromise;
+  private ensureSignatureChecked(): Promise<void> {
+    this.verifyContractSignaturePromise ??= this.verifyContractSignature().catch(
+      (error: unknown) => {
+        this.verifyContractSignaturePromise = null;
+        throw error;
+      },
+    );
+    return this.verifyContractSignaturePromise;
   }
 
   // An open activity handle on the runtime is runtime work in flight until its end().
@@ -1175,6 +1179,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     callback: PrepareCallback<D, Row>,
   ): Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>> {
     this.ensureCodecRegistryValidated();
+    assertListParametersAvailable(declaration, this.contract);
 
     const bindSiteParams = buildBindSiteParams(declaration);
 
@@ -1607,29 +1612,29 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
   }
 
-  private async verifyMarker(): Promise<void> {
+  private async verifyContractSignature(): Promise<void> {
     const expectedStorageHash = this.contract.storage.storageHash;
     const expectedProfileHash = this.contract.profileHash ?? null;
     const expected = { storageHash: expectedStorageHash, profileHash: expectedProfileHash };
 
-    let readResult: MarkerReadResult;
+    let readResult: ContractSignatureReadResult;
     try {
-      readResult = await this.familyAdapter.markerReader.readMarker(this.driver);
+      readResult = await this.familyAdapter.signatureReader.readSignature(this.driver);
     } catch (error) {
       const unreachable = unreachableDatabaseError(error);
       if (unreachable !== undefined) {
         throw unreachable;
       }
-      const corrupt = isStructuredError(error) && error.code === 'CONTRACT.MARKER_ROW_CORRUPT';
+      const corrupt = isStructuredError(error) && error.code === 'CONTRACT.SIGNATURE_ROW_CORRUPT';
       this.sqlCtx.log.warn({
-        code: corrupt ? 'CONTRACT.MARKER_ROW_CORRUPT' : 'CONTRACT.MARKER_READ_FAILED',
-        scope: 'marker-verification',
+        code: corrupt ? 'CONTRACT.SIGNATURE_ROW_CORRUPT' : 'CONTRACT.SIGNATURE_READ_FAILED',
+        scope: 'contract-signature-verification',
         expected,
         actual: null,
         message: corrupt
-          ? 'Contract marker in database could not be decoded'
-          : 'Contract marker could not be read from database',
-        error: describeMarkerReadError(error),
+          ? 'Contract signature in database could not be decoded'
+          : 'Contract signature could not be read from database',
+        error: describeSignatureReadError(error),
       });
       return;
     }
@@ -1637,7 +1642,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (readResult.kind === 'earlier-release') {
       this.sqlCtx.log.warn({
         code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        scope: 'marker-verification',
+        scope: 'contract-signature-verification',
         expected,
         actual: null,
         message:
@@ -1648,27 +1653,28 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     if (readResult.kind !== 'present') {
       this.sqlCtx.log.warn({
-        code: 'CONTRACT.MARKER_MISSING',
-        scope: 'marker-verification',
+        code: 'CONTRACT.SIGNATURE_MISSING',
+        scope: 'contract-signature-verification',
         expected,
         actual: null,
-        message: 'Contract marker not found in database',
+        message: 'Contract signature not found in database',
       });
       return;
     }
 
-    const marker = readResult.record;
-    const storageHashMatch = marker.storageHash === expectedStorageHash;
+    const signature = readResult.record;
+    const storageHashMatch = signature.storageHash === expectedStorageHash;
     const profileHashMatch =
-      expectedProfileHash === null || marker.profileHash === expectedProfileHash;
+      expectedProfileHash === null || signature.profileHash === expectedProfileHash;
 
     if (!storageHashMatch || !profileHashMatch) {
       this.sqlCtx.log.warn({
-        code: 'CONTRACT.MARKER_MISMATCH',
-        scope: 'marker-verification',
+        code: 'CONTRACT.SIGNATURE_MISMATCH',
+        scope: 'contract-signature-verification',
         expected,
-        actual: { storageHash: marker.storageHash, profileHash: marker.profileHash ?? null },
-        message: 'Contract marker hash does not match runtime contract',
+        actual: { storageHash: signature.storageHash, profileHash: signature.profileHash ?? null },
+        message:
+          'The database is signed with a different contract than the one this client was built with',
       });
     }
   }
@@ -1730,14 +1736,16 @@ function isConnectionFailure(error: unknown): error is Error {
   );
 }
 
-/** The driver's error when the marker read failed because the database could not be reached, unwrapped from the `CONTRACT.MARKER_READ_FAILED` the marker readers wrap a `SqlConnectionError` in. */
+/** The driver's error when the signature read failed because the database could not be reached, unwrapped from the `CONTRACT.SIGNATURE_READ_FAILED` the signature readers wrap a `SqlConnectionError` in. */
 function unreachableDatabaseError(error: unknown): Error | undefined {
   const driverError =
-    isStructuredError(error) && error.code === 'CONTRACT.MARKER_READ_FAILED' ? error.cause : error;
+    isStructuredError(error) && error.code === 'CONTRACT.SIGNATURE_READ_FAILED'
+      ? error.cause
+      : error;
   return isConnectionFailure(driverError) ? driverError : undefined;
 }
 
-function describeMarkerReadError(error: unknown): {
+function describeSignatureReadError(error: unknown): {
   readonly message: string;
   readonly code?: string;
   readonly why?: string;

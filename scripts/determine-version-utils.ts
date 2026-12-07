@@ -42,9 +42,21 @@ export function computeNextReleaseVersion(current: string): string {
   return computeNextMinor(current);
 }
 
-export interface VersionResult {
+/**
+ * The dist-tag a release is published under. A release never moves `latest`: the promotion
+ * workflow (`.github/workflows/promote.yml`) moves it once the products that depend on each
+ * other are all released (docs/oss/releasing.md).
+ */
+export const RELEASE_TAG = 'next';
+
+export interface DevBuild {
   version: string;
   tag: string;
+}
+
+export interface VersionResult extends DevBuild {
+  /** Whether the run publishes a release: the version check, release notes and GitHub Release apply. */
+  release: boolean;
   devVersion?: string;
 }
 
@@ -54,10 +66,10 @@ export type PreviousVersionLookup =
 
 /**
  * The publish plan for a push to `main`. A changed root version means
- * the push is a release bump: publish `<base>` under `latest`, plus a
- * development build follow-up so the `dev` dist-tag never falls behind
- * `latest`. An unchanged (or unreadable — a transient git error must
- * never silently promote to `latest`) previous version means the usual
+ * the push is a release bump: publish `<base>` under `RELEASE_TAG`, plus a
+ * development build follow-up so the `dev` dist-tag is on a build of the
+ * release. An unchanged (or unreadable — a transient git error must
+ * never silently publish a release) previous version means the usual
  * dev-only publish. Adopted from prisma/composer#241.
  */
 export function planPushPublish(
@@ -69,19 +81,20 @@ export function planPushPublish(
   if (isReleaseBump) {
     return {
       version: base,
-      tag: 'latest',
+      tag: RELEASE_TAG,
+      release: true,
       devVersion: composeDevVersion(base, latestDevVersion).version,
     };
   }
-  return composeDevVersion(base, latestDevVersion);
+  return { ...composeDevVersion(base, latestDevVersion), release: false };
 }
 
 /**
- * The publish plan for a `workflow_dispatch`. A real (non-dry-run)
- * `latest` dispatch is the recovery path for a failed release publish,
- * so it carries the same development build follow-up as a release push —
- * recovering the release must also recover the `dev` dist-tag.
- * Dry runs and non-`latest` dispatches publish only the requested tag.
+ * The publish plan for a `workflow_dispatch`. A `RELEASE_TAG` dispatch is a
+ * release run, the recovery path for a failed release publish, so a real one
+ * carries the same development build follow-up as a release push. `latest`
+ * is refused: only the promotion workflow moves it. Any other tag publishes
+ * only that tag.
  */
 export function planDispatchPublish(
   base: string,
@@ -89,14 +102,18 @@ export function planDispatchPublish(
   isDryRun: boolean,
   latestDevVersion: string | undefined,
 ): VersionResult {
-  if (tag === 'latest' && !isDryRun) {
-    return {
-      version: base,
-      tag,
-      devVersion: composeDevVersion(base, latestDevVersion).version,
-    };
+  if (tag === 'latest') {
+    throw new Error(
+      `A publish never moves the latest dist-tag. To publish release ${base}, dispatch with dist-tag=${RELEASE_TAG}; to move latest to it, run the "Promote a release to latest" workflow (docs/oss/releasing.md).`,
+    );
   }
-  return { version: base, tag };
+  if (tag !== RELEASE_TAG) return { version: base, tag, release: false };
+  return {
+    version: base,
+    tag,
+    release: true,
+    ...(isDryRun ? {} : { devVersion: composeDevVersion(base, latestDevVersion).version }),
+  };
 }
 
 /**
@@ -110,7 +127,7 @@ export function planDispatchPublish(
 export function composeDevVersion(
   baseVersion: string,
   latestDevVersion: string | undefined,
-): VersionResult {
+): DevBuild {
   const upcoming = upcomingRootVersion(baseVersion);
   const latest = latestDevVersion === undefined ? undefined : parseVersion(latestDevVersion);
   const buildNumber =

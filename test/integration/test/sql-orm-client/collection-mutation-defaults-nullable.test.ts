@@ -38,7 +38,7 @@ function pslContract() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresPack,
       composedExtensionPackRefs: [],
       createNamespace: postgresCreateNamespace,
@@ -58,10 +58,7 @@ function pslContract() {
   );
   return serializer.deserializeContract({
     ...json,
-    requiredCapabilities: {
-      ...json.requiredCapabilities,
-      db: { ...json.requiredCapabilities['db'], returning: true },
-    },
+    requiredCapabilities: [...new Set([...json.requiredCapabilities, 'db.returning'])].sort(),
   });
 }
 

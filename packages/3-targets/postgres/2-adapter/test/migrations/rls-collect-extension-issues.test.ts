@@ -128,7 +128,7 @@ function buildContract(policies: readonly PostgresRlsPolicy[]): Contract<SqlStor
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    requiredCapabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

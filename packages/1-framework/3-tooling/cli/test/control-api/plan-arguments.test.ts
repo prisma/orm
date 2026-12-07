@@ -31,6 +31,7 @@ const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
 const C = 'c'.repeat(64);
 const OFF_GRAPH = 'd'.repeat(64);
+const MIGRATION_DIR_RESOLUTION = { cwd: '/project', spaceMigrationsDir: '/project/migrations/app' };
 
 let counter = 0;
 
@@ -87,6 +88,7 @@ async function resolvedStart(
 ): Promise<string | null> {
   if (argument.kind !== 'reference') throw new Error(`not a reference: ${argument.kind}`);
   const resolved = await resolveFromForPlan({
+    migrationDirResolution: MIGRATION_DIR_RESOLUTION,
     optionsFrom: argument.reference,
     space: aggregateSpace,
   });
@@ -163,7 +165,7 @@ describe('migrationPlanArguments names a --from migration plan resolves to the i
     expect(await resolvedStart(aggregateSpace, fromOf(aggregateSpace, start, end))).toBe(startsAt);
   });
 
-  it('offers @empty only as a choice for a database with no marker and no migrations, which may need adopting', async () => {
+  it('offers @empty only as a choice for a database with no signature and no migrations, which may need adopting', async () => {
     const aggregateSpace = space([]);
     const argument = fromOf(aggregateSpace, { kind: 'unmarked' });
     expect(argument).toMatchObject({
@@ -176,7 +178,7 @@ describe('migrationPlanArguments names a --from migration plan resolves to the i
     );
   });
 
-  it('names the db sign it is given in the choice for a database with no marker and no migrations', () => {
+  it('names the db sign it is given in the choice for a database with no signature and no migrations', () => {
     const aggregateSpace = space([]);
     expect(
       migrationPlanArguments(
@@ -220,7 +222,11 @@ describe('migrationPlanArguments names a --from migration plan resolves to the i
     expect(fromOf(aggregateSpace, { kind: 'contract', hash: OFF_GRAPH })).toMatchObject({
       kind: 'none',
     });
-    const resolved = await resolveFromForPlan({ optionsFrom: OFF_GRAPH, space: aggregateSpace });
+    const resolved = await resolveFromForPlan({
+      migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+      optionsFrom: OFF_GRAPH,
+      space: aggregateSpace,
+    });
     expect(resolved.ok).toBe(false);
   });
 });
@@ -253,7 +259,11 @@ describe('the choice where the database is cannot be read names --from values mi
     const argument = fromOf(aggregateSpace, { kind: 'unknown', reason: 'Unread' });
     expect(argument).toEqual({ kind: 'ambiguous', reason: 'Unread', candidates });
     for (const candidate of candidates) {
-      const resolved = await resolveFromForPlan({ optionsFrom: candidate, space: aggregateSpace });
+      const resolved = await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+        optionsFrom: candidate,
+        space: aggregateSpace,
+      });
       expect(resolved.ok, candidate).toBe(true);
     }
   });
@@ -324,7 +334,14 @@ describe('migrationPlanTo names a --to migration plan resolves to the intended e
     expect(
       migrationPlanTo(planSpaceOf(aggregateSpace), { kind: 'contract', hash: OFF_GRAPH }),
     ).toMatchObject({ kind: 'none' });
-    expect((await resolveToForPlan(OFF_GRAPH, { space: aggregateSpace })).ok).toBe(false);
+    expect(
+      (
+        await resolveToForPlan(OFF_GRAPH, {
+          space: aggregateSpace,
+          migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+        })
+      ).ok,
+    ).toBe(false);
   });
 
   it.each<{ readonly name: string; readonly end: PlanEnd; readonly endsAt: string }>([
@@ -334,7 +351,10 @@ describe('migrationPlanTo names a --to migration plan resolves to the intended e
     const aggregateSpace = space([pkg(E, A)], { production: ref(B) });
     const argument = migrationPlanTo(planSpaceOf(aggregateSpace), end);
     if (argument.kind !== 'reference') throw new Error(`not a reference: ${argument.kind}`);
-    const resolved = await resolveToForPlan(argument.reference, { space: aggregateSpace });
+    const resolved = await resolveToForPlan(argument.reference, {
+      space: aggregateSpace,
+      migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+    });
     expect(resolved.ok && resolved.value.hash).toBe(endsAt);
   });
 
@@ -349,7 +369,14 @@ describe('migrationPlanTo names a --to migration plan resolves to the intended e
     expect(
       migrationPlanTo(planSpaceOf(aggregateSpace), { kind: 'ref', name: 'blank' }),
     ).toMatchObject({ kind: 'none' });
-    expect((await resolveToForPlan('blank', { space: aggregateSpace })).ok).toBe(false);
+    expect(
+      (
+        await resolveToForPlan('blank', {
+          space: aggregateSpace,
+          migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+        })
+      ).ok,
+    ).toBe(false);
   });
 
   it('names none for the empty contract, which migration plan refuses', async () => {
@@ -357,7 +384,14 @@ describe('migrationPlanTo names a --to migration plan resolves to the intended e
     expect(
       migrationPlanTo(planSpaceOf(aggregateSpace), { kind: 'contract', hash: E }),
     ).toMatchObject({ kind: 'none' });
-    expect((await resolveToForPlan('@empty', { space: aggregateSpace })).ok).toBe(false);
+    expect(
+      (
+        await resolveToForPlan('@empty', {
+          space: aggregateSpace,
+          migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+        })
+      ).ok,
+    ).toBe(false);
   });
 });
 
@@ -372,7 +406,11 @@ describe('migrationPlanFromRun names the start a run of migration plan resolved'
     { name: 'from the db ref on the graph', packages: () => [pkg(E, A)], refs: { db: ref(A) } },
   ])('$name', async ({ packages, refs }) => {
     const aggregateSpace = space(packages(), refs);
-    const run = await resolveFromForPlan({ optionsFrom: undefined, space: aggregateSpace });
+    const run = await resolveFromForPlan({
+      migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+      optionsFrom: undefined,
+      space: aggregateSpace,
+    });
     if (!run.ok) throw run.failure;
     const resolution: FromResolution = run.value;
     const argument = migrationPlanFromRun(undefined, resolution);
@@ -521,10 +559,10 @@ describe('migrationPlanForDatabase', () => {
   it('says when the plan starts past migrations the database has not applied', () => {
     expect(
       [at(A), at(B), null, at(E)].map(
-        (marker) =>
+        (signature) =>
           migrationPlanForDatabase(
             { graph, refs, emittedHash: C },
-            marker,
+            signature,
             { kind: 'emitted' },
             '{bin} db sign',
           ).startsAfterUnapplied,

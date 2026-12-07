@@ -14,8 +14,8 @@ function familyRecording(policies: unknown) {
       reads.push('config');
       return { policies };
     },
-    readMarker: async () => {
-      reads.push('marker');
+    readSignature: async () => {
+      reads.push('signature');
       return null;
     },
   } as unknown as SqlControlFamilyInstance;
@@ -23,7 +23,7 @@ function familyRecording(policies: unknown) {
 }
 
 describe('checkDatabasePoliciesHeld', () => {
-  it("passes when the database's config still records the policies checked, reading no marker", async () => {
+  it("passes when the database's config still records the policies checked, reading no signature", async () => {
     const { family, reads } = familyRecording(undefined);
 
     const result = await checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES);
@@ -37,7 +37,7 @@ describe('checkDatabasePoliciesHeld', () => {
     const result = await checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES);
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'databasePolicies',
         checkedDatabasePolicies: DEFAULT_DATABASE_POLICIES,

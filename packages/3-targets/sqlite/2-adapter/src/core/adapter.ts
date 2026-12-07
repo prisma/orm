@@ -41,7 +41,11 @@ import type {
   UpdateAst,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs, isDdlNode } from '@internal/sql-relational-core/ast';
+import {
+  collectOrderedParamRefs,
+  isDdlNode,
+  isMembershipInArray,
+} from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import type { SqliteCodecDescriptorRegistry } from '@internal/target-sqlite/codec-descriptor';
 import type { SqliteCodecRegistry } from '@internal/target-sqlite/codecs';
@@ -95,8 +99,8 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
       id: profileId ?? 'sqlite/default@1',
       target: 'sqlite',
       capabilities: sqliteAdapterCapabilities,
-      readMarker: (queryable: SqlQueryable) =>
-        controlAdapter.readMarkerDiscriminated(
+      readSignature: (queryable: SqlQueryable) =>
+        controlAdapter.readSignatureDiscriminated(
           {
             familyId: 'sql',
             targetId: 'sqlite',
@@ -577,6 +581,13 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
     if (expr.op === 'notIn') {
       return 'TRUE';
     }
+  }
+  if (isMembershipInArray(expr)) {
+    throw structuredError(
+      'RUNTIME.AST_UNSUPPORTED',
+      'SQLite has no arrays, so `in` and `notIn` take a fixed list of values or a subquery, not a list expression such as a list parameter',
+      { meta: { target: 'sqlite', feature: 'membership-in-array' } },
+    );
   }
 
   const leftExpr = expr.left;

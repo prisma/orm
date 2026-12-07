@@ -7,6 +7,7 @@ import type {
 import type { DataTypeParamsProblem } from '@internal/framework-components/codec';
 import type { GeneratorPhase } from '@internal/framework-components/components';
 import type { FieldOwner, MongoContractRefusal } from '@internal/mongo-contract';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 
 /** The part of a definition a refusal is about, by names and positions the definition carries. */
 export type RefusalKey =
@@ -36,10 +37,10 @@ export type BaseKey = Extract<RefusalKey, { readonly kind: 'base' }>;
 export type CollectionSettingsKey = Extract<RefusalKey, { readonly kind: 'collectionSettings' }>;
 
 /** What a variant's restatement of a base field changes, which the collection's validator, written from the base, would refuse. */
-export type RestatedFieldDifference = 'storedName' | 'type' | 'nullable' | 'many' | (string & {});
+export type RestatedFieldDifference = NonExhaustive<'storedName' | 'type' | 'nullable' | 'many'>;
 
 /** What a definition names with a name that cannot be an object's own key. */
-export type UnsupportedNameSubject =
+export type UnsupportedNameSubject = NonExhaustive<
   | 'model'
   | 'valueObject'
   | 'enum'
@@ -47,11 +48,12 @@ export type UnsupportedNameSubject =
   | 'root'
   | 'field'
   | 'valueObjectField'
-  | 'relation';
+  | 'relation'
+>;
 
-export type CollectionSetting = 'indexes' | 'collectionOptions' | 'controlPolicy';
+export type CollectionSetting = NonExhaustive<'indexes' | 'collectionOptions' | 'controlPolicy'>;
 
-export type IndexShapeRule =
+export type IndexShapeRule = NonExhaustive<
   | 'unique-wildcard'
   | 'wildcard-with-type'
   | 'hashed-several-fields'
@@ -59,10 +61,10 @@ export type IndexShapeRule =
   | 'projection-without-wildcard'
   | 'collation-without-locale'
   | 'second-text-index'
-  | (string & {});
+>;
 
 /** Why the builder refuses part of a definition, keyed by the part. Each source words the refusal itself. */
-export type BuildRefusal =
+export type BuildRefusal = NonExhaustive<
   | { readonly kind: 'duplicateModel'; readonly key: ModelKey }
   | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey }
   | {
@@ -257,8 +259,9 @@ export type BuildRefusal =
       readonly kind: 'validator';
       readonly key: RefusalKey | undefined;
       readonly refusal: MongoContractRefusal;
-    }
-  | { readonly kind: '%future added value'; readonly key: RefusalKey | undefined };
+    },
+  'kind'
+>;
 
 /** Something the builder accepts but the author probably did not mean, or a warning the source collected. */
 export type BuildWarning = { readonly kind: 'source'; readonly warning: AuthoringWarning };
@@ -286,7 +289,7 @@ export function validatorRefusalKey(refusal: MongoContractRefusal): RefusalKey |
     case 'documentId':
       return modelFieldKey(refusal.modelName, refusal.fieldName);
     default:
-      refusal.kind satisfies '%future added value';
+      refusal.kind satisfies FutureCase;
       return undefined;
   }
 }

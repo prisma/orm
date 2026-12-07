@@ -1,3 +1,9 @@
+import { readFileSync } from 'node:fs';
+import {
+  createSqlOperationRegistry,
+  type SqlOperationDescriptors,
+  type SqlQueryOperations,
+} from '@internal/sql-operations';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AndExpr,
@@ -11,20 +17,29 @@ import {
   OperationExpr,
   OrExpr,
   ParamRef,
+  PreparedParamRef,
   SelectAst,
   SubqueryExpr,
   TableSource,
 } from '../src/ast/types';
 import type { ScopeField } from '../src/expression';
 import { ExpressionImpl } from '../src/expression-impl';
-import { createFunctions, type Functions } from '../src/functions';
+import { type BuiltinFunctions, createFunctions, type Functions } from '../src/functions';
 
-const int4: ScopeField = { codecId: 'pg/int4@1', nullable: false, codec: { codecId: 'pg/int4@1' } };
-const text: ScopeField = { codecId: 'pg/text@1', nullable: false, codec: { codecId: 'pg/text@1' } };
+const int4 = {
+  codecId: 'pg/int4@1',
+  nullable: false,
+  codec: { codecId: 'pg/int4@1' },
+} satisfies ScopeField;
+const text = {
+  codecId: 'pg/text@1',
+  nullable: false,
+  codec: { codecId: 'pg/text@1' },
+} satisfies ScopeField;
 
-const topLevel = (name: string, field: ScopeField) =>
+const topLevel = <T extends ScopeField>(name: string, field: T) =>
   new ExpressionImpl(IdentifierRef.of(name), field);
-const column = (table: string, name: string, field: ScopeField) =>
+const column = <T extends ScopeField>(table: string, name: string, field: T) =>
   new ExpressionImpl(ColumnRef.of(table, name), field);
 
 const f = () => ({
@@ -43,21 +58,45 @@ const jf = () => ({
   },
 });
 
-function makeSubquery(): { buildAst(): SelectAst } {
+function makeSubquery(idNullable = false) {
   const ast = SelectAst.from(TableSource.named('posts')).addProjection(
     'id',
     ColumnRef.of('posts', 'id'),
   );
-  return { buildAst: () => ast };
+  return { buildAst: () => ast, getRowFields: () => ({ id: { ...int4, nullable: idNullable } }) };
 }
 
 const stubInferer = { inferCodec: () => 'pg/text@1' };
+const booleanCodecId = 'test/boolean@1';
+
+type BooleanCodecQC = {
+  readonly codecTypes: {
+    readonly 'test/boolean@1': { input: boolean; output: boolean; traits: 'equality' | 'boolean' };
+  };
+  readonly queryOperationTypes: Record<string, never>;
+};
+
+function settled(
+  byPackage: Readonly<Record<string, SqlOperationDescriptors>>,
+  codecs: readonly { readonly codecId: string; readonly traits: readonly string[] }[] = [],
+): SqlQueryOperations {
+  const registry = createSqlOperationRegistry();
+  for (const [packageId, operations] of Object.entries(byPackage)) {
+    for (const [name, operation] of Object.entries(operations)) {
+      registry.register(name, operation, packageId);
+    }
+  }
+  return registry.settle(codecs, 'postgres');
+}
+
+const noOperations = settled({});
+const booleanFns = createFunctions<BooleanCodecQC>(noOperations, stubInferer, booleanCodecId);
 
 describe('createFunctions', () => {
   let fns: ReturnType<typeof createFunctions>;
 
   beforeEach(() => {
-    fns = createFunctions({}, stubInferer);
+    fns = createFunctions(noOperations, stubInferer, booleanCodecId);
   });
 
   describe('comparison operators', () => {
@@ -146,7 +185,7 @@ describe('createFunctions', () => {
 
   describe('logical operators', () => {
     it('and inlines a boolean value as a literal', () => {
-      const ast = fns.and(true, fns.eq(f().id, 1)).buildAst() as AndExpr;
+      const ast = booleanFns.and(true, fns.eq(f().id, 1)).buildAst() as AndExpr;
 
       expect(ast.exprs[0]).toEqual(new LiteralExpr(true));
     });
@@ -275,12 +314,69 @@ describe('createFunctions', () => {
       expect(ast.op).toBe('notIn');
       expect(ast.right).toBeInstanceOf(SubqueryExpr);
     });
+
+    describe('with a list expression', () => {
+      const id = new ExpressionImpl(IdentifierRef.of('id'), {
+        codecId: 'pg/int4@1',
+        nullable: false,
+      } as const);
+      const ids = PreparedParamRef.of('ids', { codecId: 'pg/int4@1', many: true });
+      const listParam = () =>
+        new ExpressionImpl(ids, {
+          codecId: 'pg/int4@1',
+          nullable: false,
+          many: true,
+          elementNullable: false,
+        } as const);
+
+      it('in takes the list expression as its right operand', () => {
+        expect(fns.in(id, listParam()).buildAst()).toEqual(
+          BinaryExpr.in(IdentifierRef.of('id'), ids),
+        );
+      });
+
+      it('notIn takes the list expression as its right operand', () => {
+        expect(fns.notIn(id, listParam()).buildAst()).toEqual(
+          BinaryExpr.notIn(IdentifierRef.of('id'), ids),
+        );
+      });
+
+      it.each(['in', 'notIn'] as const)(
+        '%s refuses an expression of one value with ORM.ARGUMENT_INVALID',
+        (op) => {
+          const one = new ExpressionImpl(IdentifierRef.of('other'), {
+            codecId: 'pg/int4@1',
+            nullable: false,
+          } as const);
+          expect(() => fns[op](id, one as never)).toThrow(
+            expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID', meta: { op } }),
+          );
+        },
+      );
+
+      it('in takes a list column as its right operand', () => {
+        const name = new ExpressionImpl(IdentifierRef.of('name'), {
+          codecId: 'pg/text@1',
+          nullable: false,
+        } as const);
+        const tags = new ExpressionImpl(ColumnRef.of('posts', 'tags'), {
+          codecId: 'pg/text@1',
+          nullable: false,
+          many: true,
+        } as const);
+        expect(fns.in(name, tags).buildAst()).toEqual(
+          BinaryExpr.in(IdentifierRef.of('name'), ColumnRef.of('posts', 'tags')),
+        );
+      });
+    });
   });
 });
 
 describe('a name that is neither a built-in function nor a registered operation', () => {
   it('reads as undefined', () => {
-    expect(Reflect.get(createFunctions({}, stubInferer), 'unknownFunction')).toBeUndefined();
+    expect(
+      Reflect.get(createFunctions(noOperations, stubInferer, booleanCodecId), 'unknownFunction'),
+    ).toBeUndefined();
   });
 });
 
@@ -315,14 +411,14 @@ describe('extension functions', () => {
       },
     };
 
-    const fns = createFunctions(operations, stubInferer);
+    const fns = createFunctions(settled({ pgvector: operations }), stubInferer, booleanCodecId);
 
     const expr1 = new ExpressionImpl(ColumnRef.of('posts', 'embedding'), vectorField);
     const expr2 = new ExpressionImpl(ColumnRef.of('other', 'embedding'), vectorField);
 
     type TestQC = {
       readonly codecTypes: Record<string, { readonly input: unknown; readonly output: unknown }>;
-      readonly capabilities: Record<string, Record<string, boolean>>;
+      readonly capabilities: readonly string[];
       readonly queryOperationTypes: typeof operations;
       readonly resolvedColumnOutputTypes: Record<string, never>;
       readonly aggregateTypes: Record<string, never>;
@@ -347,7 +443,7 @@ describe('extension functions', () => {
 
 describe('parameter embedding', () => {
   it('inline literal values are embedded as ParamRef nodes', () => {
-    const fns = createFunctions({}, stubInferer);
+    const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
     const fields = f();
 
     const r1 = fns.eq(fields.id, 42);
@@ -360,12 +456,351 @@ describe('parameter embedding', () => {
   });
 
   it('expression-to-expression comparisons do not create ParamRefs', () => {
-    const fns = createFunctions({}, stubInferer);
+    const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
     const fields = jf();
 
     const result = fns.eq(fields.users.id, fields.posts.user_id);
     const ast = result.buildAst() as BinaryExpr;
     expect(ast.left).toBeInstanceOf(ColumnRef);
     expect(ast.right).toBeInstanceOf(ColumnRef);
+  });
+});
+
+describe('one operation name from two packages', () => {
+  const float8: ScopeField = { codecId: 'pg/float8@1', nullable: false };
+  const vector: ScopeField = { codecId: 'pg/vector@1', nullable: false };
+  const textList: ScopeField = { codecId: 'pg/text@1', nullable: false, many: true };
+
+  const distanceBy = (template: string) => (self: unknown, other: unknown) =>
+    new ExpressionImpl(
+      new OperationExpr({
+        method: 'distance',
+        self: (self as ExpressionImpl).buildAst(),
+        args: [(other as ExpressionImpl).buildAst()],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template },
+      }),
+      float8,
+    );
+
+  const fns = createFunctions(
+    settled({
+      postgres: {
+        distance: {
+          self: { codecId: 'pg/float8@1' },
+          impl: distanceBy('abs({{self}} - {{arg0}})'),
+        },
+        size: { self: { many: true }, impl: distanceBy('cardinality({{self}})') },
+      },
+      pgvector: {
+        distance: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('{{self}} <-> {{arg0}}') },
+        size: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('vector_dims({{self}})') },
+      },
+    }),
+    stubInferer,
+    booleanCodecId,
+  );
+  const call = (name: string, ...args: unknown[]) =>
+    (Reflect.get(fns, name) as (...args: unknown[]) => ExpressionImpl)(...args).buildAst();
+
+  it('calls the operation for the codec of the first argument', () => {
+    expect([
+      call('distance', column('t', 'a', float8), column('t', 'b', float8)),
+      call('distance', column('t', 'v', vector), column('t', 'w', vector)),
+    ]).toEqual([
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'a'),
+        args: [ColumnRef.of('t', 'b')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: 'abs({{self}} - {{arg0}})' },
+      }),
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'v'),
+        args: [ColumnRef.of('t', 'w')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: '{{self}} <-> {{arg0}}' },
+      }),
+    ]);
+  });
+
+  it('calls the operation for list fields when the first argument is a list', () => {
+    expect(call('size', column('t', 'tags', textList), column('t', 'tags', textList))).toEqual(
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'tags'),
+        args: [ColumnRef.of('t', 'tags')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: 'cardinality({{self}})' },
+      }),
+    );
+  });
+
+  it('calls the extension operation when the first argument chooses none by codec', () => {
+    expect(call('distance', column('t', 'n', int4), column('t', 'w', vector))).toEqual(
+      new OperationExpr({
+        method: 'distance',
+        self: ColumnRef.of('t', 'n'),
+        args: [ColumnRef.of('t', 'w')],
+        returns: float8,
+        lowering: { targetFamily: 'sql', template: '{{self}} <-> {{arg0}}' },
+      }),
+    );
+  });
+});
+
+describe('an extension operation called with a value first, after the target adds its name', () => {
+  const marker = (by: string) => (first: unknown) => ({
+    returnType: { codecId: 'pg/float8@1', nullable: false },
+    by,
+    first,
+  });
+  const extensionOnly = createFunctions(
+    settled({ acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } } }),
+    stubInferer,
+    booleanCodecId,
+  );
+  const afterTheTargetAddsIt = createFunctions(
+    settled({
+      postgres: { similarity: { self: { codecId: 'pg/float8@1' }, impl: marker('postgres') } },
+      acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+    }),
+    stubInferer,
+    booleanCodecId,
+  );
+  const similarity = (fns: object) =>
+    Reflect.get(fns, 'similarity') as (...args: unknown[]) => { by: string };
+
+  it('keeps calling the extension operation', () => {
+    expect([
+      similarity(extensionOnly)([1, 2, 3]),
+      similarity(afterTheTargetAddsIt)([1, 2, 3]),
+    ]).toEqual([
+      { returnType: { codecId: 'pg/float8@1', nullable: false }, by: 'acme', first: [1, 2, 3] },
+      { returnType: { codecId: 'pg/float8@1', nullable: false }, by: 'acme', first: [1, 2, 3] },
+    ]);
+  });
+
+  it('calls the target operation for a column of its codec', () => {
+    const float8: ScopeField = { codecId: 'pg/float8@1', nullable: false };
+    expect(similarity(afterTheTargetAddsIt)(column('t', 'a', float8)).by).toBe('postgres');
+  });
+
+  it('is refused when two extensions provide the name, naming what each applies to', () => {
+    const twoExtensions = createFunctions(
+      settled({
+        acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+        other: { similarity: { self: { many: true }, impl: marker('other') } },
+      }),
+      stubInferer,
+      booleanCodecId,
+    );
+
+    expect(() => similarity(twoExtensions)(3)).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        message:
+          'fns.similarity received a first argument of a number, which has no codec. Several packages provide an operation named "similarity", and fns.similarity chooses one by the codec of its first argument: they apply to codec "acme/vec@1" or list fields. Pass a column or an expression of one of those as the first argument.',
+        meta: {
+          helper: 'similarity',
+          argument: 'first',
+          received: 'a number, which has no codec',
+          appliesTo: ['codec "acme/vec@1"', 'list fields'],
+        },
+      }),
+    );
+    expect(() => similarity(twoExtensions)([1, 2])).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('first argument of an array, which has no codec.'),
+      }),
+    );
+    expect(() => similarity(twoExtensions)(undefined)).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('first argument of undefined, which has no codec.'),
+      }),
+    );
+    expect(() => similarity(twoExtensions)(column('t', 'n', int4))).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('first argument of codec "pg/int4@1".'),
+      }),
+    );
+  });
+});
+
+describe('the refusal of a first argument that chooses no operation', () => {
+  const marker = () => ({ returnType: { codecId: 'pg/float8@1', nullable: false } });
+  const twoCodecs = createFunctions(
+    settled({
+      acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker } },
+      other: { similarity: { self: { codecId: 'other/vec@1' }, impl: marker } },
+    }),
+    stubInferer,
+    booleanCodecId,
+  );
+  const similarity = Reflect.get(twoCodecs, 'similarity') as (...args: unknown[]) => unknown;
+  const textList: ScopeField = { codecId: 'pg/text@1', nullable: false, many: true };
+
+  it('describes an object and a list column, and lists only the codecs', () => {
+    expect(() => similarity({})).toThrow(
+      expect.objectContaining({
+        message:
+          'fns.similarity received a first argument of an object, which has no codec. Several packages provide an operation named "similarity", and fns.similarity chooses one by the codec of its first argument: they apply to codec "acme/vec@1" or codec "other/vec@1". Pass a column or an expression of one of those as the first argument.',
+      }),
+    );
+    expect(() => similarity(column('t', 'tags', textList))).toThrow(
+      expect.objectContaining({
+        meta: {
+          helper: 'similarity',
+          argument: 'first',
+          received: 'a list of codec "pg/text@1"',
+          appliesTo: ['codec "acme/vec@1"', 'codec "other/vec@1"'],
+        },
+      }),
+    );
+  });
+
+  it('is refused when no extension provides the name', () => {
+    const fns = createFunctions(
+      {
+        byCodecId: new Map([
+          ['pg/int4@1', new Map([['near', { impl: marker }]])],
+          ['pg/text@1', new Map([['near', { impl: marker }]])],
+        ]),
+        byName: new Map([['near', [{ impl: marker }, { impl: marker }]]]),
+        fromExtensions: new Map(),
+      },
+      stubInferer,
+      booleanCodecId,
+    );
+
+    expect(() => (Reflect.get(fns, 'near') as (first: unknown) => unknown)(3)).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }),
+    );
+  });
+});
+
+describe('an operation named like a built-in function added after 8.0', () => {
+  it('wins over the built-in function', () => {
+    const impl = () => new ExpressionImpl(LiteralExpr.of(1), int4);
+    const fns = createFunctions(
+      {
+        byCodecId: new Map(),
+        byName: new Map([['exists', [{ impl }]]]),
+        fromExtensions: new Map([['exists', [{ impl }]]]),
+      },
+      stubInferer,
+      booleanCodecId,
+    );
+
+    expect(Reflect.get(fns, 'exists')).toBe(impl);
+  });
+});
+
+/** Built-in functions added after 8.0.0, which stay off `builtinNames` in the SQL operations package (ADR 342). */
+const builtinFunctionsAddedAfter80: readonly string[] = [];
+
+const builtinFunctionNames = {
+  eq: true,
+  ne: true,
+  gt: true,
+  gte: true,
+  lt: true,
+  lte: true,
+  and: true,
+  or: true,
+  exists: true,
+  notExists: true,
+  in: true,
+  notIn: true,
+  raw: true,
+} as const satisfies Record<
+  keyof BuiltinFunctions<Record<string, { readonly input: unknown }>>,
+  true
+>;
+
+const { version: rootVersion } = JSON.parse(
+  readFileSync(new URL('../../../../../package.json', import.meta.url), 'utf8'),
+) as { version: string };
+
+const int4Expression = () => new ExpressionImpl(LiteralExpr.of(1), int4);
+
+describe('the names a query operation may not take', () => {
+  it('include every built-in function', () => {
+    const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
+    const names = Object.keys(builtinFunctionNames);
+
+    expect(names.filter((name) => Reflect.get(fns, name) === undefined)).toEqual([]);
+    const refusedFromTheTarget = (name: string) => {
+      try {
+        createSqlOperationRegistry().register(name, { impl: () => int4Expression() }, 'postgres');
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    expect(
+      names.filter(
+        (name) => !refusedFromTheTarget(name) && !builtinFunctionsAddedAfter80.includes(name),
+      ),
+      rootVersion.startsWith('8.0.0-')
+        ? 'Until 8.0.0 is released, add each new built-in function to builtinNames in packages/2-sql-family/1-core/operations/src/index.ts.'
+        : 'A built-in function added after 8.0.0 must not go on builtinNames in packages/2-sql-family/1-core/operations/src/index.ts: that would refuse every extension that already has an operation with its name, which then wins over the built-in (ADR 342). Add it to builtinFunctionsAddedAfter80 here instead.',
+    ).toEqual([]);
+    expect(builtinFunctionsAddedAfter80.filter(refusedFromTheTarget)).toEqual([]);
+  });
+});
+
+describe('the returnType of a condition', () => {
+  const fns = createFunctions(noOperations, stubInferer, booleanCodecId);
+  const id = topLevel('id', int4);
+  const maybeId = topLevel('maybe_id', { ...int4, nullable: true });
+  const ids = makeSubquery(false) as never;
+  const maybeIds = makeSubquery(true) as never;
+  const list = (nullable: boolean, elementNullable: boolean) =>
+    new ExpressionImpl(PreparedParamRef.of('ids', { codecId: 'pg/int4@1', many: true }), {
+      codecId: 'pg/int4@1',
+      nullable,
+      many: true,
+      elementNullable,
+    } as const);
+  const intList = list(false, false);
+  const maybeIntList = list(true, false);
+  const listOfMaybeInts = list(false, true);
+
+  it.each([
+    ['eq(id, null)', () => fns.eq(id, null), false],
+    ['eq(maybeId, null)', () => fns.eq(maybeId, null), false],
+    ['ne(null, maybeId)', () => fns.ne(null, maybeId), false],
+    ['eq(id, 1)', () => fns.eq(id, 1), false],
+    ['eq(maybeId, 1)', () => fns.eq(maybeId, 1), true],
+    ['ne(id, maybeId)', () => fns.ne(id, maybeId), true],
+    ['gt(id, 1)', () => fns.gt(id, 1), false],
+    ['lte(maybeId, 1)', () => fns.lte(maybeId, 1), true],
+    ['gte(id, null)', () => fns.gte(id, null), true],
+    ['in(id, [1, 2])', () => fns.in(id, [1, 2]), false],
+    ['in(maybeId, [1])', () => fns.in(maybeId, [1]), true],
+    ['in(id, [1, null])', () => fns.in(id, [1, null]), true],
+    ['notIn(id, [maybeId])', () => fns.notIn(id, [maybeId]), true],
+    ['in(id, ids)', () => fns.in(id, ids), false],
+    ['in(maybeId, ids)', () => fns.in(maybeId, ids), true],
+    ['notIn(id, maybeIds)', () => fns.notIn(id, maybeIds), true],
+    ['in(id, intList)', () => fns.in(id, intList), false],
+    ['in(maybeId, intList)', () => fns.in(maybeId, intList), true],
+    ['notIn(id, maybeIntList)', () => fns.notIn(id, maybeIntList), true],
+    ['in(id, listOfMaybeInts)', () => fns.in(id, listOfMaybeInts), false],
+    ['eq(intList, intList)', () => fns.eq(intList, intList), false],
+    ['ne(intList, maybeIntList)', () => fns.ne(intList, maybeIntList), true],
+    ['eq(intList, [1, null])', () => fns.eq(intList, [1, null]), false],
+    ['eq(maybeIntList, [1])', () => fns.eq(maybeIntList, [1]), true],
+    ['eq(maybeIntList, null)', () => fns.eq(maybeIntList, null), false],
+    ['exists(maybeIds)', () => fns.exists(maybeIds), false],
+    ['notExists(maybeIds)', () => fns.notExists(maybeIds), false],
+    ['and(gt(id, 1), true)', () => booleanFns.and(fns.gt(id, 1), true), false],
+    ['or(gt(id, 1), eq(maybeId, 1))', () => fns.or(fns.gt(id, 1), fns.eq(maybeId, 1)), true],
+    ['and(gt(id, 1), null)', () => fns.and(fns.gt(id, 1), null), true],
+    ['or()', () => fns.or(), false],
+  ])('%s has the boolean codec and nullable %s', (_call, build, nullable) => {
+    expect(build().returnType).toEqual({ codecId: booleanCodecId, nullable });
   });
 });

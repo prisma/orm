@@ -65,11 +65,12 @@ export type MariadbTransactionContext<
  * export const db = mariadb({ contract, url: process.env.DATABASE_URL });
  * ```
  */
-const mariadb: MysqlClientFactory<MariadbTargetId> = createMysqlClient({
-  target: mariadbTarget,
-  adapter: mariadbAdapter,
-  driver: mariadbDriver,
-  urlSchemes: ['mariadb', ...mysqlUrlSchemes],
-});
+const mariadb: MysqlClientFactory<MariadbTargetId, typeof mariadbAdapter, typeof mariadbDriver> =
+  createMysqlClient({
+    target: mariadbTarget,
+    adapter: mariadbAdapter,
+    driver: mariadbDriver,
+    urlSchemes: ['mariadb', ...mysqlUrlSchemes],
+  });
 
 export default mariadb;

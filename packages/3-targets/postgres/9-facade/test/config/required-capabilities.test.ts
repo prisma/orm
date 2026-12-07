@@ -1,8 +1,9 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { executeContractEmit } from '@internal/cli/control-api';
-import type { ContractSourceContext, PrismaConfig } from '@internal/config/config-types';
-import type { CapabilityMatrix } from '@internal/framework-components/components';
-import { hasPslInterpreter, type PslInterpretInput } from '@internal/psl-parser/interpret';
+import type { PrismaConfig } from '@internal/config/config-types';
+import { createControlStack } from '@internal/framework-components/control';
+import { hasPslInterpreter } from '@internal/psl-parser/interpret';
+import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@internal/target-postgres/codec-ids';
@@ -10,24 +11,18 @@ import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { ifDefined } from '@internal/utils/defined';
-import { notOk } from '@internal/utils/result';
 import { join, resolve } from 'pathe';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { controlComponents } from '../../src/config/components';
 import { defineConfig } from '../../src/config/define-config';
-import {
-  postgres17,
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '../../src/contract/contract-capabilities';
+import { postgres17, postgres18, postgresDriver } from '../../src/contract/contract-capabilities';
 import { defineContract } from '../../src/contract/define-contract';
+import type { RequiredCapabilities } from '../../src/exports/config';
 import { createPostgresControlClient } from '../../src/exports/control';
 import { scratchDir } from '../support/scratch';
 import { contract as unlisted } from './fixtures/unlisted-contract';
 
-const removedFlags = {
-  db: ['orderBy', 'limit', 'enums'],
-};
+const removedKeys = ['db.orderBy', 'db.limit', 'db.enums'];
 
 const tempDirs: string[] = [];
 
@@ -51,7 +46,7 @@ async function emitted(
   config: PrismaConfig<'sql', 'postgres'>,
   outputPath: string,
 ): Promise<{
-  readonly requiredCapabilities: Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities: readonly string[];
   readonly warnings: readonly unknown[];
 }> {
   const result = await executeContractEmit({ config, cwd: outputPath, outputPath });
@@ -65,22 +60,15 @@ async function emitted(
 async function emittedCapabilities(
   config: PrismaConfig<'sql', 'postgres'>,
   outputPath: string,
-): Promise<Record<string, Record<string, boolean>>> {
+): Promise<readonly string[]> {
   return (await emitted(config, outputPath)).requiredCapabilities;
 }
 
-function expectNoRemovedFlags(capabilities: Record<string, Record<string, boolean>>) {
-  for (const [namespace, flags] of Object.entries(removedFlags)) {
-    for (const flag of flags) {
-      expect(capabilities[namespace] ?? {}).not.toHaveProperty(flag);
-    }
-  }
+function expectNoRemovedKeys(capabilities: readonly string[]) {
+  expect(capabilities.filter((key) => removedKeys.includes(key))).toEqual([]);
 }
 
-const withTheDriver = {
-  ...postgresCapabilitiesByVersion[18],
-  conn: { interactiveTransactions: true },
-};
+const withTheDriver = ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[18]];
 
 describe('the contract entry of the config', () => {
   const stateTheList =
@@ -130,11 +118,11 @@ describe('the contract entry of the config', () => {
     const config = defineConfig({
       contract: { path: './prisma/contract.prisma', requiredCapabilities: postgres17 },
     });
-    expect([
-      config.target.capabilities,
-      config.adapter?.capabilities,
-      config.driver?.capabilities,
-    ]).toEqual([{}, {}, {}]);
+    expect(
+      [config.target, config.adapter, config.driver].map(
+        (component) => component !== undefined && Object.hasOwn(component, 'capabilities'),
+      ),
+    ).toEqual([false, false, false]);
   });
 });
 
@@ -152,11 +140,8 @@ describe('contract emit', () => {
       dir,
     );
 
-    expect(capabilities).toEqual({
-      ...withTheDriver,
-      conn: { interactiveTransactions: true, pipelining: true },
-    });
-    expectNoRemovedFlags(capabilities);
+    expect(capabilities).toEqual([...withTheDriver, 'conn.pipelining'].sort());
+    expectNoRemovedKeys(capabilities);
   });
 
   it('writes a database capability no PostgreSQL version provides as it is, for signing to refuse', async () => {
@@ -172,10 +157,7 @@ describe('contract emit', () => {
       dir,
     );
 
-    expect(capabilities).toEqual({
-      ...withTheDriver,
-      db: { ...withTheDriver['db'], notAThing: true },
-    });
+    expect(capabilities).toEqual([...withTheDriver, 'db.notAThing'].sort());
   });
 
   it('writes exactly the list of a TypeScript contract, nothing added', async () => {
@@ -189,13 +171,12 @@ describe('contract emit', () => {
       dir,
     );
 
-    const { returning: _returning, ...db } = postgresCapabilitiesByVersion[16].db;
-    expect(capabilities).toEqual({
-      ...postgresCapabilitiesByVersion[16],
-      db,
-      conn: { interactiveTransactions: true, pipelining: true },
-    });
-    expectNoRemovedFlags(capabilities);
+    expect(capabilities).toEqual([
+      'conn.interactiveTransactions',
+      'conn.pipelining',
+      ...postgresCapabilitiesByVersion[16].filter((key) => key !== 'db.returning'),
+    ]);
+    expectNoRemovedKeys(capabilities);
   });
 });
 
@@ -264,7 +245,7 @@ describe('contract emit for a contract that lists no required capabilities', () 
 });
 
 describe('contract emit for a ready contract source given no required capabilities, as a release candidate’s docs built it', () => {
-  const prismaSchemaSource = (schemaPath: string, capabilities?: CapabilityMatrix) =>
+  const prismaSchemaSource = (schemaPath: string, capabilities?: RequiredCapabilities) =>
     prismaContract(schemaPath, {
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
@@ -277,10 +258,8 @@ describe('contract emit for a ready contract source given no required capabiliti
 
     const result = await emitted(defineConfig({ contract: prismaSchemaSource(schemaPath) }), dir);
 
-    const line =
-      'requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])';
-    const imports =
-      "import { postgres18, postgresDriver, postgresRequiredCapabilities } from '@internal/postgres/config';";
+    const line = 'requiredCapabilities: [...postgres18, ...postgresDriver]';
+    const imports = "import { postgres18, postgresDriver } from '@internal/postgres/config';";
     expect(result).toEqual({
       requiredCapabilities: withTheDriver,
       warnings: [
@@ -320,36 +299,35 @@ describe('contract emit for a ready contract source given no required capabiliti
     },
   );
 
-  it.each([
-    ['an empty matrix', {}],
-    ['only false flags', { db: { returning: false } }],
-  ])('leaves %s given to prismaContract as written, and warns nothing', async (_, capabilities) => {
-    const { dir, schemaPath } = await schemaDir();
+  it.each([['an empty list', []]])(
+    'leaves %s given to prismaContract as written, and warns nothing',
+    async (_, capabilities) => {
+      const { dir, schemaPath } = await schemaDir();
 
-    const result = await emitted(
-      defineConfig({ contract: prismaSchemaSource(schemaPath, capabilities) }),
-      dir,
-    );
+      const result = await emitted(
+        defineConfig({ contract: prismaSchemaSource(schemaPath, capabilities) }),
+        dir,
+      );
 
-    expect(result).toEqual({ requiredCapabilities: {}, warnings: [] });
-  });
+      expect(result).toEqual({ requiredCapabilities: [], warnings: [] });
+    },
+  );
 
   it('gives the editor’s interpretation of prismaContract the default capabilities', () => {
-    const inner = prismaSchemaSource('contract.prisma').source;
-    if (!hasPslInterpreter(inner)) throw new Error('prismaContract gave no interpreter');
-    const seen: CapabilityMatrix[] = [];
-    vi.spyOn(inner, 'interpret').mockImplementation((_input, context) => {
-      seen.push(context.capabilities);
-      return notOk({ summary: 'stopped', diagnostics: [] });
-    });
-    const wrapped = defineConfig({ contract: { source: inner } }).contract?.source;
+    const wrapped = defineConfig({ contract: prismaSchemaSource('contract.prisma') }).contract
+      ?.source;
     if (wrapped === undefined || !hasPslInterpreter(wrapped)) {
       throw new Error('defineConfig dropped the interpreter');
     }
+    const context = contractSourceContextFromControlStack(createControlStack(controlComponents));
+    const bound = bindPslSchema('// use prisma-8\nmodel User {\n  id Int @id\n}\n', {
+      sourceId: 'contract.prisma',
+      context,
+    });
 
-    wrapped.interpret({} as PslInterpretInput, { capabilities: {} } as ContractSourceContext);
+    const result = wrapped.interpret(bound, context);
 
-    expect(seen).toEqual([withTheDriver]);
+    expect(result.ok ? result.value.requiredCapabilities : result.failure).toEqual(withTheDriver);
   });
 
   it('writes exactly the capabilities prismaContract is given, and warns nothing', async () => {
@@ -357,19 +335,13 @@ describe('contract emit for a ready contract source given no required capabiliti
 
     const result = await emitted(
       defineConfig({
-        contract: prismaSchemaSource(
-          schemaPath,
-          postgresRequiredCapabilities([...postgres17, ...postgresDriver]),
-        ),
+        contract: prismaSchemaSource(schemaPath, [...postgres17, ...postgresDriver]),
       }),
       dir,
     );
 
     expect(result).toEqual({
-      requiredCapabilities: {
-        ...postgresCapabilitiesByVersion[17],
-        conn: { interactiveTransactions: true },
-      },
+      requiredCapabilities: ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[17]],
       warnings: [],
     });
   });

@@ -101,7 +101,7 @@ describe('prisma7Contract', () => {
     ).toBe('out/c.json');
   });
 
-  it('lists the capabilities of the stack it is loaded with, and the profile hash of that list', async () => {
+  it('lists none of the capabilities of the stack it is loaded with, and the profile hash of the empty list', async () => {
     const schemaPath = join(scratchDir('capabilities'), 'schema.prisma');
     writeFileSync(
       schemaPath,
@@ -118,10 +118,8 @@ describe('prisma7Contract', () => {
           }
         : result.failure,
     ).toEqual({
-      requiredCapabilities: context.capabilities,
-      profileHash: computeProfileHash({
-        requiredCapabilities: context.capabilities,
-      }),
+      requiredCapabilities: [],
+      profileHash: computeProfileHash({ requiredCapabilities: [] }),
     });
   });
 

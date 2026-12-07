@@ -1,21 +1,4 @@
-import type {
-  ConnectionCapabilities,
-  DatabaseCapabilities,
-} from '@internal/sql-contract/capability-providers';
-
-/** What a MySQL 8.4 server does that the SQL family asks about (`db`), and what a connection the MySQL driver opens provides (`conn`). `RETURNING`, `LATERAL` and conflict targets are not among the server's: `ON DUPLICATE KEY UPDATE` fires on any unique key. */
-export const mysqlAdapterCapabilities = Object.freeze({
-  db: {
-    orderBy: true,
-    limit: true,
-    foreignKeys: true,
-    enums: true,
-    defaultInInsert: true,
-    jsonAgg: true,
-    outerReferencesInDerivedTables: true,
-    jsonAggWithoutTruncation: true,
-  },
-  conn: {
-    interactiveTransactions: true,
-  },
-} as const satisfies DatabaseCapabilities & ConnectionCapabilities);
+/**
+ * MySQL's adapter declares no capabilities: every MySQL capability key names a fact about the database, which the target declares by version, or about the connection, which the driver declares. MariaDB's adapter declares this list too.
+ */
+export const mysqlAdapterCapabilities = Object.freeze([] as const);

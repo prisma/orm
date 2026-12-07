@@ -76,7 +76,7 @@ to the generic execution shape.
 - **TypedSQL CLI**: emit factories that return Plans with coreHash stamped at emit time and optional refs/projection
 
 ### Runtime expectations
-- Verify meta.coreHash against the active contract marker before execution
+- Verify meta.coreHash against the active contract signature before execution
 - Apply lint rules and budgets against ast when present, otherwise against annotations and refs
 - Execute sql with params using the selected adapter and driver, returning immediately as `AsyncIterable<Row>`
 - Stream rows incrementally, allowing plugins to observe per-row or aggregated results

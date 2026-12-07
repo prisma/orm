@@ -11,7 +11,7 @@ This guide covers the serverless client from `@prisma/orm-postgres/serverless` a
 | Surface                                           | `db = postgres()` — `/runtime`        | `postgres = postgresServerless()` — `/serverless`                   |
 | ------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
 | Lifecycle                                         | Long-lived process                    | Serverless client: the whole isolate; connection: one request       |
-| `sql`, `raw`, `enums`, `nativeEnums`              | on `db`                               | on `postgres` and on each connection `db` (the same objects)        |
+| `sql`, `raw`, `enums`, `nativeEnums`, `fragment`  | on `db`                               | on `postgres` and on each connection `db` (the same objects)        |
 | `context`, `contract`, `stack`                    | on `db`                               | on `postgres` and on each connection `db` (the same objects)        |
 | `orm`, `runtime()`, `transaction()`, `prepare()`  | on `db`, bound to one lazy pool       | on the connection `db` from `postgres.connect({ url })` only        |
 | Cursor default                                    | off; `cursor: { batchSize }` streams  | off; `cursor: { batchSize }` streams                                |
@@ -124,8 +124,8 @@ import contractJson from './contract.json' with { type: 'json' };
 export const contract = contractFromJson<Contract>(contractJson);
 
 // Constructed once per isolate. Holds no database connection: only the
-// static members (sql / raw / enums / nativeEnums / context / contract /
-// stack), which are pure functions of the contract. Each fetch opens its
+// static members (sql / raw / enums / nativeEnums / fragment / context /
+// contract / stack), which are pure functions of the contract. Each fetch opens its
 // own connection with postgres.connect(...).
 export const postgres = postgresServerless({
   contract,
@@ -298,13 +298,13 @@ Migrations stay on Node, against the **origin** database connection string (not 
 There is no per-request migration story and there is no Hyperdrive control-plane driver. The reasons:
 
 - Migration commands (`prisma db migrate`, `prisma db init`) are control-plane operations: they speak to the `migration` plane through the control-plane Postgres driver, run in long-lived Node processes (CI runners, dev workstations, deploy hooks), and are inherently long-lived shapes — DDL does not benefit from per-request lifecycle.
-- Hyperdrive caches query results at the edge. That is desirable for many runtime read patterns and undesirable for DDL: a stale read of the migration ledger or marker leads to duplicate-apply or skipped-apply confusion. The Cloudflare-recommended pattern is to bypass Hyperdrive for control-plane operations, and we follow that.
+- Hyperdrive caches query results at the edge. That is desirable for many runtime read patterns and undesirable for DDL: a stale read of the migration ledger or contract signature leads to duplicate-apply or skipped-apply confusion. The Cloudflare-recommended pattern is to bypass Hyperdrive for control-plane operations, and we follow that.
 
 The existing migration commands accept a connection string (typically via `DATABASE_URL`) and use the PostgreSQL control driver that `defineConfig` from `@prisma/orm-postgres/config` wires. Run them from CI / your deploy pipeline / a one-shot Node task pointed at the origin URL — see the existing migration docs and the [Getting Started guide](./onboarding/Getting-Started.md) for the command surface. Nothing about deploying to a per-request runtime changes that.
 
 ## Known limitations
 
-- **Inside a transaction, run every query through `tx`.** A connection has one database connection, so inside `db.transaction(async (tx) => ...)` a query through `db` is not independent of the transaction; run every query through `tx`. A query that uses the connection's database connection directly, such as a `db.orm` read, a `db.orm` create of one row, an `updateAll(...)` or `deleteAll()`, or `db.query(...)`, runs inside the open transaction without saying so. An operation that asks for a database connection of its own, such as a `db.orm` `update(...)` or `delete()` of one row, `db.runtime().connection()`, a `db.orm` create that also writes related rows, or a nested `db.transaction(...)`, waits for the database connection the transaction holds, and the request hangs. A second connection opened inside the callback with `await using db2 = await postgres.connect(...)` has its own database connection, so statements sent through it are not part of the transaction.
+- **Inside a transaction, run every query through `tx`.** A connection has one database connection, so inside `db.transaction(async (tx) => ...)` a query through `db` is not independent of the transaction; run every query through `tx`. A query that uses the connection's database connection directly, such as a `db.orm` read, a `db.orm` create of one row, an `updateAll(...)` or `deleteAll()`, or `db.query(...)`, runs inside the open transaction without saying so. An operation that asks for a database connection of its own, such as a `db.orm` `updateFirst(...)` or `deleteFirst()` of one row, `db.runtime().connection()`, a `db.orm` create that also writes related rows, or a nested `db.transaction(...)`, waits for the database connection the transaction holds, and the request hangs. A second connection opened inside the callback with `await using db2 = await postgres.connect(...)` has its own database connection, so statements sent through it are not part of the transaction.
 
 - **Isolate memory limits.** Workers isolates have bounded memory (128 MiB by default; higher on Workers Unbound). ORM `findMany`-style operations materialize the result set into a JS array before returning; `limit(...)` is your hard memory cap on those. If you need to stream, open the route's connection from a separate serverless client created with `cursor: { batchSize }` (see *Cursor streaming*) and use the SQL DSL with `db.query(...)` — the iterator then reads through a cursor and yields rows as they arrive, with `for-await ... break` cancelling cleanly without buffering the rest of the result set. On that connection, end the loop before the next query through `db` (see *Cursor streaming*). That route hangs behind real Cloudflare Hyperdrive; see the next entry.
 

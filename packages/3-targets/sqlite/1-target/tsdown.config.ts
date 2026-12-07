@@ -2,6 +2,8 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/server-version-range.ts',
+    'src/exports/server-version.ts',
     'src/exports/aggregates.ts',
     'src/exports/codec-ids.ts',
     'src/exports/data-types.ts',
@@ -22,6 +24,5 @@ export default defineConfig({
     'src/exports/runtime.ts',
     'src/exports/sql-utils.ts',
     'src/exports/types.ts',
-    'src/exports/control-tables.ts',
   ],
 });

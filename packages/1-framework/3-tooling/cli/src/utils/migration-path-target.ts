@@ -3,10 +3,6 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { isAbsolute, relative, resolve } from 'pathe';
 import { type CliStructuredError, errorRuntime } from './cli-errors';
 
-export function looksLikePath(target: string): boolean {
-  return target.includes('/') || target.includes('\\');
-}
-
 export function resolveAppTargetPath(
   cwd: string,
   target: string,

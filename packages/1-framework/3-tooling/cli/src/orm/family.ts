@@ -171,7 +171,7 @@ const redirects: readonly RedirectSpec[] = [
   v7Command('migrate resolve', {
     replacement: '{bin} db sign <migration>',
     reason:
-      "`db sign <migration>` checks that the database already has that migration's schema and moves the database marker to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand.",
+      "`db sign <migration>` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand.",
     whileMigrationsStayOnPrisma7: true,
     prisma7Invocation: 'migrate resolve --applied <migration>',
     help: 'db sign',

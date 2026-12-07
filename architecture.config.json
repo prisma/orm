@@ -253,6 +253,12 @@
       "plane": "migration"
     },
     {
+      "glob": "packages/2-sql-family/9-family/src/exports/contract-entry.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/2-sql-family/9-family/src/exports/diff.ts",
       "domain": "sql",
       "layer": "family",
@@ -445,7 +451,7 @@
       "plane": "migration"
     },
     {
-      "glob": "packages/3-targets/postgres/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/postgres/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -590,6 +596,12 @@
     },
     {
       "glob": "packages/3-targets/postgres/1-target/src/contract-free/**",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/1-target/src/contract-types.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -931,6 +943,18 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/sqlite/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/1-target/src/exports/server-version.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/sqlite/1-target/src/exports/aggregates.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -962,12 +986,6 @@
     },
     {
       "glob": "packages/3-targets/sqlite/1-target/src/exports/contract-free.ts",
-      "domain": "extensions",
-      "layer": "targets",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-targets/sqlite/1-target/src/exports/control-tables.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -1147,6 +1165,12 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/sqlite/3-driver/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/sqlite/3-driver/src/exports/control.ts",
       "domain": "targets",
       "layer": "drivers",
@@ -1297,6 +1321,18 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/server-version.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/aggregates.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -1345,7 +1381,7 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -1489,6 +1525,12 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/mysql/1-mysql/3-driver/src/exports/capabilities.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/mysql/1-mysql/3-driver/src/exports/control.ts",
       "domain": "targets",
       "layer": "drivers",
@@ -1601,6 +1643,18 @@
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
+    },
+    {
+      "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/server-version-range.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/server-version.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
     },
     {
       "glob": "packages/3-targets/mysql/2-mariadb/1-target/src/exports/control.ts",

@@ -28,8 +28,7 @@ import type {
   QueryOperationTypesFunction,
   ReferentialAction,
 } from '@internal/sql-contract/types';
-import type { UnionToIntersection } from './authoring-type-utils';
-import type { EnabledCapabilities, OverrideCapabilities } from './capabilities';
+import type { UnionToIntersection } from '@internal/utils/types';
 import type {
   AttributeStageIdFieldNames,
   FieldStateOf,
@@ -97,34 +96,18 @@ type DefinitionExtensions<Definition> = Definition extends {
   ? Packs
   : Record<never, never>;
 
-type ExtractPackCapabilities<P> = P extends {
-  readonly capabilities?: infer Caps extends Record<string, Record<string, boolean>>;
-}
-  ? Caps
-  : never;
-
-type Defaulted<T, Fallback> = [T] extends [never] ? Fallback : T;
-
 type DefinitionAdapter<Definition> = Definition extends { readonly adapter?: infer Adapter }
   ? Present<Adapter>
   : never;
 
 type DefinitionRequiredCapabilities<Definition> = Definition extends {
-  readonly requiredCapabilities?: infer Caps extends Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities?: infer Caps extends readonly string[];
 }
-  ? Caps
+  ? Caps[number]
   : never;
 
-// The enabled capabilities of the target, then its adapter, then the definition's required capabilities, each replacing the flags it sets, as `prisma contract emit` and the build merge them. Extensions declare none. A disabled capability is left out, as in an emitted contract.
-type DerivedCapabilities<Definition> = EnabledCapabilities<
-  OverrideCapabilities<
-    OverrideCapabilities<
-      Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>,
-      Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>
-    >,
-    Defaulted<DefinitionRequiredCapabilities<Definition>, Record<never, never>>
-  >
->;
+// The keys the definition's author lists: no component adds to a contract's required capabilities.
+type DerivedCapabilities<Definition> = readonly DefinitionRequiredCapabilities<Definition>[];
 
 type ExtractQueryOperationTypesFromPack<
   P,
@@ -135,14 +118,13 @@ type ExtractQueryOperationTypesFromPack<
     : Record<never, never>
   : Record<never, never>;
 
-type PackQueryOperationTypes<Definition> = UnionToIntersection<
-  {
-    [K in keyof AllPacks<Definition>]: ExtractQueryOperationTypesFromPack<
-      AllPacks<Definition>[K],
-      CodecTypesFromDefinition<Definition>
-    >;
-  }[keyof AllPacks<Definition>]
->;
+// One record for each pack that contributes query operations, joined as a union as the emitter writes them, so two packs' operations with one name stay apart.
+type PackQueryOperationTypes<Definition> = {
+  [K in keyof AllPacks<Definition>]: ExtractQueryOperationTypesFromPack<
+    AllPacks<Definition>[K],
+    CodecTypesFromDefinition<Definition>
+  >;
+}[keyof AllPacks<Definition>];
 
 type QueryOperationTypesFromDefinition<Definition> =
   PackQueryOperationTypes<Definition> extends infer Operations extends Record<string, unknown>

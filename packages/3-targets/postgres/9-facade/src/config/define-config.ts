@@ -3,8 +3,17 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
+import {
+  PrismaSchemaContractEntry,
+  typescriptContractEntryWithCapabilities,
+} from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
-import { isSourceGivenNoCapabilities, prismaContract } from '@internal/sql-contract-psl/provider';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
+import {
+  prismaContract,
+  rebuildOfSourceGivenNoCapabilities,
+} from '@internal/sql-contract-psl/provider';
 import {
   refuseOtherTargetOnLoad,
   typescriptContractFromPath,
@@ -17,13 +26,10 @@ import { extname, join } from 'pathe';
 import {
   defaultRequiredCapabilities,
   hasDefaultRequiredCapabilities,
-  type RequiredCapabilities,
-  requiredCapabilitiesFor,
 } from '../contract/contract-capabilities';
-import { postgresError } from '../errors';
+import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
-import { PrismaSchemaContractEntry } from './contract-entry-nodes';
-import { moduleBase } from './module-base';
+import { configModule, moduleBase } from './module-base';
 import {
   asTheContractEntry,
   defaultRequiredCapabilitiesOfReadySource,
@@ -76,11 +82,7 @@ function contractConfigFromEntry(
 ): ContractConfig {
   if (extname(entry.path) === '.ts') {
     if (entry.requiredCapabilities !== undefined) {
-      throw postgresError(
-        'CONTRACT.ARGUMENT_INVALID',
-        `The TypeScript contract "${entry.path}" lists the capabilities it requires in defineContract. Remove requiredCapabilities from its contract entry in the config.`,
-        { meta: { contract: entry.path } },
-      );
+      throw typescriptContractEntryWithCapabilities(entry.path);
     }
     return warnWhenRequiredCapabilitiesDefaulted(
       typescriptContractFromPath(entry.path, output, postgresContractTarget),
@@ -105,7 +107,10 @@ function contractConfigFromEntry(
   });
   return warnWhenRequiredCapabilitiesDefaulted(
     config,
-    asTheContractEntry(new PrismaSchemaContractEntry(entry.path), entry.path),
+    asTheContractEntry(
+      new PrismaSchemaContractEntry(entry.path, configModule, defaultRequiredCapabilityLists),
+      entry.path,
+    ),
     () => entry.requiredCapabilities === undefined,
   );
 }
@@ -133,11 +138,11 @@ function resolveContractConfig(
     explicitOutput ??
     contract.output ??
     (firstInput !== undefined ? defaultContractOutputPath(firstInput) : undefined);
-  const givenNoCapabilities = isSourceGivenNoCapabilities(contract.source);
   return {
     ...defaultRequiredCapabilitiesOfReadySource(
-      refuseOtherTargetOnLoad(contract, postgresContractTarget),
-      givenNoCapabilities,
+      contract,
+      rebuildOfSourceGivenNoCapabilities(contract.source),
+      (ready) => refuseOtherTargetOnLoad(ready, postgresContractTarget),
     ),
     ...ifDefined('output', output),
   };

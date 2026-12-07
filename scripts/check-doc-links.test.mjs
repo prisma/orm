@@ -336,7 +336,7 @@ describe('collectAnchors', () => {
   });
 
   it('reads the rest of the file after an unclosed comment in the middle of a line', () => {
-    const content = 'The <!-- marker opens a comment.\n\n## After\n\n[a](a.md)';
+    const content = 'The <!-- delimiter opens a comment.\n\n## After\n\n[a](a.md)';
     deepStrictEqual([targets(content), [...collectAnchors(content)]], [['a.md'], ['after']]);
   });
 
@@ -344,7 +344,7 @@ describe('collectAnchors', () => {
     deepStrictEqual(targets('Text <!-- open\n\n--> [a](a.md)'), ['a.md']);
   });
 
-  it('ends a comment at the first closing marker, backticks or not', () => {
+  it('ends a comment at the first closing delimiter, backticks or not', () => {
     deepStrictEqual(
       targets('<!-- a ` b --> c `\n\n[x](x.md)\n\n<!--\na ` b --> c `\n\n[y](y.md)'),
       ['x.md', 'y.md'],
@@ -376,12 +376,14 @@ describe('collectAnchors', () => {
 
   it('ends a comment opened in a nested blockquote at a shallower line', () => {
     deepStrictEqual(
-      ['> > <!-- a\n> [y](y.md)', '> <!-- a\n> > [deeper](deeper.md)\n> -->\n[z](z.md)'].map(targets),
+      ['> > <!-- a\n> [y](y.md)', '> <!-- a\n> > [deeper](deeper.md)\n> -->\n[z](z.md)'].map(
+        targets,
+      ),
       [['y.md'], ['z.md']],
     );
   });
 
-  it('counts nested quote markers written with spaces between them', () => {
+  it('counts nested quote prefixes written with spaces between them', () => {
     deepStrictEqual(
       [
         '>   > ```\n>   > [example](missing.md)\n>   > ```\n[a](a.md)',
@@ -400,7 +402,7 @@ describe('collectAnchors', () => {
     deepStrictEqual(targets('```js``` inline\n\n> ```x``` y\n\n[a](a.md)'), ['a.md']);
   });
 
-  it('ignores comment markers inside inline code', () => {
+  it('ignores comment delimiters inside inline code', () => {
     deepStrictEqual(
       targets('Write `<!--` to open.\n\n[b](real.md)\n\nUse `<!--` [c](c.md) `-->`.'),
       ['real.md', 'c.md'],

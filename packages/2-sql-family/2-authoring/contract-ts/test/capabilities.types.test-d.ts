@@ -4,41 +4,35 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import { expectTypeOf, test } from 'vitest';
+import type { ContractInput } from '../src/contract-dsl';
 import type { SqlContractResult } from '../src/contract-types';
 
 declare const family: FamilyPackRef<'sql'>;
-declare const target: Omit<TargetPackRef<'sql', 'postgres'>, 'capabilities'> & {
+declare const target: TargetPackRef<'sql', 'postgres'> & {
   readonly defaultNamespaceId: 'public';
-  readonly capabilities: {
-    readonly sql: { readonly fromTarget: true; readonly turnedOff: true; readonly turnedOn: false };
-  };
+  readonly capabilities: readonly ['db.fromTarget', 'db.shared'];
 };
 declare const adapter: {
-  readonly capabilities: {
-    readonly sql: {
-      readonly turnedOff: false;
-      readonly turnedOn: true;
-      readonly fromAdapter: true;
-    };
-  };
+  readonly capabilities: readonly ['db.shared', 'db.fromAdapter'];
 };
-declare const first: Omit<ExtensionPackRef<'sql', 'postgres'>, 'capabilities'> & {
-  readonly capabilities: {
-    readonly sql: { readonly fromAdapter: false; readonly fromExtension: true };
-  };
+declare const first: ExtensionPackRef<'sql', 'postgres'> & {
+  readonly capabilities: readonly ['db.fromExtension'];
 };
 
 type Capabilities = SqlContractResult<{
   readonly family: typeof family;
   readonly target: typeof target;
   readonly adapter: typeof adapter;
+  readonly requiredCapabilities: readonly 'conn.fromDefinition'[];
   readonly extensions: { readonly first: typeof first };
 }>['requiredCapabilities'];
 
-test('the adapter replaces the flags of the target it sets, and an extension changes none', () => {
-  expectTypeOf<Capabilities['sql']>().toEqualTypeOf<{
-    readonly fromTarget: true;
-    readonly turnedOn: true;
-    readonly fromAdapter: true;
-  }>();
+test('the keys the definition lists, and none its target, adapter or extensions carry', () => {
+  expectTypeOf<Capabilities>().toEqualTypeOf<
+    readonly string[] & readonly 'conn.fromDefinition'[]
+  >();
+});
+
+test('the adapter a definition is built with declares no capabilities', () => {
+  expectTypeOf<'capabilities'>().not.toExtend<keyof NonNullable<ContractInput['adapter']>>();
 });

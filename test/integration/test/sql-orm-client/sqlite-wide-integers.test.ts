@@ -8,7 +8,14 @@ import sqliteDriver from '@internal/driver-sqlite/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -32,7 +39,10 @@ const Ledger = model('Ledger', {
   relations: { entries: rel.hasMany(() => Entry, { by: 'ledgerId' }) },
 }).sql({ table: 'wide_ledgers' });
 
-const contract = defineContract({ models: { Ledger, Entry } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { Ledger, Entry },
+});
 const stack = createSqlExecutionStack({
   target: sqliteTarget,
   adapter: sqliteAdapter,
@@ -154,9 +164,9 @@ describe('a SQLite BigInt column holding integers past the safe range', () => {
       const { entries } = collections();
       await entries.create({ id: 21, ledgerId: 2, amount: 1n });
       await expect(
-        entries.where((entry) => entry['id']!.eq(21)).update({ amount: value }),
+        entries.where((entry) => entry['id']!.eq(21)).updateFirst({ amount: value }),
       ).rejects.toMatchObject(refusal);
-      await entries.where((entry) => entry['id']!.eq(21)).delete();
+      await entries.where((entry) => entry['id']!.eq(21)).deleteFirst();
     });
 
     it('is refused by a filter', async () => {

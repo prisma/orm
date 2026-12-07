@@ -345,7 +345,10 @@ model Post {
       );
 
       process.chdir(tempDir);
-      const contract = prismaContract('./schema.prisma', baseOptions);
+      const contract = prismaContract('./schema.prisma', {
+        ...baseOptions,
+        requiredCapabilities: ['db.scalarList'],
+      });
       const result = await contract.source.load(
         createPostgresTestContext({ resolvedInputs: [schemaPath] }),
       );

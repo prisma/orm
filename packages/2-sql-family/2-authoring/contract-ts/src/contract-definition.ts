@@ -325,17 +325,12 @@ export interface TableNode extends TableProperties {
   readonly columns: readonly ColumnNode[];
 }
 
-/** A component whose capabilities a contract carries, such as an adapter. */
-export type CapabilityContributor = {
-  readonly capabilities: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
-};
-
 export interface ContractDefinition {
   readonly target: TargetPackRef<'sql', string>;
   readonly defaultControlPolicy?: ControlPolicy;
   readonly extensions?: Record<string, ExtensionPackRef<'sql', string>>;
-  /** Capabilities the contract requires beside its target's and its extensions', joined as `prisma contract emit` joins them. On PostgreSQL they are the author's list; on SQLite, its adapter's set. */
-  readonly requiredCapabilities?: CapabilityContributor['capabilities'];
+  /** The capabilities the contract requires: the author's list, and nothing a component provides. */
+  readonly requiredCapabilities?: readonly string[];
   /**
    * Test-fixture escape hatch: pins the emitted `storage.storageHash`
    * instead of computing it from content. A pinned hash is not

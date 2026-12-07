@@ -76,7 +76,7 @@ export interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId exte
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
   readonly onProgress?: OnControlProgress;
-  /** Called when the contract snapshot the database's marker names cannot be read: the run plans on without the contract the database is at. */
+  /** Called when the contract snapshot the database's signature names cannot be read: the run plans on without the contract the database is at. */
   readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
 }
 
@@ -114,7 +114,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     targetId: options.targetId,
     extensions: options.extensions ?? [],
     policy: DB_UPDATE_POLICY,
-    invocation: options.invocation,
+    invocation: { ...options.invocation, dryRun: options.mode === 'plan' },
     action: 'dbUpdate',
     mode: options.mode,
     statements: options.statements ?? [],

@@ -124,7 +124,6 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       ...fixtureInterpreterTypes,
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
     };
 
     const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
@@ -234,7 +233,6 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       ...fixtureInterpreterTypes,
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
     };
 
     const { diagnostics } = createBinder({ symbolTable, sources, context });

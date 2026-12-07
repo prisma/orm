@@ -101,7 +101,7 @@ describe('the text for a database that does not provide what a contract requires
 
   it('says the version could not be read, and how the database reports it', () => {
     expect(textOf([{ kind: 'version-not-read', versionQuery: 'SHOW server_version_num' }])).toBe(
-      "Prisma could not read this database's PostgreSQL version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a PostgreSQL server, and that SHOW server_version_num returns its version there.",
+      "Prisma could not read this database's PostgreSQL version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a PostgreSQL database, and that SHOW server_version_num returns its version there.",
     );
   });
 

@@ -12,7 +12,13 @@ import {
   createSqlExecutionStack,
   type SqlMiddleware,
 } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -28,7 +34,10 @@ const User = model('User', {
   },
 }).sql({ table: 'users' });
 
-const contract = defineContract({ models: { User } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User },
+});
 
 const schemaSql = `
   create table users (id integer primary key, name text not null, email text not null unique);
@@ -88,15 +97,15 @@ async function withSqlite(fn: (harness: Harness) => Promise<void>): Promise<void
   }
 }
 
-describe('integration/update() and delete() by a unique key on SQLite', () => {
+describe('integration/updateFirst() and deleteFirst() by a unique key on SQLite', () => {
   it(
-    'where({ id }).update() sends one statement and returns the updated row',
+    'where({ id }).updateFirst() sends one statement and returns the updated row',
     async () => {
       await withSqlite(async ({ users, statements, rows }) => {
         const updated = await users
           .select('id', 'name')
           .where({ id: 1 })
-          .update({ name: 'Ada Lovelace' });
+          .updateFirst({ name: 'Ada Lovelace' });
 
         expect({ updated, statements: statements.length }).toEqual({
           updated: { id: 1, name: 'Ada Lovelace' },
@@ -112,13 +121,13 @@ describe('integration/update() and delete() by a unique key on SQLite', () => {
   );
 
   it(
-    'whereUnique() on a unique column sends one statement for update() and returns the updated row',
+    'whereUnique() on a unique column sends one statement for updateFirst() and returns the updated row',
     async () => {
       await withSqlite(async ({ users, statements }) => {
         const updated = await users
           .select('id', 'name')
           .whereUnique({ email: 'grace@example.com' })
-          .update({ name: 'Grace Hopper' });
+          .updateFirst({ name: 'Grace Hopper' });
 
         expect({ updated, statements: statements.length }).toEqual({
           updated: { id: 2, name: 'Grace Hopper' },
@@ -130,10 +139,10 @@ describe('integration/update() and delete() by a unique key on SQLite', () => {
   );
 
   it(
-    'where({ id }).delete() sends one statement and returns the deleted row',
+    'where({ id }).deleteFirst() sends one statement and returns the deleted row',
     async () => {
       await withSqlite(async ({ users, statements, rows }) => {
-        const deleted = await users.select('id', 'name').where({ id: 1 }).delete();
+        const deleted = await users.select('id', 'name').where({ id: 1 }).deleteFirst();
 
         expect({ deleted, statements: statements.length }).toEqual({
           deleted: { id: 1, name: 'Ada' },
@@ -146,14 +155,14 @@ describe('integration/update() and delete() by a unique key on SQLite', () => {
   );
 
   it(
-    'update() and delete() by a condition that pins no key send two statements each',
+    'updateFirst() and deleteFirst() by a condition that pins no key send two statements each',
     async () => {
       await withSqlite(async ({ users, statements, rows }) => {
         const updated = await users
           .select('id', 'name')
           .where({ name: 'Ada' })
-          .update({ name: 'Ada Lovelace' });
-        const deleted = await users.select('id', 'name').where({ name: 'Grace' }).delete();
+          .updateFirst({ name: 'Ada Lovelace' });
+        const deleted = await users.select('id', 'name').where({ name: 'Grace' }).deleteFirst();
 
         expect({ updated, deleted, statements: statements.length }).toEqual({
           updated: { id: 1, name: 'Ada Lovelace' },
@@ -166,3 +175,76 @@ describe('integration/update() and delete() by a unique key on SQLite', () => {
     timeouts.databaseOperation,
   );
 });
+
+describe('integration/updateAll and updateAndCount with a callback on SQLite', () => {
+  it(
+    'set a plain value, a column and raw SQL in one UPDATE',
+    async () => {
+      await withSqlite(async ({ users, statements }) => {
+        const updated = await users
+          .where({ id: 1 })
+          .select('id', 'name', 'email')
+          .updateAll((u, { fns }) => ({
+            name: 'Edited',
+            email: u.name,
+            id: fns.raw`${u.id} + 10`.returns('sqlite/integer@1'),
+          }));
+        const count = await users.where({ id: 2 }).updateAndCount((u, { fns }) => ({
+          name: 'Edited',
+          email: u.name,
+          id: fns.raw`${u.id} + 10`.returns('sqlite/integer@1'),
+        }));
+        const sent = statements.splice(0);
+
+        expect({ updated, count, sent, stored: await everyUser(users) }).toEqual({
+          updated: [{ id: 11, name: 'Edited', email: 'Ada' }],
+          count: 1,
+          sent: [`${callbackSet} RETURNING "id", "name", "email"`, callbackSet],
+          stored: [
+            { id: 11, name: 'Edited', email: 'Ada' },
+            { id: 12, name: 'Edited', email: 'Grace' },
+          ],
+        });
+      });
+    },
+    timeouts.databaseOperation,
+  );
+});
+
+describe('integration/updateFirst with a callback on SQLite', () => {
+  it(
+    'sets a plain value, a column and raw SQL in one UPDATE and returns the row',
+    async () => {
+      await withSqlite(async ({ users, statements }) => {
+        const updated = await users
+          .where({ id: 1 })
+          .select('id', 'name', 'email')
+          .updateFirst((u, { fns }) => ({
+            name: 'Edited',
+            email: u.name,
+            id: fns.raw`${u.id} + 10`.returns('sqlite/integer@1'),
+          }));
+        const sent = statements.splice(0);
+
+        expect({ updated, sent, stored: await everyUser(users) }).toEqual({
+          updated: { id: 11, name: 'Edited', email: 'Ada' },
+          sent: [`${callbackSet} RETURNING "id", "name", "email"`],
+          stored: [
+            { id: 2, name: 'Grace', email: 'grace@example.com' },
+            { id: 11, name: 'Edited', email: 'Ada' },
+          ],
+        });
+      });
+    },
+    timeouts.databaseOperation,
+  );
+});
+
+const everyUser = (users: Harness['users']) =>
+  users
+    .select('id', 'name', 'email')
+    .orderBy((u) => u.id.asc())
+    .all();
+
+const callbackSet =
+  'UPDATE "users" SET "name" = ?1, "email" = "users"."name", "id" = "users"."id" + 10 WHERE "users"."id" = ?2';

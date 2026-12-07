@@ -13,11 +13,7 @@ import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
-import {
-  postgres18,
-  postgresDriver,
-  postgresRequiredCapabilities,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import postgresFacade from '@internal/postgres/runtime';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -89,7 +85,7 @@ describe('a citext column applied with db init', () => {
     writeFileSync(schemaPath, `// use prisma-8\n\n${schemaText}`, 'utf-8');
     process.chdir(testDir);
     const contractConfig = prismaContract('./schema.prisma', {
-      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: [...postgres18, ...postgresDriver],
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     });
@@ -103,7 +99,6 @@ describe('a citext column applied with db init', () => {
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs: [schemaPath],
-      capabilities: stack.capabilities,
     });
     if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure, null, 2));
     const enriched = enrichContract(loaded.value, [postgres, postgresAdapter, citext]);
@@ -144,11 +139,11 @@ describe('a citext column applied with db init', () => {
             migrationsDir,
             strict: true,
             skipSchema: false,
-            skipMarker: false,
+            skipSignature: false,
           });
           if (!verified.ok) throw new Error(JSON.stringify(verified.failure, null, 2));
           verify = {
-            markerDrift: verified.value.markerDrift,
+            signatureDrift: verified.value.signatureDrift,
             unclaimed: verified.value.unclaimed,
             issues: [...verified.value.schemaResults.values()].flatMap(
               (result) => result.schema.issues,
@@ -187,7 +182,7 @@ describe('a citext column applied with db init', () => {
           }).toEqual({
             installedBefore: 0,
             columnType: [{ type: 'citext' }],
-            verify: { markerDrift: null, unclaimed: [], issues: [] },
+            verify: { signatureDrift: null, unclaimed: [], issues: [] },
             found: [{ id: 1, email: 'a@x.com' }],
           });
         } finally {

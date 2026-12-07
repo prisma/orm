@@ -1,6 +1,12 @@
 import type { DefaultModelRow } from '@internal/sql-orm-client';
 import { expectTypeOf, test } from 'vitest';
-import { defineContract, enumType, member } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  enumType,
+  member,
+  sqlite3_38,
+  sqliteDriver,
+} from '../../src/exports/contract-builder';
 import sqlite from '../../src/exports/runtime';
 
 const Level = enumType(
@@ -10,23 +16,26 @@ const Level = enumType(
   member('High', 10n),
 );
 
-const contract = defineContract({ enums: { Level } }, ({ field, model, type, gen }) => ({
-  models: {
-    Reading: model('Reading', {
-      fields: {
-        id: field.column({ codecId: 'sqlite/integer@1' }).id(),
-        label: field.column(type.sql.Varchar(50)),
-        note: field.column(type.sql.Varchar(50)).optional(),
-        count: field.column(type.BigIntNumber()),
-        seen: field.column(type.DateTime()),
-        score: field.column({ codecId: 'sqlite/real@1' }),
-        at: field.column({ codecId: 'sqlite/datetime@1' }),
-        level: field.namedType(Level),
-        uuid: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
-      },
-    }).sql({ table: 'readings' }),
-  },
-}));
+const contract = defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver], enums: { Level } },
+  ({ field, model, type, gen }) => ({
+    models: {
+      Reading: model('Reading', {
+        fields: {
+          id: field.column({ codecId: 'sqlite/integer@1' }).id(),
+          label: field.column(type.sql.Varchar(50)),
+          note: field.column(type.sql.Varchar(50)).optional(),
+          count: field.column(type.BigIntNumber()),
+          seen: field.column(type.DateTime()),
+          score: field.column({ codecId: 'sqlite/real@1' }),
+          at: field.column({ codecId: 'sqlite/datetime@1' }),
+          level: field.namedType(Level),
+          uuid: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()),
+        },
+      }).sql({ table: 'readings' }),
+    },
+  }),
+);
 
 type ReadingRow = DefaultModelRow<typeof contract, 'Reading'>;
 
@@ -49,7 +58,7 @@ test('an enum field reads as its value set', () => {
 });
 
 test('the client returns rows with the codec output types', async () => {
-  const client = sqlite({ contract, path: ':memory:', verifyMarker: false });
+  const client = sqlite({ contract, path: ':memory:', verifyContractSignature: false });
   const row = await client.orm.Reading.first();
   expectTypeOf(row).toEqualTypeOf<{
     id: number;

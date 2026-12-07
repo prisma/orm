@@ -123,7 +123,6 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: EMPTY_DATA_TYPES,
       resolvedInputs: [],
-      capabilities: {},
     };
 
     const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
@@ -231,7 +230,6 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: EMPTY_DATA_TYPES,
       resolvedInputs: [],
-      capabilities: {},
     };
 
     const { diagnostics } = createBinder({ symbolTable, sources, context });
@@ -259,6 +257,60 @@ describe('createBinder', () => {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
         message: 'Mixin "Geo" uses unsupported attribute "@@unrecognizedModelAttribute"',
         line: 7,
+      },
+    ]);
+  });
+
+  it('names a composite type, not a model, when it uses an unsupported attribute', () => {
+    const schema = [
+      'type Address {',
+      '  street String',
+      '  @@unrecognizedModelAttribute',
+      '}',
+      'model User {',
+      '  id ObjectId @id @map("_id")',
+      '  address Address',
+      '}',
+    ].join('\n');
+    const { document, sources } = parse(schema, 'schema.prisma');
+    const { symbolTable } = buildSymbolTable({
+      documents: [document],
+      sources,
+      defaultNamespaceId: '__unbound__',
+    });
+    const context: ContractSourceContext = {
+      defaultNamespaceId: '__unbound__',
+      composedExtensions: [],
+      composedExtensionContracts: new Map(),
+      authoringContributions: {
+        dataTypes: {},
+        type: mongoScalarAuthoringTypes,
+        entityTypes: {},
+        pslBlockDescriptors: {},
+        modelAttributes: {},
+        attributeSpecs: mongoAttributeSpecs,
+      },
+      pslDiagnostics: {
+        describeUnsupportedAttribute: describeUnsupportedMongoAttribute,
+        describeUnresolvedType: describeUnresolvedMongoType,
+      },
+      codecLookup: { ...emptyCodecLookup, descriptorFor: () => undefined },
+      controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
+      generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
+      dataTypes: EMPTY_DATA_TYPES,
+      resolvedInputs: [],
+    };
+
+    const { diagnostics } = createBinder({ symbolTable, sources, context });
+
+    expect(
+      diagnostics.map(({ code, message, range }) => ({ code, message, line: range.start.line })),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
+        message:
+          'Composite type "Address" uses unsupported attribute "@@unrecognizedModelAttribute"',
+        line: 2,
       },
     ]);
   });

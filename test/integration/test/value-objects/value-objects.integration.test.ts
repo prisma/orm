@@ -71,7 +71,6 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: 'public' as const,
 };
 
@@ -123,7 +122,6 @@ function interpretMongoPsl(schema: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   return withSeedDiagnostics(
@@ -172,7 +170,6 @@ function interpretSqlPsl(schema: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: { entries: {}, lookup: postgresDataTypeLookup, dataTypeOfCodec: () => undefined },
       resolvedInputs: [],
-      capabilities: { db: { scalarList: true } },
     },
   });
   return withSeedDiagnostics(
@@ -181,7 +178,7 @@ function interpretSqlPsl(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       target: postgresTarget,
       createNamespace: postgresCreateNamespace,
     }),
@@ -282,9 +279,9 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     } as unknown as CreateUser);
 
     const { MongoFieldFilter } = await import('@internal/mongo-query-ast/execution');
-    const updated = await userCollection.where(MongoFieldFilter.eq('name', 'Bob')).update({
+    const updated = await userCollection.where(MongoFieldFilter.eq('name', 'Bob')).updateFirst({
       homeAddress: { street: '789 Pine Rd', city: 'Capital City', zip: '99999' },
-    } as unknown as Parameters<ReturnType<typeof userCollection.where>['update']>[0]);
+    } as unknown as Parameters<ReturnType<typeof userCollection.where>['updateFirst']>[0]);
 
     expect(updated).toMatchObject({
       name: 'Bob',

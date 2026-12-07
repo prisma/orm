@@ -54,7 +54,7 @@ describe("reading the Prisma space's own row from a database a later release cha
   }, testTimeout);
 
   it('finds the row by itself', { timeout: testTimeout }, async () => {
-    const record = await controlAdapter.readMarker(driver, PRISMA_SPACE_ID);
+    const record = await controlAdapter.readSignature(driver, PRISMA_SPACE_ID);
 
     expect(record).toMatchObject({ storageHash: headHash, invariants: [] });
   });
@@ -62,11 +62,11 @@ describe("reading the Prisma space's own row from a database a later release cha
   it('finds the row among every signature, and reads the database as recording no policies', {
     timeout: testTimeout,
   }, async () => {
-    const markers = await controlAdapter.readAllMarkers(driver);
+    const signatures = await controlAdapter.readAllSignatures(driver);
 
     expect({
-      spaces: [...markers.keys()].sort(),
-      prisma: markers.get(PRISMA_SPACE_ID)?.storageHash,
+      spaces: [...signatures.keys()].sort(),
+      prisma: signatures.get(PRISMA_SPACE_ID)?.storageHash,
       config: await controlAdapter.readDatabaseConfig(driver),
     }).toEqual({
       spaces: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(),
@@ -107,8 +107,8 @@ describe('reading the policies as a role that may read prisma.signatures and not
     timeout: testTimeout,
   }, async () => {
     expect({
-      app: (await controlAdapter.readMarker(driver, APP_SPACE_ID))?.storageHash,
-      all: [...(await controlAdapter.readAllMarkers(driver)).keys()].sort(),
+      app: (await controlAdapter.readSignature(driver, APP_SPACE_ID))?.storageHash,
+      all: [...(await controlAdapter.readAllSignatures(driver)).keys()].sort(),
       config: await outcome(() => controlAdapter.readDatabaseConfig(driver)),
     }).toEqual({
       app: 'app-hash',
@@ -151,8 +151,71 @@ describe('reading the policies as a role that row-level security on prisma.confi
   }, async () => {
     expect({
       visibleRows: (await driver.query('select * from prisma.config')).rows.length,
-      app: (await controlAdapter.readMarker(driver, APP_SPACE_ID))?.storageHash,
+      app: (await controlAdapter.readSignature(driver, APP_SPACE_ID))?.storageHash,
       config: await outcome(() => controlAdapter.readDatabaseConfig(driver)),
     }).toEqual({ visibleRows: 0, app: 'app-hash', config: refusedConfig });
+  });
+});
+
+describe('reading the applied migrations as a role that may read prisma.signatures and not prisma.ledger', {
+  concurrent: false,
+}, () => {
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
+  let driver: PostgresControlDriver;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    driver = await createDriver(database.connectionString);
+    await createPrismaTables(driver);
+    await driver.query('create role ledger_hidden nologin');
+    await driver.query('grant usage on schema prisma to ledger_hidden');
+    await driver.query('grant select on prisma.signatures to ledger_hidden');
+    await driver.query('set role ledger_hidden');
+  }, testTimeout);
+
+  afterAll(async () => {
+    await driver.query('reset role');
+    await driver.close();
+    await database.close();
+  }, testTimeout);
+
+  it('fails, naming prisma.ledger and the grant, rather than reading no migrations', {
+    timeout: testTimeout,
+  }, async () => {
+    expect(await outcome(() => controlAdapter.readLedger(driver))).toEqual({
+      failed: 'CONTRACT.SIGNATURE_READ_FAILED',
+      fix: 'Grant the role that runs this command SELECT on the table prisma.ledger, or run the command as a role that has it.',
+    });
+  });
+});
+
+describe("reading the signature as a role with no privilege on a release candidate's tables", {
+  concurrent: false,
+}, () => {
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
+  let driver: PostgresControlDriver;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    driver = await createDriver(database.connectionString);
+    await driver.query('create schema prisma_contract');
+    await driver.query('create table prisma_contract.marker (space text primary key)');
+    await driver.query('create role release_candidate_hidden nologin');
+    await driver.query('set role release_candidate_hidden');
+  }, testTimeout);
+
+  afterAll(async () => {
+    await driver.query('reset role');
+    await driver.close();
+    await database.close();
+  }, testTimeout);
+
+  it('finds the tables of an earlier release rather than a database with no signature', {
+    timeout: testTimeout,
+  }, async () => {
+    expect(await outcome(() => controlAdapter.readSignature(driver, APP_SPACE_ID))).toEqual({
+      failed: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      fix: expect.any(String),
+    });
   });
 });

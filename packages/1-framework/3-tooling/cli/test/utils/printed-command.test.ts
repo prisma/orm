@@ -1,4 +1,4 @@
-import type { ContractMarkerRecordLike } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { describe, expect, it } from 'vitest';
 import { migrationPlanForDatabase } from '../../src/control-api/operations/plan-arguments';
@@ -218,27 +218,30 @@ describe('printedWayToTarget', () => {
   const B = 'b'.repeat(64);
   const C = 'c'.repeat(64);
   const graph = buildGraph([entry(EMPTY_CONTRACT_HASH, A, 'm1'), entry(A, B, 'm2')]);
-  const at = (storageHash: string): ContractMarkerRecordLike => ({ storageHash, invariants: [] });
-  const toEmitted = (emittedHash: string, marker: ContractMarkerRecordLike | null) =>
+  const at = (storageHash: string): ContractSignatureRecordLike => ({
+    storageHash,
+    invariants: [],
+  });
+  const toEmitted = (emittedHash: string, signature: ContractSignatureRecordLike | null) =>
     migrationPlanForDatabase(
       { graph, refs: {}, emittedHash },
-      marker,
+      signature,
       { kind: 'emitted' },
       '{bin} db sign',
     );
   const ON_DISK =
     'Migrations on disk already lead from the database to the emitted contract, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them';
-  const NO_MARKER =
-    'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+  const NO_SIGNATURE =
+    'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
   const UNAPPLIED =
     'Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it';
   const APPLY_FIRST = `Apply them first with \`{bin} db migrate --to ${B} --db <url>\`, which names the migration.ts to change if one of them fails, then run the command again`;
   const AFTER_PLAN =
-    'run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --db <url>`';
+    'run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --db <url>`';
 
-  it('says a database with no marker replays the migrations on disk from the first, and how to adopt one that is not empty', () => {
+  it('says a database with no signature replays the migrations on disk from the first, and how to adopt one that is not empty', () => {
     expect(
-      [at(A), null].map((marker) => printedWayToTarget(PROJECT, toEmitted(B, marker), [])),
+      [at(A), null].map((signature) => printedWayToTarget(PROJECT, toEmitted(B, signature), [])),
     ).toEqual([
       {
         kind: 'on-disk',
@@ -248,10 +251,10 @@ describe('printedWayToTarget', () => {
       },
       {
         kind: 'on-disk',
-        reason: `${ON_DISK}. ${NO_MARKER}`,
+        reason: `${ON_DISK}. ${NO_SIGNATURE}`,
         apply: '{bin} db migrate --db <url>',
-        text: `${ON_DISK}. ${NO_MARKER}. Apply them with \`{bin} db migrate --db <url>\`, which names the migration.ts to change if one of them fails`,
-        adoptFirst: NO_MARKER,
+        text: `${ON_DISK}. ${NO_SIGNATURE}. Apply them with \`{bin} db migrate --db <url>\`, which names the migration.ts to change if one of them fails`,
+        adoptFirst: NO_SIGNATURE,
       },
     ]);
   });
@@ -269,8 +272,8 @@ describe('printedWayToTarget', () => {
       { kind: 'none', reason: `${UNAPPLIED}. ${APPLY_FIRST}`, applyFirst },
       {
         kind: 'none',
-        reason: `${UNAPPLIED}. ${NO_MARKER}. ${APPLY_FIRST}`,
-        applyFirst: { ...applyFirst, adoptFirst: NO_MARKER },
+        reason: `${UNAPPLIED}. ${NO_SIGNATURE}. ${APPLY_FIRST}`,
+        applyFirst: { ...applyFirst, adoptFirst: NO_SIGNATURE },
       },
     ]);
   });
@@ -318,7 +321,8 @@ describe('printedWayToTarget', () => {
   });
 
   it('plans a statement from the database when it has applied every migration, and a plan with none past them as before', () => {
-    const RUN = 'run `node <migration directory>/migration.ts` for the directory it writes';
+    const RUN =
+      'run the migration.ts that plan writes with `node <migration directory>/migration.ts`';
     expect([
       printedWayToTarget(PROJECT, toEmitted(C, at(B)), ['--convert', 'User.age']),
       printedWayToTarget(PROJECT, toEmitted(C, at(A)), []),
@@ -333,9 +337,18 @@ describe('printedWayToTarget', () => {
       {
         kind: 'runs',
         command: `{bin} migration plan --from ${B}`,
-        afterPlan: `${RUN}. ${NO_MARKER}. Then apply it with \`{bin} db migrate --db <url>\``,
+        afterPlan: `${RUN}. ${NO_SIGNATURE}. Then run \`{bin} db migrate --db <url>\``,
       },
     ]);
+  });
+
+  it('says to apply the planned migration only on an empty database when db sign is refused there', () => {
+    expect(printedWayToTarget(PROJECT, { ...toEmitted(C, null), signRefused: true }, [])).toEqual({
+      kind: 'runs',
+      command: `{bin} migration plan --from ${B}`,
+      afterPlan:
+        "run the migration.ts that plan writes with `node <migration directory>/migration.ts`. The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database. Then, on an empty database, run `{bin} db migrate --db <url>`",
+    });
   });
 
   it('starts a plan at @empty, with no note and no step before it, when no migration starts at the empty contract', () => {
@@ -367,10 +380,10 @@ describe('printedWayToTarget', () => {
       entry(EMPTY_CONTRACT_HASH, A, 'm1'),
       entry(A, EMPTY_CONTRACT_HASH, 'm2'),
     ]);
-    const plans = [null, at(EMPTY_CONTRACT_HASH)].map((marker) =>
+    const plans = [null, at(EMPTY_CONTRACT_HASH)].map((signature) =>
       migrationPlanForDatabase(
         { graph: rolledBack, refs: {}, emittedHash: C },
-        marker,
+        signature,
         {
           kind: 'emitted',
         },

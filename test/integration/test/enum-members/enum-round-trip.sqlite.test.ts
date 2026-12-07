@@ -9,13 +9,22 @@ import { enumRefusalOf, readContractValue } from '@internal/framework-components
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { defineContract, enumType, field, member, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  enumType,
+  field,
+  member,
+  model,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import sqlite from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import sqliteTargetControl from '@internal/target-sqlite/control';
 import { SqliteContractSerializer } from '@internal/target-sqlite/runtime';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 import { enumNameOf, tableNameOf } from './enum-name-of';
 import { literalOf } from './literal-of';
 import { sameValue } from './same-value';
@@ -54,6 +63,7 @@ const authoringRefusals: Readonly<Record<string, string>> = {};
 
 function contractWith(enums: Record<string, EnumTypeHandle>) {
   return defineContract({
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
     enums,
     models: Object.fromEntries(
       Object.entries(enums).map(([name, handle]) => [
@@ -128,6 +138,7 @@ async function pushContract(path: string): Promise<void> {
     if (planResult.kind !== 'success') {
       throw new Error(`Contract push planning failed: ${JSON.stringify(planResult)}`);
     }
+    await createSqlitePrismaTables(driver);
     const applied = await sqliteTargetControl.createRunner(controlFamily).execute({
       driver,
       perSpaceOptions: [
@@ -136,7 +147,7 @@ async function pushContract(path: string): Promise<void> {
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),
@@ -163,7 +174,7 @@ beforeAll(async () => {
   directory = mkdtempSync(join(tmpdir(), 'enum-round-trip-sqlite-'));
   const path = join(directory, 'test.db');
   await pushContract(path);
-  client = sqlite({ contract, path, verifyMarker: false });
+  client = sqlite({ contract, path, verifyContractSignature: false });
   await client.connect();
 });
 

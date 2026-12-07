@@ -12,6 +12,7 @@ import type {
   ModelSymbol,
   ResolvedAttribute,
   SymbolTable,
+  UnsupportedAttribute,
 } from '@internal/psl-parser';
 import {
   bool,
@@ -37,6 +38,8 @@ import {
   writtenScalar,
 } from '@internal/psl-parser';
 import type { FieldAttributeAst, ModelAttributeAst, PslSources } from '@internal/psl-parser/syntax';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 function buildModelAttributeCtx(input: {
   readonly symbols: SymbolTable;
@@ -82,15 +85,33 @@ export function unloweredAttributeHint(attribute: ResolvedAttribute): string | u
   return UNLOWERED_FIELD_ATTRIBUTE_HINTS.get(attribute.name);
 }
 
+function ownerDeclaration(owner: UnsupportedAttribute['owner']) {
+  switch (owner.kind) {
+    case 'model':
+      return { label: 'Model', node: owner.node };
+    case 'compositeType':
+      return { label: 'Composite type', node: owner.node };
+    case 'mixin':
+      return { label: 'Mixin', node: owner.node };
+    default: {
+      const later: FutureCase = owner.kind;
+      throw new InvariantError(
+        `The binder reported an unsupported attribute on a declaration of kind "${later}".`,
+      );
+    }
+  }
+}
+
 export function describeUnsupportedMongoAttribute(
   sources: PslSources,
 ): DescribeUnsupportedAttribute {
   return ({ attribute, level, owner, field }) => {
     if (level === 'model') {
+      const declaration = ownerDeclaration(owner);
       return {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
-        message: `${owner.kind === 'mixin' ? 'Mixin' : 'Model'} "${owner.name}" uses unsupported attribute "@@${attribute.name}"`,
-        ...diagnosticSource(sources, owner.node.syntax).at(attribute.span),
+        message: `${declaration.label} "${owner.name}" uses unsupported attribute "@@${attribute.name}"`,
+        ...diagnosticSource(sources, declaration.node.syntax).at(attribute.span),
       };
     }
     if (field === undefined) return undefined;

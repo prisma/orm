@@ -66,7 +66,7 @@ const url = 'postgres://localhost:5432/db';
 function fixtureServerless() {
   return postgresServerless({
     contract: fixtureContract,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
 }
 
@@ -108,6 +108,7 @@ describe('the serverless client', () => {
         'context',
         'contract',
         'enums',
+        'fragment',
         'nativeEnums',
         'raw',
         'sql',
@@ -508,7 +509,7 @@ describe('postgresServerless options', () => {
     };
     const serverless = postgresServerless({
       contract: fixtureContract,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [spyMiddleware],
     });
 
@@ -520,7 +521,7 @@ describe('postgresServerless options', () => {
     await db.close();
   });
 
-  it('verifyMarker: false skips the marker read before the first query', async () => {
+  it('verifyContractSignature: false skips the signature read before the first query', async () => {
     const db = await fixtureServerless().connect({ url });
     const client = lastClient();
 
@@ -536,7 +537,7 @@ describe('postgresServerless checks its stack against the contract', () => {
   it('warns of a connection capability its driver lacks once for each connection, and not when the client is created', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const requiringPipelining = createContract<SqlStorage>({
-      requiredCapabilities: { conn: { interactiveTransactions: true, pipelining: true } },
+      requiredCapabilities: ['conn.interactiveTransactions', 'conn.pipelining'],
     });
     const capabilityWarnings = () =>
       log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED');

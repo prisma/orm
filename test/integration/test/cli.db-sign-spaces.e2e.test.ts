@@ -10,8 +10,8 @@ import testContractSpaceExtension from './contract-space-fixture/control';
 import testSqliteSpaceExtension from './contract-space-fixture/sqlite';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 import {
-  ageMarkersOnPostgres,
-  ageMarkersOnSqlite,
+  ageSignaturesOnPostgres,
+  ageSignaturesOnSqlite,
   createPgvectorSchema,
   createPostgresTables,
   expectProjectWorksAgainstDatabase,
@@ -20,15 +20,15 @@ import {
   OLD_APP_HASH,
   OLD_EXT_HASH,
   type Project,
-  postgresMarkers,
+  postgresSignatures,
   prepareProject,
   signedSpaces,
   signRefusingTestSpace,
-  sqliteMarkers,
+  sqliteSignatures,
 } from './utils/db-sign-spaces-helpers';
 
 /**
- * A database signed before an upgrade holds marker hashes the rewritten project no longer knows. One `db sign` run re-signs the app space and the extension space, after which `db verify`, `migrate` and `migration status` succeed. A space whose schema does not verify keeps its old marker and is reported with its drift.
+ * A database signed before an upgrade holds signature hashes the rewritten project no longer knows. One `db sign` run re-signs the app space and the extension space, after which `db verify`, `migrate` and `migration status` succeed. A space whose schema does not verify keeps its old signature and is reported with its drift.
  */
 
 const PGVECTOR_SPACE_ID = 'pgvector';
@@ -50,10 +50,10 @@ withTempDir(({ createTempDir }) => {
           await createPgvectorSchema(connectionString);
           const first = await runOnEngine(project, ['db', 'sign', '--json']);
           expect(first.exitCode, `first sign: ${first.stderr}`).toBe(0);
-          await ageMarkersOnPostgres(connectionString, {
+          await ageSignaturesOnPostgres(connectionString, {
             id: PGVECTOR_SPACE_ID,
             invariant: PGVECTOR_INVARIANT_ID,
-            extensionMarker: 'exists',
+            extensionSignature: 'exists',
           });
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
@@ -68,7 +68,7 @@ withTempDir(({ createTempDir }) => {
               previous: OLD_EXT_HASH,
             },
           ]);
-          expect(await postgresMarkers(connectionString)).toEqual({
+          expect(await postgresSignatures(connectionString)).toEqual({
             app: appHash,
             [PGVECTOR_SPACE_ID]: extHash,
           });
@@ -82,7 +82,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'keeps the marker of a space that fails verification, signs the other and exits 4',
+      'keeps the signature of a space that fails verification, signs the other and exits 4',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -94,12 +94,12 @@ withTempDir(({ createTempDir }) => {
           const { appHash, extHash } = await prepareProject(project, testContractSpaceExtension);
           await createPostgresTables(connectionString);
           await signRefusingTestSpace(project, { appHash, extHash }, () =>
-            postgresMarkers(connectionString),
+            postgresSignatures(connectionString),
           );
-          await ageMarkersOnPostgres(connectionString, {
+          await ageSignaturesOnPostgres(connectionString, {
             id: TEST_SPACE_ID,
             invariant: TEST_BASELINE_INVARIANT_ID,
-            extensionMarker: 'absent',
+            extensionSignature: 'absent',
           });
           await withClient(connectionString, (client) => client.query('DROP TABLE test_box'));
 
@@ -122,7 +122,7 @@ withTempDir(({ createTempDir }) => {
               }),
             }),
           ]);
-          expect(await postgresMarkers(connectionString)).toEqual({
+          expect(await postgresSignatures(connectionString)).toEqual({
             app: appHash,
             [TEST_SPACE_ID]: OLD_EXT_HASH,
           });
@@ -156,8 +156,8 @@ withTempDir(({ createTempDir }) => {
         try {
           db.exec('CREATE TABLE "user" (id integer NOT NULL PRIMARY KEY, email text NOT NULL)');
           db.exec('CREATE TABLE test_box (x integer NOT NULL, y integer NOT NULL)');
-          await signRefusingTestSpace(project, { appHash, extHash }, () => sqliteMarkers(db));
-          ageMarkersOnSqlite(db);
+          await signRefusingTestSpace(project, { appHash, extHash }, () => sqliteSignatures(db));
+          ageSignaturesOnSqlite(db);
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
@@ -171,7 +171,7 @@ withTempDir(({ createTempDir }) => {
               previous: OLD_EXT_HASH,
             },
           ]);
-          expect(sqliteMarkers(db)).toEqual({
+          expect(sqliteSignatures(db)).toEqual({
             app: appHash,
             [TEST_SPACE_ID]: extHash,
           });
@@ -184,7 +184,7 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('db sign when another process changes a marker while it runs', () => {
+  describe('db sign when another process changes a signature while it runs', () => {
     function writeRace(project: Project, sql: string): void {
       writeFileSync(
         join(project.testDir, 'race.json'),
@@ -192,15 +192,15 @@ withTempDir(({ createTempDir }) => {
       );
     }
 
-    function expectAppMarkerChanged(
+    function expectAppSignatureChanged(
       sign: Awaited<ReturnType<typeof runOnEngine>>,
       appHash: string,
     ) {
       expect(sign.presented?.diagnostics).toEqual([
         expect.objectContaining({
-          code: 'MIGRATION.MARKER_CAS_FAILURE',
+          code: 'MIGRATION.CONCURRENT_CHANGE',
           severity: 'error',
-          summary: 'Marker of space "app" changed while db sign ran',
+          summary: 'Contract signature of space "app" changed while db sign ran',
           meta: {
             reason: 'storageHash',
             space: 'app',
@@ -213,7 +213,7 @@ withTempDir(({ createTempDir }) => {
     }
 
     it(
-      'leaves the marker it did not verify on PGlite, signs the other space and exits 4',
+      'leaves the signature it did not verify on PGlite, signs the other space and exits 4',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -225,12 +225,12 @@ withTempDir(({ createTempDir }) => {
           const { appHash, extHash } = await prepareProject(project, testContractSpaceExtension);
           await createPostgresTables(connectionString);
           await signRefusingTestSpace(project, { appHash, extHash }, () =>
-            postgresMarkers(connectionString),
+            postgresSignatures(connectionString),
           );
-          await ageMarkersOnPostgres(connectionString, {
+          await ageSignaturesOnPostgres(connectionString, {
             id: TEST_SPACE_ID,
             invariant: TEST_BASELINE_INVARIANT_ID,
-            extensionMarker: 'absent',
+            extensionSignature: 'absent',
           });
           writeRace(project, `UPDATE prisma.signatures SET core_hash = $1 WHERE space = 'app'`);
 
@@ -246,8 +246,8 @@ withTempDir(({ createTempDir }) => {
               previous: OLD_EXT_HASH,
             },
           ]);
-          expectAppMarkerChanged(sign, appHash);
-          expect(await postgresMarkers(connectionString)).toEqual({
+          expectAppSignatureChanged(sign, appHash);
+          expect(await postgresSignatures(connectionString)).toEqual({
             app: MOVED_APP_HASH,
             [TEST_SPACE_ID]: extHash,
           });
@@ -257,7 +257,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'leaves the marker it did not verify on SQLite, signs the other space and exits 4',
+      'leaves the signature it did not verify on SQLite, signs the other space and exits 4',
       async () => {
         const project = setupTestDirectoryFromFixtures(
           createTempDir,
@@ -281,9 +281,9 @@ withTempDir(({ createTempDir }) => {
         try {
           db.exec('CREATE TABLE "user" (id integer NOT NULL PRIMARY KEY, email text NOT NULL)');
           db.exec('CREATE TABLE test_box (x integer NOT NULL, y integer NOT NULL)');
-          await signRefusingTestSpace(project, { appHash, extHash }, () => sqliteMarkers(db));
-          ageMarkersOnSqlite(db);
-          writeRace(project, `UPDATE _prisma_marker SET core_hash = ? WHERE space = 'app'`);
+          await signRefusingTestSpace(project, { appHash, extHash }, () => sqliteSignatures(db));
+          ageSignaturesOnSqlite(db);
+          writeRace(project, `UPDATE prisma_signatures SET core_hash = ? WHERE space = 'app'`);
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
@@ -297,8 +297,8 @@ withTempDir(({ createTempDir }) => {
               previous: OLD_EXT_HASH,
             },
           ]);
-          expectAppMarkerChanged(sign, appHash);
-          expect(sqliteMarkers(db)).toEqual({
+          expectAppSignatureChanged(sign, appHash);
+          expect(sqliteSignatures(db)).toEqual({
             app: MOVED_APP_HASH,
             [TEST_SPACE_ID]: extHash,
           });

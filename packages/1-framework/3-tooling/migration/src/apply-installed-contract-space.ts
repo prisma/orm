@@ -10,6 +10,7 @@ import type {
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { resolveRecordedPath } from './aggregate/strategies/resolve-recorded-path';
 import {
   classificationNeedsLedger,
@@ -52,9 +53,9 @@ export interface InstalledContractSpaceApplied {
 }
 
 /**
- * Brings a contract space that an installed package carries up to date: reads the space's own marker row, classifies it with {@link classifyInstalledSpaceRow}, and when it is behind, applies the path from it to the head with the target's runner, in one call for this space alone. Reads nothing from the user's repository. A database without the marker table reads as having no row, so the path then starts from the empty contract.
+ * Brings a contract space that an installed package carries up to date: reads the space's own signature row, classifies it with {@link classifyInstalledSpaceRow}, and when it is behind, applies the path from it to the head with the target's runner, in one call for this space alone. Reads nothing from the user's repository. A database without the signature table reads as having no row, so the path then starts from the empty contract.
  *
- * When the runner fails because another command moved the row after it was read (`MIGRATION.MARKER_ORIGIN_MISMATCH`), it reads the row again and classifies it again, once: at or ahead of the head it returns that, still behind it plans and runs again, and a second such failure is returned.
+ * When the runner fails because another command moved the row after it was read (`MIGRATION.SIGNATURE_ORIGIN_MISMATCH`), it reads the row again and classifies it again, once: at or ahead of the head it returns that, still behind it plans and runs again, and a second such failure is returned.
  *
  * Throws when a migration in the space does not match its hash or no path covers the head's invariants, which are faults of the package, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when the row is one this release cannot use. Returns the runner's other failures unchanged.
  */
@@ -74,7 +75,7 @@ export async function applyInstalledContractSpace<
   }
 
   const first = await applyFromCurrentRow(inputs);
-  if (first.ok || first.failure.code !== 'MIGRATION.MARKER_ORIGIN_MISMATCH') return first;
+  if (first.ok || first.failure.code !== 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH') return first;
   return applyFromCurrentRow(inputs);
 }
 
@@ -84,18 +85,18 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
   const { spaceId, contractSpace, driver, familyInstance } = inputs;
   const { headRef, migrations: packages } = contractSpace;
 
-  const marker = await familyInstance.readMarker({ driver, space: spaceId });
-  const ledger = classificationNeedsLedger(contractSpace, marker)
+  const signature = await familyInstance.readSignature({ driver, space: spaceId });
+  const ledger = classificationNeedsLedger(contractSpace, signature)
     ? await familyInstance.readLedger({ driver, space: spaceId })
     : [];
-  const position = classifyInstalledSpaceRow({ contractSpace, row: marker, ledger });
+  const position = classifyInstalledSpaceRow({ contractSpace, row: signature, ledger });
   if (position.kind === 'atHead' || position.kind === 'ahead') {
     return ok({ outcome: position.kind, operationsExecuted: 0 });
   }
   if (position.kind === 'unreachable') {
     throw errorInstalledSpaceUnreachable({
       spaceId,
-      markerHash: position.markerHash,
+      signatureHash: position.signatureHash,
       headRefHash: headRef.hash,
       reason: position.reason,
     });
@@ -111,13 +112,13 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
       graph: () => graph,
       contract: () => familyInstance.deserializeContract(contractSpace.contractJson),
     },
-    currentMarker: marker,
+    currentSignature: signature,
     storageNameOf: (operation) => familyInstance.storageNameOf(operation),
     accessChangesOf: (operations) => familyInstance.accessChangesOf(operations),
   });
   if (outcome.kind === 'unreachable') {
     throw new InvariantError(
-      `The installed contract space "${spaceId}" does not lead from ${marker?.storageHash ?? 'the empty contract'} to its head ${headRef.hash}.`,
+      `The installed contract space "${spaceId}" does not lead from ${signature?.storageHash ?? 'the empty contract'} to its head ${headRef.hash}.`,
     );
   }
   if (outcome.kind === 'unsatisfiable') {
@@ -126,7 +127,7 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
     );
   }
   if (outcome.kind !== 'ok') {
-    const later: '%future added value' = outcome.kind;
+    const later: FutureCase = outcome.kind;
     throw new InvariantError(
       `Resolving the installed contract space "${spaceId}" gave the outcome "${later}".`,
     );

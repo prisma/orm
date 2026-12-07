@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Builds on [ADR 039 — Migration graph path resolution & integrity](./ADR%20039%20-%20Migration%20graph%20path%20resolution%20%26%20integrity.md) and [ADR 021 — Contract marker storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md).
+Accepted. Builds on [ADR 039 — Migration graph path resolution & integrity](./ADR%20039%20-%20Migration%20graph%20path%20resolution%20%26%20integrity.md) and [ADR 021 — Contract signature storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md).
 
 ## A worked example
 
@@ -43,14 +43,14 @@ The ledger is append-only. Each row is written as its edge is applied, in walk o
 
 ### Reading the ledger
 
-The ledger is exposed as a single read-only primitive on the control-family instance, alongside the other marker reads:
+The ledger is exposed as a single read-only primitive on the control-family instance, alongside the other contract signature reads, and the control client that the commands use passes it through. The family's read returns every space's rows, the Prisma space's included; the client's read, shown here, leaves the Prisma space out when no space is given:
 
 ```ts
 // packages/1-framework/3-tooling/cli/src/control-api/types.ts
 readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>
 ```
 
-Pass a `space` to read one space's rows; omit it to read every space's rows in one call. The two consumers use it differently, and that difference drives the optional argument.
+Pass a `space` to read one space's rows; omit it to read the rows of every space except the Prisma space, Prisma's own tables, in one call. The two consumers use it differently, and that difference drives the optional argument.
 
 ### `migration status` — applied and pending
 
@@ -65,7 +65,7 @@ Matching on `migrationHash` is what makes per-migration `status` possible: a jou
 
 ### `migration log` — the flat history
 
-`log` calls `readLedger()` with no space argument, gets the whole table, and renders it as the flat, time-ordered list shown above. It is the one read command that does **not** draw the tree — and deliberately so. The same edge can recur (apply → revert → re-apply), and a tree, which places each contract at one node, cannot represent the same edge appearing several times. A table can, so `log` uses one.
+`log` calls the control client's `readLedger()` with no space argument, gets every space's entries except the Prisma space's (the client leaves out the rows of Prisma's own tables), and renders them as the flat, time-ordered list shown above. It is the one read command that does **not** draw the tree — and deliberately so. The same edge can recur (apply → revert → re-apply), and a tree, which places each contract at one node, cannot represent the same edge appearing several times. A table can, so `log` uses one.
 
 Rows sort by `appliedAt` ascending, with `space` then `migrationName` breaking ties. There is no `--space` flag and no per-space sections; a `Space` column appears only when more than one space contributes rows. `log` does not label rows as apply / revert / re-apply — the `from → to` direction and the repetition carry that meaning to the reader without the command having to do graph analysis on top of a database read.
 
@@ -75,18 +75,18 @@ Timestamps follow one rule: machine output is timezone-stable, human output is l
 
 ### Cross-target parity
 
-Every adapter implements the same `readLedger(space?: string)` signature and returns the same `LedgerEntryRecord` shape, so `status` and `log` are written once against the interface and behave identically across targets. With `space` omitted, an adapter returns its full table unfiltered.
+Every adapter implements the same `readLedger(space?: string)` signature and returns the same `LedgerEntryRecord` shape, so `status` and `log` are written once against the interface and behave identically across targets. With `space` omitted, an adapter returns its full table unfiltered, the Prisma space's rows included; the control client is what leaves those out.
 
 ## Consequences
 
-- `readLedger` is a pure read on the control-family instance, beside `readMarker` / `readAllMarkers`; it carries no write side-effects.
+- `readLedger` is a pure read on the control-family instance, beside `readSignature` / `readAllSignatures`; it carries no write side-effects.
 - `migration log` is online-only — the database is the source of truth for apply history; it never reconstructs the timeline from on-disk state.
 - `operationCount` is denormalized onto the row to keep the journal self-contained. Only `migrationName` / `migrationHash` / `from` / `to` / `appliedAt` are needed by `status` and `log`, so heavier fields can be made opt-in later without changing either consumer.
 - The ledger has no schema-migration path: a database whose ledger is in any other shape is not read; the next `migrate` writes rows in this shape.
 
 ## Alternatives considered
 
-- **Reconstruct apply history from on-disk state** by walking `findPath(∅ → marker)`. Rejected. In a branching history the reconstruction can pick the wrong branch, and it conflates a migration's *creation* time with its *apply* time. Only the ledger records what actually ran, and when.
+- **Reconstruct apply history from on-disk state** by walking `findPath(∅ → contract signature)`. Rejected. In a branching history the reconstruction can pick the wrong branch, and it conflates a migration's *creation* time with its *apply* time. Only the ledger records what actually ran, and when.
 
 - **One collapsed row per `migrate` invocation**, spanning the whole walked path from origin to destination. Rejected. It cannot answer per-migration questions — `status` can't tell whether one specific migration ran — and it cannot represent the order of the individual edges within a single run, which is exactly what `log` exists to show.
 
@@ -95,5 +95,5 @@ Every adapter implements the same `readLedger(space?: string)` signature and ret
 ## References
 
 - [ADR 039 — Migration graph path resolution & integrity](./ADR%20039%20-%20Migration%20graph%20path%20resolution%20%26%20integrity.md) — the graph walk that produces the edge sequence written to the ledger.
-- [ADR 021 — Contract marker storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md) — the database marker that provides `status`'s origin contract hash.
+- [ADR 021 — Contract signature storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md) — the database's contract signature that provides `status`'s origin contract hash.
 - [ADR 227 — Migration read commands share one graphical renderer with command-specific annotations](./ADR%20227%20-%20Migration%20read%20commands%20share%20one%20graphical%20renderer%20with%20command-specific%20annotations.md) — how the ledger-derived applied/pending overlay reaches the renderer.

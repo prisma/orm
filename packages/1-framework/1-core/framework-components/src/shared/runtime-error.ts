@@ -1,15 +1,10 @@
+import type { NonExhaustive } from '@internal/utils/types';
+
 export interface RuntimeErrorEnvelope extends Error {
   readonly code: string;
-  readonly category:
-    | 'PLAN'
-    | 'CONTRACT'
-    | 'LINT'
-    | 'BUDGET'
-    | 'RUNTIME'
-    | 'DRIVER'
-    | 'MIGRATION'
-    | 'ORM'
-    | (string & {});
+  readonly category: NonExhaustive<
+    'PLAN' | 'CONTRACT' | 'LINT' | 'BUDGET' | 'RUNTIME' | 'DRIVER' | 'MIGRATION' | 'ORM'
+  >;
   readonly severity: 'error';
   readonly details?: Record<string, unknown>;
 }

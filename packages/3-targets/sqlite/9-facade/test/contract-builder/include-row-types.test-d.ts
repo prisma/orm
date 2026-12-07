@@ -1,5 +1,12 @@
 import { expectTypeOf, test } from 'vitest';
-import { defineContract, field, model, rel } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver,
+} from '../../src/exports/contract-builder';
 import sqlite from '../../src/exports/runtime';
 
 const integer = { codecId: 'sqlite/integer@1' } as const;
@@ -37,6 +44,7 @@ const Employee = model('Employee', {
 });
 
 const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
   models: {
     User: User.relations({
       posts: rel.hasMany(Post, { by: 'authorId' }),
@@ -61,7 +69,7 @@ const contract = defineContract({
   },
 });
 
-const db = sqlite({ contract, path: ':memory:', verifyMarker: false });
+const db = sqlite({ contract, path: ':memory:', verifyContractSignature: false });
 
 type UserRow = { id: number; email: string };
 type PostRow = { id: number; title: string; authorId: number; reviewerId: number | null };

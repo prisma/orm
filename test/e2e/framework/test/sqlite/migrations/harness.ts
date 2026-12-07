@@ -9,6 +9,7 @@ import {
   issueOutcome,
   type MigrationOperationPolicy,
   type MigrationRunnerFailure,
+  PRISMA_SPACE_ID,
   planOriginOf,
 } from '@prisma/orm-framework/components/control';
 import { integerNumberColumn, textColumn } from '@prisma/orm-sqlite/adapter/column-types';
@@ -17,6 +18,7 @@ import { field } from '@prisma/orm-sqlite/contract-builder';
 import sqlFamilyDescriptor, { INIT_ADDITIVE_POLICY } from '@prisma/orm-sqlite/family/control';
 import type { SqlStorage } from '@prisma/orm-sqlite/family-contract/types';
 import { buildFabricatedMigrationEdge } from '@prisma/orm-sqlite/migration-tools/aggregate';
+import { applyInstalledContractSpace } from '@prisma/orm-sqlite/migration-tools/spaces';
 import sqliteAdapterDescriptor, {
   createSqliteBuiltinCodecLookup,
   SqliteControlAdapter,
@@ -80,7 +82,20 @@ function createTestDb() {
   };
 }
 
-const CONTROL_TABLES = new Set(['_prisma_marker', '_prisma_ledger']);
+/** Creates Prisma's own tables as the commands do: by applying the target's `_prisma` contract space. */
+async function createPrismaTables(driver: Driver): Promise<void> {
+  const result = await applyInstalledContractSpace({
+    spaceId: PRISMA_SPACE_ID,
+    contractSpace: sqliteTargetDescriptor.contractSpace!,
+    driver,
+    familyInstance,
+    migrations: sqliteTargetDescriptor.migrations,
+    frameworkComponents: fw,
+  });
+  if (!result.ok) throw new Error(`Prisma's own tables: ${formatFailure(result.failure)}`);
+}
+
+const CONTROL_TABLES = new Set(['prisma_signatures', 'prisma_config', 'prisma_ledger']);
 const emptySchema = new SqlSchemaIR({ tables: {} });
 
 function synthEdges(plan: {
@@ -90,7 +105,7 @@ function synthEdges(plan: {
 }) {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -161,6 +176,7 @@ async function runMigration(
   const testDb = createTestDb();
   const { driver } = testDb;
   try {
+    await createPrismaTables(driver);
     const planner = sqliteTargetDescriptor.createPlanner(controlAdapter);
     const runner = sqliteTargetDescriptor.createRunner(familyInstance);
     const adapter = new SqliteControlAdapter(createSqliteBuiltinCodecLookup(), sqliteDataTypes);

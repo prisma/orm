@@ -12,11 +12,11 @@ import { APP_SPACE_ID } from './space-layout';
  * - `migrationDirectory` is the on-disk migration directory for the
  *   space — `<projectRoot>/migrations/<space-id>` (uniform; the app
  *   subspaces under its own `<APP_SPACE_ID>/` directory).
- * - `currentMarkerHash` and `currentMarkerInvariants` are the values
- *   read from the marker row (in `prisma.signatures` on PostgreSQL) keyed by `space = <space-id>`
- *   (T1.1). `null` hash = no marker row yet.
+ * - `currentSignatureHash` and `currentSignatureInvariants` are the values
+ *   read from the signature row (in `prisma.signatures` on PostgreSQL) keyed by `space = <space-id>`
+ *   (T1.1). `null` hash = no signature row yet.
  * - `path` is the per-space operation list resolved from
- *   `findPathWithDecision(currentMarker, ref.hash, effectiveRequired)`
+ *   `findPathWithDecision(currentSignature, ref.hash, effectiveRequired)`
  *   per ADR 208, materialised against the on-disk migration packages.
  *
  * @see specs/framework-mechanism.spec.md § 4 — Runner.
@@ -24,8 +24,8 @@ import { APP_SPACE_ID } from './space-layout';
 export interface SpaceApplyInput<TOp> {
   readonly spaceId: string;
   readonly migrationDirectory: string;
-  readonly currentMarkerHash: string | null;
-  readonly currentMarkerInvariants: readonly string[];
+  readonly currentSignatureHash: string | null;
+  readonly currentSignatureInvariants: readonly string[];
   readonly path: readonly TOp[];
 }
 
@@ -53,9 +53,9 @@ export interface SpaceApplyInput<TOp> {
  * planner-side and runner-side helpers reject malformed inputs the same
  * way (callers don't need a separate dedup pass).
  *
- * Synchronous, pure, no I/O: callers resolve marker rows and `path`
+ * Synchronous, pure, no I/O: callers resolve signature rows and `path`
  * before invoking this helper. The actual DB application — driving the
- * transaction, committing marker writes, recording the per-space marker
+ * transaction, committing signature writes, recording the per-space signature
  * rows — happens at the SQL-family consumption site (per the
  * helper-location convention from R3).
  */

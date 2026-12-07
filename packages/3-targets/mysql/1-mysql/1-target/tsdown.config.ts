@@ -2,6 +2,8 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/server-version-range.ts',
+    'src/exports/server-version.ts',
     'src/exports/aggregates.ts',
     'src/exports/codec-descriptor.ts',
     'src/exports/codec-ids.ts',
@@ -15,7 +17,7 @@ export default defineConfig({
     'src/exports/default-normalizer.ts',
     'src/exports/descriptor-meta-runtime.ts',
     'src/exports/errors.ts',
-    'src/exports/marker-lock.ts',
+    'src/exports/signature-lock.ts',
     'src/exports/migration.ts',
     'src/exports/pack.ts',
     'src/exports/runtime.ts',
