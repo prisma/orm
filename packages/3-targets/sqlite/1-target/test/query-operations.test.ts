@@ -43,12 +43,12 @@ describe('the SQLite arithmetic operations', () => {
     });
   });
 
-  it('integerDivide casts the second argument to INTEGER and keeps the first argument codec', () => {
+  it('integerDivide casts both arguments to INTEGER and keeps the first argument codec', () => {
     const result = operations.integerDivide.impl(column(), 3);
 
     expect(operations.integerDivide).not.toHaveProperty('self');
     expect(result.buildAst()).toEqual(
-      new BinaryExpr('divide', views, CastExpr.as(three, 'INTEGER')),
+      new BinaryExpr('divide', CastExpr.as(views, 'INTEGER'), CastExpr.as(three, 'INTEGER')),
     );
     expect(result.returnType).toEqual(integer);
   });

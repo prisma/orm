@@ -14,7 +14,8 @@ export function sqliteQueryOperations<CT extends CodecTypesBase>(): QueryOperati
       () => SQLITE_REAL_CODEC_ID,
     ),
     integerDivide: numericOperationEntry(
-      (self, other) => new BinaryExpr('divide', self, CastExpr.as(other, 'INTEGER')),
+      (self, other) =>
+        new BinaryExpr('divide', CastExpr.as(self, 'INTEGER'), CastExpr.as(other, 'INTEGER')),
     ),
   };
 }
