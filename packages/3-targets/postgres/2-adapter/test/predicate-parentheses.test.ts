@@ -7,7 +7,9 @@ import {
   LiteralExpr,
   NotExpr,
   NullCheckExpr,
+  OperationExpr,
   ProjectionItem,
+  RawExpr,
   SelectAst,
   SubqueryExpr,
   TableSource,
@@ -113,6 +115,54 @@ describe('Postgres adapter: each predicate renders its own parentheses', () => {
   it('writes a subquery operand in the parentheses of the subquery alone', () => {
     expect(selectWhere(BinaryExpr.eq(SubqueryExpr.of(subquery), id))).toBe(
       'SELECT "post"."id" AS "id" FROM "post" WHERE ((SELECT "post"."id" AS "id" FROM "post") = "post"."id")',
+    );
+  });
+});
+
+const rawBool = new RawExpr({
+  parts: ['"post"."flag" OR ', id, ' > 1'],
+  returns: { codecId: 'pg/bool@1', nullable: false },
+});
+const rawInt = new RawExpr({
+  parts: [id, ' + 1'],
+  returns: { codecId: 'pg/int4@1', nullable: false },
+});
+
+describe('Postgres adapter: a raw SQL expression renders its own parentheses', () => {
+  it('at the top level', () => {
+    expect(selectWhere(rawBool)).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE ("post"."flag" OR "post"."id" > 1)',
+    );
+  });
+
+  it('as an operand of a comparison, on each side', () => {
+    expect(selectWhere(BinaryExpr.gt(rawInt, value(10)))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE (("post"."id" + 1) > 10)',
+    );
+    expect(selectWhere(BinaryExpr.gt(value(10), rawInt))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE (10 > ("post"."id" + 1))',
+    );
+  });
+
+  it('under NOT and under a null check', () => {
+    expect(selectWhere(new NotExpr(rawBool))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE (NOT ("post"."flag" OR "post"."id" > 1))',
+    );
+    expect(selectWhere(NullCheckExpr.isNull(rawBool))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE (("post"."flag" OR "post"."id" > 1) IS NULL)',
+    );
+  });
+
+  it('as an argument of an operation', () => {
+    const operation = new OperationExpr({
+      method: 'op',
+      self: id,
+      args: [rawInt],
+      returns: { codecId: 'pg/int4@1', nullable: false },
+      lowering: { targetFamily: 'sql', template: 'coalesce({{self}}, {{arg0}})' },
+    });
+    expect(selectWhere(BinaryExpr.gt(operation, value(10)))).toBe(
+      'SELECT "post"."id" AS "id" FROM "post" WHERE ((coalesce("post"."id", ("post"."id" + 1))) > 10)',
     );
   });
 });

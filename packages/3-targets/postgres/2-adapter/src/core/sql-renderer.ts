@@ -1155,5 +1155,5 @@ function renderParts(
 }
 
 function renderRawExpr(node: RawExpr, contract: PostgresContract, pim: ParamIndexMap): string {
-  return renderParts(node.parts, contract, pim);
+  return `(${renderParts(node.parts, contract, pim)})`;
 }

@@ -486,7 +486,7 @@ export class MysqlSqlRenderer {
       case 'list':
         return this.renderList(expr, ctx);
       case 'raw-expr':
-        return this.renderParts(expr.parts, ctx);
+        return `(${this.renderParts(expr.parts, ctx)})`;
       default:
         return assertNever(expr, `Unsupported expression node kind: ${nodeKind(expr)}`);
     }

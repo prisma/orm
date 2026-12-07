@@ -7,8 +7,10 @@ import {
   LiteralExpr,
   NotExpr,
   NullCheckExpr,
+  OperationExpr,
   OrderByItem,
   ProjectionItem,
+  RawExpr,
   SelectAst,
   SubqueryExpr,
   TableSource,
@@ -96,6 +98,63 @@ describe('MySQL adapter: each predicate renders its own parentheses', () => {
       .withOrderBy([OrderByItem.desc(gt, { nulls: 'first' })]);
     expect(renderer.render(ast, undefined).sql).toBe(
       'SELECT `post`.`id` AS `id` FROM `post` ORDER BY ((`post`.`id` > 10) IS NULL) DESC, (`post`.`id` > 10) DESC',
+    );
+  });
+});
+
+const rawBool = new RawExpr({
+  parts: ['`post`.`flag` OR ', id, ' > 1'],
+  returns: { codecId: 'mysql/boolean@1', nullable: false },
+});
+const rawInt = new RawExpr({
+  parts: [id, ' + 1'],
+  returns: { codecId: 'mysql/int@1', nullable: false },
+});
+
+describe('MySQL adapter: a raw SQL expression renders its own parentheses', () => {
+  it('at the top level', () => {
+    expect(selectWhere(rawBool)).toBe(
+      'SELECT `post`.`id` AS `id` FROM `post` WHERE (`post`.`flag` OR `post`.`id` > 1)',
+    );
+  });
+
+  it('as an operand of a comparison, on each side', () => {
+    expect(selectWhere(BinaryExpr.gt(rawInt, value(10)))).toBe(
+      'SELECT `post`.`id` AS `id` FROM `post` WHERE ((`post`.`id` + 1) > 10)',
+    );
+    expect(selectWhere(BinaryExpr.gt(value(10), rawInt))).toBe(
+      'SELECT `post`.`id` AS `id` FROM `post` WHERE (10 > (`post`.`id` + 1))',
+    );
+  });
+
+  it('under NOT and under a null check', () => {
+    expect(selectWhere(new NotExpr(rawBool))).toBe(
+      'SELECT `post`.`id` AS `id` FROM `post` WHERE (NOT (`post`.`flag` OR `post`.`id` > 1))',
+    );
+    expect(selectWhere(NullCheckExpr.isNull(rawBool))).toBe(
+      'SELECT `post`.`id` AS `id` FROM `post` WHERE ((`post`.`flag` OR `post`.`id` > 1) IS NULL)',
+    );
+  });
+
+  it('as an argument of an operation', () => {
+    const operation = new OperationExpr({
+      method: 'op',
+      self: id,
+      args: [rawInt],
+      returns: { codecId: 'mysql/int@1', nullable: false },
+      lowering: { targetFamily: 'sql', template: 'coalesce({{self}}, {{arg0}})' },
+    });
+    expect(selectWhere(BinaryExpr.gt(operation, value(10)))).toBe(
+      'SELECT `post`.`id` AS `id` FROM `post` WHERE ((coalesce(`post`.`id`, (`post`.`id` + 1))) > 10)',
+    );
+  });
+
+  it('writes a raw sort key of NULLS FIRST in its own parentheses inside the IS NULL key', () => {
+    const ast = SelectAst.from(TableSource.named('post'))
+      .withProjection([ProjectionItem.of('id', id)])
+      .withOrderBy([OrderByItem.asc(rawInt, { nulls: 'first' })]);
+    expect(renderer.render(ast, undefined).sql).toBe(
+      'SELECT `post`.`id` AS `id` FROM `post` ORDER BY ((`post`.`id` + 1) IS NULL) DESC, (`post`.`id` + 1) ASC',
     );
   });
 });

@@ -462,7 +462,7 @@ function renderParts(
 }
 
 function renderRawExpr(node: RawExpr, ctx: SqliteRenderContext): string {
-  return renderParts(node.parts, ctx);
+  return `(${renderParts(node.parts, ctx)})`;
 }
 
 // `excluded` is a pseudo-table in ON CONFLICT DO UPDATE that references the row proposed for insertion. It is not quoted because it's a keyword.
