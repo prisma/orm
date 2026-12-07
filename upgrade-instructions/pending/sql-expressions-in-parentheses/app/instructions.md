@@ -64,12 +64,12 @@ Before this release, these queries rendered SQL that the database read with anot
   | Raw SQL holds | Used as | Databases | Example before | Read as | Renders now |
   |---|---|---|---|---|---|
   | `OR` or `AND` | an operand of a comparison | all | `"post"."draft" OR "post"."hidden" = $1` | `"post"."draft" OR ("post"."hidden" = $1)` | `(("post"."draft" OR "post"."hidden") = $1)` |
-  | a leading `NOT` | the left operand of a comparison | all | `NOT "post"."draft" = $1` | `NOT ("post"."draft" = $1)` | `((NOT "post"."draft") = $1)` |
+  | a leading `NOT` | the left operand of a comparison | all | `NOT "post"."draft" < $1` | `NOT ("post"."draft" < $1)` | `((NOT "post"."draft") < $1)` |
   | `OR` | an operand of `fns.and` | all | `("post"."a" OR "post"."b" AND "post"."c")` | `("post"."a" OR ("post"."b" AND "post"."c"))` | `(("post"."a" OR "post"."b") AND "post"."c")` |
   | `OR`, `AND` or a leading `NOT` | an argument of a query operation whose template puts an operator next to it, such as an extension's `{{self}} = {{arg0}}` | all | `"post"."a" OR "post"."b" = $1` | `"post"."a" OR ("post"."b" = $1)` | `(("post"."a" OR "post"."b") = $1)` |
   | `+` or `-` | the argument of a query operation whose template multiplies it, such as `{{self}} * 2` | all | `"post"."n" + 1 * 2` | `"post"."n" + (1 * 2)` | `(("post"."n" + 1) * 2)` |
   | `IS NULL` | the right operand of a comparison | all | `"post"."flag" = "post"."n" IS NULL` | `("post"."flag" = "post"."n") IS NULL` | `("post"."flag" = ("post"."n" IS NULL))` |
-  | a comparison (on SQLite: `=`, `<>`, `IS`, `LIKE` or `IN`) | the right operand of a comparison (on SQLite: of `=` or `<>`) | SQLite, MySQL, MariaDB | `"post"."flag" = "post"."a" = "post"."b"` | `("post"."flag" = "post"."a") = "post"."b"` | `("post"."flag" = ("post"."a" = "post"."b"))` |
+  | a comparison (on SQLite: `=`, `<>`, `IS`, `LIKE` or `IN`) | the right operand of a comparison | SQLite, MySQL, MariaDB | `"post"."flag" = "post"."a" = "post"."b"` | `("post"."flag" = "post"."a") = "post"."b"` | `("post"."flag" = ("post"."a" = "post"."b"))` |
   | `=`, `<>`, `IS`, `LIKE` or `IN` | the left operand of `<`, `>`, `<=` or `>=` | SQLite | `"post"."a" = "post"."b" > ?1` | `"post"."a" = ("post"."b" > ?1)` | `(("post"."a" = "post"."b") > ?1)` |
   | `OR`, `AND` or a leading `NOT` | compared with `null` | SQLite, MySQL, MariaDB | `"post"."a" OR "post"."b" IS NULL` | `"post"."a" OR ("post"."b" IS NULL)` | `(("post"."a" OR "post"."b") IS NULL)` |
 - **A comparison whose operand is another comparison or a check for `NULL`**, on SQLite, MySQL and MariaDB: `fns.eq(f.flag, fns.eq(f.n, null))` rendered `"post"."flag" = "post"."n" IS NULL`, read as `("post"."flag" = "post"."n") IS NULL`, and now renders `("post"."flag" = ("post"."n" IS NULL))`. Search for a comparison from `fns` passed to another one.
