@@ -172,6 +172,9 @@ See [ADR 204 — Single-Path Async Codec Runtime](../../../../docs/architecture%
 - `createFunctions` builds the `fns` surface both query lanes hand to their callbacks: the built-in functions (`eq`, `and`, `or`, `in`, `exists`, `raw`, …) and every registered query operation. `Functions<QC>` types it from a context's codec types and query operation types.
 - `createIndexReferences` builds a table's index references, keyed by authored name, with columns supplied by the lane so they are bound to the table reference the query uses. `TableIndexReferences<Table>` types them from the contract's storage table. A name more than one index shares throws `ORM.ARGUMENT_INVALID` when read.
 
+### Query operations (`exports/query-operations.ts`)
+- `NumericOperationEntry<CT, ResultCodecIds>` is the type of a target's numeric operation, such as `add` or `divide`. Each SQL target declares its own beside its other query operations; MariaDB uses MySQL's. Its `impl` takes a first argument whose codec id is a key of `ResultCodecIds`, and a second argument of the same codec id, either an expression or a plain value. The result's codec id is the one `ResultCodecIds` maps the first argument's codec id to, and the result is nullable when either argument is. Without `ResultCodecIds`, the entry accepts every numeric codec of `CT` and keeps it, as `add` does; `SameCodecIds<CodecId>` keeps the codec for a narrower set. `numericOperationEntry(node, resultCodecId?)` builds the entry, of type `NumericOperationEntry<CT, ResultCodecIds>`. `node` receives the AST of both arguments, with a plain second argument already bound as a parameter of the first argument's codec, and returns the node the adapter renders, such as `new BinaryExpr('add', self, other)`; a target that needs a cast builds it there. `resultCodecId` maps the first argument's codec id to the result's.
+
 ### Type Definitions (`types.ts`)
 - Defines TypeScript types for column builders, operations, projections
 - Provides type inference utilities for extracting JavaScript types from codec types (e.g., `ExtractJsTypeFromColumnBuilder`)
@@ -190,6 +193,7 @@ This package follows the standard `exports/` directory pattern:
 - `src/exports/ast.ts` - Re-exports SQL AST types
 - `src/exports/expression.ts` - Re-exports expression types and helpers, and `ExpressionImpl`
 - `src/exports/functions.ts` - Re-exports the function surface
+- `src/exports/query-operations.ts` - Re-exports the types a target declares its numeric operations with, and the factory of their run-time entries
 - `src/exports/index-reference.ts` - Re-exports index reference types and construction
 - `src/index.ts` - Main entry point that re-exports from `exports/`
 

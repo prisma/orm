@@ -42,7 +42,12 @@ export {
   sql,
   unbound,
 } from '@internal/sql-contract-ts/contract-builder';
-export type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
+export type {
+  CodecExpression,
+  CodecIdsWithTrait,
+  Expression,
+} from '@internal/sql-relational-core/expression';
+export type { NumericOperationEntry } from '@internal/sql-relational-core/query-operations';
 export type {
   Bit,
   Char,

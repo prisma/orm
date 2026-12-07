@@ -471,7 +471,6 @@
 (not exported) type ClaimedTraits<Descriptors> = Descriptors extends { readonly input: { readonly kind: 'trait'; readonly trait: infer Trait extends string; }; } ? Trait : never
 (not exported) type ClosedWhenEmpty<T> = [keyof T] extends [never] ? Record<string, never> : T
 (not exported) type CodecDescriptors = Pick<CodecLookupWithDescriptors, 'descriptorFor'>
-(not exported) type CodecIdsWithTrait<CT extends Record<string, { readonly input: unknown; }>, RequiredTraits extends readonly string[]> = { [K in keyof CT & string]: CT[K] extends { readonly traits: infer T; } ? [RequiredTraits[number]] extends [T] ? K : never : never; }[keyof CT & string]
 (not exported) type CodecInput_2<CodecId extends string, CT extends Record<string, { readonly input: unknown; }>> = CodecId extends keyof CT ? CT[CodecId]['input'] : never
 (not exported) type CodecInput_3<TContract extends Contract<SqlStorage>, CodecId extends string> = CodecId extends keyof ExtractCodecTypes<TContract> ? ExtractCodecTypes<TContract>[CodecId] extends { readonly input: infer I; } ? I : unknown : unknown
 (not exported) type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> = { [Name in QueryOperationNames<ExtractQueryOperationTypes<TContract>> as [OperationForCodec<ExtractQueryOperationTypes<TContract>, Name, CodecId, ExtractCodecTypes<TContract>>] extends [never] ? never : Name]: QueryOperationMethod<OperationForCodec<ExtractQueryOperationTypes<TContract>, Name, CodecId, ExtractCodecTypes<TContract>>, ExtractCodecTypes<TContract>>; }
@@ -845,6 +844,7 @@
 (not exported) type NullableScope<S extends Scope> = { topLevel: NullableScopeTable<S['topLevel']>; namespaces: { [TableName in keyof S['namespaces']]: NullableScopeTable<S['namespaces'][TableName]>; }; }
 (not exported) type NullableScopeField<F extends ScopeField> = F extends unknown ? Omit<F, 'input' | 'nullable'> & { nullable: true; } & ('input' extends keyof F ? { input?: Exclude<F['input'], undefined> | null; } : Record<never, never>) : never
 (not exported) type NullableScopeTable<S extends ScopeTable> = { [K in keyof S]: NullableScopeField<S[K]>; }
+(not exported) type NumericCodecId<CT extends CodecTypesBase> = CodecIdsWithTrait<CT, ['numeric']>
 (not exported) type OnlyKeys<Params, Allowed extends PropertyKey> = Params & { readonly [Key in Exclude<keyof Params, Allowed>]: never; }
 (not exported) type OpMatchesField<Op, CodecId extends string, CT extends Record<string, unknown>> = Op extends { readonly self: infer Self; } ? Self extends { readonly codecId: CodecId; } ? true : Self extends { readonly traits: infer RequiredTraits extends readonly string[]; } ? CodecId extends keyof CT ? CT[CodecId] extends { readonly traits: infer FieldTraits; } ? [RequiredTraits[number]] extends [FieldTraits] ? true : false : false : false : false : false
 (not exported) type OperandNullable<T> = T extends null ? true : T extends { readonly returnType: { readonly nullable: infer N extends boolean; }; } ? AnyTrue<N> : false
@@ -4081,7 +4081,7 @@
 ./relational-core/ast: type AnyOperationArg = AnyExpression | LiteralExpr | ParamRef | PreparedParamRef
 ./relational-core/ast: type AnyParamRef = ParamRef | PreparedParamRef
 ./relational-core/ast: type AnyQueryAst = DeleteAst | InsertAst | RawQueryAst | SelectAst | UpdateAst
-./relational-core/ast: type BinaryOp = 'eq' | 'gt' | 'gte' | 'in' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'neq' | 'notIn'
+./relational-core/ast: type BinaryOp = NonExhaustive<'add' | 'divide' | 'eq' | 'gt' | 'gte' | 'in' | 'integerDivide' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'multiply' | 'neq' | 'notIn' | 'subtract'>
 ./relational-core/ast: type ContractSignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./relational-core/ast: type DdlTableConstraint = CheckExpressionConstraint | ForeignKeyConstraint | PrimaryKeyConstraint | UniqueConstraint
 ./relational-core/ast: type DescriptorCodecId<D> = D extends AnyCodecDescriptor ? D['codecId'] : never
@@ -4279,6 +4279,7 @@
 ./relational-core/expression: interface RawSqlStatementBuilder, required method affectedCount(): RawAffectedCountQuery
 ./relational-core/expression: interface RawSqlStatementBuilder, required method returnsRow<Spec extends RawRowSpec>(spec: Spec): RawRowQuery<RawRow<Spec>>
 ./relational-core/expression: type CodecExpression<CodecId extends string, Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecValue<CodecId, Nullable, CT> | Expression<{ codecId: CodecId; nullable: Nullable; many?: never; }>
+./relational-core/expression: type CodecIdsWithTrait<CT extends Record<string, { readonly input: unknown; }>, RequiredTraits extends readonly string[]> = { [K in keyof CT & string]: CT[K] extends { readonly traits: infer T; } ? [RequiredTraits[number]] extends [T] ? K : never : never; }[keyof CT & string]
 ./relational-core/expression: type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown; }>
 ./relational-core/expression: type CodecValue<CodecId extends string, Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = (CodecId extends keyof CT ? CT[CodecId]['input'] : never) | NullSuffix<Nullable>
 ./relational-core/expression: type ComparisonOperand<CodecId extends string, Nullable extends boolean, Input> = Expression<{ codecId: CodecId; nullable: Nullable; many?: never; input?: Input; }> | NoInfer<Input> | NullSuffix<Nullable>
@@ -4336,6 +4337,9 @@
 ./relational-core/query-lane-context: interface SqlAggregateDescriptorRegistry, required method resolve(operation: string, input?: CodecRef): ResolvedSqlAggregate | undefined
 ./relational-core/query-lane-context: interface SqlAggregateDescriptorRegistry, required method values(): IterableIterator<SqlAggregateDescriptor>
 ./relational-core/query-lane-context: type ResolvedSqlAggregate = AggregateResultNullability & { readonly operation: string; readonly output: CodecRef; readonly lower: SqlAggregateLowering | undefined; }
+./relational-core/query-operations: function numericOperationEntry<CT extends CodecTypesBase, ResultCodecIds extends Readonly<Record<string, string>> = SameCodecIds<NumericCodecId<CT>>>(node: (self: AnyExpression, other: AnyExpression) => AnyExpression, resultCodecId?: (codecId: string) => string | undefined): NumericOperationEntry<CT, ResultCodecIds>
+./relational-core/query-operations: type NumericOperationEntry<CT extends CodecTypesBase, ResultCodecIds extends Readonly<Record<string, string>> = SameCodecIds<NumericCodecId<CT>>> = { readonly impl: { <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never; }>, other: NoInfer<CodecValue<CodecId, false, CT> | Expression<{ codecId: CodecId; nullable: false; many?: never; }>>): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: Nullable; }>; <CodecId extends keyof ResultCodecIds & string, Nullable extends boolean>(self: Expression<{ codecId: CodecId; nullable: Nullable; many?: never; }>, other: NoInfer<Expression<{ codecId: CodecId; nullable: boolean; many?: never; }>>): Expression<{ codecId: ResultCodecIds[CodecId]; nullable: true; }>; }; }
+./relational-core/query-operations: type SameCodecIds<CodecId extends string> = { readonly [K in CodecId]: K; }
 ./relational-core/types: const META: unique symbol
 ./relational-core/types: interface BuildOptions
 ./relational-core/types: interface BuildOptions, readonly optional property params?: BuildParamsMap
@@ -5226,8 +5230,9 @@
 ./relational-core: type AnyOperationArg = AnyExpression | LiteralExpr | ParamRef | PreparedParamRef
 ./relational-core: type AnyParamRef = ParamRef | PreparedParamRef
 ./relational-core: type AnyQueryAst = DeleteAst | InsertAst | RawQueryAst | SelectAst | UpdateAst
-./relational-core: type BinaryOp = 'eq' | 'gt' | 'gte' | 'in' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'neq' | 'notIn'
+./relational-core: type BinaryOp = NonExhaustive<'add' | 'divide' | 'eq' | 'gt' | 'gte' | 'in' | 'integerDivide' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'multiply' | 'neq' | 'notIn' | 'subtract'>
 ./relational-core: type CodecExpression<CodecId extends string, Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecValue<CodecId, Nullable, CT> | Expression<{ codecId: CodecId; nullable: Nullable; many?: never; }>
+./relational-core: type CodecIdsWithTrait<CT extends Record<string, { readonly input: unknown; }>, RequiredTraits extends readonly string[]> = { [K in keyof CT & string]: CT[K] extends { readonly traits: infer T; } ? [RequiredTraits[number]] extends [T] ? K : never : never; }[keyof CT & string]
 ./relational-core: type CodecTypes = Record<string, { readonly output: unknown; }>
 ./relational-core: type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown; }>
 ./relational-core: type CodecValue<CodecId extends string, Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = (CodecId extends keyof CT ? CT[CodecId]['input'] : never) | NullSuffix<Nullable>

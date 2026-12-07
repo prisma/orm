@@ -18,6 +18,8 @@
 ./target/descriptor-meta-runtime: const mariadbTargetDescriptorMetaRuntime: Omit<typeof mysqlTargetDescriptorMetaRuntime, keyof MariadbOwnMeta> & MariadbOwnMeta
 ./target/migration: abstract class Migration<Start extends Contract<SqlStorage> = Contract<SqlStorage>, End extends Contract<SqlStorage> = Contract<SqlStorage>> extends MysqlMigrationBase<'mariadb', Start, End>
 ./target/migration: class Migration, readonly required property targetId: "mariadb"
+./target/operation-types: export type QueryOperationTypes from @prisma/orm-target-mysql/target/operation-types
+./target/operation-types: export type QueryOperationTypesForCodecs from @prisma/orm-target-mysql/target/operation-types
 ./target/pack: export default = const mariadbTargetDescriptorMeta: Omit<typeof mysqlTargetDescriptorMeta, keyof MariadbOwnMeta> & MariadbOwnMeta
 ./target/runtime: export default = const mariadbRuntimeTargetDescriptor: MysqlRuntimeTargetDescriptor<"mariadb">
 ./target/server-version-range: const MARIADB_MIN_SERVER_VERSION = "10.11"
@@ -30,4 +32,6 @@
 ./target: const MARIADB_NEWEST_VERSION = "10.11"
 ./target: const mariadbCapabilitiesByVersion: { readonly '10.11': readonly ["db.defaultInInsert", "db.jsonAgg"]; }
 ./target: const mariadbTargetDescriptorMetaRuntime: Omit<typeof mysqlTargetDescriptorMetaRuntime, keyof MariadbOwnMeta> & MariadbOwnMeta
+./target: export type QueryOperationTypes from @prisma/orm-target-mysql/target/operation-types
+./target: export type QueryOperationTypesForCodecs from @prisma/orm-target-mysql/target/operation-types
 ./target: type MariadbVersion = typeof MARIADB_MIN_SERVER_VERSION | typeof MARIADB_NEWEST_VERSION
