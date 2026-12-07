@@ -166,6 +166,24 @@ describe('updateFirst and updateAll with a callback in a relation callback', () 
     });
   });
 
+  it('has called the callback when updateAll returns inside the relation callback', async () => {
+    const callback = vi.fn(() => ({ title: 'Published' }));
+    let callsAtReturn = 0;
+    const { result } = updateUser({
+      posts: (posts) => {
+        const write = posts.updateAll(callback);
+        callsAtReturn = callback.mock.calls.length;
+        return write;
+      },
+    });
+    await result;
+
+    expect({ callsAtReturn, calls: callback.mock.calls.length }).toEqual({
+      callsAtReturn: 1,
+      calls: 1,
+    });
+  });
+
   it('refuses the parent link set by an expression, before any statement', async () => {
     const { runtime, result } = updateUser({
       posts: (posts) =>
