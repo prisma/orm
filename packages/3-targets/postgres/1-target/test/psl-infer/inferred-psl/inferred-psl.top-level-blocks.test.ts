@@ -84,7 +84,6 @@ const target = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: [],
   defaultNamespaceId: 'public',
   authoring: { type: authoringTypes },
 };
@@ -134,7 +133,6 @@ function parseAndInterpret(source: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   const interpreted = withSeedDiagnostics(
@@ -143,7 +141,7 @@ function parseAndInterpret(source: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target,
       createNamespace: postgresCreateNamespace,
     }),

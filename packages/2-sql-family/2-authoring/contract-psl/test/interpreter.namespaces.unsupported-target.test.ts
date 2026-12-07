@@ -15,7 +15,6 @@ const targetWithoutNamespaces: TargetPackRef<'sql', 'mysql'> = {
   targetId: 'mysql',
   id: 'mysql',
   version: '0.0.1',
-  capabilities: [],
   defaultNamespaceId: '__unbound__',
   supportsNamespaces: false,
   displayName: 'MySQL',

@@ -16,7 +16,6 @@ const mongoTargetDescriptorMetaRuntimeBase = {
   targetId: 'mongo',
   id: 'mongo',
   version: '0.0.1',
-  capabilities: [],
   defaultNamespaceId: UNBOUND_NAMESPACE_ID,
   supportsNamespaces: true,
   dataTypes: mongoDataTypes,

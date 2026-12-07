@@ -42,9 +42,7 @@ const REPRESENTATIVE_SCHEMA = `model sample {
 function emit() {
   const bound = bindPslSchema(REPRESENTATIVE_SCHEMA, {
     sourceId: 'scalar-type-parity.test.psl',
-    context: contractSourceContextFromControlStack(stack, {
-      capabilities: [...postgres18, ...postgresDriver],
-    }),
+    context: contractSourceContextFromControlStack(stack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -52,7 +50,7 @@ function emit() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }),

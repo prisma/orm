@@ -39,7 +39,6 @@ import { litParams } from '@repo/test-utils/lowered-params';
 import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer as SqlContractSerializer } from '../../../../2-sql-family/9-family/test/test-sql-contract-serializer';
 import { createSqliteAdapter } from '../src/core/adapter';
-import { sqliteAdapterDescriptorMeta } from '../src/core/descriptor-meta';
 import type { SqliteContract } from '../src/core/types';
 
 const contract = new SqlContractSerializer().deserializeContract({
@@ -93,41 +92,8 @@ const contract = new SqlContractSerializer().deserializeContract({
 describe('SQLite adapter', () => {
   const adapter = createSqliteAdapter();
 
-  it('lists interactive transactions, which the driver provides on a held connection, so a contract emitted for SQLite requires them', () => {
-    expect(sqliteAdapterDescriptorMeta.capabilities).toContain('conn.interactiveTransactions');
-  });
-
-  it('reports in its profile the capabilities its descriptor declares', () => {
-    expect(adapter.profile.capabilities).toEqual(sqliteAdapterDescriptorMeta.capabilities);
-  });
-
-  it('SQLite adapter does not report db.scalarList capability', () => {
-    expect(adapter.profile.capabilities).not.toContain('db.scalarList');
-  });
-
-  it('reports what the one-query include needs, in both of its capability lists', () => {
-    const includeCapabilities = [
-      'db.jsonAgg',
-      'db.outerReferencesInDerivedTables',
-      'db.jsonAggWithoutTruncation',
-    ];
-    expect({
-      profile: adapter.profile.capabilities,
-      contract: sqliteAdapterDescriptorMeta.capabilities,
-    }).toEqual({
-      profile: expect.arrayContaining(includeCapabilities),
-      contract: expect.arrayContaining(includeCapabilities),
-    });
-  });
-
-  it('reports that an insert conflict clause applies only to the columns it names', () => {
-    expect({
-      profile: adapter.profile.capabilities,
-      contract: sqliteAdapterDescriptorMeta.capabilities,
-    }).toEqual({
-      profile: expect.arrayContaining(['db.insertOnConflictTarget']),
-      contract: expect.arrayContaining(['db.insertOnConflictTarget']),
-    });
+  it('reports no capabilities in its profile: the target declares what each SQLite version provides, and the driver what its connection provides', () => {
+    expect(adapter.profile.capabilities).toEqual([]);
   });
 
   it.each([

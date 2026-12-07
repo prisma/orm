@@ -52,7 +52,7 @@ Each capability is declared by the component that knows the fact ([ADR 335](ADR%
 - **The driver** declares what the connection provides
   - Example: interactive transactions
 
-On PostgreSQL the contract's author writes the list of capabilities the contract requires, from the list the target exports for each database version and the list the driver exports for its connection. The other targets' contracts take a fixed list from their adapter until each gets its own table.
+On every SQL database the contract's author writes the list of capabilities the contract requires, from the list the target exports for each database version and the list the driver exports for its connection.
 
 ### Verification (pinned profile)
 

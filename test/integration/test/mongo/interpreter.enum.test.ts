@@ -106,7 +106,6 @@ function interpret(
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoStack.dataTypes,
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   return withSeedDiagnostics(

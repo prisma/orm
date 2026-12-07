@@ -1,7 +1,9 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { executeContractEmit } from '@internal/cli/control-api';
-import type { ContractSourceContext, PrismaConfig } from '@internal/config/config-types';
-import { hasPslInterpreter, type PslInterpretInput } from '@internal/psl-parser/interpret';
+import type { PrismaConfig } from '@internal/config/config-types';
+import { createControlStack } from '@internal/framework-components/control';
+import { hasPslInterpreter } from '@internal/psl-parser/interpret';
+import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@internal/target-postgres/codec-ids';
@@ -9,9 +11,9 @@ import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { ifDefined } from '@internal/utils/defined';
-import { notOk } from '@internal/utils/result';
 import { join, resolve } from 'pathe';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { controlComponents } from '../../src/config/components';
 import { defineConfig } from '../../src/config/define-config';
 import { postgres17, postgres18, postgresDriver } from '../../src/contract/contract-capabilities';
 import { defineContract } from '../../src/contract/define-contract';
@@ -116,11 +118,11 @@ describe('the contract entry of the config', () => {
     const config = defineConfig({
       contract: { path: './prisma/contract.prisma', requiredCapabilities: postgres17 },
     });
-    expect([
-      config.target.capabilities,
-      config.adapter?.capabilities,
-      config.driver?.capabilities,
-    ]).toEqual([[], [], []]);
+    expect(
+      [config.target, config.adapter, config.driver].map(
+        (component) => component !== undefined && Object.hasOwn(component, 'capabilities'),
+      ),
+    ).toEqual([false, false, false]);
   });
 });
 
@@ -312,24 +314,20 @@ describe('contract emit for a ready contract source given no required capabiliti
   );
 
   it('gives the editor’s interpretation of prismaContract the default capabilities', () => {
-    const inner = prismaSchemaSource('contract.prisma').source;
-    if (!hasPslInterpreter(inner)) throw new Error('prismaContract gave no interpreter');
-    const seen: (readonly string[])[] = [];
-    vi.spyOn(inner, 'interpret').mockImplementation((_input, context) => {
-      seen.push(context.capabilities);
-      return notOk({ summary: 'stopped', diagnostics: [] });
-    });
-    const wrapped = defineConfig({ contract: { source: inner } }).contract?.source;
+    const wrapped = defineConfig({ contract: prismaSchemaSource('contract.prisma') }).contract
+      ?.source;
     if (wrapped === undefined || !hasPslInterpreter(wrapped)) {
       throw new Error('defineConfig dropped the interpreter');
     }
+    const context = contractSourceContextFromControlStack(createControlStack(controlComponents));
+    const bound = bindPslSchema('// use prisma-8\nmodel User {\n  id Int @id\n}\n', {
+      sourceId: 'contract.prisma',
+      context,
+    });
 
-    wrapped.interpret(
-      {} as PslInterpretInput,
-      { capabilities: [] } as unknown as ContractSourceContext,
-    );
+    const result = wrapped.interpret(bound, context);
 
-    expect(seen).toEqual([[...postgres18, ...postgresDriver]]);
+    expect(result.ok ? result.value.requiredCapabilities : result.failure).toEqual(withTheDriver);
   });
 
   it('writes exactly the capabilities prismaContract is given, and warns nothing', async () => {

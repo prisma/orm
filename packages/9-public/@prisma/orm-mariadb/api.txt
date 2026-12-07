@@ -11,11 +11,17 @@
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
 ./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
-./config: const defineConfig: (options: MariadbConfigOptions) => PrismaConfig<'sql', 'mariadb'>
+./config: const defineConfig: MysqlDefineConfig<'mariadb'>
+./config: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg"]
+./config: const mariadbDriver: readonly ["conn.interactiveTransactions"]
 ./config: export type FutureCase from @prisma/orm-framework/utils/types
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
-./config: type MariadbConfigOptions = MysqlConfigOptions<'mariadb'>
+./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
+./config: type MariadbConfigOptions<Path extends string = string> = MysqlConfigOptions<'mariadb', Path>
+./config: type MariadbContractEntry<Path extends string = string> = MysqlContractEntry<Path>
 ./contract-builder: const defineContract: MysqlDefineContract<typeof mariadbPackRef, typeof mariadbAdapterContractContributions>
+./contract-builder: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg"]
+./contract-builder: const mariadbDriver: readonly ["conn.interactiveTransactions"]
 ./contract-builder: export autoincrement from @prisma/orm-mysql/contract-builder
 ./contract-builder: export enumType from @prisma/orm-mysql/contract-builder
 ./contract-builder: export field from @prisma/orm-mysql/contract-builder
@@ -48,11 +54,10 @@
 ./contract-builder: export type ModelNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type NamespaceId from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
-./contract-builder: export type NumericOperationEntry from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ReferentialAction from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type RelationNode from @prisma/orm-mysql/contract-builder
-./contract-builder: export type SameCodecIds from @prisma/orm-mysql/contract-builder
+./contract-builder: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./contract-builder: export type ScalarFieldBuilder from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type SqlExpression from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type StorageHashBase from @prisma/orm-mysql/contract-builder
@@ -61,7 +66,6 @@
 ./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-mariadb/adapter/codec-types, as types
-./contract-types: everything from @prisma/orm-target-mysql/target/operation-types, as types
 ./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types
@@ -107,7 +111,7 @@
 ./relational-core/ast: export type FutureCase from @prisma/orm-framework/utils/types
 ./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: export IsolationLevel from @prisma/orm-mysql/runtime
-./runtime: export default = const mariadb: MysqlClientFactory<MariadbTargetId>
+./runtime: export default = const mariadb: MysqlClientFactory<MariadbTargetId, typeof mariadbAdapter, typeof @prisma/orm-target-mariadb.mariadbDriver>
 ./runtime: export isStructuredError from @prisma/orm-mysql/runtime
 ./runtime: export param from @prisma/orm-mysql/runtime
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types

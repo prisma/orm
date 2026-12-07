@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "4df910c78bcf842c059f229d854d156f1c596bccc82dc0f8e09bad98779013fe",
+  "profileHash": "83d8851013cc1f4c26b9d5eebe0f20bfb10438e2b081c59cff82b9b633a7cb8c",
   "roots": {
     "tasks": {
       "model": "Task",
@@ -321,14 +321,11 @@
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
-    "db.foreignKeys",
     "db.insertOnConflictSkip",
     "db.insertOnConflictTarget",
     "db.insertOnConflictWithoutTarget",
     "db.jsonAgg",
     "db.jsonAggWithoutTruncation",
-    "db.limit",
-    "db.orderBy",
     "db.outerReferencesInDerivedTables"
   ],
   "extensions": {},

@@ -7,6 +7,7 @@ import type {
 } from '@internal/framework-components/codec';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
 import type {
   AuthoredStorageTypeInstance,
   SqlNamespaceBase,
@@ -27,7 +28,6 @@ import {
   type DefaultRequiredCapabilities,
   defaultRequiredCapabilities,
   recordDefaultRequiredCapabilities,
-  requiredCapabilitiesFor,
 } from './contract-capabilities';
 import type { ExtensionHandle } from './extension';
 import type { RlsEntityHandle } from './rls';

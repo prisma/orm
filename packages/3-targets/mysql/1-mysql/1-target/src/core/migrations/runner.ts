@@ -31,6 +31,11 @@ import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
 import { withSignatureLock } from '../signature-lock';
+import {
+  ensureMysqlDatabaseProvidesCapabilities,
+  type MysqlDatabaseVersions,
+  mysqlDatabaseVersions,
+} from './database-capabilities';
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
@@ -97,7 +102,10 @@ function skipRecord(operation: Op): Op {
  * The MySQL migration runner. MySQL commits every DDL statement as it runs, so no transaction can undo an apply: the runner applies one space at a time, checks each operation before and after it runs, verifies the space's schema with the caller's strictness (every space, not only the app space), and only then writes the space's signature and ledger entries, in one transaction. A failure leaves the spaces before it applied, and running the apply again skips what already holds. The whole apply holds the signature lock, which MySQL keeps for the session, so it is released on the same connection when the apply ends.
  */
 class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails> {
-  constructor(private readonly family: SqlControlFamilyInstance) {}
+  constructor(
+    private readonly family: SqlControlFamilyInstance,
+    private readonly versions: MysqlDatabaseVersions,
+  ) {}
 
   async execute(options: {
     readonly driver: Driver;
@@ -109,6 +117,12 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return withSignatureLock(
       driver,
       async () => {
+        const capabilitiesCheck = await ensureMysqlDatabaseProvidesCapabilities(
+          driver,
+          perSpaceOptions,
+          this.versions,
+        );
+        if (!capabilitiesCheck.ok) return capabilitiesCheck;
         if (expectedDatabasePolicies !== undefined) {
           const policiesCheck = await checkDatabasePoliciesHeld(
             this.family,
@@ -541,8 +555,12 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 }
 
+/**
+ * @param versions The database's name and table of versions the runner checks the database against; MariaDB passes its own, and tests pass a table whose rows differ.
+ */
 export function createMysqlMigrationRunner(
   family: SqlControlFamilyInstance,
+  versions: MysqlDatabaseVersions = mysqlDatabaseVersions,
 ): SqlMigrationRunner<MysqlPlanTargetDetails> {
-  return new MysqlMigrationRunner(family);
+  return new MysqlMigrationRunner(family, versions);
 }

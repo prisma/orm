@@ -1,8 +1,8 @@
 import { expectTypeOf, test } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, mysql8_4, mysqlDriver } from '../../src/exports/contract-builder';
 
 test('each scalar convenience call has the type of the explicit type helper it chooses', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ({ type }) => {
     expectTypeOf(type.Int()).toEqualTypeOf(type.Int4());
     expectTypeOf(type.Int({ storage: 'int' })).toEqualTypeOf(type.Int4());
     expectTypeOf(type.BigInt()).toEqualTypeOf(type.Int8BigInt());
@@ -37,7 +37,7 @@ test('each scalar convenience call has the type of the explicit type helper it c
 });
 
 test('a scalar convenience call with no row does not compile', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ({ type }) => {
     // @ts-expect-error Int stores only int
     type.Int({ storage: 'bigint' });
     // @ts-expect-error BigInt reads only bigint or number

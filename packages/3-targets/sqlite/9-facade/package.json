@@ -35,6 +35,7 @@
     "@internal/sql-runtime": "workspace:8.0.0-rc.28",
     "@internal/target-package-config": "workspace:8.0.0-rc.28",
     "@internal/target-sqlite": "workspace:8.0.0-rc.28",
+    "@internal/ts-render": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
     "arktype": "catalog:",
     "pathe": "^2.0.3",

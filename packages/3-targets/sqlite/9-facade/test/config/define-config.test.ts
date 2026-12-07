@@ -9,12 +9,21 @@ import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
 import { defineConfig } from '../../src/config/define-config';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../../src/contract/contract-capabilities';
 
 describe('defineConfig facade', () => {
   it('produces config equivalent to manual wiring for .prisma contracts', () => {
     const contractPath = './prisma/contract.prisma';
 
-    const facadeConfig = defineConfig({ contract: contractPath });
+    const facadeConfig = defineConfig({
+      contract: {
+        path: contractPath,
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
 
     const extensions: [] = [];
 
@@ -46,7 +55,12 @@ describe('defineConfig facade', () => {
   });
 
   it('derives output path by swapping .prisma to .json', () => {
-    const config = defineConfig({ contract: './foo/bar.prisma' });
+    const config = defineConfig({
+      contract: {
+        path: './foo/bar.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
 
     expect(config.contract?.output).toBe('./foo/bar.json');
   });
@@ -59,7 +73,12 @@ describe('defineConfig facade', () => {
 
   it('selects TypeScript contract provider for .ts files (distinct from PSL provider)', () => {
     const tsConfig = defineConfig({ contract: './prisma/contract.ts' });
-    const pslConfig = defineConfig({ contract: './prisma/contract.prisma' });
+    const pslConfig = defineConfig({
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
 
     expect(typeof tsConfig.contract?.source.load).toBe('function');
     expect(tsConfig.contract?.output).toBe('./prisma/contract.json');
@@ -69,7 +88,10 @@ describe('defineConfig facade', () => {
 
   it('writes into the given output directory when provided', () => {
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       output: './custom/dir',
     });
 
@@ -78,7 +100,10 @@ describe('defineConfig facade', () => {
 
   it('always uses the canonical filename contract.json regardless of contract source name', () => {
     const config = defineConfig({
-      contract: './prisma/my-schema.prisma',
+      contract: {
+        path: './prisma/my-schema.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       output: './out',
     });
 
@@ -97,7 +122,10 @@ describe('defineConfig facade', () => {
 
   it('accepts absolute output', () => {
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       output: '/abs/path/to/dir',
     });
 
@@ -105,15 +133,30 @@ describe('defineConfig facade', () => {
   });
 
   it('derives output from the static prefix directory of a glob contract', () => {
-    const config = defineConfig({ contract: './prisma/**/*.prisma' });
+    const config = defineConfig({
+      contract: {
+        path: './prisma/**/*.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
 
     expect(config.contract?.output).toBe('./prisma/contract.json');
     expect(config.contract?.source.inputs).toEqual(['./prisma/**/*.prisma']);
   });
 
   it('derives the same output from a backslash-separated glob contract as its forward-slash twin', () => {
-    const forwardSlash = defineConfig({ contract: './prisma/**/*.prisma' });
-    const backslash = defineConfig({ contract: '.\\prisma\\**\\*.prisma' });
+    const forwardSlash = defineConfig({
+      contract: {
+        path: './prisma/**/*.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
+    const backslash = defineConfig({
+      contract: {
+        path: '.\\prisma\\**\\*.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
 
     expect(backslash.contract?.output).toBe(forwardSlash.contract?.output);
     expect(backslash.contract?.output).toBe('./prisma/contract.json');
@@ -121,7 +164,10 @@ describe('defineConfig facade', () => {
 
   it('passes db config through', () => {
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       db: { connection: 'path/to/db.sqlite' },
     });
 
@@ -130,7 +176,10 @@ describe('defineConfig facade', () => {
 
   it('passes migrations config through', () => {
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       migrations: { dir: 'custom-migrations' },
     });
 
@@ -139,7 +188,10 @@ describe('defineConfig facade', () => {
 
   it('omits db when it is not provided', () => {
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
     });
 
     expect(Object.hasOwn(config, 'db')).toBe(false);
@@ -159,7 +211,10 @@ describe('defineConfig facade', () => {
     };
 
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       extensions: [mockExtension],
     });
 
@@ -168,7 +223,10 @@ describe('defineConfig facade', () => {
 
   it('passes formatter config through', () => {
     const config = defineConfig({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       formatter: { indent: 'tab', newline: 'CRLF' },
     });
 
@@ -176,7 +234,12 @@ describe('defineConfig facade', () => {
   });
 
   it('leaves formatter out when it is not given', () => {
-    const config = defineConfig({ contract: './prisma/contract.prisma' });
+    const config = defineConfig({
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
 
     expect(Object.hasOwn(config, 'formatter')).toBe(false);
   });
@@ -184,7 +247,12 @@ describe('defineConfig facade', () => {
 
 describe('the modules generated files import from', () => {
   it('names its own contract-types and migration modules', () => {
-    const config = defineConfig({ contract: './prisma/contract.prisma' });
+    const config = defineConfig({
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
+    });
 
     expect([config.contract?.typesModule, config.migrations]).toEqual([
       '@internal/sqlite/contract-types',

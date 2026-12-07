@@ -47,7 +47,7 @@ SQLite-bound codecs use the public `SqliteCodecDescriptor` protocol, `sqliteCode
 
 ## Architecture
 
-This package provides runtime and control entry points for the SQLite target. All declarative fields (version, capabilities) are defined directly on the descriptor. The `./pack` entry point provides a pure pack ref for contract authoring.
+This package provides runtime and control entry points for the SQLite target. All declarative fields, such as the version, are defined directly on the descriptor. The `./pack` entry point provides a pure pack ref for contract authoring.
 
 ## Related Subsystems
 

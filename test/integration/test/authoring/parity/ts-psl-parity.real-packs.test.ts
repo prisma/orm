@@ -22,7 +22,11 @@ import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import postgresControl, { postgresScalarTypes } from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -30,7 +34,7 @@ import sqliteControl, { sqliteScalarTypeConstructors } from '@internal/target-sq
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
-import { postgresPslContext } from '../../utils/postgres-psl-context';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const int4Column = {
   codecId: 'pg/int4@1',
@@ -60,7 +64,7 @@ function interpretWithSqlitePacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -114,7 +118,7 @@ function interpretWithRealPacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       composedExtensionPackRefs: [pgvectorPack],
       createNamespace: postgresCreateNamespace,
@@ -414,21 +418,24 @@ ${calls.map((call) => `  ${call.column} ${pslFieldType(call)}`).join('\n')}
 
   it('give the same column for every SQLite constructor and the same arguments', () => {
     const calls = constructorCalls(sqliteScalarTypeConstructors);
-    const tsContract = defineSqliteContract({}, ({ type, field, model }) => ({
-      models: {
-        Sample: model('Sample', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            ...Object.fromEntries(
-              calls.map((call) => [
-                call.column,
-                field.column(typeHelperOf(type, call.name)(...call.args)),
-              ]),
-            ),
-          },
-        }).sql({ table: 'Sample' }),
-      },
-    }));
+    const tsContract = defineSqliteContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      ({ type, field, model }) => ({
+        models: {
+          Sample: model('Sample', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              ...Object.fromEntries(
+                calls.map((call) => [
+                  call.column,
+                  field.column(typeHelperOf(type, call.name)(...call.args)),
+                ]),
+              ),
+            },
+          }).sql({ table: 'Sample' }),
+        },
+      }),
+    );
 
     const interpreted = interpretWithSqlitePacks(`model Sample {
   id Int @id
