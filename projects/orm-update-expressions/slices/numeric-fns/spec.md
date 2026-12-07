@@ -120,7 +120,7 @@ How the three adapters render:
 
 - An arithmetic binary expression renders as `(left op right)`, in its own parentheses, in every position, so its grouping holds where its text is placed into raw SQL or into another operation's template.
 - An operation or a raw SQL expression that is an operand of an arithmetic expression is wrapped in parentheses on either side, because the text of either may contain an operator.
-- Every other node kind renders as before this slice: comparisons, operation templates, null checks, `NOT`, `EXISTS` and raw SQL, with the adapters' existing grouping rules. An arithmetic expression as an operand of one of them gets no second pair.
+- Every other node kind renders as before this slice: comparisons, operation templates, null checks, `NOT`, `EXISTS` and raw SQL, with the adapters' existing grouping rules. An arithmetic expression as an operand of a comparison or of a null check gets no second pair; under `NOT` it is written `NOT ((a + 1))`, because `NOT` wraps every operand, and nothing in `fns` or the ORM puts arithmetic there.
 - Each adapter names its arithmetic operators once, in a table from operator to SQL token: `+`, `-`, `*`, `/`, and `DIV` for `integerDivide` on MySQL.
 - An operator without a token is refused with `RUNTIME.AST_UNSUPPORTED`, naming the operator. That rule is what refuses an `integerDivide` node on Postgres and SQLite, whose targets never build one.
 - An adapter adds no cast and decides nothing about division.
