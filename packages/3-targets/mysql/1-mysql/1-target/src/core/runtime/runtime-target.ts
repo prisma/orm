@@ -15,7 +15,7 @@ export type MysqlRuntimeTargetDescriptor<TargetId extends string = 'mysql'> =
 /** What the runtime target descriptor is built from: everything but what the factory supplies. */
 export type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<
   MysqlRuntimeTargetDescriptor<TargetId>,
-  'codecs' | 'create'
+  'codecs' | 'create' | 'queryOperations'
 >;
 
 export interface MysqlRuntimeTargetOptions<TargetId extends string> {
