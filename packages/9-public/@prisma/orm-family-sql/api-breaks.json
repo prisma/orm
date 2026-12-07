@@ -1904,8 +1904,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a9ab7cd676d02588",
-    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
+    "fingerprint": "71b04362a148ff2d",
+    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -1913,8 +1913,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b3fa56a73898ef0b",
-    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
+    "fingerprint": "13484143f859e740",
+    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -5054,8 +5054,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d70742e6a05063b1",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles, and its first parameter is a union with a function, so a type that reads a field from it no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field, so a scalar field of `MutationUpdateInput` includes `Expression`. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`."
+    "fingerprint": "1ec19008af6b57a2",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles, and its first parameter is a union with a function, so a type that reads a field from it no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field, so a scalar field of `MutationUpdateInput` includes `Expression`. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5063,8 +5063,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d70742e6a05063b1",
-    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles, and its first parameter is a union with a function, so a type that reads a field from it no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field, so a scalar field of `MutationUpdateInput` includes `Expression`. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`. Its `where`, `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`."
+    "fingerprint": "1ec19008af6b57a2",
+    "reason": "The collection's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles, and its first parameter is a union with a function, so a type that reads a field from it no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field, so a scalar field of `MutationUpdateInput` includes `Expression`. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`. Its `where`, `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5090,8 +5090,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "76b889d44aaf00b9",
-    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Their `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`. The client it returns holds collections whose callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>` or `WhereCallbackResult<Contract>`."
+    "fingerprint": "09484df706430fb3",
+    "reason": "The single-row writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. Their `updateFirst` also takes a callback that returns the values to set and has a second type parameter, so a call that passes one explicit type argument no longer compiles; the object form of `updateFirst`, `updateAll` and `updateAndCount` also takes an expression for a scalar field. Its types also changed when query operations became keyed by name and codec (ADR 342): a contract's query operations are a union of one record for each package, which the types of fields and `fns` read on their own, and its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`. The client it returns holds collections whose callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>` or `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./builder/runtime",
@@ -5369,8 +5369,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3e4862a829cba6fc",
-    "reason": "A fragment's `where` callback returns `WhereCallbackResult<Contract>`, and a comparison on a declared field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+    "fingerprint": "d37fe15e3ad40731",
+    "reason": "A fragment's `where` callback returns `WhereCallbackResult<Contract>`, and a comparison on a declared field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5378,8 +5378,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "20914dca7d34de1d",
-    "reason": "Its callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+    "fingerprint": "186fb3b0d94c7bbd",
+    "reason": "Its callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5396,8 +5396,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "32b683cd6c72768d",
-    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+    "fingerprint": "dde767ddfa903dc5",
+    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5405,8 +5405,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "32b683cd6c72768d",
-    "reason": "It receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+    "fingerprint": "dde767ddfa903dc5",
+    "reason": "It receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5414,8 +5414,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "32b683cd6c72768d",
-    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`."
+    "fingerprint": "dde767ddfa903dc5",
+    "reason": "Its predicate receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `Condition<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5423,8 +5423,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "32b683cd6c72768d",
-    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`."
+    "fingerprint": "dde767ddfa903dc5",
+    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5432,8 +5432,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "32b683cd6c72768d",
-    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`."
+    "fingerprint": "dde767ddfa903dc5",
+    "reason": "Its predicates receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `Condition<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5441,8 +5441,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3ab7514d773e985f",
-    "reason": "It returns the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+    "fingerprint": "43474b73a69da842",
+    "reason": "It returns the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./builder/runtime",
