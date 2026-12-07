@@ -58,7 +58,7 @@ function dataOf<TContract extends Contract<SqlStorage>, ModelName extends string
       model: VariantAwareModelAccessor<Contract<SqlStorage>, string, undefined, string>,
       tools: ModelCallbackTools<Contract<SqlStorage>, string, string>,
     ) => RelationMutationUpdateAllData<TContract, ModelName>,
-    'the callback types its parameters with NsId never and the model as ModelName, while the related collection holds a runtime string namespace and model name'
+    "the related collection is the relation's target model in its namespace, so the accessor and tools built from its model name and namespace are the ones the callback's ModelName and NsId describe"
   >(data);
   return {
     ...resolve(
