@@ -115,6 +115,34 @@ Done conditions added:
 - [ ] Unit tests show the `UPDATE` a nested object form with an expression sends, for `updateAll` and `updateFirst`.
 - [ ] The README, the skill reference, the upgrade instructions and the pull request's "API changes" section say that the nested object form accepts expressions, and no text of slice 5 or of this slice still says it takes plain values only.
 
+### Amended 2026-12-07: the relation mutator resolves the callback
+
+The operator decided on 2026-12-07, during a walkthrough of pull request #31339, that the data callback is resolved in the relation mutator, when `updateAll(callback)` or `updateFirst(callback)` is called, and not in the statement graph. A collection resolves its own callback the same way, in `#updateData`, before a statement graph exists. Where this section and an earlier one disagree, this section holds.
+
+The design after the change:
+
+- **The mutator calls the callback.** `updateAll` and `updateFirst` of the relation mutator call a function passed as `data` once, with the related model's accessor and `{ fns, indexes }` built from the mutator's current collection state (after `where` and `variant`), and put a copy of the returned object into the descriptor. The code that creates the mutator gives it what it needs for that; `Collection` gets no new public member.
+- **A descriptor's `data` is always an object.** `RelationMutationUpdateAll['data']` and `RelationMutationUpdateFirst['data']` are the object form, with expressions since the amendment of 2026-12-04, and have no function member. `isRelationMutationDescriptor` is as on `main`.
+- **The statement graph does not change.** `nested-mutations.ts` has no function that resolves a callback and no call of one.
+- **The types a caller sees do not change:** the signatures of `updateFirst` and `updateAll` on the relation mutators, the callback's parameters and its checked result are as before this amendment.
+
+What behaves differently, accepted by the operator:
+
+- A data callback runs inside its relation callback, at the call of `updateAll` or `updateFirst`, and no longer when the statement graph reaches that write. Both are while the top-level `updateFirst()` prepares its statements and before any is sent. An error thrown inside it still rejects the promise `updateFirst()` returns, and no statement is sent.
+- A data callback in a nested write that is refused afterwards, such as `updateAll` inside `create()`, runs before the refusal. Before this amendment it did not run.
+
+Statements above that this replaces:
+
+- "Run time", items 1 and 2, and the sentence "The descriptor's `data` member is typed as the object form or a function from the base model's accessor to a record."
+- In the amendment of 2026-12-04: "the function member of this slice's descriptor `data` type" and "the two run-time resolvers (`#updateData` and `updateDataOf`) stay separate". Whether one resolver serves both is the implementer's to decide; whether `UpdateCallback` still moves to `types.ts` follows from that.
+- The upgrade instructions no longer tell the reader that a descriptor's `data` may be a function.
+
+Done conditions added:
+
+- [ ] No descriptor holds a function: the type of `data` in both update descriptors has no function member, and `nested-mutations.ts` and `isRelationMutationDescriptor` do not differ from `main` for this.
+- [ ] A unit test shows that the data callback has run when `updateAll(callback)` returns inside the relation callback.
+- [ ] The type tests have no assertion that restates a declared type: a call that compiles is the check that a value is accepted.
+
 ## Coherence rationale
 
 The slice is one user-visible feature on two methods of one interface family, which share their data type and their run-time path. A reviewer reads one changed signature used twice, one function that resolves a callback, two call sites of it, the descriptor guard, and the tests. The two type corrections belong to the slice because the callback form is wrong without them: without the first, a callback on a relation the record holds the key for is not checked at all; without the second, the callback after `variant(v)` is typed with a different accessor than the one it receives.
