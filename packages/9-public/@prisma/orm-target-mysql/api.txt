@@ -1407,7 +1407,7 @@
 ./target/runtime: interface MysqlRuntimeTargetOptions<TargetId extends string>
 ./target/runtime: type MysqlIsolationLevel = (typeof mysqlIsolationLevels)[keyof typeof mysqlIsolationLevels]
 ./target/runtime: type MysqlRuntimeTargetDescriptor<TargetId extends string = 'mysql'> = SqlRuntimeTargetDescriptor<TargetId, MysqlRuntimeTargetInstance<TargetId>> & { readonly displayName: string; }
-./target/runtime: type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<MysqlRuntimeTargetDescriptor<TargetId>, 'codecs' | 'create'>
+./target/runtime: type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<MysqlRuntimeTargetDescriptor<TargetId>, 'codecs' | 'create' | 'queryOperations'>
 ./target/server-version-range: const MYSQL_MIN_SERVER_VERSION = "8.4"
 ./target/server-version-range: const MYSQL_NEWEST_VERSION = "8.4"
 ./target/server-version-range: type MysqlVersion = typeof MYSQL_MIN_SERVER_VERSION | typeof MYSQL_NEWEST_VERSION
@@ -1769,7 +1769,7 @@
 ./target: type MysqlPlanResult<TargetId extends string = 'mysql'> = SqlPlannerFailureResult | { readonly kind: 'success'; readonly plan: TypeScriptRenderableMysqlMigration<TargetId>; readonly appliedStatements: readonly []; readonly dataLoss: readonly MigrationDataLoss[]; readonly accessChanges: readonly MigrationAccessChange[]; readonly temporaryValues: readonly MigrationTemporaryValue[]; }
 ./target: type MysqlReportedDefault = { readonly kind: 'function'; readonly expression: string; } | { readonly kind: 'literal'; readonly literal: Extract<ReportedLiteralDefault, { readonly kind: 'value'; }> & { readonly body: Uint8Array | string; }; }
 ./target: type MysqlRuntimeTargetDescriptor<TargetId extends string = 'mysql'> = SqlRuntimeTargetDescriptor<TargetId, MysqlRuntimeTargetInstance<TargetId>> & { readonly displayName: string; }
-./target: type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<MysqlRuntimeTargetDescriptor<TargetId>, 'codecs' | 'create'>
+./target: type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<MysqlRuntimeTargetDescriptor<TargetId>, 'codecs' | 'create' | 'queryOperations'>
 ./target: type MysqlSqlToken = MysqlPlaceholderToken | { readonly kind: 'comment' | 'quoted' | 'symbol' | 'whitespace' | 'word'; readonly text: string; }
 ./target: type MysqlVersion = typeof MYSQL_MIN_SERVER_VERSION | typeof MYSQL_NEWEST_VERSION
 ./target: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly add: NumericOperationEntry<CT>; readonly subtract: NumericOperationEntry<CT>; readonly multiply: NumericOperationEntry<CT>; readonly divide: NumericOperationEntry<CT, QuotientCodecIds>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>

@@ -746,7 +746,7 @@
 (not exported) type GenericBlockMemberAst = KeyValuePairAst | MixinInclusionAst | ModelAttributeAst
 (not exported) type GreenElement = GreenNode | GreenToken
 (not exported) type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
-(not exported) type IntegerCodecId = 'sqlite/bigint@1' | 'sqlite/bigintnumber@1' | 'sqlite/integer@1'
+(not exported) type IntegerCodecId = 'sql/int@1' | 'sqlite/bigint@1' | 'sqlite/bigintnumber@1' | 'sqlite/integer@1'
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type Op = SqlMigrationPlanOperation<SqlitePlanTargetDetails>
@@ -1428,7 +1428,7 @@
 ./target/op-factory-call: class ReplaceStoredValueCall, required method toOp(): Promise<Op>
 ./target/operation-types: interface QueryOperationTypesForCodecs extends QueryOperationTypesFunction
 ./target/operation-types: interface QueryOperationTypesForCodecs, readonly required property queryOperationTypes: QueryOperationTypes<this['codecTypes']>
-./target/operation-types: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly add: NumericOperationEntry<CT>; readonly subtract: NumericOperationEntry<CT>; readonly multiply: NumericOperationEntry<CT>; readonly divide: NumericOperationEntry<CT, { readonly [K in 'sqlite/real@1' | IntegerCodecId]: 'sqlite/real@1'; }>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>
+./target/operation-types: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly add: NumericOperationEntry<CT>; readonly subtract: NumericOperationEntry<CT>; readonly multiply: NumericOperationEntry<CT>; readonly divide: NumericOperationEntry<CT, { readonly [K in 'sql/float@1' | 'sqlite/real@1' | IntegerCodecId]: 'sqlite/real@1'; }>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>
 ./target/pack: export default = const sqliteTargetDescriptorMeta: typeof sqliteTargetDescriptorMetaBase & { readonly __codecTypes?: CodecTypes; readonly __queryOperationTypes?: QueryOperationTypesForCodecs; readonly __dataTypeArguments?: { readonly 'sqlite/real': { readonly argument: number; readonly parameter: number; }; }; }
 ./target/planner-produced-sqlite-migration: class TypeScriptRenderableSqliteMigration extends Migration implements MigrationPlanWithAuthoringSurface
 ./target/planner-produced-sqlite-migration: class TypeScriptRenderableSqliteMigration, constructor(calls: readonly OpFactoryCall[], meta: MigrationMeta, spaceId: string, snapshotsImportPath: string, destination?: SqliteMigrationDestinationInfo, lowerer?: ExecuteRequestLowerer)
@@ -2042,7 +2042,7 @@
 ./target: type CodecTypes = Resolve<ExtractCodecTypes<typeof codecDescriptorMap>>
 ./target: type JsonValue = boolean | null | number | readonly JsonValue[] | string | { readonly [key: string]: JsonValue; }
 ./target: type PrismaTableName = (typeof PRISMA_TABLE_NAMES)[keyof typeof PRISMA_TABLE_NAMES]
-./target: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly add: NumericOperationEntry<CT>; readonly subtract: NumericOperationEntry<CT>; readonly multiply: NumericOperationEntry<CT>; readonly divide: NumericOperationEntry<CT, { readonly [K in 'sqlite/real@1' | IntegerCodecId]: 'sqlite/real@1'; }>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>
+./target: type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<CT, { readonly add: NumericOperationEntry<CT>; readonly subtract: NumericOperationEntry<CT>; readonly multiply: NumericOperationEntry<CT>; readonly divide: NumericOperationEntry<CT, { readonly [K in 'sql/float@1' | 'sqlite/real@1' | IntegerCodecId]: 'sqlite/real@1'; }>; readonly integerDivide: NumericOperationEntry<CT, SameCodecIds<IntegerCodecId>>; }>
 ./target: type SqliteCodecRegistry = CodecRegistry & SqliteCodecDescriptorRegistry
 ./target: type SqliteContractView<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> = SqlSingleNamespaceView<TContract>
 ./target: type SqliteIsolationLevel = (typeof sqliteIsolationLevels)[keyof typeof sqliteIsolationLevels]
