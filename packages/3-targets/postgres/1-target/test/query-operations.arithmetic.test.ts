@@ -5,6 +5,7 @@ import { postgresQueryOperations } from '../src/core/query-operations';
 
 type CT = {
   'pg/int4@1': { input: number; output: number; traits: 'equality' | 'order' | 'numeric' };
+  'pg/unboundedint@1': { input: bigint; output: bigint; traits: 'equality' | 'order' | 'numeric' };
 };
 
 const int4 = {
@@ -31,4 +32,17 @@ describe('the Postgres arithmetic operations', () => {
       expect(result.returnType).toEqual(int4);
     },
   );
+
+  it('divide returns a numeric for an unbounded integer, which can hold a fraction', () => {
+    const units = new ExpressionImpl(ColumnRef.of('ledger', 'units'), {
+      codecId: 'pg/unboundedint@1' as const,
+      nullable: false as const,
+      codec: { codecId: 'pg/unboundedint@1' },
+    });
+    expect(operations.divide.impl(units, units).returnType).toEqual({
+      codecId: 'pg/numeric@1',
+      nullable: false,
+      codec: { codecId: 'pg/numeric@1' },
+    });
+  });
 });

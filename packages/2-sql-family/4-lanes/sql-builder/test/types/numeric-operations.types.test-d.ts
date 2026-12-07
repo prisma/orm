@@ -19,6 +19,7 @@ declare const views: Column<'pg/int4@1', false>;
 declare const bonus: Column<'pg/int4@1', true>;
 declare const total: Column<'pg/int8@1', false>;
 declare const price: Column<'pg/numeric@1', false>;
+declare const units: Column<'pg/unboundedint@1', false>;
 declare const title: Column<'pg/text@1', false>;
 
 test('a plain value or an expression of the same codec gives the first argument codec', () => {
@@ -71,4 +72,10 @@ test('an emitted contract types the operations through its own query operation t
     return fns.gt(fns.add(fields.id, 1), 10);
   };
   expectTypeOf(filter).toBeFunction();
+});
+
+test('divide returns a numeric for an unbounded integer and the first argument codec for every other', () => {
+  expectTypeOf(fns.divide(units, 3n)).toEqualTypeOf<Column<'pg/numeric@1', false>>();
+  expectTypeOf(fns.divide(price, '3')).toEqualTypeOf<Column<'pg/numeric@1', false>>();
+  expectTypeOf(fns.divide(total, 3n)).toEqualTypeOf<Column<'pg/int8@1', false>>();
 });

@@ -88,6 +88,16 @@ describe('numericOperationEntry', () => {
     );
   });
 
+  it('keeps the first argument codec reference, type parameters included, when the result codec a target gives is the same', () => {
+    const quotient = numericOperationEntry<CT>(
+      (self, other) => new BinaryExpr('divide', self, other),
+      (id) => id,
+    );
+    const price = new ExpressionImpl(ColumnRef.of('item', 'price'), numeric);
+
+    expect(quotient.impl(price, '3').returnType).toEqual(numeric);
+  });
+
   it('returns the codec id of a first argument that carries no codec reference', () => {
     const self = new ExpressionImpl(ColumnRef.of('post', 'views'), {
       codecId: 'pg/int8@1' as const,

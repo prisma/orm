@@ -49,7 +49,12 @@ export function numericOperationEntry<
       returnType: {
         codecId: codecId ?? self.returnType.codecId,
         nullable: self.returnType.nullable || (isExpression(other) && other.returnType.nullable),
-        ...ifDefined('codec', codecId === undefined ? self.returnType.codec : { codecId }),
+        ...ifDefined(
+          'codec',
+          codecId === undefined || codecId === self.returnType.codecId
+            ? self.returnType.codec
+            : { codecId },
+        ),
       },
       buildAst: () => ast,
     };

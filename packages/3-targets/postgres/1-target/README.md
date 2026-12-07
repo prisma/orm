@@ -138,7 +138,7 @@ Pack refs are pure JSON-friendly objects that make TypeScript contract authoring
 
 ### Query operations
 
-This package contributes the built-in Postgres query operations — `add`, `subtract`, `multiply`, `divide`, `ilike`, and the three full-text search operations below — through `queryOperations` on its runtime descriptor, with their types on `./operation-types`. Emitted `contract.d.ts` files import them from there.
+This package contributes the built-in Postgres query operations — `add`, `subtract`, `multiply`, `divide`, `ilike`, and the three full-text search operations below — through `queryOperations` on its runtime descriptor, with their types on `./operation-types`. Emitted `contract.d.ts` files import them from there. `add`, `subtract`, `multiply` and `divide` return the first argument's codec, except `divide` on an unbounded integer column (`pg/unboundedint@1`), which returns `pg/numeric@1`: Postgres divides that column as a `numeric`, and the quotient can have a fraction the unbounded integer codec cannot read.
 
 ### Full-text search
 

@@ -127,11 +127,11 @@ db.sql.public.post.select('total', (f, fns) => fns.add(f.views, f.bonus)); // nu
 db.sql.public.post.select('x', (f, fns) => fns.add(f.views, f.price)); // type error: different codecs
 ```
 
-What division returns depends on the database. On SQLite, MySQL and MariaDB, `fns.divide` returns a fraction and `fns.integerDivide` an integer. On Postgres, `fns.divide` returns the first argument's codec: a fraction for a `numeric` or floating-point column, an integer for an integer column.
+What division returns depends on the database. On SQLite, MySQL and MariaDB, `fns.divide` returns a fraction and `fns.integerDivide` an integer. On Postgres, `fns.divide` returns the first argument's codec: a fraction for a `numeric` or floating-point column, an integer for an integer column, and a `numeric` for an unbounded integer column.
 
 | Database | `fns.divide` | `fns.integerDivide` |
 |---|---|---|
-| Postgres | Any numeric column. Returns the first argument's codec, so two integers truncate: 100 / 3 reads 33. A `numeric` or floating-point column gives a fraction. | Does not exist. |
+| Postgres | Any numeric column. Returns the first argument's codec, so two integers truncate: 100 / 3 reads 33. A `numeric` or floating-point column gives a fraction. An unbounded integer column (`pg/unboundedint@1`) returns a `numeric` (`pg/numeric@1`, read as a `string`), because Postgres divides it as a `numeric` and the quotient can have a fraction. | Does not exist. |
 | SQLite | Integer, `BigInt` and real columns. Casts the first argument to a real and returns a real (`number`): 10 / 3 reads 3.3333333333333335. | Integer and `BigInt` columns. Casts the divisor to an integer, because node:sqlite binds a JavaScript `number` as a real, and returns the first argument's codec: 10 / 3 reads 3. |
 | MySQL, MariaDB | Integer, `BigInt`, decimal and double columns. Returns a decimal, read as a `string`, or a double for a double column. | Integer and `BigInt` columns. Uses `DIV` and returns the first argument's codec: 10 DIV 3 reads 3. |
 

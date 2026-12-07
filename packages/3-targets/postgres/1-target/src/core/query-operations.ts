@@ -7,8 +7,10 @@ import type { QueryOperationTypes } from '../types/operation-types';
 import {
   PG_BOOL_CODEC_ID,
   PG_FLOAT4_CODEC_ID,
+  PG_NUMERIC_CODEC_ID,
   PG_TEXT_CODEC_ID,
   PG_TSQUERY_CODEC_ID,
+  PG_UNBOUNDED_INT_CODEC_ID,
 } from './codec-ids';
 import { postgresError } from './errors';
 import { FullTextDocument } from './full-text-document';
@@ -173,7 +175,10 @@ export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOpera
     add: numericOperationEntry((self, other) => new BinaryExpr('add', self, other)),
     subtract: numericOperationEntry((self, other) => new BinaryExpr('subtract', self, other)),
     multiply: numericOperationEntry((self, other) => new BinaryExpr('multiply', self, other)),
-    divide: numericOperationEntry((self, other) => new BinaryExpr('divide', self, other)),
+    divide: numericOperationEntry(
+      (self, other) => new BinaryExpr('divide', self, other),
+      (codecId) => (codecId === PG_UNBOUNDED_INT_CODEC_ID ? PG_NUMERIC_CODEC_ID : codecId),
+    ),
     ilike: {
       self: { traits: ['textual'] },
       impl: (self, pattern) =>

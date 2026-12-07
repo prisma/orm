@@ -84,3 +84,48 @@ describe('Postgres arithmetic with no column operand', () => {
     timeouts.spinUpPpgDev,
   );
 });
+
+const Ledger = model('Ledger', {
+  fields: {
+    id: field.column({ codecId: 'pg/int4@1' }).id(),
+    units: field.column({ codecId: 'pg/unboundedint@1' }),
+  },
+}).sql({ table: 'ledger' });
+
+const ledgerContract = defineContract({
+  requiredCapabilities: [...postgres18, ...postgresDriver],
+  models: { Ledger },
+});
+
+describe('Postgres divide on an unbounded integer', () => {
+  it(
+    'reads the quotient as a numeric, and an unbounded integer column does not take it',
+    async () => {
+      await withPushedContractRuntime(ledgerContract, async (_runtime, connectionString) => {
+        const client = new Client({ connectionString });
+        await client.connect();
+        try {
+          await client.query('insert into ledger (id, units) values (1, 10)');
+        } finally {
+          await client.end();
+        }
+        const db = postgres({
+          contract: ledgerContract,
+          url: connectionString,
+          verifyContractSignature: false,
+        });
+        try {
+          const rows = await db.query(
+            db.sql.public.ledger.select('share', (f, fns) => fns.divide(f.units, 4n)).build(),
+          );
+          expect(rows).toEqual([{ share: '2.5000000000000000' }]);
+          // @ts-expect-error divide returns a numeric, which an unbounded integer column does not take
+          db.sql.public.ledger.update((f, fns) => ({ units: fns.divide(f.units, 4n) }));
+        } finally {
+          await db.close();
+        }
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+});
