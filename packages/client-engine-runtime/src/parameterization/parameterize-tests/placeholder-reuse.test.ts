@@ -410,4 +410,52 @@ describe('parameterizeQuery placeholder reuse', () => {
       }
     `)
   })
+
+  it('does not share placeholders between different non-finite Float values', () => {
+    const query: JsonQuery = {
+      modelName: 'User',
+      action: 'findMany',
+      query: {
+        arguments: {
+          where: {
+            OR: [{ salary: Infinity }, { salary: -Infinity }, { salary: NaN }, { salary: Infinity }],
+          },
+        },
+        selection: { $scalars: true },
+      },
+    }
+
+    const result = parameterizeQuery(query, paramGraph)
+
+    expect(result.parameterizedQuery.query.arguments).toEqual({
+      where: {
+        OR: [
+          { salary: { $type: 'Param', value: { name: '%1', type: 'Float' } } },
+          { salary: { $type: 'Param', value: { name: '%2', type: 'Float' } } },
+          { salary: { $type: 'Param', value: { name: '%3', type: 'Float' } } },
+          { salary: { $type: 'Param', value: { name: '%1', type: 'Float' } } },
+        ],
+      },
+    })
+    expect(result.placeholderValues).toEqual({ '%1': Infinity, '%2': -Infinity, '%3': NaN })
+  })
+
+  it('does not share placeholders between lists of different non-finite Float values', () => {
+    const query: JsonQuery = {
+      modelName: 'User',
+      action: 'findMany',
+      query: {
+        arguments: {
+          where: {
+            OR: [{ salary: { in: [Infinity] } }, { salary: { in: [-Infinity] } }],
+          },
+        },
+        selection: { $scalars: true },
+      },
+    }
+
+    const result = parameterizeQuery(query, paramGraph)
+
+    expect(result.placeholderValues).toEqual({ '%1': [Infinity], '%2': [-Infinity] })
+  })
 })
