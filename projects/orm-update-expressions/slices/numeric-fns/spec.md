@@ -126,7 +126,7 @@ How the three adapters render:
 - A whole raw statement (`db.raw.sql`) renders as written. An empty `IN` renders `FALSE` and an empty `NOT IN` `TRUE`.
 - An adapter adds no cast and decides nothing about division.
 
-The SQL text of these expressions is also what migrations store in their checks. A stored migration still verifies; running an applied migration's `migration.ts` again writes the new text and a new hash. On SQLite, MySQL and MariaDB a few trees that rendered with the wrong grouping before now return the right rows. Upgrade instructions under `upgrade-instructions/pending/sql-expressions-in-parentheses/` cover both.
+The SQL text of these expressions is also what migrations store in their checks. A stored migration still verifies; running an applied migration's `migration.ts` again writes the new text and a new hash. Some trees that rendered with the wrong grouping before now return the right rows: raw SQL with an operator as an operand on every database, and several nestings of comparisons, null checks and `NOT EXISTS` on SQLite, MySQL and MariaDB. A raw SQL expression has to be a complete expression: a fragment such as `DISTINCT x` passed to `fns.count` no longer parses once it is wrapped. Upgrade instructions under `upgrade-instructions/pending/sql-expressions-in-parentheses/` cover both.
 
 ### 4. Division, per target (operator's decisions of 2026-11-30 and 2026-12-03)
 
