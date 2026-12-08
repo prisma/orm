@@ -29,13 +29,13 @@ import sql from '@internal/family-sql/control';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import type { SqlMiddleware } from '@internal/sql-runtime';
 import postgres from '@internal/target-postgres/control';
-import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
+import { type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
 import { grantDevDatabaseSchema } from './fixtures/dev-database-grants';
 import contractJson from './fixtures/example-app/contract.json' with { type: 'json' };
 import { createDb } from './fixtures/example-app/db';
-import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
+import { createSupabaseDevDatabase } from './fixtures/supabase-reference/set-up-mock-schema';
 
 const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: false };
 
@@ -84,11 +84,11 @@ async function runDbInit(connectionString: string, migrationsDir: string): Promi
 }
 
 describe('service_role queries auth/storage via the .supabase secondary root', () => {
-  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let database: DevDatabase;
   let migrationsDir: string;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createSupabaseDevDatabase();
     migrationsDir = await mkdtemp(join(tmpdir(), 'supabase-sliced-migrations-'));
   }, timeouts.spinUpPpgDev);
 
@@ -103,7 +103,6 @@ describe('service_role queries auth/storage via the .supabase secondary root', (
       const { connectionString } = database;
 
       await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
         // The documented narrow grant for admin reads of auth.users through
         // the `.supabase` secondary root — real Supabase (and the shim)
         // gives service_role no table privileges on auth.* by default.
@@ -183,7 +182,6 @@ describe('service_role queries auth/storage via the .supabase secondary root', (
       const { connectionString } = database;
 
       await withClient(connectionString, async (pg) => {
-        await setUpSupabaseMockSchema(pg);
         // The documented narrow grant for admin reads of auth.users through
         // the `.supabase` secondary root — real Supabase (and the shim)
         // gives service_role no table privileges on auth.* by default.

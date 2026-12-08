@@ -174,7 +174,7 @@ export async function withPostgresPort<TContract extends Contract<SqlStorage>>(
   const storageHash = base.storage.storageHash;
   let database = databases.get(storageHash);
   if (database === undefined) {
-    database = await createDevDatabase();
+    database = await createDevDatabase({ extensions: 'none' });
     try {
       await pushContract(database.connectionString, options.contractJson);
     } catch (error) {
