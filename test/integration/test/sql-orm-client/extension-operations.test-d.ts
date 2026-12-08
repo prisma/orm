@@ -297,6 +297,16 @@ describe('operation results', () => {
     });
   });
 
+  test('updateAll takes a value result of the field codec when its nullability fits', () => {
+    const posts = null as unknown as Collection<Contract, 'Post'>;
+    const userTags = null as unknown as Collection<Contract, 'UserTag'>;
+    posts.where({ id: 1 }).updateAll((p) => ({ title: p.title.fullTextHeadline(q) }));
+    // @ts-expect-error
+    userTags.where({ userId: 1 }).updateAll((t) => ({ createdAt: t.note.fullTextHeadline(q) }));
+    // @ts-expect-error
+    posts.where({ id: 1 }).updateAll((p) => ({ title: p.title.fullTextRank(q) }));
+  });
+
   test('a predicate result has no node methods', () => {
     const title = null as unknown as PostAccessor['title'];
     // @ts-expect-error

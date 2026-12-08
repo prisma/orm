@@ -350,4 +350,43 @@ describe('integration/operation results', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'sets a column from an operation result in updateAll',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await seedUsers(runtime, [{ id: 1, name: 'Alice', email: 'alice@test.com' }]);
+        await seedPosts(runtime, [
+          { id: 1, title: 'alice wrote', userId: 1, views: 10, embedding: null },
+          { id: 2, title: 'bob wrote', userId: 1, views: 20, embedding: null },
+        ]);
+        runtime.resetExecutions();
+        const posts = createPostsCollection(runtime);
+        const updated = await posts
+          .where({ id: 1 })
+          .select('id', 'title')
+          .updateAll((p) => ({ title: p.title.fullTextHeadline(websearchToTsquery('alice')) }));
+        const sent = runtime.executions.map((plan) => plan.sql);
+
+        expect({
+          updated,
+          sent,
+          rows: await posts
+            .select('id', 'title')
+            .orderBy((p) => p.id.asc())
+            .all(),
+        }).toEqual({
+          updated: [{ id: 1, title: '<b>alice</b> wrote' }],
+          sent: [
+            `UPDATE "public"."posts" SET "title" = ts_headline('english', "posts"."title", websearch_to_tsquery('english', $1)) WHERE "posts"."id" = $2 RETURNING "posts"."id", "posts"."title"`,
+          ],
+          rows: [
+            { id: 1, title: '<b>alice</b> wrote' },
+            { id: 2, title: 'bob wrote' },
+          ],
+        });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
 });
