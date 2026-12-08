@@ -2,7 +2,7 @@
 
 **Slice spec:** [`spec.md`](./spec.md)
 **Linear:** none, by the operator's choice.
-**Branch:** `worktree/update-expressions-operation-results`, stacked on slice 1 (`fns-conditions`, pull request 31296) at `0deb4904c360a`. The diff of this slice is measured against that commit. Once 31296 has merged: `git fetch`, then `git rebase --onto origin/main 0deb4904c360a`. No pull request is opened before that.
+**Branch:** `worktree/update-expressions-operation-results`. Dispatches 1 to 3 were built on slice 1 (`fns-conditions`, pull request 31296) at `0deb4904c360a`, and their diff was measured against that commit. 31296 merged on 2026-12-02. Dispatch 4 rebases the branch with `git rebase --onto origin/main 0deb4904c360a`; from then on the base of every measurement and of the upgrade coverage check is `origin/main`. The head before the rebase is `04ee116bb5465`.
 
 ## Validation gate
 
@@ -29,7 +29,7 @@ Plus the lint and the tests of every other package the dispatch touched, and eve
 - A test filter is passed as `pnpm --filter <pkg> test <path>`, not after `--` at the workspace root ([F40](../../../../drive/calibration/failure-modes.md#f40-test-filters-after----are-dropped-so-a-targeted-run-executes-the-whole-suite)).
 - `pnpm fixtures:check` is expected to change nothing: no contract is emitted differently.
 
-After each dispatch the orchestrator measures `git diff --shortstat 0deb4904c360a -- . ':!projects' ':!**/api.txt' ':!**/api-breaks.json'` and the same with the `api-breaks.json` files, and reports both numbers to the operator. If the first is likely to pass 1,000 by the end of the slice, the orchestrator tells the operator before the next dispatch starts.
+After each dispatch the orchestrator measures `git diff --shortstat 0deb4904c360a -- . ':!projects' ':!**/api.txt' ':!**/api-breaks.json'` and the same with the `api-breaks.json` files, and reports both numbers to the operator. From dispatch 4 on the base of both commands is `origin/main`, and a red gate that looks unrelated is run on `origin/main` before it is called pre-existing. If the first is likely to pass 1,000 by the end of the slice, the orchestrator tells the operator before the next dispatch starts.
 
 ## Calibration references
 
@@ -69,14 +69,30 @@ The types first: the type of a result refers to itself through `CodecField`, and
 - **Hands to:** The slice's done conditions on `pnpm api:check` and `pnpm check:upgrade-coverage --mode pr --prev 0deb4904c360a --head HEAD`.
 - **Focus:** Documents and records. The upgrade instructions follow the `record-upgrade-instructions` skill, including validation by execution; prose names `@prisma/orm-*` packages only. README changes go through the `doc-review` skill. No source change; a gap found in dispatch 1 or 2 is reported, not patched here. A record whose fingerprint slice 1 wrote and this slice's `api.txt` changes is recomputed, not duplicated.
 
+### Dispatch 4: The branch is on main and agrees with slice 2
+
+- **Added:** 2026-12-08, when the operator asked for the rebase. Slices 2, 4, 5 and 9 merged after dispatch 3 was written, and slice 2 changed the same two source files.
+- **Outcome:** The branch is `origin/main` plus this slice's commits. An operation method on main's code returns what the slice spec states: a predicate result with nothing but the expression protocol, a value result built by the function that builds a scalar field's accessor, so a comparison on it is a typed condition of the contract's boolean codec, nullable when the result is. No operation result is typed with the node form of the comparison methods. Type tests and unit tests show the comparison on a value result on a nullable and a non-null receiver, and that `where` refuses a value result. `api.txt` is regenerated. Every gate passes on the rebased branch.
+- **Builds on:** Dispatches 1 to 3; slice 2's `TypedComparisonMethodFns`, `conditionMethod` and `Condition<Contract>` on main; the slice spec's section "After the rebase onto main".
+- **Hands to:** A branch on which the documents of dispatch 5 can be checked against the code that will merge, and the list of everything that compiled in `v8.0.0-rc.28` and stopped compiling.
+- **Focus:** The rebase, the source and the tests. No declaration or factory of slice 2's comparison methods changes, except the comment on `UntypedComparisonMethodFns`. The README and the upgrade instructions are carried through the rebase unchanged and are dispatch 5's. If something stops compiling that the spec's four kinds do not cover, or a decision of slice 2 and one of this slice cannot both hold, stop and report.
+
+### Dispatch 5: The record agrees with main and the last release
+
+- **Added:** 2026-12-08. It is round 2 of dispatch 3 with the reviewer's open findings, widened by what the rebase changed.
+- **Outcome:** The upgrade instructions describe the change from `v8.0.0-rc.28`: the reviewer's findings D3-1 and D3-2 are fixed, the two new kinds of code that stop compiling and the entry for `fns.and` and `fns.or` are written, and every sample names `Condition<Contract>`. The sentence in slice 2's pending upgrade instructions that says a predicate operation still returns a node is corrected. Every README sentence about the result of an operation on a field, slice 2's among them, is true of the rebased code. `pnpm api:compat` was tried again.
+- **Builds on:** Dispatch 4's branch and its list; the slice spec's sections "What stops compiling" and "`fns.and` and `fns.or` with predicate results"; `reviews/code-review.md` findings D3-1 and D3-2.
+- **Hands to:** The slice's done conditions on `pnpm api:check` and `pnpm check:upgrade-coverage --mode pr --prev origin/main --head HEAD`, and the `## API changes` list for the pull request.
+- **Focus:** Documents and records. Each sample is type-checked on the rebased branch. No source change.
+
 ## Slice close
 
-Done by the orchestrator after dispatch 3 is accepted, in this order:
+Done by the orchestrator after dispatch 5 is accepted, in this order:
 
-1. The whole integration suite, `pnpm test:integration`, run locally once. Its only accepted failures are the two from the base.
+1. The whole integration suite, `pnpm test:integration`, run locally once. Every failure in it must also fail on `origin/main`.
 2. Manual QA: a `drive-qa-plan` script under this slice's folder and one `drive-qa-run` report, for an application author (a query that calls an operation on an operation result, and the upgrade instructions followed on code that calls `.not()` on a predicate result) and for an extension author (an extension's operation called as a method returns an expression without a change to the extension).
 3. The spec's done conditions walked one by one.
-4. The operator is told the slice is finished. The pull request waits for 31296 to merge and for the rebase onto `origin/main`.
+4. The operator is told the slice is finished. 31296 has merged and dispatch 4 rebased the branch, so the pull request is opened then.
 
 ## Model and effort
 
