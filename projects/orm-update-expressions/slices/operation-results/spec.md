@@ -162,7 +162,7 @@ One statement, applied in the type of an operation method and in the function th
 - [ ] Type tests and unit tests show that a comparison on a value result is a typed condition of the contract's boolean codec, nullable when the result is, and that `where` refuses a value result.
 - [ ] Type tests show a value result as the value of a field in the `updateAll` callback: accepted when codec and nullability fit, rejected when it is nullable and the field is not, rejected when the codec differs. A Postgres integration test shows the stored value.
 - [ ] `pnpm api:check` passes, and `pnpm check:upgrade-coverage --mode pr --prev origin/main --head HEAD` passes.
-- [ ] The whole integration suite has been run locally, and every failure in it also fails on `origin/main`.
+- [ ] The integration tests of the ORM client (`test/integration/test/sql-orm-client`) have been run locally by path, and every failure in them also fails on `origin/main`. The whole integration suite is not run locally (operator, 2026-12-08); the repository's rule and a hook in the worktree say the same. The brief that started this slice asked for a local run of the whole suite, and this condition said so until then.
 - [ ] The diff against `origin/main` is under 1,000 hand-written changed lines, outside `projects/`, the generated `api.txt` and the `api-breaks.json` files.
 
 ## Size
