@@ -110,9 +110,10 @@ async function getSupabaseSnapshot(): Promise<Uint8Array> {
 
 /**
  * Starts an isolated `@prisma/dev` database pre-seeded with the Supabase
- * reference fixture via a cached PGDATA snapshot (`loadDataDir`). Avoids
- * replaying the 5,800-line `schema.sql` in every test while keeping full
- * per-test isolation.
+ * reference fixture via a cached PGDATA snapshot (`loadDataDir`). Always uses
+ * an embedded PGlite instance (`forcePglite: true`) because `roles.sql` creates
+ * cluster-global roles and sets `ALTER ROLE postgres SET search_path`, which
+ * requires cluster-level isolation.
  */
 export async function createSupabaseDevDatabase(
   options?: DevDatabaseOptions,
@@ -121,6 +122,7 @@ export async function createSupabaseDevDatabase(
   return createDevDatabase({
     extensions: ['uuid_ossp'],
     ...options,
+    forcePglite: true,
     loadDataDir,
   });
 }

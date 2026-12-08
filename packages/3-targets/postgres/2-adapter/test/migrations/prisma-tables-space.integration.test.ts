@@ -37,8 +37,12 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
   beforeAll(async () => {
     database = await createTestDatabase();
     driver = await createDriver(database.connectionString);
-    await driver.query('create role prisma_rc_owner');
-    await driver.query('create role prisma_migrator');
+    await driver.query(
+      'DO $$ BEGIN CREATE ROLE prisma_rc_owner; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
+    await driver.query(
+      'DO $$ BEGIN CREATE ROLE prisma_migrator; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
   }, testTimeout);
 
   afterAll(async () => {

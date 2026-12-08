@@ -57,7 +57,7 @@ describe('roles enter db verify — declared in the pack contract, checked again
   let migrationsDir: string;
 
   beforeEach(async () => {
-    database = await createDevDatabase();
+    database = await createDevDatabase({ forcePglite: true });
     migrationsDir = await mkdtemp(join(tmpdir(), 'roles-verify-migrations-'));
   }, timeouts.spinUpPpgDev);
 

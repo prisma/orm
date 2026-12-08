@@ -43,6 +43,91 @@ export interface DevDatabase {
   close(): Promise<void>;
 }
 
+export type DevDatabaseOptions = ServerOptions & {
+  /** Force an embedded `@prisma/dev` PGlite server even when `TEST_POSTGRES_ADMIN_URL` is set. */
+  readonly forcePglite?: boolean;
+};
+
+let externalPgCounter = 0;
+
+/** Returns true when `TEST_POSTGRES_ADMIN_URL` opts test runs into a shared external Postgres server. */
+export function isExternalPostgresEnabled(): boolean {
+  const url = process.env['TEST_POSTGRES_ADMIN_URL'];
+  return url !== undefined && url.length > 0;
+}
+
+/** Returns true when `TEST_MONGO_URI` opts test runs into a shared external MongoDB replica set. */
+export function isExternalMongoEnabled(): boolean {
+  const uri = process.env['TEST_MONGO_URI'];
+  return uri !== undefined && uri.length > 0;
+}
+
+/** Rewrites a Postgres admin URL to target a specific isolated database name. */
+export function buildExternalPostgresDatabaseUrl(adminUrl: string, dbName: string): string {
+  const url = new URL(adminUrl);
+  url.pathname = `/${dbName}`;
+  return normalizeConnectionString(url.toString());
+}
+
+const MONGO_URI_RE = /^(mongodb(?:\+srv)?:\/\/[^/?]+)(?:\/[^?]*)?(\?.*)?$/;
+
+/** Rewrites a single- or multi-host MongoDB URI to target a specific isolated database name. */
+export function buildExternalMongoUri(baseUri: string, dbName: string): string {
+  const match = MONGO_URI_RE.exec(baseUri);
+  if (match === null) {
+    throw new TypeError(`Invalid MongoDB URI: ${baseUri}`);
+  }
+  const [, prefix, query = ''] = match;
+  return `${prefix}/${encodeURIComponent(dbName)}${query}`;
+}
+
+function uniquePgDatabaseName(): string {
+  externalPgCounter += 1;
+  return `pt_${process.pid}_${externalPgCounter}_${randomBytes(4).toString('hex')}`;
+}
+
+async function createExternalPostgresDatabase(
+  adminUrl: string,
+  idleTimeoutMillis: number,
+): Promise<DevDatabase> {
+  const normalizedAdminUrl = normalizeConnectionString(adminUrl);
+  const dbName = uniquePgDatabaseName();
+  const admin = new Client({ connectionString: normalizedAdminUrl });
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE ${admin.escapeIdentifier(dbName)}`);
+  } finally {
+    await admin.end();
+  }
+
+  const connectionString = buildExternalPostgresDatabaseUrl(normalizedAdminUrl, dbName);
+  let closed = false;
+  return {
+    connectionString,
+    databaseIdleTimeoutMillis: idleTimeoutMillis,
+    dumpDataDir() {
+      return Promise.reject(
+        new TypeError(
+          'dumpDataDir() is only supported on embedded @prisma/dev PGlite databases (pass { forcePglite: true })',
+        ),
+      );
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      const dropAdmin = new Client({ connectionString: normalizedAdminUrl });
+      await dropAdmin.connect();
+      try {
+        await dropAdmin.query(
+          `DROP DATABASE IF EXISTS ${dropAdmin.escapeIdentifier(dbName)} WITH (FORCE)`,
+        );
+      } finally {
+        await dropAdmin.end().catch(() => {});
+      }
+    },
+  };
+}
+
 /**
  * The Postgres driver's pool keeps an idle client for 30 s. The dev server must
  * not close a connection sooner, or the pool hands a test a dead client the
@@ -178,7 +263,7 @@ export function loadOrCreatePgDataSnapshot(
         return raced;
       }
 
-      const database = await createDevDatabase(options);
+      const database = await createDevDatabase({ ...options, forcePglite: true });
       let bytes: Uint8Array;
       try {
         await populate(database.connectionString);
@@ -224,15 +309,28 @@ export function loadOrCreatePgDataSnapshot(
  * @prisma/dev automatically assigns ports to avoid conflicts and enforces a single
  * active connection (second connections are rejected until the first is closed).
  */
-export async function createDevDatabase(options?: ServerOptions): Promise<DevDatabase> {
+export async function createDevDatabase(options?: DevDatabaseOptions): Promise<DevDatabase> {
+  const idleTimeoutMillis = options?.databaseIdleTimeoutMillis ?? DEFAULT_IDLE_TIMEOUT_MS;
+  const adminUrl = process.env['TEST_POSTGRES_ADMIN_URL'];
+  if (
+    adminUrl !== undefined &&
+    adminUrl.length > 0 &&
+    options?.forcePglite !== true &&
+    options?.loadDataDir === undefined &&
+    options?.databasePort === undefined
+  ) {
+    return createExternalPostgresDatabase(adminUrl, idleTimeoutMillis);
+  }
+
   // Stops each dev server starting the Prisma Streams touch-processor worker
   // thread, which crashes Node 24 (nodejs/node#66366, nodejs/node#63323).
   process.env['DS_TOUCH_WORKERS'] = '0';
+  const { forcePglite: _forcePglite, ...serverOptions } = options ?? {};
   const settings: ServerOptions & { readonly databaseIdleTimeoutMillis: number } = {
     databaseConnectTimeoutMillis: 1000,
-    databaseIdleTimeoutMillis: DEFAULT_IDLE_TIMEOUT_MS,
+    databaseIdleTimeoutMillis: idleTimeoutMillis,
     extensions: DEFAULT_DEV_EXTENSIONS,
-    ...options,
+    ...serverOptions,
   };
   const server = await startPrismaDevServer(settings);
   return {
@@ -250,7 +348,7 @@ export async function createDevDatabase(options?: ServerOptions): Promise<DevDat
  */
 export async function withDevDatabase<T>(
   fn: (ctx: DevDatabase) => Promise<T>,
-  options?: ServerOptions,
+  options?: DevDatabaseOptions,
 ): Promise<T> {
   const database = await createDevDatabase(options);
   try {

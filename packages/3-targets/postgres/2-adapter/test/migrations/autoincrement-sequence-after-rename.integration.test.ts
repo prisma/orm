@@ -335,7 +335,9 @@ describe('the sequence an autoincrement() column owns, under another name', {
       'CREATE TABLE public.orders (id int4 PRIMARY KEY, number serial NOT NULL)',
     );
     await requireDriver().query('DROP ROLE IF EXISTS sequence_outsider');
-    await requireDriver().query('CREATE ROLE sequence_outsider');
+    await requireDriver().query(
+      'DO $$ BEGIN CREATE ROLE sequence_outsider; EXCEPTION WHEN duplicate_object THEN NULL; END $$',
+    );
     await requireDriver().query('GRANT USAGE ON SCHEMA public TO sequence_outsider');
     await requireDriver().query('GRANT SELECT ON public.orders TO sequence_outsider');
     const op = await new AlterColumnTypeCall({
