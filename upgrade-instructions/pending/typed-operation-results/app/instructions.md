@@ -86,7 +86,7 @@ Call any other node method, such as `collectColumnRefs()` or `toExpr()`, on the 
 
 Then:
 
-- A file can match only because it names `AnyExpression` and calls something unrelated, such as `element.contains(other)`; change only results of operations called on ORM fields.
+- A file can match only because it names `AnyExpression` and calls something unrelated, such as `element.contains(other)`; change only results of operations called on ORM fields. A file also still matches after it is rewritten, because the rewrites keep `OperationExpr` or `AnyExpression`, as in `p.title.ilike('%x%').buildAst() as OperationExpr`; such a match needs no further change.
 - The detection does not find a cast to, or an `instanceof` check against, a node class other than `OperationExpr`. Search the files that call the operations in the table for `instanceof` and `as` followed by a name ending in `Expr`, such as `BinaryExpr`.
 - Remove an import that is no longer used.
 
