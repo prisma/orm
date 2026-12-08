@@ -113,6 +113,7 @@ export const ScalarColumnType = {
   BOOL: 16,
   BYTEA: 17,
   CHAR: 18,
+  NAME: 19,
   INT8: 20,
   INT2: 21,
   INT4: 23,
@@ -195,6 +196,7 @@ export const ArrayColumnType = {
   JSONB_ARRAY: 3807,
   JSON_ARRAY: 199,
   MONEY_ARRAY: 791,
+  NAME_ARRAY: 1003,
   NUMERIC_ARRAY: 1231,
   OID_ARRAY: 1028,
   TEXT_ARRAY: 1009,
@@ -239,6 +241,8 @@ export function fieldToColumnType(fieldTypeId: number): ColumnType {
       return ColumnTypeEnum.Uuid
     case ScalarColumnType.OID:
       return ColumnTypeEnum.Int64
+    case ScalarColumnType.CHAR:
+      return ColumnTypeEnum.Character
     case ScalarColumnType.BPCHAR:
     case ScalarColumnType.TEXT:
     case ScalarColumnType.VARCHAR:
@@ -247,6 +251,7 @@ export function fieldToColumnType(fieldTypeId: number): ColumnType {
     case ScalarColumnType.INET:
     case ScalarColumnType.CIDR:
     case ScalarColumnType.XML:
+    case ScalarColumnType.NAME:
       return ColumnTypeEnum.Text
     case ScalarColumnType.BYTEA:
       return ColumnTypeEnum.Bytes
@@ -272,6 +277,7 @@ export function fieldToColumnType(fieldTypeId: number): ColumnType {
     case ArrayColumnType.INET_ARRAY:
     case ArrayColumnType.CIDR_ARRAY:
     case ArrayColumnType.XML_ARRAY:
+    case ArrayColumnType.NAME_ARRAY:
       return ColumnTypeEnum.TextArray
     case ArrayColumnType.DATE_ARRAY:
       return ColumnTypeEnum.DateArray
@@ -347,6 +353,7 @@ export const builtinParsers = Object.entries({
   [ArrayColumnType.VARCHAR_ARRAY]: normalize_array(identity),
   [ArrayColumnType.BPCHAR_ARRAY]: normalize_array(identity),
   [ArrayColumnType.CHAR_ARRAY]: normalize_array(identity),
+  [ArrayColumnType.NAME_ARRAY]: normalize_array(identity),
   [ArrayColumnType.UUID_ARRAY]: normalize_array(identity),
   [ArrayColumnType.INET_ARRAY]: normalize_array(identity),
   [ArrayColumnType.CIDR_ARRAY]: normalize_array(identity),
