@@ -121,6 +121,63 @@ function git(...args) {
   return execFileSync('git', args, { cwd: GIT_ROOT, encoding: 'utf-8', stdio: 'pipe' }).trim();
 }
 
+function gitRaw(...args) {
+  return execFileSync('git', args, {
+    cwd: GIT_ROOT,
+    maxBuffer: 200 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function listChangedPaths(mergeBase) {
+  const diffOut = gitRaw('diff', '--no-renames', '--name-only', '-z', mergeBase).toString('utf-8');
+  const untrackedOut = gitRaw('ls-files', '--others', '--exclude-standard', '-z').toString('utf-8');
+  const paths = new Set();
+  for (const raw of [diffOut, untrackedOut]) {
+    for (const p of raw.split('\0')) {
+      if (p.length > 0) paths.add(p);
+    }
+  }
+  return [...paths];
+}
+
+const BIOME_CONFIG_OR_PLUGIN_RE = /(^|\/)(?:biome\.jsonc|\.gitignore)$|^biome-plugins\//;
+
+function lintBaseAtCommit(sha, headDiags) {
+  const changedPaths = listChangedPaths(sha);
+  if (
+    changedPaths.length > 500 ||
+    changedPaths.some((path) => BIOME_CONFIG_OR_PLUGIN_RE.test(path))
+  ) {
+    return lintAtCommit(sha);
+  }
+
+  const changedSet = new Set(changedPaths);
+  const unchangedHeadDiags = headDiags.filter((d) => !changedSet.has(d.location?.path ?? ''));
+  if (changedPaths.length === 0) {
+    return unchangedHeadDiags;
+  }
+
+  const existingAtBase = gitRaw('ls-tree', '-r', '--name-only', '-z', sha, '--', ...changedPaths)
+    .toString('utf-8')
+    .split('\0')
+    .filter((p) => p.length > 0);
+
+  if (existingAtBase.length === 0) {
+    return unchangedHeadDiags;
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'lint-ratchets-base-'));
+  try {
+    const archive = gitRaw('archive', '--format=tar', sha, '--', ...existingAtBase);
+    execFileSync('tar', ['-x', '-C', dir], { input: archive, stdio: ['pipe', 'ignore', 'pipe'] });
+    const baseChangedDiags = lintWithBiome(dir);
+    return [...unchangedHeadDiags, ...baseChangedDiags];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function lintAtCommit(sha) {
   const dir = mkdtempSync(join(tmpdir(), 'lint-ratchets-'));
   try {
@@ -245,7 +302,7 @@ function main() {
       'lint:ratchets: HEAD is at the merge base with origin/main — skipping the merge-base ratchets.',
     );
   } else {
-    const baseDiags = lintAtCommit(mergeBase);
+    const baseDiags = lintBaseAtCommit(mergeBase, headDiags);
     for (const ratchet of MERGE_BASE_RATCHETS) {
       passed = checkMergeBaseRatchet(ratchet, headDiags, baseDiags) && passed;
     }

@@ -219,6 +219,26 @@ describe('lint-ratchets — merge-base ratchets', () => {
         assert.match(result.stdout, new RegExp(`${plugin} current=0 merge-base=1 delta=-1`));
       });
 
+      it('passes and reports a negative delta when an offending file is deleted', () => {
+        commitBase({ 'src/app.ts': offendingFile, 'src/keep.ts': FILE_CLEAN });
+        git('rm', 'src/app.ts');
+        git('commit', '-m', 'delete offending file');
+
+        const result = runScript();
+        assert.equal(result.status, 0, `expected exit 0; stderr=${result.stderr}`);
+        assert.match(result.stdout, new RegExp(`${plugin} current=0 merge-base=1 delta=-1`));
+      });
+
+      it('passes and reports delta=0 when an offending file is renamed with git mv', () => {
+        commitBase({ 'src/app.ts': offendingFile });
+        git('mv', 'src/app.ts', 'src/renamed.ts');
+        git('commit', '-m', 'rename offending file');
+
+        const result = runScript();
+        assert.equal(result.status, 0, `expected exit 0; stderr=${result.stderr}`);
+        assert.match(result.stdout, new RegExp(`${plugin} current=1 merge-base=1 delta=0`));
+      });
+
       it('fails, lists the new site as file:line and names the fix', () => {
         commitBase({ 'src/app.ts': FILE_CLEAN });
         commitFeature({ 'src/app.ts': offendingFile });
