@@ -36,7 +36,7 @@ An operation called as a method on a field, as in `where((p) => p.title.ilike('%
 | `ilike`, `fullTextMatches` (Postgres); `dwithin`, `contains`, `within`, `intersects`, `intersectsBbox` (PostGIS) | predicate: the codec is boolean | a syntax-tree node, of type `AnyExpression` | `Expression<{ codecId: 'pg/bool@1'; nullable: false }>` (`true` on a nullable field), whose only method is `buildAst()` |
 | `fullTextRank`, `fullTextHeadline` (Postgres); `cosineDistance`, `cosineSimilarity` (pgvector); `distance`, `distanceSphere` (PostGIS) | value: any other codec | an object with `asc()`, `desc()` and the comparison methods of the codec, such as `eq` and `gt`, which return nodes | `CodecField<Contract, 'pg/float4@1', false>` for `fullTextRank`: the type a model field of the codec has, whose comparison methods return expressions of the boolean codec |
 
-- A syntax-tree node and an expression are the two kinds of value that the `field-conditions` instructions define in their first paragraph.
+- A syntax-tree node, or node, is a value of the type `AnyExpression`; an expression is a value with `returnType` and `buildAst()`, which returns its node.
 - `CodecField` comes from `@prisma/orm-family-sql/orm-client`, and `Contract` is the type of an emitted `contract.d.ts`; code generic over the contract leaves such a result unannotated.
 - A value result also has the operations registered for its codec, as in `p.title.fullTextHeadline(q).ilike('%<b>%')`. On a nullable field it is nullable: `true` as the third argument of `CodecField`.
 - An operation another extension registers follows the same rule when the contract has its result codec. The functions of `fns`, such as `fns.ilike(...)`, do not change.
@@ -44,7 +44,7 @@ An operation called as a method on a field, as in `where((p) => p.title.ilike('%
 This code keeps compiling and builds the same SQL:
 
 - returning a predicate result from a `where` callback, and `asc()` or `desc()` of a value result from an `orderBy` callback;
-- passing a predicate result, or a comparison on a value result, to `and`, `or` and `not` from `@prisma/orm-family-sql/orm-client`, or to `fns.and` and `fns.or`, the functions a callback receives as `fns` in its second argument; the type of their result can change, as `and-or-not-return-conditions` of the `field-conditions` instructions and `fns-and-or-typed-by-predicate-results` below say.
+- passing a predicate result, or a comparison on a value result, to `and`, `or` and `not` from `@prisma/orm-family-sql/orm-client`, or to `fns.and` and `fns.or`, the functions a callback receives as `fns` in its second argument; the type of their result can change, as `and-or-not-return-conditions` and `fns-and-or-typed-by-predicate-results` say.
 
 ## `predicate-result-has-no-node-methods`
 
@@ -94,7 +94,7 @@ Then:
 
 ## `value-result-comparison-is-a-condition`
 
-A comparison on a value result, such as `p.title.fullTextRank(q).gt(0.1)`, is now an expression of the contract's boolean codec, nullable when the result is, as a comparison on a field is. Apply the entry `field-comparison-is-a-condition` of the `field-conditions` instructions to it; the detection pattern of that entry finds a node method or member read directly on such a comparison, but not a cast. A test that casts it through `unknown` to a node class, such as `(rank.lt(1) as unknown as BinaryExpr).left` with `const rank = p.title.fullTextRank(q)`, compiles and fails when it runs; cast the node instead, as in `(rank.lt(1).buildAst() as BinaryExpr).left`. Search the files that call the value operations in the table for `as unknown as` followed by a name ending in `Expr`.
+A comparison on a value result, such as `p.title.fullTextRank(q).gt(0.1)`, is now an expression of the contract's boolean codec, nullable when the result is, as a comparison on a field is. Apply `field-comparison-is-a-condition` to it; the detection pattern of that entry finds a node method or member read directly on such a comparison, but not a cast. A test that casts it through `unknown` to a node class, such as `(rank.lt(1) as unknown as BinaryExpr).left` with `const rank = p.title.fullTextRank(q)`, compiles and fails when it runs; cast the node instead, as in `(rank.lt(1).buildAst() as BinaryExpr).left`. Search the files that call the value operations in the table for `as unknown as` followed by a name ending in `Expr`.
 
 ## `inferred-condition-type`
 
@@ -110,8 +110,8 @@ const both = [p.title.ilike('%a%'), p.embedding.eq([1, 2, 3])];
 const either = flag ? p.title.ilike('%a%') : p.embedding.eq([1, 2, 3]);
 ```
 
-Annotate the variable `Condition<Contract>` or the array `Condition<Contract>[]`, with `Condition` from `@prisma/orm-family-sql/orm-client`. An array that starts empty, `const conds = []`, and is filled with `push` before it is used keeps compiling too. Code generic over the contract annotates `Condition<Contract<SqlStorage>>`, as the entry `and-or-not-return-conditions` of the `field-conditions` instructions says. This change has no detection pattern; the TypeScript compiler reports each place.
+Annotate the variable `Condition<Contract>` or the array `Condition<Contract>[]`, with `Condition` from `@prisma/orm-family-sql/orm-client`. An array that starts empty, `const conds = []`, and is filled with `push` before it is used keeps compiling too. Code generic over the contract annotates `Condition<Contract<SqlStorage>>`, as `and-or-not-return-conditions` says. This change has no detection pattern; the TypeScript compiler reports each place.
 
 ## `fns-and-or-typed-by-predicate-results`
 
-A predicate result among the operands of `fns.and` or `fns.or` counts with its own nullability, as a field comparison does in `fns-and-or-typed-by-comparisons` of the `field-conditions` instructions, whose detection pattern finds these calls too. `fns.and(p.title.ilike('%a%'), p.title.fullTextMatches(q))` on fields that are not nullable is `Expression<{ codecId: 'pg/bool@1'; nullable: false }>`, where it was `nullable: true` in the last release. Where code asserts or annotates such a result with `nullable: true`, change it to the nullability its operands give, or leave the type to inference.
+A predicate result among the operands of `fns.and` or `fns.or` counts with its own nullability, as a field comparison does in `fns-and-or-typed-by-comparisons`, whose detection pattern finds these calls too. `fns.and(p.title.ilike('%a%'), p.title.fullTextMatches(q))` on fields that are not nullable is `Expression<{ codecId: 'pg/bool@1'; nullable: false }>`, where it was `nullable: true` in the last release. Where code asserts or annotates such a result with `nullable: true`, change it to the nullability its operands give, or leave the type to inference.
