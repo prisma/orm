@@ -265,6 +265,7 @@ describe('operation results', () => {
     expectTypeOf(note.fullTextRank(q).gt(0.1)).toEqualTypeOf<Condition<true>>();
     expectTypeOf(embedding.cosineDistance([1, 2, 3]).lt(1)).toEqualTypeOf<Condition<true>>();
     expectTypeOf(note.fullTextRank(q).isNull()).toEqualTypeOf<Condition<false>>();
+    expectTypeOf(embedding.cosineDistance([1, 2, 3]).eq(null)).toEqualTypeOf<Condition<false>>();
     embedding.cosineDistance([1, 2, 3]).asc();
     title.fullTextRank(q).desc();
   });
