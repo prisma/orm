@@ -26,6 +26,11 @@ overrides:
   fast-uri@<3.1.9: '>=3.1.9 <4'
   ws@>=8.0.0 <8.20.1: '>=8.20.1'
   source-map-js@<1.2.2: '>=1.2.2 <2'
+  brace-expansion@<1.1.21: '>=1.1.21 <2'
+  brace-expansion@>=2.0.0 <2.1.7: '>=2.1.7 <3'
+  brace-expansion@>=4.0.0 <5.0.12: '>=5.0.12 <6'
+  minimatch@>=5.0.0 <5.1.8: '>=5.1.8 <6'
+  minimatch@>=10.0.0 <10.2.3: '>=10.2.3 <11'
 
 # No patched release exists. Neither is reachable with attacker input: fast-glob in client-generator-ts only expands the
 # user's own output path, and tedious only passes its own constant format strings to sprintf-js.
