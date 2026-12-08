@@ -71,7 +71,7 @@ Every position that takes a callback's condition already turns an expression int
 
 Decision 17 accepts the first three, and the upgrade instructions name all four.
 
-A value result keeps compiling everywhere, also where it is annotated with the `ComparisonMethods<...>` type it had: the new type has every method of the old one, with parameters that accept more. The first version of this spec listed such an annotation as a third kind that stops compiling. A type test in dispatch 3 showed that it compiles, and the entry was removed on 2026-12-02. It is checked again after the rebase, because the comparison methods of a value result now return typed conditions where the annotation names nodes.
+One more thing stops compiling and has no entry in the upgrade instructions (operator, 2026-12-08): a value result annotated by hand with the `ComparisonMethods<...>` type it has in the last release, as in `const rank: ComparisonMethods<number, 'equality' | 'order' | 'numeric'> = p.title.fullTextRank(q)`. The annotation names comparison methods that return nodes, and the methods of a result return typed conditions. The operator's reason: that type was never meant to be written by hand. The upgrade instructions neither name this as a break nor say that such an annotation keeps compiling. On slice 1's base it compiled, and the instructions of dispatch 3 said so; that sentence is removed.
 
 ### `fns.and` and `fns.or` with predicate results
 
@@ -178,7 +178,7 @@ None. Four points in this spec are not stated in the project spec. The operator 
 3. Until slice 2 merges, the ORM's `where` accepts a value result, which Postgres refuses. Slice 2 merged before this slice, so this never reaches main.
 4. The records in `api-breaks.json` do not count toward the limit of 1,000 changed lines. After each dispatch two numbers are reported: the changed lines without those files, and with them.
 
-The operator decided two more on 2026-12-08:
+The operator decided three more on 2026-12-08; the third is stated at the end of "What stops compiling": a value result annotated by hand with its old `ComparisonMethods<...>` type stops compiling and gets no upgrade entry.
 
 5. The break of an inferred variable or array type is accepted and documented in this slice's upgrade instructions, as the fourth kind under "What stops compiling". Not chosen: accepting it without an entry, and stopping the slice while decisions 16 to 18 are reconsidered.
 6. This slice tests an operation result as an update value, as "In" under "Scope" states. Until the rebase this spec left it to "slice 4 and later"; slice 4 has merged, the plan entry of this slice hands over "operation results that can be chained and used as values", and no other slice of the plan names the test.
