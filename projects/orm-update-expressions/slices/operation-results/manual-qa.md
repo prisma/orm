@@ -32,6 +32,7 @@ The spec's done conditions have no ids. This script numbers them in the order of
 3. Scratch files go to `test/integration/test/sql-orm-client/` with the prefix `zz-qa-`. A file `zz-qa-N.test.ts` runs against PGlite; a file `zz-qa-N.test-d.ts` is type-checked. Run one from inside the package: `cd test/integration && pnpm test test/sql-orm-client/zz-qa-N.test.ts`. Never run the whole integration suite; a hook refuses it.
 4. Take the setup of a scratch test from `test/integration/test/sql-orm-client/extension-operations.test.ts`: `withCollectionRuntime`, `seedUsers`, `seedPosts`, `createPostsCollection`, and `runtime.resetExecutions()` with `runtime.executions.map((plan) => plan.sql)` to read the SQL that was sent. The fixture has `Post.title` (text, not nullable), `Post.embedding` (vector, nullable), `Post.views`, and `UserTag.note` (text, nullable).
 5. The state of the last release is read with `git show v8.0.0-rc.28:<path>`.
+6. From the run of 2026-12-08: `PRISMA_SKIP_PRETEST_BUILD=1` before `pnpm test` skips the build of 92 packages that the test script starts; Vitest drops `console.log` output of a passing test, so write what you want to read to a file under `wip/`; a hook refuses a direct `tsc` call, so read types through `pnpm typecheck` in the package or through a `.test-d.ts` file.
 
 ## Scenario 1 — Write a search feature with operations on fields
 
