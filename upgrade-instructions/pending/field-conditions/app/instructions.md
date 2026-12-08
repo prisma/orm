@@ -49,7 +49,7 @@ The value no longer has the methods and members of a node:
 - Where code reads the node, such as `.kind`, `.left`, `.right`, `.op`, `.accept(...)` or `.rewrite(...)`, passes the result where a node is expected, or compares the result with a node in a test (a comparison that compiles and fails when the test runs), call `.buildAst()` on the result first: `AndExpr.of([p.id.eq(1).buildAst()])`, `expect(p.id.eq(1).buildAst()).toEqual(...)`.
 - An annotation of the result as `AnyExpression` no longer compiles. Leave the type to inference, or annotate it as `Condition<Contract>` (see `condition-takes-the-contract`) where the code only passes it on. A `Condition<Contract>` may be a node, so it has no `buildAst()`.
 
-A predicate operation that a target or extension registers, such as `p.title.ilike('%x%')`, and a relation filter such as `p.posts.some()` still return a node.
+A relation filter such as `p.posts.some()` still returns a node. A predicate operation that a target or extension registers, such as `p.title.ilike('%x%')`, returns an expression, as the `typed-operation-results` instructions describe.
 
 ## `and-or-not-return-conditions`
 
