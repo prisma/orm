@@ -16,7 +16,7 @@ changes:
         - '(?<![\s\S])(?=[\s\S]*(?<!(?<![\w$])fns)\.(?:ilike|fullTextMatches|dwithin|contains|within|intersects|intersectsBbox)\()[\s\S]*\b(?:AnyExpression|OperationExpr)\b'
   - id: value-result-comparison-is-a-condition
     summary: |
-      A comparison on the result of a value operation, such as `p.title.fullTextRank(q).gt(0.1)`, returns an expression of the contract's boolean codec, not a syntax-tree node, as a comparison on a field does.
+      A comparison on the result of a value operation, such as `p.title.fullTextRank(q).gt(0.1)`, returns an expression of the contract's boolean codec where it returned a syntax-tree node; a comparison on a field changes the same way.
   - id: inferred-condition-type
     summary: |
       A variable or array whose type TypeScript inferred from one condition refuses a later condition of another nullability, or a node such as a relation filter.
@@ -27,7 +27,7 @@ changes:
 
 # An operation called on an ORM field returns an expression
 
-This concerns extension code that calls an operation on a field of the ORM's model accessor, the first parameter of a `where` or `orderBy` callback, such as the body of a collection method the extension contributes. The operations an extension declares, and how it declares them, do not change.
+This concerns extension code that calls an operation on a field of the ORM's model accessor, the first parameter of a `where` or `orderBy` callback. The body of a collection method the extension contributes is such code. The operations an extension declares, and how it declares them, do not change.
 
 An operation called as a method on a field, as in `where((p) => p.title.ilike('%x%'))`, now returns an expression: an object with `returnType` and `buildAst()`. What else it has depends on the codec the operation declares for its result:
 
@@ -68,7 +68,7 @@ Call any other node method, such as `collectColumnRefs()` or `toExpr()`, on the 
   result.buildAst() instanceof OperationExpr
   ```
 
-- A cast to a node class, such as `OperationExpr` from `@prisma/orm-family-sql/relational-core/ast`, no longer compiles: cast the node instead.
+- A cast to a node class, such as `OperationExpr` from `@prisma/orm-family-sql/relational-core/ast`, no longer compiles, and a cast through `unknown` compiles and fails when it runs: cast the node instead.
 
   ```ts
   // before: const op = p.title.ilike('%x%') as OperationExpr;
@@ -84,7 +84,7 @@ Call any other node method, such as `collectColumnRefs()` or `toExpr()`, on the 
   const matches: Expression<{ codecId: 'pg/bool@1'; nullable: false }> = p.title.ilike('%x%');
   ```
 
-- A function whose parameter is typed `AnyExpression` and that receives a predicate result: pass the node, as in `walk(p.title.ilike('%x%').buildAst())`, or type the parameter as `Expression<{ codecId: 'pg/bool@1'; nullable: boolean }>`, which takes both nullabilities.
+- A function whose parameter is typed `AnyExpression` and that receives a predicate result: pass the node, as in `walk(p.title.ilike('%x%').buildAst())`, or type the parameter as `Expression<{ codecId: 'pg/bool@1'; nullable: boolean }>`, which takes both nullabilities, and call `buildAst()` on it where the body needs the node.
 
 Then:
 
@@ -94,22 +94,23 @@ Then:
 
 ## `value-result-comparison-is-a-condition`
 
-A comparison on a value result, such as `p.title.fullTextRank(q).gt(0.1)`, is now an expression of the contract's boolean codec, nullable when the result is, as a comparison on a field is. Apply the entry `field-comparison-is-a-condition` of the `field-conditions` instructions to it; the detection pattern of that entry finds a node method or member read directly on such a comparison, but not a cast. A test that casts it through `unknown` to a node class, such as `(rank.lt(1) as unknown as BinaryExpr).left` with `const rank = p.title.fullTextRank(q)`, compiles and fails when it runs; read `rank.lt(1).buildAst()` instead.
+A comparison on a value result, such as `p.title.fullTextRank(q).gt(0.1)`, is now an expression of the contract's boolean codec, nullable when the result is, as a comparison on a field is. Apply the entry `field-comparison-is-a-condition` of the `field-conditions` instructions to it; the detection pattern of that entry finds a node method or member read directly on such a comparison, but not a cast. A test that casts it through `unknown` to a node class, such as `(rank.lt(1) as unknown as BinaryExpr).left` with `const rank = p.title.fullTextRank(q)`, compiles and fails when it runs; cast the node instead, as in `(rank.lt(1).buildAst() as BinaryExpr).left`. Search the files that call the value operations in the table for `as unknown as` followed by a name ending in `Expr`.
 
 ## `inferred-condition-type`
 
 A field comparison and a predicate result are now typed conditions with a nullability. A variable or array whose type TypeScript inferred from one of them refuses a later condition of another nullability, or a node such as a relation filter:
 
 ```ts
-// title is not nullable, embedding is; before: const conds = [p.title.ilike('%a%')];
+// title is not nullable, embedding is
+// before: const conds = [p.title.ilike('%a%')];
 const conds: Condition<Contract>[] = [p.title.ilike('%a%')];
 conds.push(p.embedding.eq([1, 2, 3]), p.comments.some());
-// keep compiling unannotated:
-const all = [p.title.ilike('%a%'), p.embedding.eq([1, 2, 3])];
+// keep compiling unannotated, since the type is inferred from all elements or branches:
+const both = [p.title.ilike('%a%'), p.embedding.eq([1, 2, 3])];
 const either = flag ? p.title.ilike('%a%') : p.embedding.eq([1, 2, 3]);
 ```
 
-Annotate the variable `Condition<Contract>` or the array `Condition<Contract>[]`, with `Condition` from `@prisma/orm-family-sql/orm-client`. An array that starts empty, `const conds = []`, keeps compiling too. Code generic over the contract annotates `Condition<Contract<SqlStorage>>`, as the entry `and-or-not-return-conditions` of the `field-conditions` instructions says. This change has no detection pattern; the TypeScript compiler reports each place.
+Annotate the variable `Condition<Contract>` or the array `Condition<Contract>[]`, with `Condition` from `@prisma/orm-family-sql/orm-client`. An array that starts empty, `const conds = []`, and is filled with `push` before it is used keeps compiling too. Code generic over the contract annotates `Condition<Contract<SqlStorage>>`, as the entry `and-or-not-return-conditions` of the `field-conditions` instructions says. This change has no detection pattern; the TypeScript compiler reports each place.
 
 ## `fns-and-or-typed-by-predicate-results`
 
