@@ -127,6 +127,7 @@ One statement, applied in the type of an operation method and in the function th
 - Tests: type tests of both result kinds on a nullable and a non-null field; unit tests of the run-time result; one Postgres integration file. The existing assertions in `test/integration/test/sql-orm-client/extension-operations.test-d.ts` that name `ComparisonMethods<...>` or `AnyExpression` change.
 - The sentences of the ORM client's README that describe what an operation on a field returns.
 - Upgrade instructions (`app` and `extension`), regenerated `api.txt`, records in `api-breaks.json`.
+- An operation result as an update value (operator, 2026-12-08). The callback form of `updateAll` is on main since slice 4, and a value position accepts an expression whose codec, nullability and enum fit the field (project spec, decision 4), so `updateAll((p) => ({ title: p.title.fullTextHeadline(q) }))` is expected to compile with no source change. This slice tests it: type tests that a value result is accepted by a field of its codec when its nullability fits, that a nullable result is rejected by a field that is not nullable, and that a result of another codec is rejected; and one Postgres integration test that the update stores the operation's value. The value-position types and the update's run-time path are not edited.
 
 **Out:**
 
@@ -134,7 +135,7 @@ One statement, applied in the type of an operation method and in the function th
 - The result of `fns.<operation>(...)` in an ORM callback (`OrmOperation`, `OrmFunctionResult`): it stays an expression with `asc()` and `desc()`. Slice 10 changes `OrmOperation`.
 - The type function of decision 12 and its precedence over the rule of decision 18: slices 9 and 10.
 - Relation conditions and the removal of the ORM's wrapper of `fns.and` and `fns.or`: slice 8.
-- An operation result as an update value: slice 4 and later.
+- A numeric operation result as an update value (`p.views.add(1)`), and an operation result as an update value on MySQL and SQLite: slice 10.
 - Any change to an operation's declaration, in the Postgres target, pgvector or postgis.
 - The amendments of ADR 203 and ADR 206: project close-out.
 
@@ -159,6 +160,7 @@ One statement, applied in the type of an operation method and in the function th
 - [ ] Unit tests show the run-time `returnType` of both kinds on a nullable and a non-null field, that a value result has `buildAst`, the comparison methods of its return codec and the operations registered for it, and that a predicate result has no methods.
 - [ ] A Postgres integration test runs a query whose `where` calls an operation on an operation result, and one that passes a predicate result on a nullable field to `fns.and`.
 - [ ] Type tests and unit tests show that a comparison on a value result is a typed condition of the contract's boolean codec, nullable when the result is, and that `where` refuses a value result.
+- [ ] Type tests show a value result as the value of a field in the `updateAll` callback: accepted when codec and nullability fit, rejected when it is nullable and the field is not, rejected when the codec differs. A Postgres integration test shows the stored value.
 - [ ] `pnpm api:check` passes, and `pnpm check:upgrade-coverage --mode pr --prev origin/main --head HEAD` passes.
 - [ ] The whole integration suite has been run locally, and every failure in it also fails on `origin/main`.
 - [ ] The diff against `origin/main` is under 1,000 hand-written changed lines, outside `projects/`, the generated `api.txt` and the `api-breaks.json` files.
@@ -169,18 +171,17 @@ The plan estimates 500 changed lines. This spec's estimate, outside `projects/` 
 
 ## Open questions
 
-One, at the end of this section. Four points in this spec are not stated in the project spec. The operator decided them on 2026-12-02:
+None. Four points in this spec are not stated in the project spec. The operator decided them on 2026-12-02:
 
 1. The type of a value result is the exported `CodecField`, so its comparison methods take the return codec's input type and, on a nullable result, `null`.
 2. The type of a predicate result names the codec the operation declared, which is also its run-time codec id. The alternative, `FunctionCondition<CT, N>` with the contract's boolean codec, was not chosen.
 3. Until slice 2 merges, the ORM's `where` accepts a value result, which Postgres refuses. Slice 2 merged before this slice, so this never reaches main.
 4. The records in `api-breaks.json` do not count toward the limit of 1,000 changed lines. After each dispatch two numbers are reported: the changed lines without those files, and with them.
 
-The operator decided a fifth on 2026-12-08:
+The operator decided two more on 2026-12-08:
 
 5. The break of an inferred variable or array type is accepted and documented in this slice's upgrade instructions, as the fourth kind under "What stops compiling". Not chosen: accepting it without an entry, and stopping the slice while decisions 16 to 18 are reconsidered.
-
-One question is open for the operator since the rebase of 2026-12-08: whether this slice tests an operation result as an update value, such as `updateAll((p) => ({ title: p.title.fullTextHeadline(q) }))`. "Out" below "Scope" leaves it to "slice 4 and later"; slice 4 has merged, the plan entry of this slice hands over "operation results that can be chained and used as values", and the operator gave slice 2 the matching tests for a field comparison on 2026-12-03. No slice of the plan names the test.
+6. This slice tests an operation result as an update value, as "In" under "Scope" states. Until the rebase this spec left it to "slice 4 and later"; slice 4 has merged, the plan entry of this slice hands over "operation results that can be chained and used as values", and no other slice of the plan names the test.
 
 ## References
 
