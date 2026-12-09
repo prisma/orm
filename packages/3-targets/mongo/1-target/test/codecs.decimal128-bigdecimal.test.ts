@@ -26,7 +26,7 @@ const THIRTY_FIVE_DIGITS = '12345678901234567890123456789012345';
 
 const read = async (stored: string) => {
   const value = await codec.fromWire(Decimal128.fromString(stored), {});
-  return { isBigDecimal: value instanceof BigDecimal, text: value.toString() };
+  return { instanceOfBigDecimal: value instanceof BigDecimal, text: value.toString() };
 };
 
 describe('mongo/decimal128-bigdecimal@1', () => {
@@ -45,7 +45,7 @@ describe('mongo/decimal128-bigdecimal@1', () => {
 
   it('reads a Decimal128 of 34 significant digits as a BigDecimal without losing one', async () => {
     expect(await read(THIRTY_FOUR_DIGITS)).toEqual({
-      isBigDecimal: true,
+      instanceOfBigDecimal: true,
       text: THIRTY_FOUR_DIGITS,
     });
   });
@@ -61,7 +61,7 @@ describe('mongo/decimal128-bigdecimal@1', () => {
     ['a positive exponent', '1E+25', `1${'0'.repeat(25)}`],
     ['a negative exponent', '1.23E-5', '0.0000123'],
   ])('reads %s, printed with an exponent, exactly', async (_label, stored, plain) => {
-    expect(await read(stored)).toEqual({ isBigDecimal: true, text: plain });
+    expect(await read(stored)).toEqual({ instanceOfBigDecimal: true, text: plain });
   });
 
   it('reads NaN, both infinities, negative zero and trailing zeros', async () => {
@@ -78,8 +78,8 @@ describe('mongo/decimal128-bigdecimal@1', () => {
       nan: true,
       positive: [false, false],
       negative: [false, true],
-      negativeZero: { isBigDecimal: true, text: '0' },
-      trailingZeros: { isBigDecimal: true, text: '1.5' },
+      negativeZero: { instanceOfBigDecimal: true, text: '0' },
+      trailingZeros: { instanceOfBigDecimal: true, text: '1.5' },
     });
   });
 

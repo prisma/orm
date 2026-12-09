@@ -3,10 +3,6 @@ import type { NonExhaustive } from '@internal/utils/types';
 import { decimalTextWithoutExponent } from './decimal';
 import { describeValue } from './temporal-text';
 
-export function isBigDecimal(value: unknown): value is BigDecimal {
-  return value instanceof BigDecimal;
-}
-
 export function bigDecimalFromText(text: string): BigDecimal | undefined {
   const plain = decimalTextWithoutExponent(text);
   return plain === undefined ? undefined : new BigDecimal(plain);
@@ -33,7 +29,7 @@ export type BigDecimalToTextResult = NonExhaustive<
 >;
 
 export function bigDecimalToText(value: unknown, bound: DecimalTextBound): BigDecimalToTextResult {
-  if (isBigDecimal(value)) return finiteTextWithin(value, bound);
+  if (value instanceof BigDecimal) return finiteTextWithin(value, bound);
   if (isBigDecimalOfAnotherCopy(value)) return { kind: 'another-copy' };
   return { kind: 'wrong-type', received: describeValue(value) };
 }

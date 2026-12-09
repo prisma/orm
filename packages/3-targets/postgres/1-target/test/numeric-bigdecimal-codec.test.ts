@@ -47,10 +47,12 @@ describe('pg/numeric-bigdecimal@1', () => {
   describe('decode', () => {
     it('reads numeric text with more than 20 significant digits without losing one', async () => {
       const value = await codec.fromWire(manyDigits, {});
-      expect({ isBigDecimal: value instanceof BigDecimal, text: value.toString() }).toEqual({
-        isBigDecimal: true,
-        text: manyDigits,
-      });
+      expect({ instanceOfBigDecimal: value instanceof BigDecimal, text: value.toString() }).toEqual(
+        {
+          instanceOfBigDecimal: true,
+          text: manyDigits,
+        },
+      );
     });
 
     it('reads NaN as a BigDecimal that is NaN', async () => {

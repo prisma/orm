@@ -5627,7 +5627,6 @@
 ./type-implementations/big-decimal: function bigDecimalFromText(text: string): BigDecimal | undefined
 ./type-implementations/big-decimal: function bigDecimalToText(value: unknown, bound: DecimalTextBound): BigDecimalToTextResult
 ./type-implementations/big-decimal: function decimalTextSignificand(text: string): DecimalSignificand
-./type-implementations/big-decimal: function isBigDecimal(value: unknown): value is BigDecimal
 ./type-implementations/big-decimal: function shownBigDecimal(value: BigDecimal): string
 ./type-implementations/big-decimal: function shownDecimalText(text: string): string
 ./type-implementations/big-decimal: interface DecimalSignificand

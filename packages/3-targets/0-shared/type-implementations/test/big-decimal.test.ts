@@ -5,7 +5,6 @@ import {
   bigDecimalToText,
   type DecimalTextBound,
   decimalTextSignificand,
-  isBigDecimal,
   shownBigDecimal,
   shownDecimalText,
 } from '../src/exports/big-decimal';
@@ -18,22 +17,6 @@ class BigDecimalOfAnotherCopy {
   }
 }
 Object.defineProperty(BigDecimalOfAnotherCopy, 'name', { value: 'BigDecimal' });
-
-describe('isBigDecimal', () => {
-  it('holds for a BigDecimal', () => {
-    expect(isBigDecimal(new BigDecimal('12.5'))).toBe(true);
-  });
-
-  it.each([
-    ['decimal text', '12.5'],
-    ['a number', 12.5],
-    ['a bigint', 12n],
-    ['null', null],
-    ['a BigDecimal of another installed copy', new BigDecimalOfAnotherCopy()],
-  ])('does not hold for %s', (_label, value) => {
-    expect(isBigDecimal(value)).toBe(false);
-  });
-});
 
 describe('bigDecimalFromText', () => {
   it('keeps every digit of a value with more than 20 significant digits', () => {
@@ -349,7 +332,7 @@ describe('shownBigDecimal', () => {
 });
 
 describe('the BigDecimal this module exports', () => {
-  it('is the class isBigDecimal checks', () => {
-    expect(isBigDecimal(new BigDecimal('1.5'))).toBe(true);
+  it('is the class bigDecimalFromText makes', () => {
+    expect(bigDecimalFromText('1.5')).toBeInstanceOf(BigDecimal);
   });
 });

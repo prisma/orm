@@ -6,7 +6,6 @@ export {
   type DecimalSignificand,
   type DecimalTextBound,
   decimalTextSignificand,
-  isBigDecimal,
   shownBigDecimal,
   shownDecimalText,
 } from '../big-decimal';

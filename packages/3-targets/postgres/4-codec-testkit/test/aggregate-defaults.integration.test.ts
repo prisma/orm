@@ -358,7 +358,7 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
             const value: unknown = await codec.fromWire(wire, {});
             return {
               codecId,
-              isBigDecimal: value instanceof BigDecimal,
+              instanceOfBigDecimal: value instanceof BigDecimal,
               text: String(value),
             };
           };
@@ -372,23 +372,23 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
           }).toEqual({
             sum: {
               codecId: 'pg/numeric-bigdecimal@1',
-              isBigDecimal: true,
+              instanceOfBigDecimal: true,
               text: '12345678901234567889.123456789000000000000000000001',
             },
             avg: {
               codecId: 'pg/numeric-bigdecimal@1',
-              isBigDecimal: true,
+              instanceOfBigDecimal: true,
               text: '4115226300411522629.707818929666666666666666666667',
             },
-            min: { codecId: 'pg/numeric-bigdecimal@1', isBigDecimal: true, text: '-1' },
+            min: { codecId: 'pg/numeric-bigdecimal@1', instanceOfBigDecimal: true, text: '-1' },
             max: {
               codecId: 'pg/numeric-bigdecimal@1',
-              isBigDecimal: true,
+              instanceOfBigDecimal: true,
               text: '12345678901234567890.123456789',
             },
             avgDecimal: {
               codecId: 'pg/numeric@1',
-              isBigDecimal: false,
+              instanceOfBigDecimal: false,
               text: '4115226300411522629.707818929666666666666666666667',
             },
           });

@@ -76,10 +76,14 @@ describe('mysql/decimal-bigdecimal@1', () => {
     const read = await codec.fromWire(SIXTY_FIVE_DIGITS, { column });
     const padded = await codec.fromWire(`1.5${'0'.repeat(29)}`, { column });
     expect({
-      isBigDecimal: read instanceof BigDecimal,
+      instanceOfBigDecimal: read instanceof BigDecimal,
       text: read.toString(),
       paddedEqualsOnePointFive: padded.eq(new BigDecimal('1.5')),
-    }).toEqual({ isBigDecimal: true, text: SIXTY_FIVE_DIGITS, paddedEqualsOnePointFive: true });
+    }).toEqual({
+      instanceOfBigDecimal: true,
+      text: SIXTY_FIVE_DIGITS,
+      paddedEqualsOnePointFive: true,
+    });
   });
 
   it('refuses to read text that is not a decimal, naming the column, as mysql/decimal@1 does', async () => {
