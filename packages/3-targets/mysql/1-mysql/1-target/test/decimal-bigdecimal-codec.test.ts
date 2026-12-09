@@ -177,6 +177,29 @@ describe('mysql/decimal-bigdecimal@1', () => {
     });
   });
 
+  it('reads a default of a column written without a precision only if the decimal(10,0) the server makes holds it, as mysql/decimal@1 does', () => {
+    const read = (codec: { fromDataTypeValue(value: never): unknown }, stored: string) => {
+      try {
+        return {
+          read: String(codec.fromDataTypeValue(mysqlDecimal.valueFrom(stored, {}) as never)),
+        };
+      } catch (error) {
+        return { refused: error instanceof Error ? error.message : String(error) };
+      }
+    };
+    const both = (stored: string) => ({
+      bigDecimal: read(bigDecimal(), stored),
+      text: read(text(), stored),
+    });
+    const refusal = (stored: string) => ({ refused: read(text(), stored).refused });
+    expect({ fraction: both('1.5'), paddedFraction: both('12.50'), whole: both('12') }).toEqual({
+      fraction: { bigDecimal: refusal('1.5'), text: refusal('1.5') },
+      paddedFraction: { bigDecimal: refusal('12.50'), text: refusal('12.50') },
+      whole: { bigDecimal: { read: '12' }, text: { read: '12' } },
+    });
+    expect(refusal('1.5').refused).toContain('decimal(10,0)');
+  });
+
   it('refuses to store a value of the wrong type, and NaN, which the column cannot hold', () => {
     expect(() => bigDecimal().toDataTypeValue(wrongTyped('12.5'))).toThrow(
       "Codec 'mysql/decimal-bigdecimal@1' writes a BigDecimal, but received a string.",

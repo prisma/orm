@@ -19,7 +19,12 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { MysqlCodecDescriptor } from './codec-descriptor';
 import { MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID } from './codec-ids';
-import { mysqlDecimal, mysqlDecimalParams } from './data-types';
+import {
+  decimalTextInColumn,
+  mysqlDecimal,
+  mysqlDecimalColumnAsCreated,
+  mysqlDecimalParams,
+} from './data-types';
 import {
   decimalParameterDigits,
   decimalParameterType,
@@ -84,7 +89,9 @@ export class MysqlDecimalBigDecimalCodec extends CodecImpl<
     return new BigDecimal(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): BigDecimal {
-    return new BigDecimal(value.value);
+    return new BigDecimal(
+      decimalTextInColumn(value.value, mysqlDecimalColumnAsCreated(this.dataTypeParams)),
+    );
   }
   toDataTypeValue(input: BigDecimal): DataTypeValue {
     return this.dataTypeValueOf(bigDecimalText(input));
