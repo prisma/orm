@@ -952,7 +952,7 @@
 (not exported) type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>
 (not exported) type PrecisionParams = typeof mysqlDatetimeParams.infer
 (not exported) type PslSymbol = NonExhaustive<BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol, 'kind'>
-(not exported) type QuotientCodecIds = { readonly [K in 'mysql/decimal@1' | 'mysql/double@1' | IntegerCodecId]: K extends 'mysql/double@1' ? 'mysql/double@1' : 'mysql/decimal@1'; }
+(not exported) type QuotientCodecIds = { readonly [K in 'mysql/decimal-bigdecimal@1' | 'mysql/decimal@1' | 'mysql/double@1' | IntegerCodecId]: K extends 'mysql/decimal-bigdecimal@1' | 'mysql/double@1' ? K : 'mysql/decimal@1'; }
 (not exported) type ReadLiteralDefault = (tableName: string, columnName: string, rawDefault: string, body: Uint8Array | string) => Promise<Pick<SqlColumnIRInput, 'defaultUnreadable' | 'defaultValue' | 'resolvedDefault'>>
 (not exported) type Resolution = ScopeResolution | { readonly kind: 'attribute'; readonly symbol: AttributeSymbol; } | { readonly kind: 'constant'; readonly symbol: ConstantSymbol; } | { readonly kind: 'crossSpace'; } | { readonly kind: 'field'; readonly symbol: FieldSymbol; } | { readonly kind: 'function'; readonly symbol: FunctionSymbol; } | { readonly kind: 'parameter'; readonly symbol: ParameterSymbol; } | { readonly kind: 'unresolved'; readonly name: string; }
 (not exported) type Resolve<T> = { readonly [K in keyof T]: { readonly [P in keyof T[K]]: T[K][P]; }; }

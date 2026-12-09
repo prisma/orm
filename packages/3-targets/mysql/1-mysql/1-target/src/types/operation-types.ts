@@ -11,8 +11,12 @@ import type {
 type IntegerCodecId = 'mysql/int@1' | 'mysql/bigint@1' | 'mysql/bigintnumber@1';
 
 type QuotientCodecIds = {
-  readonly [K in IntegerCodecId | 'mysql/decimal@1' | 'mysql/double@1']: K extends 'mysql/double@1'
-    ? 'mysql/double@1'
+  readonly [K in
+    | IntegerCodecId
+    | 'mysql/decimal@1'
+    | 'mysql/decimal-bigdecimal@1'
+    | 'mysql/double@1']: K extends 'mysql/double@1' | 'mysql/decimal-bigdecimal@1'
+    ? K
     : 'mysql/decimal@1';
 };
 
