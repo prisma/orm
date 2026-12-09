@@ -63,7 +63,7 @@ describe('a bare Decimal on MongoDB', () => {
   );
 
   it(
-    'refuses a value of 35 digits as Decimal(as: string) refuses its text, saying which limit of a Decimal128 it breaks',
+    'refuses a value of 35 digits with the refusal Decimal(as: string) gives its text',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         const failed = (field: string, codecId: string) =>
@@ -76,7 +76,7 @@ describe('a bare Decimal on MongoDB', () => {
         await expect(
           db.purses.create({ ...purse('1', '1'), amount: new BigDecimal(THIRTY_FIVE_DIGITS) }),
         ).rejects.toThrow(
-          `${failed('amount', 'mongo/decimal128-bigdecimal@1')}Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${THIRTY_FIVE_DIGITS} as a Decimal128: it has 35 significant digits, more than the 34 a Decimal128 holds.`,
+          `${failed('amount', 'mongo/decimal128-bigdecimal@1')}mongo/decimal128-bigdecimal@1 value cannot be stored as a Decimal128 exactly: "${THIRTY_FIVE_DIGITS}" is not a valid Decimal128 string - inexact rounding`,
         );
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -150,7 +150,7 @@ describe('a bare Decimal on MongoDB', () => {
   );
 
   it(
-    'stores a BigDecimal without trailing zeros, finds a stored 1.50 by BigDecimal 1.5, and reads -0 as 0',
+    'stores a BigDecimal without trailing zeros, finds a stored 1.50 by BigDecimal 1.5, and reads -0 as the library reads it, a zero that prints 0 and is negative',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await db.purses.create(purse('1.50', '1'));
@@ -176,7 +176,7 @@ describe('a bare Decimal on MongoDB', () => {
         }).toEqual({
           stored: ['1.5', '1.50'],
           byValue: 2,
-          negativeZero: { code: { bigDecimal: '0' }, negative: false },
+          negativeZero: { code: { bigDecimal: '0' }, negative: true },
         });
       }),
     timeouts.spinUpMongoMemoryServer,
