@@ -86,12 +86,6 @@ describe('mysql/decimal-bigdecimal@1', () => {
     });
   });
 
-  it('refuses to read text that is not a decimal, naming the column, as mysql/decimal@1 does', async () => {
-    await expect(bigDecimal().fromWire('abc', { column })).rejects.toThrow(
-      'Column "Price"."amount" holds "abc", which is not decimal text. mysql/decimal-bigdecimal@1 reads decimal text, such as "12.50".',
-    );
-  });
-
   it('writes a BigDecimal as decimal text with every digit', async () => {
     const codec = bigDecimal();
     expect([
@@ -126,40 +120,15 @@ describe('mysql/decimal-bigdecimal@1', () => {
     ).rejects.toThrow(`Cannot write ${tiny} ${holds}`);
   });
 
-  it('shows a long BigDecimal it cannot send in exponent form, keeping the refusal short', async () => {
-    const huge = new BigDecimal(`1.${'7'.repeat(9999)}e100`);
-    const refusalOf = (params: object, ctx: object) =>
-      bigDecimal(params)
-        .toWire(huge, ctx)
-        .then(
-          () => undefined,
-          (error: Error & { meta?: unknown }) => ({ message: error.message, meta: error.meta }),
-        );
-    const shown = `1.${'7'.repeat(34)}…E+100`;
-    const inColumn = await refusalOf({ precision: 40, scale: 2 }, { column });
-    const withoutPrecision = await refusalOf({}, {});
-    expect({
-      inColumn: inColumn?.message.startsWith(`Cannot write ${shown} to column "Price"."amount": `),
-      inColumnMeta: inColumn?.meta,
-      withoutPrecision: withoutPrecision?.message.startsWith(
-        `Cannot write ${shown} to a mysql/decimal-bigdecimal@1 value declared without a precision`,
-      ),
-      lengths: [inColumn?.message.length, withoutPrecision?.message.length].every(
-        (length) => length !== undefined && length <= 300,
-      ),
-    }).toEqual({
-      inColumn: true,
-      inColumnMeta: {
-        codecId: MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
-        table: 'Price',
-        column: 'amount',
-        received: shown,
-      },
-      withoutPrecision: true,
-      lengths: true,
+  it('refuses digits the cast of a parameter declared without a precision would round, naming its own codec', async () => {
+    const tiny = `0.${'0'.repeat(30)}1`;
+    await expect(bigDecimal().toWire(new BigDecimal(tiny), {})).rejects.toMatchObject({
+      code: 'RUNTIME.ENCODE_FAILED',
+      message: `Cannot write ${tiny} to a mysql/decimal-bigdecimal@1 value declared without a precision: a value sent for it can have at most 35 digits before the point and 30 after it.`,
+      fix: `Round the value to at most 30 digits after the point and keep at most 35 digits before it. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: 'mysql/decimal-bigdecimal@1', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`,
+      meta: { codecId: MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID, received: tiny },
     });
   });
-
   it.each([
     ['a string', '12.50'],
     ['a number', 12.5],

@@ -251,7 +251,7 @@
 (not exported) class MysqlDatetimeTemporalDescriptor, required method factory(params: PrecisionParams): (ctx: CodecInstanceContext) => MysqlDatetimeTemporalCodec
 (not exported) class MysqlDecimalBigDecimalCodec extends CodecImpl<typeof MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID, readonly ['equality', 'order', 'numeric'], string, BigDecimal>
 (not exported) class MysqlDecimalBigDecimalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): BigDecimal
-(not exported) class MysqlDecimalBigDecimalCodec, required method fromWire(wire: string, ctx: SqlCodecCallContext): Promise<BigDecimal>
+(not exported) class MysqlDecimalBigDecimalCodec, required method fromWire(wire: string, _ctx: SqlCodecCallContext): Promise<BigDecimal>
 (not exported) class MysqlDecimalBigDecimalCodec, required method toDataTypeValue(input: BigDecimal): DataTypeValue
 (not exported) class MysqlDecimalBigDecimalCodec, required method toWire(value: BigDecimal, ctx: SqlCodecCallContext): Promise<string>
 (not exported) class MysqlDecimalBigDecimalDescriptor extends MysqlCodecDescriptor<DecimalParams>

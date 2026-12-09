@@ -36,7 +36,7 @@ import { errorColumnUnreadable, errorColumnUnwritable, mysqlError } from './erro
 type DecimalParams = typeof mysqlDecimalParams.infer;
 
 /** The digits before and after the point of the `DECIMAL(65, fraction)` a parameter of a column with `params` is cast to: 30 after the point, the most MySQL allows, unless the column needs more than 35 before it. Parameters without a precision are of no column, and are cast to the widest decimal, `DECIMAL(65,30)`. */
-function decimalParameterDigits(params: DataTypeParams): {
+export function decimalParameterDigits(params: DataTypeParams): {
   readonly integer: number;
   readonly fraction: number;
 } {
@@ -101,58 +101,24 @@ export function errorDecimalUnsendable(
   );
 }
 
-export interface DecimalRefusalWording {
-  readonly received: (value: unknown) => string;
-  readonly holds: string;
-  readonly fix: string;
-}
-
-const NOT_DECIMAL_TEXT: DecimalRefusalWording = {
-  received: describeReceived,
-  holds: EXAMPLE,
-  fix: 'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
-};
-
 /** The text the codec sends for an application value: decimal text without leading zeros or a minus sign on zero, which the parameter's cast holds exactly. */
-export function parameterText(
-  codecId: string,
-  value: unknown,
-  params: DataTypeParams,
-  ctx: SqlCodecCallContext,
-  wording: DecimalRefusalWording = NOT_DECIMAL_TEXT,
-): string {
+function parameterText(value: unknown, params: DataTypeParams, ctx: SqlCodecCallContext): string {
   if (typeof value !== 'string' || !isDecimalText(value)) {
     throw errorColumnUnwritable({
-      codecId,
-      received: wording.received(value),
+      codecId: MYSQL_DECIMAL_CODEC_ID,
+      received: describeReceived(value),
       column: ctx.column,
-      holds: wording.holds,
-      fix: wording.fix,
+      holds: EXAMPLE,
+      fix: 'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
     });
   }
   const printed = printedDecimalText(value);
   const digits = decimalTextDigits(printed);
   const { integer, fraction } = decimalParameterDigits(params);
   if (digits.integer > integer || digits.fraction > fraction) {
-    throw errorDecimalUnsendable(codecId, wording.received(value), params, ctx);
+    throw errorDecimalUnsendable(MYSQL_DECIMAL_CODEC_ID, describeReceived(value), params, ctx);
   }
   return printed;
-}
-
-export function decimalTextFromWire(
-  codecId: string,
-  wire: unknown,
-  ctx: SqlCodecCallContext,
-): string {
-  if (typeof wire === 'string' && isDecimalText(wire)) return wire;
-  throw errorColumnUnreadable({
-    codecId,
-    received: describeReceived(wire),
-    column: ctx.column,
-    notA: 'decimal text',
-    reads: EXAMPLE,
-    fix: 'Read the column with a type that holds its value, or rewrite the row with a decimal number.',
-  });
 }
 
 export class MysqlDecimalCodec extends CodecImpl<
@@ -162,10 +128,18 @@ export class MysqlDecimalCodec extends CodecImpl<
   string
 > {
   async toWire(value: string, ctx: SqlCodecCallContext): Promise<string> {
-    return parameterText(MYSQL_DECIMAL_CODEC_ID, value, this.dataTypeParams, ctx);
+    return parameterText(value, this.dataTypeParams, ctx);
   }
   async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string> {
-    return decimalTextFromWire(MYSQL_DECIMAL_CODEC_ID, wire, ctx);
+    if (typeof wire === 'string' && isDecimalText(wire)) return wire;
+    throw errorColumnUnreadable({
+      codecId: MYSQL_DECIMAL_CODEC_ID,
+      received: describeReceived(wire),
+      column: ctx.column,
+      notA: 'decimal text',
+      reads: EXAMPLE,
+      fix: 'Read the column with a type that holds its value, or rewrite the row with a decimal number.',
+    });
   }
   /** The value, refused unless the column holds it. A default is checked before the target writes the parameters the server gives a column written without them, so parameters without a precision are checked as the `decimal(10,0)` the server makes. */
   fromDataTypeValue(value: DataTypeValue<string>): string {

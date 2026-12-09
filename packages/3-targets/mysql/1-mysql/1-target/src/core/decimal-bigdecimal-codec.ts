@@ -4,6 +4,7 @@ import {
   type ColumnHelperFor,
   type ColumnHelperForStrict,
   column,
+  type DataTypeParams,
   type DataTypeValue,
 } from '@internal/framework-components/codec';
 import {
@@ -13,37 +14,24 @@ import {
   type ProjectionExpr,
   type SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
-import type { BigDecimal } from '@internal/type-implementations/big-decimal';
-import {
-  bigDecimalFromText,
-  bigDecimalToText,
-  shownDecimalText,
-} from '@internal/type-implementations/big-decimal';
+import { BigDecimal, bigDecimalToText } from '@internal/type-implementations/big-decimal';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { MysqlCodecDescriptor } from './codec-descriptor';
 import { MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID } from './codec-ids';
+import { mysqlDecimal, mysqlDecimalParams } from './data-types';
 import {
-  decimalTextInColumn,
-  mysqlDecimal,
-  mysqlDecimalColumnAsCreated,
-  mysqlDecimalParams,
-} from './data-types';
-import {
-  type DecimalRefusalWording,
+  decimalParameterDigits,
   decimalParameterType,
-  decimalTextFromWire,
-  parameterText,
+  errorDecimalUnsendable,
 } from './decimal-codec';
-import { errorBigDecimalOfAnotherCopy, errorBigDecimalWrongType } from './errors';
+import {
+  errorBigDecimalOfAnotherCopy,
+  errorBigDecimalWrongType,
+  errorColumnUnwritable,
+} from './errors';
 
 type DecimalParams = typeof mysqlDecimalParams.infer;
-
-const NOT_FINITE: DecimalRefusalWording = {
-  received: (value) => shownDecimalText(String(value)),
-  holds: 'a finite decimal number: a MySQL decimal holds no NaN and no infinity',
-  fix: 'Pass a finite BigDecimal.',
-};
 
 function bigDecimalText(value: BigDecimal): string {
   const written = bigDecimalToText(value);
@@ -61,12 +49,26 @@ function bigDecimalText(value: BigDecimal): string {
   }
 }
 
-function bigDecimalOfDecimalText(text: string): BigDecimal {
-  const value = bigDecimalFromText(text);
-  if (value === undefined) {
-    throw new InvariantError(`decimal text ${JSON.stringify(text)} read as no BigDecimal.`);
+function sendableText(value: BigDecimal, params: DataTypeParams, ctx: SqlCodecCallContext): string {
+  const text = bigDecimalText(value);
+  if (!value.isFinite()) {
+    throw errorColumnUnwritable({
+      codecId: MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
+      received: text,
+      column: ctx.column,
+      holds: 'a finite decimal number: a MySQL decimal holds no NaN and no infinity',
+      fix: 'Pass a finite BigDecimal.',
+    });
   }
-  return value;
+  const [whole = '', fraction = ''] = (text.startsWith('-') ? text.slice(1) : text).split('.');
+  const sendable = decimalParameterDigits(params);
+  if (
+    (whole === '0' ? 0 : whole.length) > sendable.integer ||
+    fraction.length > sendable.fraction
+  ) {
+    throw errorDecimalUnsendable(MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID, text, params, ctx);
+  }
+  return text;
 }
 
 export class MysqlDecimalBigDecimalCodec extends CodecImpl<
@@ -76,23 +78,13 @@ export class MysqlDecimalBigDecimalCodec extends CodecImpl<
   BigDecimal
 > {
   async toWire(value: BigDecimal, ctx: SqlCodecCallContext): Promise<string> {
-    return parameterText(
-      MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
-      bigDecimalText(value),
-      this.dataTypeParams,
-      ctx,
-      NOT_FINITE,
-    );
+    return sendableText(value, this.dataTypeParams, ctx);
   }
-  async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<BigDecimal> {
-    return bigDecimalOfDecimalText(
-      decimalTextFromWire(MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID, wire, ctx),
-    );
+  async fromWire(wire: string, _ctx: SqlCodecCallContext): Promise<BigDecimal> {
+    return new BigDecimal(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): BigDecimal {
-    return bigDecimalOfDecimalText(
-      decimalTextInColumn(value.value, mysqlDecimalColumnAsCreated(this.dataTypeParams)),
-    );
+    return new BigDecimal(value.value);
   }
   toDataTypeValue(input: BigDecimal): DataTypeValue {
     return this.dataTypeValueOf(bigDecimalText(input));
