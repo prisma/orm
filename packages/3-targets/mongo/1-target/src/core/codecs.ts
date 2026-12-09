@@ -14,8 +14,7 @@ import {
 } from '@internal/framework-components/codec';
 import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
-import type { BigDecimal } from '@internal/type-implementations/big-decimal';
-import { bigDecimalFromText, bigDecimalToText } from '@internal/type-implementations/big-decimal';
+import { BigDecimal, bigDecimalToText } from '@internal/type-implementations/big-decimal';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -32,6 +31,7 @@ import {
   decimal128Decode,
   decimal128Encode,
   decimal128ToJson,
+  decimal128Wire,
   doubleEncode,
   int32Encode,
   int32ToJson,
@@ -44,7 +44,6 @@ import {
   int64ToJson,
   objectIdEncode,
   objectIdToJson,
-  refuseBigDecimalOutsideDecimal128,
   stringEncode,
   vectorEncode,
 } from './bson-scalar-helpers';
@@ -214,32 +213,19 @@ function bigDecimalText(value: BigDecimal): string {
   }
 }
 
-function bigDecimalOfStoredText(text: string): BigDecimal {
-  const value = bigDecimalFromText(text);
-  if (value === undefined) {
-    throw new InvariantError(`decimal text ${JSON.stringify(text)} read as no BigDecimal.`);
-  }
-  return value;
-}
-
 export const mongoDecimal128BigDecimalCodec = mongoCodec({
   typeId: MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
   dataType: mongoDecimal128,
   fromWire: (wire: Decimal128): BigDecimal =>
-    bigDecimalOfStoredText(decimal128Decode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, wire)),
+    new BigDecimal(decimal128Wire(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, wire).toString()),
   toWire: (value: BigDecimal) =>
-    decimal128Encode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value), () =>
-      refuseBigDecimalOutsideDecimal128(
-        MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
-        bigDecimalText(value),
-      ),
-    ),
+    decimal128Encode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value)),
   toDataTypeValue: (value: BigDecimal) =>
     mongoDecimal128.valueFrom(
       decimal128ToJson(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value)),
       {},
     ),
-  fromDataTypeValue: (value: DataTypeValue<string>) => bigDecimalOfStoredText(value.value),
+  fromDataTypeValue: (value: DataTypeValue<string>) => new BigDecimal(value.value),
 });
 
 /**

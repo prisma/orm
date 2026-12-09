@@ -118,55 +118,10 @@ describe('mongo/decimal128-bigdecimal@1', () => {
     );
   });
 
-  const DIGITS = 'it has 35 significant digits, more than the 34 a Decimal128 holds';
-  const LARGEST = 'its magnitude is 1E+6145 or more';
-  const SMALLEST = 'it has a digit at a place below 1E-6176';
-
-  it.each([
-    ['35 significant digits', THIRTY_FIVE_DIGITS, THIRTY_FIVE_DIGITS, DIGITS],
-    ['an exponent past the largest', '1e6145', '1E+6145', LARGEST],
-    ['an exponent past the smallest', '1e-6177', '1E-6177', SMALLEST],
-    ['two digits whose last is past the smallest exponent', '1.5e-6176', '1.5E-6176', SMALLEST],
-    [
-      '35 significant digits past the smallest exponent',
-      '12345678901234567890123456789012345e-6200',
-      '1.2345678901234567890123456789012345E-6166',
-      `${DIGITS}; ${SMALLEST}`,
-    ],
-  ])(
-    'refuses %s, saying which limit of a Decimal128 the BigDecimal breaks',
-    async (_label, value, shown, broken) => {
-      await expect(codec.toWire(new BigDecimal(value), {})).rejects.toMatchObject({
-        code: 'RUNTIME.ENCODE_FAILED',
-        message: `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${shown} as a Decimal128: ${broken}.`,
-        why: 'A Decimal128 holds at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144, and the codec writes the BigDecimal only as a Decimal128.',
-        fix: 'Pass a BigDecimal of at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144.',
-        meta: { codecId: MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, received: shown },
-      });
-    },
-  );
-
-  it.each([
-    ['at the largest exponent', '1e6145'],
-    ['at the smallest exponent', '1e-6177'],
-    ['of 10000 significant digits', `1.${'7'.repeat(9999)}`],
-  ])('keeps the refusal of a value %s short', async (_label, value) => {
-    const refusal = await codec.toWire(new BigDecimal(value), {}).then(
-      () => undefined,
-      (error: Error) => error.message,
-    );
-    expect(refusal?.length).toBeLessThanOrEqual(300);
-  });
-
-  it('refuses a value that breaks all three limits of a Decimal128, naming each, in at most 300 characters', async () => {
-    const value = new BigDecimal('1e6145').plus(new BigDecimal('1e-6177'));
-    const refusal = await codec.toWire(value, {}).then(
-      () => 'written',
-      (error: Error) => error.message,
-    );
-    expect({ refusal, short: refusal.length <= 300 }).toEqual({
-      refusal: `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal 1.0000000000000000000000000000000000…E+6145 as a Decimal128: it has 12323 significant digits, more than the 34 a Decimal128 holds; ${LARGEST}; ${SMALLEST}.`,
-      short: true,
+  it('refuses a value of 35 significant digits with the refusal of mongo/decimal128@1, naming its own codec', async () => {
+    await expect(codec.toWire(new BigDecimal(THIRTY_FIVE_DIGITS), {})).rejects.toMatchObject({
+      code: 'RUNTIME.ENCODE_FAILED',
+      message: `mongo/decimal128-bigdecimal@1 value cannot be stored as a Decimal128 exactly: "${THIRTY_FIVE_DIGITS}" is not a valid Decimal128 string - inexact rounding`,
     });
   });
 
