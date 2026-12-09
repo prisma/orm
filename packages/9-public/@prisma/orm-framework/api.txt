@@ -5624,14 +5624,7 @@
 ./ts-render: type JsonObject = { readonly [key: string]: JsonValue | undefined; }
 ./ts-render: type JsonValue = JsonObject | boolean | null | number | readonly JsonValue[] | string
 ./type-implementations/big-decimal: export BigDecimal from @formatjs/bigdecimal
-./type-implementations/big-decimal: function bigDecimalFromText(text: string): BigDecimal | undefined
 ./type-implementations/big-decimal: function bigDecimalToText(value: unknown): BigDecimalToTextResult
-./type-implementations/big-decimal: function decimalTextSignificand(text: string): DecimalSignificand
-./type-implementations/big-decimal: function shownDecimalText(text: string): string
-./type-implementations/big-decimal: interface DecimalSignificand
-./type-implementations/big-decimal: interface DecimalSignificand, readonly required property digits: string
-./type-implementations/big-decimal: interface DecimalSignificand, readonly required property exponent: number
-./type-implementations/big-decimal: interface DecimalSignificand, readonly required property negative: boolean
 ./type-implementations/big-decimal: type BigDecimalToTextResult = NonExhaustive<{ readonly kind: 'another-copy'; } | { readonly kind: 'text'; readonly text: string; } | { readonly kind: 'wrong-type'; readonly received: string; }, 'kind'>
 ./type-implementations/boolean: function booleanFromInteger(stored: unknown): boolean | undefined
 ./type-implementations/boolean: function integerFromBoolean(value: boolean): 0 | 1

@@ -1,9 +1,2 @@
 export { BigDecimal } from '@formatjs/bigdecimal';
-export {
-  type BigDecimalToTextResult,
-  bigDecimalFromText,
-  bigDecimalToText,
-  type DecimalSignificand,
-  decimalTextSignificand,
-  shownDecimalText,
-} from '../big-decimal';
+export { type BigDecimalToTextResult, bigDecimalToText } from '../big-decimal';
