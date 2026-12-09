@@ -25,7 +25,7 @@ const contractOutcome = (write: () => unknown) => {
 };
 
 describe('the longest decimal text the bson library reads', () => {
-  it('is the longest text the BigDecimal codec writes', async () => {
+  it('is 6999 characters, which the BigDecimal codec writes, and it refuses the next length', async () => {
     const refusedForLength = (text: string) => {
       try {
         Decimal128.fromString(text);
@@ -34,26 +34,20 @@ describe('the longest decimal text the bson library reads', () => {
         return error instanceof Error && error.message.endsWith('not a valid Decimal128 string');
       }
     };
-    const atLimit = await outcome(() =>
-      mongoDecimal128BigDecimalCodec.toWire(new BigDecimal(longestAccepted), {}),
-    );
-    const pastLimit = await mongoDecimal128BigDecimalCodec
-      .toWire(new BigDecimal(shortestRefused), {})
-      .then(
-        () => 'written',
-        (error: Error) => error.message,
-      );
     expect({
       lengths: [longestAccepted.length, shortestRefused.length],
       bsonRefusesForLength: [refusedForLength(longestAccepted), refusedForLength(shortestRefused)],
-      atLimit,
-      pastLimit,
+      atLimit: await outcome(() =>
+        mongoDecimal128BigDecimalCodec.toWire(new BigDecimal(longestAccepted), {}),
+      ),
+      pastLimit: await outcome(() =>
+        mongoDecimal128BigDecimalCodec.toWire(new BigDecimal(shortestRefused), {}),
+      ),
     }).toEqual({
       lengths: [6999, 7000],
       bsonRefusesForLength: [false, true],
       atLimit: { written: '0.5000000000000000000000000000000000' },
-      pastLimit:
-        "Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal 5.0000000000000000000000000000000000…E-1 as a Decimal128: its decimal text is 7000 characters long, and the bson library reads at most 6999.",
+      pastLimit: { refused: true },
     });
   });
 });

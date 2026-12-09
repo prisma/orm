@@ -4,8 +4,6 @@ export {
   bigDecimalFromText,
   bigDecimalToText,
   type DecimalSignificand,
-  type DecimalTextBound,
   decimalTextSignificand,
-  shownBigDecimal,
   shownDecimalText,
 } from '../big-decimal';

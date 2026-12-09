@@ -158,49 +158,15 @@ describe('mongo/decimal128-bigdecimal@1', () => {
     expect(refusal?.length).toBeLessThanOrEqual(300);
   });
 
-  describe('a value whose text the bson library would refuse for its length', () => {
-    const refusalOf = (shown: string, length: number) =>
-      `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal ${shown} as a Decimal128: its decimal text is ${length} characters long, and the bson library reads at most 6999.`;
-    const huge: readonly (readonly [string, () => BigDecimal, string, number])[] = [
-      ['1e100000000', () => new BigDecimal('1e100000000'), '1E+100000000', 100000001],
-      ['1e-100000000', () => new BigDecimal('1e-100000000'), '1E-100000000', 100000002],
-      [
-        '10 to the power 1000000000',
-        () => new BigDecimal(10).pow(1000000000),
-        '1E+1000000000',
-        1000000001,
-      ],
-    ];
-
-    it.each(huge)('refuses %s without printing it', async (_label, make, shown, length) => {
-      const started = Date.now();
-      await expect(codec.toWire(make(), {})).rejects.toMatchObject({
-        code: 'RUNTIME.ENCODE_FAILED',
-        message: refusalOf(shown, length),
-        why: 'The codec writes a BigDecimal as decimal text through the bson library, which refuses text of 7000 characters or more, and a Decimal128 holds no value whose text is that long.',
-        fix: 'Pass a BigDecimal of at most 34 significant digits, with no digit at a place below 1E-6176 and a magnitude of at most 9.999999999999999999999999999999999E+6144.',
-        meta: { codecId: MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, received: shown },
-      });
-      expect(Date.now() - started).toBeLessThan(1000);
-    });
-
-    it.each(huge)(
-      'refuses %s in the contract without printing it',
-      (_label, make, shown, length) => {
-        expect(() => toContractJson(codec, make())).toThrow(refusalOf(shown, length));
-      },
+  it('refuses a value that breaks all three limits of a Decimal128, naming each, in at most 300 characters', async () => {
+    const value = new BigDecimal('1e6145').plus(new BigDecimal('1e-6177'));
+    const refusal = await codec.toWire(value, {}).then(
+      () => 'written',
+      (error: Error) => error.message,
     );
-
-    it('refuses a value that breaks all three limits of a Decimal128 in at most 300 characters', async () => {
-      const value = new BigDecimal('1e6145').plus(new BigDecimal('1e-6177'));
-      const refusal = await codec.toWire(value, {}).then(
-        () => 'written',
-        (error: Error) => error.message,
-      );
-      expect({ refusal, short: refusal.length <= 300 }).toEqual({
-        refusal: refusalOf('1.0000000000000000000000000000000000…E+6145', 12324),
-        short: true,
-      });
+    expect({ refusal, short: refusal.length <= 300 }).toEqual({
+      refusal: `Codec 'mongo/decimal128-bigdecimal@1' cannot write the BigDecimal 1.0000000000000000000000000000000000…E+6145 as a Decimal128: it has 12323 significant digits, more than the 34 a Decimal128 holds; ${LARGEST}; ${SMALLEST}.`,
+      short: true,
     });
   });
 

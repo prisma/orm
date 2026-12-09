@@ -4,7 +4,6 @@ import {
   type ColumnHelperFor,
   type ColumnHelperForStrict,
   column,
-  type DataTypeParams,
   type DataTypeValue,
 } from '@internal/framework-components/codec';
 import {
@@ -26,7 +25,6 @@ import { MysqlCodecDescriptor } from './codec-descriptor';
 import { MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID } from './codec-ids';
 import {
   decimalTextInColumn,
-  MYSQL_WIDEST_DECIMAL,
   mysqlDecimal,
   mysqlDecimalColumnAsCreated,
   mysqlDecimalParams,
@@ -35,7 +33,6 @@ import {
   type DecimalRefusalWording,
   decimalParameterType,
   decimalTextFromWire,
-  errorDecimalUnsendable,
   parameterText,
 } from './decimal-codec';
 import { errorBigDecimalOfAnotherCopy, errorBigDecimalWrongType } from './errors';
@@ -48,23 +45,11 @@ const NOT_FINITE: DecimalRefusalWording = {
   fix: 'Pass a finite BigDecimal.',
 };
 
-const MYSQL_DECIMAL_LONGEST_TEXT = {
-  kind: 'digits',
-  integerDigits: MYSQL_WIDEST_DECIMAL.precision,
-  fractionDigits: MYSQL_WIDEST_DECIMAL.scale,
-} as const;
-
-function bigDecimalText(
-  value: BigDecimal,
-  params: DataTypeParams,
-  ctx: SqlCodecCallContext,
-): string {
-  const written = bigDecimalToText(value, MYSQL_DECIMAL_LONGEST_TEXT);
+function bigDecimalText(value: BigDecimal): string {
+  const written = bigDecimalToText(value);
   switch (written.kind) {
     case 'text':
       return written.text;
-    case 'beyond-bound':
-      throw errorDecimalUnsendable(MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID, written.shown, params, ctx);
     case 'another-copy':
       throw errorBigDecimalOfAnotherCopy(MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID);
     case 'wrong-type':
@@ -93,7 +78,7 @@ export class MysqlDecimalBigDecimalCodec extends CodecImpl<
   async toWire(value: BigDecimal, ctx: SqlCodecCallContext): Promise<string> {
     return parameterText(
       MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
-      bigDecimalText(value, this.dataTypeParams, ctx),
+      bigDecimalText(value),
       this.dataTypeParams,
       ctx,
       NOT_FINITE,
@@ -110,7 +95,7 @@ export class MysqlDecimalBigDecimalCodec extends CodecImpl<
     );
   }
   toDataTypeValue(input: BigDecimal): DataTypeValue {
-    return this.dataTypeValueOf(bigDecimalText(input, this.dataTypeParams, {}));
+    return this.dataTypeValueOf(bigDecimalText(input));
   }
 }
 

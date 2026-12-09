@@ -172,46 +172,13 @@ describe('mysql/decimal-bigdecimal@1', () => {
     });
   });
 
-  describe('a value longer than a MySQL decimal holds', () => {
-    const holds =
-      'a decimal(40,2) column holds at most 38 digits before the point and 2 after it, and a value sent for it can have at most 38 digits before the point and 27 after it.';
-    const huge: readonly (readonly [string, () => BigDecimal, string])[] = [
-      ['1e100000000', () => new BigDecimal('1e100000000'), '1E+100000000'],
-      ['1e-100000000', () => new BigDecimal('1e-100000000'), '1E-100000000'],
-      ['10 to the power 1000000000', () => new BigDecimal(10).pow(1000000000), '1E+1000000000'],
-    ];
-
-    it.each(huge)(
-      'refuses %s with the refusal of a value it cannot send, without printing it',
-      async (_label, make, shown) => {
-        const started = Date.now();
-        const refusal = await bigDecimal({ precision: 40, scale: 2 })
-          .toWire(make(), { column })
-          .then(
-            () => 'written',
-            (error: Error) => error.message,
-          );
-        expect({ refusal, quick: Date.now() - started < 1000 }).toEqual({
-          refusal: `Cannot write ${shown} to column "Price"."amount": ${holds}`,
-          quick: true,
-        });
-      },
-    );
-
-    it.each(huge)('refuses %s in the contract without printing it', (_label, make, shown) => {
-      expect(() => bigDecimal({ precision: 40, scale: 2 }).toDataTypeValue(make())).toThrow(
-        `Cannot write ${shown} to a mysql/decimal-bigdecimal@1 value: ${holds}`,
-      );
-    });
-
-    it('writes the longest values a MySQL decimal holds, 65 digits, and 30 after the point', async () => {
-      const whole = '9'.repeat(65);
-      const smallest = `0.${'0'.repeat(29)}1`;
-      expect([
-        await bigDecimal({ precision: 65, scale: 0 }).toWire(new BigDecimal(whole), { column }),
-        await bigDecimal({ precision: 65, scale: 30 }).toWire(new BigDecimal(smallest), { column }),
-      ]).toEqual([whole, smallest]);
-    });
+  it('writes the longest values a MySQL decimal holds, 65 digits, and 30 after the point', async () => {
+    const whole = '9'.repeat(65);
+    const smallest = `0.${'0'.repeat(29)}1`;
+    expect([
+      await bigDecimal({ precision: 65, scale: 0 }).toWire(new BigDecimal(whole), { column }),
+      await bigDecimal({ precision: 65, scale: 30 }).toWire(new BigDecimal(smallest), { column }),
+    ]).toEqual([whole, smallest]);
   });
 
   it('refuses a BigDecimal of another installed copy, naming where to import it from', async () => {
