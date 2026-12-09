@@ -31,6 +31,7 @@
 ./contract-builder: export now from @prisma/orm-mysql/contract-builder
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
+./contract-builder: export type BigDecimal from @prisma/orm-framework/type-implementations/big-decimal
 ./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ColumnDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-mysql/contract-builder
@@ -69,6 +70,7 @@
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-mariadb/adapter/codec-types, as types
 ./contract-types: everything from @prisma/orm-target-mysql/target/operation-types, as types
+./contract-types: export type BigDecimal from @prisma/orm-framework/type-implementations/big-decimal
 ./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types

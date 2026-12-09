@@ -137,6 +137,7 @@
 ./contract-builder: export now from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export sql from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type BigDecimal from @prisma/orm-framework/type-implementations/big-decimal
 ./contract-builder: export type Bit from @prisma/orm-target-postgres/target/codec-types
 ./contract-builder: export type Char from @prisma/orm-target-postgres/target/codec-types
 ./contract-builder: export type CheckNode from @prisma/orm-family-sql/contract-ts/contract-builder
@@ -243,6 +244,7 @@
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-postgres/target/codec-types, as types
 ./contract-types: everything from @prisma/orm-target-postgres/target/operation-types, as types
+./contract-types: export type BigDecimal from @prisma/orm-framework/type-implementations/big-decimal
 ./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types
