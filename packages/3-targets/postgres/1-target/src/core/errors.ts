@@ -163,18 +163,6 @@ export function errorBigDecimalOfAnotherCopy(codecId: string): StructuredError {
   );
 }
 
-export function errorBigDecimalUnreadable(codecId: string, received: string): StructuredError {
-  return postgresError(
-    'RUNTIME.DECODE_FAILED',
-    `Codec '${codecId}' read ${JSON.stringify(received.slice(0, 100))}, which is not a numeric value PostgreSQL prints.`,
-    {
-      why: 'PostgreSQL prints a numeric as decimal text without an exponent, or as NaN, Infinity or -Infinity. Other text means the column is not a numeric column.',
-      fix: 'Check that the column the field names has type numeric in the database, or author the field with the type the column has.',
-      meta: { codecId, received: received.slice(0, 100) },
-    },
-  );
-}
-
 /** A date or time codec read text PostgreSQL printed under a DateStyle other than ISO, which no codec reads. */
 export function errorDateStyleNotIso(codecId: string, received: string): StructuredError {
   return postgresError(

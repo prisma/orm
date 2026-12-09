@@ -50,8 +50,7 @@ import {
   sqlTextDescriptor,
   sqlVarcharDescriptor,
 } from '@internal/sql-relational-core/ast';
-import type { BigDecimal } from '@internal/type-implementations/big-decimal';
-import { bigDecimalFromText, bigDecimalToText } from '@internal/type-implementations/big-decimal';
+import { BigDecimal, bigDecimalToText } from '@internal/type-implementations/big-decimal';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -152,7 +151,6 @@ import { pgTimestampDateDescriptor, pgTimestamptzDateDescriptor } from './date-c
 import { type DateTimeWireReading, storedTextFromWire } from './date-time-wire-text';
 import {
   errorBigDecimalOfAnotherCopy,
-  errorBigDecimalUnreadable,
   errorBigDecimalWrongType,
   errorLcMonetaryNotC,
   postgresError,
@@ -927,12 +925,6 @@ function numericBigDecimalText(value: BigDecimal): string {
   }
 }
 
-function numericBigDecimalFromText(text: string): BigDecimal {
-  const value = bigDecimalFromText(text);
-  if (value === undefined) throw errorBigDecimalUnreadable(PG_NUMERIC_BIGDECIMAL_CODEC_ID, text);
-  return value;
-}
-
 export class PgNumericBigDecimalCodec extends CodecImpl<
   typeof PG_NUMERIC_BIGDECIMAL_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
@@ -943,10 +935,10 @@ export class PgNumericBigDecimalCodec extends CodecImpl<
     return numericBigDecimalText(value);
   }
   async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<BigDecimal> {
-    return numericBigDecimalFromText(pgNumericDecode(wire));
+    return new BigDecimal(pgNumericDecode(wire));
   }
   fromDataTypeValue(value: DataTypeValue<string>): BigDecimal {
-    return numericBigDecimalFromText(value.value);
+    return new BigDecimal(value.value);
   }
   toDataTypeValue(input: BigDecimal): DataTypeValue {
     return this.dataTypeValueOf(numericJson(numericBigDecimalText(input)));

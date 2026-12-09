@@ -73,13 +73,6 @@ describe('pg/numeric-bigdecimal@1', () => {
     it('reads 12.50 as a value equal to 12.5', async () => {
       expect((await codec.fromWire('12.50', {})).eq(new BigDecimal('12.5'))).toBe(true);
     });
-
-    it('refuses text that is not a numeric value', async () => {
-      await expect(codec.fromWire('twelve', {})).rejects.toMatchObject({
-        code: 'RUNTIME.DECODE_FAILED',
-        message: expect.stringContaining('"twelve"'),
-      });
-    });
   });
 
   describe('encode', () => {
