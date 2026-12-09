@@ -902,6 +902,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "DecimalTextBound",
+      "status": "input",
+      "reason": "A codec passes it to bigDecimalToText() as the bound a value is checked against; nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "Diagnostic.severity",
       "status": "closed",
       "reason": "We hand it to @prisma/cli-engine, whose protocol (dist/protocol.d.ts, 0.10.4) types it as the closed union `severity: \"error\" | \"warn\" | \"info\"`. A value that protocol does not list cannot reach it, so this set gains a value only when the protocol does."
