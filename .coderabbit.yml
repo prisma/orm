@@ -47,7 +47,7 @@ reviews:
         an override of valueOf or Symbol.toPrimitive on a value class meant to make <, >, == or arithmetic
         work. A string-returning override is wrong too, because < then compares "10" and "2" as text. Native
         bigint comparison, addition, subtraction and multiplication are already exact (division drops the fraction). Decimal has no exact operators, since JavaScript has no operator
-        overloading, so ask for its own methods instead, such as a.lt(b) or a.cmp(b). Also flag a subclass
+        overloading, so ask for its own methods instead, such as BigDecimal's a.lessThan(b) or a.eq(b). Also flag a subclass
         or patch that changes a third-party library's documented behaviour; that belongs upstream.
     - path: "packages/9-public/@prisma/*/api.txt"
       instructions: >-
