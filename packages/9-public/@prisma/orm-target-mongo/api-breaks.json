@@ -1544,8 +1544,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b8743bac794020be",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "2269f4b9b8feb8a7",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `mongo/decimal128-bigdecimal@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target",
@@ -1589,8 +1589,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b8743bac794020be",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "2269f4b9b8feb8a7",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `mongo/decimal128-bigdecimal@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target/pack",
@@ -1598,7 +1598,25 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0f1b8cbc222379d3",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "0e3d3a816fb617f3",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `mongo/decimal128-bigdecimal@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target",
+    "export": "prisma6MongoBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "36fe9882e289b4e9",
+    "reason": "A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `mongo/decimal128-bigdecimal@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target/prisma6-binding",
+    "export": "prisma6MongoBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "36fe9882e289b4e9",
+    "reason": "A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `mongo/decimal128-bigdecimal@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   }
 ]
