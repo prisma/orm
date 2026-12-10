@@ -20,7 +20,6 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@formatjs/bigdecimal": "0.2.12",
     "@internal/adapter-mysql": "workspace:8.0.0-rc.28",
     "@internal/cli": "workspace:8.0.0-rc.28",
     "@internal/config": "workspace:8.0.0-rc.28",
@@ -42,7 +41,8 @@
     "@internal/utils": "workspace:8.0.0-rc.28",
     "arktype": "catalog:",
     "pathe": "^2.0.3",
-    "temporal-spec": "1.0.1"
+    "temporal-spec": "1.0.1",
+    "bignumber.js": "11.1.5"
   },
   "devDependencies": {
     "@internal/migration-tools": "workspace:8.0.0-rc.28",

@@ -21,7 +21,6 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@formatjs/bigdecimal": "0.2.12",
     "@internal/adapter-postgres": "workspace:8.0.0-rc.28",
     "@internal/cli": "workspace:8.0.0-rc.28",
     "@internal/config": "workspace:8.0.0-rc.28",
@@ -44,6 +43,7 @@
     "@internal/utils": "workspace:8.0.0-rc.28",
     "@types/node": "catalog:",
     "arktype": "catalog:",
+    "bignumber.js": "11.1.5",
     "pathe": "^2.0.3",
     "pg-connection-string": "^2.14.0",
     "temporal-spec": "1.0.1",

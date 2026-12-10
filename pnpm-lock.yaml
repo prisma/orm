@@ -2340,9 +2340,6 @@ importers:
 
   packages/2-mongo-family/2-authoring/contract-ts:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/config
@@ -2367,6 +2364,9 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -3980,12 +3980,12 @@ importers:
 
   packages/3-targets/0-shared/type-implementations:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       temporal-spec:
         specifier: 1.0.1
         version: 1.0.1
@@ -4549,9 +4549,6 @@ importers:
 
   packages/3-targets/mysql/1-mysql/9-facade:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/adapter-mysql':
         specifier: workspace:8.0.0-rc.28
         version: link:../2-adapter
@@ -4612,6 +4609,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -5287,9 +5287,6 @@ importers:
 
   packages/3-targets/postgres/9-facade:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../2-adapter
@@ -5356,6 +5353,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6032,12 +6032,12 @@ importers:
 
   packages/9-public/@prisma/orm-family-mongo:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       mongodb:
         specifier: 'catalog:'
         version: 7.5.0(socks@2.8.9)
@@ -6193,15 +6193,15 @@ importers:
 
   packages/9-public/@prisma/orm-framework:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6367,12 +6367,12 @@ importers:
 
   packages/9-public/@prisma/orm-mysql:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6413,9 +6413,6 @@ importers:
 
   packages/9-public/@prisma/orm-postgres:
     dependencies:
-      '@formatjs/bigdecimal':
-        specifier: 0.2.12
-        version: 0.2.12
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -6425,6 +6422,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -9072,9 +9072,6 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@formatjs/bigdecimal@0.2.12':
-    resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
-
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
 
@@ -11601,6 +11598,9 @@ packages:
 
   bidi-js@1.1.0:
     resolution: {integrity: sha512-fX1Onk0tdVPC7obPWB5EbJ1z7NVhLq4m2xZLq2YXBkxzMXIGRpNMU88n0EPgWseKl12J7zXs7qrDxPK4sRs2fg==}
+
+  bignumber.js@11.1.5:
+    resolution: {integrity: sha512-6WmzCNtUnfKpbozq+hOgWaZMMzORmYBwF1xZScyoIX3QRYWeKTtxxwDOW5tIz7C9BdjkIYHGTcelCLkXg0mndw==}
 
   bindings@1.5.0:
     resolution: {integrity: sha512-p2q/t/mhvuOj/UeLlV6566GD/guowlr0hHxClI0W9m7MWYkL1F0hLo+0Aexs9HSPCtR1SXQ0TD3MMKrXZajbiQ==}
@@ -15846,8 +15846,6 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@formatjs/bigdecimal@0.2.12': {}
-
   '@hexagon/base64@1.1.28': {}
 
   '@img/colour@1.1.0': {}
@@ -18092,6 +18090,8 @@ snapshots:
   bidi-js@1.1.0:
     dependencies:
       require-from-string: 2.0.2
+
+  bignumber.js@11.1.5: {}
 
   bindings@1.5.0:
     dependencies:

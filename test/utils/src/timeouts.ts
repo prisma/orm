@@ -7,7 +7,6 @@ const BASE_TIMEOUTS = {
   databaseOperation: 5000,
   pslRoundTrip: 5000,
   repeatedScriptRuns: 60000,
-  repositorySearch: 30000,
   largeContractPlanning: 4000,
   poolConnectionWait: 1000,
   default: 100,
@@ -129,9 +128,6 @@ export const timeouts = {
    */
   get repeatedScriptRuns(): number {
     return Math.round(BASE_TIMEOUTS.repeatedScriptRuns * getMultiplier());
-  },
-  get repositorySearch(): number {
-    return Math.round(BASE_TIMEOUTS.repositorySearch * getMultiplier());
   },
 
   /**

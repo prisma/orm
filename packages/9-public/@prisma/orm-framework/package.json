@@ -16,9 +16,9 @@
     "typecheck": "tsc --project test/tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@formatjs/bigdecimal": "0.2.12",
     "@standard-schema/spec": "^1.1.0",
     "arktype": "catalog:",
+    "bignumber.js": "11.1.5",
     "pathe": "^2.0.3",
     "temporal-spec": "1.0.1",
     "tinyglobby": "catalog:",
@@ -96,7 +96,7 @@
     "./psl-printer": "./dist/psl-printer.mjs",
     "./target-package-config/type-declarations": "./dist/target-package-config__type-declarations.mjs",
     "./ts-render": "./dist/ts-render.mjs",
-    "./type-implementations/big-decimal": "./dist/type-implementations__big-decimal.mjs",
+    "./type-implementations/big-number": "./dist/type-implementations__big-number.mjs",
     "./type-implementations/boolean": "./dist/type-implementations__boolean.mjs",
     "./type-implementations/date": "./dist/type-implementations__date.mjs",
     "./type-implementations/decimal": "./dist/type-implementations__decimal.mjs",
