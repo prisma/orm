@@ -1320,7 +1320,7 @@ importers:
         version: 5.4.5
 
   packages/generator:
-    devDependencies:
+    dependencies:
       '@prisma/dmmf':
         specifier: workspace:*
         version: link:../dmmf
