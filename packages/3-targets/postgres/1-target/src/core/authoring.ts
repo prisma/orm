@@ -44,6 +44,7 @@ import type {
   LoweredPackEntity,
   ResolvedEntityHandleRef,
   ResolvedPslModelRefs,
+  SqlModelTableEntityOutput,
   SqlNameUniqueAcrossNamespacesOutput,
   SqlPslEntityPlacementOutput,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
@@ -370,11 +371,23 @@ function lowerRlsPolicyFromBlock(
 const policyEntityTypeOutput = {
   factory: lowerRlsPolicyFromBlock,
   pslPlacement: (entity: PostgresRlsPolicy) => ({ namespaceId: entity.namespaceId }),
-} satisfies AuthoringEntityTypeFactoryOutput<
+  onModelTable: true,
+} as const satisfies AuthoringEntityTypeFactoryOutput<
   RlsPolicyExtensionBlock,
   PostgresRlsPolicy | undefined
 > &
-  SqlPslEntityPlacementOutput;
+  SqlPslEntityPlacementOutput &
+  SqlModelTableEntityOutput;
+
+const rlsEntityTypeOutput = {
+  factory: (input: PostgresRlsEnablementInput): PostgresRlsEnablement =>
+    new PostgresRlsEnablement(input),
+  onModelTable: true,
+} as const satisfies AuthoringEntityTypeFactoryOutput<
+  PostgresRlsEnablementInput,
+  PostgresRlsEnablement
+> &
+  SqlModelTableEntityOutput;
 
 function lowerNativeEnumFromBlock(
   block: ParsedPslExtensionBlock<NativeEnumValues>,
@@ -492,10 +505,7 @@ export const postgresAuthoringEntityTypes = {
     kind: 'entity',
     discriminator: 'rls',
     validatorSchema: PostgresRlsEnablementSchema,
-    output: {
-      factory: (input: PostgresRlsEnablementInput): PostgresRlsEnablement =>
-        new PostgresRlsEnablement(input),
-    },
+    output: rlsEntityTypeOutput,
   },
   policy: {
     kind: 'entity',
