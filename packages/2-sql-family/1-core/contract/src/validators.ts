@@ -470,7 +470,9 @@ const ModelFieldSchema = type({
   '+': 'reject',
   nullable: 'boolean',
   type: ContractFieldTypeSchema,
-  many: type('false').or({ '+': 'reject', elementNullable: 'boolean' }).default(false),
+  // No `.default(false)`: arktype applies a default by deep-copying the whole input first.
+  // `withDefaultFieldMultiplicity` writes the default before validation instead.
+  'many?': type('false').or({ '+': 'reject', elementNullable: 'boolean' }),
   'dict?': 'true',
   'valueSet?': DomainEnumRefSchema,
 });
@@ -621,7 +623,7 @@ export function validateStorage(value: unknown): void {
 }
 
 export function validateModel(value: unknown): unknown {
-  const result = ModelSchema(value);
+  const result = ModelSchema(withDefaultModelFieldMultiplicity(value));
   if (result instanceof type.errors) {
     const errors = result.map((p: { message: string }) => p.message);
     throw contractError(
@@ -1188,7 +1190,7 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
         })()
       : value;
   const schema = options?.contractSchema ?? SqlContractSchema;
-  const validated = validateSqlContractStructure<T>(stripped, schema);
+  const validated = validateSqlContractStructure<T>(withDefaultFieldMultiplicity(stripped), schema);
   validateContractDomain({
     roots: validated.roots,
     domain: validated.domain,
@@ -1208,6 +1210,57 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
   validateRelationThroughConsistency(validated, options?.dataTypes ?? createDataTypeLookup([]));
   validateToOneRelationNullabilityAgainstStorage(validated);
   return validated;
+}
+
+/**
+ * `value` with `many: false` on every domain model field that leaves `many` out. Written
+ * here, before validation, rather than as a schema default: arktype applies any default by
+ * deep-copying the whole input first, storage included, which on a large contract costs
+ * more than the rest of the structural check. Only the objects on the way to a changed
+ * field are copied; the caller's value is never written to, and anything that is not a plain
+ * object is left for the schema to reject.
+ */
+function withDefaultFieldMultiplicity(value: unknown): unknown {
+  return mapRecord(value, 'domain', (domain) =>
+    mapRecord(domain, 'namespaces', (namespaces) =>
+      mapEachRecord(namespaces, (namespace) =>
+        mapRecord(namespace, 'models', (models) =>
+          mapEachRecord(models, (model) => withDefaultModelFieldMultiplicity(model)),
+        ),
+      ),
+    ),
+  );
+}
+
+/** `model` with `many: false` on each field that leaves `many` out, copied only when one does. */
+function withDefaultModelFieldMultiplicity(model: unknown): unknown {
+  return mapRecord(model, 'fields', (fields) =>
+    mapEachRecord(fields, (field) =>
+      isPlainRecord(field) && !Object.hasOwn(field, 'many') ? { ...field, many: false } : field,
+    ),
+  );
+}
+
+/** `value` with its `key` replaced by `map(value[key])`, copied only when that changes it. */
+function mapRecord(value: unknown, key: string, map: (child: unknown) => unknown): unknown {
+  if (!isPlainRecord(value) || !Object.hasOwn(value, key)) return value;
+  const child = value[key];
+  const mapped = map(child);
+  return mapped === child ? value : { ...value, [key]: mapped };
+}
+
+/** `value` with each entry replaced by `map(entry)`, copied only when one changes. */
+function mapEachRecord(value: unknown, map: (entry: unknown) => unknown): unknown {
+  if (!isPlainRecord(value)) return value;
+  let copy: Record<string, unknown> | undefined;
+  for (const [key, entry] of Object.entries(value)) {
+    const mapped = map(entry);
+    if (mapped !== entry) {
+      copy ??= { ...value };
+      copy[key] = mapped;
+    }
+  }
+  return copy ?? value;
 }
 
 /**

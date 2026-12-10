@@ -83,6 +83,31 @@ describe('SQL contract validators', () => {
     expect(field).not.toHaveProperty('many');
   });
 
+  it('normalizes omitted model-field cardinality in a whole contract without changing the input', () => {
+    const user = model('user', { id: { column: 'id' }, email: { column: 'email' } });
+    const { many: _many, ...email } = user.fields['email']!;
+    const contract = createContract<SqlStorage>({
+      storage: unboundTables({
+        user: table({ id: col('pg/int4', 'pg/int4@1'), email: col('pg/text', 'pg/text@1') }),
+      }),
+      models: {
+        User: blindCast<ContractModel, 'a stored contract may leave a field cardinality out'>({
+          ...user,
+          fields: { ...user.fields, email },
+        }),
+      },
+    });
+    const domainBefore = structuredClone(contract.domain);
+
+    const validated = validateSqlContractFully<typeof contract>(contract);
+
+    const fields = validated.domain.namespaces[UNBOUND_NAMESPACE_ID]!.models['User']!.fields;
+    expect(fields['email']).toEqual({ ...email, many: false });
+    expect(fields['id']).toEqual(user.fields['id']);
+    expect(email).not.toHaveProperty('many');
+    expect(contract.domain).toEqual(domainBefore);
+  });
+
   it.each([
     { metadata: {}, valid: true },
     { metadata: { many: false }, valid: true },
