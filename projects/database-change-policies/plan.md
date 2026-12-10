@@ -101,6 +101,14 @@ Slice spec: [`slices/6-ref-policy-commands/spec.md`](slices/6-ref-policy-command
 
 **Builds on:** slice 3. **Hands to:** close-out.
 
+## Slice 7: `db init` obeys the change policy (orm) (TML-3928)
+
+Slice spec: [`slices/7-db-init-change-policy/spec.md`](slices/7-db-init-change-policy/spec.md).
+
+**Outcome:** `db init` is a reconcile, so it needs `reconcile` in the change policy, as `db update` and `db sign` do. On a database whose policy permits only migrations it fails with `MIGRATION.CHANGE_POLICY_FORBIDS` before it changes anything. A database with no policies is still initialised.
+
+**Builds on:** slice 3. **Hands to:** close-out.
+
 ## Dependencies
 
 - Slices 2 and 5 need an ORM `8.0.0-rc` release containing slices 1 and 3 respectively. Users of Composer get the improved error only when slice 2 ships in a Composer release.

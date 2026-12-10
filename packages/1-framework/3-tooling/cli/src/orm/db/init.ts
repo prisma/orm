@@ -189,6 +189,10 @@ export function createDbInitCommand(
           permitPolicyChange: undefined,
           ...refFlags,
         });
+      const refFlags = rerunWith({
+        ...ifDefined('advanceRef', args.flags.advanceRef),
+        ...ifDefined('noAdvanceRef', args.flags.noAdvanceRef),
+      });
       const refusal = refAdvancementRefusal(decision, () =>
         cliCommand(cliInvocation(ctx, args.flags.db), 'db init', rerunWith({ noAdvanceRef: true })),
       );
@@ -224,7 +228,7 @@ export function createDbInitCommand(
           contract: contractJson,
           mode,
           migrationsDir,
-          invocation: cliInvocation(ctx, args.flags.db),
+          invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
           onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
@@ -304,10 +308,7 @@ export function createDbInitCommand(
             contractPath: prepared.value.contractDisplayPath,
             database: prepared.value.database,
             dryRun: args.flags.dryRun,
-            refFlags: rerunWith({
-              ...ifDefined('advanceRef', args.flags.advanceRef),
-              ...ifDefined('noAdvanceRef', args.flags.noAdvanceRef),
-            }),
+            refFlags,
           }),
         ),
       );

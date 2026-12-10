@@ -918,9 +918,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   ): Result<void, SqlMigrationRunnerFailure> {
     const origin = plan.origin ?? null;
     if (!origin) {
-      // No origin assertion on the plan — the caller does not want origin validation.
-      // This is the case for `db update`, which introspects the live schema and does not
-      // rely on signature continuity. `db init` handles its own signature checks before the runner.
       return okVoid();
     }
 

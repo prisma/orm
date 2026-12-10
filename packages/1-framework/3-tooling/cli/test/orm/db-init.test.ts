@@ -375,6 +375,29 @@ describe('db init', () => {
     expect(mocks.connect).toHaveBeenCalledWith('postgres://other/db');
   });
 
+  it.each([
+    [['--no-advance-ref'], ['--no-advance-ref']],
+    [
+      ['--advance-ref', 'staging'],
+      ['--advance-ref', 'staging'],
+    ],
+  ])(
+    'passes the ref flags %j to the control API for the advice to repeat',
+    async (given, repeated) => {
+      await harness(ormConfig()).run(
+        ['db', 'init', '--db', 'postgres://other/db', ...given, '--json'],
+        {
+          cwd: projectDir,
+        },
+      );
+
+      expect(mocks.dbInit.mock.calls[0]?.[0].invocation).toMatchObject({
+        dbGiven: true,
+        rerunArgs: repeated,
+      });
+    },
+  );
+
   it('errors when no connection is configured', async () => {
     const run = await harness(ormConfig({ db: undefined })).run(['db', 'init', '--json'], {
       cwd: projectDir,
@@ -688,6 +711,7 @@ describe('db init', () => {
           configPath: undefined,
           dbGiven: false,
           configLacksConnection: false,
+          rerunArgs: [],
         },
       }),
     );
