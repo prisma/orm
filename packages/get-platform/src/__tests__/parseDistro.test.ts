@@ -72,6 +72,21 @@ ID=alpine
       },
     },
     {
+      name: 'alpine derivative, ID_LIKE',
+      content: `
+NAME="Docker Hardened Images (Alpine)"
+ID="dhi"
+ID_LIKE="alpine"
+VERSION_ID="3.24"
+PRETTY_NAME="Docker Hardened Images/Alpine Linux v3.24"
+      `,
+      expect: {
+        targetDistro: 'musl',
+        familyDistro: 'alpine',
+        originalDistro: 'dhi',
+      },
+    },
+    {
       name: 'amazon linux 1',
       content: `
 NAME="Amazon Linux AMI"
