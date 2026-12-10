@@ -165,6 +165,19 @@ describe('the callback tools', () => {
     expect(returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
   });
 
+  it('make fns.and with two predicate results on fields that are not nullable a condition that is not nullable', () => {
+    const { collection } = createCollectionFor('User');
+    let returnType: unknown;
+
+    collection.where((u, { fns }) => {
+      const condition = fns.and(u.name.ilike('a%'), u.name.fullTextMatches(q));
+      returnType = condition.returnType;
+      return condition;
+    });
+
+    expect(returnType).toEqual({ codecId: 'pg/bool@1', nullable: false });
+  });
+
   it('read the indexes once', () => {
     const { collection } = createCollectionFor('User');
     let reads: readonly unknown[] = [];
