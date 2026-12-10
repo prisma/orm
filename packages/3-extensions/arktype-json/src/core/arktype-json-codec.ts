@@ -5,7 +5,7 @@
  *
  * 1. {@link ArktypeJsonCodecClass} extends {@link CodecImpl} and is generic over `TInferred` — the application-level JS type the schema validates to. The constructor takes both the descriptor (for `id` proxy) and the rehydrated arktype `Type` (closure-captured so the wire and value methods can validate through it). 2. {@link ArktypeJsonDescriptor} extends {@link CodecDescriptorImpl} over {@link
  * ArktypeJsonTypeParams}. Factory rehydrates the schema from `params.jsonIr` and returns `(ctx) => new ArktypeJsonCodecClass<unknown>(this, schema)` — `S` is erased to `unknown` because the descriptor only sees IR. The runtime path through `descriptor.factory(params)` always exists (e.g. for `family.deserializeContract` re-materialization); it just loses the typed inferred shape. 3. {@link arktypeJsonColumn} is the column-author
- * surface with the method-level generic over `S extends ArktypeJsonSchema`. It bypasses `descriptor.factory` because `S` is only available here, instead constructing the typed codec directly so `StandardSchemaV1.InferOutput<S>` flows through `codecFactory`'s return into the column site's resolved output type. Eager serialization at this call site captures `expression` (for the emit-path renderer) and `jsonIr` (for runtime rehydration).
+ * surface with the method-level generic over `S extends ArktypeJsonSchema`. It bypasses `descriptor.factory` because `S` is only available here, instead constructing the typed codec directly so `StandardSchemaV1.InferOutput<S>` flows through `codecFactory`'s return into the column site's resolved output type.
  *
  * `satisfies ColumnHelperFor<ArktypeJsonDescriptor>` (coarse) is applied — the typeParams shape is verified. `ColumnHelperForStrict` is intentionally skipped: the descriptor's factory return is `ArktypeJsonCodecClass<unknown>` while the helper produces `ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>`, and `Codec`'s `TInput` is invariant (used contravariantly in `toWire`, covariantly in `fromWire` and `fromDataTypeValue`). Strict
  * assignment fails by design; the explicit `expectTypeOf` tests in `test/arktype-json-codec.types.test-d.ts` cover the literal-preservation property the strict variant would otherwise enforce.
@@ -30,6 +30,7 @@ import {
 import { pgJsonb, pgJsonbEnumRefusal } from '@internal/target-postgres/data-types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { ark, type } from 'arktype';
+import { renderJsonSchema } from './render-json-schema';
 
 /** Codec id for arktype-backed JSON columns. Library-bound, not target-bound. */
 export const ARKTYPE_JSON_CODEC_ID = 'arktype/json@1' as const;
@@ -38,11 +39,13 @@ export const ARKTYPE_JSON_CODEC_ID = 'arktype/json@1' as const;
 export const ARKTYPE_JSON_NATIVE_TYPE = 'jsonb' as const;
 
 /**
- * Eagerly serialized typeParams for the arktype-json column. Carried in the contract IR; the runtime descriptor's factory rehydrates `jsonIr` and the emitter consumes `expression`.
+ * Serialized type parameters for the arktype-json column. Runtime and emission
+ * both rehydrate `jsonIr`.
  */
 export type ArktypeJsonTypeParams = {
   /**
-   * Arktype's TypeScript-source-like rendering of the schema. Read by `renderOutputType` to emit the column's TS type into `contract.d.ts`. Stable across the serialize/rehydrate cycle: the rehydrated schema's `expression` matches the source schema's.
+   * ArkType's display expression, retained to check that the serialized schema
+   * rehydrates consistently. Not used as TypeScript source.
    */
   readonly expression: string;
   /**
@@ -156,8 +159,8 @@ function decodeWireValue<TInferred>(
   return validateSchema<TInferred>(schema, typeof wire === 'string' ? JSON.parse(wire) : wire);
 }
 
-function rehydrateSchema(jsonIr: object): ArktypeJsonSchema {
-  let rehydrated: unknown;
+function rehydrateSchema(jsonIr: object) {
+  let rehydrated: ReturnType<typeof ark.schema>;
   try {
     rehydrated = ark.schema(jsonIr);
   } catch (error) {
@@ -181,8 +184,18 @@ function rehydrateSchema(jsonIr: object): ArktypeJsonSchema {
 }
 
 function renderArktypeJsonOutputType(params: ArktypeJsonTypeParams): string {
-  const expression = params.expression.trim();
-  return expression.length > 0 ? expression : 'unknown';
+  try {
+    return renderJsonSchema(rehydrateSchema(params.jsonIr).out.toJsonSchema());
+  } catch (cause) {
+    throw Object.assign(
+      runtimeError(
+        'CONTRACT.ARGUMENT_INVALID',
+        `Failed to emit TypeScript for ArkType JSON schema ${params.expression}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        { helperPath: 'arktypeJsonColumn', codecId: ARKTYPE_JSON_CODEC_ID },
+      ),
+      { cause },
+    );
+  }
 }
 
 export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
@@ -239,8 +252,8 @@ export class ArktypeJsonDescriptor extends PostgresCodecDescriptor<ArktypeJsonTy
     params: ArktypeJsonTypeParams,
   ): (ctx: CodecInstanceContext) => ArktypeJsonCodecClass<unknown> {
     const schema = rehydrateSchema(params.jsonIr);
-    const rehydratedExpression = (schema as { readonly expression?: unknown }).expression;
-    if (typeof rehydratedExpression === 'string' && rehydratedExpression !== params.expression) {
+    const rehydratedExpression = schema.expression;
+    if (rehydratedExpression !== params.expression) {
       throw runtimeError(
         'RUNTIME.TYPE_PARAMS_INVALID',
         `arktype-json: typeParams.expression (${params.expression}) does not match the rehydrated schema's expression (${rehydratedExpression}). The contract was likely emitted against a different arktype version or hand-edited; re-run \`pnpm emit\` to regenerate.`,
@@ -260,7 +273,7 @@ export const arktypeJsonDescriptor = new ArktypeJsonDescriptor();
 /**
  * Per-codec column helper for `arktype/json@1`. Method-level generic over `S extends ArktypeJsonSchema` so the column site preserves the schema's inferred TS type in the resolved codec (`ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>`). Bypasses `descriptor.factory` because `S` is only available at the column-author site; constructs the typed codec directly with the closure-captured schema.
  *
- * Eager serialization at this call site captures `expression` (for the emit-path renderer) and `jsonIr` (for runtime rehydration via the descriptor's factory).
+ * Serialization captures `jsonIr` for rehydration and `expression` to check consistency.
  *
  * @throws `CONTRACT.ARGUMENT_INVALID` if the schema doesn't expose `expression` and `json` fields (i.e. is not an arktype `Type`). Validates the schema shape at the call site so configuration errors surface during contract authoring, not at runtime.
  */
