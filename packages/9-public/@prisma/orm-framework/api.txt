@@ -5623,9 +5623,7 @@
 ./ts-render: interface ImportRequirement, readonly required property symbol: string
 ./ts-render: type JsonObject = { readonly [key: string]: JsonValue | undefined; }
 ./ts-render: type JsonValue = JsonObject | boolean | null | number | readonly JsonValue[] | string
-./type-implementations/big-decimal: export BigDecimal from @formatjs/bigdecimal
-./type-implementations/big-decimal: function bigDecimalToText(value: unknown): BigDecimalToTextResult
-./type-implementations/big-decimal: type BigDecimalToTextResult = NonExhaustive<{ readonly kind: 'another-copy'; } | { readonly kind: 'text'; readonly text: string; } | { readonly kind: 'wrong-type'; readonly received: string; }, 'kind'>
+./type-implementations/big-number: export BigNumber from bignumber.js
 ./type-implementations/boolean: function booleanFromInteger(stored: unknown): boolean | undefined
 ./type-implementations/boolean: function integerFromBoolean(value: boolean): 0 | 1
 ./type-implementations/date: function dateOfThisRealm(date: Date): Date

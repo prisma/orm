@@ -1967,8 +1967,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f056c5d96404961a",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `pg/numeric-bigdecimal@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "fingerprint": "0ff7a2373a229cfb",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./adapter/control",
@@ -2768,7 +2768,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e9c195fbd058d6d3",
+    "fingerprint": "522b87442595a8d2",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2777,7 +2777,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e9c195fbd058d6d3",
+    "fingerprint": "522b87442595a8d2",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2786,7 +2786,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fdebfa9310b54f9b",
+    "fingerprint": "f9599e250663ab5b",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2795,7 +2795,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "18bce263eb51095a",
+    "fingerprint": "f332b5cc60e733d2",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2804,7 +2804,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "529a8a85cccdebfd",
+    "fingerprint": "82f291a0c0976ccb",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2813,7 +2813,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "dcd1a5c82ba51a2b",
+    "fingerprint": "4cb0461a6d88b275",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2831,7 +2831,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7c20f5a99878cc88",
+    "fingerprint": "6f640bb7ff262271",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2849,7 +2849,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7d83a5f67b633564",
+    "fingerprint": "3551095168581c66",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2858,7 +2858,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5bd2036a2d45da4c",
+    "fingerprint": "811803247f08f89b",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2867,7 +2867,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ca8ec54ebfd357f0",
+    "fingerprint": "99913f832b49ca74",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2876,7 +2876,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "550d89c1fcccb94d",
+    "fingerprint": "d25300b90a7e71c5",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2894,7 +2894,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "55d3a012781e5a62",
+    "fingerprint": "58608dff54e24ce9",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2939,7 +2939,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "029ae53287be99c7",
+    "fingerprint": "2e697f15eec43860",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2948,7 +2948,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b58c9ad74003568b",
+    "fingerprint": "278b10e48cc8d5fa",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2966,7 +2966,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e9c195fbd058d6d3",
+    "fingerprint": "522b87442595a8d2",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2975,7 +2975,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e9c195fbd058d6d3",
+    "fingerprint": "522b87442595a8d2",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2984,7 +2984,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7c20f5a99878cc88",
+    "fingerprint": "6f640bb7ff262271",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2993,8 +2993,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2ba1a80180217d08",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `pg/numeric-bigdecimal@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "fingerprint": "d36915a41fceaa27",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target/prisma7-binding",
@@ -3002,8 +3002,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c00b4f8e20faae3f",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `pg/numeric-bigdecimal@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "fingerprint": "fa09a0b319d90fc0",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target/runtime",
@@ -3092,8 +3092,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "cacd5c9fbccc42a4",
-    "reason": "A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `pg/numeric-bigdecimal@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "fingerprint": "98bed3c98fc1f858",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target/control",
@@ -3101,7 +3101,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e18c2593bee4e985",
-    "reason": "A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `pg/numeric-bigdecimal@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "fingerprint": "11814f7d7288c748",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   }
 ]

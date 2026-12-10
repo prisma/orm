@@ -2345,8 +2345,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "467b43e2ae197322",
-    "reason": "The codec map in its type gains `pg/numeric-bigdecimal@1`, the codec a bare `Decimal` now uses; calls to it do not change."
+    "fingerprint": "8d8b9b6ea7fc2c1f",
+    "reason": "The codec map in its type gains `pg/numeric-bignumber@1`, the codec a bare `Decimal` now uses; calls to it do not change."
   },
   {
     "path": "./contract-builder",
@@ -2355,6 +2355,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1b4530a70b9b2349",
-    "reason": "A bare `Decimal` field now reads and writes a `BigDecimal` from `@formatjs/bigdecimal`, through the codec `pg/numeric-bigdecimal@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   }
 ]
