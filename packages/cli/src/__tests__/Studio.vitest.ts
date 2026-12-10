@@ -1,7 +1,13 @@
 import { defaultTestConfig } from '@prisma/config'
+import { resolve } from 'pathe'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const createPoolMock = vi.fn(() => ({ end: vi.fn() }))
+const DatabaseSyncMock = vi.hoisted(() =>
+  vi.fn(function DatabaseSync() {
+    return { close: vi.fn() }
+  }),
+)
 const getPortMock = vi.fn(() => Promise.resolve(55_555))
 const readFileMock = vi.fn((filePath: string) => {
   if (/[\\/]studio\.js$/.test(filePath)) {
@@ -18,6 +24,9 @@ const readFileMock = vi.fn((filePath: string) => {
 })
 const startStudioServerMock = vi.fn(() => ({ close: vi.fn() }))
 const createPostgresJSExecutorMock = vi.fn(() => ({
+  execute: vi.fn(),
+}))
+const createNodeSQLiteExecutorMock = vi.fn(() => ({
   execute: vi.fn(),
 }))
 const serializeErrorMock = vi.fn((error: unknown) => {
@@ -37,6 +46,12 @@ const serializeErrorMock = vi.fn((error: unknown) => {
 vi.mock('mysql2/promise', () => {
   return {
     createPool: createPoolMock,
+  }
+})
+
+vi.mock('node:sqlite', () => {
+  return {
+    DatabaseSync: DatabaseSyncMock,
   }
 })
 
@@ -78,9 +93,7 @@ vi.mock('@prisma/studio-core/data/bff', () => {
 
 vi.mock('@prisma/studio-core/data/node-sqlite', () => {
   return {
-    createNodeSQLiteExecutor: vi.fn(() => ({
-      execute: vi.fn(),
-    })),
+    createNodeSQLiteExecutor: createNodeSQLiteExecutorMock,
   }
 })
 
@@ -157,6 +170,80 @@ describe('Studio URL validation', () => {
     expect(new URL(createPoolMock.mock.calls[0][0]).protocol).toBe('mysql:')
     expect(new URL(createPoolMock.mock.calls[0][0]).hostname).toBe('aws.connect.psdb.cloud')
     expect(new URL(createPoolMock.mock.calls[0][0]).pathname).toBe('/db')
+  })
+
+  test.each(['constructor:example', 'constructor://example'])(
+    'rejects inherited-object-property protocols with the unsupported-protocol error: %s',
+    async (connectionString) => {
+      const { Studio } = await import('../Studio')
+
+      const result = await Studio.new('prisma').parse(
+        ['--browser', 'none', '--port', '5555', '--url', connectionString],
+        defaultTestConfig(),
+      )
+
+      expect(result).toBeInstanceOf(Error)
+      expect((result as Error).name).toBe('UserFacingError')
+      expect((result as Error).message).toContain('Prisma Studio is not supported for the "constructor" protocol.')
+    },
+  )
+
+  test.each(['prisma://aws.prisma-data.net/xyz', 'prisma+postgres://accelerate.prisma-data.net/xyz'])(
+    'rejects Accelerate connection strings: %s',
+    async (connectionString) => {
+      const { Studio } = await import('../Studio')
+
+      const result = await Studio.new('prisma').parse(
+        ['--browser', 'none', '--port', '5555', '--url', connectionString],
+        defaultTestConfig(),
+      )
+
+      expect(result).toBeInstanceOf(Error)
+      expect((result as Error).name).toBe('UserFacingError')
+      expect((result as Error).message).toContain('Prisma Studio no longer supports Accelerate URLs')
+    },
+  )
+})
+
+describe('Studio SQLite connection strings', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    DatabaseSyncMock.mockClear()
+    createNodeSQLiteExecutorMock.mockClear()
+    readFileMock.mockClear()
+    startStudioServerMock.mockClear()
+  })
+
+  test.each(['file:./dev.db', 'file:dev.db', 'file:/abs/dev.db', 'file://./dev.db', 'file:///abs/dev.db'])(
+    'opens Studio for the SQLite connection string: %s',
+    async (connectionString) => {
+      const { Studio } = await import('../Studio')
+
+      const result = await Studio.new('prisma').parse(
+        ['--browser', 'none', '--port', '5555', '--url', connectionString],
+        defaultTestConfig(),
+      )
+
+      expect(result).toBe('')
+      expect(DatabaseSyncMock).toHaveBeenCalledTimes(1)
+      expect(DatabaseSyncMock.mock.calls[0][0]).toContain('dev.db')
+      expect(createNodeSQLiteExecutorMock).toHaveBeenCalledTimes(1)
+      expect(startStudioServerMock).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  test('resolves the database path case-insensitively while preserving the path case', async () => {
+    const { Studio } = await import('../Studio')
+
+    const result = await Studio.new('prisma').parse(
+      ['--browser', 'none', '--port', '5555', '--url', 'FILE:Dev.Db'],
+      defaultTestConfig(),
+    )
+
+    expect(result).toBe('')
+    expect(DatabaseSyncMock).toHaveBeenCalledTimes(1)
+    expect(DatabaseSyncMock.mock.calls[0][0]).toBe(resolve(process.cwd(), 'Dev.Db'))
+    expect(createNodeSQLiteExecutorMock).toHaveBeenCalledTimes(1)
   })
 })
 
