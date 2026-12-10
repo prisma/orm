@@ -3990,9 +3990,6 @@ importers:
         specifier: 1.0.1
         version: 1.0.1
     devDependencies:
-      '@repo/test-utils':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../../../../test/utils
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-config/tsconfig

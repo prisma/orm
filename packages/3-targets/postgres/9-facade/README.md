@@ -206,7 +206,7 @@ These changes are not specific to a Prisma 7 schema. They apply to any Postgres 
 
 ### `@internal/postgres/runtime`
 
-`@internal/postgres/runtime` exposes a `postgres(...)` helper that composes the Postgres execution stack and returns query/runtime roots, and `BigDecimal` from `@formatjs/bigdecimal`, the value a `Decimal` field without `as` reads and writes ([Decimal values](../../../../docs/reference/scalar-types.md#decimal-values)). `@internal/postgres/serverless` exports `BigDecimal` too. `postgres(...)` returns:
+`@internal/postgres/runtime` exposes a `postgres(...)` helper that composes the Postgres execution stack and returns query/runtime roots, and `BigNumber` from `bignumber.js`, the value a `Decimal` field without `as` reads and writes ([Decimal values](../../../../docs/reference/scalar-types.md#decimal-values)). `@internal/postgres/serverless` exports `BigNumber` too. `postgres(...)` returns:
 
 - `db.sql`, `db.raw`, `db.orm`
 - `db.query(plan)`, `db.execute(plan)`, `db.toSql(plan)`

@@ -96,7 +96,7 @@ A type that rebuilds an object type field by field, recursively, so an editor sh
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
 ```
 
-It keeps a type as it is, without rebuilding it, when the type is a primitive, a function, a `Date`, a `RegExp` or a `Uint8Array`, or an object type whose rebuilt copy, `{ [K in keyof T]: T[K] }`, is not assignable back to it. A class with private or protected members is such a type: a copy of its public fields is not an instance of the class, so a rebuilt `BigDecimal` could not be passed to `BigDecimal`'s own methods. Arrays are rebuilt element by element and keep `readonly`.
+It keeps a type as it is, without rebuilding it, when the type is a primitive, a function, a `Date`, a `RegExp` or a `Uint8Array`, or an object type whose rebuilt copy, `{ [K in keyof T]: T[K] }`, is not assignable back to it. A class with private or protected members is such a type: a copy of its public fields is not an instance of the class, so a rebuilt `BigNumber` could not be passed to `BigNumber`'s own methods. Arrays are rebuilt element by element and keep `readonly`.
 
 ## Package Location
 
