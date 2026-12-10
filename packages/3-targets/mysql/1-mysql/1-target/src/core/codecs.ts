@@ -71,7 +71,7 @@ import {
   storedWithinPrecision,
   wireTextOfDate,
 } from './date-time-values';
-import { mysqlDecimalBigDecimalDescriptor } from './decimal-bigdecimal-codec';
+import { mysqlDecimalBigNumberDescriptor } from './decimal-bignumber-codec';
 import { mysqlDecimalDescriptor } from './decimal-codec';
 import { errorColumnUnreadable, errorColumnUnwritable, mysqlError } from './errors';
 import { mysqlJsonDescriptor } from './json-codec';
@@ -513,7 +513,7 @@ export const codecDescriptors = [
   mysqlBigintNumberDescriptor,
   mysqlDoubleDescriptor,
   mysqlDecimalDescriptor,
-  mysqlDecimalBigDecimalDescriptor,
+  mysqlDecimalBigNumberDescriptor,
   mysqlBooleanDescriptor,
   mysqlLongblobDescriptor,
   mysqlJsonDescriptor,

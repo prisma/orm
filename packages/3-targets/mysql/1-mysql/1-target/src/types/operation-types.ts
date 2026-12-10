@@ -14,8 +14,8 @@ type QuotientCodecIds = {
   readonly [K in
     | IntegerCodecId
     | 'mysql/decimal@1'
-    | 'mysql/decimal-bigdecimal@1'
-    | 'mysql/double@1']: K extends 'mysql/double@1' | 'mysql/decimal-bigdecimal@1'
+    | 'mysql/decimal-bignumber@1'
+    | 'mysql/double@1']: K extends 'mysql/double@1' | 'mysql/decimal-bignumber@1'
     ? K
     : 'mysql/decimal@1';
 };

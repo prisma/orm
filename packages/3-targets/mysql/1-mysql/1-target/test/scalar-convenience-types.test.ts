@@ -23,16 +23,16 @@ const convenienceRows = [
   [
     'Decimal',
     [],
-    'NumericBigDecimal',
+    'NumericBigNumber',
     [65, 30],
-    { codecId: 'mysql/decimal-bigdecimal@1', typeParams: { precision: 65, scale: 30 } },
+    { codecId: 'mysql/decimal-bignumber@1', typeParams: { precision: 65, scale: 30 } },
   ],
   [
     'Decimal',
-    ['bigDecimal', 'decimal', 10, 2],
-    'NumericBigDecimal',
+    ['bigNumber', 'decimal', 10, 2],
+    'NumericBigNumber',
     [10, 2],
-    { codecId: 'mysql/decimal-bigdecimal@1', typeParams: { precision: 10, scale: 2 } },
+    { codecId: 'mysql/decimal-bignumber@1', typeParams: { precision: 10, scale: 2 } },
   ],
   [
     'Decimal',
@@ -153,7 +153,7 @@ describe('the MySQL explicit scalar types', () => {
       'Int4',
       'Int8BigInt',
       'Float8',
-      'NumericBigDecimal',
+      'NumericBigNumber',
       'Varchar',
       'Text',
       'Bool',
@@ -167,9 +167,9 @@ describe('the MySQL explicit scalar types', () => {
     ['Int8BigInt', [], 'BigInt', []],
     ['Int8Number', [], 'BigInt', [{ name: 'as', value: 'number' }]],
     ['Float8', [], 'Float', []],
-    ['NumericBigDecimal', [65, 30], 'Decimal', []],
+    ['NumericBigNumber', [65, 30], 'Decimal', []],
     [
-      'NumericBigDecimal',
+      'NumericBigNumber',
       [10, 2],
       'Decimal',
       [
@@ -178,7 +178,7 @@ describe('the MySQL explicit scalar types', () => {
       ],
     ],
     [
-      'NumericBigDecimal',
+      'NumericBigNumber',
       [10, 0],
       'Decimal',
       [
@@ -212,8 +212,8 @@ describe('the MySQL explicit scalar types', () => {
   it.each([
     ['NumericString', []],
     ['NumericString', [10]],
-    ['NumericBigDecimal', []],
-    ['NumericBigDecimal', [10]],
+    ['NumericBigNumber', []],
+    ['NumericBigNumber', [10]],
   ])(
     'has no convenience call for %s(%j) as written, since every Decimal call writes a scale',
     (explicit, args) => {

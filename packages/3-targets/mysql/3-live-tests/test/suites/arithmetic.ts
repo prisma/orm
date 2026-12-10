@@ -1,4 +1,4 @@
-import { BigDecimal } from '@internal/mysql/runtime';
+import { BigNumber } from '@internal/mysql/runtime';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { withSeededDatabase } from '../live-database';
@@ -62,18 +62,18 @@ export function describeArithmetic(server: LiveServer): void {
       });
     });
 
-    it('divides a bare Decimal column to a BigDecimal, as Decimal(as: string) divides to decimal text', async () => {
+    it('divides a bare Decimal column to a BigNumber, as Decimal(as: string) divides to decimal text', async () => {
       await withSeededDatabase(server, database, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });
         const purses = await db.query(
           db.sql.Purse.select((f, fns) => ({
-            third: fns.divide(f.code, new BigDecimal('3')),
+            third: fns.divide(f.code, new BigNumber('3')),
           })).build(),
         );
 
-        expectTypeOf(purses).toEqualTypeOf<{ third: BigDecimal }[]>();
-        expect(purses.map((row) => row.third.toString())).toEqual(['3.333333']);
-        expect(purses[0]?.third).toBeInstanceOf(BigDecimal);
+        expectTypeOf(purses).toEqualTypeOf<{ third: BigNumber }[]>();
+        expect(purses.map((row) => row.third.toFixed())).toEqual(['3.333333']);
+        expect(purses[0]?.third).toBeInstanceOf(BigNumber);
       });
     });
 

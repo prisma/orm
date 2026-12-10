@@ -9,7 +9,7 @@ import {
   MYSQL_DATETIME_CODEC_ID,
   MYSQL_DATETIME_STRING_CODEC_ID,
   MYSQL_DATETIME_TEMPORAL_CODEC_ID,
-  MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
+  MYSQL_DECIMAL_BIGNUMBER_CODEC_ID,
   MYSQL_DECIMAL_CODEC_ID,
   MYSQL_DOUBLE_CODEC_ID,
   MYSQL_DURATION_STRING_CODEC_ID,
@@ -81,14 +81,14 @@ export const mysqlExplicitScalarTypes = {
       'A double-precision floating-point number stored as MySQL double and represented as a JavaScript number.',
     output: { codecId: MYSQL_DOUBLE_CODEC_ID },
   },
-  NumericBigDecimal: {
+  NumericBigNumber: {
     kind: 'typeConstructor',
     inferred: true,
     documentation:
-      'An exact decimal number stored as MySQL decimal and represented as a BigDecimal from @formatjs/bigdecimal, which keeps every digit the column holds and no trailing zeros: 1.50 in a decimal(10,2) reads as 1.5. `precision` is the digits the column holds, at most 65, and `scale` the digits after the point, at most 30; MySQL holds decimal(10,0) when neither is written.',
+      'An exact decimal number stored as MySQL decimal and represented as a BigNumber from bignumber.js, which keeps every digit the column holds and no trailing zeros: 1.50 in a decimal(10,2) reads as 1.5. `precision` is the digits the column holds, at most 65, and `scale` the digits after the point, at most 30; MySQL holds decimal(10,0) when neither is written.',
     args: [precision, scale],
     output: {
-      codecId: MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
+      codecId: MYSQL_DECIMAL_BIGNUMBER_CODEC_ID,
       typeParams: { precision: { kind: 'arg', index: 0 }, scale: { kind: 'arg', index: 1 } },
     },
   },
@@ -189,13 +189,13 @@ export const mysqlConvenienceScalarTypes = {
   },
   Decimal: {
     kind: 'typeChoice',
-    documentation: `An exact decimal number. \`as\` is what the application reads: bigDecimal, a BigDecimal from @formatjs/bigdecimal that keeps every digit, or string, decimal text with every digit the column holds after the point, such as "12.50" in a decimal(10,2). \`storage\` is decimal, of \`precision\` digits, \`scale\` of them after the point: decimal(${MYSQL_DECIMAL_DEFAULTS.precision},${MYSQL_DECIMAL_DEFAULTS.scale}) unless written.`,
+    documentation: `An exact decimal number. \`as\` is what the application reads: bigNumber, a BigNumber from bignumber.js that keeps every digit, or string, decimal text with every digit the column holds after the point, such as "12.50" in a decimal(10,2). \`storage\` is decimal, of \`precision\` digits, \`scale\` of them after the point: decimal(${MYSQL_DECIMAL_DEFAULTS.precision},${MYSQL_DECIMAL_DEFAULTS.scale}) unless written.`,
     args: [
       {
         kind: 'option',
         name: 'as',
-        values: ['bigDecimal', 'string'],
-        default: 'bigDecimal',
+        values: ['bigNumber', 'string'],
+        default: 'bigNumber',
         optional: true,
       },
       storageOption('decimal'),
@@ -204,8 +204,8 @@ export const mysqlConvenienceScalarTypes = {
     ],
     choices: [
       {
-        when: { as: 'bigDecimal', storage: 'decimal' },
-        type: 'NumericBigDecimal',
+        when: { as: 'bigNumber', storage: 'decimal' },
+        type: 'NumericBigNumber',
         defaults: MYSQL_DECIMAL_DEFAULTS,
       },
       {

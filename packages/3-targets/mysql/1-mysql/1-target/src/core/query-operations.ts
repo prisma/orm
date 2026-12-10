@@ -3,7 +3,7 @@ import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import { numericOperationEntry } from '@internal/sql-relational-core/query-operations';
 import type { QueryOperationTypes } from '../types/operation-types';
 import {
-  MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID,
+  MYSQL_DECIMAL_BIGNUMBER_CODEC_ID,
   MYSQL_DECIMAL_CODEC_ID,
   MYSQL_DOUBLE_CODEC_ID,
 } from './codec-ids';
@@ -16,7 +16,7 @@ export function mysqlQueryOperations<CT extends CodecTypesBase>(): QueryOperatio
     divide: numericOperationEntry(
       (self, other) => new BinaryExpr('divide', self, other),
       (codecId) =>
-        codecId === MYSQL_DOUBLE_CODEC_ID || codecId === MYSQL_DECIMAL_BIGDECIMAL_CODEC_ID
+        codecId === MYSQL_DOUBLE_CODEC_ID || codecId === MYSQL_DECIMAL_BIGNUMBER_CODEC_ID
           ? codecId
           : MYSQL_DECIMAL_CODEC_ID,
     ),

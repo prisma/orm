@@ -1,4 +1,4 @@
-import { BigDecimal } from '@internal/mysql/runtime';
+import { BigNumber } from '@internal/mysql/runtime';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { withSeededDatabase } from '../live-database';
@@ -14,21 +14,21 @@ const pursesDatabase = [
 ] as const;
 
 const described = (value: unknown) =>
-  value instanceof BigDecimal ? { bigDecimal: value.toString() } : value;
+  value instanceof BigNumber ? { bigNumber: value.toFixed() } : value;
 
 const purse = (id: number, amount: string, code: string, walletId = 1) => ({
   id,
-  amount: new BigDecimal(amount),
+  amount: new BigNumber(amount),
   printed: '12.50',
-  code: new BigDecimal(code),
+  code: new BigNumber(code),
   walletId,
 });
 
-export function describeOrmBigDecimal(server: LiveServer): void {
-  describe(`${server.displayName} reads and writes a bare Decimal as a BigDecimal through the ORM`, {
+export function describeOrmBigNumber(server: LiveServer): void {
+  describe(`${server.displayName} reads and writes a bare Decimal as a BigNumber through the ORM`, {
     timeout: timeouts.databaseOperation,
   }, () => {
-    it('writes and reads a BigDecimal of 65 digits through a bare Decimal, and Decimal(as: string) as the text the server prints', async () => {
+    it('writes and reads a BigNumber of 65 digits through a bare Decimal, and Decimal(as: string) as the text the server prints', async () => {
       await withSeededDatabase(server, pursesDatabase, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Purse.createAll([
@@ -38,7 +38,7 @@ export function describeOrmBigDecimal(server: LiveServer): void {
         const rows = await db.orm.Purse.select('id', 'amount', 'printed', 'code')
           .orderBy((p) => p.id.asc())
           .all();
-        expectTypeOf(rows[0]?.amount).toEqualTypeOf<BigDecimal | undefined>();
+        expectTypeOf(rows[0]?.amount).toEqualTypeOf<BigNumber | undefined>();
         expectTypeOf(rows[0]?.printed).toEqualTypeOf<string | undefined>();
         expect(
           rows.map((row) => ({
@@ -50,22 +50,22 @@ export function describeOrmBigDecimal(server: LiveServer): void {
         ).toEqual([
           {
             id: 1,
-            amount: { bigDecimal: SIXTY_FIVE_DIGITS },
+            amount: { bigNumber: SIXTY_FIVE_DIGITS },
             printed: `12.5${'0'.repeat(29)}`,
-            code: { bigDecimal: '1.5' },
+            code: { bigNumber: '1.5' },
           },
           {
             id: 2,
-            amount: { bigDecimal: TWENTY_FIVE_DIGITS },
+            amount: { bigNumber: TWENTY_FIVE_DIGITS },
             printed: `12.5${'0'.repeat(29)}`,
-            code: { bigDecimal: '2.4' },
+            code: { bigNumber: '2.4' },
           },
         ]);
       });
     });
 
     it.each(['NaN', 'Infinity', '-Infinity'])(
-      'refuses to write %s, which a MySQL decimal does not hold, asking for a finite BigDecimal',
+      'refuses to write %s, which a MySQL decimal does not hold, asking for a finite BigNumber',
       async (value) => {
         await withSeededDatabase(server, pursesDatabase, async (url) => {
           await using db = server.client({ url, verifyContractSignature: false });
@@ -75,34 +75,34 @@ export function describeOrmBigDecimal(server: LiveServer): void {
             `Cannot write ${JSON.stringify(value)} to a mysql/decimal@1 value, which holds decimal text, such as "12.50".`,
           );
           await expect(
-            db.orm.Purse.create({ ...purse(1, '1', '1'), amount: new BigDecimal(value) }),
+            db.orm.Purse.create({ ...purse(1, '1', '1'), amount: new BigNumber(value) }),
           ).rejects.toThrow(
-            `Cannot write ${value} to a mysql/decimal-bigdecimal@1 value, which holds a finite decimal number: a MySQL decimal holds no NaN and no infinity.`,
+            `Cannot write ${value} to a mysql/decimal-bignumber@1 value, which holds a finite decimal number: a MySQL decimal holds no NaN and no infinity.`,
           );
         });
       },
     );
 
-    it('finds rows by a unique Decimal written as a BigDecimal, in concurrent lookups', async () => {
+    it('finds rows by a unique Decimal written as a BigNumber, in concurrent lookups', async () => {
       await withSeededDatabase(server, pursesDatabase, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Purse.createAll([purse(1, '1', '1.20'), purse(2, '2', '2.40')]);
         const found = await Promise.all([
-          db.orm.Purse.select('id', 'code').first({ code: new BigDecimal('1.2') }),
-          db.orm.Purse.select('id', 'code').first({ code: new BigDecimal('2.40') }),
-          db.orm.Purse.select('id', 'code').first({ code: new BigDecimal('7') }),
+          db.orm.Purse.select('id', 'code').first({ code: new BigNumber('1.2') }),
+          db.orm.Purse.select('id', 'code').first({ code: new BigNumber('2.40') }),
+          db.orm.Purse.select('id', 'code').first({ code: new BigNumber('7') }),
         ]);
         expect(
           found.map((row) => (row === null ? null : { id: row.id, code: described(row.code) })),
         ).toEqual([
-          { id: 1, code: { bigDecimal: '1.2' } },
-          { id: 2, code: { bigDecimal: '2.4' } },
+          { id: 1, code: { bigNumber: '1.2' } },
+          { id: 2, code: { bigNumber: '2.4' } },
           null,
         ]);
       });
     });
 
-    it('answers sum, min and max over a bare Decimal as a BigDecimal', async () => {
+    it('answers sum, min and max over a bare Decimal as a BigNumber', async () => {
       await withSeededDatabase(server, pursesDatabase, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Purse.createAll([
@@ -115,20 +115,20 @@ export function describeOrmBigDecimal(server: LiveServer): void {
           least: a.min('amount'),
           most: a.max('amount'),
         }));
-        expectTypeOf(totals.total).toEqualTypeOf<BigDecimal | null>();
+        expectTypeOf(totals.total).toEqualTypeOf<BigNumber | null>();
         expect({
           total: described(totals.total),
           least: described(totals.least),
           most: described(totals.most),
         }).toEqual({
-          total: { bigDecimal: `${'1'.repeat(34)}0.${'1'.repeat(29)}2` },
-          least: { bigDecimal: '-1' },
-          most: { bigDecimal: `${'1'.repeat(35)}.${'1'.repeat(30)}` },
+          total: { bigNumber: `${'1'.repeat(34)}0.${'1'.repeat(29)}2` },
+          least: { bigNumber: '-1' },
+          most: { bigNumber: `${'1'.repeat(35)}.${'1'.repeat(30)}` },
         });
       });
     });
 
-    it('reads a BigDecimal of 65 digits through an include', async () => {
+    it('reads a BigNumber of 65 digits through an include', async () => {
       await withSeededDatabase(server, pursesDatabase, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });
         await db.orm.Purse.createAll([purse(1, SIXTY_FIVE_DIGITS, '1'), purse(2, '0.5', '2', 2)]);
@@ -142,8 +142,8 @@ export function describeOrmBigDecimal(server: LiveServer): void {
             purses: wallet.purses.map((p) => ({ id: p.id, amount: described(p.amount) })),
           })),
         ).toEqual([
-          { id: 1, purses: [{ id: 1, amount: { bigDecimal: SIXTY_FIVE_DIGITS } }] },
-          { id: 2, purses: [{ id: 2, amount: { bigDecimal: '0.5' } }] },
+          { id: 1, purses: [{ id: 1, amount: { bigNumber: SIXTY_FIVE_DIGITS } }] },
+          { id: 2, purses: [{ id: 2, amount: { bigNumber: '0.5' } }] },
         ]);
       });
     });

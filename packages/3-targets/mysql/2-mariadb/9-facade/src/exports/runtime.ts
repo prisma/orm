@@ -7,7 +7,7 @@ export {
   type MysqlTransactionOptions as MariadbTransactionOptions,
   param,
 } from '@internal/mysql/runtime';
-export { BigDecimal } from '@internal/type-implementations/big-decimal';
+export { BigNumber } from '@internal/type-implementations/big-number';
 export {
   default,
   type MariadbClient,
