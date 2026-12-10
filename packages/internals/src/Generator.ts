@@ -84,11 +84,42 @@ export class JsonRpcGenerator extends Generator {
   }
 
   protected override async generateImpl(options: GeneratorOptions): Promise<void> {
-    await this.#generatorProcess.generate(options)
+    await this.#generatorProcess.generate(
+      this.manifest?.requiresDmmfSchema === false ? withoutDmmfSchema(options) : options,
+    )
   }
 
   override stop(): void {
     this.#generatorProcess.stop()
+  }
+}
+
+/**
+ * Returns a copy of the given generator options with `dmmf.schema` replaced
+ * by an empty schema of the same shape.
+ *
+ * Sending the full `dmmf.schema` to an out-of-process generator as a single
+ * JSON-RPC line fails with `RangeError: Invalid string length` once the
+ * serialized message exceeds V8's maximum string length (see #31306), which
+ * happens on schemas with a model with many relations because the size of
+ * `dmmf.schema.inputObjectTypes` grows with the square of the relation count.
+ * Generators that declared `requiresDmmfSchema: false` in their manifest do
+ * not use `dmmf.schema`, so it is safe to omit it for them.
+ */
+export function withoutDmmfSchema(options: GeneratorOptions): GeneratorOptions {
+  return {
+    ...options,
+    dmmf: {
+      ...options.dmmf,
+      schema: {
+        rootQueryType: options.dmmf.schema.rootQueryType,
+        rootMutationType: options.dmmf.schema.rootMutationType,
+        inputObjectTypes: { model: [], prisma: [] },
+        outputObjectTypes: { model: [], prisma: [] },
+        enumTypes: { model: [], prisma: [] },
+        fieldRefTypes: { prisma: [] },
+      },
+    },
   }
 }
 

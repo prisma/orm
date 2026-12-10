@@ -1,0 +1,12 @@
+datasource db {
+  provider = "sqlite"
+}
+
+generator gen {
+  provider = "no-dmmf-schema-generator"
+}
+
+model User {
+  id   Int    @id
+  name String
+}
