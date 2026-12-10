@@ -11,11 +11,13 @@ import {
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
+import { defaultForeignKeyName, defaultUniqueName } from '../default-constraint-names';
 import { postgresError } from '../errors';
 import { FULL_TEXT_INDEX_TYPE, fullTextIndexDefinitionOf } from '../full-text-index-definition';
 import { renderFullTextIndexDocument } from '../full-text-search-document';
 import { postgresAccessMethodOf } from '../index-types';
 import { setOwnEntry } from '../own-entry';
+import { storedIdentifier } from '../postgres-object-name';
 import type { PostgresRlsPolicy } from '../postgres-rls-policy';
 import type { PostgresContract } from '../postgres-schema';
 import { isPostgresSchema } from '../postgres-schema';
@@ -192,7 +194,10 @@ export function contractToPostgresDatabaseSchemaNode(
           referencedTable: fk.referencedTable,
           referencedColumns: fk.referencedColumns,
           referencedSchema: fk.referencedSchema ?? UNBOUND_NAMESPACE_ID,
-          ...ifDefined('name', fk.name),
+          name:
+            fk.name !== undefined
+              ? storedIdentifier(fk.name)
+              : defaultForeignKeyName(tableName, fk.columns),
           ...ifDefined('onDelete', fk.onDelete),
           ...ifDefined('onUpdate', fk.onUpdate),
           ...ifDefined('annotations', fk.annotations),
@@ -211,7 +216,10 @@ export function contractToPostgresDatabaseSchemaNode(
         (u) =>
           new SqlUniqueIR({
             columns: u.columns,
-            ...ifDefined('name', u.name),
+            name:
+              u.name !== undefined
+                ? storedIdentifier(u.name)
+                : defaultUniqueName(tableName, u.columns),
             ...ifDefined('annotations', u.annotations),
             dependsOn: columnDependsOn(ddlSchema, tableName, u.columns),
           }),

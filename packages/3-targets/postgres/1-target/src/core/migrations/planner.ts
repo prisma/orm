@@ -586,7 +586,8 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const calls = [
       ...statements.value.calls,
       ...renamePartition.kept.filter(beforeStructural),
-      ...ordered.structural,
+      ...ordered.structural.filter(beforeStructural),
+      ...ordered.structural.filter((call) => !beforeStructural(call)),
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
