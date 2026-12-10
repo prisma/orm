@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796112634294,
+  "lastUpdate": 1796923932152,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -465710,6 +465710,401 @@ window.BENCHMARK_DATA = {
             "range": "±0.87%",
             "unit": "ops/sec",
             "extra": "83 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "akanksha.k@adypu.edu.in",
+            "name": "Akanksha Sharma",
+            "username": "Maxiemad"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "02e21298cac8e44638489773422a24a99a7251c0",
+          "message": "fix(get-platform): detect Alpine-based distros through ID_LIKE (#31300)\n\nFixes #31281\n\n**Why**\n\n`parseDistro()` only maps `ID=alpine` to musl. Alpine-based images that\nset their own `ID` and declare `ID_LIKE=alpine` (Docker Hardened Images\ndid this for Alpine 3.24) fall through with no `targetDistro`, so Prisma\ndownloads and runs the glibc engines on a musl system and fails with\n`ENOENT`.\n\n**What changes**\n\n`ID_LIKE=alpine` now resolves to `targetDistro: 'musl'`, `familyDistro:\n'alpine'`, the same way `ID_LIKE=debian` already resolves to debian.\n`originalDistro` keeps the image's own `ID`.\n\n**Tests**\n\n- Added a `parseDistro` case with the DHI Alpine `os-release`. It fails\non `v7` and passes here. `vitest run` in `packages/get-platform` passes\n(49 tests); prettier and eslint are clean on the changed files.\n- End to end on `node:24-alpine` (arm64) with `/etc/os-release` replaced\nby `ID=\"dhi\"`, `ID_LIKE=\"alpine\"`: `prisma@7.10.1` installs\n`schema-engine-linux-arm64-openssl-3.0.x` and `prisma version` fails.\nWith `@prisma/get-platform` and the CLI built from this branch, the musl\nengine is installed and `prisma version` works.\n\n![before and\nafter](https://raw.githubusercontent.com/Maxiemad/orm/4a32f1a8bae3779c192faad765ad9e9a39de4ea2/alpine-id-like.png)\n\nI didn't have access to the real `dhi.io` images, so the end-to-end run\nuses a stock Alpine image with the DHI `os-release` values.\n\n**Where I looked**\n\n`parseDistro()` is the only place that reads `/etc/os-release`;\neverything else (`getBinaryTargetForCurrentPlatformInternal`, the libssl\nsearch paths) keys off the `targetDistro` / `familyDistro` it returns,\nso no other code needed changing.\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n* Improved platform detection for Alpine-based distributions, including\nDocker Hardened Images, so they’re correctly identified as using musl.\n\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\nSigned-off-by: Maxiemad <akanksha.k@adypu.edu.in>",
+          "timestamp": "2026-12-10T17:22:23Z",
+          "tree_id": "754394de0f18c733b9fece77388768210a17e493",
+          "url": "https://github.com/prisma/orm/commit/02e21298cac8e44638489773422a24a99a7251c0"
+        },
+        "date": 1796923898915,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 161851,
+            "range": "±1.81%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 145670,
+            "range": "±1.19%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 82513,
+            "range": "±0.63%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 85320,
+            "range": "±0.74%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 28958,
+            "range": "±0.43%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 1766567,
+            "range": "±0.40%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 155756,
+            "range": "±0.46%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 79155,
+            "range": "±0.12%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 1319,
+            "range": "±0.87%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 1.7,
+            "range": "±15.92%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 1.15,
+            "range": "±14.05%",
+            "unit": "ops/sec",
+            "extra": "11 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.0990343093872,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.73410415649414,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.49,
+            "range": "±13.19%",
+            "unit": "ops/sec",
+            "extra": "7 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 11224,
+            "range": "±18.03%",
+            "unit": "ops/sec",
+            "extra": "92 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 9145,
+            "range": "±0.34%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 2243,
+            "range": "±0.29%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 583335,
+            "range": "±1.31%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 291686,
+            "range": "±0.45%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 201532,
+            "range": "±1.41%",
+            "unit": "ops/sec",
+            "extra": "100 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 6420,
+            "range": "±2.59%",
+            "unit": "ops/sec",
+            "extra": "77 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 7199,
+            "range": "±1.49%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 6821,
+            "range": "±1.17%",
+            "unit": "ops/sec",
+            "extra": "79 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 6466,
+            "range": "±1.43%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 6749,
+            "range": "±0.57%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 7564,
+            "range": "±1.11%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 3987,
+            "range": "±1.08%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 3470,
+            "range": "±1.91%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 1864,
+            "range": "±1.49%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 1815,
+            "range": "±0.82%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 10942,
+            "range": "±1.10%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 5880,
+            "range": "±1.30%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 5833,
+            "range": "±1.04%",
+            "unit": "ops/sec",
+            "extra": "91 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 4494,
+            "range": "±1.31%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 5273,
+            "range": "±0.80%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "count all",
+            "value": 11718,
+            "range": "±1.34%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 9536,
+            "range": "±1.57%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 9224,
+            "range": "±0.69%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 9261,
+            "range": "±0.99%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 4508,
+            "range": "±1.37%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 2442,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 5944,
+            "range": "±1.63%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 8173,
+            "range": "±1.17%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 2185,
+            "range": "±1.70%",
+            "unit": "ops/sec",
+            "extra": "79 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 2312,
+            "range": "±1.17%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 1413,
+            "range": "±1.47%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 1857,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 1884,
+            "range": "±1.15%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 2759,
+            "range": "±1.49%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 4993,
+            "range": "±0.89%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
           }
         ]
       }
