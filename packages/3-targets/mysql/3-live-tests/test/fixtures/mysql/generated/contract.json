@@ -44,6 +44,10 @@
       "model": "Post",
       "namespace": "__unbound__"
     },
+    "Purse": {
+      "model": "Purse",
+      "namespace": "__unbound__"
+    },
     "Shelf": {
       "model": "Shelf",
       "namespace": "__unbound__"
@@ -58,6 +62,10 @@
     },
     "User": {
       "model": "User",
+      "namespace": "__unbound__"
+    },
+    "Wallet": {
+      "model": "Wallet",
       "namespace": "__unbound__"
     }
   },
@@ -727,6 +735,96 @@
               "table": "Post"
             }
           },
+          "Purse": {
+            "fields": {
+              "amount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                }
+              },
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/int@1",
+                  "kind": "scalar"
+                }
+              },
+              "printed": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/decimal@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                }
+              },
+              "walletId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/int@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "wallet": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "walletId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Wallet",
+                  "namespace": "__unbound__"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "amount": {
+                  "column": "amount"
+                },
+                "code": {
+                  "column": "code"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "printed": {
+                  "column": "printed"
+                },
+                "walletId": {
+                  "column": "walletId"
+                }
+              },
+              "namespaceId": "__unbound__",
+              "table": "Purse"
+            }
+          },
           "Shelf": {
             "fields": {
               "id": {
@@ -967,6 +1065,43 @@
               },
               "namespaceId": "__unbound__",
               "table": "User"
+            }
+          },
+          "Wallet": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mysql/int@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "purses": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "walletId"
+                  ]
+                },
+                "to": {
+                  "model": "Purse",
+                  "namespace": "__unbound__"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "__unbound__",
+              "table": "Wallet"
             }
           }
         }
@@ -1481,6 +1616,90 @@
               },
               "uniques": []
             },
+            "Purse": {
+              "columns": {
+                "amount": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "dataType": "mysql/decimal",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "code": {
+                  "codecId": "mysql/decimal-bignumber@1",
+                  "dataType": "mysql/decimal",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "id": {
+                  "codecId": "mysql/int@1",
+                  "dataType": "mysql/int",
+                  "nullable": false
+                },
+                "printed": {
+                  "codecId": "mysql/decimal@1",
+                  "dataType": "mysql/decimal",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "walletId": {
+                  "codecId": "mysql/int@1",
+                  "dataType": "mysql/int",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Purse_walletId_idx_2e003173"
+                  },
+                  "source": {
+                    "columns": [
+                      "walletId"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "Purse"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "Wallet"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "walletId"
+                  ],
+                  "name": "Purse_walletId_idx_2e003173",
+                  "prefix": "Purse_walletId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "code"
+                  ]
+                }
+              ]
+            },
             "Shelf": {
               "columns": {
                 "id": {
@@ -1658,6 +1877,23 @@
                   ]
                 }
               ]
+            },
+            "Wallet": {
+              "columns": {
+                "id": {
+                  "codecId": "mysql/int@1",
+                  "dataType": "mysql/int",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             }
           },
           "valueSet": {
@@ -1680,7 +1916,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "c4ed24209e54f200bcc05b72645c7b380c90775dcb270d9c5217e222034e366c"
+    "storageHash": "9f19ad0bb06adf0b484204667d0c1e6506c655622252c4e8f15357b613df6d40"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

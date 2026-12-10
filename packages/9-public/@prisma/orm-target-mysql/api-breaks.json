@@ -1868,8 +1868,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ee10f1e3b3b9861f",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "3bb7be8b2450b93f",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./adapter",
@@ -1877,8 +1877,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bd1f15e2de4ef8d1",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "dacde230c290841a",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./adapter/adapter",
@@ -1886,8 +1886,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ee10f1e3b3b9861f",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "3bb7be8b2450b93f",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./adapter/adapter",
@@ -1895,8 +1895,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bd1f15e2de4ef8d1",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "dacde230c290841a",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./adapter/control",
@@ -2588,8 +2588,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "12b1aa2da88bf411",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "31e55e68f89a0719",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target",
@@ -2615,8 +2615,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "12b1aa2da88bf411",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "31e55e68f89a0719",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target/codec-descriptor",
@@ -3254,7 +3254,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "466721d695a07418",
+    "fingerprint": "daf0125bc6657aee",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3263,7 +3263,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "466721d695a07418",
+    "fingerprint": "daf0125bc6657aee",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3290,7 +3290,25 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d9ecb9e2984f08e4",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "7ce520c0c5ac0063",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target",
+    "export": "mysqlScalarTypeConstructors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "fa39b8db04e9ff8d",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target/control",
+    "export": "mysqlScalarTypeConstructors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "fa39b8db04e9ff8d",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   }
 ]

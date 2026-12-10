@@ -1,3 +1,4 @@
+import { BigNumber } from '@internal/mysql/runtime';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { withSeededDatabase } from '../live-database';
@@ -8,6 +9,8 @@ const database = [
   "INSERT INTO `Task` VALUES (7, 'a', 'bug', NULL, NULL), (10, 'b', 'bug', 4, NULL)",
   'CREATE TABLE `Ledger` (`id` int NOT NULL, `wide` decimal(65,0) NOT NULL, `cents` decimal(10,2) NOT NULL, PRIMARY KEY (`id`))',
   "INSERT INTO `Ledger` VALUES (1, 10, '10.00')",
+  'CREATE TABLE `Purse` (`id` int NOT NULL, `amount` decimal(65,30) NOT NULL, `printed` decimal(65,30) NOT NULL, `code` decimal(10,2) NOT NULL, `walletId` int NOT NULL, PRIMARY KEY (`id`))',
+  "INSERT INTO `Purse` VALUES (1, 0, 0, '10.00', 1)",
 ] as const;
 
 export function describeArithmetic(server: LiveServer): void {
@@ -56,6 +59,21 @@ export function describeArithmetic(server: LiveServer): void {
           ],
           ledgers: [{ cents: '3.333333' }],
         });
+      });
+    });
+
+    it('divides a bare Decimal column to a BigNumber, as Decimal(as: string) divides to decimal text', async () => {
+      await withSeededDatabase(server, database, async (url) => {
+        await using db = server.client({ url, verifyContractSignature: false });
+        const purses = await db.query(
+          db.sql.Purse.select((f, fns) => ({
+            third: fns.divide(f.code, new BigNumber('3')),
+          })).build(),
+        );
+
+        expectTypeOf(purses).toEqualTypeOf<{ third: BigNumber }[]>();
+        expect(purses.map((row) => row.third.toFixed())).toEqual(['3.333333']);
+        expect(purses[0]?.third).toBeInstanceOf(BigNumber);
       });
     });
 

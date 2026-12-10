@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "arktype": "catalog:",
+    "bignumber.js": "11.1.5",
     "pathe": "^2.0.3",
     "temporal-spec": "1.0.1"
   },

@@ -108,7 +108,7 @@ An index's columns are bound to the alias of the proxy it was read from, so read
 The Postgres, SQLite and MySQL targets each add `fns.add`, `fns.subtract`, `fns.multiply` and `fns.divide`, and the SQLite and MySQL targets add `fns.integerDivide`; MariaDB uses MySQL's. A Postgres contract has them in its types without being emitted again, because it imports the Postgres target's operation types. A SQLite, MySQL or MariaDB contract emitted before this release does not have them in its types until it is emitted again. In the examples, `db` is a Prisma 8 client and `db.sql` its query builder. A column's codec is the type that identifies its values, such as `pg/int4@1`.
 
 - The first argument is a numeric column or expression: an integer, decimal or floating-point column, or a `BigInt` field, which is a 64-bit integer column.
-- The second argument is an expression of the same codec, or a plain value of the type that codec takes in a write: a `number` for an integer column, a decimal string for a decimal column.
+- The second argument is an expression of the same codec, or a plain value of the type that codec takes in a write: a `number` for an integer column; for a decimal column, a `BigNumber` when the field is a `Decimal` without `as`, and decimal text such as `'3'` when it is `Decimal(as: string)`.
 - `fns.add`, `fns.subtract` and `fns.multiply` return an expression of the first argument's codec, so the row reads the same TypeScript type as that column.
 - Every result is nullable when either argument is.
 - Each call renders in its own parentheses, so nested calls keep their grouping. Raw SQL passed as an operand of one is wrapped in parentheses too: `` fns.multiply(f.views, fns.raw`1 + 1`.returns('pg/int4@1')) `` renders `("post"."views" * (1 + 1))`.
@@ -133,13 +133,14 @@ What division returns depends on the database. On SQLite, MySQL and MariaDB, `fn
 |---|---|---|
 | Postgres | Any numeric column. Returns the first argument's codec, so two integers truncate: 100 / 3 reads 33. A `numeric` or floating-point column gives a fraction. An unbounded integer column (`pg/unboundedint@1`) returns a `numeric` (`pg/numeric@1`, read as a `string`), because Postgres divides it as a `numeric` and the quotient can have a fraction. | Does not exist. |
 | SQLite | Integer, `BigInt` and real columns. Casts the first argument to a real and returns a real (`number`): 10 / 3 reads 3.3333333333333335. | Integer and `BigInt` columns. Casts the divisor to an integer, because node:sqlite binds a JavaScript `number` as a real, and returns the first argument's codec: 10 / 3 reads 3. |
-| MySQL, MariaDB | Integer, `BigInt`, decimal and double columns. Returns a decimal, read as a `string`, or a double for a double column. | Integer and `BigInt` columns. Uses `DIV` and returns the first argument's codec: 10 DIV 3 reads 3. |
+| MySQL, MariaDB | Integer, `BigInt`, decimal and double columns. A decimal column's quotient reads as the column does: a `BigNumber` for a `Decimal` without `as`, decimal text for `Decimal(as: string)`. An integer or `BigInt` column's quotient is a decimal read as decimal text (a `string`), and a double column's is a double. | Integer and `BigInt` columns. Uses `DIV` and returns the first argument's codec: 10 DIV 3 reads 3. |
 
-On MySQL and MariaDB the scale of a quotient is the dividend's scale plus the server setting `div_precision_increment`, which is 4 by default:
+On MySQL and MariaDB the scale of a quotient is the dividend's scale plus the server setting `div_precision_increment`, which is 4 by default. In the examples, `BigNumber` is the class that `@prisma/orm-mysql/runtime` and `@prisma/orm-mariadb/runtime` export. A `BigNumber` keeps no trailing zeros, so its quotient prints without the zeros that pad the decimal text to that scale:
 
 ```typescript
 fns.divide(f.views, 3); // int column: 10 / 3 reads '3.3333'
-fns.divide(f.price, '3'); // decimal(10,2) column: 10.00 / 3 reads '3.333333'
+fns.divide(f.price, new BigNumber('3')); // Decimal without as, decimal(10,2): 10.00 / 3 reads the BigNumber 3.333333
+fns.divide(f.cents, '3'); // Decimal(as: string), decimal(10,2): 10.00 / 3 reads '3.333333'
 ```
 
 On a `BigInt` field, `fns.divide` keeps every digit of the integer part on MySQL and MariaDB, because the result is a decimal. On SQLite it returns a real, which is inexact above 2^53; `fns.integerDivide` is exact there.

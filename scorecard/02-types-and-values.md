@@ -17,7 +17,7 @@ Legend:
 | `Float` scalar | ✅ | 🟡 | ✅ | `test/e2e/framework/test/dml.test.ts` (`rating`); `test/integration/test/mongo/query-builder.test.ts` (`groups by category and sums prices`) |
 | `Boolean` scalar | ✅ | 🟡 | 🟡 | `test/e2e/framework/test/dml.test.ts` (`active`) |
 | `BigInt` scalar (64-bit; Postgres surfaced as string) | ✅ | 🟡 | — | `test/e2e/framework/test/dml.test.ts` (`big_count`) |
-| `Decimal` scalar (maps to string / text) | ✅ | 🟡 | — | `test/integration/test/scalar-lists/psl-list-roundtrip.integration.test.ts` (`DateTime[]/Bytes[]/Decimal[] … round-trip element values`) |
+| `Decimal` scalar (a `BigNumber` on Postgres and MongoDB, decimal text with `Decimal(as: string)` and on SQLite) | ✅ | 🟡 | ✅ | `test/integration/test/sql-orm-client/decimal-postgres.test.ts`; `test/integration/test/scalar-lists/psl-list-roundtrip.integration.test.ts` (`DateTime[]/Bytes[]/Decimal[] … round-trip element values`); `test/integration/test/mongo/bson-scalars/bson-scalars.big-number.test.ts` |
 | `DateTime` scalar | 🟡 | ✅ | 🟡 | `test/e2e/framework/test/sqlite/sql-builder.test.ts` (`datetime survives insert and select`) |
 | `Json` scalar (jsonb / json) | ✅ | ✅ | — | `test/e2e/framework/test/dml.test.ts` (`supports typed jsonb/json values`); `test/e2e/framework/test/sqlite/sql-builder.test.ts` (`json survives insert and select`) |
 | `Uint8Array` values nested in `Json` serialize as base64 | ❌ | 🟡 | — | `test/integration/test/ports/prisma/functional/issues-29267-uint8array-in-json/issues-29267-uint8array-in-json.test.ts` |
@@ -25,5 +25,5 @@ Legend:
 | `ObjectId` scalar (Mongo `_id`) | — | — | ✅ | `test/integration/test/mongo/orm.test.ts` |
 | Scalar-list columns (`String[]`, `Int[]`, …) | ✅ | — | ✅ | `test/integration/test/scalar-lists/orm-list-read.integration.test.ts`; `test/integration/test/scalar-lists/psl-list-mongo-parity.integration.test.ts` |
 | Value-object / composite (`type` block) round-trip | ✅ | 🟡 | ✅ | `test/integration/test/value-objects/value-objects.e2e.test.ts`; `test/integration/test/mongo/orm.test.ts` (`embedded documents appear in default results`) |
-| `Prisma.Decimal` precision-safe value object | ❌ | ❌ | — | |
+| `Prisma.Decimal` precision-safe value object | ❌ | ❌ | — | No `Prisma.Decimal`; a `Decimal` field on Postgres and MongoDB reads a `BigNumber` from `bignumber.js` instead (see the `Decimal` row) |
 | Int-overflow → clean error | ❌ | ❌ | — | |

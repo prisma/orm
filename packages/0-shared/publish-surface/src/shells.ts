@@ -362,6 +362,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/type-implementations',
           entry: 'type-implementations',
           subpaths: [
+            'big-number',
             'boolean',
             'date',
             'decimal',

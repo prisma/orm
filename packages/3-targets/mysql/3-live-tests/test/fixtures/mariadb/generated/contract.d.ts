@@ -17,7 +17,7 @@ import type {
 } from '@internal/mariadb/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c4ed24209e54f200bcc05b72645c7b380c90775dcb270d9c5217e222034e366c'>;
+  StorageHashBase<'9f19ad0bb06adf0b484204667d0c1e6506c655622252c4e8f15357b613df6d40'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'0e8ffed86522284e9c730b79f48c7d1dac389ab8d1782194341d688be0542cee'>;
@@ -71,6 +71,10 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
       readonly 'mysql/double@1': { readonly output: 'mysql/double@1'; readonly nullable: true };
       readonly 'mysql/enum@1': { readonly output: 'mysql/enum@1'; readonly nullable: true };
@@ -124,6 +128,10 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
       readonly 'mysql/double@1': { readonly output: 'mysql/double@1'; readonly nullable: true };
       readonly 'mysql/enum@1': { readonly output: 'mysql/enum@1'; readonly nullable: true };
@@ -161,6 +169,10 @@ export type AggregateTypes = {
       };
       readonly 'mysql/bigintnumber@1': {
         readonly output: 'mysql/bigintnumber@1';
+        readonly nullable: true;
+      };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
         readonly nullable: true;
       };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
@@ -330,6 +342,15 @@ export namespace Models {
     author: User;
     readonly [RelationKeys]?: 'author';
   };
+  export type Purse = {
+    amount: FieldOutputTypes['__unbound__']['Purse']['amount'];
+    code: FieldOutputTypes['__unbound__']['Purse']['code'];
+    id: FieldOutputTypes['__unbound__']['Purse']['id'];
+    printed: FieldOutputTypes['__unbound__']['Purse']['printed'];
+    walletId: FieldOutputTypes['__unbound__']['Purse']['walletId'];
+    wallet: Wallet;
+    readonly [RelationKeys]?: 'wallet';
+  };
   export type Shelf = {
     id: FieldOutputTypes['__unbound__']['Shelf']['id'];
     measures: Measure[];
@@ -356,6 +377,11 @@ export namespace Models {
     posts: Post[];
     readonly [RelationKeys]?: 'posts';
   };
+  export type Wallet = {
+    id: FieldOutputTypes['__unbound__']['Wallet']['id'];
+    purses: Purse[];
+    readonly [RelationKeys]?: 'purses';
+  };
   export type AnyTask = Bug | Feature;
 }
 
@@ -372,10 +398,12 @@ export declare const models: {
   Measure: Models.Measure;
   Note: Models.Note;
   Post: Models.Post;
+  Purse: Models.Purse;
   Shelf: Models.Shelf;
   Task: Models.Task;
   Tick: Models.Tick;
   User: Models.User;
+  Wallet: Models.Wallet;
   AnyTask: Models.AnyTask;
 };
 
@@ -815,6 +843,67 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly Purse: {
+              columns: {
+                readonly amount: {
+                  readonly dataType: 'mysql/decimal';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 65; readonly scale: 30 };
+                  readonly many: false;
+                };
+                readonly code: {
+                  readonly dataType: 'mysql/decimal';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'mysql/int';
+                  readonly codecId: 'mysql/int@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly printed: {
+                  readonly dataType: 'mysql/decimal';
+                  readonly codecId: 'mysql/decimal@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 65; readonly scale: 30 };
+                  readonly many: false;
+                };
+                readonly walletId: {
+                  readonly dataType: 'mysql/int';
+                  readonly codecId: 'mysql/int@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['code'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'Purse_walletId_idx_2e003173';
+                  readonly prefix: 'Purse_walletId_idx';
+                  readonly columns: readonly ['walletId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'Purse';
+                    readonly columns: readonly ['walletId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'Wallet';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Shelf: {
               columns: {
                 readonly id: {
@@ -944,6 +1033,20 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly Wallet: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'mysql/int';
+                  readonly codecId: 'mysql/int@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
           };
           readonly valueSet: {
             readonly Role: {
@@ -984,10 +1087,12 @@ type ContractBase = Omit<
     };
     readonly Note: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Note' };
     readonly Post: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
+    readonly Purse: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Purse' };
     readonly Shelf: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Shelf' };
     readonly Task: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
     readonly Tick: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Tick' };
     readonly User: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly Wallet: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Wallet' };
   };
   readonly domain: {
     readonly namespaces: {
@@ -1439,6 +1544,67 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Purse: {
+            readonly fields: {
+              readonly amount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
+                  readonly typeParams: { readonly precision: 65; readonly scale: 30 };
+                };
+              };
+              readonly code: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mysql/int@1' };
+              };
+              readonly printed: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'mysql/decimal@1';
+                  readonly typeParams: { readonly precision: 65; readonly scale: 30 };
+                };
+              };
+              readonly walletId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mysql/int@1' };
+              };
+            };
+            readonly relations: {
+              readonly wallet: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'Wallet';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['walletId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Purse';
+              readonly namespaceId: '__unbound__';
+              readonly fields: {
+                readonly amount: { readonly column: 'amount' };
+                readonly code: { readonly column: 'code' };
+                readonly id: { readonly column: 'id' };
+                readonly printed: { readonly column: 'printed' };
+                readonly walletId: { readonly column: 'walletId' };
+              };
+            };
+          };
           readonly Shelf: {
             readonly fields: {
               readonly id: {
@@ -1608,6 +1774,32 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly role: { readonly column: 'role' };
               };
+            };
+          };
+          readonly Wallet: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mysql/int@1' };
+              };
+            };
+            readonly relations: {
+              readonly purses: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'Purse';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['walletId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Wallet';
+              readonly namespaceId: '__unbound__';
+              readonly fields: { readonly id: { readonly column: 'id' } };
             };
           };
         };

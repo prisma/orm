@@ -21,6 +21,7 @@
   "dependencies": {
     "@types/node": "catalog:",
     "arktype": "catalog:",
+    "bignumber.js": "11.1.5",
     "pathe": "^2.0.3",
     "pg-connection-string": "^2.14.0",
     "temporal-spec": "1.0.1",

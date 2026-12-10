@@ -68,6 +68,7 @@ export type {
   FullTextRankOptions,
   TsqueryArgument,
 } from '@internal/target-postgres/operation-types';
+export type { BigNumber } from '@internal/type-implementations/big-number';
 export type { Temporal } from 'temporal-spec';
 export {
   postgres15,

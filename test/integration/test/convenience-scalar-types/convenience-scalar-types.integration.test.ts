@@ -34,8 +34,10 @@ const rows: readonly (readonly [convenience: string, explicit: string])[] = [
   ['BigInt(storage: numeric)', 'NumericBigInt'],
   ['Float', 'Float8'],
   ['Float(storage: float4)', 'Float4'],
-  ['Decimal', 'NumericString'],
-  ['Decimal(precision: 10, scale: 2)', 'NumericString(10, 2)'],
+  ['Decimal', 'NumericBigNumber'],
+  ['Decimal(precision: 10, scale: 2)', 'NumericBigNumber(10, 2)'],
+  ['Decimal(as: string)', 'NumericString'],
+  ['Decimal(as: string, precision: 10, scale: 2)', 'NumericString(10, 2)'],
   ['String', 'Text'],
   ['String(storage: varchar)', 'Varchar'],
   ['String(storage: varchar, length: 12)', 'Varchar(12)'],
@@ -89,7 +91,7 @@ model Account {
   visits  Int2                 @default(0)
   balance Int8BigInt           @default(0)
   rank    Int8Number
-  price   NumericString(10, 2) @default(1.50)
+  price   NumericBigNumber(10, 2) @default(1.50)
   name    Text
   code    Code
   ratio   Float8
@@ -150,7 +152,7 @@ model Account {
     ['Int(storage: int8)', 'Argument \\"storage\\" of Int is int8; write one of: int4, int2.'],
     [
       'Decimal(10, 2)',
-      'type \\"Decimal\\" argument #1 is 10, but argument \\"storage\\" takes one of these names, written without quotes: numeric.',
+      'type \\"Decimal\\" argument #1 is 10, but argument \\"as\\" takes one of these names, written without quotes: bigNumber, string.',
     ],
   ])('refuses %s at the argument', async (written, message) => {
     await expect(readPsl(model(`value ${written}`))).rejects.toThrow(message);

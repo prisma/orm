@@ -15,10 +15,12 @@ test('each scalar convenience call has the type of the explicit type helper it c
     expectTypeOf(type.Int8Number().codecId).toEqualTypeOf<'mysql/bigintnumber@1'>();
     expectTypeOf(type.Float8().codecId).toEqualTypeOf<'mysql/double@1'>();
     expectTypeOf(type.NumericString().codecId).toEqualTypeOf<'mysql/decimal@1'>();
-    expectTypeOf(type.Decimal().codecId).toEqualTypeOf<'mysql/decimal@1'>();
+    expectTypeOf(type.NumericBigNumber().codecId).toEqualTypeOf<'mysql/decimal-bignumber@1'>();
+    expectTypeOf(type.Decimal().codecId).toEqualTypeOf<'mysql/decimal-bignumber@1'>();
     expectTypeOf(
       type.Decimal({ precision: 10, scale: 2 }).codecId,
-    ).toEqualTypeOf<'mysql/decimal@1'>();
+    ).toEqualTypeOf<'mysql/decimal-bignumber@1'>();
+    expectTypeOf(type.Decimal({ as: 'string' }).codecId).toEqualTypeOf<'mysql/decimal@1'>();
     expectTypeOf(type.Varchar(40).codecId).toEqualTypeOf<'sql/varchar@1'>();
     expectTypeOf(type.String().codecId).toEqualTypeOf<'sql/varchar@1'>();
     expectTypeOf(type.String({ length: 40 }).codecId).toEqualTypeOf<'sql/varchar@1'>();

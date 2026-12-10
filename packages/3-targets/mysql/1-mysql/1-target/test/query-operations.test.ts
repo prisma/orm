@@ -7,6 +7,7 @@ type Numeric = { input: number; output: number; traits: 'equality' | 'order' | '
 type CT = {
   'mysql/int@1': Numeric;
   'mysql/decimal@1': Numeric;
+  'mysql/decimal-bignumber@1': Numeric;
   'mysql/double@1': Numeric;
 };
 
@@ -59,6 +60,14 @@ describe('the MySQL arithmetic operations', () => {
       'mysql/decimal@1',
       operations.divide,
       operations.divide.impl(column('mysql/decimal@1'), 3),
+    ],
+    [
+      'divide',
+      'divide',
+      'mysql/decimal-bignumber@1',
+      'mysql/decimal-bignumber@1',
+      operations.divide,
+      operations.divide.impl(column('mysql/decimal-bignumber@1'), 3),
     ],
     [
       'divide',
