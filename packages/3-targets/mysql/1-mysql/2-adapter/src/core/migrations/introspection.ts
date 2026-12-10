@@ -92,7 +92,6 @@ export type ReadLiteralDefault = (
 const PRIMARY_INDEX = 'PRIMARY';
 
 const REFERENTIAL_ACTIONS: Readonly<Record<string, SqlReferentialAction>> = {
-  RESTRICT: 'restrict',
   CASCADE: 'cascade',
   'SET NULL': 'setNull',
   'SET DEFAULT': 'setDefault',
@@ -108,10 +107,13 @@ function defineOwn<Value>(target: Record<string, Value>, key: string, value: Val
   });
 }
 
-/** A rule `REFERENTIAL_CONSTRAINTS` reports, with `NO ACTION`, MySQL's default, as no action at all. */
+/**
+ * A rule `REFERENTIAL_CONSTRAINTS` reports, with `NO ACTION`, MySQL's default, as no action at all. `RESTRICT` reads
+ * the same: InnoDB enforces it as `NO ACTION`, and MariaDB reports a foreign key declared with no action as `RESTRICT`.
+ */
 function referentialAction(rule: string): SqlReferentialAction | undefined {
   const normalized = rule.toUpperCase();
-  if (normalized === 'NO ACTION') return undefined;
+  if (normalized === 'NO ACTION' || normalized === 'RESTRICT') return undefined;
   const action = REFERENTIAL_ACTIONS[normalized];
   if (action === undefined) {
     throw structuredError(
