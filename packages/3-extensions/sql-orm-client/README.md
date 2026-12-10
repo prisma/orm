@@ -185,12 +185,11 @@ These are type errors:
 - in `updateFirst`, a relation set to a value that is not a callback, such as `{ comments: 1 }`;
 - an expression whose type marks it as a list (`many: true`) for a field that is not a list;
 - a relation's `count()`, such as `{ views: p.comments.count() }`, which is [an ordering value for `orderBy`](#ordering-by-a-relation), not an expression;
-- an operation of the target or an extension called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;
 - the discriminator, the field whose value names a polymorphic model's variant. It is also refused at run time with `ORM.FIELD_IMMUTABLE`, as in the object form.
 
 These are not checked:
 
-- the values of an expression that has no input type, such as `fns.raw` or the result of an `fns` function: only its codec and nullability are checked;
+- the values of an expression that has no input type, such as `fns.raw`, the result of an `fns` function or the result of an operation called on a field: only its codec and nullability are checked;
 - the parameters of a column type, such as a length, a precision or a vector dimension, are not compared; the database's own assignment rules apply;
 - `.returns(...)` declares a codec, and the declared codec is not compared with whether the field is a list, so an `fns.raw` that declares the element codec of a list field is accepted for that field; Postgres, the only target with list fields, then decides whether the value the SQL produces fits the column;
 - a comparison, or a combination of comparisons and Boolean fields with `and`, `or` and `not`, is accepted for a list field of the boolean codec, such as a `Boolean[]` field, as for a Boolean field; Postgres then decides whether the single boolean fits the column.
