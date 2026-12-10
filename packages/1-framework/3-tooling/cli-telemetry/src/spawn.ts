@@ -103,6 +103,11 @@ export function runTelemetry(inputs: RunTelemetryInputs): TelemetryRunOutcome {
       detached: true,
       stdio: ['pipe', 'ignore', 'ignore', 'ipc'],
     });
+    child.on('error', (err) => {
+      if (process.env['PRISMA_DEBUG'] === '1') {
+        process.stderr.write(`[cli-telemetry] parent child error: ${String(err)}\n`);
+      }
+    });
     child.send(payload, (err) => {
       if (err !== null && process.env['PRISMA_DEBUG'] === '1') {
         process.stderr.write(`[cli-telemetry] parent send error: ${String(err)}\n`);
