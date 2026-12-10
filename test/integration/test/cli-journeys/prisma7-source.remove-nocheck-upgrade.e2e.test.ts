@@ -3,8 +3,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { computeStorageHash } from '@internal/contract/hashing';
-import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
+import { normalizeSqlStorage } from '@prisma/orm-family-sql/contract/normal-form';
+import { computeStorageHash } from '@prisma/orm-framework/contract/hashing';
 import { withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
