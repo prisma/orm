@@ -14,7 +14,7 @@
  */
 
 import type { PgInterval } from '@internal/target-postgres/codecs';
-import { BigDecimal } from '@internal/type-implementations/big-decimal';
+import { BigNumber } from '@internal/type-implementations/big-number';
 import type { PostgresCodecConformanceCase } from '../../src/index';
 
 /** Spells out an interval's three fields so a case reads as the value it is. */
@@ -25,9 +25,9 @@ const interval = (fields: Partial<PgInterval>): PgInterval => ({
   ...fields,
 });
 
-const bigDecimalsEqual = (roundTripped: unknown, value: unknown): boolean =>
-  roundTripped instanceof BigDecimal &&
-  value instanceof BigDecimal &&
+const bigNumbersEqual = (roundTripped: unknown, value: unknown): boolean =>
+  roundTripped instanceof BigNumber &&
+  value instanceof BigNumber &&
   roundTripped.toString() === value.toString();
 
 const instantsEqual = (roundTripped: unknown, value: unknown): boolean =>
@@ -182,46 +182,46 @@ export const postgresConformanceCases: readonly PostgresCodecConformanceCase[] =
     value: '1234567890.12345678901234567890',
   },
   {
-    codecId: 'pg/numeric-bigdecimal@1',
+    codecId: 'pg/numeric-bignumber@1',
     label: 'representable decimal',
-    value: new BigDecimal('1.5'),
-    valueEquality: bigDecimalsEqual,
-    projectionEquality: bigDecimalsEqual,
+    value: new BigNumber('1.5'),
+    valueEquality: bigNumbersEqual,
+    projectionEquality: bigNumbersEqual,
   },
   {
-    codecId: 'pg/numeric-bigdecimal@1',
+    codecId: 'pg/numeric-bignumber@1',
     label: 'not a number',
-    value: new BigDecimal('NaN'),
-    valueEquality: bigDecimalsEqual,
-    projectionEquality: bigDecimalsEqual,
+    value: new BigNumber('NaN'),
+    valueEquality: bigNumbersEqual,
+    projectionEquality: bigNumbersEqual,
   },
   {
-    codecId: 'pg/numeric-bigdecimal@1',
+    codecId: 'pg/numeric-bignumber@1',
     label: 'positive infinity',
-    value: new BigDecimal('Infinity'),
-    valueEquality: bigDecimalsEqual,
-    projectionEquality: bigDecimalsEqual,
+    value: new BigNumber('Infinity'),
+    valueEquality: bigNumbersEqual,
+    projectionEquality: bigNumbersEqual,
   },
   {
-    codecId: 'pg/numeric-bigdecimal@1',
+    codecId: 'pg/numeric-bignumber@1',
     label: 'negative infinity',
-    value: new BigDecimal('-Infinity'),
-    valueEquality: bigDecimalsEqual,
-    projectionEquality: bigDecimalsEqual,
+    value: new BigNumber('-Infinity'),
+    valueEquality: bigNumbersEqual,
+    projectionEquality: bigNumbersEqual,
   },
   {
-    codecId: 'pg/numeric-bigdecimal@1',
+    codecId: 'pg/numeric-bignumber@1',
     label: 'a hundred significant digits',
-    value: new BigDecimal(`${'9'.repeat(60)}.${'1'.repeat(40)}`),
-    valueEquality: bigDecimalsEqual,
-    projectionEquality: bigDecimalsEqual,
+    value: new BigNumber(`${'9'.repeat(60)}.${'1'.repeat(40)}`),
+    valueEquality: bigNumbersEqual,
+    projectionEquality: bigNumbersEqual,
   },
   {
-    codecId: 'pg/numeric-bigdecimal@1',
+    codecId: 'pg/numeric-bignumber@1',
     label: 'a value smaller than any double denotes exactly',
-    value: new BigDecimal('-0.000000000000000000000000000001'),
-    valueEquality: bigDecimalsEqual,
-    projectionEquality: bigDecimalsEqual,
+    value: new BigNumber('-0.000000000000000000000000000001'),
+    valueEquality: bigNumbersEqual,
+    projectionEquality: bigNumbersEqual,
   },
   {
     codecId: 'pg/unboundedint@1',
@@ -767,7 +767,7 @@ export const postgresConformanceCases: readonly PostgresCodecConformanceCase[] =
     nullValue: true,
   },
   {
-    codecId: 'pg/numeric-bigdecimal@1',
+    codecId: 'pg/numeric-bignumber@1',
     label: 'null',
     value: undefined,
     nullValue: true,

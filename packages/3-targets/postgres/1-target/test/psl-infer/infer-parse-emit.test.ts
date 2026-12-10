@@ -154,14 +154,14 @@ describe('Postgres PSL inference round trip', () => {
                 many: false,
               },
               amount: {
-                codecId: 'pg/numeric-bigdecimal@1',
+                codecId: 'pg/numeric-bignumber@1',
                 dataType: 'pg/numeric',
                 nullable: false,
                 many: false,
                 typeParams: { precision: 10, scale: 2 },
               },
               bare_amount: {
-                codecId: 'pg/numeric-bigdecimal@1',
+                codecId: 'pg/numeric-bignumber@1',
                 dataType: 'pg/numeric',
                 nullable: false,
                 many: false,

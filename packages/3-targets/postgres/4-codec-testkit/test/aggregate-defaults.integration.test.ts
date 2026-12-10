@@ -22,7 +22,7 @@ import {
   postgresCodecDescriptorRegistry,
   postgresCodecRegistry,
 } from '@internal/target-postgres/codecs';
-import { BigDecimal } from '@internal/type-implementations/big-decimal';
+import { BigNumber } from '@internal/type-implementations/big-number';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { typeTextOf } from './aggregate-matrix';
@@ -116,8 +116,8 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
       'sum(pg/int8number@1)': output('sum', 'pg/int8number@1'),
       'sum(pg/unboundedint@1)': output('sum', 'pg/unboundedint@1'),
       'sum(pg/numeric@1)': output('sum', 'pg/numeric@1'),
-      'sum(pg/numeric-bigdecimal@1)': output('sum', 'pg/numeric-bigdecimal@1'),
-      'sumBigInt(pg/numeric-bigdecimal@1)': output('sumBigInt', 'pg/numeric-bigdecimal@1'),
+      'sum(pg/numeric-bignumber@1)': output('sum', 'pg/numeric-bignumber@1'),
+      'sumBigInt(pg/numeric-bignumber@1)': output('sumBigInt', 'pg/numeric-bignumber@1'),
       'sum(pg/float4@1)': output('sum', 'pg/float4@1'),
       'sum(pg/float8@1)': output('sum', 'pg/float8@1'),
       'sum(pg/interval@1)': output('sum', 'pg/interval@1'),
@@ -132,7 +132,7 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
       'avg(pg/int8number@1)': output('avg', 'pg/int8number@1'),
       'avg(pg/unboundedint@1)': output('avg', 'pg/unboundedint@1'),
       'avg(pg/numeric@1)': output('avg', 'pg/numeric@1'),
-      'avg(pg/numeric-bigdecimal@1)': output('avg', 'pg/numeric-bigdecimal@1'),
+      'avg(pg/numeric-bignumber@1)': output('avg', 'pg/numeric-bignumber@1'),
       'avg(pg/float4@1)': output('avg', 'pg/float4@1'),
       'avg(pg/interval@1)': output('avg', 'pg/interval@1'),
       'avg(pg/interval-string@1)': output('avg', 'pg/interval-string@1'),
@@ -140,10 +140,10 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
       'avgDecimal(pg/int8@1)': output('avgDecimal', 'pg/int8@1'),
       'avgDecimal(pg/unboundedint@1)': output('avgDecimal', 'pg/unboundedint@1'),
       'avgDecimal(pg/numeric@1)': output('avgDecimal', 'pg/numeric@1'),
-      'avgDecimal(pg/numeric-bigdecimal@1)': output('avgDecimal', 'pg/numeric-bigdecimal@1'),
+      'avgDecimal(pg/numeric-bignumber@1)': output('avgDecimal', 'pg/numeric-bignumber@1'),
       'min(pg/int4@1)': output('min', 'pg/int4@1'),
-      'min(pg/numeric-bigdecimal@1)': output('min', 'pg/numeric-bigdecimal@1'),
-      'max(pg/numeric-bigdecimal@1)': output('max', 'pg/numeric-bigdecimal@1'),
+      'min(pg/numeric-bignumber@1)': output('min', 'pg/numeric-bignumber@1'),
+      'max(pg/numeric-bignumber@1)': output('max', 'pg/numeric-bignumber@1'),
       'max(pg/int8number@1)': output('max', 'pg/int8number@1'),
     }).toEqual({
       'count()': 'pg/int8number@1',
@@ -156,8 +156,8 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
       'sum(pg/int8number@1)': 'pg/int8number@1',
       'sum(pg/unboundedint@1)': 'pg/unboundedint@1',
       'sum(pg/numeric@1)': 'pg/numeric@1',
-      'sum(pg/numeric-bigdecimal@1)': 'pg/numeric-bigdecimal@1',
-      'sumBigInt(pg/numeric-bigdecimal@1)': undefined,
+      'sum(pg/numeric-bignumber@1)': 'pg/numeric-bignumber@1',
+      'sumBigInt(pg/numeric-bignumber@1)': undefined,
       'sum(pg/float4@1)': 'pg/float4@1',
       'sum(pg/float8@1)': 'pg/float8@1',
       'sum(pg/interval@1)': 'pg/interval@1',
@@ -172,7 +172,7 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
       'avg(pg/int8number@1)': 'pg/float8@1',
       'avg(pg/unboundedint@1)': 'pg/float8@1',
       'avg(pg/numeric@1)': 'pg/numeric@1',
-      'avg(pg/numeric-bigdecimal@1)': 'pg/numeric-bigdecimal@1',
+      'avg(pg/numeric-bignumber@1)': 'pg/numeric-bignumber@1',
       'avg(pg/float4@1)': 'pg/float8@1',
       'avg(pg/interval@1)': 'pg/interval@1',
       'avg(pg/interval-string@1)': 'pg/interval-string@1',
@@ -180,10 +180,10 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
       'avgDecimal(pg/int8@1)': 'pg/numeric@1',
       'avgDecimal(pg/unboundedint@1)': 'pg/numeric@1',
       'avgDecimal(pg/numeric@1)': 'pg/numeric@1',
-      'avgDecimal(pg/numeric-bigdecimal@1)': 'pg/numeric@1',
+      'avgDecimal(pg/numeric-bignumber@1)': 'pg/numeric@1',
       'min(pg/int4@1)': 'pg/int4@1',
-      'min(pg/numeric-bigdecimal@1)': 'pg/numeric-bigdecimal@1',
-      'max(pg/numeric-bigdecimal@1)': 'pg/numeric-bigdecimal@1',
+      'min(pg/numeric-bignumber@1)': 'pg/numeric-bignumber@1',
+      'max(pg/numeric-bignumber@1)': 'pg/numeric-bignumber@1',
       'max(pg/int8number@1)': 'pg/int8number@1',
     });
   });
@@ -347,18 +347,18 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
   );
 
   it(
-    'answers sum, avg, min and max over a BigDecimal column as a BigDecimal, and avgDecimal as decimal text',
+    'answers sum, avg, min and max over a BigNumber column as a BigNumber, and avgDecimal as decimal text',
     async () => {
       await withColumnOf(
-        'pg/numeric-bigdecimal@1',
+        'pg/numeric-bignumber@1',
         ['12345678901234567890.123456789', '0.000000000000000000000000000001', '-1'],
         async () => {
           const read = async (operation: string) => {
-            const { wire, codec, codecId } = await aggregate(operation, 'pg/numeric-bigdecimal@1');
+            const { wire, codec, codecId } = await aggregate(operation, 'pg/numeric-bignumber@1');
             const value: unknown = await codec.fromWire(wire, {});
             return {
               codecId,
-              instanceOfBigDecimal: value instanceof BigDecimal,
+              instanceOfBigNumber: value instanceof BigNumber,
               text: String(value),
             };
           };
@@ -371,24 +371,24 @@ describe('PostgreSQL aggregate defaults', { concurrent: false }, () => {
             avgDecimal: await read('avgDecimal'),
           }).toEqual({
             sum: {
-              codecId: 'pg/numeric-bigdecimal@1',
-              instanceOfBigDecimal: true,
+              codecId: 'pg/numeric-bignumber@1',
+              instanceOfBigNumber: true,
               text: '12345678901234567889.123456789000000000000000000001',
             },
             avg: {
-              codecId: 'pg/numeric-bigdecimal@1',
-              instanceOfBigDecimal: true,
+              codecId: 'pg/numeric-bignumber@1',
+              instanceOfBigNumber: true,
               text: '4115226300411522629.707818929666666666666666666667',
             },
-            min: { codecId: 'pg/numeric-bigdecimal@1', instanceOfBigDecimal: true, text: '-1' },
+            min: { codecId: 'pg/numeric-bignumber@1', instanceOfBigNumber: true, text: '-1' },
             max: {
-              codecId: 'pg/numeric-bigdecimal@1',
-              instanceOfBigDecimal: true,
+              codecId: 'pg/numeric-bignumber@1',
+              instanceOfBigNumber: true,
               text: '12345678901234567890.123456789',
             },
             avgDecimal: {
               codecId: 'pg/numeric@1',
-              instanceOfBigDecimal: false,
+              instanceOfBigNumber: false,
               text: '4115226300411522629.707818929666666666666666666667',
             },
           });

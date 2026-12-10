@@ -139,26 +139,14 @@ export function errorTemporalWrongType(
   );
 }
 
-export function errorBigDecimalWrongType(codecId: string, received: string): StructuredError {
+export function errorBigNumberWrongType(codecId: string, received: string): StructuredError {
   return postgresError(
     'RUNTIME.ENCODE_FAILED',
-    `Codec '${codecId}' writes a BigDecimal, but received ${received}.`,
+    `Codec '${codecId}' writes a BigNumber, but received ${received}.`,
     {
-      why: 'The codec writes the decimal text a BigDecimal prints, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
-      fix: 'Pass a BigDecimal imported from @prisma/orm-postgres/runtime, such as new BigDecimal("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+      why: 'The codec writes the decimal text a BigNumber prints, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
+      fix: 'Pass a BigNumber imported from @prisma/orm-postgres/runtime, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
       meta: { codecId, received },
-    },
-  );
-}
-
-export function errorBigDecimalOfAnotherCopy(codecId: string): StructuredError {
-  return postgresError(
-    'RUNTIME.ENCODE_FAILED',
-    `Codec '${codecId}' received a BigDecimal from another installed copy of @formatjs/bigdecimal than the one Prisma reads and writes.`,
-    {
-      why: 'Each installed copy of @formatjs/bigdecimal has its own BigDecimal class, and Prisma writes only values of the class it reads values as, so a read value and a written value compare and calculate together.',
-      fix: 'Import BigDecimal from @prisma/orm-postgres/runtime and make the value with it.',
-      meta: { codecId },
     },
   );
 }

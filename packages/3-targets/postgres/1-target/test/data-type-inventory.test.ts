@@ -44,7 +44,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   'pg/int8@1': 'pg/int8',
   'pg/int8number@1': 'pg/int8',
   'pg/numeric@1': 'pg/numeric',
-  'pg/numeric-bigdecimal@1': 'pg/numeric',
+  'pg/numeric-bignumber@1': 'pg/numeric',
   'pg/unboundedint@1': 'pg/numeric',
   'pg/float4@1': 'pg/float4',
   'pg/float8@1': 'pg/float8',

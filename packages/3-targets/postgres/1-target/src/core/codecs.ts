@@ -50,11 +50,10 @@ import {
   sqlTextDescriptor,
   sqlVarcharDescriptor,
 } from '@internal/sql-relational-core/ast';
-import { BigDecimal, bigDecimalToText } from '@internal/type-implementations/big-decimal';
+import { BigNumber } from '@internal/type-implementations/big-number';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
+import { describeValue } from '@internal/type-implementations/temporal-text';
 import { blindCast } from '@internal/utils/casts';
-import { InvariantError } from '@internal/utils/invariant-error';
-import type { FutureCase } from '@internal/utils/types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { definePostgresCodecs, PostgresCodecDescriptor, postgresCodec } from './codec-descriptor';
 import {
@@ -98,7 +97,7 @@ import {
   PG_JSON_CODEC_ID,
   PG_JSONB_CODEC_ID,
   PG_MONEY_CODEC_ID,
-  PG_NUMERIC_BIGDECIMAL_CODEC_ID,
+  PG_NUMERIC_BIGNUMBER_CODEC_ID,
   PG_NUMERIC_CODEC_ID,
   PG_OID_CODEC_ID,
   PG_TEXT_ARRAY_CODEC_ID,
@@ -149,12 +148,7 @@ import {
 } from './data-types';
 import { pgTimestampDateDescriptor, pgTimestamptzDateDescriptor } from './date-codecs';
 import { type DateTimeWireReading, storedTextFromWire } from './date-time-wire-text';
-import {
-  errorBigDecimalOfAnotherCopy,
-  errorBigDecimalWrongType,
-  errorLcMonetaryNotC,
-  postgresError,
-} from './errors';
+import { errorBigNumberWrongType, errorLcMonetaryNotC, postgresError } from './errors';
 import { pgIntervalStringDescriptor } from './interval-string-codec';
 import { parsePostgresListText } from './list-decoder';
 import { DEFAULT_NAMESPACE_ID } from './namespace-ids';
@@ -909,67 +903,56 @@ export const pgNumericColumn = (params: NumericParams = {}) =>
 pgNumericColumn satisfies ColumnHelperFor<PgNumericDescriptor>;
 pgNumericColumn satisfies ColumnHelperForStrict<PgNumericDescriptor>;
 
-function numericBigDecimalText(value: BigDecimal): string {
-  const written = bigDecimalToText(value);
-  switch (written.kind) {
-    case 'text':
-      return written.text;
-    case 'another-copy':
-      throw errorBigDecimalOfAnotherCopy(PG_NUMERIC_BIGDECIMAL_CODEC_ID);
-    case 'wrong-type':
-      throw errorBigDecimalWrongType(PG_NUMERIC_BIGDECIMAL_CODEC_ID, written.received);
-    default: {
-      const later: FutureCase = written.kind;
-      throw new InvariantError(`bigDecimalToText returned a result of kind "${later}".`);
-    }
-  }
+function numericBigNumberText(value: BigNumber): string {
+  if (value instanceof BigNumber) return value.toFixed();
+  throw errorBigNumberWrongType(PG_NUMERIC_BIGNUMBER_CODEC_ID, describeValue(value));
 }
 
-export class PgNumericBigDecimalCodec extends CodecImpl<
-  typeof PG_NUMERIC_BIGDECIMAL_CODEC_ID,
+export class PgNumericBigNumberCodec extends CodecImpl<
+  typeof PG_NUMERIC_BIGNUMBER_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
   string | number,
-  BigDecimal
+  BigNumber
 > {
-  async toWire(value: BigDecimal, _ctx: CodecCallContext): Promise<string> {
-    return numericBigDecimalText(value);
+  async toWire(value: BigNumber, _ctx: CodecCallContext): Promise<string> {
+    return numericBigNumberText(value);
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<BigDecimal> {
-    return new BigDecimal(pgNumericDecode(wire));
+  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<BigNumber> {
+    return new BigNumber(pgNumericDecode(wire));
   }
-  fromDataTypeValue(value: DataTypeValue<string>): BigDecimal {
-    return new BigDecimal(value.value);
+  fromDataTypeValue(value: DataTypeValue<string>): BigNumber {
+    return new BigNumber(value.value);
   }
-  toDataTypeValue(input: BigDecimal): DataTypeValue {
-    return this.dataTypeValueOf(numericJson(numericBigDecimalText(input)));
+  toDataTypeValue(input: BigNumber): DataTypeValue {
+    return this.dataTypeValueOf(numericJson(numericBigNumberText(input)));
   }
 }
 
-export class PgNumericBigDecimalDescriptor extends PostgresCodecDescriptor<NumericParams> {
+export class PgNumericBigNumberDescriptor extends PostgresCodecDescriptor<NumericParams> {
   override readonly jsonType = 'string' as const;
   protected override jsonProjection(expression: ProjectionExpr): ProjectionExpr {
     return decimalTextJsonProjection(expression);
   }
   override readonly dataType = pgNumeric.id;
-  override readonly codecId = PG_NUMERIC_BIGDECIMAL_CODEC_ID;
+  override readonly codecId = PG_NUMERIC_BIGNUMBER_CODEC_ID;
   override readonly traits = ['equality', 'order', 'numeric'] as const;
   override readonly paramsSchema = pgNumericParams satisfies StandardSchemaV1<NumericParams>;
-  override factory(params: NumericParams): (ctx: CodecInstanceContext) => PgNumericBigDecimalCodec {
-    return () => new PgNumericBigDecimalCodec(this, pgNumeric, params ?? {});
+  override factory(params: NumericParams): (ctx: CodecInstanceContext) => PgNumericBigNumberCodec {
+    return () => new PgNumericBigNumberCodec(this, pgNumeric, params ?? {});
   }
 }
 
-export const pgNumericBigDecimalDescriptor = new PgNumericBigDecimalDescriptor();
+export const pgNumericBigNumberDescriptor = new PgNumericBigNumberDescriptor();
 
-export const pgNumericBigDecimalColumn = (params: NumericParams = {}) =>
+export const pgNumericBigNumberColumn = (params: NumericParams = {}) =>
   column(
-    pgNumericBigDecimalDescriptor.factory(params),
-    pgNumericBigDecimalDescriptor.codecId,
+    pgNumericBigNumberDescriptor.factory(params),
+    pgNumericBigNumberDescriptor.codecId,
     params,
   );
 
-pgNumericBigDecimalColumn satisfies ColumnHelperFor<PgNumericBigDecimalDescriptor>;
-pgNumericBigDecimalColumn satisfies ColumnHelperForStrict<PgNumericBigDecimalDescriptor>;
+pgNumericBigNumberColumn satisfies ColumnHelperFor<PgNumericBigNumberDescriptor>;
+pgNumericBigNumberColumn satisfies ColumnHelperForStrict<PgNumericBigNumberDescriptor>;
 
 /**
  * A genuinely unbounded integer over unconstrained Postgres `numeric` storage.
@@ -1814,7 +1797,7 @@ export const codecDescriptors = definePostgresCodecs([
   pgFloat4Descriptor,
   pgFloat8Descriptor,
   pgNumericDescriptor,
-  pgNumericBigDecimalDescriptor,
+  pgNumericBigNumberDescriptor,
   pgUnboundedIntDescriptor,
   // PSL `Date` pins this codec by ID rather than activating a second target-type mapping.
   pgDateTemporalDescriptor,

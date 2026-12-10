@@ -59,7 +59,7 @@ describe('the explicit type contract infer writes for an integer, decimal, float
     ['pg/int2', 'Int2'],
     ['pg/int4', 'Int4'],
     ['pg/int8', 'Int8BigInt'],
-    ['pg/numeric', 'NumericBigDecimal'],
+    ['pg/numeric', 'NumericBigNumber'],
     ['pg/float4', 'Float4'],
     ['pg/float8', 'Float8'],
     ['pg/text', 'Text'],
@@ -83,7 +83,7 @@ describe('the explicit type contract infer writes for an integer, decimal, float
   );
 
   it('is not the type BigInt(storage: numeric) gives, since Decimal is the default for numeric', () => {
-    expect(markedFor('NumericBigInt').marked).toEqual(['NumericBigDecimal']);
+    expect(markedFor('NumericBigInt').marked).toEqual(['NumericBigNumber']);
   });
 });
 

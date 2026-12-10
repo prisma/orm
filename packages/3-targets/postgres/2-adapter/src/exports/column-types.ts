@@ -21,7 +21,7 @@ import {
   PG_INTERVAL_STRING_CODEC_ID,
   PG_JSON_CODEC_ID,
   PG_JSONB_CODEC_ID,
-  PG_NUMERIC_BIGDECIMAL_CODEC_ID,
+  PG_NUMERIC_BIGNUMBER_CODEC_ID,
   PG_NUMERIC_CODEC_ID,
   PG_TEXT_CODEC_ID,
   PG_TIME_STRING_CODEC_ID,
@@ -131,31 +131,31 @@ export function numericStringColumn(
   } as const;
 }
 
-export function numericBigDecimalColumn<const Precision extends number>(
+export function numericBigNumberColumn<const Precision extends number>(
   precision: Precision,
-): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGDECIMAL_CODEC_ID> & {
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
   readonly typeParams: { readonly precision: Precision };
 };
-export function numericBigDecimalColumn<const Precision extends number, const Scale extends number>(
+export function numericBigNumberColumn<const Precision extends number, const Scale extends number>(
   precision: Precision,
   scale: Scale,
-): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGDECIMAL_CODEC_ID> & {
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
   readonly typeParams: { readonly precision: Precision; readonly scale: Scale };
 };
-export function numericBigDecimalColumn(
+export function numericBigNumberColumn(
   precision: number,
   scale?: number,
-): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGDECIMAL_CODEC_ID> & {
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
   readonly typeParams: { readonly precision: number; readonly scale?: number };
 };
-export function numericBigDecimalColumn(
+export function numericBigNumberColumn(
   precision: number,
   scale?: number,
-): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGDECIMAL_CODEC_ID> & {
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
   readonly typeParams: { readonly precision: number; readonly scale?: number };
 } {
   return {
-    codecId: PG_NUMERIC_BIGDECIMAL_CODEC_ID,
+    codecId: PG_NUMERIC_BIGNUMBER_CODEC_ID,
     typeParams: scale === undefined ? { precision } : { precision, scale },
   } as const;
 }

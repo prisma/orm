@@ -34,7 +34,7 @@ describe('inferredTypeConstructors', () => {
       ),
     ).toEqual({
       'pg/text': ['Text'],
-      'pg/numeric': ['NumericBigDecimal'],
+      'pg/numeric': ['NumericBigNumber'],
       'pg/timestamptz': ['TimestamptzJsDate'],
       'pg/bit': ['Bit'],
       'pg/enum': ['pg', 'enum'],
@@ -62,9 +62,9 @@ describe('fewestArgumentsCall', () => {
       timestamptz3: call('pg/timestamptz', { precision: 3 }),
       text: call('pg/text', {}),
     }).toEqual({
-      numeric10: { path: ['NumericBigDecimal'], args: [10] },
-      numeric10_2: { path: ['NumericBigDecimal'], args: [10, 2] },
-      numeric: { path: ['NumericBigDecimal'], args: [] },
+      numeric10: { path: ['NumericBigNumber'], args: [10] },
+      numeric10_2: { path: ['NumericBigNumber'], args: [10, 2] },
+      numeric: { path: ['NumericBigNumber'], args: [] },
       char1: { path: ['Char'], args: [] },
       char5: { path: ['Char'], args: [5] },
       bit1: { path: ['Bit'], args: [] },
