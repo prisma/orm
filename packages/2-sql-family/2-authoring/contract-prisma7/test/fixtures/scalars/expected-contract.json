@@ -218,7 +218,7 @@
               "decimal": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -229,7 +229,7 @@
               "decimalOpt": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -240,7 +240,7 @@
               "decimalList": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -461,7 +461,7 @@
                 },
                 "decimal": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {
@@ -471,7 +471,7 @@
                 },
                 "decimalOpt": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": true,
                   "many": false,
                   "typeParams": {
@@ -481,7 +481,7 @@
                 },
                 "decimalList": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": true,
                   "many": {
                     "elementNullable": true

@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'964c55af7add59ab45d6694e64e4d8f3b8ef756da490d887f9dbc647376bbf57'>;
+  StorageHashBase<'ea7794b8c9992bcfbec4054b69721e91273f541ab07b329276ef90aa544cb673'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -517,7 +517,7 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly type: {
                     readonly kind: 'scalar';
-                    readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                    readonly codecId: 'mongo/decimal128-bignumber@1';
                   };
                 };
               };
@@ -780,21 +780,21 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                  readonly codecId: 'mongo/decimal128-bignumber@1';
                 };
               };
               readonly code: {
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                  readonly codecId: 'mongo/decimal128-bignumber@1';
                 };
               };
               readonly history: {
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'mongo/decimal128-bigdecimal@1';
+                  readonly codecId: 'mongo/decimal128-bignumber@1';
                 };
                 readonly many: { readonly elementNullable: false };
               };

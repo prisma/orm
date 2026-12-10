@@ -140,7 +140,7 @@
               "decimalLiteral": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -382,7 +382,7 @@
                 },
                 "decimalLiteral": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {

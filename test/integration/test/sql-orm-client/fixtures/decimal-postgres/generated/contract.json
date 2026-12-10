@@ -40,14 +40,14 @@
               "rebate": {
                 "nullable": true,
                 "type": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "kind": "scalar"
                 }
               },
               "total": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "kind": "scalar"
                 }
               }
@@ -93,7 +93,7 @@
               "amount": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "kind": "scalar"
                 }
               },
@@ -151,7 +151,7 @@
               "amount": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "kind": "scalar"
                 }
               },
@@ -161,7 +161,7 @@
                 },
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "kind": "scalar"
                 }
               },
@@ -212,12 +212,12 @@
                   "nullable": false
                 },
                 "rebate": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "dataType": "pg/numeric",
                   "nullable": true
                 },
                 "total": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "dataType": "pg/numeric",
                   "nullable": false
                 }
@@ -234,7 +234,7 @@
             "decimal_invoice_line": {
               "columns": {
                 "amount": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "dataType": "pg/numeric",
                   "nullable": false
                 },
@@ -297,12 +297,12 @@
               ],
               "columns": {
                 "amount": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "dataType": "pg/numeric",
                   "nullable": false
                 },
                 "history": {
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "dataType": "pg/numeric",
                   "many": {
                     "elementNullable": false
@@ -336,7 +336,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "aa58c9d10b8b3d406772c7c40481b2220d4f1ccac17d063cbc5e4c16f38a4403"
+    "storageHash": "e181264aa4c611147760ebc22f53f086166cdd4c14aa9801097f9a1a31be2f4f"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

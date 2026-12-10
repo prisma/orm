@@ -17,7 +17,7 @@ import type {
 } from '@internal/mysql/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d9720f1a7d043133f935d7aa1b99fa59c0950795eae08ca18816bfda40d8f514'>;
+  StorageHashBase<'9f19ad0bb06adf0b484204667d0c1e6506c655622252c4e8f15357b613df6d40'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'36473b56ac1d47fe6097dab19b41f3fa8106ebdf7761f2d82c2a34450b908961'>;
@@ -71,8 +71,8 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
-      readonly 'mysql/decimal-bigdecimal@1': {
-        readonly output: 'mysql/decimal-bigdecimal@1';
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
         readonly nullable: true;
       };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
@@ -128,8 +128,8 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
-      readonly 'mysql/decimal-bigdecimal@1': {
-        readonly output: 'mysql/decimal-bigdecimal@1';
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
         readonly nullable: true;
       };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
@@ -171,8 +171,8 @@ export type AggregateTypes = {
         readonly output: 'mysql/bigintnumber@1';
         readonly nullable: true;
       };
-      readonly 'mysql/decimal-bigdecimal@1': {
-        readonly output: 'mysql/decimal-bigdecimal@1';
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
         readonly nullable: true;
       };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
@@ -847,14 +847,14 @@ type ContractBase = Omit<
               columns: {
                 readonly amount: {
                   readonly dataType: 'mysql/decimal';
-                  readonly codecId: 'mysql/decimal-bigdecimal@1';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly precision: 65; readonly scale: 30 };
                   readonly many: false;
                 };
                 readonly code: {
                   readonly dataType: 'mysql/decimal';
-                  readonly codecId: 'mysql/decimal-bigdecimal@1';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly precision: 10; readonly scale: 2 };
                   readonly many: false;
@@ -1550,7 +1550,7 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'mysql/decimal-bigdecimal@1';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
                   readonly typeParams: { readonly precision: 65; readonly scale: 30 };
                 };
               };
@@ -1558,7 +1558,7 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'mysql/decimal-bigdecimal@1';
+                  readonly codecId: 'mysql/decimal-bignumber@1';
                   readonly typeParams: { readonly precision: 10; readonly scale: 2 };
                 };
               };

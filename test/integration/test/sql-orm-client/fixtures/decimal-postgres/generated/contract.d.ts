@@ -18,7 +18,7 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'aa58c9d10b8b3d406772c7c40481b2220d4f1ccac17d063cbc5e4c16f38a4403'>;
+  StorageHashBase<'e181264aa4c611147760ebc22f53f086166cdd4c14aa9801097f9a1a31be2f4f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
@@ -42,8 +42,8 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
-      readonly 'pg/numeric-bigdecimal@1': {
-        readonly output: 'pg/numeric-bigdecimal@1';
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
         readonly nullable: true;
       };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
@@ -61,7 +61,7 @@ export type AggregateTypes = {
       readonly 'pg/int8@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/int8number@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/int@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
-      readonly 'pg/numeric-bigdecimal@1': {
+      readonly 'pg/numeric-bignumber@1': {
         readonly output: 'pg/numeric@1';
         readonly nullable: true;
       };
@@ -104,8 +104,8 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
-      readonly 'pg/numeric-bigdecimal@1': {
-        readonly output: 'pg/numeric-bigdecimal@1';
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
         readonly nullable: true;
       };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
@@ -182,8 +182,8 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
-      readonly 'pg/numeric-bigdecimal@1': {
-        readonly output: 'pg/numeric-bigdecimal@1';
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
         readonly nullable: true;
       };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
@@ -252,8 +252,8 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
-      readonly 'pg/numeric-bigdecimal@1': {
-        readonly output: 'pg/numeric-bigdecimal@1';
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
         readonly nullable: true;
       };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
@@ -388,13 +388,13 @@ type ContractBase = Omit<
                 };
                 readonly rebate: {
                   readonly dataType: 'pg/numeric';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
                 readonly total: {
                   readonly dataType: 'pg/numeric';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -408,7 +408,7 @@ type ContractBase = Omit<
               columns: {
                 readonly amount: {
                   readonly dataType: 'pg/numeric';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -454,13 +454,13 @@ type ContractBase = Omit<
               columns: {
                 readonly amount: {
                   readonly dataType: 'pg/numeric';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
                 readonly history: {
                   readonly dataType: 'pg/numeric';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                   readonly nullable: false;
                   readonly many: { readonly elementNullable: false };
                 };
@@ -515,14 +515,14 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                 };
               };
               readonly total: {
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                 };
               };
             };
@@ -556,7 +556,7 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                 };
               };
               readonly id: {
@@ -598,14 +598,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                 };
               };
               readonly history: {
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
-                  readonly codecId: 'pg/numeric-bigdecimal@1';
+                  readonly codecId: 'pg/numeric-bignumber@1';
                 };
                 readonly many: { readonly elementNullable: false };
               };

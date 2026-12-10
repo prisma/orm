@@ -740,7 +740,7 @@
               "amount": {
                 "nullable": false,
                 "type": {
-                  "codecId": "mysql/decimal-bigdecimal@1",
+                  "codecId": "mysql/decimal-bignumber@1",
                   "kind": "scalar",
                   "typeParams": {
                     "precision": 65,
@@ -751,7 +751,7 @@
               "code": {
                 "nullable": false,
                 "type": {
-                  "codecId": "mysql/decimal-bigdecimal@1",
+                  "codecId": "mysql/decimal-bignumber@1",
                   "kind": "scalar",
                   "typeParams": {
                     "precision": 10,
@@ -1619,7 +1619,7 @@
             "Purse": {
               "columns": {
                 "amount": {
-                  "codecId": "mysql/decimal-bigdecimal@1",
+                  "codecId": "mysql/decimal-bignumber@1",
                   "dataType": "mysql/decimal",
                   "nullable": false,
                   "typeParams": {
@@ -1628,7 +1628,7 @@
                   }
                 },
                 "code": {
-                  "codecId": "mysql/decimal-bigdecimal@1",
+                  "codecId": "mysql/decimal-bignumber@1",
                   "dataType": "mysql/decimal",
                   "nullable": false,
                   "typeParams": {
@@ -1916,7 +1916,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "d9720f1a7d043133f935d7aa1b99fa59c0950795eae08ca18816bfda40d8f514"
+    "storageHash": "9f19ad0bb06adf0b484204667d0c1e6506c655622252c4e8f15357b613df6d40"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

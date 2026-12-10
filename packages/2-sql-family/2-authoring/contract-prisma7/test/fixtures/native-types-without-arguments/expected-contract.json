@@ -65,7 +65,7 @@
               "decimal": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric-bigdecimal@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
                 "nullable": false
               },
@@ -147,7 +147,7 @@
                 },
                 "decimal": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric-bigdecimal@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false
                 },

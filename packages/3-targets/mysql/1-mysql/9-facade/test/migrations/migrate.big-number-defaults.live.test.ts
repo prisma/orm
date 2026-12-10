@@ -44,7 +44,7 @@ async function planResult(
 
 describe('a bare Decimal default on MySQL', { timeout: timeouts.databaseOperation }, () => {
   it('applies @default(1.50), which verifies strictly and plans nothing more, and reports a default that really differs', async () => {
-    const contract = await emitFixture('big-decimal-defaults');
+    const contract = await emitFixture('big-number-defaults');
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         const first = await planResult(driver, family, contract);

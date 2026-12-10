@@ -382,14 +382,14 @@
               "amount": {
                 "nullable": false,
                 "type": {
-                  "codecId": "mongo/decimal128-bigdecimal@1",
+                  "codecId": "mongo/decimal128-bignumber@1",
                   "kind": "scalar"
                 }
               },
               "code": {
                 "nullable": false,
                 "type": {
-                  "codecId": "mongo/decimal128-bigdecimal@1",
+                  "codecId": "mongo/decimal128-bignumber@1",
                   "kind": "scalar"
                 }
               },
@@ -399,7 +399,7 @@
                 },
                 "nullable": false,
                 "type": {
-                  "codecId": "mongo/decimal128-bigdecimal@1",
+                  "codecId": "mongo/decimal128-bignumber@1",
                   "kind": "scalar"
                 }
               },
@@ -1209,7 +1209,7 @@
                 "value": {
                   "nullable": false,
                   "type": {
-                    "codecId": "mongo/decimal128-bigdecimal@1",
+                    "codecId": "mongo/decimal128-bignumber@1",
                     "kind": "scalar"
                   }
                 }
@@ -1262,7 +1262,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "964c55af7add59ab45d6694e64e4d8f3b8ef756da490d887f9dbc647376bbf57"
+    "storageHash": "ea7794b8c9992bcfbec4054b69721e91273f541ab07b329276ef90aa544cb673"
   },
   "requiredCapabilities": [],
   "extensions": {},
