@@ -152,7 +152,7 @@ export const sqliteRawCodecInferer: RawCodecInferer = {
       case 'string':
         return 'sqlite/text@1';
       case 'boolean':
-        return 'sqlite/integer@1';
+        return 'sqlite/boolean@1';
       case 'object':
         if (value instanceof Uint8Array) return 'sqlite/blob@1';
     }

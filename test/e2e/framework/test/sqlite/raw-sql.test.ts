@@ -134,6 +134,21 @@ describe('e2e: rawSql expression on SQLite', { timeout: timeouts.databaseOperati
       expect(rows).toHaveLength(4);
       expect(rows.every((r) => r.magic === 42)).toBe(true);
     });
+
+    it('rawSql with an interpolated boolean binds it as 0 or 1', async () => {
+      const harness = await buildHarness();
+      cleanup = harness.close;
+
+      const rows = await harness.runtime.query(
+        harness.db[UNBOUND_NAMESPACE_ID].posts
+          .select('id')
+          .where((f, fns) => fns.raw`(${f.views} > 60) = ${true}`.returns('sqlite/boolean@1'))
+          .orderBy('id')
+          .build(),
+      );
+
+      expect(rows).toEqual([{ id: 1 }, { id: 3 }]);
+    });
   });
 
   describe('ParamRef from rawSql interpolation surfaces in beforeEncode params walk', () => {
