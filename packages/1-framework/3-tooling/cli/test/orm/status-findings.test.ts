@@ -23,8 +23,8 @@ describe('migration status findings', () => {
       ),
     }).toEqual({
       hints: [
-        "Run '{bin} db sign --db <url>' to overwrite the contract signature if the database already matches the contract",
-        "Run '{bin} db update --db <url>' to push the current contract to the database",
+        "Run 'db sign --db <url>' to overwrite the contract signature if the database already matches the contract",
+        "Run 'db update --db <url>' to push the current contract to the database",
       ],
       commands: ['{bin} db sign --db <url>', '{bin} db update --db <url>'],
     });
