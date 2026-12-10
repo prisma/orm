@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import type { PackageManagerRunner } from '@prisma/cli-engine';
+import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
@@ -197,11 +198,20 @@ describe(
         nextActions: expect.arrayContaining([
           {
             kind: 'run-command',
-            label: 'Install the Prisma 8 packages',
-            command: 'pnpm add @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0 dotenv mongodb',
+            label: 'Install the Prisma 8 packages (step 1 of 2)',
+            command: 'pnpm add --save-exact @prisma/orm-mongo@8.1.0 @prisma/orm-framework@8.1.0',
+          },
+          {
+            kind: 'run-command',
+            label: 'Install the Prisma 8 packages (step 2 of 2)',
+            command: 'pnpm add dotenv mongodb',
           },
         ]),
       });
+      const actions = error instanceof CliStructuredError ? error.nextActions : [];
+      expect(
+        actions.filter((action) => action.kind === 'run-command' && action.command === undefined),
+      ).toEqual([]);
     });
 
     it('warns that the packages it could not read must be added too', async () => {

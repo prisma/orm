@@ -4,7 +4,7 @@ import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
 import { type } from 'arktype';
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
-import { quoteSpec } from '../commands/init/detect-package-manager';
+import { commandsInOrder, formatAddCommands } from '../commands/init/detect-package-manager';
 import { errorInitProbeFailed } from '../commands/init/errors';
 import {
   buildNextSteps,
@@ -382,6 +382,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         const installFailure = await installProjectDependencies({
           packages: ctx.packages,
           cwd: ctx.cwd,
+          packageManager,
           deps: depsToInstall,
           devDeps,
         });
@@ -411,7 +412,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       } else {
         extraActions.push(
           chooseAction(
-            `Install the project dependencies with your package manager: ${deps.map(quoteSpec).join(', ')} (and ${devDeps.map(quoteSpec).join(', ')} as development dependencies)`,
+            `Install the project dependencies: run ${commandsInOrder([...formatAddCommands(packageManager, deps), ...formatAddCommands(packageManager, devDeps, { dev: true })])}`,
           ),
         );
       }
