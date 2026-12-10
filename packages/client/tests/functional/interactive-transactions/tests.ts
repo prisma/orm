@@ -716,6 +716,55 @@ testMatrix.setupTestSuite(
       },
     )
 
+    // The nested transaction is still running a statement when the outer callback settles, so
+    // rolling back its savepoint waits for that statement, and the nested callback resumes before
+    // the outer transaction itself is closed.
+    testIf(provider === Providers.POSTGRESQL)(
+      'postgresql: outer callback that throws while a nested transaction is running commits nothing',
+      async () => {
+        const email = `user_${copycat.uuid(531)}@website.com`
+        let nested: Promise<unknown> | undefined
+
+        const result = prisma.$transaction(async (tx) => {
+          await tx.user.create({ data: { email } })
+          nested = tx.$transaction(async (tx2) => {
+            // @ts-test-if: provider !== Providers.MONGODB
+            await tx2.$queryRaw`SELECT pg_sleep(1)::text`
+          })
+          nested.catch(() => {}) // prevent unhandled rejection if the outer transaction fails fast
+          await delay(200)
+
+          throw new Error('outer failed')
+        })
+
+        await expect(result).rejects.toThrow('outer failed')
+        expect(await prisma.user.findMany({ where: { email } })).toHaveLength(0)
+        await expect(nested).rejects.toThrow('Nested transactions must be closed in reverse order of creation.')
+      },
+    )
+
+    testIf(provider === Providers.POSTGRESQL)(
+      'postgresql: outer callback that returns while a nested transaction is running commits nothing',
+      async () => {
+        const email = `user_${copycat.uuid(532)}@website.com`
+        let nested: Promise<unknown> | undefined
+
+        const result = prisma.$transaction(async (tx) => {
+          await tx.user.create({ data: { email } })
+          nested = tx.$transaction(async (tx2) => {
+            // @ts-test-if: provider !== Providers.MONGODB
+            await tx2.$queryRaw`SELECT pg_sleep(1)::text`
+          })
+          nested.catch(() => {}) // prevent unhandled rejection if the outer transaction fails fast
+          await delay(200)
+        })
+
+        await expect(result).rejects.toThrow('Cannot close transaction while a nested transaction is still active.')
+        expect(await prisma.user.findMany({ where: { email } })).toHaveLength(0)
+        await expect(nested).rejects.toThrow('Nested transactions must be closed in reverse order of creation.')
+      },
+    )
+
     testIf(provider === Providers.MONGODB)('mongodb: disallow nested transactions at runtime', async () => {
       const result = prisma.$transaction(async (tx) => {
         await tx.user.create({ data: { email: 'user_1@website.com' } })
