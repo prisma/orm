@@ -3,6 +3,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { computeStorageHash } from '@internal/contract/hashing';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -47,6 +49,12 @@ function setupProject(createTempDir: () => string, connectionString: string): Jo
   const configPath = join(testDir, 'prisma.config.ts');
   writeFileSync(configPath, config, 'utf-8');
   return { testDir, configPath, outputDir: testDir };
+}
+
+function computedStorageHash(contractPath: string): string {
+  const { storageHash: _storageHash, ...storage } = JSON.parse(readFileSync(contractPath, 'utf-8'))
+    .storage as Record<string, unknown>;
+  return computeStorageHash({ storage, normalizeStorage: normalizeSqlStorage });
 }
 
 function output(run: { readonly stdout: string; readonly stderr: string }): string {
@@ -120,13 +128,15 @@ withTempDir(({ createTempDir }) => {
           status: 0,
           stderr: '',
         });
-        expect(hashChange(hashInputs.stdout, String(rc19Hash)), hashInputs.stdout).toBe(
-          currentHash,
-        );
+        const scriptedHash = computedStorageHash(contractPath);
+        expect({
+          printed: hashChange(hashInputs.stdout, String(rc19Hash)),
+          stored: hashesOf(contractPath).storageHash,
+        }).toEqual({ printed: scriptedHash, stored: scriptedHash });
 
         const signAfterScripts = await runDbSign(ctx, ['--db', db.connectionString]);
         expect(signAfterScripts.exitCode, `db sign\n${output(signAfterScripts)}`).toBe(0);
-        expect(await signatureHash(db.connectionString)).toBe(currentHash);
+        expect(await signatureHash(db.connectionString)).toBe(scriptedHash);
 
         const reemit = await runContractEmit(ctx);
         expect(reemit.exitCode, `contract emit\n${output(reemit)}`).toBe(0);
