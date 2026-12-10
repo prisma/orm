@@ -14,7 +14,7 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 //   - BigInt  → bigint   (pg/int8@1 carries the full signed 64-bit range, which a
 //                         JS number cannot hold past 2^53)
 //   - Decimal → string   (the fixture writes Decimal(as: string), whose pg/numeric@1
-//                         codec output is `string`; a bare Decimal reads a BigDecimal)
+//                         codec output is `string`; a bare Decimal reads a BigNumber)
 //   - DateTime → Temporal.Instant (Prisma returns a Date; pg/timestamptz-temporal@1 parses
 //                         PostgreSQL's own text into an instant instead)
 //   - Bytes   → Uint8Array (same as Prisma, but always a plain Uint8Array not Buffer)

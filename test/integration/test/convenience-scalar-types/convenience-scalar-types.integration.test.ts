@@ -34,8 +34,8 @@ const rows: readonly (readonly [convenience: string, explicit: string])[] = [
   ['BigInt(storage: numeric)', 'NumericBigInt'],
   ['Float', 'Float8'],
   ['Float(storage: float4)', 'Float4'],
-  ['Decimal', 'NumericBigDecimal'],
-  ['Decimal(precision: 10, scale: 2)', 'NumericBigDecimal(10, 2)'],
+  ['Decimal', 'NumericBigNumber'],
+  ['Decimal(precision: 10, scale: 2)', 'NumericBigNumber(10, 2)'],
   ['Decimal(as: string)', 'NumericString'],
   ['Decimal(as: string, precision: 10, scale: 2)', 'NumericString(10, 2)'],
   ['String', 'Text'],
@@ -91,7 +91,7 @@ model Account {
   visits  Int2                 @default(0)
   balance Int8BigInt           @default(0)
   rank    Int8Number
-  price   NumericBigDecimal(10, 2) @default(1.50)
+  price   NumericBigNumber(10, 2) @default(1.50)
   name    Text
   code    Code
   ratio   Float8
@@ -152,7 +152,7 @@ model Account {
     ['Int(storage: int8)', 'Argument \\"storage\\" of Int is int8; write one of: int4, int2.'],
     [
       'Decimal(10, 2)',
-      'type \\"Decimal\\" argument #1 is 10, but argument \\"as\\" takes one of these names, written without quotes: bigDecimal, string.',
+      'type \\"Decimal\\" argument #1 is 10, but argument \\"as\\" takes one of these names, written without quotes: bigNumber, string.',
     ],
   ])('refuses %s at the argument', async (written, message) => {
     await expect(readPsl(model(`value ${written}`))).rejects.toThrow(message);

@@ -8,7 +8,7 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 //
 // Upstream seeds two Resource rows (decimal @unique) with decimals '1.2' and '2.4'
 // and reads them back concurrently, asserting each round-trips as `new Prisma.Decimal(...)`.
-// In Prisma 8 a bare Decimal reads a BigDecimal. The fixture writes
+// In Prisma 8 a bare Decimal reads a BigNumber. The fixture writes
 // Decimal(as: string) (pg/numeric@1), which reads decimal text, so the port
 // asserts the returned string equals the seeded decimal string.
 //

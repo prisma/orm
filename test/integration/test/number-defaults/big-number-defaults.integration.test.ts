@@ -20,7 +20,7 @@ import {
   postgresFrameworkComponents,
 } from '../scalar-lists/psl-list-authoring';
 
-const schema = `model BigDecimalDefault {
+const schema = `model BigNumberDefault {
   id       Int                                 @id
   bare     Decimal                             @default(1.50)
   scaled   Decimal(precision: 10, scale: 2)    @default(1.50)
@@ -111,7 +111,7 @@ async function applyContract(connectionString: string, contract: Contract<SqlSto
 async function setDatabaseDefault(connectionString: string, column: string, value: string) {
   await withDriver(connectionString, async (driver) => {
     await driver.query(
-      `ALTER TABLE "BigDecimalDefault" ALTER COLUMN "${column}" SET DEFAULT ${value}`,
+      `ALTER TABLE "BigNumberDefault" ALTER COLUMN "${column}" SET DEFAULT ${value}`,
       [],
     );
   });
@@ -132,7 +132,7 @@ const verify = async (connectionString: string, contract: Contract<SqlStorage>) 
 const issuePaths = (issues: readonly { readonly path?: readonly string[] }[]) =>
   issues.map((issue) => issue.path?.join('/'));
 
-describe('a Decimal default with trailing zeros, which a BigDecimal does not keep', () => {
+describe('a Decimal default with trailing zeros, which a BigNumber does not keep', () => {
   it(
     'verifies with no findings after it is applied, and an unchanged contract plans no operations',
     async () => {
@@ -169,7 +169,7 @@ describe('a Decimal default with trailing zeros, which a BigDecimal does not kee
           ok: result.ok,
           plansAnOperation: plan.operations.length > 0,
         }).toEqual({
-          issues: ['database/public/BigDecimalDefault/column:bare/default'],
+          issues: ['database/public/BigNumberDefault/column:bare/default'],
           ok: false,
           plansAnOperation: true,
         });
@@ -189,7 +189,7 @@ describe('a Decimal default with trailing zeros, which a BigDecimal does not kee
         const result = await verify(connectionString, contract);
 
         expect({ issues: issuePaths(result.schema.issues), ok: result.ok }).toEqual({
-          issues: ['database/public/BigDecimalDefault/column:printed/default'],
+          issues: ['database/public/BigNumberDefault/column:printed/default'],
           ok: false,
         });
       });

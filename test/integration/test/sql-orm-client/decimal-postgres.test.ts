@@ -1,5 +1,5 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
-import { BigDecimal } from '@internal/postgres/runtime';
+import { BigNumber } from '@internal/postgres/runtime';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
@@ -65,24 +65,24 @@ async function setupTables(runtime: PgIntegrationRuntime): Promise<void> {
 }
 
 const described = (value: unknown) =>
-  value instanceof BigDecimal ? { bigDecimal: value.toString() } : value;
+  value instanceof BigNumber ? { bigNumber: value.toFixed() } : value;
 
 describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (strategy) => {
-  it('emits pg/numeric-bigdecimal@1 for Decimal and pg/numeric@1 for Decimal(as: string)', () => {
+  it('emits pg/numeric-bignumber@1 for Decimal and pg/numeric@1 for Decimal(as: string)', () => {
     const columns = contractJson.storage.namespaces.public.entries.table.decimal_invoice.columns;
     expect({
       total: columns.total.codecId,
       rebate: columns.rebate.codecId,
       printed: columns.printed.codecId,
     }).toEqual({
-      total: 'pg/numeric-bigdecimal@1',
-      rebate: 'pg/numeric-bigdecimal@1',
+      total: 'pg/numeric-bignumber@1',
+      rebate: 'pg/numeric-bignumber@1',
       printed: 'pg/numeric@1',
     });
   });
 
   it(
-    'writes and reads a BigDecimal with more than 20 significant digits, NaN and both infinities, and reads Decimal(as: string) as text',
+    'writes and reads a BigNumber with more than 20 significant digits, NaN and both infinities, and reads Decimal(as: string) as text',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await setupTables(runtime);
@@ -90,20 +90,20 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
 
         await invoices.create({
           id: 1,
-          total: new BigDecimal(MANY_DIGITS),
+          total: new BigNumber(MANY_DIGITS),
           rebate: null,
           printed: '12.50',
         });
         await invoices.create({
           id: 2,
-          total: new BigDecimal('NaN'),
-          rebate: new BigDecimal('Infinity'),
+          total: new BigNumber('NaN'),
+          rebate: new BigNumber('Infinity'),
           printed: '-0.10',
         });
         await invoices.create({
           id: 3,
-          total: new BigDecimal('-Infinity'),
-          rebate: new BigDecimal('0.000000000000000000000000000001'),
+          total: new BigNumber('-Infinity'),
+          rebate: new BigNumber('0.000000000000000000000000000001'),
           printed: 'NaN',
         });
 
@@ -113,10 +113,10 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
           .all();
 
         expect({
-          allBigDecimal: rows.every(
+          allBigNumber: rows.every(
             (row) =>
-              row.total instanceof BigDecimal &&
-              (row.rebate === null || row.rebate instanceof BigDecimal),
+              row.total instanceof BigNumber &&
+              (row.rebate === null || row.rebate instanceof BigNumber),
           ),
           nanIsNaN: rows[1]?.total.isNaN(),
           rows: rows.map((row) => ({
@@ -126,20 +126,20 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
             printed: row.printed,
           })),
         }).toEqual({
-          allBigDecimal: true,
+          allBigNumber: true,
           nanIsNaN: true,
           rows: [
-            { id: 1, total: { bigDecimal: MANY_DIGITS }, rebate: null, printed: '12.50' },
+            { id: 1, total: { bigNumber: MANY_DIGITS }, rebate: null, printed: '12.50' },
             {
               id: 2,
-              total: { bigDecimal: 'NaN' },
-              rebate: { bigDecimal: 'Infinity' },
+              total: { bigNumber: 'NaN' },
+              rebate: { bigNumber: 'Infinity' },
               printed: '-0.10',
             },
             {
               id: 3,
-              total: { bigDecimal: '-Infinity' },
-              rebate: { bigDecimal: '0.000000000000000000000000000001' },
+              total: { bigNumber: '-Infinity' },
+              rebate: { bigNumber: '0.000000000000000000000000000001' },
               printed: 'NaN',
             },
           ],
@@ -150,21 +150,21 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
   );
 
   it(
-    'filters and orders by a BigDecimal, comparing values rather than text',
+    'filters and orders by a BigNumber, comparing values rather than text',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await setupTables(runtime);
         const { invoices } = collections(runtime, strategy);
-        await invoices.create({ id: 1, total: new BigDecimal('12.5'), rebate: null, printed: '0' });
-        await invoices.create({ id: 2, total: new BigDecimal('9'), rebate: null, printed: '0' });
+        await invoices.create({ id: 1, total: new BigNumber('12.5'), rebate: null, printed: '0' });
+        await invoices.create({ id: 2, total: new BigNumber('9'), rebate: null, printed: '0' });
 
         const equal = await invoices
           .select('id')
-          .where((invoice) => invoice.total.eq(new BigDecimal('12.50')))
+          .where((invoice) => invoice.total.eq(new BigNumber('12.50')))
           .all();
         const greater = await invoices
           .select('id')
-          .where((invoice) => invoice.total.gt(new BigDecimal('10')))
+          .where((invoice) => invoice.total.gt(new BigNumber('10')))
           .all();
         const ordered = await invoices
           .select('id')
@@ -182,13 +182,13 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
   );
 
   it(
-    'carries a BigDecimal through an include without losing a digit',
+    'carries a BigNumber through an include without losing a digit',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await setupTables(runtime);
         const { invoices, lines } = collections(runtime, strategy);
-        await invoices.create({ id: 1, total: new BigDecimal('1'), rebate: null, printed: '1' });
-        await lines.create({ id: 1, invoiceId: 1, amount: new BigDecimal(MANY_DIGITS) });
+        await invoices.create({ id: 1, total: new BigNumber('1'), rebate: null, printed: '1' });
+        await lines.create({ id: 1, invoiceId: 1, amount: new BigNumber(MANY_DIGITS) });
 
         const rows = await invoices
           .select('id')
@@ -200,7 +200,7 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
             id: row.id,
             lines: row.lines.map((line) => ({ id: line.id, amount: described(line.amount) })),
           })),
-        ).toEqual([{ id: 1, lines: [{ id: 1, amount: { bigDecimal: MANY_DIGITS } }] }]);
+        ).toEqual([{ id: 1, lines: [{ id: 1, amount: { bigNumber: MANY_DIGITS } }] }]);
       }, contract);
     },
     timeouts.spinUpPpgDev,
@@ -214,8 +214,8 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
         const { prices } = collections(runtime, strategy);
         await prices.create({
           id: 1,
-          amount: new BigDecimal('1'),
-          history: [new BigDecimal(MANY_DIGITS), new BigDecimal('NaN'), new BigDecimal('1.50')],
+          amount: new BigNumber('1'),
+          history: [new BigNumber(MANY_DIGITS), new BigNumber('NaN'), new BigNumber('1.50')],
         });
 
         const rows = await prices.select('id', 'history').all();
@@ -223,7 +223,7 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
         expect(rows.map((row) => ({ id: row.id, history: row.history.map(described) }))).toEqual([
           {
             id: 1,
-            history: [{ bigDecimal: MANY_DIGITS }, { bigDecimal: 'NaN' }, { bigDecimal: '1.5' }],
+            history: [{ bigNumber: MANY_DIGITS }, { bigNumber: 'NaN' }, { bigNumber: '1.5' }],
           },
         ]);
       }, contract);
@@ -232,25 +232,25 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
   );
 
   it(
-    'finds rows by a unique Decimal written as a BigDecimal, in concurrent lookups',
+    'finds rows by a unique Decimal written as a BigNumber, in concurrent lookups',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await setupTables(runtime);
         const { prices } = collections(runtime, strategy);
-        await prices.create({ id: 1, amount: new BigDecimal('2.40'), history: [] });
-        await prices.create({ id: 2, amount: new BigDecimal(MANY_DIGITS), history: [] });
+        await prices.create({ id: 1, amount: new BigNumber('2.40'), history: [] });
+        await prices.create({ id: 2, amount: new BigNumber(MANY_DIGITS), history: [] });
 
         const found = await Promise.all([
-          prices.select('id', 'amount').first({ amount: new BigDecimal('2.4') }),
-          prices.select('id', 'amount').first({ amount: new BigDecimal(MANY_DIGITS) }),
-          prices.select('id', 'amount').first({ amount: new BigDecimal('7') }),
+          prices.select('id', 'amount').first({ amount: new BigNumber('2.4') }),
+          prices.select('id', 'amount').first({ amount: new BigNumber(MANY_DIGITS) }),
+          prices.select('id', 'amount').first({ amount: new BigNumber('7') }),
         ]);
 
         expect(
           found.map((row) => (row === null ? null : { id: row.id, amount: described(row.amount) })),
         ).toEqual([
-          { id: 1, amount: { bigDecimal: '2.4' } },
-          { id: 2, amount: { bigDecimal: MANY_DIGITS } },
+          { id: 1, amount: { bigNumber: '2.4' } },
+          { id: 2, amount: { bigNumber: MANY_DIGITS } },
           null,
         ]);
       }, contract);
@@ -274,7 +274,7 @@ describe.each(includeStrategies)('integration/Decimal on PostgreSQL (%s)', (stra
         );
         expect(shape).toMatchObject({
           code: 'RUNTIME.ENCODE_FAILED',
-          message: "Codec 'pg/numeric-bigdecimal@1' writes a BigDecimal, but received a string.",
+          message: "Codec 'pg/numeric-bignumber@1' writes a BigNumber, but received a string.",
         });
       }, contract);
     },

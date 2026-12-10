@@ -8,15 +8,15 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 // (postgres matrix entry only; mongodb opted out as it does not support Decimal).
 //
 // Upstream seeds a User with money = 12.5 and reads it back through four
-// `where` input forms. In Prisma 8 a bare Decimal reads a BigDecimal; the fixture
+// `where` input forms. In Prisma 8 a bare Decimal reads a BigNumber; the fixture
 // writes Decimal(as: string), which reads a Numeric branded string, because this
 // port asserts decimal text:
 //   - 'decimal as string'  — string equality filter → portable.
 //   - 'decimal as number'  — `{ gt, lt }` range → portable via the callback
 //     filter `u.money.gt(...)/.lt(...)` (PgNumeric carries the `order` trait).
 //   - 'decimal as Decimal.js instance' / 'decimal as decimal.js-like object' —
-//     non-portable: a bare Prisma 8 Decimal takes a BigDecimal from
-//     @formatjs/bigdecimal, not a Decimal.js value.
+//     non-portable: a bare Prisma 8 Decimal takes a BigNumber from
+//     bignumber.js, not a Decimal.js value.
 // The two non-portable cases are recorded in the ledger.
 
 function withDecimalScalar(fn: Parameters<typeof withPostgresPort<Contract>>[1]) {

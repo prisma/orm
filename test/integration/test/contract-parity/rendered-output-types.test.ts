@@ -57,8 +57,8 @@ const stacks: Readonly<Record<'Postgres and its extensions' | 'SQLite', StackCla
       'pg/geometry@1': 'Geometry<Srid> is the same type for every SRID.',
       'pg/interval@1':
         'An interval reads as its months, days and microseconds whatever its precision.',
-      'pg/numeric-bigdecimal@1':
-        'A numeric column read as a BigDecimal is a BigDecimal whatever its precision and scale.',
+      'pg/numeric-bignumber@1':
+        'A numeric column read as a BigNumber is a BigNumber whatever its precision and scale.',
       'pg/interval-string@1':
         'An interval read as a string is an ISO 8601 duration whatever its precision.',
       'pg/time-temporal@1': temporalPrecision,

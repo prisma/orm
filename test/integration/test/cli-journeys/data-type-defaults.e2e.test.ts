@@ -6,7 +6,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BigDecimal } from '@prisma/orm-postgres/runtime';
+import { BigNumber } from '@prisma/orm-postgres/runtime';
 import { withClient } from '@repo/test-utils';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
@@ -160,12 +160,12 @@ withTempDir(({ createTempDir }) => {
         );
         expect({
           prices: prices.map((price) => ({
-            bigDecimal: price instanceof BigDecimal,
+            bigNumber: price instanceof BigNumber,
             text: String(price),
           })),
           rows,
         }).toEqual({
-          prices: [{ bigDecimal: true, text: '1.5' }],
+          prices: [{ bigNumber: true, text: '1.5' }],
           rows: [
             {
               id: 1,
