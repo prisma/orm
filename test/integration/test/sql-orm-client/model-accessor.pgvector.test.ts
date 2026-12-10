@@ -23,7 +23,7 @@ describe('createModelAccessor (pgvector extension)', () => {
       string,
       unknown
     >;
-    const gt = (result['gt'] as (value: number) => BinaryExpr)(0.5);
+    const gt = (result['gt'] as (value: number) => { buildAst(): BinaryExpr })(0.5).buildAst();
     expect(gt).toBeInstanceOf(BinaryExpr);
     const opExpr = gt.left as OperationExpr;
     expect(opExpr).toBeInstanceOf(OperationExpr);
@@ -52,7 +52,7 @@ describe('createModelAccessor (pgvector extension)', () => {
       string,
       unknown
     >;
-    const gt = (result['gt'] as (value: number) => BinaryExpr)(0.5);
+    const gt = (result['gt'] as (value: number) => { buildAst(): BinaryExpr })(0.5).buildAst();
     const opExpr = gt.left as OperationExpr;
     expect(opExpr).toBeInstanceOf(OperationExpr);
     expect(opExpr.method).toBe('cosineDistance');
@@ -114,7 +114,7 @@ describe('createModelAccessor (pgvector extension)', () => {
         string,
         (...args: unknown[]) => unknown
       >;
-      const expr = result['lt']!(0.2);
+      const expr = (result['lt']!(0.2) as { buildAst(): unknown }).buildAst();
 
       expect(expr).toBeInstanceOf(BinaryExpr);
       const binary = expr as unknown as BinaryExpr;

@@ -1,5 +1,6 @@
 import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
 import { sql } from '@internal/sql-builder/runtime';
+import { Collection } from '@internal/sql-orm-client';
 import { toTsquery, tsquery, websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expect, it } from 'vitest';
 import { getTestContext } from './helpers';
@@ -272,6 +273,118 @@ describe('integration/full-text-search operations', () => {
             .where((p) => p.title.fullTextMatches(toTsquery('alice &')))
             .all(),
         ).rejects.toThrow(/tsquery/);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+});
+
+describe('integration/operation results', () => {
+  it(
+    'filters by an operation called on an operation result',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await seedUsers(runtime, [{ id: 1, name: 'Alice', email: 'alice@test.com' }]);
+        await seedPosts(runtime, [
+          { id: 1, title: 'alice wrote the report', userId: 1, views: 10, embedding: null },
+          { id: 2, title: 'bob met alice', userId: 1, views: 20, embedding: null },
+          { id: 3, title: 'bob wrote the report', userId: 1, views: 30, embedding: null },
+        ]);
+        runtime.resetExecutions();
+
+        const results = await createPostsCollection(runtime)
+          .select('id', 'title')
+          .where((p) =>
+            p.title.fullTextHeadline(websearchToTsquery('alice')).ilike('%<b>alice</b>%'),
+          )
+          .orderBy((p) => p.id.asc())
+          .all();
+
+        expect(results).toEqual([
+          { id: 1, title: 'alice wrote the report' },
+          { id: 2, title: 'bob met alice' },
+        ]);
+        expect(runtime.executions.map((plan) => plan.sql)).toEqual([
+          `SELECT "posts"."id" AS "id", "posts"."title" AS "title" FROM "public"."posts" WHERE ts_headline('english', "posts"."title", websearch_to_tsquery('english', $1)) ILIKE $2 ORDER BY "posts"."id" ASC`,
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'passes a predicate result on a nullable field to fns.and',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await seedUsers(runtime, [{ id: 1, name: 'Alice', email: 'alice@test.com' }]);
+        for (const [tagId, note] of [
+          ['a', 'xray alpha'],
+          ['b', 'xray'],
+          ['c', null],
+          ['d', 'beta'],
+        ] as const) {
+          await runtime.query('insert into user_tags (user_id, tag_id, note) values ($1, $2, $3)', [
+            1,
+            tagId,
+            note,
+          ]);
+        }
+        runtime.resetExecutions();
+
+        const userTags = new Collection({ runtime, context: getTestContext() }, 'UserTag', {
+          namespaceId: 'public',
+        });
+        const results = await userTags
+          .select('tagId', 'note')
+          .where((t, { fns }) =>
+            fns.and(t.note.ilike('%alpha%'), t.note.fullTextMatches(websearchToTsquery('xray'))),
+          )
+          .orderBy((t) => t.tagId.asc())
+          .all();
+
+        expect(results).toEqual([{ tagId: 'a', note: 'xray alpha' }]);
+        expect(runtime.executions.map((plan) => plan.sql)).toEqual([
+          `SELECT "user_tags"."tag_id" AS "tag_id", "user_tags"."note" AS "note" FROM "public"."user_tags" WHERE ("user_tags"."note" ILIKE $1 AND to_tsvector('english', "user_tags"."note") @@ websearch_to_tsquery('english', $2)) ORDER BY "user_tags"."tag_id" ASC`,
+        ]);
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'sets a column from an operation result in updateAll',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await seedUsers(runtime, [{ id: 1, name: 'Alice', email: 'alice@test.com' }]);
+        await seedPosts(runtime, [
+          { id: 1, title: 'alice wrote', userId: 1, views: 10, embedding: null },
+          { id: 2, title: 'bob wrote', userId: 1, views: 20, embedding: null },
+        ]);
+        runtime.resetExecutions();
+        const posts = createPostsCollection(runtime);
+        const updated = await posts
+          .where({ id: 1 })
+          .select('id', 'title')
+          .updateAll((p) => ({ title: p.title.fullTextHeadline(websearchToTsquery('alice')) }));
+        const sent = runtime.executions.map((plan) => plan.sql);
+
+        expect({
+          updated,
+          sent,
+          rows: await posts
+            .select('id', 'title')
+            .orderBy((p) => p.id.asc())
+            .all(),
+        }).toEqual({
+          updated: [{ id: 1, title: '<b>alice</b> wrote' }],
+          sent: [
+            `UPDATE "public"."posts" SET "title" = ts_headline('english', "posts"."title", websearch_to_tsquery('english', $1)) WHERE "posts"."id" = $2 RETURNING "posts"."id", "posts"."title"`,
+          ],
+          rows: [
+            { id: 1, title: '<b>alice</b> wrote' },
+            { id: 2, title: 'bob wrote' },
+          ],
+        });
       });
     },
     timeouts.spinUpPpgDev,
