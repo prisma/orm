@@ -41,7 +41,7 @@ export async function writeMigrationTs(packageDir: string, content: string): Pro
 /** `source` as `writeMigrationTs` writes it: formatted by prettier. */
 export async function formatMigrationTs(source: string): Promise<string> {
   return format(source, {
-    parser: 'typescript',
+    parser: 'babel-ts',
     singleQuote: true,
     semi: true,
     printWidth: 100,
