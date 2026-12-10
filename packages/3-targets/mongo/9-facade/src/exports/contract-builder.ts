@@ -20,7 +20,7 @@ export {
   valueObject,
 } from '@internal/mongo-contract-ts/contract-builder';
 export type { MongoTargetPack } from '@internal/target-mongo/pack';
-export type { BigDecimal } from '@internal/type-implementations/big-decimal';
+export type { BigNumber } from '@internal/type-implementations/big-number';
 export { defineContract } from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';
 export { field, gen, type } from '../contract/field';

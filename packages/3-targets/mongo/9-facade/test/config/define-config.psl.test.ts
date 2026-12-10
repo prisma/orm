@@ -41,7 +41,7 @@ async function load(schema: string) {
 describe('a Prisma 8 Mongo schema read through defineConfig', () => {
   it.each([
     ['BigInt', 'mongo/int64@1'],
-    ['Decimal', 'mongo/decimal128-bigdecimal@1'],
+    ['Decimal', 'mongo/decimal128-bignumber@1'],
     ['Decimal(as: string)', 'mongo/decimal128@1'],
     ['Bytes', 'mongo/binary@1'],
   ])('reads the convenience type %s as codec %s', async (name, codecId) => {

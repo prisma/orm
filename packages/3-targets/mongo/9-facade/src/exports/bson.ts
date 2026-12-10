@@ -1,2 +1,2 @@
-export { BigDecimal } from '@internal/type-implementations/big-decimal';
+export { BigNumber } from '@internal/type-implementations/big-number';
 export { Binary, Decimal128, Long, MongoClient, ObjectId, Timestamp } from 'mongodb';

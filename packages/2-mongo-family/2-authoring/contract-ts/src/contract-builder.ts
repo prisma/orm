@@ -1,4 +1,3 @@
-import type { BigDecimal } from '@formatjs/bigdecimal';
 import type {
   ContractExecutionSection,
   ContractFieldType,
@@ -58,6 +57,7 @@ import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import type { BigNumber } from 'bignumber.js';
 import type { Temporal } from 'temporal-spec';
 import { createTypeHelpersFromNamespace } from './authoring-helper-runtime';
 import { buildMongoContractFromDefinition } from './build-contract';
@@ -167,9 +167,9 @@ type MongoCodecTypes = {
     readonly traits: 'equality' | 'order' | 'numeric';
     readonly keepsWrittenForm: true;
   };
-  readonly 'mongo/decimal128-bigdecimal@1': {
-    readonly input: BigDecimal;
-    readonly output: BigDecimal;
+  readonly 'mongo/decimal128-bignumber@1': {
+    readonly input: BigNumber;
+    readonly output: BigNumber;
     readonly traits: 'equality' | 'order' | 'numeric';
   };
   readonly 'mongo/binary@1': {

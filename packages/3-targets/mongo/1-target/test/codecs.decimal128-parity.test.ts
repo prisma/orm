@@ -1,11 +1,11 @@
-import { BigDecimal } from '@internal/type-implementations/big-decimal';
+import { BigNumber } from '@internal/type-implementations/big-number';
 import { Decimal128 } from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
-  MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+  MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
   MONGO_DECIMAL128_CODEC_ID,
 } from '../src/core/codec-ids';
-import { mongoDecimal128BigDecimalCodec, mongoDecimal128Codec } from '../src/core/codecs';
+import { mongoDecimal128BigNumberCodec, mongoDecimal128Codec } from '../src/core/codecs';
 import { toContractJson } from './contract-json';
 
 const zeros = (count: number) => '0'.repeat(count);
@@ -32,7 +32,7 @@ const contractOutcome = (write: () => unknown, codecId: string) => {
 };
 
 describe('the longest decimal text the bson library reads', () => {
-  it('is 6999 characters, which the BigDecimal codec writes, and it refuses the next length', async () => {
+  it('is 6999 characters, which the BigNumber codec writes, and it refuses the next length', async () => {
     const refusedForLength = (text: string) => {
       try {
         Decimal128.fromString(text);
@@ -45,14 +45,14 @@ describe('the longest decimal text the bson library reads', () => {
       lengths: [longestAccepted.length, shortestRefused.length],
       bsonRefusesForLength: [refusedForLength(longestAccepted), refusedForLength(shortestRefused)],
       atLimit: await outcome(
-        () => mongoDecimal128BigDecimalCodec.toWire(new BigDecimal(longestAccepted), {}),
-        MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+        () => mongoDecimal128BigNumberCodec.toWire(new BigNumber(longestAccepted), {}),
+        MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
       ),
       pastLimit:
         'refused' in
         (await outcome(
-          () => mongoDecimal128BigDecimalCodec.toWire(new BigDecimal(shortestRefused), {}),
-          MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+          () => mongoDecimal128BigNumberCodec.toWire(new BigNumber(shortestRefused), {}),
+          MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
         )),
     }).toEqual({
       lengths: [6999, 7000],
@@ -89,16 +89,16 @@ describe('the two Decimal128 codecs', () => {
   ])(
     'make the same decision about %s, with the same refusal, and store the same value',
     async (_label, text) => {
-      const value = new BigDecimal(text);
-      const written = value.toString();
-      const bigDecimal = {
+      const value = new BigNumber(text);
+      const written = value.toFixed();
+      const bigNumber = {
         wire: await outcome(
-          () => mongoDecimal128BigDecimalCodec.toWire(value, {}),
-          MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+          () => mongoDecimal128BigNumberCodec.toWire(value, {}),
+          MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
         ),
         contract: contractOutcome(
-          () => toContractJson(mongoDecimal128BigDecimalCodec, value),
-          MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+          () => toContractJson(mongoDecimal128BigNumberCodec, value),
+          MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
         ),
       };
       const decimalText = {
@@ -111,7 +111,7 @@ describe('the two Decimal128 codecs', () => {
           MONGO_DECIMAL128_CODEC_ID,
         ),
       };
-      expect(bigDecimal).toEqual(decimalText);
+      expect(bigNumber).toEqual(decimalText);
     },
   );
 });

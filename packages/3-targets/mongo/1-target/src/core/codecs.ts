@@ -14,10 +14,9 @@ import {
 } from '@internal/framework-components/codec';
 import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
-import { BigDecimal, bigDecimalToText } from '@internal/type-implementations/big-decimal';
+import { BigNumber } from '@internal/type-implementations/big-number';
+import { describeValue } from '@internal/type-implementations/temporal-text';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
-import type { FutureCase } from '@internal/utils/types';
 import type { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
 import { bsonToJson, decodeBsonValue, encodeBsonValue, readBsonJson } from './bson-codec-helpers';
 import {
@@ -52,7 +51,7 @@ import {
   MONGO_BOOLEAN_CODEC_ID,
   MONGO_BSON_CODEC_ID,
   MONGO_DATE_CODEC_ID,
-  MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+  MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
   MONGO_DECIMAL128_CODEC_ID,
   MONGO_DOUBLE_CODEC_ID,
   MONGO_INT32_CODEC_ID,
@@ -87,7 +86,7 @@ import {
   mongoTimeTemporalCodec,
 } from './date-time-codecs';
 import { decodeJsonValue, encodeJsonValue } from './json-codec-helpers';
-import { errorBigDecimalOfAnotherCopy, errorBigDecimalWrongType } from './mongo-target-errors';
+import { errorBigNumberWrongType } from './mongo-target-errors';
 
 export const mongoObjectIdCodec = mongoCodec({
   typeId: MONGO_OBJECTID_CODEC_ID,
@@ -197,35 +196,24 @@ export const mongoDecimal128Codec = mongoCodec({
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 
-function bigDecimalText(value: BigDecimal): string {
-  const written = bigDecimalToText(value);
-  switch (written.kind) {
-    case 'text':
-      return written.text;
-    case 'another-copy':
-      throw errorBigDecimalOfAnotherCopy(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID);
-    case 'wrong-type':
-      throw errorBigDecimalWrongType(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, written.received);
-    default: {
-      const later: FutureCase = written.kind;
-      throw new InvariantError(`bigDecimalToText returned a result of kind "${later}".`);
-    }
-  }
+function bigNumberText(value: BigNumber): string {
+  if (value instanceof BigNumber) return value.toFixed();
+  throw errorBigNumberWrongType(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, describeValue(value));
 }
 
-export const mongoDecimal128BigDecimalCodec = mongoCodec({
-  typeId: MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID,
+export const mongoDecimal128BigNumberCodec = mongoCodec({
+  typeId: MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
   dataType: mongoDecimal128,
-  fromWire: (wire: Decimal128): BigDecimal =>
-    new BigDecimal(decimal128Wire(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, wire).toString()),
-  toWire: (value: BigDecimal) =>
-    decimal128Encode(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value)),
-  toDataTypeValue: (value: BigDecimal) =>
+  fromWire: (wire: Decimal128): BigNumber =>
+    new BigNumber(decimal128Wire(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, wire).toString()),
+  toWire: (value: BigNumber) =>
+    decimal128Encode(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, bigNumberText(value)),
+  toDataTypeValue: (value: BigNumber) =>
     mongoDecimal128.valueFrom(
-      decimal128ToJson(MONGO_DECIMAL128_BIGDECIMAL_CODEC_ID, bigDecimalText(value)),
+      decimal128ToJson(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, bigNumberText(value)),
       {},
     ),
-  fromDataTypeValue: (value: DataTypeValue<string>) => new BigDecimal(value.value),
+  fromDataTypeValue: (value: DataTypeValue<string>) => new BigNumber(value.value),
 });
 
 /**
@@ -310,7 +298,7 @@ export const mongoCodecDescriptors: ReadonlyArray<CodecDescriptor> = [
     traits: ['equality', 'order', 'numeric'],
     keepsWrittenForm: true,
   }),
-  mongoCodecDescriptor(mongoDecimal128BigDecimalCodec, {
+  mongoCodecDescriptor(mongoDecimal128BigNumberCodec, {
     traits: ['equality', 'order', 'numeric'],
   }),
   mongoCodecDescriptor(mongoBinaryCodec, {
