@@ -35,9 +35,11 @@ describe('PostgresMigrationRunner signature lock', { concurrent: false }, () => 
     timeout: testTimeout,
   }, async () => {
     const lockParams: (readonly unknown[] | undefined)[] = [];
+    const statements: string[] = [];
     const recording: PostgresControlDriver = Object.create(driver, {
       query: {
         value: (sql: string, params?: readonly unknown[]) => {
+          statements.push(sql);
           if (sql.includes('pg_advisory_xact_lock')) lockParams.push(params);
           return driver.query(sql, params);
         },
@@ -73,5 +75,10 @@ describe('PostgresMigrationRunner signature lock', { concurrent: false }, () => 
 
     expect(result.ok).toBe(true);
     expect(lockParams).toEqual([['prisma_8.contract.marker']]);
+    const markerLockIndex = statements.findIndex((sql) => sql.includes('pg_advisory_xact_lock'));
+    const lockTimeoutIndex = statements.findIndex(
+      (sql) => sql.includes('set_config') && sql.includes('lock_timeout'),
+    );
+    expect(lockTimeoutIndex).toBeGreaterThan(markerLockIndex);
   });
 });
