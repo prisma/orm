@@ -1206,7 +1206,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       reloptions: string | null;
     }>(
       // `ix.indkey` is an int2vector of column numbers in the order the
-      // columns appear in the index definition. Unnest it WITH ORDINALITY
+      // columns appear in the index definition, key columns first and then
+      // any `INCLUDE` columns; `ix.indnkeyatts` counts the key columns, and
+      // only those are read. Unnest it WITH ORDINALITY
       // so each (index, column) row carries its position in the index,
       // then ORDER BY that position. Without this the rows come back in
       // table-column order (`a.attnum`), which silently shuffles the
@@ -1245,6 +1247,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
          JOIN LATERAL unnest(ix.indkey::int[]) WITH ORDINALITY AS k(attnum, ord) ON true
          LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum AND a.attnum > 0
          WHERE i.schemaname = $1
+           AND k.ord <= ix.indnkeyatts
            AND NOT EXISTS (
              SELECT 1
              FROM pg_catalog.pg_constraint con
