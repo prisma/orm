@@ -47,7 +47,7 @@
     "@types/pg": "catalog:",
     "pathe": "^2.0.3",
     "pg": "catalog:",
-    "temporal-polyfill": "^1.0.8",
+    "temporal-polyfill": "^1.0.9",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
