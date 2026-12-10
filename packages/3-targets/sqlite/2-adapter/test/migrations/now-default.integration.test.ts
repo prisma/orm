@@ -179,4 +179,49 @@ describe('a SQLite now() default', { timeout: timeouts.databaseOperation }, () =
       expect(planResult.plan.operations).toEqual([]);
     },
   );
+
+  it.each([
+    ['an optional', true],
+    ['a required', false],
+  ])('adds %s column with it to a table that has rows', async (_, nullable) => {
+    testDb = createTestDatabase();
+    const { driver } = testDb;
+    await driver.query('CREATE TABLE "post" ("id" INTEGER NOT NULL PRIMARY KEY)');
+    await driver.query('INSERT INTO "post" ("id") VALUES (1)');
+    const contract = contractOf({ createdAt: { ...nowDefault, nullable } });
+    const schema = await familyInstance.introspect({ driver, contract });
+    const planResult = sqliteTargetDescriptor.createPlanner(controlAdapter).plan({
+      contract,
+      schema,
+      policy: INIT_ADDITIVE_POLICY,
+      fromContract: null,
+      origin: null,
+      statements: [],
+      frameworkComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+    if (planResult.kind !== 'success') throw new Error('expected planner success');
+
+    const before = Date.now();
+    const result = await sqliteTargetDescriptor.createRunner(familyInstance).execute({
+      driver,
+      perSpaceOptions: [
+        {
+          space: APP_SPACE_ID,
+          plan: planResult.plan,
+          migrationEdges: synthEdges(planResult.plan),
+          driver,
+          destinationContract: contract,
+          policy: INIT_ADDITIVE_POLICY,
+          frameworkComponents,
+        },
+      ],
+    });
+    if (!result.ok) throw new Error(formatRunnerFailure(result.failure));
+    const after = Date.now();
+
+    const row = await driver.query<{ createdAt: string }>('SELECT "createdAt" FROM "post"');
+    await expectCodecText(row.rows[0]!.createdAt, before, after);
+  });
 });
