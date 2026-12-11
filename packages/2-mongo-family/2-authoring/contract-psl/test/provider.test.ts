@@ -14,8 +14,9 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
-import { jsonValue, mapBlock } from '@internal/psl-parser';
+import { mapBlock } from '@internal/psl-parser';
 import { hasPslInterpreter } from '@internal/psl-parser/interpret';
+import { jsonValue } from '@internal/psl-parser/test';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mongoContract } from '../src/exports/provider';

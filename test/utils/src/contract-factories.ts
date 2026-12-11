@@ -1,9 +1,6 @@
 import type { NormalizeStorage } from '@internal/contract/hashing';
-import {
-  computeExecutionHash,
-  computeProfileHash,
-  computeStorageHash,
-} from '@internal/contract/hashing';
+import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
+import { computeExecutionHash } from '@internal/contract/test';
 import type {
   ApplicationDomainNamespace,
   Contract,

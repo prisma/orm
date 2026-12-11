@@ -41,6 +41,7 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./ts-template-text": "./dist/exports/ts-template-text.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

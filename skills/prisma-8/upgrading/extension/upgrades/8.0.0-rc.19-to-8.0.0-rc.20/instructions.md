@@ -51,6 +51,8 @@ changes:
   - id: enum-block-members-written-values
     summary: |
       `readEnumBlockMembers` reads every member through `readWrittenValueIntoCodec` and no longer reads a member's value as JSON. A block member with a value must have an entry in the block's `writtenValues`, which the PSL block interpreter records for every literal and for a list of literals; a member without one throws an `InternalError`, and a bare member is read from its name. `writtenValues` now holds a `WrittenValue`, which may be a list. An extension that builds an enum block itself sets `writtenValues` for each member with a value, as `{ kind: 'string', text }` for text. The detection matches code that calls `readEnumBlockMembers` or reads `writtenValues`.
+
+      Prisma 8.0 no longer publishes `readWrittenValueIntoCodec`, and an extension does not call it: `readEnumBlockMembers` and `applyDiscriminatorRule` (`components/authoring`) read values into the codec with it, with the codec's checks. Read enum blocks and discriminators with those two and delete any direct call.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -277,6 +279,8 @@ const context: AuthoringEntityContext = {
 ```
 
 A discriminator and its variants' values are decided by `applyDiscriminatorRule`, and its refusals worded for PSL by `describeDiscriminatorRefusal`, both in the same entry point; a target names its text data types in `authoring.textDataTypes`.
+
+Prisma 8.0 no longer publishes `readWrittenValueIntoCodec`, and an extension does not call it: the framework reads enum members into their codec with it inside `readEnumBlockMembers`, and each variant's `@@base` value inside `applyDiscriminatorRule`, both published on `@prisma/orm-framework/components/authoring`. Each read builds the value under the codec's type parameters, lets the codec check it and returns the stored form, with refusals worded as PSL diagnostics. A family reads enum blocks and discriminators with those two functions, as the SQL and MongoDB families do; delete any call of `readWrittenValueIntoCodec` the extension made itself.
 
 ## `accessWidening` is renamed `accessChanges`
 

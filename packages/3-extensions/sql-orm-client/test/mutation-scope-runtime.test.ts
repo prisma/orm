@@ -1,5 +1,5 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import type {
   SqlDriver,
   SqlTransaction,

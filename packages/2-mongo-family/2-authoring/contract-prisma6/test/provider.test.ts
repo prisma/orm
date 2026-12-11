@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { computeExecutionHash } from '@internal/contract/hashing';
+import { computeExecutionHash } from '@internal/contract/test';
 import type { Codec, CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { prisma6MongoBinding } from '@internal/target-mongo/prisma6-binding';
 import { structuredError } from '@internal/utils/structured-error';

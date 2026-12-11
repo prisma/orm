@@ -758,12 +758,6 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "AggregateInputMatch",
-      "status": "input",
-      "reason": "An aggregate descriptor a pack contributes declares it; aggregate resolution reads it."
-    },
-    {
-      "package": "@prisma/orm-framework",
       "type": "AggregateOutputCodec",
       "status": "input",
       "reason": "An aggregate descriptor a pack contributes declares it; emission reads it."

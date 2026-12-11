@@ -11,9 +11,8 @@ export type {
   ActivityChild,
   ActivityChildSlot,
   ActivityParent,
-  ActivityStateStore,
 } from '../execution/activity-lifecycle';
-export { createContextBeneath, createStateStore } from '../execution/activity-lifecycle';
+export { createContextBeneath } from '../execution/activity-lifecycle';
 export { AsyncIterableResult } from '../execution/async-iterable-result';
 export type {
   ClientActivityEnd,
@@ -44,8 +43,6 @@ export { RuntimeCore } from '../execution/runtime-core';
 export type { RuntimeAbortedPhase, RuntimeErrorEnvelope } from '../execution/runtime-error';
 export {
   isRuntimeError,
-  RUNTIME_ABORTED,
-  runtimeAborted,
   runtimeError,
 } from '../execution/runtime-error';
 export type {

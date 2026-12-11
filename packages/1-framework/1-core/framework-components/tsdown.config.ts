@@ -2,6 +2,10 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/authoring-namespaces.ts',
+    'src/exports/tagged-literal.ts',
+    'src/exports/test/control.ts',
+    'src/exports/test/execution.ts',
     'src/exports/codec.ts',
     'src/exports/components.ts',
     'src/exports/authoring.ts',

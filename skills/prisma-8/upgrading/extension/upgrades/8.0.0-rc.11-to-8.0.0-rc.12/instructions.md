@@ -121,6 +121,8 @@ changes:
     summary: |
       `escapePslString`, `isNumeralText`, `isNonFiniteText` and `numeralText` moved from
       `@internal/framework-components/codec` to `@internal/sql-relational-core/ast`.
+
+      Prisma 8.0 no longer publishes `isNumeralText`: check the text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, which returns `undefined` for text that is not a number.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -579,16 +581,18 @@ Four helpers moved out of `@internal/framework-components/codec`, because they a
 | Helper | What it does | Now imported from |
 | --- | --- | --- |
 | `escapePslString` | Escapes a string for a PSL double-quoted literal | `@internal/sql-relational-core/ast` |
-| `isNumeralText` | Whether text is a number written out | `@internal/sql-relational-core/ast` |
+| `isNumeralText` | Whether text is a number written out | Not published in Prisma 8.0; see below |
 | `isNonFiniteText` | Whether text is `NaN`, `Infinity` or `-Infinity` | `@internal/sql-relational-core/ast` |
 | `numeralText` | A JS number as digit text, with no exponent | `@internal/sql-relational-core/ast` |
+
+Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, use `createNumberClassifier` from `@prisma/orm-framework/components/codec`, built with the target's number types: it returns `undefined` for text that is not a number, and it is the rule the framework's number readers use, so the check cannot drift from them.
 
 ```diff
 -import { escapePslString, numeralText } from '@internal/framework-components/codec';
 +import { escapePslString, numeralText } from '@internal/sql-relational-core/ast';
 ```
 
-Use them rather than a local regex, so a printed value and the reader that parses it back cannot drift.
+Use `escapePslString`, `isNonFiniteText` and `numeralText` rather than local copies, so a printed value and the reader that parses it back cannot drift.
 
 ## `the-postgres-target-exposes-its-data-types`
 
