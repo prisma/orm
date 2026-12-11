@@ -59,3 +59,23 @@ Dispatches 6 and 7 are accepted. These three functions have no contract and no e
 ## Standing rules
 
 As in the brief of dispatch 6. Do not rebase and do not push. The orchestrator does not run git in this worktree while you work.
+
+## Round 2, 2026-12-11: read the contract from `isNull()`
+
+Round 1 stopped: a member keyed by a unique symbol cannot be written into a declaration file by a module that does not import the symbol, so `examples/prisma-8-demo` fails with TS4058 and TS4023 wherever it exports a helper whose inferred type contains a field. A computed property name in a declaration must be a name in scope, so no export of the symbol fixes it for an application. The symbol-keyed member is withdrawn.
+
+Try the spec's other mechanism in a form that reads no overloaded method. `isNull()` has one signature on every field and returns the Boolean field of the field's contract that is not nullable:
+
+```ts
+type ContractOfField<T> = T extends { isNull(): infer F }
+  ? F extends BooleanField<infer TContract extends Contract<SqlStorage>, false>
+    ? TContract
+    : never
+  : never;
+```
+
+`Combined`, `FirstField` and the overloads stay as you wrote them; only where the contract is read from changes. `FieldOfContract` and `FieldContract` are removed from `CodecField`, `CodecListField`, the model accessor's fields and the exports. The run-time mechanism stays.
+
+- If TypeScript infers the contract this way: every type test of round 1 passes unchanged with its exact types, `examples/prisma-8-demo` compiles, and the typecheck cost of the ORM client and of `prisma-8-demo` is reported before and after. Then finish the dispatch: all gates, `api.txt`, the "Completed when" list.
+- A comparison in `having` (the node form, whose `isNull()` returns a node) and a typed expression without methods must give `never`, so their results are what they are today. Show both in a type test.
+- If TypeScript does not infer it, infers a wider type, or the cost grows noticeably: stop, leave the head as it is, and report exactly what the type resolves to and what you tried. Do not move to a string-named member or to a method's overloads; that choice is the operator's.
