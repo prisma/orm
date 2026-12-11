@@ -2323,6 +2323,46 @@
   },
   {
     "app": "prisma-8-demo",
+    "file": "test/collection-chaining.types.test-d.ts",
+    "line": 39,
+    "code": "TS2344",
+    "message": "Type 'Filtered<Ordered<PostCollection>>' does not satisfy the constraint '{ max: FieldIncludeReducerCall<Contract, \"Post\", \"max\", never>; min: FieldIncludeReducerCall<Contract, \"Post\", \"min\", never>; ... 54 more ...; _row?: { ...; }; }'. The types of 'ctx.context.contract.domain.namespaces.public.models.User.relations.posts.on.targetFields[unscopables]' are incompatible between these types. Type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' is not assignable to type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Property 'toString' is optional in type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' but required in type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 74,
+    "code": "TS2344",
+    "message": "Type 'PostLibrary' does not satisfy the constraint '{ search: (query: string) => Ordered<PostLibrary & HasPaging & HasWhere>; max: FieldIncludeReducerCall<Contract, \"Post\", \"max\", never>; ... 96 more ...; _row?: { ...; }; }'. The types returned by 'search(...)' are incompatible between these types. Type 'Ordered<PostLibrary & HasWhere>' is not assignable to type 'Ordered<PostLibrary & HasPaging & HasWhere>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Type 'Ordered<PostLibrary & HasWhere>' is not assignable to type 'HasPaging'. Types of property '[TypeState]' are incompatible. Property 'hasPaging' is missing in type 'DefaultCollectionTypeState & { readonly hasWhere: true; } & { readonly hasOrderBy: true; }' but required in type '{ readonly hasPaging: true; }'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 77,
+    "code": "TS2344",
+    "message": "Type 'Ordered<PostLibrary>' does not satisfy the constraint '{ search: (query: string) => Ordered<PostLibrary & HasOrderBy & HasPaging & HasWhere>; max: FieldIncludeReducerCall<Contract, \"Post\", \"max\", never>; ... 96 more ...; _row?: { ...; }; }'. The types returned by 'search(...)' are incompatible between these types. Type 'Ordered<PostLibrary & HasOrderBy & HasWhere>' is not assignable to type 'Ordered<PostLibrary & HasOrderBy & HasPaging & HasWhere>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Type 'Ordered<PostLibrary & HasOrderBy & HasWhere>' is not assignable to type 'HasPaging'. Types of property '[TypeState]' are incompatible. Property 'hasPaging' is missing in type 'DefaultCollectionTypeState & { readonly hasOrderBy: true; } & { readonly hasWhere: true; }' but required in type '{ readonly hasPaging: true; }'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 115,
+    "code": "TS2344",
+    "message": "Type '{ id: string; email: string; } | null' does not satisfy the constraint '{ email: \"Expected: never, Actual: string\"; id: \"Expected: never, Actual: string\"; }'. Type 'null' is not assignable to type '{ email: \"Expected: never, Actual: string\"; id: \"Expected: never, Actual: string\"; }'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "A to-one include whose refinement only selects now follows the relation's own nullability, so a required relation is no longer typed as nullable. The narrower result is safe for users; only this exact-type assertion sees it."
+  },
+  {
+    "app": "prisma-8-demo",
     "file": "test/fixtures/declaration-consumer.ts",
     "line": 163,
     "code": "TS2339",
@@ -2340,6 +2380,16 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 205,
+    "code": "TS2344",
+    "message": "Type 'PostLibrary' does not satisfy the constraint '{ search: (query: string) => Ordered<PostLibrary & HasPaging & HasWhere>; max: FieldIncludeReducerCall<Contract, \"Post\", \"max\", never>; ... 96 more ...; _row?: { ...; }; }'. The types returned by 'search(...)' are incompatible between these types. Type 'Ordered<PostLibrary & HasWhere>' is not assignable to type 'Ordered<PostLibrary & HasPaging & HasWhere>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Type 'Ordered<PostLibrary & HasWhere>' is not assignable to type 'HasPaging'. Types of property '[TypeState]' are incompatible. Property 'hasPaging' is missing in type 'DefaultCollectionTypeState & { readonly hasWhere: true; } & { readonly hasOrderBy: true; }' but required in type '{ readonly hasPaging: true; }'.",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "limit, offset and cursor now return Paged<Self>, a subtype of what they returned before, so code that uses the result still compiles; only this exact-type assertion sees the added marker."
   },
   {
     "app": "prisma-8-demo",

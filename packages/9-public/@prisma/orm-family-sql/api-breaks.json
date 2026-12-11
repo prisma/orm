@@ -5443,5 +5443,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3ab7514d773e985f",
     "reason": "It returns the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node."
+  },
+  {
+    "path": "./orm-client",
+    "export": "fragmentMember",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "95b5ad775ed790d7",
+    "reason": "In a fragment body, `limit` and `offset` now return a collection whose facts record the paging (`hasPaging: true`). It is assignable to what they returned before, so a fragment a user wrote still compiles; the check also tests implementing the collection, which users do not do."
   }
 ]
