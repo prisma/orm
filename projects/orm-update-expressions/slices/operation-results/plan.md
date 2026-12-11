@@ -22,6 +22,21 @@ cd test/integration && pnpm test test/sql-orm-client/extension-operations.test.t
 
 Plus the lint and the tests of every other package the dispatch touched, and every integration file it added or changed, run by path.
 
+From dispatch 6 on the gate also has, because the relational core's types change and every condition's type does:
+
+```bash
+pnpm --filter @internal/sql-relational-core lint
+pnpm --filter @internal/sql-relational-core test
+pnpm --filter @internal/sql-builder lint
+pnpm --filter @internal/sql-builder test
+pnpm typecheck:examples
+pnpm api:update
+pnpm api:check
+cd test/integration && pnpm test test/sql-orm-client
+```
+
+`pnpm api:update` regenerates `api.txt` in the dispatch that changed an exported type, so `pnpm api:check` passes after each dispatch. The last line runs the ORM client's integration tests by path (108 files); it is not the whole integration suite.
+
 - `pnpm build` comes first whenever an exported type changed: a stale `dist` makes a later gate red ([F24](../../../../drive/calibration/failure-modes.md#f24-stale-dist-makes-a-red-gate-look-like-a-broken-base)).
 - `lint` is its own CI job and is not covered by typecheck ([F14](../../../../drive/calibration/failure-modes.md#f14-dispatch-reports-validation-green-but-ci-is-red-dispatch-gates-didnt-mirror-ci)).
 - A red that looks unrelated is run on `0deb4904c360a` before it is called pre-existing ([F25](../../../../drive/calibration/failure-modes.md#f25-pre-existing-failure-claim-accepted-without-running-the-suspect-file-on-pristine-main)). Known on the base: two tests in `test/integration/test/contract-builder.test.ts` fail with `InvariantError: The stack registers no codec with the boolean trait`. They are not fixed here.
@@ -85,7 +100,48 @@ The types first: the type of a result refers to itself through `CodecField`, and
 - **Hands to:** The slice's done conditions on `pnpm api:check` and `pnpm check:upgrade-coverage --mode pr --prev origin/main --head HEAD`, and the `## API changes` list for the pull request.
 - **Focus:** Documents and records. Each sample is type-checked on the rebased branch. No source change.
 
-## Slice close
+## The widening: every condition is a Boolean field
+
+Added on 2026-12-11. The operator widened the slice on 2026-12-10 (slice spec, section "Every condition is a Boolean field"). Dispatches 6 to 9 are built on the head of pull request 31404, `7c7a68bd71b12` plus the commits under `projects/`. Nothing is pushed until dispatch 9 is accepted, so the open pull request does not show a half-changed design. The spike branch `spike/conditions-as-boolean-fields` is read, not merged: its commits have no tests.
+
+After each dispatch the workspace compiles, every gate passes, and the orchestrator reports the size of the diff against `origin/main` to the operator. No limit applies.
+
+### Dispatch 6: A predicate operation and a comparison return a Boolean field
+
+- **Outcome:** `OperationResult` has no case for the `boolean` trait and `createExtensionMethodFactory` builds every result with the function that builds a scalar field's accessor. `conditionMethod` builds a comparison's result with the same function. `ComparisonMethods`, `ComparisonMethodFns` and the types between them take the contract in the place of the condition codec id, and with a contract a comparison method returns `CodecField<TContract, B, N>`. Type tests and unit tests show the Boolean field for a predicate operation, a field comparison, `isNull()`, a comparison on an operation result and a comparison on a condition, each for a nullable and a non-null case, and that a relation's `some()` and a comparison in `having` are still nodes. Every existing test that asserts an exact type, an exact `returnType` or the exact keys of such a condition states the new one in full. `api.txt` is regenerated.
+- **Builds on:** The pull request's head; the slice spec's sections "The type of an operation method", "Run time" and "Every condition is a Boolean field"; the first two commits of the spike.
+- **Hands to:** Conditions built from a field that are fields at run time and in their types, and the function that builds a field from a node, which dispatches 7 and 8 call.
+- **Focus:** `types.ts` and `model-accessor.ts` of the ORM client and their tests, written first. `fns`, `callback-tools.ts`, `filters.ts` and the relational core do not change; a condition from `fns` or from the exported `and`, `or`, `not` is still an expression without methods after this dispatch, and tests that mix the two kinds in one inferred array are left to the dispatch that makes them agree, if they cannot pass yet the implementer reports which. If a package or an example stops compiling, or TypeScript reports an instantiation that is too deep, stop and report.
+
+### Dispatch 7: A condition from `fns` in an ORM callback is a Boolean field
+
+- **Outcome:** `BuiltinFunctions` in the relational core takes a second type parameter that names the condition type for each of the two nullabilities, with today's types as the default; `Equality`, `Comparison`, `MembershipTest`, `exists` and `notExists` return the member their computed nullability selects. In the ORM, `OrmFunctionsOf` and `OrmLogicalFunction` take the contract, and `fns.eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `notIn`, `exists`, `notExists`, `fns.and`, `fns.or`, a registered operation with a boolean result and `fns.raw` with the boolean codec return the Boolean field, in their types and at run time. Type tests and unit tests show it for a nullable and a non-null case. A type test shows that the SQL query builder's `fns.eq`, `fns.in` and `fns.exists` return exactly `FunctionCondition<CT, N>`, and no existing test under `packages/2-sql-family` is changed. `api.txt` is regenerated.
+- **Builds on:** Dispatch 6's function that builds a field from a node; the third commit of the spike; the slice spec's paragraph "`fns` in an ORM callback".
+- **Hands to:** Every condition an ORM callback can build, except through the exported `and`, `or`, `not`, a relation filter and `having`, is a Boolean field.
+- **Focus:** `relational-core/src/functions.ts` (types only), the ORM's `types.ts` and `callback-tools.ts`, and their tests, written first. Nothing the relational core does at run time changes. A result of `fns` whose codec is not the boolean codec is unchanged. If the SQL query builder's types change in any way a test or `api.txt` shows, stop and report.
+
+### Dispatch 8: The exported `and`, `or` and `not` return a field built from an operand
+
+- **Outcome:** With operands that are all expressions and of which at least one is a field, the exported `and`, `or` and `not` return a field built from the first operand that is one, in their types and at run time; a field's ability to build another is not visible in its keys. With typed operands of which none is a field they return the expression without methods they return today, and with a node operand or none a node. Type tests and unit tests show each case, a nullable and a non-null one, and `not(p.views.gt(10)).isNull()`. A Postgres integration test runs the four `where` calls the slice spec's done conditions name. `api.txt` is regenerated.
+- **Builds on:** Dispatch 6's function that builds a field from a node; the slice spec's paragraph "The exported `and`, `or` and `not`".
+- **Hands to:** The source and the tests of the widened slice, complete.
+- **Focus:** `filters.ts`, the mechanism in `model-accessor.ts` and the field types in `types.ts`, and their tests, written first. What the three functions accept does not change. `and(p.views, p.likes)` is not refused (slice 13). The implementer reports which of the two type mechanisms the spec names they used and why.
+
+### Dispatch 9: The record of the widened slice
+
+- **Outcome:** The ORM client's README, the four pending upgrade instruction files (`typed-operation-results` and `field-conditions`, `app` and `extension`) and the comments in the changed source describe a condition as a Boolean field and are true of the code. Every sample in them is type-checked on the branch. The upgrade instructions describe the change from the last release and name no state that was never released. `api.txt` is current. The report lists every changed export for the pull request's `## API changes` section, and what the pull request description (`wip/pr-operation-results-body.md`) says that is no longer true.
+- **Builds on:** Dispatches 6 to 8 accepted.
+- **Hands to:** A branch the orchestrator pushes. The break records are updated from the `API compatibility` job after the push, as on 2026-12-09.
+- **Focus:** Documents and records; no source change except comments. README and upgrade instruction changes go through the `doc-review` skill. A gap found in dispatches 6 to 8 is reported, not patched here.
+
+### Close of the widened slice
+
+1. Manual QA of the widened design: the script `manual-qa.md` gains scenarios for a comparison on a condition and for the upgrade instructions followed on code written for the last release; one `drive-qa-run` report.
+2. The slice spec's done conditions walked one by one.
+3. Push; the pull request description is rewritten; the break records follow the `API compatibility` job.
+4. The operator is told, and the code walkthrough resumes at chunk 4 on the new code.
+
+## Slice close (before the widening)
 
 Done by the orchestrator after dispatch 5 is accepted, in this order:
 
