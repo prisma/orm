@@ -105,7 +105,7 @@ export const PRESETS: Readonly<Record<string, readonly RemovedFieldPreset[]>> = 
   int: writtenAs(explicit('Int'), 'pg/int4@1'),
   bigint: writtenAs(explicit('BigInt'), 'pg/int8@1'),
   float: writtenAs(explicit('Float'), 'pg/float8@1'),
-  decimal: writtenAs(explicit('Decimal'), 'pg/numeric@1'),
+  decimal: writtenAs(choice('Decimal', { as: 'string' }), 'pg/numeric@1'),
   boolean: writtenAs(explicit('Boolean'), 'pg/bool@1'),
   json: writtenAs(choice('Json', { storage: 'jsonb' }), 'pg/jsonb@1'),
   bytes: writtenAs(explicit('Bytes'), 'pg/bytea@1'),

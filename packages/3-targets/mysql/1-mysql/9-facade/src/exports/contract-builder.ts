@@ -38,6 +38,11 @@ export {
   rel,
   sql,
 } from '@internal/sql-contract-ts/contract-builder';
+export type {
+  NumericOperationEntry,
+  SameCodecIds,
+} from '@internal/sql-relational-core/query-operations';
+export type { BigNumber } from '@internal/type-implementations/big-number';
 export type { Temporal } from 'temporal-spec';
 export { mysql8_4, mysqlDriver } from '../contract/contract-capabilities';
 export { defineContract } from '../contract/define-contract';

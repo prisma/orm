@@ -94,7 +94,7 @@ Assume no FILTER and no DISTINCT unless specified:
 - **COUNT(\*)** and **COUNT(expr)** yield `number` and are non-null — a count is a cardinality, and both targets answer an empty input set with `0`. A tally outside ±(2^53 − 1) raises `RUNTIME.DECODE_FAILED` rather than rounding. `countBigInt` is the lossless form and yields `bigint`
 - **SUM(int\*)** yields `number | null` on both targets, and raises `RUNTIME.DECODE_FAILED` where the total leaves the safe-integer range. `sumBigInt` is the lossless form, `bigint | null`, exact to the bound of the SQL type the total is computed in: past 2^63 over PostgreSQL's 64-bit and unbounded integer columns, whose sum the database computes as `numeric`; at 2^63 over PostgreSQL's narrower integers, whose sum is an `int8` and raises `bigint out of range` beyond it; and at 2^63 on SQLite, whose `SUM` raises `integer overflow`
   - null when the group contains zero rows or all expr are null
-- **SUM(float\*)**, **SUM(numeric)**, and **SUM(unbounded integer)** stay in the column's own family with the same nullability: `number | null`, decimal `string | null`, and `bigint | null` respectively
+- **SUM(float\*)**, **SUM(numeric)**, and **SUM(unbounded integer)** stay in the column's own family with the same nullability: `number | null`; `BigNumber | null` for a bare `Decimal` and decimal `string | null` for `Decimal(as: string)`; and `bigint | null` respectively
 - **AVG(int\*)** yields `number | null` on both targets. PostgreSQL computes the exact `numeric` mean and casts the *result* to `float8`, so the mean is rounded once; `avgDecimal` yields that `numeric` unrounded as a decimal `string | null`. SQLite's average is natively real and contributes no `avgDecimal`, having no exact decimal result codec
 - **MIN(expr)** and **MAX(expr)** yield `T | null` where `T` is the expression's own type, except where the database widens it: PostgreSQL's extremum over `varchar` returns `text`
 - **ARRAY_AGG(T)** yields `T[] | null` by default
@@ -114,7 +114,7 @@ The rules above follow one policy, which the built-in targets state in their des
 
 **Suffixed variants are lossless.** `countBigInt`, `sumBigInt`, and `avgDecimal` answer exactly at whatever magnitude the database computes. They are ordinary contributed operations — outside the AST's aggregate alphabet, so each carries a lowering hook naming the SQL aggregate it computes with — which makes them projection-only, exactly like any other contributed operation.
 
-**Bare operations over Float and Decimal columns stay in the column's own family.** A `float8` column's `sum` is a `float8`; a `numeric` column's `sum` is a `numeric`, read as a decimal string. Those authors already chose their representation, and a policy about integers has nothing to say about it.
+**Bare operations over Float and Decimal columns stay in the column's own family.** A `float8` column's `sum` is a `float8`; a `numeric` column's `sum` is in the column's own codec: a `BigNumber` for a bare `Decimal` and decimal text for `Decimal(as: string)`. Those authors already chose their representation, and a policy about integers has nothing to say about it.
 
 **`min` and `max` answer in the input's own type.** They declare `self`, so an extremum is one of the values that were read.
 

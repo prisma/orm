@@ -36,11 +36,13 @@
     "@internal/sql-runtime": "workspace:8.0.0-rc.28",
     "@internal/target-mysql": "workspace:8.0.0-rc.28",
     "@internal/target-package-config": "workspace:8.0.0-rc.28",
+    "@internal/type-implementations": "workspace:8.0.0-rc.28",
     "@internal/ts-render": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
     "arktype": "catalog:",
     "pathe": "^2.0.3",
-    "temporal-spec": "1.0.1"
+    "temporal-spec": "1.0.1",
+    "bignumber.js": "11.1.5"
   },
   "devDependencies": {
     "@internal/migration-tools": "workspace:8.0.0-rc.28",

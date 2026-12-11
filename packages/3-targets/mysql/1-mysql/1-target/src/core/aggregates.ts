@@ -24,6 +24,7 @@ import {
   MYSQL_DATETIME_CODEC_ID,
   MYSQL_DATETIME_STRING_CODEC_ID,
   MYSQL_DATETIME_TEMPORAL_CODEC_ID,
+  MYSQL_DECIMAL_BIGNUMBER_CODEC_ID,
   MYSQL_DECIMAL_CODEC_ID,
   MYSQL_DOUBLE_CODEC_ID,
   MYSQL_INT_CODEC_ID,
@@ -175,6 +176,16 @@ export const mysqlAggregateDescriptors = [
     operation: 'sum',
     input: { kind: 'codec', codecId: MYSQL_DECIMAL_CODEC_ID },
     output: { kind: 'codec', codecId: MYSQL_DECIMAL_CODEC_ID, typeParams: decimalSumParams },
+    nullable: true,
+  },
+  {
+    operation: 'sum',
+    input: { kind: 'codec', codecId: MYSQL_DECIMAL_BIGNUMBER_CODEC_ID },
+    output: {
+      kind: 'codec',
+      codecId: MYSQL_DECIMAL_BIGNUMBER_CODEC_ID,
+      typeParams: decimalSumParams,
+    },
     nullable: true,
   },
 

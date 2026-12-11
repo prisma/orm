@@ -476,12 +476,6 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "BinaryOp",
-      "status": "closed",
-      "reason": "Users only pass these names in when they build a query; the readers that switch over them are renderers, ours and any target's, which must render every value. A new value would break every renderer, so in 8.x none is added and the set changes only in a major version. An operator an extension needs is a contributed operation (OperationExpr) of its own."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "type": "CheckKind",
       "status": "input",
       "reason": "Implementers of CheckExpressionRenderer produce it and our naming code reads it; adding a value never breaks them, and a catch-all member would remove their spelling check."
@@ -1196,6 +1190,12 @@
     },
     {
       "package": "@prisma/orm-target-mysql",
+      "type": "IntegerCodecId",
+      "status": "type-parameter",
+      "reason": "The codec ids integerDivide accepts, and the keys of the result codec maps of divide and integerDivide; it keys types, and no value of it exists at run time. A catch-all member would make integerDivide accept every codec."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
       "type": "MysqlIsolationLevel",
       "status": "input",
       "reason": "Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."
@@ -1295,6 +1295,12 @@
       "type": "IdentifierArgType",
       "status": "input",
       "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "IntegerCodecId",
+      "status": "type-parameter",
+      "reason": "The codec ids integerDivide accepts, and the keys of the result codec maps of divide and integerDivide; it keys types, and no value of it exists at run time. A catch-all member would make integerDivide accept every codec."
     },
     {
       "package": "@prisma/orm-target-sqlite",

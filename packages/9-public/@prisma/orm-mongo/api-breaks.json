@@ -1564,5 +1564,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ba2f4a77c9784772",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "enumType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "60719b1f9b5dd668",
+    "reason": "The codec map in its type gains `mongo/decimal128-bignumber@1`, the codec a bare `Decimal` now uses; calls to it do not change."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "type",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "07f90c228e02255f",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   }
 ]

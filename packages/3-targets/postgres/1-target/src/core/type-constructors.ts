@@ -47,6 +47,23 @@ const numericString = {
   },
 } as const;
 
+const numericBigNumber = {
+  kind: 'typeConstructor',
+  documentation:
+    'An exact decimal value stored as PostgreSQL numeric, with optional precision and scale, and represented as a BigNumber from bignumber.js, which keeps every digit.',
+  args: [
+    { kind: 'value', dataType: PG_SIZE_TYPE, name: 'precision', optional: true },
+    { kind: 'value', dataType: PG_SIZE_TYPE, name: 'scale', optional: true },
+  ],
+  output: {
+    codecId: 'pg/numeric-bignumber@1',
+    typeParams: {
+      precision: { kind: 'arg', index: 0 },
+      scale: { kind: 'arg', index: 1 },
+    },
+  },
+} as const;
+
 const numericBigInt = {
   kind: 'typeConstructor',
   documentation:
@@ -101,7 +118,8 @@ export const postgresExplicitTypes = {
     output: { codecId: 'pg/int8@1' },
   },
   Int8Number: int8Number,
-  NumericString: { ...numericString, inferred: true },
+  NumericBigNumber: { ...numericBigNumber, inferred: true },
+  NumericString: numericString,
   NumericBigInt: numericBigInt,
   Float4: { ...float4, inferred: true },
   Float8: {
@@ -533,8 +551,15 @@ export const postgresConvenienceScalarTypes = {
   Decimal: {
     kind: 'typeChoice',
     documentation:
-      'An exact decimal number, read as decimal text such as "12.50". `storage` is numeric, with optional precision and scale.',
+      'An exact decimal number. `as` is what the application reads: bigNumber, a BigNumber from bignumber.js that keeps every digit, or string, decimal text such as "12.50". `storage` is numeric, with optional precision and scale.',
     args: [
+      {
+        kind: 'option',
+        name: 'as',
+        values: ['bigNumber', 'string'],
+        default: 'bigNumber',
+        optional: true,
+      },
       {
         kind: 'option',
         name: 'storage',
@@ -545,7 +570,10 @@ export const postgresConvenienceScalarTypes = {
       precision,
       { kind: 'value', dataType: PG_SIZE_TYPE, name: 'scale', optional: true },
     ],
-    choices: [{ when: { storage: 'numeric' }, type: 'NumericString' }],
+    choices: [
+      { when: { as: 'bigNumber', storage: 'numeric' }, type: 'NumericBigNumber' },
+      { when: { as: 'string', storage: 'numeric' }, type: 'NumericString' },
+    ],
   },
   String: {
     kind: 'typeChoice',

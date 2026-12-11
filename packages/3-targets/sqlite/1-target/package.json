@@ -69,6 +69,7 @@
     "./default-normalizer": "./dist/default-normalizer.mjs",
     "./migration": "./dist/migration.mjs",
     "./op-factory-call": "./dist/op-factory-call.mjs",
+    "./operation-types": "./dist/operation-types.mjs",
     "./pack": "./dist/pack.mjs",
     "./planner": "./dist/planner.mjs",
     "./planner-produced-sqlite-migration": "./dist/planner-produced-sqlite-migration.mjs",
