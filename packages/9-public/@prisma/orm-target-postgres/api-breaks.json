@@ -1953,13 +1953,967 @@
     "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other."
   },
   {
+    "path": "./adapter/adapter",
+    "export": "createPostgresAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "76c90e9d288fb417",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "postgresAdapterContractContributions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0ff7a2373a229cfb",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c18a20a9814d0320",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c18a20a9814d0320",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c18a20a9814d0320",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "createPostgresBuiltinCodecLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1bfe2d5f495282b2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "createPostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4b8daaf8f4747e4a",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
     "path": "./adapter/control",
     "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7642f29aab023a24",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "SqlRuntimeAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ea7270327625ddbc",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ca9fe77bc97b8b41",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "AdaptedPostgresCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7373687c848170c0",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "AnyPostgresCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "06d41337e48b80ae",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f20855cf3920d3e3",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f20855cf3920d3e3",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecDescriptor",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f20855cf3920d3e3",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecDescriptorRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dfcc9fcf44164ff8",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1e8defb892ec4d50",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "buildPostgresCodecDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ae8309ec0642d2cb",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "definePostgresCodecs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a5b25badeb6f92dd",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "isPostgresCodecDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b1e67907d22ade44",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "postgresCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b116b22a22946a75",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBitDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4043c4d567e81391",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBitDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4043c4d567e81391",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBoolDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f548e23e11930cfa",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgBoolDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f548e23e11930cfa",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgCharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "17d0e507b587b06e",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgCharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "17d0e507b587b06e",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgEnumDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2409d7e44946a1e6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgEnumDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2409d7e44946a1e6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat4Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "41ef5ed24991efbf",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat4Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "41ef5ed24991efbf",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat8Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4bf777595e027829",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloat8Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4bf777595e027829",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloatDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "081777de50d07beb",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgFloatDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "081777de50d07beb",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "71526564878ac979",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "71526564878ac979",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt2Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "35ab68a8660d5e0f",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt2Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "35ab68a8660d5e0f",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt4Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "48acfd6524a73e13",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt4Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "48acfd6524a73e13",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8Descriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "479aadf46668b524",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8Descriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "479aadf46668b524",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8NumberDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "114b9a226c02bdf6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgInt8NumberDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "114b9a226c02bdf6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d995f921218e2eed",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d995f921218e2eed",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b766515895172b83",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b766515895172b83",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalStringDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d48d70b5f3284c02",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgIntervalStringDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d48d70b5f3284c02",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5f2b5b40d48ae187",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5f2b5b40d48ae187",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonbDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a72921cf3dbec560",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgJsonbDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a72921cf3dbec560",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgMoneyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "554ff2411ba48ab5",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgMoneyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "554ff2411ba48ab5",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgNumericDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ebb7ece9c02e6213",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgNumericDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ebb7ece9c02e6213",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgOidDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f6dc7f4700a8db1b",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgOidDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f6dc7f4700a8db1b",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTextDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6555b3cca2f241e3",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTextDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6555b3cca2f241e3",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestampDateDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c8bd5f447b2b976d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestampDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c8bd5f447b2b976d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestamptzDateDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5c166ecc0de838d1",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimestamptzDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5c166ecc0de838d1",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimetzDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c6cb86548bf5fff0",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgTimetzDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c6cb86548bf5fff0",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUnboundedIntDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3b9925bff8fa8417",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUnboundedIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3b9925bff8fa8417",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUuidDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "fb49df361eba0022",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgUuidDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "fb49df361eba0022",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarbitDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2d86368ee4c43d7e",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarbitDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2d86368ee4c43d7e",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarcharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c3fb63197e6e759f",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgVarcharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c3fb63197e6e759f",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgXmlDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1e175f4800c065a8",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PgXmlDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1e175f4800c065a8",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "PostgresCodecRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e5c55f83ba13e54d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "assemblePostgresCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0e162fbaf4cb2e6d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "assemblePostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3fea524dc58776d0",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "createPostgresBuiltinCodecLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1bfe2d5f495282b2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "createPostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4b8daaf8f4747e4a",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgEnumDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7f0246183bf7ba3f",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntervalStringDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7f159495320141c0",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestampDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a0578c98043a2916",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestamptzDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9094e9845824ca81",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "postgresCodecDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6e1269f506e2f090",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "676f4602ce88fafc",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "FullTextDocument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "522b87442595a8d2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "FullTextDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "522b87442595a8d2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "FullTextDocumentColumn",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f9599e250663ab5b",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "FullTextDocumentGroups",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f332b5cc60e733d2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "PostgresTsqueryArgument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "82f291a0c0976ccb",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "TextArgument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4cb0461a6d88b275",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "TsqueryExpression",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d70fd6ab92c8c219",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "TsqueryParser",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6f640bb7ff262271",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "TsqueryTag",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f5de9b9693a7c37d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "fullTextDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3551095168581c66",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "phrasetoTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "811803247f08f89b",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "plaintoTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "99913f832b49ca74",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "toTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d25300b90a7e71c5",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "tsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3c858c169f57299",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "websearchToTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "58608dff54e24ce9",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/migration",
+    "export": "DataTransformClosure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "64f162b14bc2399b",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/migration",
+    "export": "DataTransformOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "14d664ebb7784422",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./target/migration",
@@ -1968,7 +2922,151 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2deaee495afd4259",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/operation-types",
+    "export": "FullTextIndexReference",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "176905d63f7b6852",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/operation-types",
+    "export": "QueryOperationTypes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2e697f15eec43860",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/operation-types",
+    "export": "QueryOperationTypesForCodecs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "278b10e48cc8d5fa",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/operation-types",
+    "export": "TsqueryArgument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "85d03dcd1c251d2c",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/pack",
+    "export": "FullTextDocument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "522b87442595a8d2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/pack",
+    "export": "FullTextDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "522b87442595a8d2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/pack",
+    "export": "TsqueryParser",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6f640bb7ff262271",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d36915a41fceaa27",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target/prisma7-binding",
+    "export": "prisma7PostgresBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "fa09a0b319d90fc0",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8b9900d70a6581d5",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresUnboundSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresUnboundSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/types",
+    "export": "isPostgresSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "30a95fba1d5bb853",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/types",
+    "export": "postgresCreateNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8dee3061c99f9f15",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./target/migration",
@@ -1980,24 +3078,6 @@
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
-    "path": "./target/pack",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c62d9f21e3b1bb07",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./target/prisma7-binding",
-    "export": "prisma7PostgresBinding",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "00f35b9f0a2caebd",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
     "path": "./target/migration",
     "export": "Migration",
     "test": "value",
@@ -2005,5 +3085,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2deaee495afd4259",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./target/control",
+    "export": "postgresExplicitTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "98bed3c98fc1f858",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target/control",
+    "export": "postgresScalarTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "11814f7d7288c748",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   }
 ]

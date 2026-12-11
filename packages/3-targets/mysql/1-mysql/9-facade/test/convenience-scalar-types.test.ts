@@ -77,29 +77,46 @@ const rows: readonly (readonly [
   ['BigInt(as: number, storage: bigint)', 'Int8Number', 'mysql/bigintnumber@1', undefined],
   ['Float', 'Float8', 'mysql/double@1', undefined],
   ['Float(storage: double)', 'Float8', 'mysql/double@1', undefined],
-  ['Decimal', 'NumericString(65, 30)', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal',
+    'NumericBigNumber(65, 30)',
+    'mysql/decimal-bignumber@1',
+    { precision: 65, scale: 30 },
+  ],
   [
     'Decimal(precision: 10, scale: 2)',
-    'NumericString(10, 2)',
-    'mysql/decimal@1',
+    'NumericBigNumber(10, 2)',
+    'mysql/decimal-bignumber@1',
     { precision: 10, scale: 2 },
   ],
   [
     'Decimal(precision: 40)',
-    'NumericString(40, 30)',
-    'mysql/decimal@1',
+    'NumericBigNumber(40, 30)',
+    'mysql/decimal-bignumber@1',
     { precision: 40, scale: 30 },
   ],
   [
     'Decimal(precision: 10, scale: 0)',
-    'NumericString(10, 0)',
-    'mysql/decimal@1',
+    'NumericBigNumber(10, 0)',
+    'mysql/decimal-bignumber@1',
     { precision: 10, scale: 0 },
+  ],
+  ['Decimal(as: string)', 'NumericString(65, 30)', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal(as: string, precision: 10, scale: 2)',
+    'NumericString(10, 2)',
+    'mysql/decimal@1',
+    { precision: 10, scale: 2 },
   ],
   ['String', 'Varchar(191)', 'sql/varchar@1', { length: 191 }],
   ['String(length: 40)', 'Varchar(40)', 'sql/varchar@1', { length: 40 }],
   ['String(storage: text)', 'Text', 'mysql/text@1', undefined],
-  ['Decimal?', 'NumericString(65, 30)?', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal?',
+    'NumericBigNumber(65, 30)?',
+    'mysql/decimal-bignumber@1',
+    { precision: 65, scale: 30 },
+  ],
   ['Boolean', 'Bool', 'mysql/boolean@1', undefined],
   ['Boolean(storage: tinyint)', 'Bool', 'mysql/boolean@1', undefined],
   ['Bytes', 'Longblob', 'mysql/longblob@1', undefined],
@@ -145,7 +162,7 @@ describe('a MySQL scalar convenience type', () => {
     expect([
       storageOf('NumericString'),
       storageOf('NumericString(10)'),
-      storageOf('Decimal(precision: 10, scale: 0)'),
+      storageOf('Decimal(as: string, precision: 10, scale: 0)'),
     ]).toEqual([tenZero, tenZero, tenZero]);
   });
 
@@ -265,7 +282,10 @@ describe('a MySQL scalar convenience type', () => {
         table: {
           event: {
             columns: {
-              v: { codecId: 'mysql/decimal@1', typeParams: { precision: 40, scale: 30 } },
+              v: {
+                codecId: 'mysql/decimal-bignumber@1',
+                typeParams: { precision: 40, scale: 30 },
+              },
               w: { codecId: 'mysql/decimal@1', typeParams: { precision: 40, scale: 0 } },
             },
           },
@@ -365,8 +385,8 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
       id: ['mysql/int@1', undefined],
       count: ['mysql/bigintnumber@1', undefined],
       ratio: ['mysql/double@1', undefined],
-      price: ['mysql/decimal@1', { precision: 65, scale: 30 }],
-      cents: ['mysql/decimal@1', { precision: 10, scale: 2 }],
+      price: ['mysql/decimal-bignumber@1', { precision: 65, scale: 30 }],
+      cents: ['mysql/decimal-bignumber@1', { precision: 10, scale: 2 }],
       name: ['sql/varchar@1', { length: 191 }],
       note: ['mysql/text@1', undefined],
       on: ['mysql/boolean@1', undefined],

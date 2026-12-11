@@ -185,7 +185,7 @@ A set users receive is closed, not open, when one of these holds:
 - Another tool's protocol fixes it, such as an error's severity, which `@prisma/cli-engine`'s protocol types as a closed union.
 - A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214) and `ControlPolicy` (ADR 224).
 - Its values are fixed by something outside the release, such as SQL's sort directions.
-- Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application.
+- Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application. The binary operators (`BinaryOp`) are the exception: this repository builds an operator only for a target whose renderer writes it, and an operator the SQL family adds must be added together with the renderers of this repository, so the set is open; a renderer refuses an operator it has no token for ([ADR 341](architecture%20docs/adrs/ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)).
 
 A set is not closed only because adding a value would be our own change: a release may add a feature at any time. A set read from a stored format, such as a migration's change strategy or a column default, is open: a release may add a value as long as a later release still reads what an earlier one stored.
 

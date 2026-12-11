@@ -139,6 +139,18 @@ export function errorTemporalWrongType(
   );
 }
 
+export function errorBigNumberWrongType(codecId: string, received: string): StructuredError {
+  return postgresError(
+    'RUNTIME.ENCODE_FAILED',
+    `Codec '${codecId}' writes a BigNumber, but received ${received}.`,
+    {
+      why: 'The codec writes the decimal text a BigNumber prints, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
+      fix: 'Pass a BigNumber imported from @prisma/orm-postgres/runtime, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+      meta: { codecId, received },
+    },
+  );
+}
+
 /** A date or time codec read text PostgreSQL printed under a DateStyle other than ISO, which no codec reads. */
 export function errorDateStyleNotIso(codecId: string, received: string): StructuredError {
   return postgresError(

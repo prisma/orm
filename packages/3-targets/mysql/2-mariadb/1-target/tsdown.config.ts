@@ -7,6 +7,7 @@ export default defineConfig({
     'src/exports/control.ts',
     'src/exports/descriptor-meta-runtime.ts',
     'src/exports/migration.ts',
+    'src/exports/operation-types.ts',
     'src/exports/pack.ts',
     'src/exports/runtime.ts',
   ],

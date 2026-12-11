@@ -2,6 +2,7 @@ export { param } from '@internal/sql-relational-core/expression';
 export type { InteractiveTransactionsCapability } from '@internal/sql-runtime';
 export type { PostgresFullTextMethods } from '@internal/target-postgres/full-text';
 export { postgresIsolationLevels as IsolationLevel } from '@internal/target-postgres/runtime';
+export { BigNumber } from '@internal/type-implementations/big-number';
 export { isStructuredError } from '@internal/utils/structured-error';
 export {
   connectWithBinding as ea_connectWithBinding,

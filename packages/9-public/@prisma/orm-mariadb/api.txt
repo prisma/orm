@@ -31,6 +31,7 @@
 ./contract-builder: export now from @prisma/orm-mysql/contract-builder
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
+./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ColumnDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-mysql/contract-builder
@@ -54,10 +55,12 @@
 ./contract-builder: export type ModelNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type NamespaceId from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type NonExhaustive from @prisma/orm-framework/utils/types
+./contract-builder: export type NumericOperationEntry from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ReferentialAction from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type RelationNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
+./contract-builder: export type SameCodecIds from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ScalarFieldBuilder from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type SqlExpression from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type StorageHashBase from @prisma/orm-mysql/contract-builder
@@ -66,6 +69,8 @@
 ./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-mariadb/adapter/codec-types, as types
+./contract-types: everything from @prisma/orm-target-mysql/target/operation-types, as types
+./contract-types: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types
@@ -110,6 +115,7 @@
 ./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
 ./relational-core/ast: export type FutureCase from @prisma/orm-framework/utils/types
 ./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
+./runtime: export BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./runtime: export IsolationLevel from @prisma/orm-mysql/runtime
 ./runtime: export default = const mariadb: MysqlClientFactory<MariadbTargetId, typeof mariadbAdapter, typeof @prisma/orm-target-mariadb.mariadbDriver>
 ./runtime: export isStructuredError from @prisma/orm-mysql/runtime

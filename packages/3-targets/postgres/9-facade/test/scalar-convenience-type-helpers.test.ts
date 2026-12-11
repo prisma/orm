@@ -41,7 +41,7 @@ describe('a scalar convenience type helper', () => {
               balance: field.column(type.Int8BigInt()),
               rank: field.column(type.Int8Number()),
               huge: field.column(type.NumericBigInt()),
-              price: field.column(type.NumericString(10, 2)),
+              price: field.column(type.NumericBigNumber(10, 2)),
               name: field.column(type.Text()),
               code: field.column(type.Varchar(12)),
               ratio: field.column(type.Float8()),

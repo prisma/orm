@@ -5623,6 +5623,7 @@
 ./ts-render: interface ImportRequirement, readonly required property symbol: string
 ./ts-render: type JsonObject = { readonly [key: string]: JsonValue | undefined; }
 ./ts-render: type JsonValue = JsonObject | boolean | null | number | readonly JsonValue[] | string
+./type-implementations/big-number: export BigNumber from bignumber.js
 ./type-implementations/boolean: function booleanFromInteger(stored: unknown): boolean | undefined
 ./type-implementations/boolean: function integerFromBoolean(value: boolean): 0 | 1
 ./type-implementations/date: function dateOfThisRealm(date: Date): Date
@@ -5715,7 +5716,7 @@
 ./utils/result: interface Ok, required method assertOk(): T
 ./utils/result: interface Ok<T>
 ./utils/result: type Result<T, F> = NotOk<F> | Ok<T>
-./utils/simplify-deep: type SimplifyDeep<T> = T extends readonly (infer Element)[] ? T extends unknown[] ? SimplifyDeep<Element>[] : readonly SimplifyDeep<Element>[] : T extends ((...args: never[]) => unknown) | Date | RegExp | Uint8Array | bigint | boolean | number | string | symbol ? T : T extends object ? { [K in keyof T]: SimplifyDeep<T[K]>; } : T
+./utils/simplify-deep: type SimplifyDeep<T> = T extends readonly (infer Element)[] ? T extends unknown[] ? SimplifyDeep<Element>[] : readonly SimplifyDeep<Element>[] : T extends ((...args: never[]) => unknown) | Date | RegExp | Uint8Array | bigint | boolean | number | string | symbol ? T : T extends object ? { [K in keyof T]: T[K]; } extends T ? { [K in keyof T]: SimplifyDeep<T[K]>; } : T : T
 ./utils/structured-error: const DOCS_BASE = "https://docs.prisma.io/docs/orm/v8/reference/error-reference"
 ./utils/structured-error: const DOCS_ERRORS_VERSION = "v8"
 ./utils/structured-error: function docsUrlFor(code: string): string

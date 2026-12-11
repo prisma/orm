@@ -37,6 +37,10 @@ export {
   rel,
   sql,
 } from '@internal/sql-contract-ts/contract-builder';
+export type {
+  NumericOperationEntry,
+  SameCodecIds,
+} from '@internal/sql-relational-core/query-operations';
 export type { Temporal } from 'temporal-spec';
 export { sqlite3_38, sqliteDriver } from '../contract/contract-capabilities';
 export { defineContract } from '../contract/define-contract';
