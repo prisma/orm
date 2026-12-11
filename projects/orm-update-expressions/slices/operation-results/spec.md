@@ -78,7 +78,7 @@ A Boolean field is `CodecField<TContract, B, N>`, where `B` is the contract's bo
 | `fns.eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `notIn`, `exists`, `notExists` in an ORM callback | expression without methods (slice 1) | Boolean field |
 | `fns.and`, `fns.or` in an ORM callback | expression without methods | Boolean field |
 | a registered operation called through `fns` whose result has the boolean codec, `fns.ilike(p.title, '%x%')` | expression without methods | Boolean field |
-| `fns.raw` in an ORM callback with the boolean codec as its declared result | expression with `asc()` and `desc()` | Boolean field |
+| `fns.raw` in an ORM callback with the boolean codec as its declared result | expression with `asc()` and `desc()` | unchanged until the operator decides (asked on 2026-12-11). `pg/bool@1` has no `order` trait, so as a Boolean field alone it would lose `asc()` and `desc()`, and `orderBy` with a raw boolean expression would stop compiling |
 | the exported `and`, `or`, `not` with field operands | expression without methods | field, see below |
 | a relation's `some`, `every`, `none` | node | node (slice 8) |
 | a comparison in `having` | node | node (slice 12) |
@@ -87,7 +87,7 @@ The nullability of each is what it is today (decision 16 and slice 2's table). O
 
 **Comparison methods.** They stay built into the ORM client (operator, 2026-12-10). `conditionMethod` builds its result with the function that builds a scalar field's accessor, given the comparison's node, the context's boolean codec and the nullability it computes today. In the types, `ComparisonMethods` and the types it is built from take the contract in the place of the condition codec id: with a contract a method returns `CodecField<TContract, B, N>`, without one (`never`) it returns a node, which only `having` uses. `FieldCondition` is that conditional.
 
-**`fns` in an ORM callback.** At run time `createOrmFunctions` passes the result of every function, `raw` included, through one step that turns an expression of the boolean codec into a Boolean field and gives every other expression `asc()` and `desc()`, as today. In the types:
+**`fns` in an ORM callback.** At run time `createOrmFunctions` passes the result of every function except `raw` through one step that turns an expression of the boolean codec into a Boolean field and gives every other expression `asc()` and `desc()`, as today. In the types:
 
 - `OrmFunctionsOf` takes the contract as a third parameter. `OrmFunctions<TContract>` passes it.
 - `fns.and`, `fns.or` and a registered operation with a boolean result return `CodecField<TContract, B, N>`.
@@ -100,7 +100,7 @@ The nullability of each is what it is today (decision 16 and slice 2's table). O
 - Recorded on 2026-12-11 and left to slice 13: `and(p.views, p.likes)` compiles since slice 2. Its result is now an integer field that holds an `AND` node, so it has the integer field's methods. `where` refuses it, as today; as an update value for an integer column it compiles and Postgres refuses the statement, as today.
 - An operand that is a typed expression and not a field comes from outside the ORM's callbacks, such as an expression built with the SQL query builder. It is accepted as today.
 
-**What a condition gains.** `p.views.gt(10).isNull()`, `p.title.ilike('%x%').eq(false)`, `not(p.views.gt(10)).isNull()` and `fns.eq(p.id, 1).eq(false)` compile and are sent as written, for example `WHERE ("posts"."views" > $1) IS NULL`. A condition has `asc()` and `desc()` when the boolean codec has the `order` trait, so `orderBy((p) => p.views.gt(10).desc())` compiles. `cursor()` and `distinctOn()` refuse such an order, as they refuse an order by an operation result.
+**What a condition gains.** `p.views.gt(10).isNull()`, `p.title.ilike('%x%').eq(false)`, `not(p.views.gt(10)).isNull()` and `fns.eq(p.id, 1).eq(false)` compile and are sent as written, for example `WHERE ("posts"."views" > $1) IS NULL`. A condition has `asc()` and `desc()` only when the boolean codec has the `order` trait. `pg/bool@1` does not, so on Postgres a condition has `eq`, `neq`, `in`, `notIn`, `isNull` and `isNotNull` and no ordering methods (found in dispatch 6).
 
 **What does not change.** `Condition<Contract>`, `WhereCallbackResult<Contract>` and what `where`, the relation filters, `fns.and` and `fns.or` accept. The SQL a query sends. `returnType.codecId` and `returnType.nullable` of every condition.
 
@@ -179,7 +179,7 @@ One statement: whatever an ORM callback builds from a field is a field of its co
 **In:**
 
 - `sql-orm-client`: `QueryOperationMethod`, `FieldOperations`, `CodecOperations` and the helper types only they use; `createExtensionMethodFactory`; `createScalarFieldAccessor`.
-- `sql-orm-client`, since the widening: `ComparisonMethods`, `ComparisonMethodFns`, `FieldCondition` and the types between them; `conditionMethod`; `OrmFunctionsOf`, `OrmFunctionResult`, `OrmOperation` as far as a boolean result is concerned, `OrmLogicalFunction`, the type of `fns.raw`'s result for the boolean codec; `createOrmFunctions`; the exported `and`, `or`, `not` in `filters.ts`.
+- `sql-orm-client`, since the widening: `ComparisonMethods`, `ComparisonMethodFns`, `FieldCondition` and the types between them; `conditionMethod`; `OrmFunctionsOf`, `OrmFunctionResult`, `OrmOperation` as far as a boolean result is concerned, `OrmLogicalFunction`; `createOrmFunctions`; the exported `and`, `or`, `not` in `filters.ts`.
 - `relational-core`: the second type parameter of `BuiltinFunctions` and the return types of `Equality`, `Comparison`, `MembershipTest`, `exists` and `notExists`. Nothing else in the core, and no change under `packages/2-sql-family/4-lanes/sql-builder` except a test added to show its types are the same.
 - Tests: type tests of both result kinds on a nullable and a non-null field; unit tests of the run-time result; one Postgres integration file. The existing assertions that name an exact condition type, an exact `returnType` or the exact keys of a condition are rewritten to state the new type or value in full; none is weakened to a looser matcher.
 - The sentences of the ORM client's README that describe what an operation, a comparison, `fns` and the exported `and`, `or`, `not` return.
@@ -220,7 +220,7 @@ One statement: whatever an ORM callback builds from a field is a field of its co
 
 - [ ] Type tests show, on a Postgres contract: a predicate operation on a non-null field is `CodecField<Contract, 'pg/bool@1', false>` and on a nullable field the same with `true`; a value operation is the `CodecField` of its return codec with the same two nullabilities; an operation called on a result compiles; a predicate result is accepted by `where`, the exported `and`, `or` and `not`, and `fns.and`; `.not()` on a predicate result is a compile error. The nullability tests fail when the rule is replaced by a constant.
 - [ ] Unit tests show the run-time `returnType` of both kinds on a nullable and a non-null field, and that a result of either kind has `buildAst`, the comparison methods of its return codec and the operations registered for it.
-- [ ] Type tests show the exact Boolean field type, for a nullable and a non-null case each, of: a field comparison; `isNull()`; a comparison on a condition; `fns.eq`, `fns.gt`, `fns.in` and `fns.exists`; `fns.and`; a registered operation with a boolean result called through `fns`; `fns.raw` with the boolean codec; the exported `and`, `or` and `not`. Where the ORM client has a type-test contract for SQLite or MySQL, a field comparison and `fns.eq` are also shown there, with that target's boolean codec.
+- [ ] Type tests show the exact Boolean field type, for a nullable and a non-null case each, of: a field comparison; `isNull()`; a comparison on a condition; `fns.eq`, `fns.gt`, `fns.in` and `fns.exists`; `fns.and`; a registered operation with a boolean result called through `fns`; the exported `and`, `or` and `not`. Where the ORM client has a type-test contract for SQLite or MySQL, a field comparison and `fns.eq` are also shown there, with that target's boolean codec.
 - [ ] Type tests show that a relation's `some()` and a comparison in `having` are still nodes, and that the exported `and` with a node operand returns a node.
 - [ ] A type test in `sql-builder` or `relational-core` shows that `fns.eq`, `fns.in` and `fns.exists` of the SQL query builder return exactly `FunctionCondition<CT, N>`, and no existing test under `packages/2-sql-family` is changed.
 - [ ] Unit tests show that the run-time value of each of those is built as a field: it has the comparison methods and the operations of the boolean codec, and its `returnType` is what it was. They show that the exported `and` with a node operand returns a node, and with typed operands of which none is a field returns an expression without methods.
@@ -262,7 +262,7 @@ The operator decided five more on 2026-12-10 and 2026-12-11, in and after the wa
 
 Three points of the widened design are the orchestrator's reading of those decisions and were reported to the operator on 2026-12-11:
 
-- `fns.raw` with the boolean codec as its declared result returns a Boolean field, as "a condition from `fns`".
+- `fns.raw` with the boolean codec as its declared result returns a Boolean field, as "a condition from `fns`". Withdrawn the same day, when dispatch 6 showed that a Boolean field has no `asc()` and `desc()` on Postgres: `fns.raw` is left as it is until the operator decides.
 - With typed operands of which the first is not a field, the exported `and` and `or` build their result from the first operand that is one.
 - The condition types reach the core's signatures as one type parameter that names the type for each of the two nullabilities.
 
