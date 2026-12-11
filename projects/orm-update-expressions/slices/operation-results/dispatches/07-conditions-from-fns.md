@@ -55,3 +55,12 @@ Dispatch 6 is accepted. Its function `createScalarFieldAccessor` builds a field 
 ## Standing rules
 
 As in the brief of dispatch 6. Do not rebase and do not push.
+
+## Addition, 2026-12-11, while the dispatch ran
+
+The operator decided that `fns.raw` with the boolean codec as its declared result returns a Boolean field that keeps `asc()` and `desc()`. This replaces every sentence above that says `fns.raw` is not changed.
+
+- Run time: the result of `fns.raw` keeps `asc()` and `desc()` for every codec. When its declared codec is the context's boolean codec, it is built as a Boolean field and also has those two.
+- Types: for the boolean codec the result is `CodecField<TContract, B, N> & Orderable`, with the nullability the call declares. For every other codec it is what it is today. `OrmRawSqlTag` and `OrmRawSqlBuilder` take the contract if that is what it needs.
+- Tests, first: a type test of the exact type for a nullable and a non-null declaration; a unit test that the run-time value has the comparison methods of the boolean codec, `asc()` and `desc()`, and the `returnType` it had; an existing `orderBy` with a raw expression still compiles. The unit test named under "In" that says a raw boolean is what it was is replaced by these.
+- Stop and report if a raw expression of another codec changes in its type or at run time, or if an existing call of `fns.raw` stops compiling.
