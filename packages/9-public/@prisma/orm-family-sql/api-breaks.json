@@ -5374,6 +5374,15 @@
   },
   {
     "path": "./orm-client",
+    "export": "fragmentMember",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3b8406d7396f531d",
+    "reason": "In a fragment body, `limit` and `offset` now return a collection whose facts record the paging (`hasPaging: true`). It is assignable to what they returned before, so a fragment a user wrote still compiles; the check also tests implementing the collection, which users do not do."
+  },
+  {
+    "path": "./orm-client",
     "export": "GroupedCollection",
     "test": "value",
     "kind": "break",
