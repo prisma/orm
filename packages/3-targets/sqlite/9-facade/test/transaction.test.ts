@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import sqliteDriver from '@internal/driver-sqlite/runtime';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { RawQueryAst } from '@internal/sql-relational-core/ast';
 import { planFromAst } from '@internal/sql-relational-core/plan';
@@ -524,6 +525,101 @@ describe('sqlite transaction()', () => {
       await db1.close();
       await db2.close();
       rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  async function measureMaxConcurrentTransactions(
+    db1: ReturnType<typeof sqlite>,
+    db2: ReturnType<typeof sqlite>,
+    mode: 'serialized' | 'concurrent',
+  ): Promise<number> {
+    let activeTransactions = 0;
+    let maxActiveTransactions = 0;
+    let bothStarted: (() => void) | undefined;
+    const bothActive = new Promise<void>((resolve) => {
+      bothStarted = resolve;
+    });
+
+    const runOn = (db: ReturnType<typeof sqlite>) =>
+      db.transaction(async () => {
+        activeTransactions += 1;
+        maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
+        try {
+          if (mode === 'concurrent') {
+            if (activeTransactions === 2) bothStarted?.();
+            await bothActive;
+          } else {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        } finally {
+          activeTransactions -= 1;
+        }
+      });
+
+    try {
+      await Promise.all([runOn(db1), runOn(db2)]);
+    } finally {
+      bothStarted?.();
+    }
+
+    return maxActiveTransactions;
+  }
+
+  it('preserves trailing whitespace in filenames when sharing queues with %20 file: URIs', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-trailing-space-queue-'));
+    const dbPath = join(tempDir, 'shared.db ');
+    const fileUri = pathToFileURL(dbPath).href;
+    expect(fileUri.endsWith('%20')).toBe(true);
+    const db1 = sqlite({ contract, path: dbPath });
+    const db2 = sqlite({ contract, path: fileUri });
+
+    try {
+      expect(await measureMaxConcurrentTransactions(db1, db2, 'serialized')).toBe(1);
+    } finally {
+      await db1.close();
+      await db2.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('treats file::memory:archive.db as file-backed rather than in-memory', async () => {
+    // Redirect driver connection for colon-containing names to :memory: so the queue-key routing
+    // test runs identically on Windows (where ':' is invalid in filenames) without touching cwd.
+    const originalCreate = sqliteDriver.create.bind(sqliteDriver);
+    const createSpy = vi.spyOn(sqliteDriver, 'create').mockImplementation(() => {
+      const driver = originalCreate();
+      const originalConnect = driver.connect.bind(driver);
+      vi.spyOn(driver, 'connect').mockImplementation((binding) =>
+        originalConnect(
+          binding.path === 'file::memory:archive.db' || binding.path === ':memory:archive.db'
+            ? { kind: 'path', path: ':memory:' }
+            : binding,
+        ),
+      );
+      return driver;
+    });
+
+    const db1 = sqlite({ contract, path: 'file::memory:archive.db' });
+    const db2 = sqlite({ contract, path: ':memory:archive.db' });
+
+    try {
+      expect(await measureMaxConcurrentTransactions(db1, db2, 'serialized')).toBe(1);
+    } finally {
+      createSpy.mockRestore();
+      await db1.close();
+      await db2.close();
+    }
+  });
+
+  it('keeps exact file::memory: URIs isolated from shared queues', async () => {
+    const db1 = sqlite({ contract, path: 'file::memory:' });
+    const db2 = sqlite({ contract, path: 'file::memory:?cache=shared' });
+
+    try {
+      expect(await measureMaxConcurrentTransactions(db1, db2, 'concurrent')).toBe(2);
+    } finally {
+      await db1.close();
+      await db2.close();
     }
   });
 });

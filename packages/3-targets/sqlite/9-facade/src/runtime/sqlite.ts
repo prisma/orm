@@ -72,8 +72,8 @@ function decodeFileUriComponent(value: string): string {
 
 function resolveDatabaseQueueKey(binding: { readonly path: string } | undefined): string | null {
   if (!binding) return null;
-  const rawPath = binding.path.trim();
-  if (!rawPath || rawPath === ':memory:' || rawPath.startsWith('file::memory:')) {
+  const rawPath = binding.path;
+  if (!rawPath || rawPath === ':memory:') {
     return null;
   }
 
