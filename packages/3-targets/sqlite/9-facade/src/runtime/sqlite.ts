@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { realpathSync } from 'node:fs';
-import { basename, dirname, join, resolve as resolvePath } from 'node:path';
+import { basename, dirname, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
@@ -60,7 +61,32 @@ import { type SqliteTransactionOptions, validateTransactionOptions } from './tra
 
 export type SqliteTargetId = 'sqlite';
 
+type TransactionQueueKey = string | symbol;
+
 const sharedTransactionQueues = new Map<string, Promise<unknown>>();
+const activeTransactionQueueKeys = new AsyncLocalStorage<ReadonlySet<TransactionQueueKey>>();
+
+function canonicalizePath(filePath: string): string {
+  try {
+    return realpathSync.native(filePath);
+  } catch {
+    const trailingSegments: string[] = [];
+    let current = filePath;
+    while (true) {
+      const parent = dirname(current);
+      if (parent === current) {
+        return resolvePath(filePath);
+      }
+      trailingSegments.unshift(basename(current));
+      current = parent;
+      try {
+        return resolvePath(realpathSync.native(current), ...trailingSegments);
+      } catch {
+        // Walk up until an existing ancestor directory can be canonicalized.
+      }
+    }
+  }
+}
 
 function decodeFileUriComponent(value: string): string {
   try {
@@ -112,16 +138,7 @@ function resolveDatabaseQueueKey(binding: { readonly path: string } | undefined)
     }
   }
 
-  const resolved = resolvePath(filePath);
-  try {
-    return realpathSync(resolved);
-  } catch {
-    try {
-      return join(realpathSync(dirname(resolved)), basename(resolved));
-    } catch {
-      return resolved;
-    }
-  }
+  return canonicalizePath(filePath);
 }
 type OrmClient<
   TContract extends Contract<SqlStorage>,
@@ -328,6 +345,7 @@ export default function sqlite<
   let backgroundConnectError: unknown;
   let closed = false;
   let localTransactionQueueTail: Promise<unknown> = Promise.resolve();
+  const localTransactionQueueKey = Symbol('sqlite.localTransactionQueue');
 
   const closedError = () =>
     sqliteError('DRIVER.NOT_CONNECTED', 'SQLite client is closed', {
@@ -508,16 +526,30 @@ export default function sqlite<
       // or per-client for in-memory/unbound clients) so concurrent writers queue in async/await
       // instead of occupying libuv worker threads in SQLite's synchronous busy-handler (#29870).
       const queueKey = resolveDatabaseQueueKey(binding);
+      const activeKey: TransactionQueueKey = queueKey ?? localTransactionQueueKey;
+      const activeKeys = activeTransactionQueueKeys.getStore();
+
+      const runTx = (): Promise<R> => {
+        const nextKeys = new Set(activeKeys);
+        nextKeys.add(activeKey);
+        return activeTransactionQueueKeys.run(nextKeys, () =>
+          withTransaction(workRuntime, (txCtx) => fn(buildTransactionContext(txCtx)), {
+            isolationLevel,
+            timeout,
+          }),
+        );
+      };
+
+      // A nested db.transaction() inside an active transaction callback on the same queue key
+      // cannot await previousTail without deadlocking on its own outer transaction.
+      if (activeKeys?.has(activeKey)) {
+        return runTx();
+      }
+
       const previousTail =
         queueKey !== null
           ? (sharedTransactionQueues.get(queueKey) ?? Promise.resolve())
           : localTransactionQueueTail;
-
-      const runTx = (): Promise<R> =>
-        withTransaction(workRuntime, (txCtx) => fn(buildTransactionContext(txCtx)), {
-          isolationLevel,
-          timeout,
-        });
 
       const txPromise = previousTail.then(runTx, runTx);
       const nextTail = txPromise.then(

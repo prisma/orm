@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -41,7 +41,10 @@ const contract: TransactionalContract = {
   meta: {},
 };
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 function deferred() {
   let resolve = () => {};
@@ -620,6 +623,284 @@ describe('sqlite transaction()', () => {
     } finally {
       await db1.close();
       await db2.close();
+    }
+  });
+
+  function createDirectoryLink(target: string, linkPath: string): void {
+    try {
+      symlinkSync(target, linkPath, 'dir');
+    } catch (error) {
+      if (
+        process.platform === 'win32' &&
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EPERM'
+      ) {
+        symlinkSync(target, linkPath, 'junction');
+        return;
+      }
+      throw error;
+    }
+  }
+
+  it('shares the queue through symlinked directories', async () => {
+    const tempDir = realpathSync.native(mkdtempSync(join(tmpdir(), 'prisma-sqlite-symlink-')));
+    const dir = join(tempDir, 'dir');
+    const leaf = join(tempDir, 'other', 'leaf');
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(leaf, { recursive: true });
+    const link = join(dir, 'link');
+    createDirectoryLink(leaf, link);
+
+    const db1 = sqlite({ contract, path: join(leaf, 'test.db') });
+    const db2 = sqlite({ contract, path: join(link, 'test.db') });
+
+    try {
+      expect(await measureMaxConcurrentTransactions(db1, db2, 'serialized')).toBe(1);
+    } finally {
+      await db1.close();
+      await db2.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('shares the queue through symlinked directories with missing ancestor segments', async () => {
+    const tempDir = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'prisma-sqlite-symlink-missing-')),
+    );
+    const dir = join(tempDir, 'dir');
+    const leaf = join(tempDir, 'other', 'leaf');
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(leaf, { recursive: true });
+    const link = join(dir, 'link');
+    createDirectoryLink(leaf, link);
+
+    const originalCreate = sqliteDriver.create.bind(sqliteDriver);
+    const createSpy = vi.spyOn(sqliteDriver, 'create').mockImplementation(() => {
+      const driver = originalCreate();
+      const originalConnect = driver.connect.bind(driver);
+      vi.spyOn(driver, 'connect').mockImplementation(() =>
+        originalConnect({ kind: 'path', path: ':memory:' }),
+      );
+      return driver;
+    });
+
+    const dbMissingDirect = sqlite({
+      contract,
+      path: join(leaf, 'missing-parent', 'nested', 'test.db'),
+    });
+    const dbMissingLinked = sqlite({
+      contract,
+      path: join(link, 'missing-parent', 'nested', 'test.db'),
+    });
+
+    try {
+      expect(
+        await measureMaxConcurrentTransactions(dbMissingDirect, dbMissingLinked, 'serialized'),
+      ).toBe(1);
+    } finally {
+      createSpy.mockRestore();
+      await dbMissingDirect.close();
+      await dbMissingLinked.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  // Win32 collapses lexical `..` segments before traversing reparse points in OS file APIs,
+  // whereas POSIX resolves the symlink before applying `..` when opening the database file.
+  it.skipIf(process.platform === 'win32')(
+    'resolves symlinks before collapsing .. parent segments for missing files',
+    async () => {
+      const tempDir = realpathSync.native(
+        mkdtempSync(join(tmpdir(), 'prisma-sqlite-symlink-dotdot-missing-')),
+      );
+      const dir = join(tempDir, 'dir');
+      const other = join(tempDir, 'other');
+      const leaf = join(other, 'leaf');
+      mkdirSync(dir, { recursive: true });
+      mkdirSync(leaf, { recursive: true });
+      const link = join(dir, 'link');
+      symlinkSync(leaf, link, 'dir');
+
+      const dbDirect = sqlite({ contract, path: join(other, 'missing.db') });
+      const dbViaLink = sqlite({ contract, path: `${link}/../missing.db` });
+
+      try {
+        expect(await measureMaxConcurrentTransactions(dbDirect, dbViaLink, 'serialized')).toBe(1);
+      } finally {
+        await dbDirect.close();
+        await dbViaLink.close();
+        rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'resolves symlinks before collapsing .. parent segments for existing files',
+    async () => {
+      const tempDir = realpathSync.native(
+        mkdtempSync(join(tmpdir(), 'prisma-sqlite-symlink-dotdot-existing-')),
+      );
+      const dir = join(tempDir, 'dir');
+      const other = join(tempDir, 'other');
+      const leaf = join(other, 'leaf');
+      mkdirSync(dir, { recursive: true });
+      mkdirSync(leaf, { recursive: true });
+      const link = join(dir, 'link');
+      symlinkSync(leaf, link, 'dir');
+
+      const existingDirect = join(other, 'existing.db');
+      writeFileSync(existingDirect, '');
+
+      const dbDirect = sqlite({ contract, path: existingDirect });
+      const dbViaLink = sqlite({ contract, path: `${link}/../existing.db` });
+
+      try {
+        expect(await measureMaxConcurrentTransactions(dbDirect, dbViaLink, 'serialized')).toBe(1);
+      } finally {
+        await dbDirect.close();
+        await dbViaLink.close();
+        rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('runs nested db.transaction() calls on a file database without deadlocking and keeps subsequent transactions sequential', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-nested-db-tx-'));
+    const dbPath = join(tempDir, 'nested.db');
+    const db1 = sqlite({ contract, path: dbPath });
+    const db2 = sqlite({ contract, path: dbPath });
+
+    try {
+      let activeOuter = 0;
+      let maxActiveOuter = 0;
+
+      const t1 = db1.transaction(async () => {
+        activeOuter += 1;
+        maxActiveOuter = Math.max(maxActiveOuter, activeOuter);
+        try {
+          const sameClient = await db1.transaction(async () => 'same');
+          const peerClient = await db2.transaction(async () => 'peer');
+          return `${sameClient}:${peerClient}`;
+        } finally {
+          activeOuter -= 1;
+        }
+      });
+      const t2 = db1.transaction(async () => {
+        activeOuter += 1;
+        maxActiveOuter = Math.max(maxActiveOuter, activeOuter);
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return 'after-1';
+        } finally {
+          activeOuter -= 1;
+        }
+      });
+      const t3 = db2.transaction(async () => {
+        activeOuter += 1;
+        maxActiveOuter = Math.max(maxActiveOuter, activeOuter);
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return 'after-2';
+        } finally {
+          activeOuter -= 1;
+        }
+      });
+
+      await expect(Promise.all([t1, t2, t3])).resolves.toEqual(['same:peer', 'after-1', 'after-2']);
+      expect(maxActiveOuter).toBe(1);
+
+      const recovered = await db1.transaction(async () => {
+        await expect(
+          db1.transaction(async () => {
+            throw new Error('nested-failure');
+          }),
+        ).rejects.toThrow('nested-failure');
+        return 'outer-recovered';
+      });
+      expect(recovered).toBe('outer-recovered');
+      await expect(db1.transaction(async () => 'post-recovery')).resolves.toBe('post-recovery');
+    } finally {
+      await db1.close();
+      await db2.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('runs nested db.transaction() calls on :memory: without deadlocking and keeps subsequent transactions sequential', async () => {
+    const memDb = sqlite({ contract, path: ':memory:' });
+
+    try {
+      let activeMemory = 0;
+      let maxActiveMemory = 0;
+      const m1 = memDb.transaction(async () => {
+        activeMemory += 1;
+        maxActiveMemory = Math.max(maxActiveMemory, activeMemory);
+        try {
+          return await memDb.transaction(async () => 'mem-nested');
+        } finally {
+          activeMemory -= 1;
+        }
+      });
+      const m2 = memDb.transaction(async () => {
+        activeMemory += 1;
+        maxActiveMemory = Math.max(maxActiveMemory, activeMemory);
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return 'mem-after';
+        } finally {
+          activeMemory -= 1;
+        }
+      });
+
+      await expect(Promise.all([m1, m2])).resolves.toEqual(['mem-nested', 'mem-after']);
+      expect(maxActiveMemory).toBe(1);
+    } finally {
+      await memDb.close();
+    }
+  });
+
+  it('preserves tx.transaction() savepoints inside db.transaction()', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-savepoint-'));
+    const db = sqlite({
+      contract,
+      path: join(tempDir, 'savepoint.db'),
+      verifyContractSignature: false,
+    });
+    try {
+      await db.execute(
+        db.raw.sql`CREATE TABLE items (id INTEGER PRIMARY KEY)`.affectedCount().build(),
+      );
+
+      const nestedInsideSavepoint = await db.transaction(async (tx) => {
+        await tx.execute(tx.raw.sql`INSERT INTO items (id) VALUES (1)`.affectedCount().build());
+        await tx
+          .transaction(async (savepoint) => {
+            await savepoint.execute(
+              savepoint.raw.sql`INSERT INTO items (id) VALUES (2)`.affectedCount().build(),
+            );
+            throw new Error('rollback savepoint');
+          })
+          .catch(() => undefined);
+        await tx.execute(tx.raw.sql`INSERT INTO items (id) VALUES (3)`.affectedCount().build());
+        return tx.transaction(async () => db.transaction(async () => 'db-inside-savepoint'));
+      });
+      expect(nestedInsideSavepoint).toBe('db-inside-savepoint');
+
+      const rows = await db
+        .query(
+          planFromAst<{ id: number }>(
+            RawQueryAst.rows(['SELECT id FROM items ORDER BY id'], {
+              id: { codecId: 'sqlite/integer@1', nullable: false },
+            }),
+            db.contract,
+          ),
+        )
+        .toArray();
+      expect(rows).toEqual([{ id: 1 }, { id: 3 }]);
+    } finally {
+      await db.close();
+      rmSync(tempDir, { recursive: true, force: true });
     }
   });
 });
