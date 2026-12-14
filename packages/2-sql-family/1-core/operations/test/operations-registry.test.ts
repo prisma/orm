@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   createSqlOperationRegistry,
@@ -80,6 +80,14 @@ describe('SqlOperationRegistry', () => {
     expect(ourExtensionIds).toEqual(
       expect.arrayContaining(['arktype-json', 'citext', 'pgvector', 'postgis', 'supabase']),
     );
+  });
+
+  it.each(ourExtensionIds)('finds the extension in directory %s under that id', (directory) => {
+    const sourceDirectory = new URL(`${directory}/src/`, extensionsDirectory);
+    const sources = readdirSync(sourceDirectory, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => readFileSync(new URL(file, sourceDirectory), 'utf8'));
+    expect(sources.some((source) => source.includes(`id: '${directory}'`))).toBe(true);
   });
 
   it.each(ourExtensionIds)(
