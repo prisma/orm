@@ -15,9 +15,10 @@ import {
   type ContractColumn,
   checkSqlDefaultText,
   contractColumns,
+  contractTableNamesByNamespace,
   errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
-  isUndeclaredOtherToolTable,
+  isUndeclaredOtherMigrationToolTable,
   type ReadColumnDefault,
   readColumnDefault,
   unlessPrismaSpace,
@@ -841,7 +842,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     schema = 'public',
   ): Promise<PostgresDatabaseSchemaNode> {
     return readWithDefaultOutputSettings(driver, async () => {
-      const declaredTables = extractContractTableNames(contract);
+      const declaredTables = contractTableNamesByNamespace(contract);
       const declaredTablesBySchema =
         declaredTables.size > 0
           ? await this.resolveNamespaceSchemas(driver, declaredTables)
@@ -1650,7 +1651,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
 
     const tables: Record<string, PostgresTableSchemaNode> = {};
     for (const [tableName, input] of Object.entries(tableInputs)) {
-      if (isUndeclaredOtherToolTable(tableName, declaredTables)) continue;
+      if (isUndeclaredOtherMigrationToolTable(tableName, declaredTables)) continue;
       defineOwn(
         tables,
         tableName,
@@ -1715,10 +1716,6 @@ function mapPgCmd(cmd: string): RlsPolicyOperation {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 function freezeStringArray(values: readonly string[]): readonly string[] {
   return Object.freeze([...values]);
 }
@@ -1730,28 +1727,6 @@ type ReadDefault = ReadColumnDefault | { readonly resolvedDefault?: ColumnDefaul
 interface DeclaredInSchema {
   readonly tables: ReadonlySet<string>;
   readonly namespaceIds: readonly string[];
-}
-
-/**
- * The table names a contract's storage declares, keyed by namespace id. Empty when no contract (or no storage / namespaces) is present, which makes `PostgresControlAdapter.introspect` fall back to the single-schema walk.
- */
-function extractContractTableNames(contract: unknown): ReadonlyMap<string, readonly string[]> {
-  if (!isRecord(contract)) return new Map();
-  const storage = contract['storage'];
-  if (!isRecord(storage)) return new Map();
-  const namespaces = storage['namespaces'];
-  if (!isRecord(namespaces)) return new Map();
-  return new Map(
-    Object.entries(namespaces).map(([id, namespace]) => [id, declaredTableNames(namespace)]),
-  );
-}
-
-function declaredTableNames(namespace: unknown): readonly string[] {
-  if (!isRecord(namespace)) return [];
-  const entries = namespace['entries'];
-  if (!isRecord(entries)) return [];
-  const tables = entries['table'];
-  return isRecord(tables) ? Object.keys(tables) : [];
 }
 
 /**

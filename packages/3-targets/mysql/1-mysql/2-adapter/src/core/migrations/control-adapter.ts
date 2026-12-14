@@ -8,7 +8,7 @@ import {
   contractColumns,
   contractTableNames,
   errorPrismaTablesMissing,
-  isUndeclaredOtherToolTable,
+  isUndeclaredOtherMigrationToolTable,
   readColumnDefault,
   unlessPrismaSpace,
 } from '@internal/family-sql/control';
@@ -320,7 +320,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
       {
         ...catalog,
         tables: catalog.tables.filter(
-          (table) => !isUndeclaredOtherToolTable(table, declaredTables),
+          (table) => !isUndeclaredOtherMigrationToolTable(table, declaredTables),
         ),
         databaseVersionText: await readMysqlVersionText(driver),
       },

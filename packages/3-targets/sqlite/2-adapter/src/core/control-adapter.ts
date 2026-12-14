@@ -15,7 +15,7 @@ import {
   contractTableNames,
   errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
-  isUndeclaredOtherToolTable,
+  isUndeclaredOtherMigrationToolTable,
   type ReadColumnDefault,
   readColumnDefault,
   unlessPrismaSpace,
@@ -673,7 +673,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
     for (const tableRow of tablesResult.rows) {
       const tableName = tableRow.name;
-      if (isUndeclaredOtherToolTable(tableName, declaredTables)) continue;
+      if (isUndeclaredOtherMigrationToolTable(tableName, declaredTables)) continue;
 
       // SQLite's synchronous driver serializes reads — no benefit from Promise.all
       const columnsResult = await driver.query<PragmaTableInfoRow>(

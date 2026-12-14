@@ -107,13 +107,13 @@ export interface ContractColumns {
   ): ContractColumn | undefined;
 }
 
-type Loose = Readonly<Record<string, unknown>>;
+export type Loose = Readonly<Record<string, unknown>>;
 
-function isLoose(value: unknown): value is Loose {
+export function isLoose(value: unknown): value is Loose {
   return typeof value === 'object' && value !== null;
 }
 
-function child(value: unknown, key: string): Loose | undefined {
+export function child(value: unknown, key: string): Loose | undefined {
   if (!isLoose(value)) return undefined;
   const found = value[key];
   return isLoose(found) ? found : undefined;
