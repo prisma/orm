@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { ExtractAggregateTypes, SqlStorage } from '@internal/sql-contract/types';
 import type { Collection } from './collection';
-import type { CollectionRowOf, HasRow, RowType } from './collection-types';
+import type { CollectionRowOf, HasRow, HasTypeState, RowType } from './collection-types';
 import type {
   CollectionContext,
   CollectionTypeState,
@@ -100,12 +100,11 @@ export type IsToManyRelation<
   NsId extends string = never,
 > = RelationCardinality<TContract, ModelName, RelName, NsId> extends '1:N' | 'N:M' ? true : false;
 
-export type IncludeRefinementResult<
-  TContract extends Contract<SqlStorage>,
-  RelatedName extends string,
-  IsToMany extends boolean,
-> =
-  | IncludeRefinementCollection<TContract, RelatedName, unknown, CollectionTypeState, IsToMany>
+export type IncludeRefinementCollectionResult<RelatedName extends string> = HasRow &
+  HasTypeState & { readonly modelName: RelatedName };
+
+export type IncludeRefinementResult<RelatedName extends string, IsToMany extends boolean> =
+  | IncludeRefinementCollectionResult<RelatedName>
   | (IsToMany extends true
       ? IncludeScalar<unknown> | IncludeCombine<Record<string, unknown>>
       : never);
@@ -179,4 +178,4 @@ export type IncludeRefinementHandler<
     DefaultCollectionTypeState,
     IsToMany
   >,
-) => IncludeRefinementResult<TContract, RelatedName, IsToMany>;
+) => IncludeRefinementResult<RelatedName, IsToMany>;

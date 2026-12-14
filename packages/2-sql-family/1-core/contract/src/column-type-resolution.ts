@@ -29,9 +29,9 @@ type ExecutionDefaultEntryOf<C> = C extends {
   readonly execution?: infer Execution;
 }
   ? Execution extends {
-      readonly mutations: { readonly defaults: ReadonlyArray<infer Entry> };
+      readonly mutations: { readonly defaults: infer Defaults extends ReadonlyArray<unknown> };
     }
-    ? Entry
+    ? Defaults[number]
     : never
   : never;
 

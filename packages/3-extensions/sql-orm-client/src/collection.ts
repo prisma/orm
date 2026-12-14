@@ -69,6 +69,7 @@ import type {
   CollectionInit,
   IncludedRelationsForRow,
   IncludeRefinementCollection,
+  IncludeRefinementCollectionResult,
   IncludeRefinementResult,
   IncludeRefinementValue,
   IsToManyRelation,
@@ -853,27 +854,23 @@ export class CollectionBase<
     TargetNs extends string = RelationTargetNamespace<TContract, RelationOwner, RelName, OwnerNs>,
     IsToMany extends boolean = IsToManyRelation<TContract, RelationOwner, RelName, OwnerNs>,
     RefinedResult extends IncludeRefinementResult<
-      TContract,
       RelatedName,
       IsToMany
-    > = IncludeRefinementCollection<
-      TContract,
-      RelatedName,
-      SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-      CollectionTypeState,
-      IsToMany
-    >,
+    > = IncludeRefinementCollectionResult<RelatedName> &
+      HasRow<SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>>,
     Self extends HasRow = never,
   >(
     this: Self,
     relationName: RelName,
     refineFn: (
-      collection: IncludeRefinementCollection<
-        TContract,
-        RelatedName,
-        SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-        DefaultCollectionTypeState,
-        IsToMany
+      collection: NoInfer<
+        IncludeRefinementCollection<
+          TContract,
+          RelatedName,
+          SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
+          DefaultCollectionTypeState,
+          IsToMany
+        >
       >,
     ) => RefinedResult,
   ): Including<
@@ -916,16 +913,10 @@ export class CollectionBase<
     TargetNs extends string = RelationTargetNamespace<TContract, RelationOwner, RelName, OwnerNs>,
     IsToMany extends boolean = IsToManyRelation<TContract, RelationOwner, RelName, OwnerNs>,
     RefinedResult extends IncludeRefinementResult<
-      TContract,
       RelatedName,
       IsToMany
-    > = IncludeRefinementCollection<
-      TContract,
-      RelatedName,
-      SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>,
-      CollectionTypeState,
-      IsToMany
-    >,
+    > = IncludeRefinementCollectionResult<RelatedName> &
+      HasRow<SimplifyDeep<InferRootRow<TContract, RelatedName, TargetNs>>>,
   >(
     relationName: RelName,
     refineFn?: (
@@ -1160,8 +1151,8 @@ export class CollectionBase<
       | OrderBySelector<TContract, ModelName, State['variantValue'], State['nsId']>
       | ReadonlyArray<OrderBySelector<TContract, ModelName, State['variantValue'], State['nsId']>>,
   ): Ordered<Self>;
-  orderBy<Self>(
-    this: Self & HasNoUniqueFilter,
+  orderBy<Self extends HasNoUniqueFilter>(
+    this: Self,
     selection:
       | OrderBySelector<TContract, ModelName, State['variantValue'], State['nsId']>
       | ReadonlyArray<OrderBySelector<TContract, ModelName, State['variantValue'], State['nsId']>>,
@@ -1206,11 +1197,8 @@ export class CollectionBase<
       keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string,
       ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
     ],
-    Self = unknown,
-  >(
-    this: Self & HasNoUniqueFilter,
-    ...fields: Fields
-  ): GroupedCollection<TContract, ModelName, Fields, State['nsId']>;
+    Self extends HasNoUniqueFilter = HasNoUniqueFilter,
+  >(this: Self, ...fields: Fields): GroupedCollection<TContract, ModelName, Fields, State['nsId']>;
   groupBy<
     Fields extends readonly [
       keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string,
@@ -1260,8 +1248,7 @@ export class CollectionBase<
   combine<
     Spec extends Record<
       string,
-      | IncludeRefinementCollection<TContract, ModelName, unknown, CollectionTypeState, true>
-      | IncludeScalar<unknown>
+      IncludeRefinementCollectionResult<ModelName> | IncludeScalar<unknown>
     >,
   >(
     spec: Spec,
@@ -1332,8 +1319,8 @@ export class CollectionBase<
       Record<keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string, unknown>
     >,
   ): Self;
-  cursor<Self extends HasOrderBy>(
-    this: Self & HasNoUniqueFilter,
+  cursor<Self extends HasOrderBy & HasNoUniqueFilter>(
+    this: Self,
     cursorValues: Partial<
       Record<keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string, unknown>
     >,
@@ -1380,8 +1367,8 @@ export class CollectionBase<
       keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string,
       ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
     ],
-    Self,
-  >(this: Self & HasNoUniqueFilter, ...fields: Fields): Self;
+    Self extends HasNoUniqueFilter,
+  >(this: Self, ...fields: Fields): Self;
   distinct<
     Fields extends readonly [
       keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string,
@@ -1434,9 +1421,9 @@ export class CollectionBase<
       keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string,
       ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
     ],
-    Self extends HasOrderBy,
+    Self extends HasOrderBy & HasNoUniqueFilter,
   >(
-    this: Self & HasNoUniqueFilter,
+    this: Self,
     ...fields: HasCapabilities<TContract['requiredCapabilities'], 'db.distinctOn'> extends true
       ? Fields
       : never
@@ -1535,8 +1522,8 @@ export class CollectionBase<
     this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
   ): Self;
-  limit<Self>(
-    this: Self & HasNoUniqueFilter,
+  limit<Self extends HasNoUniqueFilter>(
+    this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
   ): Self;
   limit(
@@ -1560,8 +1547,8 @@ export class CollectionBase<
     this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
   ): Self;
-  offset<Self>(
-    this: Self & HasNoUniqueFilter,
+  offset<Self extends HasNoUniqueFilter>(
+    this: Self,
     n: number | TraitExpression<readonly ['numeric'], false, ExtractCodecTypes<TContract>>,
   ): Self;
   offset(
@@ -1601,12 +1588,12 @@ export class CollectionBase<
    * await db.orm.User.all((meta) => meta.annotate(cacheAnnotation({ key: 'users' })));
    * ```
    */
-  all<Self extends this>(
-    this: Self & HasNoUniqueFilter,
+  all<Self extends HasRow & HasNoUniqueFilter>(
+    this: Self,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
-  all<Self>(
-    this: Self & HasNoUniqueFilter,
+  all<Self extends HasNoUniqueFilter>(
+    this: Self,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): AsyncIterableResult<CollectionRowOf<this>>;
   all(configure?: (meta: MetaBuilder<'read'>) => void): AsyncIterableResult<unknown> {
@@ -1754,7 +1741,7 @@ export class CollectionBase<
    * );
    * ```
    */
-  async first<Self extends this>(
+  async first<Self extends HasRow>(
     this: Self,
     filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
     configure?: (meta: MetaBuilder<'read'>) => void,
@@ -1777,7 +1764,7 @@ export class CollectionBase<
     );
   }
 
-  async firstOrThrow<Self extends this>(
+  async firstOrThrow<Self extends HasRow>(
     this: Self,
     filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
     configure?: (meta: MetaBuilder<'read'>) => void,
@@ -1820,8 +1807,8 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'read'>` for attaching typed annotations to the call.
    */
-  async aggregate<Spec extends AggregateSpec, Self = unknown>(
-    this: Self & HasNoUniqueFilter,
+  async aggregate<Spec extends AggregateSpec, Self extends HasNoUniqueFilter = HasNoUniqueFilter>(
+    this: Self,
     fn: (aggregate: AggregateBuilder<TContract, ModelName, State['nsId']>) => Spec,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Promise<AggregateResult<Spec>>;
@@ -1957,12 +1944,12 @@ export class CollectionBase<
    *
    * Accepts an optional `configure` callback that receives a `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks and the call sends several statements and a read-back.
    */
-  async create<Self extends this>(
+  async create<Self extends HasRow>(
     this: Self,
     data: ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
-  async create<Self extends this>(
+  async create<Self extends HasRow>(
     this: Self,
     data: MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
@@ -2069,7 +2056,7 @@ export class CollectionBase<
    * `MetaBuilder<'write'>` for attaching typed annotations to the
    * call. It may be passed in second position when there are no options.
    */
-  createAll<Self extends this>(
+  createAll<Self extends HasRow>(
     this: Self,
     data: readonly ResolvedScalarCreateInput<
       TContract,
@@ -2310,7 +2297,7 @@ export class CollectionBase<
    *
    * Not supported on MTI variants.
    */
-  async upsert<Self extends this>(
+  async upsert<Self extends HasRow>(
     this: Self,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
@@ -2502,8 +2489,8 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends HasWhere, Values>(
-    this: Self & HasNoUniqueFilter,
+  updateAll<Self extends HasWhere & HasNoUniqueFilter, Values>(
+    this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | ((
@@ -2586,8 +2573,8 @@ export class CollectionBase<
    *   .updateAndCount({ published: true });
    * ```
    */
-  async updateAndCount<Self extends HasWhere, Values>(
-    this: Self & HasNoUniqueFilter,
+  async updateAndCount<Self extends HasWhere & HasNoUniqueFilter, Values>(
+    this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | ((
@@ -2666,8 +2653,8 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  deleteAll<Self extends HasWhere>(
-    this: Self & HasNoUniqueFilter,
+  deleteAll<Self extends HasWhere & HasNoUniqueFilter>(
+    this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   deleteAll(configure?: (meta: MetaBuilder<'write'>) => void): AsyncIterableResult<unknown> {
@@ -2690,8 +2677,8 @@ export class CollectionBase<
    * const removed = await db.orm.Post.where({ archived: true }).deleteAndCount();
    * ```
    */
-  async deleteAndCount<Self extends HasWhere>(
-    this: Self & HasNoUniqueFilter,
+  async deleteAndCount<Self extends HasWhere & HasNoUniqueFilter>(
+    this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async deleteAndCount(configure?: (meta: MetaBuilder<'write'>) => void): Promise<number> {
