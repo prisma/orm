@@ -455,7 +455,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     }
   }
 
-  /** The `_id` of the latest ledger entry of `space` that ends at `storageHash`, or `none`: the entry that recorded reaching where a run starts, which a later run from the same signature finds again. */
+  /** The `_id` of the latest ledger entry of `space` that arrives at `storageHash` from elsewhere, or `none`: the entry that recorded reaching where a run starts, which a later run from the same signature finds again. A self-edge's entry starts where it ends, so it is not an arrival: a run retried after its self-edge's signature write failed finds the same arrival as before. */
   async #latestLedgerEntryReaching(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
@@ -468,6 +468,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         .aggregate()
         .match((f) => f.space.eq(space))
         .match((f) => f.to.eq(storageHash))
+        .match((f) => f.from.ne(storageHash))
         .sort({ appliedAt: -1, _id: -1 })
         .limit(1)
         .build(),

@@ -430,6 +430,31 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
     ).toEqual(['empty-a', 'a-b', 'b-a', 'a-b']);
   });
 
+  it('records a self-edge once when its run is retried after the signature write failed', async () => {
+    const selfEdge = {
+      from: 'a',
+      to: 'a',
+      migrationName: 'a-a',
+      migrationHash: 'a-a',
+      operations: [],
+    };
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: 'empty',
+        to: 'a',
+        migrationName: 'empty-a',
+        migrationHash: 'empty-a',
+        operations: [],
+      },
+    ]);
+    await controlAdapter.writeLedgerEntries(driver, APP, 'a', [selfEdge]);
+    await controlAdapter.writeLedgerEntries(driver, APP, 'a', [selfEdge]);
+
+    expect(
+      (await controlAdapter.readLedger(driver, APP)).map(({ migrationName }) => migrationName),
+    ).toEqual(['empty-a', 'a-a']);
+  });
+
   it('writes the same migration from the same starting point once', async () => {
     const entry = {
       from: 'empty',
