@@ -51,7 +51,9 @@ const AFTER_LAST = `After ${HASH_A}, the last graph contract it reached,`;
 const MOVED_BY_DB_UPDATE = '`db update` or `db init` moved it outside the migration graph.';
 const CAUSE_UNKNOWN =
   'A migration it applied was planned again or deleted, or `db update` moved it to a contract no migration ends at.';
-const MOVE_WITH_DB_UPDATE = 'Move it with db update; its data stays:';
+const MOVE_WITH_DB_UPDATE =
+  'Move the database with db update, which keeps its data. Preview the changes, then reconcile it:';
+const PREVIEW = 'Move the database with db update, which keeps its data. Preview the changes';
 const DRY_RUN = `{bin} db update --to ${HASH_B} --dry-run --db <url>`;
 const RECONCILE = `{bin} db update --to ${HASH_B} --db <url>`;
 
@@ -78,7 +80,7 @@ function expectedEnvelope(args: {
     why: `${OPENING} ${args.why}`,
     fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
     nextActions: [
-      { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
+      { kind: 'run-command', label: PREVIEW, command: DRY_RUN },
       { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
     ],
     meta: args.meta,
@@ -286,7 +288,7 @@ describe('errorSignatureOutsideGraph', () => {
     expect(envelope.nextActions).toEqual([
       {
         kind: 'run-command',
-        label: 'Preview the changes',
+        label: PREVIEW,
         command: '{bin} db update --dry-run --db <url>',
       },
       {
@@ -457,7 +459,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
   const RECONCILE_ADVICE = {
     fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
     nextActions: [
-      { kind: 'run-command', label: 'Preview the changes', command: DRY_RUN },
+      { kind: 'run-command', label: PREVIEW, command: DRY_RUN },
       { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
     ],
   };

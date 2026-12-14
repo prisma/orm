@@ -133,7 +133,7 @@ interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
-const MOVE_WITH_DB_UPDATE = 'Move it with db update; its data stays:';
+const MOVE_KEEPS_DATA = 'Move the database with db update, which keeps its data.';
 
 /** The `db update` arguments that name the target as the command was given it, or undefined when `db update` cannot reach it. */
 function reconcileArgs(
@@ -174,9 +174,13 @@ function applicationAdvice(
   const dryRun = cliCommand(found.invocation, 'db update', [...toTarget, '--dry-run']);
   const reconcile = cliCommand(found.invocation, 'db update', toTarget);
   return {
-    fix: [MOVE_WITH_DB_UPDATE, `  ${dryRun}`, `  ${reconcile}`].join('\n'),
+    fix: [
+      `${MOVE_KEEPS_DATA} Preview the changes, then reconcile it:`,
+      `  ${dryRun}`,
+      `  ${reconcile}`,
+    ].join('\n'),
     nextActions: [
-      runCommandAction('Preview the changes', dryRun),
+      runCommandAction(`${MOVE_KEEPS_DATA} Preview the changes`, dryRun),
       runCommandAction('Reconcile the database', reconcile),
     ],
   };

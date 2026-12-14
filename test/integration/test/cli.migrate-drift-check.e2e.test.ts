@@ -199,7 +199,8 @@ withTempDir(({ createTempDir }) => {
               nextActions: [
                 {
                   kind: 'run-command',
-                  label: 'Preview the changes',
+                  label:
+                    'Move the database with db update, which keeps its data. Preview the changes',
                   command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
                 {
@@ -233,7 +234,10 @@ withTempDir(({ createTempDir }) => {
             expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
             const preview = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(refused, 'Preview the changes'),
+              ...printedDbUpdateArgs(
+                refused,
+                'Move the database with db update, which keeps its data. Preview the changes',
+              ),
               '--json',
             ]);
             expect(preview.exitCode).toBe(0);
