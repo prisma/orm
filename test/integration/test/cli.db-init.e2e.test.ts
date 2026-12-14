@@ -298,6 +298,53 @@ withTempDir(({ createTempDir }) => {
         },
         timeouts.spinUpPpgDev,
       );
+
+      it(
+        'adds what is missing and replaces a signature that names another contract',
+        async () => {
+          await withDevDatabase(async ({ connectionString }) => {
+            const { testSetup, configPath } = await setupDbInitFixture(
+              connectionString,
+              createTempDir,
+              fixtureSubdir,
+            );
+            await runDbInit(testSetup, ['--config', configPath, '--no-color']);
+            const contractHash = await withClient(connectionString, async (client) => {
+              const signed = await client.query(
+                'select core_hash from prisma.signatures where space = $1',
+                ['app'],
+              );
+              expect(signed.rows).toEqual([{ core_hash: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
+              await client.query('drop table public."user" cascade');
+              await client.query('update prisma.signatures set core_hash = $1 where space = $2', [
+                '0'.repeat(64),
+                'app',
+              ]);
+              return signed.rows[0]?.core_hash;
+            });
+
+            const dryRun = await runDbInit(testSetup, ['--config', configPath, '--dry-run']);
+            const run = await runDbInit(testSetup, ['--config', configPath, '--no-color']);
+
+            expect(dryRun.exitCode, dryRun.stderr).toBe(0);
+            expect(run.exitCode, run.stderr).toBe(0);
+            await withClient(connectionString, async (client) => {
+              const signed = await client.query(
+                'select core_hash from prisma.signatures where space = $1',
+                ['app'],
+              );
+              const table = await client.query(
+                "select table_name from information_schema.tables where table_schema = 'public' and table_name = 'user'",
+              );
+              expect({ hash: signed.rows[0]?.core_hash, tables: table.rows.length }).toEqual({
+                hash: contractHash,
+                tables: 1,
+              });
+            });
+          });
+        },
+        timeouts.spinUpPpgDev,
+      );
     });
   });
 });

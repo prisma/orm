@@ -102,7 +102,6 @@ import {
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
 import {
-  type CheckedDatabasePolicies,
   checkRunPolicies,
   databasePoliciesInForce,
   forbiddingSettingsOfRun,
@@ -264,29 +263,26 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     cliCommand(options.invocation, 'db sign'),
   );
 
-  // 2c. The database's policies decide whether `db update` may move it, before anything is planned.
-  let checkedPolicies: CheckedDatabasePolicies | undefined;
-  if (options.action === 'dbUpdate') {
-    const checked = checkRunPolicies({
-      command: 'db update',
-      app: appSpace,
-      signatures: signatureRows,
-      inForce: databasePoliciesInForce(
-        await familyInstance.readDatabaseConfig({ driver }),
-        familyInstance.databaseConfigLocation,
-      ),
-      ref: options.ref,
-      permitPolicyChange: options.permitPolicyChange,
-      overrideChangePolicy: false,
-      targetHash: contract.storage.storageHash,
-      invocation: options.invocation,
-    });
-    if (!checked.ok) {
-      return notOk(checked.failure);
-    }
-    checkedPolicies = checked.value;
+  // 2c. The database's policies decide whether the run may move it, before anything is planned.
+  const checked = checkRunPolicies({
+    command: options.action === 'dbUpdate' ? 'db update' : 'db init',
+    app: appSpace,
+    signatures: signatureRows,
+    inForce: databasePoliciesInForce(
+      await familyInstance.readDatabaseConfig({ driver }),
+      familyInstance.databaseConfigLocation,
+    ),
+    ref,
+    permitPolicyChange: options.action === 'dbUpdate' && options.permitPolicyChange,
+    overrideChangePolicy: false,
+    targetHash: contract.storage.storageHash,
+    invocation: options.invocation,
+  });
+  if (!checked.ok) {
+    return notOk(checked.failure);
   }
-  const policiesToWrite = checkedPolicies?.toWrite;
+  const checkedPolicies = checked.value;
+  const policiesToWrite = checkedPolicies.toWrite;
 
   // 2b. The application space's origin is the contract its signature names, read from the snapshot
   // store. The planner names each subject it would lose through it, and rename statements resolve
@@ -383,7 +379,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     planned: PlannedRun,
     texts: readonly StatementText[],
   ): CliStructuredError | undefined => {
-    if (options.action !== 'dbUpdate' || checkedPolicies === undefined) return undefined;
+    if (options.action !== 'dbUpdate') return undefined;
     const operations = (
       entries: readonly (MigrationOperationSubject & { readonly loss?: MigrationDataLossKind })[],
     ) =>
@@ -478,7 +474,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   let run = first.value;
   let plannedTexts: readonly StatementText[] = statementTexts.filter(isPlannedStatement);
   let consented: readonly ConsentedSubject[] = [];
-  const permitted = checkedPolicies === undefined ? [] : permittedSettingsOfRun(checkedPolicies);
+  const permitted = options.action === 'dbUpdate' ? permittedSettingsOfRun(checkedPolicies) : [];
   const consentAll =
     options.action === 'dbUpdate'
       ? {
@@ -648,7 +644,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     frameworkComponents,
     policy,
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
-    ...ifDefined('expectedDatabasePolicies', checkedPolicies?.inForce),
+    expectedDatabasePolicies: checkedPolicies.inForce,
     action,
     ...ifDefined('onProgress', onProgress),
   });
