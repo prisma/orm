@@ -156,6 +156,7 @@ const releaseCandidateSignature: Document = {
 
 /** A ledger document as every release candidate of Prisma 8 wrote it. */
 const releaseCandidateLedgerEntry: Document = {
+  _id: { $type: 'objectId' },
   type: 'ledger',
   space: { $type: 'string' },
   from: { $type: 'string' },
@@ -176,12 +177,43 @@ function notCopied(match: Document, into: CollectionName): MongoQueryPlan {
   ]);
 }
 
+/** The documents of `_prisma_migrations` matching `match` whose copy, as `lookup` finds it, is missing or differs from them in one of `fields`, each compared with the expression the move writes it from. */
+function notCopiedAsTheyAre(
+  match: Document,
+  lookup: Document,
+  fields: Readonly<Record<string, unknown>>,
+): MongoQueryPlan {
+  return rawAggregate(RELEASE_CANDIDATE_COLLECTION, [
+    { $match: match },
+    { $lookup: { ...lookup, as: 'copy' } },
+    {
+      $match: {
+        $expr: {
+          $let: {
+            vars: { copy: { $first: '$copy' } },
+            in: {
+              $or: [
+                { $eq: [{ $type: '$$copy' }, 'missing'] },
+                ...Object.entries(fields).map(([field, source]) => ({
+                  $ne: [`$$copy.${field}`, source],
+                })),
+              ],
+            },
+          },
+        },
+      },
+    },
+    { $limit: 1 },
+  ]);
+}
+
 function moveOperation(options: {
   readonly id: string;
   readonly label: string;
   readonly into: CollectionName;
   readonly match: Document;
   readonly project: Document;
+  readonly whenMatched: 'keepExisting' | 'replace';
   readonly copied: MongoQueryPlan;
   readonly copiedDescription: string;
 }) {
@@ -199,7 +231,7 @@ function moveOperation(options: {
           $merge: {
             into: options.into,
             on: '_id',
-            whenMatched: 'keepExisting',
+            whenMatched: options.whenMatched,
             whenNotMatched: 'insert',
           },
         },
@@ -354,6 +386,7 @@ export default class M extends Migration {
           operations: 1,
           appliedAt: 1,
         },
+        whenMatched: 'keepExisting',
         copied: notCopied(ledgerMatch, 'prisma_ledger'),
         copiedDescription: `Every ledger entry of collection "${RELEASE_CANDIDATE_COLLECTION}" must have its copy, of the same _id, in "prisma_ledger".`,
       }),
@@ -369,8 +402,17 @@ export default class M extends Migration {
           invariants: { $ifNull: ['$invariants', []] },
           updatedAt: { $ifNull: ['$updatedAt', '$$NOW'] },
         },
-        copied: notCopied(signatureMatch, 'prisma_signatures'),
-        copiedDescription: `Every contract signature of collection "${RELEASE_CANDIDATE_COLLECTION}" but one of the space "${PRISMA_SPACE}", whose document in "prisma_signatures" only the runner writes, must have its copy, of the same _id, in "prisma_signatures".`,
+        whenMatched: 'replace',
+        copied: notCopiedAsTheyAre(
+          signatureMatch,
+          { from: 'prisma_signatures', localField: '_id', foreignField: '_id' },
+          {
+            storageHash: '$storageHash',
+            profileHash: '$profileHash',
+            invariants: { $ifNull: ['$invariants', []] },
+          },
+        ),
+        copiedDescription: `Every contract signature of collection "${RELEASE_CANDIDATE_COLLECTION}" but one of the space "${PRISMA_SPACE}", whose document in "prisma_signatures" only the runner writes, must have its copy, of the same _id and with the same hashes and invariants, in "prisma_signatures".`,
       }),
       moveOperation({
         id: '_prisma.move-policies',
@@ -378,13 +420,13 @@ export default class M extends Migration {
         into: 'prisma_config',
         match: policiesMatch,
         project: { _id: { $literal: 1 }, policies: '$meta.policies' },
-        copied: rawAggregate(RELEASE_CANDIDATE_COLLECTION, [
-          { $match: policiesMatch },
-          { $lookup: { from: 'prisma_config', pipeline: [], as: 'config' } },
-          { $match: { config: { $size: 0 } } },
-          { $limit: 1 },
-        ]),
-        copiedDescription: `When the application's contract signature in collection "${RELEASE_CANDIDATE_COLLECTION}" records policies, "prisma_config" must hold the database's policies.`,
+        whenMatched: 'replace',
+        copied: notCopiedAsTheyAre(
+          policiesMatch,
+          { from: 'prisma_config', pipeline: [{ $match: { _id: 1 } }] },
+          { policies: '$meta.policies' },
+        ),
+        copiedDescription: `When the application's contract signature in collection "${RELEASE_CANDIDATE_COLLECTION}" records policies, "prisma_config" must hold the same policies.`,
       }),
       {
         id: '_prisma.drop-release-candidate-collection',

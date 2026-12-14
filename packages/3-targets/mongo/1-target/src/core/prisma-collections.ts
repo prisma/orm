@@ -6,7 +6,7 @@ export const PRISMA_COLLECTION_NAMES = {
 } as const;
 
 /**
- * The fields of a `prisma_signatures` document every release of Prisma 8 reads the Prisma space's own document through. A later release may add fields and change the rest of Prisma's own collections, but never these, so each release recognises the document whatever release brought the database further.
+ * The fields of a `prisma_signatures` document every release of Prisma 8 reads the Prisma space's own document through. Within Prisma 8 a later release changes Prisma's own collections only by adding indexes, and optional properties to a validator, which no document must hold since earlier releases still write without them; these fields never change, so each release recognises the document whatever release brought the database further.
  */
 export const PRISMA_SPACE_SIGNATURE_FIELDS = [
   '_id',

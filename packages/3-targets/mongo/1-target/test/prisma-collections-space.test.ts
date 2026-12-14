@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { type MigrationPackage, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
@@ -20,16 +21,125 @@ function prismaCollectionsSpace() {
   return space;
 }
 
-/** Within a major version, a migration after the first may only add, and provides no invariant. */
-function migrationsThatDoMoreThanAdd(migrations: readonly MigrationPackage[]): readonly string[] {
+interface SpaceCollection {
+  readonly validator?: {
+    readonly jsonSchema: {
+      readonly properties?: Readonly<Record<string, unknown>>;
+      readonly required?: readonly string[];
+      readonly [key: string]: unknown;
+    };
+    readonly [key: string]: unknown;
+  };
+  readonly indexes?: readonly unknown[];
+  readonly [key: string]: unknown;
+}
+
+type SpaceCollections = Readonly<Record<string, SpaceCollection>>;
+
+function collectionsOf(contract: unknown): SpaceCollections {
+  return (
+    contract as {
+      storage: { namespaces: { __unbound__: { entries: { collection: SpaceCollections } } } };
+    }
+  ).storage.namespaces.__unbound__.entries.collection;
+}
+
+/** The kinds of command a migration of the space after the first may run: a `collMod` that changes a validator, and an index's creation. */
+const LATER_COMMAND_KINDS = new Set(['collMod', 'createIndex']);
+
+/**
+ * What a migration of the space after the first does beyond what Prisma 8 allows within the major: it may add indexes, and add properties to a collection's validator that no document must hold, since an earlier release still writes documents without them; it changes nothing else, and runs no data operation and provides no invariant.
+ */
+function beyondAdditions(
+  start: SpaceCollections,
+  end: SpaceCollections,
+  pkg: MigrationPackage,
+): readonly string[] {
+  const problems: string[] = [];
+  if (pkg.metadata.providedInvariants.length > 0) problems.push('provides an invariant');
+  for (const op of pkg.ops) {
+    const steps = (
+      op as { readonly execute?: readonly { readonly command: { readonly kind: string } }[] }
+    ).execute;
+    if (steps === undefined) {
+      problems.push(`${op.id} is a data operation`);
+      continue;
+    }
+    for (const { command } of steps) {
+      if (!LATER_COMMAND_KINDS.has(command.kind)) problems.push(`${op.id} runs ${command.kind}`);
+    }
+  }
+  for (const name of Object.keys(end)) {
+    if (start[name] === undefined) problems.push(`adds collection ${name}`);
+  }
+  for (const [name, before] of Object.entries(start)) {
+    const after = end[name];
+    if (after === undefined) {
+      problems.push(`removes collection ${name}`);
+      continue;
+    }
+    const { validator: beforeValidator, indexes: beforeIndexes = [], ...beforeRest } = before;
+    const { validator: afterValidator, indexes: afterIndexes = [], ...afterRest } = after;
+    if (JSON.stringify(beforeRest) !== JSON.stringify(afterRest)) {
+      problems.push(`changes the options of ${name}`);
+    }
+    for (const index of beforeIndexes) {
+      if (!afterIndexes.some((each) => JSON.stringify(each) === JSON.stringify(index))) {
+        problems.push(`changes or removes an index of ${name}`);
+      }
+    }
+    const { jsonSchema: beforeSchema, ...beforeSettings } = beforeValidator ?? { jsonSchema: {} };
+    const { jsonSchema: afterSchema, ...afterSettings } = afterValidator ?? { jsonSchema: {} };
+    const {
+      properties: beforeProperties = {},
+      required: beforeRequired = [],
+      ...beforeShape
+    } = beforeSchema;
+    const {
+      properties: afterProperties = {},
+      required: afterRequired = [],
+      ...afterShape
+    } = afterSchema;
+    if (
+      JSON.stringify(beforeSettings) !== JSON.stringify(afterSettings) ||
+      JSON.stringify(beforeShape) !== JSON.stringify(afterShape) ||
+      JSON.stringify(beforeRequired) !== JSON.stringify(afterRequired)
+    ) {
+      problems.push(`changes the validator of ${name} other than by adding optional properties`);
+    }
+    for (const [property, schema] of Object.entries(beforeProperties)) {
+      if (JSON.stringify(afterProperties[property]) !== JSON.stringify(schema)) {
+        problems.push(`changes or removes property ${property} of ${name}`);
+      }
+    }
+  }
+  return problems;
+}
+
+function snapshotCollections(hash: string): SpaceCollections {
+  return collectionsOf(
+    JSON.parse(
+      readFileSync(
+        new URL(`../migrations/snapshots/${hash}/contract.json`, import.meta.url),
+        'utf8',
+      ),
+    ),
+  );
+}
+
+/** Each migration after the first, with what it does beyond what Prisma 8 allows within the major. */
+function migrationsBeyondAdditions(migrations: readonly MigrationPackage[]) {
   return migrations
     .filter((pkg) => pkg.metadata.from !== null)
-    .filter(
-      (pkg) =>
-        pkg.metadata.providedInvariants.length > 0 ||
-        pkg.ops.some((op) => op.operationClass !== 'additive'),
-    )
-    .map((pkg) => pkg.dirName);
+    .map((pkg) => ({
+      dirName: pkg.dirName,
+      problems: beyondAdditions(
+        snapshotCollections(pkg.metadata.from ?? ''),
+        snapshotCollections(pkg.metadata.to),
+        pkg,
+      ),
+    }))
+    .filter(({ problems }) => problems.length > 0);
 }
 
 /** Migrations after the first that change `prisma_config` or `prisma_ledger`, found by either name anywhere in their operations. */
@@ -99,9 +209,136 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
     expect(outcome.kind).toBe('ok');
   });
 
-  it('only adds, and provides no invariant, in every migration after the first', () => {
+  it('only adds indexes and optional properties in every migration after the first', () => {
     expect(prismaCollectionsSpace().migrations[0]?.metadata.from).toBeNull();
-    expect(migrationsThatDoMoreThanAdd(prismaCollectionsSpace().migrations)).toEqual([]);
+    expect(migrationsBeyondAdditions(prismaCollectionsSpace().migrations)).toEqual([]);
+  });
+
+  describe('what a migration after the first may do', () => {
+    const start = collectionsOf(contractJson);
+    const signatures = start['prisma_signatures'] as SpaceCollection;
+    const [first] = prismaCollectionsSpace().migrations;
+    const later = (
+      ops: readonly MigrationPackage['ops'][number][],
+      providedInvariants: readonly string[] = [],
+    ): MigrationPackage => {
+      if (first === undefined) throw new Error('the space has no migration');
+      return {
+        dirName: 'later',
+        metadata: { ...first.metadata, from: first.metadata.to, providedInvariants },
+        ops,
+      };
+    };
+    const ddl = (kind: string) =>
+      ({
+        id: `op.${kind}`,
+        label: kind,
+        operationClass: 'widening',
+        precheck: [],
+        execute: [{ description: kind, command: { kind } }],
+        postcheck: [],
+      }) as unknown as MigrationPackage['ops'][number];
+    const withSignatures = (changed: SpaceCollection): SpaceCollections => ({
+      ...start,
+      prisma_signatures: changed,
+    });
+    const schema = signatures.validator?.jsonSchema ?? {};
+    const optionalProperty = withSignatures({
+      ...signatures,
+      validator: {
+        ...signatures.validator,
+        jsonSchema: {
+          ...schema,
+          properties: { ...schema.properties, signedBy: { bsonType: 'string' } },
+        },
+      },
+      indexes: [
+        {
+          keys: [{ field: 'storageHash', direction: 1 }],
+          kind: 'mongo-index',
+          name: 'storageHash_1',
+        },
+      ],
+    });
+
+    it('adds an optional property and an index', () => {
+      expect(
+        beyondAdditions(start, optionalProperty, later([ddl('collMod'), ddl('createIndex')])),
+      ).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a required property',
+        withSignatures({
+          ...signatures,
+          validator: {
+            ...signatures.validator,
+            jsonSchema: {
+              ...schema,
+              properties: { ...schema.properties, signedBy: { bsonType: 'string' } },
+              required: [...(schema.required ?? []), 'signedBy'],
+            },
+          },
+        }),
+      ],
+      [
+        'a changed property',
+        withSignatures({
+          ...signatures,
+          validator: {
+            ...signatures.validator,
+            jsonSchema: {
+              ...schema,
+              properties: { ...schema.properties, storageHash: { bsonType: 'int' } },
+            },
+          },
+        }),
+      ],
+      [
+        'a removed property',
+        withSignatures({
+          ...signatures,
+          validator: {
+            ...signatures.validator,
+            jsonSchema: { ...schema, properties: { _id: { bsonType: 'string' } } },
+          },
+        }),
+      ],
+      [
+        'a validator that admits other fields',
+        withSignatures({
+          ...signatures,
+          validator: {
+            ...signatures.validator,
+            jsonSchema: { ...schema, additionalProperties: true },
+          },
+        }),
+      ],
+      ['a new collection', { ...start, prisma_extra: signatures }],
+    ])('refuses %s', (_name, end) => {
+      expect(beyondAdditions(start, end, later([ddl('collMod')]))).not.toEqual([]);
+    });
+
+    it.each([['dropIndex'], ['dropCollection'], ['renameCollection'], ['createCollection']])(
+      'refuses an operation that runs %s',
+      (kind) => {
+        expect(beyondAdditions(start, start, later([ddl(kind)]))).not.toEqual([]);
+      },
+    );
+
+    it('refuses a data operation and a provided invariant', () => {
+      const data = {
+        id: 'op.data',
+        label: 'data',
+        operationClass: 'data',
+        run: [],
+      } as unknown as MigrationPackage['ops'][number];
+      expect(beyondAdditions(start, start, later([data], ['inv']))).toEqual([
+        'provides an invariant',
+        'op.data is a data operation',
+      ]);
+    });
   });
 
   it('changes neither prisma_config nor prisma_ledger in any migration after the first, which the runner cannot yet resume', () => {

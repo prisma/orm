@@ -143,6 +143,9 @@
                       ]
                     },
                     {
+                      "_id": {
+                        "$type": "objectId"
+                      },
                       "type": "ledger",
                       "space": {
                         "$type": "string"
@@ -784,7 +787,7 @@
               "$merge": {
                 "into": "prisma_signatures",
                 "on": "_id",
-                "whenMatched": "keepExisting",
+                "whenMatched": "replace",
                 "whenNotMatched": "insert"
               }
             }
@@ -799,7 +802,7 @@
     ],
     "postcheck": [
       {
-        "description": "Every contract signature of collection \"_prisma_migrations\" but one of the space \"_prisma\", whose document in \"prisma_signatures\" only the runner writes, must have its copy, of the same _id, in \"prisma_signatures\".",
+        "description": "Every contract signature of collection \"_prisma_migrations\" but one of the space \"_prisma\", whose document in \"prisma_signatures\" only the runner writes, must have its copy, of the same _id and with the same hashes and invariants, in \"prisma_signatures\".",
         "source": {
           "collection": "_prisma_migrations",
           "command": {
@@ -826,8 +829,40 @@
               },
               {
                 "$match": {
-                  "copy": {
-                    "$size": 0
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.storageHash", "$storageHash"]
+                          },
+                          {
+                            "$ne": ["$$copy.profileHash", "$profileHash"]
+                          },
+                          {
+                            "$ne": [
+                              "$$copy.invariants",
+                              {
+                                "$ifNull": ["$invariants", []]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
                   }
                 }
               },
@@ -884,7 +919,7 @@
               "$merge": {
                 "into": "prisma_config",
                 "on": "_id",
-                "whenMatched": "keepExisting",
+                "whenMatched": "replace",
                 "whenNotMatched": "insert"
               }
             }
@@ -899,7 +934,7 @@
     ],
     "postcheck": [
       {
-        "description": "When the application's contract signature in collection \"_prisma_migrations\" records policies, \"prisma_config\" must hold the database's policies.",
+        "description": "When the application's contract signature in collection \"_prisma_migrations\" records policies, \"prisma_config\" must hold the same policies.",
         "source": {
           "collection": "_prisma_migrations",
           "command": {
@@ -917,14 +952,41 @@
               {
                 "$lookup": {
                   "from": "prisma_config",
-                  "pipeline": [],
-                  "as": "config"
+                  "pipeline": [
+                    {
+                      "$match": {
+                        "_id": 1
+                      }
+                    }
+                  ],
+                  "as": "copy"
                 }
               },
               {
                 "$match": {
-                  "config": {
-                    "$size": 0
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.policies", "$meta.policies"]
+                          }
+                        ]
+                      }
+                    }
                   }
                 }
               },
