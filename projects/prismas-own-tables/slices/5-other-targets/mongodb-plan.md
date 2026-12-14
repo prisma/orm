@@ -256,3 +256,12 @@ Reviewed on 2026-12-14 (`wip/review-code/branch-mongo-prisma-space/`). What chan
 - A collection not found during the Prisma space's migration is a concurrent change only when `_prisma_migrations` is gone; otherwise it is reported as it is.
 - `PRISMA_COLLECTIONS_LOCATIONS` is typed as the family's `PrismaCollectionsLocations`.
 - The guides: a table or collection no model maps to is renamed by hand; MySQL renames a mapped table through `migration new` and a hand-written rename, since its planner does not plan renames; a ref that requires invariants keeps the old path, so the guides say to stop and tell the user; the extension guide has its own steps.
+
+## What the third review and manual QA changed
+
+- The check after a policy-writing run no longer skips the spaces in the run: each is compared with where the run left it, its plan's destination, so a space whose plan was empty and that another run moved is reported. The Prisma space is left out.
+- A collection not found is a concurrent change only when `_prisma_migrations` existed when the Prisma space's run began and is gone after the failure, so a fresh database reports the error as it is.
+- A failure of the Prisma space's migration carries MongoDB's error in its `why`, which the command prints; the command's own summary replaces the runner's message.
+- A failure says the database is unchanged when the server refused the first command of the operation that failed and nothing ran before it.
+- The refusals of a project's own collection of one of Prisma's names say the database is unchanged, and rename by hand only a collection no model maps to; a mapped one is renamed through a migration with the release the project used before.
+- The guides: MySQL's rename starts from `migration plan`'s advice and takes the `--from` hash from `migration status`; the extension's baseline has its command and the invariants caveat.

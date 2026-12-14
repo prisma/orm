@@ -56,7 +56,9 @@ An extension's own contract space may not declare a collection named `prisma_sig
 
 1. With the Prisma release the extension supports today, map the model to another collection name in the extension's contract, emit it, and plan the migration in the extension's own space. Read it: it must rename the collection (`renameCollection`); if it drops the collection or creates a new one, stop and tell the extension's author.
 2. Publish that version of the extension, and tell its users to apply it with `prisma db migrate` before they upgrade Prisma.
-3. Then move the extension to this release. If a database may be set up from empty with the extension's migrations, add a baseline from the empty contract to the extension's space, so a new database does not replay the migration that creates the collection; Prisma creates its own collection of that name first.
+3. Then move the extension to this release. If a database may be set up from empty with the extension's migrations, plan a baseline in the extension's package, with the `prisma.config.ts` its migrations are planned with: `prisma migration plan --from @empty --name baseline`. This release creates `prisma_config`, `prisma_signatures` and `prisma_ledger` before the extension's migrations run, so an older migration that creates a collection of one of those names would stop on a new database; `db migrate` takes the shortest path from the empty contract, which is the baseline.
+
+The baseline provides no invariants. If the ref a new database is migrated to in the extension's space requires invariants, `db migrate` keeps to the older path, which stops on the migration that creates the collection; stop and tell the extension's author, who decides how the extension's history should provide those invariants without that migration.
 
 ## `mongo-prisma-collections-api-breaks`
 
