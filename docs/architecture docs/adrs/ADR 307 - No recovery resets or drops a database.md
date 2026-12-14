@@ -15,7 +15,7 @@ The commonest case is a database whose signature names a contract that is not in
 ```text
 ✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database is at a contract that is not in the migration graph
   why: The database's contract signature names 267755c4…, which no migration in migrations/app starts or ends at. After 9f1e02ab…, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.
-→ db update moves the database without a reset and asks before losing data. Preview the changes: prisma db update --to 4b1c…e09a --dry-run --db <url>
+→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma db update --to 4b1c…e09a --dry-run --db <url>
 → Reconcile the database: prisma db update --to 4b1c…e09a --db <url>
 ```
 
