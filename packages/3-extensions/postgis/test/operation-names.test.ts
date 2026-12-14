@@ -15,7 +15,7 @@ function onTheListFor8(name: string): boolean {
   const ours = descriptor.queryOperations!()[name]!;
   registry.register(name, ours, descriptor.id);
   registry.register(name, { self: { codecId: 'acme/shape@1' }, impl }, 'acme');
-  return registry.settle([], 'postgres').alreadyWritten.get(name)?.includes(ours) ?? false;
+  return registry.settle([], 'postgres').fnsFallback.get(name)?.includes(ours) ?? false;
 }
 
 const advice = rootVersion.startsWith('8.0.0-')

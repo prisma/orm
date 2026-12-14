@@ -107,7 +107,7 @@ describe('createAggregateFunctions', () => {
 
   beforeEach(() => {
     fns = createAggregateFunctions<TestAggregateQC>(
-      { byCodecId: new Map(), byName: new Map(), alreadyWritten: new Map() },
+      { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       stubInferer,
       testAggregateRegistry(),
       'pg/bool@1',
@@ -235,7 +235,7 @@ describe('an aggregate a later release adds, named like an extension operation',
       ] as never),
     );
     const withoutOperation = createAggregateFunctions(
-      { byCodecId: new Map(), byName: new Map(), alreadyWritten: new Map() },
+      { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       stubInferer,
       laterAggregates,
       'pg/bool@1',
@@ -244,7 +244,7 @@ describe('an aggregate a later release adds, named like an extension operation',
       {
         byCodecId: new Map(),
         byName: new Map([['median', [{ impl: median }]]]),
-        alreadyWritten: new Map([['median', [{ impl: median }]]]),
+        fnsFallback: new Map([['median', [{ impl: median }]]]),
       },
       stubInferer,
       laterAggregates,

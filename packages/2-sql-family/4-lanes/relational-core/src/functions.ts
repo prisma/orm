@@ -376,7 +376,7 @@ function whatOperationsApplyTo(name: string, operations: SqlQueryOperations): re
 }
 
 /**
- * The operation among those with one name that `fns.<name>` calls with these arguments: the one for the codec of the first argument, or for list fields when it is a list. When that chooses none, the only operation under the name that no later release of ours added, so a call an extension's user wrote keeps its meaning when the target, pgvector or PostGIS later adds an operation of that name for another codec.
+ * The operation among those with one name that `fns.<name>` calls with these arguments: the one for the codec of the first argument, or for list fields when it is a list. When that chooses none, the only operation under the name that no later release of ours added, so a call an extension's user wrote keeps its meaning when the target or one of our extensions later adds an operation of that name for another codec.
  */
 function operationForFirstArgument(
   name: string,
@@ -390,9 +390,9 @@ function operationForFirstArgument(
       : operations.byCodecId.get(first.returnType.codecId)?.get(name)
     : undefined;
   if (byCodec !== undefined) return byCodec;
-  const [onlyAlreadyWritten, ...moreAlreadyWritten] = operations.alreadyWritten.get(name) ?? [];
-  if (onlyAlreadyWritten !== undefined && moreAlreadyWritten.length === 0) {
-    return onlyAlreadyWritten;
+  const [onlyFallback, ...moreFallbacks] = operations.fnsFallback.get(name) ?? [];
+  if (onlyFallback !== undefined && moreFallbacks.length === 0) {
+    return onlyFallback;
   }
   const appliesTo = whatOperationsApplyTo(name, operations);
   throw structuredError(

@@ -30,10 +30,10 @@ export type SqlOperationDescriptors = OperationDescriptors<SqlOperationEntry>;
 /**
  * The query operations of a composed stack, keyed by name and by the codec each applies to.
  *
- * `alreadyWritten` holds, for each name, the operations whose name no later release of ours added: every third-party extension's, and those pgvector and PostGIS have in 8.0. `fns.<name>` calls the one there when its first argument chooses no operation by codec, so an extension's call keeps its meaning when the target, pgvector or PostGIS later adds the name.
+ * `fnsFallback` holds, for each name, the operations whose name no later release of ours added: every third-party extension's, and those our own extensions have in 8.0. `fns.<name>` calls the one there when its first argument chooses no operation by codec, so an extension's call keeps its meaning when the target or one of our extensions later adds the name.
  */
 export interface SqlQueryOperations extends SettledOperations<SqlOperationEntry> {
-  readonly alreadyWritten: ReadonlyMap<string, readonly SqlOperationEntry[]>;
+  readonly fnsFallback: ReadonlyMap<string, readonly SqlOperationEntry[]>;
 }
 
 /** The names of our built-in surface in 8.0: the `fns` functions, the members of an ORM field and the aggregates the SQL targets have, which `fns` offers where a query aggregates. No package's query operation may take one, the target's included. */
@@ -86,8 +86,10 @@ const targetOperationNames: ReadonlySet<string> = new Set([
   'websearchToTsquery',
 ]);
 
-/** The query operations our own extensions have in 8.0, by package id. An operation one of them adds later is left out of `alreadyWritten`, as the target's are, so it gives way in `fns` to an extension that already has its name (ADR 342). Unlike the targets' names, these are not refused for other extensions. */
+/** The query operations each extension this repository releases has in 8.0, by package id; every such extension has an entry, with no names when it has no operations. An operation one of them adds later is left out of `fnsFallback`, as the target's are, so it gives way in `fns` to an extension that already has its name (ADR 342). Unlike the targets' names, these are not refused for other extensions. */
 const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['arktype-json', new Set()],
+  ['citext', new Set()],
   ['pgvector', new Set(['cosineDistance', 'cosineSimilarity'])],
   [
     'postgis',
@@ -101,6 +103,7 @@ const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new
       'within',
     ]),
   ],
+  ['supabase', new Set()],
 ]);
 
 function givesWayToExtensions(name: string, contributedBy: string, targetId: string): boolean {
@@ -219,12 +222,12 @@ export function createSqlOperationRegistry(): SqlOperationRegistry {
         );
       }
       const settled = registry.settle(codecs);
-      const alreadyWritten = new Map<string, SqlOperationEntry[]>();
+      const fnsFallback = new Map<string, SqlOperationEntry[]>();
       for (const { name, entry, contributedBy } of registered) {
         if (givesWayToExtensions(name, contributedBy, targetId)) continue;
-        alreadyWritten.set(name, [...(alreadyWritten.get(name) ?? []), entry]);
+        fnsFallback.set(name, [...(fnsFallback.get(name) ?? []), entry]);
       }
-      return { ...settled, alreadyWritten };
+      return { ...settled, fnsFallback };
     },
   };
 }

@@ -701,7 +701,7 @@ describe('the refusal of a first argument that chooses no operation', () => {
           ['pg/text@1', new Map([['near', { impl: marker }]])],
         ]),
         byName: new Map([['near', [{ impl: marker }, { impl: marker }]]]),
-        alreadyWritten: new Map(),
+        fnsFallback: new Map(),
       },
       stubInferer,
       booleanCodecId,
@@ -720,7 +720,7 @@ describe('an operation named like a built-in function added after 8.0', () => {
       {
         byCodecId: new Map(),
         byName: new Map([['exists', [{ impl }]]]),
-        alreadyWritten: new Map([['exists', [{ impl }]]]),
+        fnsFallback: new Map([['exists', [{ impl }]]]),
       },
       stubInferer,
       booleanCodecId,

@@ -20,7 +20,7 @@ This package provides SQL-specific operation types that extend the generic `Oper
   - `SqlOperationDescriptors`: `Readonly<Record<string, SqlOperationDescriptor>>` — the keyed-record shape target/adapter/extension `queryOperations()` factories return
   - `SqlLoweringSpec`: SQL-specific lowering specification (`targetFamily`, `strategy`, `template`)
   - `SqlOperationRegistry`: The SQL registry: `register(name, descriptor, contributedBy)` and `settle(codecs, targetId)`
-  - `SqlQueryOperations`: The settled operations of a composed stack, keyed by name and codec, with `alreadyWritten`, the operations under each name that no later release of ours added: every third-party extension's, and those pgvector and PostGIS have in 8.0 (ADR 342); `ExecutionContext.queryOperations` has this type
+  - `SqlQueryOperations`: The settled operations of a composed stack, keyed by name and codec, with `fnsFallback`, the operations under each name that no later release of ours added: every third-party extension's, and those the extensions this repository releases have in 8.0 (ADR 342); `ExecutionContext.queryOperations` has this type
 
 - **Registry Factory**: Typed factory for creating SQL operation registries
   - `createSqlOperationRegistry()`: Creates a `SqlOperationRegistry`. Beyond the framework's refusal of two packages on one codec, it refuses, from any package, the target included, a name in `objectMemberNames` or a built-in function, field-member or aggregate name; from an extension only, a name of its target's 8.0 query operations; two operations of one name for list fields, and an operation without `self` beside another of its name, since `fns.<name>` has no codec to choose by among them. The SQL stack settles through `settleSqlQueryOperations` in `@internal/sql-operations/query-operation-settlement`, which start-up and `contract emit` both call
@@ -75,7 +75,7 @@ registry.register('cosineDistance', descriptor, 'pgvector');
 
 const settled = registry.settle([{ codecId: 'pg/vector@1', traits: [] }], 'postgres');
 settled.byCodecId.get('pg/vector@1')?.get('cosineDistance'); // the descriptor
-settled.alreadyWritten.get('cosineDistance'); // [descriptor]: pgvector has cosineDistance in 8.0
+settled.fnsFallback.get('cosineDistance'); // [descriptor]: pgvector has cosineDistance in 8.0
 ```
 
 ### Assembling Operations from Extension Packs (CLI/Tooling)

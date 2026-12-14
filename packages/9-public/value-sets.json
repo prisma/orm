@@ -862,7 +862,7 @@
       "package": "@prisma/orm-framework",
       "type": "ControlPolicy",
       "status": "closed",
-      "reason": "ADR 224 fixes its four values for a whole major version: a policy says whether Prisma may write to a database object, and a reader's default branch could not know whether a new posture allows writes."
+      "reason": "ADR 224 fixes its four values for a whole major version: a policy decides both whether Prisma writes to an object and how strictly it is verified, and no default branch is safe for both."
     },
     {
       "package": "@prisma/orm-framework",

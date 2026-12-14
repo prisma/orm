@@ -1,9 +1,17 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   createSqlOperationRegistry,
   reservedQueryOperationNames,
   type SqlOperationDescriptor,
 } from '../src/index';
+
+const extensionsDirectory = new URL('../../../../3-extensions/', import.meta.url);
+
+/** The extensions this repository releases to SQL stacks, by directory name, which is each one's package id. */
+const ourExtensionIds = readdirSync(extensionsDirectory).filter((directory) =>
+  existsSync(new URL(`${directory}/src/exports/runtime.ts`, extensionsDirectory)),
+);
 
 const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
 
@@ -45,7 +53,7 @@ describe('SqlOperationRegistry', () => {
     registry.register('distance', fromTarget, 'postgres');
     registry.register('distance', fromExtension, 'acme');
 
-    expect([...registry.settle([], 'postgres').alreadyWritten]).toEqual([
+    expect([...registry.settle([], 'postgres').fnsFallback]).toEqual([
       ['distance', [fromExtension]],
     ]);
   });
@@ -62,13 +70,19 @@ describe('SqlOperationRegistry', () => {
       registry.register(name, ours, packId);
       registry.register(name, fromExtension, 'acme');
 
-      expect([...registry.settle([], 'postgres').alreadyWritten]).toEqual([
+      expect([...registry.settle([], 'postgres').fnsFallback]).toEqual([
         [name, [ours, fromExtension]],
       ]);
     },
   );
 
-  it.each(['pgvector', 'postgis'])(
+  it('finds the extensions this repository releases', () => {
+    expect(ourExtensionIds).toEqual(
+      expect.arrayContaining(['arktype-json', 'citext', 'pgvector', 'postgis', 'supabase']),
+    );
+  });
+
+  it.each(ourExtensionIds)(
     'leaves out an operation %s adds after 8.0, which gives way to an extension that has its name',
     (packId) => {
       const registry = createSqlOperationRegistry();
@@ -76,7 +90,7 @@ describe('SqlOperationRegistry', () => {
       registry.register('similarTo', descriptor(), packId);
       registry.register('similarTo', fromExtension, 'acme');
 
-      expect([...registry.settle([], 'postgres').alreadyWritten]).toEqual([
+      expect([...registry.settle([], 'postgres').fnsFallback]).toEqual([
         ['similarTo', [fromExtension]],
       ]);
     },

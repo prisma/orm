@@ -5118,7 +5118,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "74d45be00c24acf3",
-    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `alreadyWritten`, the operations under each name that no later release of ours added (ADR 342)."
+    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fnsFallback`, the operations under each name that no later release of ours added (ADR 342)."
   },
   {
     "path": "./operations",
@@ -5127,7 +5127,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0a9a84bd7ec990b1",
-    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `alreadyWritten`, the operations under each name that no later release of ours added (ADR 342)."
+    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fnsFallback`, the operations under each name that no later release of ours added (ADR 342)."
   },
   {
     "path": "./orm-client",

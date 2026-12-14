@@ -20,7 +20,7 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: booleanCodecDescriptors,
-  queryOperations: { byCodecId: new Map(), byName: new Map(), alreadyWritten: new Map() },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],
