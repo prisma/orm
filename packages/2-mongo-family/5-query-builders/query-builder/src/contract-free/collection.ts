@@ -131,16 +131,16 @@ export class FilteredBuilder<Shape extends DocShape> {
  * `new MongoMatchStage(...)`, `MongoAndExpr.of([...])`, or `new AggregateCommand(...)`.
  *
  * ```ts
- * const signatureLedger = collection<ContractSignatureLedgerDocShape>('_prisma_migrations');
+ * const signatures = collection<SignatureDocShape>('prisma_signatures');
  *
  * // aggregate
- * signatureLedger.aggregate().match(f => f._id.eq(space)).limit(1).build();
+ * signatures.aggregate().match(f => f._id.eq(space)).limit(1).build();
  *
  * // insertOne
- * signatureLedger.insertOne({ _id: space, space, storageHash });
+ * signatures.insertOne({ _id: space, storageHash });
  *
  * // findOneAndUpdate (CAS)
- * signatureLedger.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
+ * signatures.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
  *   .findOneAndUpdate(f => [f.stage.set({ storageHash: newHash })], { upsert: false });
  * ```
  */
@@ -190,7 +190,7 @@ class CollectionBuilderImpl<Shape extends DocShape> implements CollectionBuilder
  * The collection name is bound once; field access reuses `createFieldAccessor`
  * so the shape is typed at every call site without a contract.
  *
- * @param name The MongoDB collection name (e.g. `'_prisma_migrations'`)
+ * @param name The MongoDB collection name (e.g. `'prisma_signatures'`)
  */
 export function collection<Shape extends DocShape>(name: string): CollectionBuilder<Shape> {
   return new CollectionBuilderImpl<Shape>(name);
