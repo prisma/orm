@@ -10,6 +10,7 @@
  *
  * Re-emit `ops.json` and `migration.json` after editing, from `packages/3-targets/mysql/1-mysql/2-adapter`: `pnpm exec tsx ../1-target/migrations/20261201T1800_create_prisma_tables/migration.ts --config prisma-tables.config.ts`.
  */
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
 
 const APPLICATION_SPACE = 'app';
@@ -143,7 +144,7 @@ const tableExists = `SELECT ${isBaseTable} AS result`;
 const tableAbsent = `SELECT NOT ${isBaseTable} AS result`;
 
 const projectTableRename = (table: string): string =>
-  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the table, rename it with RENAME TABLE \`${table}\` TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions say, then upgrade and run the command again.`;
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the table, rename it with RENAME TABLE \`${table}\` TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
 
 function quoted(values: readonly string[]): string {
   return values.map((value) => `'${value}'`).join(', ');

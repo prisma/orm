@@ -185,6 +185,9 @@ describe("the first migration of the MySQL target's _prisma space", () => {
       expect(description).toContain('so the database is unchanged.');
       expect(description).toContain('If no model maps to the table, rename it with RENAME TABLE');
       expect(description).toContain('If a model maps to it, do not rename it by hand');
+      expect(description).toContain(
+        'as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say',
+      );
     }
   });
 

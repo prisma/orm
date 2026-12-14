@@ -1,15 +1,4 @@
 #!/usr/bin/env -S node
-/**
- * The first migration of the `_prisma` contract space: Prisma's own collections `prisma_signatures`, `prisma_config` and `prisma_ledger`.
- *
- * Written by hand, because the planner cannot produce the checks or the moves. Every step is skipped when its result already holds, so it also brings up to date a database a release candidate set up: it moves the signature documents of the release candidates' `_prisma_migrations` into `prisma_signatures`, the policies on the application's signature into `prisma_config`, and the ledger documents into `prisma_ledger`, and drops it. What it finds is checked before anything changes, so a database whose collection of one of these names is the project's own stops here unchanged.
- *
- * MongoDB commits each command as it runs, so a run that stops part way leaves what it did. Running it again finishes: each collection is created only when absent, each copy skips the documents an earlier run copied, and `_prisma_migrations` is dropped only after every copy. While it is there and `prisma_signatures` has no document of the `_prisma` space, every read outside that space takes the records to be behind.
- *
- * Its names and validators are written out here, not taken from the target's shared constants, so a later change to those cannot change this migration.
- *
- * Re-emit `ops.json` and `migration.json` after editing, from `packages/3-targets/mongo/2-adapter`: `pnpm exec tsx ../1-target/migrations/20261214T1200_create_prisma_collections/migration.ts --config prisma-collections.config.ts`.
- */
 import {
   CreateCollectionCommand,
   DropCollectionCommand,
@@ -24,6 +13,18 @@ import {
 } from '@internal/mongo-query-ast/control';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type { Document, MongoDocument } from '@internal/mongo-value';
+/**
+ * The first migration of the `_prisma` contract space: Prisma's own collections `prisma_signatures`, `prisma_config` and `prisma_ledger`.
+ *
+ * Written by hand, because the planner cannot produce the checks or the moves. Every step is skipped when its result already holds, so it also brings up to date a database a release candidate set up: it moves the signature documents of the release candidates' `_prisma_migrations` into `prisma_signatures`, the policies on the application's signature into `prisma_config`, and the ledger documents into `prisma_ledger`, and drops it. What it finds is checked before anything changes, so a database whose collection of one of these names is the project's own stops here unchanged.
+ *
+ * MongoDB commits each command as it runs, so a run that stops part way leaves what it did. Running it again finishes: each collection is created only when absent, each copy skips the documents an earlier run copied, and `_prisma_migrations` is dropped only after every copy. While it is there and `prisma_signatures` has no document of the `_prisma` space, every read outside that space takes the records to be behind.
+ *
+ * Its names and validators are written out here, not taken from the target's shared constants, so a later change to those cannot change this migration.
+ *
+ * Re-emit `ops.json` and `migration.json` after editing, from `packages/3-targets/mongo/2-adapter`: `pnpm exec tsx ../1-target/migrations/20261214T1200_create_prisma_collections/migration.ts --config prisma-collections.config.ts`.
+ */
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { Migration, MigrationCLI, rawAggregate } from '../../src/exports/migration';
 
 const RELEASE_CANDIDATE_COLLECTION = '_prisma_migrations';
@@ -103,7 +104,7 @@ const listCollections = new ListCollectionsCommand();
 const named = (name: string): MongoFilterExpr => MongoFieldFilter.eq('name', name);
 
 const projectCollectionRename = (name: string): string =>
-  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.${name}.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions say, then upgrade and run the command again.`;
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.${name}.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
 
 const noCollection = (
   description: string,
