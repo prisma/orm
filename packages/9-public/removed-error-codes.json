@@ -1,5 +1,11 @@
 [
   {
+    "code": "CLI.JSON_FORMAT_UNSUPPORTED",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "No command raised it; it is removed with its factory errorJsonFormatNotSupported, which @prisma/orm-framework no longer publishes, rather than kept unused for all of Prisma 8."
+  },
+  {
     "code": "CONFIG.FAMILY_READ_MARKER_REQUIRED",
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": null,
