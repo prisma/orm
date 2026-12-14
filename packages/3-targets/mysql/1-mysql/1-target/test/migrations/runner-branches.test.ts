@@ -139,7 +139,7 @@ function run(
       storage: {
         storageHash: plan.contractHash ?? DEST,
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: { table: Object.fromEntries((plan.tables ?? []).map((t) => [t, {}])) },
           },
         },

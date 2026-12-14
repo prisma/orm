@@ -10,7 +10,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { computeExecutionHash, computeStorageHash } from '@internal/contract/hashing';
+import { computeStorageHash } from '@internal/contract/hashing';
+import { computeExecutionHash } from '@internal/contract/test';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
