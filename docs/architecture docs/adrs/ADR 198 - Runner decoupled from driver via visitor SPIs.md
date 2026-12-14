@@ -132,7 +132,7 @@ export interface ContractSignatureOperations {
 
 Every method takes the contract space, so each space addresses its own signature document ([ADR 212](ADR%20212%20-%20Contract%20spaces.md)).
 
-The concrete implementation calls into the collection that holds the contract signatures, `_prisma_migrations`, per [ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md) — but the runner interacts only with the interface. This was the last remaining `Db` dependency in the runner; extracting it completed the decoupling.
+The concrete implementation calls into the collections that hold Prisma's own records, `prisma_signatures`, `prisma_config` and `prisma_ledger`, per [ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md) — but the runner interacts only with the interface. This was the last remaining `Db` dependency in the runner; extracting it completed the decoupling.
 
 ### Composition site
 

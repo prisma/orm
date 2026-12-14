@@ -10,24 +10,30 @@ A developer runs `migrate`. The runner executes the DDL commands (create indexes
 
 ## Decision
 
-We store migration state in a `_prisma_migrations` collection using two document types: a **contract signature** (which contract the database currently satisfies) and **ledger entries** (an audit trail of applied migrations). Concurrency is handled via compare-and-swap (CAS) on the signature document, using MongoDB's document-level atomicity.
+We store migration state in three collections, the same records the other targets keep in tables of the same names ([ADR 338](ADR%20338%20-%20Names%20Prisma%20puts%20in%20a%20database%20or%20a%20query%20begin%20with%20prisma.md)): a **contract signature** per contract space in `prisma_signatures`, the database's **config** in `prisma_config`, and **ledger entries** in `prisma_ledger`. Concurrency is handled via compare-and-swap (CAS) on single documents, using MongoDB's document-level atomicity.
 
 ```
-_prisma_migrations
-├── { _id: "app", space: "app", storageHash: "v2", profileHash: "p2", updatedAt: ... }
-├── { type: "ledger", edgeId: "->v1", from: "", to: "v1", appliedAt: ... }
-├── { type: "ledger", edgeId: "v1->v2", from: "v1", to: "v2", appliedAt: ... }
+prisma_signatures
+├── { _id: "_prisma", storageHash: "h1", profileHash: "p1", invariants: [], updatedAt: ... }
+├── { _id: "app", storageHash: "v2", profileHash: "p2", invariants: [], updatedAt: ... }
+└── ...
+prisma_config
+└── { _id: 1, policies: { change: ["migrate"], dataProtection: { ... } } }
+prisma_ledger
+├── { _id: ObjectId(...), space: "app", from: "", to: "v1", migrationName: "...", migrationHash: "...", operations: [...], appliedAt: ... }
 └── ...
 ```
 
+The collections are the target's Prisma space, created and changed by its migrations, which every command that changes a database applies first ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). Each has the `$jsonSchema` validator its model in the space's contract derives; `prisma_config`'s also allows only `_id: 1`, which the contract cannot declare.
+
 ### The contract signature
 
-One document per contract space, keyed by the space's id (`_id: "app"` for the application), that records the storage hash and profile hash of the contract the database currently satisfies. This is the Mongo implementation of the signature described in [ADR 021 (Contract Signature Storage)](ADR%20021%20-%20Contract%20Signature%20Storage.md), mapping directly to the framework's `ContractSignatureRecord` interface.
+One document per contract space, keyed by the space's id (`_id: "app"` for the application), that records the storage hash and profile hash of the contract the database currently satisfies and the invariants it records. This is the Mongo implementation of the signature described in [ADR 021 (Contract Signature Storage)](ADR%20021%20-%20Contract%20Signature%20Storage.md), mapping directly to the framework's `ContractSignatureRecord` interface. Every release of Prisma 8 reads the Prisma space's own document through `_id`, `storageHash`, `profileHash` and `invariants`, so those fields keep their place and form in every later major.
 
 The runner performs three operations on the signature:
 
-- **Read**: `findOne({ _id: space })` — check whether a signature exists and what hash the database is at.
-- **Initialize**: `insertOne({ _id: space, storageHash, profileHash, ... })` — first migration on a fresh database.
+- **Read**: `aggregate([{ $match: { _id: space } }])` — check whether a signature exists and what hash the database is at.
+- **Initialize**: `insertOne({ _id: space, storageHash, profileHash, ... })` — first migration on a fresh database. A duplicate `_id` means another process signed the space first, which the runner reports as a concurrent change.
 - **Update (CAS)**: the concurrency primitive, explained below.
 
 ### Compare-and-swap
@@ -35,7 +41,7 @@ The runner performs three operations on the signature:
 The CAS update is the key design element. It uses `findOneAndUpdate` with a filter that includes the expected current hash:
 
 ```ts
-const result = await db.collection('_prisma_migrations').findOneAndUpdate(
+const result = await db.collection('prisma_signatures').findOneAndUpdate(
   { _id: space, storageHash: expectedFrom },
   {
     $set: {
@@ -60,27 +66,42 @@ Here's the race scenario:
 
 Runner B gets a clean `MIGRATION.CONCURRENT_CHANGE` error. No data corruption, no undefined state, no retry ambiguity.
 
+### The database's policies
+
+`prisma_config` holds one document, `_id: 1`, whose `policies` are the database's change policy and data protection policy ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)). No document means the defaults.
+
+A run compares the policies its command checked with the config before its first space, as every target does. A run that records new policies writes them after the application space's signature, with a compare-and-swap on the config document whose filter holds only while the stored policies read as the checked ones (`findOneAndUpdate`, or `insertOne` when there is no document and the defaults were checked, where a duplicate `_id` means another process wrote first). A lost swap fails the run with `MIGRATION.CONCURRENT_CHANGE`; the signature written before it stays, since the run's operations have already run, and the other process's policies stand.
+
+The application space's signature write is not guarded by the policies. Without a lock, a run that records no policies and finishes after another process changed them has the same result as a run that finished before the change, which is what a lock would have given. Only a write of the policies could override a change it did not see, and that write is guarded.
+
 ### The ledger
 
 Append-only documents recording each applied migration as an edge (from → to):
 
 ```ts
-await db.collection('_prisma_migrations').insertOne({
-  type: 'ledger',
-  edgeId: `${fromHash}->${toHash}`,
+await db.collection('prisma_ledger').insertOne({
+  space,
   from: fromHash,
   to: toHash,
+  migrationName,
+  migrationHash,
+  operations,
   appliedAt: new Date(),
 });
 ```
 
-The ledger is for audit and history — which migrations were applied, in what order, and when. It is not used for correctness decisions. The contract signature alone is authoritative for "where is the database now?"
+The ledger is for audit and history — which migrations were applied, in what order, and when. Its documents' `ObjectId` keys give the apply order. It is not used for correctness decisions, apart from the Prisma space's ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The contract signature alone is authoritative for "where is the database now?"
 
-### Single collection
+### A database a release candidate set up
 
-Both the contract signature and ledger live in `_prisma_migrations`. A space's signature is identified by `_id: space`, the space's id; ledger entries have auto-generated `_id` values plus `type: 'ledger'`.
+The release candidates of Prisma 8 kept everything in one collection, `_prisma_migrations`: the signature documents (`_id` and `space` both the space's id, the policies under the application signature's `meta.policies`) and the ledger documents (`type: "ledger"`). The Prisma space's first migration moves them. MongoDB commits each command as it runs, so the move cannot happen all at once:
 
-One collection to create, one to query, one to reason about during setup and introspection. This mirrors the single-table pattern Postgres uses for its migration metadata.
+1. It checks, before anything changes, that `_prisma_migrations` holds only the documents a release candidate wrote and that no view reads from it, and that any collection of the three new names is Prisma's: `prisma_signatures` by the fields every release reads, the other two by their whole validator, so a run that stopped after creating one never takes a project's own collection for Prisma's. Anything else stops the command and is named.
+2. It creates the collections that are missing.
+3. It copies the ledger documents, the signature documents and the application's `meta.policies` with `$merge` on `_id`, keeping what an earlier run already copied.
+4. It drops `_prisma_migrations`.
+
+Then the runner writes the Prisma space's signature. So the move has finished exactly when that document exists. While `_prisma_migrations` is there and it is not, every read outside the Prisma space reports `CONTRACT.PRISMA_SPACE_BEHIND`, and the next command that changes the database runs the first migration again and finishes it. A `_prisma_migrations` that a release candidate's tool creates again after the move is ignored.
 
 ## Alternatives considered
 
@@ -89,18 +110,22 @@ One collection to create, one to query, one to reason about during setup and int
 We could simulate Postgres-style advisory locks with a lock document and a TTL:
 
 ```ts
-await db.collection('_prisma_locks').insertOne({
+await db.collection('prisma_locks').insertOne({
   _id: 'migration',
   acquiredAt: new Date(),
   expiresAt: new Date(Date.now() + 60_000),
 });
 ```
 
-This adds significant complexity: lock expiry, stale lock cleanup, retry loops with backoff, and a second collection to manage. All of this for a scenario — concurrent `migrate` — that is rare in practice and easily detected. CAS on the contract signature is simpler: one atomic operation, no TTL, no cleanup, no retry loop. The losing runner gets a clean error.
+This adds significant complexity: lock expiry, stale lock cleanup, retry loops with backoff, and another collection to manage. All of this for a scenario — concurrent `migrate` — that is rare in practice and easily detected. CAS on the contract signature is simpler: one atomic operation, no TTL, no cleanup, no retry loop. The losing runner gets a clean error.
 
-### Separate contract signature and ledger collections
+### A single collection
 
-We could split `_prisma_migrations` into `_prisma_marker` and `_prisma_ledger`. This doubles the setup (two collections to create, two to query, two to reason about) with no meaningful benefit. There is one signature document per contract space; the ledger is a modest number of append-only documents. They coexist without interference.
+The release candidates kept signatures, policies and ledger entries in one collection, `_prisma_migrations`, as the original form of this decision chose: one collection to create, query and reason about. Replaced before `8.0.0`. The setup cost that argued for one collection is gone, since a migration of the Prisma space creates the collections; there is a document per contract space, while the policies belong to the whole database; and the other targets keep the same three records in three tables of the same names, so documents, messages and tools meet one set of names.
+
+### The policies on the application signature
+
+The release candidates kept the policies under the application signature's `meta.policies`, and guarded the signature's compare-and-swap with them. Replaced: the policies describe the database, not one space, and deleting the application's signature reset them.
 
 ### Retry on CAS failure
 
@@ -109,3 +134,5 @@ We could automatically retry the migration when CAS fails, on the assumption tha
 - The plans may be different (two developers applying different migrations).
 - Silent retry hides the fact that a race occurred, which is operationally important to know.
 - Concurrent applies are rare enough that a clean error with a "retry manually" message is the right UX.
+
+The same holds for the Prisma space: of two first commands that start together on a database, the second fails with `MIGRATION.CONCURRENT_CHANGE`, and running it again finds the space up to date.

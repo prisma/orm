@@ -115,7 +115,7 @@ The runner takes its lock before it applies anything, and the phase read the spa
 
 ## Where this stands
 
-PostgreSQL, SQLite, MySQL and MariaDB follow this record. MongoDB still creates its collection on first write, and its descriptor carries no space, so the phase does nothing for it. It moves to it in a later change, and this section is removed when it has.
+Every target follows this record: PostgreSQL, SQLite, MySQL and MariaDB with tables, MongoDB with collections of the same names.
 
 ### MySQL and MariaDB
 
@@ -129,6 +129,16 @@ MariaDB's descriptor is built from MySQL's, so both carry the same space and the
   - **No table vouches for another.** Only `prisma_signatures` is taken as Prisma's by the columns every release reads; `prisma_config` and `prisma_ledger` must have only Prisma's columns, since a run that stopped once it created `prisma_signatures` would otherwise take a project's own table of those names as Prisma's. This binds later releases: the runner writes the Prisma space's row once, after the last migration of the space it applies, so if a later migration of this space adds a column to `prisma_config` or `prisma_ledger` and a run stops after that column is added and before the row is written, the next command runs the first migration again and refuses Prisma's own table. Before a later release adds such a column, the MySQL runner must write the Prisma space's row after each migration of that space, so a rerun starts from the migration that stopped. A test of the MySQL target's space fails while any migration after the first names either table.
   - **Locking.** The runner applies the Prisma space under its lock, as any space.
 - **The MySQL runner checks the schema of every space it applies**, not only the application's, because on MySQL a space's signature is written when that space ends and is the point at which it counts as applied. It skips that check for the Prisma space alone: introspection hides Prisma's tables from every contract, so the space's own contract could never match, and its first migration checks the tables' columns itself.
+
+### MongoDB
+
+MongoDB keeps the three records as collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, beside the application's ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md)). Its Prisma space's contract is PSL, like the SQL targets', and each collection has the `$jsonSchema` validator its model derives, MongoDB's form of a column's type. The release candidates kept every record in one collection, `_prisma_migrations`, which the first migration moves and drops. What differs from the SQL targets:
+
+- **No transaction, no lock.** MongoDB commits each command as it runs and has no lock, so the first migration is finished as MySQL's is: each step is skipped when its result holds, each copy is a `$merge` on `_id` that keeps what an earlier run copied, and `_prisma_migrations` is dropped after every copy and before the runner writes the Prisma space's signature. While `_prisma_migrations` is there and that signature is not, every read outside the Prisma space reports `CONTRACT.PRISMA_SPACE_BEHIND`, its `why` saying whether the move has not started or stopped part way. A `_prisma_migrations` a release candidate's tool creates again after the move is ignored.
+- **Collections appear on their first write.** A signature written before the first migration ran would create `prisma_signatures` without its validator, which that migration would then refuse as a project's own. So the runner refuses a space other than the Prisma space, and `db sign` refuses to sign, with `MIGRATION.PRISMA_TABLES_MISSING` until the three collections exist.
+- **Validators, not columns.** The first migration takes `prisma_signatures` as Prisma's when its validator declares `_id`, `storageHash` and `profileHash` as strings and `invariants` as an array, the fields every release reads the Prisma space's signature through; `prisma_config` and `prisma_ledger` only when their validator is the one it creates. A view of one of these names, a document in `_prisma_migrations` that no release candidate wrote, and a view that reads from `_prisma_migrations` also stop it before anything changes. The same consequence follows as on MySQL: before a later migration changes `prisma_config` or `prisma_ledger`, the runner must write the Prisma space's signature after each migration of that space, and a test of the space fails while any migration after the first names either collection.
+- **The schema check.** The runner checks the schema of every space it applies but the Prisma space, whose collections introspection hides; the first migration checks them itself.
+- **Two commands at once.** Both run the first migration, whose steps are idempotent; the second finds the Prisma space's signature already written and fails with `MIGRATION.CONCURRENT_CHANGE`. Run again, it finds the space up to date. The phase retries only on `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`, which the targets that lock return.
 
 ## Consequences
 
