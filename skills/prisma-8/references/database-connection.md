@@ -1,6 +1,6 @@
 # Prisma 8 — Connect or obtain a database
 
-Use this reference when setup has no connection string, or a command fails with `CONFIG.DB_CONNECTION_REQUIRED` or `DRIVER.CONNECTION_FAILED`. Neither error means the user has no database.
+Use this reference when setup has no connection string, a command fails with `CONFIG.DB_CONNECTION_REQUIRED` or `DRIVER.CONNECTION_FAILED`, or an app whose database came from `create-db` is about to be deployed or shared. Neither error error means the user has no database.
 
 ## Find the intended database first
 
@@ -24,3 +24,15 @@ pnpm dlx create-db@latest --json
 Set the returned `connectionString` in the variable the config and runtime read, usually `DATABASE_URL` in `.env`. Do not overwrite another environment's value, print the credentials in a report, or commit them. Always show the user the returned `claimUrl` and `deletionDate`, and do not call the database permanent until it is claimed. The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db) covers the claim flow.
 
 Then return to the step that sent you here and retry it against this database. If a later step fails, reuse this database: creating another one does not fix configuration or migrations.
+
+## Before you deploy or share the app
+
+A database from `create-db` is deleted at its `deletionDate` unless the user claims it, and an app that uses it stops working at that time. A `CLAIM_URL` entry in the project's `.env` means `DATABASE_URL` came from `create-db`.
+
+Before you deploy the app, or put it online to share:
+
+1. Tell the user the app uses an unclaimed database, and show them the claim URL and the deletion time. Claiming is free and needs a Prisma account, so the user does it, not the agent. Keep the database they built on; do not create a new one for the deploy.
+2. Set the same connection string as `DATABASE_URL` on the host that runs the app, in its environment or secret settings, not in committed files.
+3. If the database was already deleted, tell the user, then create a new one as described above and set it on the host.
+
+The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db#deploy-or-share-your-app-with-a-create-db-database) covers deploying with a claimed database.
