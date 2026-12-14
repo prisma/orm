@@ -20,7 +20,7 @@ changes:
     summary: |
       `buildNamespacedEnums()` and `buildEnumsMapForNamespace()` from `@internal/contract/enum-accessor` now take a codec lookup, `(codecId) => EnumMemberCodec`, as their last argument and read each member through the codec it returns. The lookup must return a codec for every enum; throw `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the runtime has none. `createEnumAccessor()` takes the codec as an optional second argument. `EnumAccessor` members and values are typed `unknown`, and `has()` on `EnumAccessor` and `ContractEnumAccessor` takes `unknown`. Pass the runtime's codecs.
 
-      Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`: use `buildNamespacedEnums(domain, codecFor)[namespaceId]`.
+      Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`: call `buildNamespacedEnums` with a domain that holds only that namespace, and use `{}` when the namespace is absent. The step's body has the code.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -255,7 +255,17 @@ const enums = Object.freeze(
 );
 ```
 
-Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`. To build the enums of one namespace, take that namespace from what `buildNamespacedEnums` returns: `buildNamespacedEnums(domain, codecFor)[namespaceId]`.
+Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`. Build the enums of one namespace with `buildNamespacedEnums` from `@prisma/orm-framework/contract/enum-accessor`. It resolves the codec of every enum in every namespace it is given, so given the whole domain it throws when a codec another namespace needs is missing. Give it a domain that holds only the namespace you want, and use an empty map when the domain has no such namespace, as the removed helper did:
+
+```ts
+const namespace = domain.namespaces[namespaceId];
+const enums =
+  namespace === undefined
+    ? {}
+    : (buildNamespacedEnums({ ...domain, namespaces: { [namespaceId]: namespace } }, codecFor)[
+        namespaceId
+      ] ?? {});
+```
 
 On Mongo, build them with `buildMongoEnums` from `@internal/mongo-runtime`, which resolves each codec through the execution context's codec lookup and throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when it has none:
 

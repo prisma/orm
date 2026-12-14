@@ -144,7 +144,7 @@ changes:
     summary: |
       The SQL helpers that read or write a value's stored text say "stored" instead of "canonical": `canonicalDateTime` is `dateTimeStoredText`, `CanonicalDateTimeOptions` is `DateTimeStoredTextOptions`, `canonicalNumeralText` is `storedNumeralText`, `sqlTextFromCanonical` is `sqlTextFromStored`, and `canonicalSqlText` is `storedSqlText`.
 
-      Prisma 8.0 no longer publishes `storedNumeralText`: read a number's stored text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, whose `value` is that text for a type with `form: 'text'`.
+      Prisma 8.0 no longer publishes `storedNumeralText`: build `createNumberClassifier` from `@prisma/orm-framework/components/codec` with no integer steps, `largerWhole` and `fraction` of `form: 'text'` and no `words`; its `value` is the stored text when it is a string, and other text stays as it was. The step's body has the code.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -1178,7 +1178,25 @@ The text a contract stores for a value is its stored form, and the helpers that 
 | `sqlTextFromCanonical` | `sqlTextFromStored` |
 | `canonicalSqlText` | `storedSqlText` |
 
-They take the same arguments and return the same values. Prisma 8.0 no longer publishes `storedNumeralText`. Read a number's stored text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, the classifier each target's plain-number entry is built with, so the text cannot drift from what the targets store. For a type with `form: 'text'`, its `value` is the stored text: `createNumberClassifier({ integers: [], largerWhole: { type, form: 'text' }, fraction: { type, form: 'text' } })('+007.50')?.value` is `'7.50'`.
+They take the same arguments and return the same values. Prisma 8.0 no longer publishes `storedNumeralText`. Read a number's stored text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, the classifier each target's plain-number entry is built with, so the text cannot drift from what the targets store. Its `value` is a `JsonValue`, so check that it is a string; like the removed helper, return text that is not a number as it was:
+
+```ts
+import { createNumberClassifier, dataTypeId } from '@prisma/orm-framework/components/codec';
+
+const numeral = { type: dataTypeId('my-extension/numeral'), form: 'text' } as const;
+const classifyNumeral = createNumberClassifier({ integers: [], largerWhole: numeral, fraction: numeral });
+
+function isNumeralText(text: string): boolean {
+  return classifyNumeral(text) !== undefined;
+}
+
+function storedNumeralText(text: string): string {
+  const stored = classifyNumeral(text)?.value;
+  return typeof stored === 'string' ? stored : text;
+}
+```
+
+So `storedNumeralText('+007.50')` is `'7.50'`, `storedNumeralText('-0')` is `'0'` and `storedNumeralText('abc')` is `'abc'`. With no integer steps, every whole number goes to `largerWhole`; with no `words`, `NaN`, `Infinity` and `-Infinity` are not numbers.
 
 ### `projections-read-by-from-wire`
 

@@ -247,7 +247,7 @@ changes:
       `canonicalDateTime`, and the types `NumberClassification`, `IntegerStep`,
       `NumberClassifierSpec`, `DateTimeShape` and `CanonicalDateTimeOptions`.
 
-      Prisma 8.0 no longer publishes `isNumeralText`: check the text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, which returns `undefined` for text that is not a number.
+      Prisma 8.0 no longer publishes `isNumeralText`: build `createNumberClassifier` from `@prisma/orm-framework/components/codec` with no integer steps, `largerWhole` and `fraction` of `form: 'text'` and no `words`, and test whether it returns a value. A classifier built from a target's number types is not a numeral test, because it refuses numbers no type of the target holds. The step's body has the code.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -1329,7 +1329,25 @@ import { escapePslString, createNumberClassifier } from '@internal/sql-relationa
 import { createNumberClassifier, escapePslString } from '@internal/sql-contract/data-type-support';
 ```
 
-Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, use `createNumberClassifier` from `@prisma/orm-framework/components/codec`, built with the target's number types: it returns `undefined` for text that is not a number, and it is the rule the framework's number readers use, so the check cannot drift from them.
+Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, build a classifier with `createNumberClassifier` from `@prisma/orm-framework/components/codec` that holds every number, and test whether it returns a value:
+
+```ts
+import { createNumberClassifier, dataTypeId } from '@prisma/orm-framework/components/codec';
+
+const numeral = { type: dataTypeId('my-extension/numeral'), form: 'text' } as const;
+const classifyNumeral = createNumberClassifier({ integers: [], largerWhole: numeral, fraction: numeral });
+
+function isNumeralText(text: string): boolean {
+  return classifyNumeral(text) !== undefined;
+}
+
+function storedNumeralText(text: string): string {
+  const stored = classifyNumeral(text)?.value;
+  return typeof stored === 'string' ? stored : text;
+}
+```
+
+With no integer steps, every whole number goes to `largerWhole`; with no `words`, `NaN`, `Infinity` and `-Infinity` are not numbers. So this classifier returns a value for exactly the text the removed helper accepted: an optional sign, digits, and optionally a point and more digits. The id given to `dataTypeId` only labels the result; any lower-case `owner/name` id of letters, digits and hyphens will do. A classifier built from a target's number types is not a numeral test: it returns `undefined` for a number none of the target's types holds, such as `300` when the only integer type holds 0 to 255, and with `words` it accepts `NaN`, `Infinity` and `-Infinity`.
 
 ## `numeric-limits-removed`
 

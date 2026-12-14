@@ -34,6 +34,34 @@ changes:
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:and|or)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/utils/result['\"`]"
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:DOCS_ERRORS_VERSION)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-framework/utils/structured-error['\"`]"
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:ActivityStateStore|createStateStore|RUNTIME_ABORTED|runtimeAborted)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:postgres|mysql|mariadb|sqlite|mongo)/components/runtime['\"`]"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:assertRuntimeContractRequirementsSatisfied|assertResolvableTypeConstructorTemplates|extractParameterizedOutputTypeImports|CONTRACT_CODEC_DESCRIPTOR_MISSING|extractQueryOperationTypeImports|assembleControlMutationDefaults|assertNoAuthoringFieldNamespace|AUTHORING_TYPE_DESCRIPTOR_KINDS|resolveAuthoringTemplateValue|timestampNowControlDescriptor|enforceHelperCodecInvariants|assembleAuthoringDataTypes|HelperCodecInvariantInput|instantiateExecutionStack|readWrittenValueIntoCodec|resolvePslBacktickEscapes|typeChoiceCombinationText|AuthoringDescriptorKinds|domainElementCoordinates|mergeAuthoringNamespaces|TAGGED_LITERAL_MAX_BYTES|buildExtensionLoadOrder|extractCodecTypeImports|PslDefaultFunctionValue|classifyEnumMemberType|duplicateStoredMembers|ExecutionStackInstance|IntrospectSchemaResult|PslDefaultLiteralValue|BUILTIN_PSL_KIND_KEYS|flatPslCompositeTypes|PslReferentialAction|AggregateInputMatch|extractComponentIds|promoteBuiltinKinds|PslUniqueConstraint|ActivityStateStore|EmitContractResult|PslIndexConstraint|isAuthoringArgRef|storedNumeralText|createStateStore|StoredEnumMember|PslDefaultValue|RUNTIME_ABORTED|AdapterPackRef|runtimeAborted|DriverPackRef|entryForPlain|isNumeralText|MismatchCause|SchemaDiff|knownTags)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/authoring['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:assertResolvableTypeConstructorTemplates|assertNoAuthoringFieldNamespace|AUTHORING_TYPE_DESCRIPTOR_KINDS|resolveAuthoringTemplateValue|PslExtensionBlockPrintEntry|assembleAuthoringDataTypes|readWrittenValueIntoCodec|typeChoiceCombinationText|AuthoringDescriptorKinds|mergeAuthoringNamespaces|classifyEnumMemberType|duplicateStoredMembers|isAuthoringArgRef|PslExtensionBlock|StoredEnumMember|entryForPlain|knownTags)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/codec['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:CONTRACT_CODEC_DESCRIPTOR_MISSING|storedNumeralText|isNumeralText)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/components['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:AggregateInputMatch|AdapterPackRef|isRuntimeError|DriverPackRef)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/control['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:extractParameterizedOutputTypeImports|extractQueryOperationTypeImports|assembleControlMutationDefaults|timestampNowControlDescriptor|enforceHelperCodecInvariants|HelperCodecInvariantInput|resolvePslBacktickEscapes|resolveTemplateTagEscapes|TAGGED_LITERAL_MAX_BYTES|buildExtensionLoadOrder|extractCodecTypeImports|IntrospectSchemaResult|extractComponentIds|EmitContractResult|MismatchCause|SchemaDiff)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/execution['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:assertRuntimeContractRequirementsSatisfied|instantiateExecutionStack|ExecutionStackInstance)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/ir['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:domainElementCoordinates|promoteBuiltinKinds)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/psl-ast['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:AuthoringPslBlockDescriptorNamespace|PslExtensionBlockParsedAttribute|ParsedPslExtensionBlock|PslDefaultFunctionValue|PslDefaultLiteralValue|BUILTIN_PSL_KIND_KEYS|flatPslCompositeTypes|PslReferentialAction|PslUniqueConstraint|PslIndexConstraint|PslDefaultValue)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/components/runtime['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:ActivityStateStore|createStateStore|RUNTIME_ABORTED|runtimeAborted)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/config['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:normalizeContractConfig)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/config/config-types['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:normalizeContractConfig)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/contract['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:buildEnumsMapForNamespace|compareByNameProperty|canonicalizeContract|computeExecutionHash|DomainModelShape|EnumMemberNames)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/contract-authoring['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:IndexDef)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/contract/default-namespace['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:soleDomainNamespaceId)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/contract/enum-accessor['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:buildEnumsMapForNamespace|EnumMemberNames)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/contract/hashing['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:canonicalizeContract|computeExecutionHash)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/contract/hashing-utils['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:compareByNameProperty)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/contract/validate-domain['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:DomainModelShape)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/errors['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:errorEnumCodecNotInPackStack|errorJsonFormatNotSupported)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/errors/control['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:errorEnumCodecNotInPackStack|errorJsonFormatNotSupported)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/operations['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:ReturnSpec)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/psl-parser['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:InterpretExtensionBlockAttributesInput|interpretExtensionBlockAttributes|PslAttributePositionalArgument|PslExtensionBlockAttributeArg|InterpretExtensionBlockInput|namespacePslExtensionBlocks|PslExtensionBlockPrintEntry|PslExtensionBlockAttribute|TYPE_ALIAS_ATTRIBUTE_NAMES|PslAttributeNamedArgument|PSL_UNRESOLVED_REFERENCE|interpretExtensionBlock|PslDefaultFunctionValue|PslNamedTypeDeclaration|PslDefaultLiteralValue|PslTypeConstructorCall|readResolvedAttributes|getPositionalArgument|ContributedTypeScope|DataTypeValueRefusal|PslAttributeArgument|WrittenScalarResult|diagnosticFromSpan|InspectableArgType|PslAttributeTarget|contributedTypeAt|PslDiagnosticCode|PslExtensionBlock|PslFieldAttribute|PslModelAttribute|readWrittenScalar|JsonValueArgType|PslCompositeType|readExpressionAs|typeAliasOfField|PslDefaultValue|ArgBindingSpec|PslDocumentAst|flatPslModels|interpretArgs|PslTypesBlock|PslAttribute|PslNamespace|ArgTypeKind|jsonValue|PslField|PslModel)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/psl-parser/interpret['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:writtenPresetType)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/psl-parser/syntax['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:createSyntaxTree|GreenNodeBuilder|castExpression|findChildToken|findFirstChild|isTriviaKind|greenToken|greenNode)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/ts-render['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:tsTemplateText|JsonObject|JsonValue)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/utils/result['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:and|or)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-framework/utils/structured-error['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:DOCS_ERRORS_VERSION)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:postgres|mysql|mariadb|sqlite|mongo)/components/runtime['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:ActivityStateStore|createStateStore|RUNTIME_ABORTED|runtimeAborted)(?![\\w$])"
 ---
 
 # `@prisma/orm-framework` publishes only the names extensions use
@@ -125,19 +153,120 @@ Some of these names have a published way to do the same thing:
 | `assembleAuthoringDataTypes` | Call `assembleDataTypeSupport(components, dataTypeOfCodec)` from `components/authoring` and read its `support.entries`. |
 | `enforceHelperCodecInvariants`, `HelperCodecInvariantInput` | Delete the call: `createControlStack` runs the same checks. |
 | `entryForPlain`, `knownTags` | Read a written value with `readWrittenValue` from `components/authoring`: it finds the entry, and its `unknown-tag` refusal lists the known tags. |
-| `readWrittenValueIntoCodec` | Delete the call. `readEnumBlockMembers` and `applyDiscriminatorRule` from `components/authoring` read enum members and `@@base` values into their codec with it, with the codec's checks; read enum blocks and discriminators with those two. |
-| `buildEnumsMapForNamespace` | Use `buildNamespacedEnums(domain, codecFor)[namespaceId]` from `contract/enum-accessor`. |
-| `canonicalizeContract` | Write `JSON.stringify(canonicalizeContractToObject(contract, options), null, 2)`. |
+| `readWrittenValueIntoCodec` | `readEnumBlockMembers` and `applyDiscriminatorRule` from `components/authoring` read enum members and `@@base` values into their codec with it, with the codec's checks; read enum blocks and discriminators with those two. To read another value into a codec, see the code below. |
+| `buildEnumsMapForNamespace` | Call `buildNamespacedEnums` from `contract/enum-accessor` with a domain that holds only that namespace, and use `{}` when the namespace is absent; see the code below. Given the whole domain, it calls `codecFor` for every enum of every namespace, so it throws when `codecFor` has no codec for an enum in another namespace. |
+| `canonicalizeContract` | Write `JSON.stringify(canonicalizeContractToObject(contract, { serializeContract, normalizeStorage }), null, 2)`, with `canonicalizeContractToObject` from `contract/hashing` and the serializer's `normalizeStorage`. |
 | `computeExecutionHash` | `buildExecutionSection` from `contract/hashing` builds the section with its `executionHash`. |
 | `SchemaDiff` | Keep a `SchemaDiffIssue[]` and filter the array. |
 | `timestampNowControlDescriptor` | Write `{ id: TIMESTAMP_NOW_GENERATOR_ID }`, importing `TIMESTAMP_NOW_GENERATOR_ID` from `components/authoring`. |
-| `storedNumeralText` | Read a number's stored text with `createNumberClassifier` from `components/codec`: for a type with `form: 'text'`, its `value` is the stored text. |
-| `isNumeralText` | Check the text with `createNumberClassifier` from `components/codec`, which returns `undefined` for text that is not a number. |
+| `storedNumeralText` | Read a number's stored text with `createNumberClassifier` from `components/codec`, built to hold every number; see the code below. |
+| `isNumeralText` | Test whether `createNumberClassifier` from `components/codec`, built to hold every number, returns a value; see the code below. A classifier built from a target's number types is not a numeral test, because it refuses numbers none of its types holds. |
 | `interpretArgs`, `ArgBindingSpec` | Read the arguments with `interpretAttribute`, or as a `funcCall` argument type. |
-| `interpretExtensionBlock`, `interpretExtensionBlockAttributes` and their input types | Call `interpretExtensionBlocks`. |
-| `readWrittenScalar`, `WrittenScalarResult` | Read a tagged literal with the `writtenScalar` argument type. |
+| `interpretExtensionBlock`, `interpretExtensionBlockAttributes` and their input types | Call `interpretExtensionBlocks`. It leaves out a block with any diagnostic, with all its attributes; to keep the valid attributes of such a block, read each declared attribute with `interpretAttribute`, building its spec with the factory in the extension's own `PslBlockSpecDescriptor`, `factory(blockSpecContext({ symbols, dataTypes }))`, and report undeclared and repeated attributes yourself. |
+| `readWrittenScalar`, `WrittenScalarResult` | In an attribute's arguments, read a literal with the `writtenScalar` argument type. `writtenScalar` wraps an argument type, so it cannot read an expression on its own; for that, read the literal with the syntax classes of `psl-parser/syntax`, as the code below shows. |
 | `InspectableArgType` | Write `ArgType<unknown, Ctx>`. |
 | `ArgTypeKind`, `PslDefaultValue`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue` | Switch on the value's `kind` without importing the type. |
+
+#### Code for some of the removed helpers
+
+A numeral test and a number's stored text. With no integer steps, every whole number goes to `largerWhole`; with no `words`, `NaN`, `Infinity` and `-Infinity` are not numbers. So this classifier returns a value for exactly the text the removed `isNumeralText` accepted, and `storedNumeralText` returns other text as it was, like the removed helper. The id given to `dataTypeId` only labels the result; it must be a lower-case `owner/name` id of letters, digits and hyphens.
+
+```ts
+import { createNumberClassifier, dataTypeId } from '@prisma/orm-framework/components/codec';
+
+const numeral = { type: dataTypeId('my-extension/numeral'), form: 'text' } as const;
+const classifyNumeral = createNumberClassifier({ integers: [], largerWhole: numeral, fraction: numeral });
+
+function isNumeralText(text: string): boolean {
+  return classifyNumeral(text) !== undefined;
+}
+
+function storedNumeralText(text: string): string {
+  const stored = classifyNumeral(text)?.value;
+  return typeof stored === 'string' ? stored : text;
+}
+```
+
+The enums of one namespace, with `buildNamespacedEnums` from `@prisma/orm-framework/contract/enum-accessor`:
+
+```ts
+const namespace = domain.namespaces[namespaceId];
+const enums =
+  namespace === undefined
+    ? {}
+    : (buildNamespacedEnums({ ...domain, namespaces: { [namespaceId]: namespace } }, codecFor)[
+        namespaceId
+      ] ?? {});
+```
+
+A literal expression read on its own, as `readWrittenScalar` did. It returns `undefined` for an expression that is not a literal, and for a tagged literal whose text cannot be read; `tagged.canonicalization()` gives that `reason`.
+
+```ts
+import type { WrittenScalar } from '@prisma/orm-framework/components/authoring';
+import {
+  BooleanLiteralExprAst,
+  type ExpressionAst,
+  NumberLiteralExprAst,
+  StringLiteralExprAst,
+  TaggedLiteralExprAst,
+} from '@prisma/orm-framework/psl-parser/syntax';
+
+function readLiteral(expression: ExpressionAst): WrittenScalar | undefined {
+  const syntax = expression.syntax;
+  const text = StringLiteralExprAst.cast(syntax)?.value();
+  if (text !== undefined) return { kind: 'string', text };
+  const digits = NumberLiteralExprAst.cast(syntax)?.token()?.text;
+  if (digits !== undefined) return { kind: 'number', text: digits };
+  const value = BooleanLiteralExprAst.cast(syntax)?.value();
+  if (value !== undefined) return { kind: 'boolean', value };
+  const tagged = TaggedLiteralExprAst.cast(syntax);
+  if (tagged === undefined) return undefined;
+  const canonical = tagged.canonicalization();
+  return canonical.ok ? { kind: 'tag', tag: tagged.tagName(), text: canonical.text } : undefined;
+}
+```
+
+A written value read into a codec, as `readWrittenValueIntoCodec` did for one value: read it, cast it to the codec's data type, build it under the codec's type parameters, let the codec check it, and store it. `valueFrom` and `fromDataTypeValue` throw when they refuse the value. A written list is read element by element, then through the data type's `listCast`.
+
+```ts
+import {
+  type CastRefusal,
+  castTypedValue,
+  type DataTypeSupport,
+  type ReadRefusal,
+  readWrittenValue,
+  type WrittenScalar,
+} from '@prisma/orm-framework/components/authoring';
+import {
+  type CodecLookupWithDescriptors,
+  type CodecRef,
+  codecForRef,
+  dataTypeParams,
+} from '@prisma/orm-framework/components/codec';
+import type { JsonValue } from '@prisma/orm-framework/contract/types';
+
+type StoredRead =
+  | { readonly ok: true; readonly stored: JsonValue }
+  | { readonly ok: false; readonly refusal: ReadRefusal | CastRefusal };
+
+function readIntoCodec(
+  support: DataTypeSupport,
+  codecLookup: CodecLookupWithDescriptors,
+  ref: CodecRef,
+  written: WrittenScalar,
+): StoredRead {
+  const codec = codecForRef(codecLookup, ref);
+  if (codec === undefined) throw new Error(`No codec is registered for "${ref.codecId}".`);
+  const params = dataTypeParams(codec.dataType, ref.typeParams);
+  const read = readWrittenValue(support, written);
+  if (!read.ok) return { ok: false, refusal: read.failure };
+  const cast = castTypedValue(support, codec.dataType.id, params, read.value);
+  if (!cast.ok) return { ok: false, refusal: cast.failure };
+  const value = codec.dataType.valueFrom(cast.value.value, params);
+  codec.fromDataTypeValue(value);
+  return { ok: true, stored: codec.dataType.toContract(value) };
+}
+```
 
 ### Each facade's `components/runtime` path
 

@@ -422,7 +422,7 @@ changes:
     summary: |
       `canonicalizeContract` and `canonicalizeContractToObject`, from `@prisma/orm-framework/contract/hashing` (and `contract/hashing` in each facade), no longer take a `schemaVersion` option and write no version of their own. The canonical contract carries the `formatVersion` that the `serializeContract` you pass returns.
 
-      Prisma 8.0 no longer publishes `canonicalizeContract`: write `JSON.stringify(canonicalizeContractToObject(contract, options), null, 2)`.
+      Prisma 8.0 no longer publishes `canonicalizeContract`: write `JSON.stringify(canonicalizeContractToObject(contract, { serializeContract, normalizeStorage }), null, 2)`, with the same options it took.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -1963,10 +1963,22 @@ const canonical = canonicalizeContract(contract, {
 // after
 const canonical = canonicalizeContract(contract, {
   serializeContract: (c) => serializer.serializeContract(c),
+  normalizeStorage: serializer.normalizeStorage,
 });
 ```
 
-Prisma 8.0 no longer publishes `canonicalizeContract`. It returned `JSON.stringify(canonicalizeContractToObject(contract, options), null, 2)`; write that, with `canonicalizeContractToObject` from `@prisma/orm-framework/contract/hashing`.
+Prisma 8.0 no longer publishes `canonicalizeContract`. It returned `JSON.stringify(canonicalizeContractToObject(contract, options), null, 2)`; write that, with `canonicalizeContractToObject` from `@prisma/orm-framework/contract/hashing` and the same options, `serializeContract` and `normalizeStorage`:
+
+```ts
+const canonical = JSON.stringify(
+  canonicalizeContractToObject(contract, {
+    serializeContract: (c) => serializer.serializeContract(c),
+    normalizeStorage: serializer.normalizeStorage,
+  }),
+  null,
+  2,
+);
+```
 
 A `serializeContract` of your own that returns no `formatVersion` now produces a canonical contract without one, which this release refuses to read.
 

@@ -42,7 +42,7 @@ changes:
     summary: |
       `BlockSpecContext` gains `dataTypes`, and `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. `ControlDefaultRegistries` is deleted: an attribute spec context, `createBinder` and the Mongo PSL interpreter take `defaultFunctionRegistry` directly. Every factory in `sqlAttributeSpecs` takes the spec context.
 
-      Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims with its attributes; call it in place of `interpretExtensionBlock` and `interpretExtensionBlockAttributes`.
+      Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims with its attributes; call it in place of `interpretExtensionBlock` and `interpretExtensionBlockAttributes`. It leaves out a block that has any diagnostic, with all its attributes; to keep a block's valid attributes, read each with `interpretAttribute`, as "Spec contexts carry the stack's data types" below shows.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -394,7 +394,7 @@ function policyUsingParam(ctx: BlockSpecContext) {
 ```
 
 - `BlockSpecContext` is `{ symbols, dataTypes }`. It carries no block: a block attribute reads the block it belongs to from `BlockAttributeCtx.selfBlock` (ADR 262). Code that builds one passes the stack's `DataTypeSupport`, or `EMPTY_DATA_TYPES` from `@internal/psl-parser` when the stack registers none.
-- `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. Pass the stack's data types, the same value the attribute spec context carries. Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims, with its attributes; call it in place of the other two.
+- `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. Pass the stack's data types, the same value the attribute spec context carries. Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims, with its attributes; call it in place of the other two. `interpretExtensionBlocks` leaves out a block that has any diagnostic, from an entry or from an attribute, so it returns none of that block's attributes; `interpretExtensionBlockAttributes` returned the valid attributes beside the diagnostics. To keep the valid attributes of such a block, read each attribute with `interpretAttribute` from `@prisma/orm-framework/psl-parser`: for each attribute of the block that the extension's own `PslBlockSpecDescriptor` declares in `attributes`, build its spec with that factory, `factory(blockSpecContext({ symbols, dataTypes }))`, and call `interpretAttribute(attribute.node, spec, { sources, symbols, binder, selfBlock: block })`. Report the rest yourself, as `interpretExtensionBlockAttributes` did: an attribute the descriptor does not declare, and every repeat of an attribute after its first.
 - `ControlDefaultRegistries` is deleted. `AttributeSpecContext`, `CreateBinderOptions` and `InterpretPslDocumentToMongoContractInput` take `defaultFunctionRegistry: ControlMutationDefaultRegistry` in place of `controlMutationDefaults`:
 
 ```diff
