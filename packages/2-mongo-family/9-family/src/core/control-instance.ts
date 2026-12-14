@@ -49,9 +49,9 @@ import type { MongoControlExtensionDescriptor } from './control-types';
 import { MongoContractSerializer } from './ir/mongo-contract-serializer';
 import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
+import { errorPrismaCollectionsMissing } from './prisma-collections';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
-import { signatureSwapFailure } from './signature-policies';
 
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
@@ -239,7 +239,6 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   async function signSpace(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     { space, contract, expected }: SpaceToSign,
-    checkedPolicies: DatabasePolicies | undefined,
   ): Promise<SpaceSignOutcome> {
     const { storageHash, profileHash } = contractHashesOf(contract);
     const signed = { space, contract: { storageHash, profileHash } };
@@ -254,29 +253,20 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
-      await controlAdapter.initSignature(driver, space, { storageHash, profileHash });
-      return { ...signed, status: 'created' };
-    }
-    if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
+      if (await controlAdapter.initSignature(driver, space, { storageHash, profileHash })) {
+        return { ...signed, status: 'created' };
+      }
+    } else if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
+    } else if (
+      await controlAdapter.updateSignature(driver, space, existing.storageHash, {
+        storageHash,
+        profileHash,
+      })
+    ) {
+      return { ...signed, status: 'updated', previous: existing };
     }
-    const guardedBy = space === APP_SPACE_ID ? checkedPolicies : undefined;
-    const updated = await controlAdapter.updateSignature(
-      driver,
-      space,
-      existing.storageHash,
-      { storageHash, profileHash },
-      guardedBy,
-    );
-    if (updated) return { ...signed, status: 'updated', previous: existing };
     const found = await controlAdapter.readSignature(driver, space);
-    const failure = signatureSwapFailure(found, existing.storageHash, guardedBy);
-    if (guardedBy !== undefined && failure.kind === 'policiesMoved') {
-      return databasePoliciesConflict(guardedBy, { kind: 'moved', found: failure.found });
-    }
-    if (guardedBy !== undefined && failure.kind === 'policiesUnreadable') {
-      return databasePoliciesConflict(guardedBy, { kind: 'unreadable', why: failure.why });
-    }
     return {
       ...signed,
       status: 'conflict',
@@ -413,6 +403,14 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
 
     async signSpaces(options): Promise<readonly SpaceSignOutcome[]> {
       const mongoDriver = asMongoDriver(options.driver);
+      const controlAdapter = getControlAdapter();
+      const missing = await controlAdapter.missingPrismaCollections(mongoDriver);
+      if (missing.length > 0) {
+        throw errorPrismaCollectionsMissing({
+          missing,
+          signatureLocation: controlAdapter.signatureLocation,
+        });
+      }
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);
@@ -420,7 +418,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of options.spaces) {
-        outcomes.push(await signSpace(mongoDriver, space, checked));
+        outcomes.push(await signSpace(mongoDriver, space));
       }
       return outcomes;
     },
