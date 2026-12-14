@@ -2538,7 +2538,7 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma space's commands skip the runner once its signature is at the head. Each entry's key names the migration and the signature the run started from, so a run retried after its signature write failed, or a second run at once from the same signature, records each migration once, while a later application of the same migration from another signature is recorded again. Returns whether it wrote any.
+   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma space's commands skip the runner once its signature is at the head. Each entry carries the storage hash the run started from, from which the adapter identifies it with the ledger entry that recorded reaching that point, so a run retried after its signature write failed, or a second run at once from the same signature, records each migration once, while the same migration applied again from a point the ledger reached again is recorded again. Returns whether it wrote any.
    */
   private async recordLedgerEntries(
     signatureOps: ContractSignatureOperations,
@@ -2554,17 +2554,14 @@ export class MongoMigrationRunner {
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }
-    const startedFrom =
-      existingSignature === null
-        ? 'none'
-        : `${existingSignature.storageHash}@${existingSignature.updatedAt.toISOString()}`;
+    const startedFrom = existingSignature?.storageHash ?? null;
     let wroteAny = false;
     let offset = 0;
     for (const edge of edges) {
       const edgeOps = plan.operations.slice(offset, offset + edge.operationCount);
       offset += edge.operationCount;
       await signatureOps.writeLedgerEntry(space, {
-        key: [startedFrom, edge.from, edge.to, edge.migrationHash].join('\0'),
+        startedFrom,
         from: edge.from,
         to: edge.to,
         migrationName: edge.dirName,

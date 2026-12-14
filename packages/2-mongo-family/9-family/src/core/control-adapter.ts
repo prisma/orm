@@ -16,8 +16,8 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
 /** A ledger entry as the runner writes it, one per applied migration. */
 export interface MongoLedgerEntryWrite {
-  /** Identifies this application of the migration: an entry whose key an earlier write used is not written again, so a run retried after its signature write failed, or two runs at once, record the migration once. */
-  readonly key: string;
+  /** The storage hash the space's signature recorded when the run began, or `null` when it had none. An entry is written once for each migration, starting point and ledger entry that recorded reaching that starting point, so a run retried after its signature write failed, or two runs at once, record the migration once. */
+  readonly startedFrom: string | null;
   readonly from: string;
   readonly to: string;
   readonly migrationName: string;

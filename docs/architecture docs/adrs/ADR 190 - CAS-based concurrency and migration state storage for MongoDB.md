@@ -76,11 +76,11 @@ Without a lock, the two writes can cross: a run that checked the policies, ran i
 
 ### The ledger
 
-Append-only documents recording each applied migration as an edge (from → to). The runner writes a space's entries before its signature, so a signature never records a migration whose entry is missing: the Prisma space's commands skip the runner once that space's signature is at its head. Each entry's `_id` is derived from a key that names the migration and the signature the run started from, so a run retried after its signature write failed, or a second run at the same time, writes an entry only once:
+Append-only documents recording each applied migration as an edge (from → to). The runner writes a space's entries before its signature, so a signature never records a migration whose entry is missing: the Prisma space's commands skip the runner once that space's signature is at its head. Each entry's `_id` is derived from the migration, the storage hash the space's signature recorded when the run began, and the latest ledger entry that reached that hash, so a run retried after its signature write failed, or a second run at the same time, writes an entry only once, while the same migration applied again after the ledger reached its starting point again is recorded again. A run whose signature swap then loses keeps the entries it wrote, since its operations ran: an entry means a run applied the migration, not that the database is at its contract, which only the signature says. A database whose signature was deleted is not told apart from one whose first signature write failed, so applying a space's migrations again from no signature records nothing new:
 
 ```ts
 await db.collection('prisma_ledger').insertOne({
-  _id: ledgerEntryId(space, key),
+  _id: ledgerEntryId(space, entryReachingStart, startedFrom, from, to, migrationHash),
   space,
   from: fromHash,
   to: toHash,

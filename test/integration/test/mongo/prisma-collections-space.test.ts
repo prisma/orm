@@ -97,7 +97,7 @@ describe("applying the MongoDB target's _prisma contract space", {
   }
 
   async function documents(collection: string): Promise<readonly Document[]> {
-    return db.collection(collection).find({}).sort({ _id: 1 }).toArray();
+    return db.collection(collection).find({}).sort({ appliedAt: 1, _id: 1 }).toArray();
   }
 
   async function contents() {

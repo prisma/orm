@@ -156,9 +156,9 @@ function policiesHoldExpr(checkedPolicies: DatabasePolicies): MongoAggExpr {
 /**
  * Mongo control adapter for control-plane operations like introspection and the reads and writes of Prisma's own collections. Implements the family-level `MongoControlAdapter` SPI. Every read and write of a document builds a canonical command inline via the contract-free fluent builder and dispatches it through the family adapter's lowering path (`createMongoAdapter().lower(plan, {})`) onto the Mongo wire transport (`driver.execute(wireCommand)`), the same route SQL signature and ledger operations take through `adapter.lower()` → `driver.query()`. Listing collections, which the builder has no command for, goes to the driver's database directly, as introspection does.
  */
-/** The `_id` of the ledger entry `key` names in `space`, the same for every write of it. */
-function ledgerEntryId(space: string, key: string): ObjectId {
-  return new ObjectId(createHash('sha256').update(`${space}\0${key}`).digest('hex').slice(0, 24));
+/** The `_id` of a ledger entry, the same for every write of the same migration from the same starting point after the same ledger entry. */
+function ledgerEntryId(parts: readonly string[]): ObjectId {
+  return new ObjectId(createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 24));
 }
 
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
@@ -423,8 +423,18 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     space: string,
     entry: MongoLedgerEntryWrite,
   ): Promise<void> {
+    const reachedStart = await this.#latestLedgerEntryReaching(driver, space, entry.startedFrom);
     const document: Record<string, MongoValue> = {
-      _id: MongoParamRef.of(ledgerEntryId(space, entry.key)),
+      _id: MongoParamRef.of(
+        ledgerEntryId([
+          space,
+          reachedStart,
+          entry.startedFrom ?? 'none',
+          entry.from,
+          entry.to,
+          entry.migrationHash,
+        ]),
+      ),
       space,
       from: entry.from,
       to: entry.to,
@@ -440,6 +450,26 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     } catch (error) {
       if (!isDuplicateKeyError(error)) throw error;
     }
+  }
+
+  /** The `_id` of the latest ledger entry of `space` that ends at `storageHash`, or `none`: the entry that recorded reaching where a run starts, which a later run from the same signature finds again. */
+  async #latestLedgerEntryReaching(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    storageHash: string | null,
+  ): Promise<string> {
+    if (storageHash === null) return 'none';
+    const [latest] = await this.#execute(
+      driver,
+      this.#ledger
+        .aggregate()
+        .match((f) => f.space.eq(space))
+        .match((f) => f.to.eq(storageHash))
+        .sort({ appliedAt: -1, _id: -1 })
+        .limit(1)
+        .build(),
+    );
+    return latest === undefined ? 'none' : String(latest['_id']);
   }
 
   #nextAppliedAt(): Date {

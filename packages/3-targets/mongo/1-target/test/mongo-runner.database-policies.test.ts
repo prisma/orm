@@ -124,8 +124,9 @@ class PrismaCollectionsStore {
       return true;
     },
     writeLedgerEntry: async (space, entry) => {
-      if (this.#ledgerKeys.has(`${space}\0${entry.key}`)) return;
-      this.#ledgerKeys.add(`${space}\0${entry.key}`);
+      const key = [space, entry.startedFrom, entry.from, entry.to, entry.migrationHash].join('\0');
+      if (this.#ledgerKeys.has(key)) return;
+      this.#ledgerKeys.add(key);
       this.ledger.push(entry.migrationName);
     },
   };
