@@ -297,16 +297,28 @@ function thrownFailure(
 /**
  * The failure for an error thrown while the `_prisma` space's own migration ran. Each of its steps skips what an earlier run did and copies only what an earlier run did not, so running the command again finishes it; an error another command running the same migration at the same time causes is a concurrent change. A collection not found counts as one only when `_prisma_migrations`, which only that migration drops, is gone, so a missing collection for any other reason is reported as it is.
  */
+function asSentence(text: string): string {
+  const trimmed = text.trimEnd();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/** A command the server refused: it took no effect, unlike one whose reply was lost or that failed only to reach its write concern. */
+function refusedByServer(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && Reflect.get(error, 'name') === 'MongoServerError'
+  );
+}
+
 function prismaSpaceThrownFailure(
   operation: AnyMongoMigrationOperation,
   error: unknown,
-  releaseCandidateCollectionGone: boolean,
+  releaseCandidateRemovedDuringRun: boolean,
 ): MongoMigrationRunnerFailure {
   const reason = error instanceof Error ? error.message : String(error);
   const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined;
   const concurrent =
     CONCURRENT_PRISMA_SPACE_CODES.has(code) ||
-    (code === NAMESPACE_NOT_FOUND && releaseCandidateCollectionGone);
+    (code === NAMESPACE_NOT_FOUND && releaseCandidateRemovedDuringRun);
   if (concurrent) {
     return migrationRunnerFailure(
       'MIGRATION.CONCURRENT_CHANGE',
@@ -322,7 +334,7 @@ function prismaSpaceThrownFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${operation.id} failed: ${reason}`,
     {
-      why: 'Fix what the error names, then run the command again. Each step of bringing the records Prisma keeps for itself up to date skips what an earlier run did, and copies only what an earlier run did not, so running the command again finishes it.',
+      why: `Operation ${operation.id} failed: ${asSentence(reason)} Fix what the error names, then run the command again. Each step of bringing the records Prisma keeps for itself up to date skips what an earlier run did, and copies only what an earlier run did not, so running the command again finishes it.`,
       meta: { operationId: operation.id },
       cause: error,
     },
@@ -2052,9 +2064,14 @@ export class MongoMigrationRunner {
       operations: [],
       finished: 0,
       inFlight: false,
+      inFlightMayHaveWritten: false,
       copyCounts: undefined,
     };
     const advice = () => outCopyRerunText(progress);
+    const prismaSpace = isPrismaSpace(options.plan.spaceId ?? APP_SPACE_ID);
+    const releaseCandidateAtStart = prismaSpace
+      ? await this.releaseCandidateCollectionExists()
+      : undefined;
     let result: Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>;
     try {
       result = await this.apply(
@@ -2070,10 +2087,11 @@ export class MongoMigrationRunner {
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw error;
-      if (isPrismaSpace(options.plan.spaceId ?? APP_SPACE_ID) && !isStructuredError(error)) {
-        result = notOk(
-          prismaSpaceThrownFailure(stopped, error, await this.releaseCandidateCollectionGone()),
-        );
+      if (prismaSpace && !isStructuredError(error)) {
+        const removedDuringRun =
+          releaseCandidateAtStart === true &&
+          (await this.releaseCandidateCollectionExists()) === false;
+        result = notOk(prismaSpaceThrownFailure(stopped, error, removedDuringRun));
       } else if (text === undefined) {
         const copy =
           inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
@@ -2095,7 +2113,9 @@ export class MongoMigrationRunner {
       : notOk(
           withDatabaseUnchanged(
             withAdvice(result.failure, advice()),
-            options.databaseChangedBefore !== true && !changedDatabase && !progress.inFlight,
+            options.databaseChangedBefore !== true &&
+              !changedDatabase &&
+              !(progress.inFlight && progress.inFlightMayHaveWritten),
           ),
         );
   }
@@ -2155,9 +2175,11 @@ export class MongoMigrationRunner {
     for (const [operationIndex, operation] of operations.entries()) {
       progress.copyCounts = undefined;
       progress.copyCounts = await this.copyCountsBefore(operation);
+      progress.inFlightMayHaveWritten = false;
       options.callbacks?.onOperationStart?.(operation);
       try {
         if (isMongoDmlOperation(operation)) {
+          progress.inFlightMayHaveWritten = true;
           const result = await this.executeDmlOperation(
             operation,
             adapter,
@@ -2233,10 +2255,12 @@ export class MongoMigrationRunner {
           }
         }
 
-        for (const step of operation.execute) {
+        for (const [stepIndex, step] of operation.execute.entries()) {
+          progress.inFlightMayHaveWritten = stepIndex > 0;
           try {
             await executeDdl(step.command);
           } catch (error) {
+            if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
             const { command } = step;
             if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
               throw error;
@@ -2394,14 +2418,15 @@ export class MongoMigrationRunner {
   }
 
   /** Whether the release candidates' collection is gone, as another command bringing the Prisma space up to date drops it. A failed listing counts as not gone. */
-  private async releaseCandidateCollectionGone(): Promise<boolean> {
+  /** Whether the release candidates' collection exists, or `undefined` when listing the collections failed. */
+  private async releaseCandidateCollectionExists(): Promise<boolean | undefined> {
     try {
       const listed = await this.deps.inspectionExecutor.listCollections(
         new ListCollectionsCommand(),
       );
-      return !listed.some(({ name }) => name === RELEASE_CANDIDATE_COLLECTION_NAME);
+      return listed.some(({ name }) => name === RELEASE_CANDIDATE_COLLECTION_NAME);
     } catch {
-      return false;
+      return undefined;
     }
   }
 

@@ -678,12 +678,23 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
 });
 
 describe("MongoMigrationRunner, an error thrown while the Prisma space's own migration runs", () => {
-  function failingWith(error: unknown, spaceId: string, listed: Record<string, unknown>[] = []) {
+  const releaseCandidates = [{ name: '_prisma_migrations' }];
+
+  function failingWith(
+    error: unknown,
+    spaceId: string,
+    collections: {
+      readonly atStart?: Record<string, unknown>[];
+      readonly atFailure?: Record<string, unknown>[];
+    } = {},
+  ) {
+    const { atStart = [], atFailure = atStart } = collections;
     const store = new PrismaCollectionsStore();
     const inspection = new StubInspectionExecutor();
-    inspection.collections = listed;
+    inspection.collections = atStart;
     return new MongoMigrationRunner(
       makeDependencies(store, inspection, async () => {
+        inspection.collections = atFailure;
         throw error;
       }),
     ).execute({
@@ -700,9 +711,21 @@ describe("MongoMigrationRunner, an error thrown while the Prisma space's own mig
   it.each([
     ['a collection another command created first', 48],
     ['a document another command inserted first', 11000],
-    ['a collection another command dropped', 26],
   ])('reports %s as a concurrent change', async (_name, code) => {
     const result = await failingWith(Object.assign(new Error('raced'), { code }), '_prisma');
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      why: expect.stringContaining('Run the command again'),
+    });
+  });
+
+  it('reports a collection not found as a concurrent change when _prisma_migrations was there when the run began and is gone', async () => {
+    const result = await failingWith(
+      Object.assign(new Error('ns not found'), { code: 26 }),
+      '_prisma',
+      { atStart: releaseCandidates, atFailure: [] },
+    );
 
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
@@ -714,10 +737,51 @@ describe("MongoMigrationRunner, an error thrown while the Prisma space's own mig
     const result = await failingWith(
       Object.assign(new Error('ns not found'), { code: 26 }),
       '_prisma',
-      [{ name: '_prisma_migrations' }],
+      { atStart: releaseCandidates },
     );
 
     expect(result.assertNotOk()).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
+  });
+
+  it('reports a collection not found as it is on a database that never had _prisma_migrations, since no other command dropped it', async () => {
+    const result = await failingWith(
+      Object.assign(new Error('ns not found'), { code: 26 }),
+      '_prisma',
+    );
+
+    expect(result.assertNotOk()).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
+  });
+
+  it("names MongoDB's error in the explanation, which the command prints", async () => {
+    const result = await failingWith(
+      Object.assign(
+        new Error('not authorized on rc to execute command { create: "prisma_ledger" }'),
+        {
+          name: 'MongoServerError',
+          code: 13,
+        },
+      ),
+      '_prisma',
+    );
+
+    expect(result.assertNotOk().why).toMatch(
+      /^Operation \S+ failed: not authorized on rc to execute command \{ create: "prisma_ledger" \}\. Fix what the error names/,
+    );
+  });
+
+  it('says the database is unchanged when the server refused the first command of the first operation', async () => {
+    const result = await failingWith(
+      Object.assign(new Error('not authorized'), { name: 'MongoServerError', code: 13 }),
+      '_prisma',
+    );
+
+    expect(result.assertNotOk().meta).toMatchObject({ databaseUnchanged: true });
+  });
+
+  it('does not say the database is unchanged when the reply to the first command was lost, since it may have run', async () => {
+    const result = await failingWith(new Error('connection reset'), '_prisma');
+
+    expect(result.assertNotOk().meta).toMatchObject({ databaseUnchanged: false });
   });
 
   it('says to run the command again after any other error, since every step skips what an earlier run did', async () => {
@@ -772,6 +836,64 @@ describe('MongoMigrationRunner across spaces, after it records the policies', ()
         databaseUnchanged: false,
       },
     });
+  });
+
+  it('reports a concurrent change when another run moved a space in this run whose plan was empty', async () => {
+    const store = new PrismaCollectionsStore(signatureAt(DEST));
+    const reads = [
+      signaturesOf({ app: DEST, audit: DEST }),
+      signaturesOf({ app: DEST, audit: 'moved' }),
+    ];
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([], DEST),
+          migrationEdges: [],
+          databasePolicies: MIGRATE_ONLY,
+        },
+        {
+          space: 'audit',
+          plan: { ...makePlan([], DEST), spaceId: 'audit' },
+          migrationEdges: [],
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      async () => reads.shift() ?? new Map(),
+    );
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      meta: { space: 'audit', expectedStorageHash: DEST, foundStorageHash: 'moved' },
+    });
+  });
+
+  it("leaves the Prisma space's signature out, since the database's policies do not govern it", async () => {
+    const store = new PrismaCollectionsStore(signatureAt(DEST));
+    const reads = [
+      signaturesOf({ _prisma: 'p1', app: DEST }),
+      signaturesOf({ _prisma: 'p2', app: DEST }),
+    ];
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([], DEST),
+          migrationEdges: [],
+          databasePolicies: MIGRATE_ONLY,
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      async () => reads.shift() ?? new Map(),
+    );
+
+    result.assertOk();
   });
 
   it('does not count a space it applied itself as moved by another run', async () => {

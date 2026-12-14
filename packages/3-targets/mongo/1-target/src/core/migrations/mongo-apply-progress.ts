@@ -13,7 +13,9 @@ export interface CopyCounts {
 
 /**
  * How far an apply got. `finished` operations ran to their end; when `inFlight` is true, the next
- * one threw while it ran, so its commands may or may not have taken effect. `copyCounts` holds
+ * one threw while it ran, so its commands may or may not have taken effect. `inFlightMayHaveWritten`
+ * is false while that operation can have changed nothing: none of its commands has run, or the
+ * server refused its first one. `copyCounts` holds
  * the counts read before the next operation, when it is a copy they are read for. It is
  * `undefined` for that copy when they cannot show whether it finished: a read failed, a count is
  * not exact, or the two collections have different collations. The copy runs either way.
@@ -22,6 +24,7 @@ export interface ApplyProgress {
   operations: readonly AnyMongoMigrationOperation[];
   finished: number;
   inFlight: boolean;
+  inFlightMayHaveWritten: boolean;
   copyCounts: CopyCounts | undefined;
 }
 
