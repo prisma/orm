@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   MongoControlFamilyInstance,
   MongoControlTargetDescriptor,
@@ -10,10 +10,13 @@ import type {
 } from '@internal/family-mongo/control-adapter';
 import {
   type MigrationRunner,
+  type MigrationRunnerFailure,
   type MigrationRunnerPerSpaceSuccessValue,
   type MigrationRunnerResult,
+  migrationRunnerFailure,
   PRISMA_SPACE_ID,
   type VerifyDatabaseSchemaResult,
+  withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
 import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
@@ -66,6 +69,36 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
   ],
   headRef,
 });
+
+/**
+ * After a run that wrote the database's policies: a space this run did not apply whose signature moved since the run began. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand.
+ */
+function signatureMovedByAnotherRun(
+  before: ReadonlyMap<string, ContractSignatureRecord>,
+  after: ReadonlyMap<string, ContractSignatureRecord>,
+  applied: ReadonlySet<string>,
+): MigrationRunnerFailure | undefined {
+  for (const space of new Set([...before.keys(), ...after.keys()])) {
+    if (applied.has(space)) continue;
+    const expected = before.get(space)?.storageHash ?? null;
+    const found = after.get(space)?.storageHash ?? null;
+    if (expected === found) continue;
+    return migrationRunnerFailure(
+      'MIGRATION.CONCURRENT_CHANGE',
+      "The contract signature was changed by another process while this run recorded the database's policies.",
+      {
+        why: `The signature of space "${space}" moved from ${expected ?? 'nothing'} to ${found ?? 'nothing'} while this run recorded the database's policies, under the policies the other process read before this run changed them. The policies and the signatures stand as written. Check the database's state with db verify and migration status before you run anything else.`,
+        meta: {
+          reason: 'storageHash',
+          space,
+          expectedStorageHash: expected,
+          foundStorageHash: found,
+        },
+      },
+    );
+  }
+  return undefined;
+}
 
 /** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a collection reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
 function ensureNoSpaceDeclaresReservedCollection(
@@ -160,6 +193,12 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           expectedDatabasePolicies,
         }): Promise<MigrationRunnerResult> {
           ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
+          const writesPolicies = perSpaceOptions.some(
+            ({ databasePolicies }) => databasePolicies !== undefined,
+          );
+          const signaturesBefore = writesPolicies
+            ? await family.readAllSignatures({ driver })
+            : undefined;
           if (expectedDatabasePolicies !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
             const checked = await checkDatabasePolicies(
@@ -178,6 +217,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             value: MigrationRunnerPerSpaceSuccessValue;
           }> = [];
           let changedDatabase = false;
+          let policiesInForce = expectedDatabasePolicies;
           for (let i = 0; i < perSpaceOptions.length; i++) {
             const spaceOptions = perSpaceOptions[i];
             if (!spaceOptions) continue;
@@ -193,14 +233,23 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
               ...runnerOptions,
               scopeVerifyResult,
               databaseChangedBefore: changedDatabase,
-              ...ifDefined('policiesInForce', expectedDatabasePolicies),
+              ...ifDefined('policiesInForce', policiesInForce),
             });
             if (!result.ok) {
               return notOk(withFailingSpace(result.failure, space));
             }
+            policiesInForce = spaceOptions.databasePolicies ?? policiesInForce;
             const { changedDatabase: spaceChanged, ...value } = result.value;
             changedDatabase ||= spaceChanged;
             perSpaceResults.push({ space, value });
+          }
+          if (signaturesBefore !== undefined) {
+            const moved = signatureMovedByAnotherRun(
+              signaturesBefore,
+              await family.readAllSignatures({ driver }),
+              new Set(perSpaceOptions.map(({ space }) => space)),
+            );
+            if (moved !== undefined) return notOk(withDatabaseUnchanged(moved, false));
           }
           return ok({ perSpaceResults });
         },

@@ -97,7 +97,10 @@ import {
   structuredError,
 } from '@internal/utils/structured-error';
 import { type MongoMigrationRunnerErrorCode, mongoTargetError } from '../mongo-target-errors';
-import { PRISMA_COLLECTIONS_LOCATIONS } from '../prisma-collections';
+import {
+  PRISMA_COLLECTIONS_LOCATIONS,
+  RELEASE_CANDIDATE_COLLECTION_NAME,
+} from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
 import {
   type RemoveStoredValueOptions,
@@ -292,15 +295,19 @@ function thrownFailure(
 }
 
 /**
- * The failure for an error thrown while the `_prisma` space's own migration ran. Each of its steps skips what an earlier run did and copies only what an earlier run did not, so running the command again finishes it; an error another command running the same migration at the same time causes is a concurrent change.
+ * The failure for an error thrown while the `_prisma` space's own migration ran. Each of its steps skips what an earlier run did and copies only what an earlier run did not, so running the command again finishes it; an error another command running the same migration at the same time causes is a concurrent change. A collection not found counts as one only when `_prisma_migrations`, which only that migration drops, is gone, so a missing collection for any other reason is reported as it is.
  */
 function prismaSpaceThrownFailure(
   operation: AnyMongoMigrationOperation,
   error: unknown,
+  releaseCandidateCollectionGone: boolean,
 ): MongoMigrationRunnerFailure {
   const reason = error instanceof Error ? error.message : String(error);
   const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined;
-  if (CONCURRENT_PRISMA_SPACE_CODES.has(code)) {
+  const concurrent =
+    CONCURRENT_PRISMA_SPACE_CODES.has(code) ||
+    (code === NAMESPACE_NOT_FOUND && releaseCandidateCollectionGone);
+  if (concurrent) {
     return migrationRunnerFailure(
       'MIGRATION.CONCURRENT_CHANGE',
       `Operation ${operation.id} failed: ${reason}`,
@@ -1526,7 +1533,6 @@ const CURSOR_KILLED = 237;
 /** The MongoDB server's codes for what another command bringing Prisma's own collections up to date at the same time causes: a document it inserted first, a collection it created first, and a collection it dropped while this command read it. */
 const CONCURRENT_PRISMA_SPACE_CODES: ReadonlySet<unknown> = new Set([
   MONGO_DUPLICATE_KEY,
-  NAMESPACE_NOT_FOUND,
   NAMESPACE_EXISTS,
   QUERY_PLAN_KILLED,
   CURSOR_NOT_FOUND,
@@ -2065,7 +2071,9 @@ export class MongoMigrationRunner {
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw error;
       if (isPrismaSpace(options.plan.spaceId ?? APP_SPACE_ID) && !isStructuredError(error)) {
-        result = notOk(prismaSpaceThrownFailure(stopped, error));
+        result = notOk(
+          prismaSpaceThrownFailure(stopped, error, await this.releaseCandidateCollectionGone()),
+        );
       } else if (text === undefined) {
         const copy =
           inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
@@ -2383,6 +2391,18 @@ export class MongoMigrationRunner {
       why: schemaCheckWhy(verifyResult.schema.issues),
       meta: { schemaIssues: verifyResult.schema.issues },
     });
+  }
+
+  /** Whether the release candidates' collection is gone, as another command bringing the Prisma space up to date drops it. A failed listing counts as not gone. */
+  private async releaseCandidateCollectionGone(): Promise<boolean> {
+    try {
+      const listed = await this.deps.inspectionExecutor.listCollections(
+        new ListCollectionsCommand(),
+      );
+      return !listed.some(({ name }) => name === RELEASE_CANDIDATE_COLLECTION_NAME);
+    } catch {
+      return false;
+    }
   }
 
   /** Writes the signature of a space that has none, unless another process wrote it first. */

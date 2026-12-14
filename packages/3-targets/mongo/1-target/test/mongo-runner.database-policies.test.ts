@@ -158,9 +158,12 @@ function runSpaces(
   }>,
   expectedDatabasePolicies: DatabasePolicies,
   executionChecks = { prechecks: false, postchecks: false, idempotencyChecks: false },
+  readAllSignatures: () => Promise<ReadonlyMap<string, ContractSignatureRecord>> = async () =>
+    new Map(),
 ) {
   const family = {
     createRunnerDependencies: () => dependencies,
+    readAllSignatures,
     signatureLocation: 'prisma_signatures',
     databaseConfigLocation: 'the collection prisma_config',
   } as unknown as MongoControlFamilyInstance;
@@ -675,10 +678,12 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
 });
 
 describe("MongoMigrationRunner, an error thrown while the Prisma space's own migration runs", () => {
-  function failingWith(error: unknown, spaceId: string) {
+  function failingWith(error: unknown, spaceId: string, listed: Record<string, unknown>[] = []) {
     const store = new PrismaCollectionsStore();
+    const inspection = new StubInspectionExecutor();
+    inspection.collections = listed;
     return new MongoMigrationRunner(
-      makeDependencies(store, undefined, async () => {
+      makeDependencies(store, inspection, async () => {
         throw error;
       }),
     ).execute({
@@ -705,6 +710,16 @@ describe("MongoMigrationRunner, an error thrown while the Prisma space's own mig
     });
   });
 
+  it('reports a collection not found as it is while _prisma_migrations is still there, since no other command dropped it', async () => {
+    const result = await failingWith(
+      Object.assign(new Error('ns not found'), { code: 26 }),
+      '_prisma',
+      [{ name: '_prisma_migrations' }],
+    );
+
+    expect(result.assertNotOk()).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
+  });
+
   it('says to run the command again after any other error, since every step skips what an earlier run did', async () => {
     const result = await failingWith(new Error('connection reset'), '_prisma');
 
@@ -718,5 +733,91 @@ describe("MongoMigrationRunner, an error thrown while the Prisma space's own mig
     await expect(
       failingWith(Object.assign(new Error('raced'), { code: 48 }), 'app'),
     ).rejects.toThrow('raced');
+  });
+});
+
+describe('MongoMigrationRunner across spaces, after it records the policies', () => {
+  const signaturesOf = (entries: Record<string, string>) =>
+    new Map(Object.entries(entries).map(([space, hash]) => [space, signatureAt(hash)]));
+
+  it('reports a concurrent change when another run moved a space this run did not apply', async () => {
+    const store = new PrismaCollectionsStore(signatureAt(DEST));
+    const reads = [
+      signaturesOf({ app: DEST, audit: 'a1' }),
+      signaturesOf({ app: DEST, audit: 'a2' }),
+    ];
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([], DEST),
+          migrationEdges: [],
+          databasePolicies: MIGRATE_ONLY,
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      async () => reads.shift() ?? new Map(),
+    );
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      meta: {
+        reason: 'storageHash',
+        space: 'audit',
+        expectedStorageHash: 'a1',
+        foundStorageHash: 'a2',
+        databaseUnchanged: false,
+      },
+    });
+  });
+
+  it('does not count a space it applied itself as moved by another run', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+    const reads = [signaturesOf({ app: 'start' }), signaturesOf({ app: DEST })];
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+          databasePolicies: MIGRATE_ONLY,
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      async () => reads.shift() ?? new Map(),
+    );
+
+    result.assertOk();
+  });
+
+  it('checks the spaces after the one that recorded new policies against those policies, whatever the order', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+          databasePolicies: RECONCILE_ONLY,
+        },
+        {
+          space: 'audit',
+          plan: { ...makePlan([createCollection('audit_log')], DEST), spaceId: 'audit' },
+          migrationEdges: [edge(DEST, DEST, '001_audit')],
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+    );
+
+    result.assertOk();
+    expect(store.config).toEqual(RECONCILE_ONLY);
   });
 });

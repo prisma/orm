@@ -1,3 +1,5 @@
+import type { PrismaCollectionsLocations } from '@internal/family-mongo/control';
+
 /** The collections the MongoDB target keeps Prisma's own records in, which the first migration of the `_prisma` contract space creates, beside the application's collections. */
 export const PRISMA_COLLECTION_NAMES = {
   signatures: 'prisma_signatures',
@@ -32,7 +34,7 @@ export function isReservedCollectionName(collection: string): boolean {
 }
 
 /** Where messages say the MongoDB target keeps Prisma's own collections, and where the release candidates of Prisma 8 kept them. */
-export const PRISMA_COLLECTIONS_LOCATIONS = {
+export const PRISMA_COLLECTIONS_LOCATIONS: PrismaCollectionsLocations = {
   releaseCandidateLocation: `the collection \`${RELEASE_CANDIDATE_COLLECTION_NAME}\``,
   location: `\`${PRISMA_COLLECTION_NAMES.signatures}\`, \`${PRISMA_COLLECTION_NAMES.config}\` and \`${PRISMA_COLLECTION_NAMES.ledger}\``,
-} as const;
+};
