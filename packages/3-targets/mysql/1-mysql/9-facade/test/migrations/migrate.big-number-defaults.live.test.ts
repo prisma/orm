@@ -10,7 +10,13 @@ import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
 import { emitFixture } from '../emit';
 import { frameworkComponents } from '../example-contract';
-import { controlStack, createAdapter, EVERY_CLASS, operationSql } from './planner-harness';
+import {
+  applyPrismaSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+  operationSql,
+} from './planner-harness';
 
 async function withDriver<T>(
   url: string,
@@ -18,7 +24,9 @@ async function withDriver<T>(
 ): Promise<T> {
   const driver = await mysqlDriver.create(url);
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }

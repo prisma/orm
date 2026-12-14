@@ -1,13 +1,22 @@
 import mysqlAdapter from '@internal/adapter-mysql/control';
 import type { Contract } from '@internal/contract/types';
 import mysqlDriver from '@internal/driver-mysql/control';
-import sql, { type SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import sql, {
+  type SqlControlFamilyInstance,
+  type SqlMigrationPlanOperation,
+} from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import {
+  type ControlDriverInstance,
   createControlStack,
   type MigrationOperationPolicy,
   type MigrationPlan,
+  PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
+import {
+  applyInstalledContractSpace,
+  type InstalledContractSpaceApplied,
+} from '@internal/migration-tools/spaces';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import mysql, { type MysqlPlanTargetDetails } from '@internal/target-mysql/control';
 import type { MysqlPlanResult } from '@internal/target-mysql/migration';
@@ -21,6 +30,24 @@ export const controlStack = createControlStack({
   adapter: mysqlAdapter,
   driver: mysqlDriver,
 });
+
+/** Brings the `_prisma` space up to date, as every command that changes the database does first, so Prisma's own tables exist before a test runs the runner directly. */
+export async function applyPrismaSpace(
+  driver: ControlDriverInstance<'sql', 'mysql'>,
+  family: SqlControlFamilyInstance,
+): Promise<InstalledContractSpaceApplied> {
+  if (mysql.contractSpace === undefined)
+    throw new Error('The MySQL target carries no _prisma space.');
+  const applied = await applyInstalledContractSpace({
+    spaceId: PRISMA_SPACE_ID,
+    contractSpace: mysql.contractSpace,
+    driver,
+    familyInstance: family,
+    migrations: mysql.migrations,
+    frameworkComponents,
+  });
+  return applied.assertOk();
+}
 
 export function createAdapter(): SqlControlAdapter<'mysql'> {
   return mysqlAdapter.create(controlStack);

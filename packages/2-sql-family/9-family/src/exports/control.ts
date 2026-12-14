@@ -97,6 +97,14 @@ export {
   changeInContractSource,
   thenEmit,
 } from '../core/migrations/plan-text';
+export {
+  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesMissing,
+  type PrismaTablesLocations,
+  prismaTablesMissingSummary,
+  prismaTablesMissingWhy,
+  unlessPrismaSpace,
+} from '../core/migrations/prisma-tables';
 export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
 export {
   requiredColumnMeta,

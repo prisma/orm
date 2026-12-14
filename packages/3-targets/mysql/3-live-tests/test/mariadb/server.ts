@@ -2,9 +2,10 @@ import mariadbAdapter from '@internal/adapter-mariadb/control';
 import mariadbDriver from '@internal/driver-mariadb/control';
 import mariadbRuntimeDriver from '@internal/driver-mariadb/runtime';
 import sql from '@internal/family-sql/control';
-import { createControlStack } from '@internal/framework-components/control';
+import { createControlStack, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import mariadb from '@internal/mariadb/runtime';
 import { contractFromJson } from '@internal/mariadb/static';
+import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import mariadbTarget from '@internal/target-mariadb/control';
 import type { Contract } from '../fixtures/mariadb/generated/contract.d';
 import contractJson from '../fixtures/mariadb/generated/contract.json' with { type: 'json' };
@@ -12,20 +13,32 @@ import type { LiveServer } from '../live-server';
 
 const contract = contractFromJson<Contract>(contractJson);
 
+const controlStack = createControlStack({
+  family: sql,
+  target: mariadbTarget,
+  adapter: mariadbAdapter,
+  driver: mariadbDriver,
+});
+
+const prismaSpace = mariadbTarget.contractSpace;
+if (prismaSpace === undefined) throw new Error('The target carries no _prisma space.');
+
 export const mariadbLiveServer: LiveServer = {
   displayName: 'MariaDB',
   urlVariable: 'MARIADB_URL',
   contract,
   client: (options) => mariadb({ ...options, contract }),
-  controlAdapter: () =>
-    mariadbAdapter.create(
-      createControlStack({
-        family: sql,
-        target: mariadbTarget,
-        adapter: mariadbAdapter,
-        driver: mariadbDriver,
-      }),
-    ),
+  controlAdapter: () => mariadbAdapter.create(controlStack),
+  prismaSpace,
+  applyPrismaSpace: (driver) =>
+    applyInstalledContractSpace({
+      spaceId: PRISMA_SPACE_ID,
+      contractSpace: prismaSpace,
+      driver,
+      familyInstance: sql.create(controlStack),
+      migrations: mariadbTarget.migrations,
+      frameworkComponents: [mariadbTarget, mariadbAdapter],
+    }),
   controlDriver: mariadbDriver,
   runtimeDriver: mariadbRuntimeDriver,
   expected: {
