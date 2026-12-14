@@ -24,8 +24,8 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Query features | 10 of 12 (83%) | `████████░░` | 2 | 0 |
 | Docs and the new user's first hour | 7 of 8 (88%) | `█████████░` | 1 | 0 |
 | Work found along the way | 5 of 15 (33%) | `███░░░░░░░` | 4 | 6 |
-| Compatibility policy | 3 of 8 (38%) | `████░░░░░░` | 5 | 0 |
-| **All streams** | **44 of 64 (69%)** | `███████░░░` | **13** | **7** |
+| Compatibility policy | 4 of 8 (50%) | `█████░░░░░` | 4 | 0 |
+| **All streams** | **45 of 64 (70%)** | `███████░░░` | **12** | **7** |
 
 The totals grew on 2026-12-01 without anything going backwards. Two projects started and so became Must: stream 4 row 4 (expressions in updates) and stream 5 row 10 (tool defects the docs work around). Stream 6's line had missed rows 16 and 18, both Must since 2026-11-27 and 2026-11-29. Later the same day two benchmark checks were added to stream 6 as Must (rows 20 and 21), taking the total to 63. On 2026-12-14 the total became 64 because stream 6 row 9 (decimals and dates read as values) started, so it is Must; nothing went backwards.
 
@@ -157,7 +157,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 
 ## Stream 7: Compatibility policy
 
-**GA readiness:** 3 of 8 Must projects done (38%). 5 in progress, 0 not started.
+**GA readiness:** 4 of 8 Must projects done (50%). 4 in progress, 0 not started.
 
 **Goal:** from `8.0.0`, an application built on Prisma 8 upgrades to any later `8.x` release with no changes to its code, its generated files or its database. Upgrading becomes routine, so users stay on the latest release and we maintain one release line for each major. It is always clear to a user what they can rely on. A project belongs in this stream when it removes a reason for a user to hesitate before upgrading.
 
