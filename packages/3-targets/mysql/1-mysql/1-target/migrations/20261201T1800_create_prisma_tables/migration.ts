@@ -396,17 +396,17 @@ export default class M extends Migration {
         execute: [
           {
             description:
-              'copy each row of "_prisma_ledger" that an earlier run did not copy into "prisma_ledger", with its id, in order, unless a row of "prisma_ledger" that is not its copy already has the id of one of them, as when a release candidate\'s tool created "_prisma_ledger" again after an earlier run moved it',
+              'copy each row of "_prisma_ledger" that an earlier run did not copy into "prisma_ledger", with its id, in order, while every row of "prisma_ledger" is the copy of a row of "_prisma_ledger" with the same id; after a release candidate\'s tool created "_prisma_ledger" again, its ids start over and would sort its rows before the earlier ones',
             sql: `INSERT INTO \`prisma_ledger\` (\`id\`, \`created_at\`, \`space\`, \`migration_name\`, \`migration_hash\`, \`origin_core_hash\`, \`origin_profile_hash\`, \`destination_core_hash\`, \`destination_profile_hash\`, \`operations\`)
 SELECT l.\`id\`, l.\`created_at\`, l.\`space\`, l.\`migration_name\`, l.\`migration_hash\`, l.\`origin_core_hash\`, l.\`origin_profile_hash\`, l.\`destination_core_hash\`, l.\`destination_profile_hash\`, l.\`operations\`
 FROM \`_prisma_ledger\` l
 WHERE NOT EXISTS (${ledgerCopyOf('l')})
-  AND NOT EXISTS (SELECT 1 FROM \`_prisma_ledger\` c JOIN \`prisma_ledger\` n ON n.\`id\` = c.\`id\` WHERE NOT (${sameLedgerEntry('n', 'c')}))
+  AND NOT EXISTS (SELECT 1 FROM \`prisma_ledger\` n WHERE NOT EXISTS (SELECT 1 FROM \`_prisma_ledger\` c WHERE c.\`id\` = n.\`id\` AND ${sameLedgerEntry('n', 'c')}))
 ORDER BY l.\`id\``,
           },
           {
             description:
-              'copy each row of "_prisma_ledger" still not copied, in order, under a new id, since its own is taken by another row of "prisma_ledger"',
+              'copy each row of "_prisma_ledger" still not copied, in order, under a new id above every other',
             sql: `INSERT INTO \`prisma_ledger\` (\`created_at\`, \`space\`, \`migration_name\`, \`migration_hash\`, \`origin_core_hash\`, \`origin_profile_hash\`, \`destination_core_hash\`, \`destination_profile_hash\`, \`operations\`)
 SELECT l.\`created_at\`, l.\`space\`, l.\`migration_name\`, l.\`migration_hash\`, l.\`origin_core_hash\`, l.\`origin_profile_hash\`, l.\`destination_core_hash\`, l.\`destination_profile_hash\`, l.\`operations\`
 FROM \`_prisma_ledger\` l
