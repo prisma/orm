@@ -294,9 +294,6 @@ function thrownFailure(
   );
 }
 
-/**
- * The failure for an error thrown while the `_prisma` space's own migration ran. Each of its steps skips what an earlier run did and copies only what an earlier run did not, so running the command again finishes it; an error another command running the same migration at the same time causes is a concurrent change. A collection not found counts as one only when `_prisma_migrations`, which only that migration drops, is gone, so a missing collection for any other reason is reported as it is.
- */
 function asSentence(text: string): string {
   const trimmed = text.trimEnd();
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
@@ -309,6 +306,9 @@ function refusedByServer(error: unknown): boolean {
   );
 }
 
+/**
+ * The failure for an error thrown while the `_prisma` space's own migration ran. Each of its steps skips what an earlier run did and copies only what an earlier run did not, so running the command again finishes it; an error another command running the same migration at the same time causes is a concurrent change. A collection not found counts as one only when `_prisma_migrations`, which only that migration drops, existed when the run began and is gone now, so a missing collection for any other reason is reported as it is.
+ */
 function prismaSpaceThrownFailure(
   operation: AnyMongoMigrationOperation,
   error: unknown,
