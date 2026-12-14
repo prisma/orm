@@ -6,7 +6,9 @@ import {
 } from '@internal/errors/execution';
 import {
   contractColumns,
+  contractTableNames,
   errorPrismaTablesMissing,
+  isUndeclaredOtherToolTable,
   readColumnDefault,
   unlessPrismaSpace,
 } from '@internal/family-sql/control';
@@ -312,9 +314,14 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     contract?: unknown,
   ): Promise<SqlSchemaIR> {
     const columns = contractColumns(contract);
+    const declaredTables = contractTableNames(contract);
+    const catalog = await this.readCatalog(driver);
     return buildMysqlSchemaIR(
       {
-        ...(await this.readCatalog(driver)),
+        ...catalog,
+        tables: catalog.tables.filter(
+          (table) => !isUndeclaredOtherToolTable(table, declaredTables),
+        ),
         databaseVersionText: await readMysqlVersionText(driver),
       },
       this.declaredDataTypes,

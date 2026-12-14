@@ -17,6 +17,7 @@ import {
   contractColumns,
   errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
+  isUndeclaredOtherToolTable,
   type ReadColumnDefault,
   readColumnDefault,
   unlessPrismaSpace,
@@ -178,11 +179,6 @@ function releaseCandidateMarkerExists(driver: PostgresSignatureDriver): () => Pr
       RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
     );
 }
-
-/**
- * Tables another migration tool, not Prisma 8, keeps in an application schema: Prisma 7's ledger. `introspect` leaves them out unless the contract declares a table of that name in the same namespace.
- */
-const OTHER_TOOL_MIGRATION_TABLES: ReadonlySet<string> = new Set(['_prisma_migrations']);
 
 function signatureRowDecodeWhy(detail: string): string {
   return `Invalid contract signature row: ${detail}`;
@@ -1654,7 +1650,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
 
     const tables: Record<string, PostgresTableSchemaNode> = {};
     for (const [tableName, input] of Object.entries(tableInputs)) {
-      if (OTHER_TOOL_MIGRATION_TABLES.has(tableName) && !declaredTables.has(tableName)) continue;
+      if (isUndeclaredOtherToolTable(tableName, declaredTables)) continue;
       defineOwn(
         tables,
         tableName,

@@ -268,6 +268,7 @@ export {
   planVariantRowRewrites,
   type VariantRowRewrite,
 } from '../core/migrations/variant-planning';
+export { contractTableNames, isUndeclaredOtherToolTable } from '../core/other-tool-tables';
 export type {
   ContractColumn,
   ContractColumns,

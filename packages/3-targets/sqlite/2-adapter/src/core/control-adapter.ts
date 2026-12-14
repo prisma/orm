@@ -12,8 +12,10 @@ import {
   type ContractColumn,
   checkSqlDefaultText,
   contractColumns,
+  contractTableNames,
   errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
+  isUndeclaredOtherToolTable,
   type ReadColumnDefault,
   readColumnDefault,
   unlessPrismaSpace,
@@ -655,6 +657,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     contract?: unknown,
   ): Promise<SqlSchemaIR> {
     const contractColumnsOf = contractColumns(contract);
+    const declaredTables = contractTableNames(contract);
     // Prisma's own tables belong to the `_prisma` contract space, not to the contract being
     // introspected, so strict schema verification must not see them as extra tables.
     const tablesResult = await driver.query<{ name: string; sql: string | null }>(
@@ -670,6 +673,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
     for (const tableRow of tablesResult.rows) {
       const tableName = tableRow.name;
+      if (isUndeclaredOtherToolTable(tableName, declaredTables)) continue;
 
       // SQLite's synchronous driver serializes reads — no benefit from Promise.all
       const columnsResult = await driver.query<PragmaTableInfoRow>(
