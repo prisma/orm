@@ -142,6 +142,9 @@ const isBaseTable = `EXISTS (SELECT 1 FROM information_schema.TABLES WHERE ${inD
 const tableExists = `SELECT ${isBaseTable} AS result`;
 const tableAbsent = `SELECT NOT ${isBaseTable} AS result`;
 
+const projectTableRename = (table: string): string =>
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the table, rename it with RENAME TABLE \`${table}\` TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions say, then upgrade and run the command again.`;
+
 function quoted(values: readonly string[]): string {
   return values.map((value) => `'${value}'`).join(', ');
 }
@@ -306,7 +309,7 @@ export default class M extends Migration {
               meta: { tableNameTaken: { table: table.name } },
             },
             {
-              description: `Table "${table.name}" must have no columns but Prisma's, ${listedColumns(table)}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with RENAME TABLE \`${table.name}\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+              description: `Table "${table.name}" must have no columns but Prisma's, ${listedColumns(table)}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. ${projectTableRename(table.name)}`,
               sql:
                 table.name === 'prisma_signatures'
                   ? `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns(table)} AS result`
@@ -316,7 +319,7 @@ export default class M extends Migration {
             },
           ]),
           {
-            description: `Table "prisma_config", when it exists, must have column "id" as its primary key, and no other key column, and the check constraint "${CONFIG_CHECK}", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key, so a table "prisma_config" without them is the project's own, unless a release of Prisma created it. Rename it with RENAME TABLE \`prisma_config\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+            description: `Table "prisma_config", when it exists, must have column "id" as its primary key, and no other key column, and the check constraint "${CONFIG_CHECK}", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key, so a table "prisma_config" without them is the project's own, unless a release of Prisma created it. ${projectTableRename('prisma_config')}`,
             sql: `SELECT NOT ${isBaseTable} OR (
   (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY') = 1
   AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'id')

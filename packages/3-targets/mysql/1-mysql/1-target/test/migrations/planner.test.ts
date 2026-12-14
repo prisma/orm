@@ -258,6 +258,9 @@ describe('MysqlMigrationPlanner', () => {
         expect.objectContaining({
           kind: 'unsupportedOperation',
           summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
+          why: expect.stringMatching(
+            /The database is unchanged\..*do not rename it by hand.*upgrade instructions at https:/,
+          ),
           location: { entityKind: 'table', entityName: table },
         }),
       ]);

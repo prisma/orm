@@ -174,6 +174,20 @@ describe("the first migration of the MySQL target's _prisma space", () => {
     expect(produced).toEqual(ops);
   });
 
+  it("tells the owner of a project's own table of one of Prisma's names that the database is unchanged, and to rename it by hand only when no model maps to it", () => {
+    const checks = ops.find(({ id }) => id === '_prisma.check-tables-are-prisma-tables');
+    const projectTableChecks = (checks?.precheck ?? []).filter(({ description }) =>
+      description.includes("is the project's own"),
+    );
+
+    expect(projectTableChecks).toHaveLength(4);
+    for (const { description } of projectTableChecks) {
+      expect(description).toContain('so the database is unchanged.');
+      expect(description).toContain('If no model maps to the table, rename it with RENAME TABLE');
+      expect(description).toContain('If a model maps to it, do not rename it by hand');
+    }
+  });
+
   it("labels its operations in the planner's imperative form, and moves _prisma_marker last, so a release candidate's table is there until the move has finished", () => {
     expect(ops.map((op) => op.label)).toEqual([
       'Check the columns of table "_prisma_marker"',
