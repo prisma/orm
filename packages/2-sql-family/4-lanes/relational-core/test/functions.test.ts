@@ -492,7 +492,7 @@ describe('one operation name from two packages', () => {
         },
         size: { self: { many: true }, impl: distanceBy('cardinality({{self}})') },
       },
-      pgvector: {
+      acme: {
         distance: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('{{self}} <-> {{arg0}}') },
         size: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('vector_dims({{self}})') },
       },
@@ -668,7 +668,7 @@ describe('the refusal of a first argument that chooses no operation', () => {
           ['pg/text@1', new Map([['near', { impl: marker }]])],
         ]),
         byName: new Map([['near', [{ impl: marker }, { impl: marker }]]]),
-        fromExtensions: new Map(),
+        alreadyWritten: new Map(),
       },
       stubInferer,
       booleanCodecId,
@@ -687,7 +687,7 @@ describe('an operation named like a built-in function added after 8.0', () => {
       {
         byCodecId: new Map(),
         byName: new Map([['exists', [{ impl }]]]),
-        fromExtensions: new Map([['exists', [{ impl }]]]),
+        alreadyWritten: new Map([['exists', [{ impl }]]]),
       },
       stubInferer,
       booleanCodecId,

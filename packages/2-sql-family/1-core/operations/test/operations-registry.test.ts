@@ -41,14 +41,46 @@ describe('SqlOperationRegistry', () => {
   it('lists the operations extensions provide apart from those of the target and its adapter', () => {
     const registry = createSqlOperationRegistry();
     const fromTarget = descriptor({ self: { codecId: 'pg/float8@1' } });
-    const fromExtension = descriptor();
+    const fromExtension = descriptor({ self: { codecId: 'acme/shape@1' } });
     registry.register('distance', fromTarget, 'postgres');
-    registry.register('distance', fromExtension, 'pgvector');
+    registry.register('distance', fromExtension, 'acme');
 
-    expect([...registry.settle([], 'postgres').fromExtensions]).toEqual([
+    expect([...registry.settle([], 'postgres').alreadyWritten]).toEqual([
       ['distance', [fromExtension]],
     ]);
   });
+
+  it.each([
+    ['pgvector', 'cosineDistance'],
+    ['postgis', 'distance'],
+  ])(
+    "lists %s's operation %s, which it has in 8.0, beside an extension's of its name",
+    (packId, name) => {
+      const registry = createSqlOperationRegistry();
+      const ours = descriptor({ self: { codecId: 'pg/geometry@1' } });
+      const fromExtension = descriptor({ self: { codecId: 'acme/shape@1' } });
+      registry.register(name, ours, packId);
+      registry.register(name, fromExtension, 'acme');
+
+      expect([...registry.settle([], 'postgres').alreadyWritten]).toEqual([
+        [name, [ours, fromExtension]],
+      ]);
+    },
+  );
+
+  it.each(['pgvector', 'postgis'])(
+    'leaves out an operation %s adds after 8.0, which gives way to an extension that has its name',
+    (packId) => {
+      const registry = createSqlOperationRegistry();
+      const fromExtension = descriptor({ self: { codecId: 'acme/shape@1' } });
+      registry.register('similarTo', descriptor(), packId);
+      registry.register('similarTo', fromExtension, 'acme');
+
+      expect([...registry.settle([], 'postgres').alreadyWritten]).toEqual([
+        ['similarTo', [fromExtension]],
+      ]);
+    },
+  );
 
   const targetOperationNames = [
     'add',

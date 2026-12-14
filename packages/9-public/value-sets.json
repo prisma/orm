@@ -862,7 +862,7 @@
       "package": "@prisma/orm-framework",
       "type": "ControlPolicy",
       "status": "closed",
-      "reason": "ADR 224 makes it \"a fixed, framework-defined vocabulary of four values\", because that set \"lets the verifier and planner dispatch exhaustively\" without inspecting which target produced the object."
+      "reason": "ADR 224 fixes its four values for a whole major version: a policy says whether Prisma may write to a database object, and a reader's default branch could not know whether a new posture allows writes."
     },
     {
       "package": "@prisma/orm-framework",

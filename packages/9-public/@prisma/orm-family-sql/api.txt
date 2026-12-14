@@ -3097,7 +3097,7 @@
 ./operations: interface SqlOperationRegistry, required method register(name: string, descriptor: SqlOperationDescriptor, contributedBy: string): void
 ./operations: interface SqlOperationRegistry, required method settle(codecs: Iterable<OperationCodecTraits>, targetId: string): SqlQueryOperations
 ./operations: interface SqlQueryOperations extends SettledOperations<SqlOperationEntry>
-./operations: interface SqlQueryOperations, readonly required property fromExtensions: ReadonlyMap<string, readonly SqlOperationEntry[]>
+./operations: interface SqlQueryOperations, readonly required property alreadyWritten: ReadonlyMap<string, readonly SqlOperationEntry[]>
 ./operations: type SqlOperationDescriptor = OperationDescriptor<SqlOperationEntry>
 ./operations: type SqlOperationDescriptors = OperationDescriptors<SqlOperationEntry>
 ./operations: type SqlOperationEntry = QueryOperationTypeEntry

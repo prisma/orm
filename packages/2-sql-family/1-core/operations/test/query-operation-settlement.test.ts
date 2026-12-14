@@ -59,8 +59,8 @@ describe('settleSqlQueryOperations', () => {
       codecs,
     );
 
-    expect([...settled.fromExtensions.keys()]).toEqual(['distance']);
-    expect(settled.fromExtensions.get('distance')?.[0]?.self).toEqual({ codecId: 'acme/vec@1' });
+    expect([...settled.alreadyWritten.keys()]).toEqual(['distance']);
+    expect(settled.alreadyWritten.get('distance')?.[0]?.self).toEqual({ codecId: 'acme/vec@1' });
   });
 
   it('keeps a target and its adapter giving one name for different codecs, and refuses one codec', () => {
@@ -77,8 +77,8 @@ describe('settleSqlQueryOperations', () => {
     const settled = settleSqlQueryOperations(stack('acme/vec@1'), codecs);
     expect({
       byName: settled.byName.get('size')?.length,
-      fromExtensions: settled.fromExtensions.get('size'),
-    }).toEqual({ byName: 2, fromExtensions: undefined });
+      alreadyWritten: settled.alreadyWritten.get('size'),
+    }).toEqual({ byName: 2, alreadyWritten: undefined });
     expect(() => settleSqlQueryOperations(stack('pg/int4@1'), codecs)).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',

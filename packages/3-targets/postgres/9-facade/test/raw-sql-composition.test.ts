@@ -63,7 +63,7 @@ function makeStubContext(): ExecutionContext<Contract> {
         },
       },
     },
-    queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+    queryOperations: { byCodecId: new Map(), byName: new Map(), alreadyWritten: new Map() },
     aggregateDescriptors: countOnlyAggregates,
     codecDescriptors: {
       descriptorFor: () => undefined,

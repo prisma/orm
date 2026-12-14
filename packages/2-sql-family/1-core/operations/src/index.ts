@@ -30,10 +30,10 @@ export type SqlOperationDescriptors = OperationDescriptors<SqlOperationEntry>;
 /**
  * The query operations of a composed stack, keyed by name and by the codec each applies to.
  *
- * `fromExtensions` holds, for each name, the operations that extensions provide rather than the target and its adapter: `fns.<name>` calls the one there when its first argument chooses no operation by codec, so an extension's call keeps its meaning when the target later adds the name.
+ * `alreadyWritten` holds, for each name, the operations whose name no later release of ours added: every third-party extension's, and those pgvector and PostGIS have in 8.0. `fns.<name>` calls the one there when its first argument chooses no operation by codec, so an extension's call keeps its meaning when the target, pgvector or PostGIS later adds the name.
  */
 export interface SqlQueryOperations extends SettledOperations<SqlOperationEntry> {
-  readonly fromExtensions: ReadonlyMap<string, readonly SqlOperationEntry[]>;
+  readonly alreadyWritten: ReadonlyMap<string, readonly SqlOperationEntry[]>;
 }
 
 /** The names of our built-in surface in 8.0: the `fns` functions, the members of an ORM field and the aggregates the SQL targets have, which `fns` offers where a query aggregates. No package's query operation may take one, the target's included. */
@@ -85,6 +85,29 @@ const targetOperationNames: ReadonlySet<string> = new Set([
   'toTsquery',
   'websearchToTsquery',
 ]);
+
+/** The query operations our own extensions have in 8.0, by package id. An operation one of them adds later is left out of `alreadyWritten`, as the target's are, so it gives way in `fns` to an extension that already has its name (ADR 342). Unlike the targets' names, these are not refused for other extensions. */
+const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['pgvector', new Set(['cosineDistance', 'cosineSimilarity'])],
+  [
+    'postgis',
+    new Set([
+      'contains',
+      'distance',
+      'distanceSphere',
+      'dwithin',
+      'intersects',
+      'intersectsBbox',
+      'within',
+    ]),
+  ],
+]);
+
+function givesWayToExtensions(name: string, contributedBy: string, targetId: string): boolean {
+  if (contributedBy === targetId) return true;
+  const namesAt8 = ourExtensionOperationNames.get(contributedBy);
+  return namesAt8 !== undefined && !namesAt8.has(name);
+}
 
 /**
  * The names an extension's query operation may not take: our built-in surface in 8.0 (the `fns` functions, the members of an ORM field and the SQL targets' aggregates), which no package's operation may take, the target's included, and the query operations the SQL targets in this repository have in 8.0, which only an extension's may not.
@@ -196,12 +219,12 @@ export function createSqlOperationRegistry(): SqlOperationRegistry {
         );
       }
       const settled = registry.settle(codecs);
-      const fromExtensions = new Map<string, SqlOperationEntry[]>();
+      const alreadyWritten = new Map<string, SqlOperationEntry[]>();
       for (const { name, entry, contributedBy } of registered) {
-        if (contributedBy === targetId) continue;
-        fromExtensions.set(name, [...(fromExtensions.get(name) ?? []), entry]);
+        if (givesWayToExtensions(name, contributedBy, targetId)) continue;
+        alreadyWritten.set(name, [...(alreadyWritten.get(name) ?? []), entry]);
       }
-      return { ...settled, fromExtensions };
+      return { ...settled, alreadyWritten };
     },
   };
 }
