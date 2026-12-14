@@ -204,7 +204,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
    * `PostgresDatabaseSchemaNode` tree root. Consumers `ensure` the concrete
    * target type before walking it.
    *
-   * The result leaves out Prisma's own tables, and the tables another migration tool keeps beside the application's (`isUndeclaredOtherMigrationToolTable`) unless the contract declares a table of that name in the namespace being read.
+   * The result leaves out Prisma's own tables, and the tables another migration tool keeps beside the application's (`isUndeclaredOtherMigrationToolTable`) unless the contract declares a table of that name: on PostgreSQL, in the schema being read; on SQLite, MySQL and MariaDB, whose contracts have one namespace, anywhere in the contract.
    *
    * @param driver - ControlDriverInstance instance for executing queries (target-specific)
    * @param contract - Optional contract for contract-guided introspection (filtering, optimization)
