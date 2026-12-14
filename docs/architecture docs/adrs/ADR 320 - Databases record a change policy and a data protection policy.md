@@ -75,7 +75,7 @@ The two policies are separate because they answer separate questions, and every 
 | **`migrate` only** | Production | A staging database refilled from fixtures |
 | **`migrate` and `reconcile`** | A shared development database | A local or test database |
 
-A database that records no policy takes the defaults: `change: ["migrate", "reconcile"]`, and `with-consent` for both data settings. `db update` then asks before it loses data, and `db migrate` runs a lossy migration because consent was given when the migration was planned. A database without policies therefore behaves exactly as one that never had them.
+A database that records no policy takes the defaults: `change: ["migrate", "reconcile"]`, and `with-consent` for both data settings. `db update` then asks before it loses data, and `db migrate` runs a lossy migration, whose planned losses the user consented to when planning (a loss written by hand never was; see Consequences). A database without policies therefore behaves exactly as one that never had them.
 
 ## Where the policies live
 
