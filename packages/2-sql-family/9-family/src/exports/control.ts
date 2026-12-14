@@ -110,9 +110,9 @@ export {
   errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
   type PrismaTablesLocations,
-  prismaTablesFromEarlierRelease,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
+  unlessPrismaSpace,
 } from '../core/migrations/prisma-tables';
 export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
 export {

@@ -1,6 +1,6 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { withSignatureReadErrorHandling } from '@internal/errors/execution';
-import { prismaTablesFromEarlierRelease } from '@internal/family-sql/control';
+import { unlessPrismaSpace } from '@internal/family-sql/control';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
 import { isPrismaSpace } from '@internal/framework-components/control';
 import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
@@ -32,7 +32,7 @@ async function readPrismaTablesStateFor(
   space: string | undefined,
 ): Promise<PrismaTablesState> {
   return (
-    (await prismaTablesFromEarlierRelease(space, () => readPrismaTablesState(driver))) ?? {
+    (await unlessPrismaSpace(space, () => readPrismaTablesState(driver))) ?? {
       signaturesTable: await readSignaturesTable(driver),
       releaseCandidateTablesLeft: undefined,
     }

@@ -7,8 +7,8 @@ import {
 import {
   contractColumns,
   errorPrismaTablesMissing,
-  prismaTablesFromEarlierRelease,
   readColumnDefault,
+  unlessPrismaSpace,
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { codecForRef, type DataType } from '@internal/framework-components/codec';
@@ -203,7 +203,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<readonly LedgerEntryRecord[]> {
     return withSignatureReadErrorHandling(
       async () => {
-        const found = await prismaTablesFromEarlierRelease(
+        const found = await unlessPrismaSpace(
           space,
           async () => (await readPrismaTablesState(driver)).releaseCandidateTablesLeft,
         );

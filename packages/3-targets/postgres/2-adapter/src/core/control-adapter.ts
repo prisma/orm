@@ -17,9 +17,9 @@ import {
   contractColumns,
   errorPrismaTablesFromEarlierRelease,
   errorPrismaTablesMissing,
-  prismaTablesFromEarlierRelease,
   type ReadColumnDefault,
   readColumnDefault,
+  unlessPrismaSpace,
 } from '@internal/family-sql/control';
 import {
   resolveIntrospectedColumnType,
@@ -465,7 +465,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         config.policies.columnName,
       ]))
     ) {
-      if (await prismaTablesFromEarlierRelease(undefined, releaseCandidateMarkerExists(driver))) {
+      if (await unlessPrismaSpace(undefined, releaseCandidateMarkerExists(driver))) {
         throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
       }
       return { policies: undefined };
@@ -497,7 +497,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      if (await prismaTablesFromEarlierRelease(undefined, releaseCandidateMarkerExists(driver))) {
+      if (await unlessPrismaSpace(undefined, releaseCandidateMarkerExists(driver))) {
         throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
       }
       return new Map();
@@ -553,7 +553,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   ): Promise<readonly LedgerEntryRecord[]> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
-      if (await prismaTablesFromEarlierRelease(space, releaseCandidateMarkerExists(driver))) {
+      if (await unlessPrismaSpace(space, releaseCandidateMarkerExists(driver))) {
         throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
       }
       return [];
@@ -776,7 +776,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   private async readSignatureResult(driver: SqlControlDriverInstance<'postgres'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await prismaTablesFromEarlierRelease(space, releaseCandidateMarkerExists(driver)))
+      return (await unlessPrismaSpace(space, releaseCandidateMarkerExists(driver)))
         ? { kind: 'earlier-release' as const }
         : { kind: 'no-table' as const };
     }

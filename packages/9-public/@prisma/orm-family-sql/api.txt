@@ -2471,7 +2471,6 @@
 ./family/control: function planVariantRowRewrites(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; }): Result<readonly VariantRowRewrite[], SqlPlannerConflict>
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function plannerSuccess<TTargetDetails>(plan: SqlMigrationPlan<TTargetDetails>, appliedStatements: readonly AppliedMigrationStatement[], subjects: MigrationPlanSubjects, warnings?: readonly SqlPlannerConflict[]): SqlPlannerSuccessResult<TTargetDetails>
-./family/control: function prismaTablesFromEarlierRelease<Found>(space: string | undefined, readEarlierRelease: () => Promise<Found>): Promise<Found | undefined>
 ./family/control: function prismaTablesMissingSummary(missing: readonly string[]): string
 ./family/control: function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
@@ -2502,6 +2501,7 @@
 ./family/control: function thenEmit(change: string): string
 ./family/control: function unconvertedFieldOf(step: SqlMigrationPlanOperationStep, contract: ContractWithDomain): MigrationSubject | undefined
 ./family/control: function unknownCallNames<TCall extends { readonly factoryName: string; }>(calls: readonly TCall[]): ReadonlyMap<TCall, string>
+./family/control: function unlessPrismaSpace<Found>(space: string | undefined, read: () => Promise<Found>): Promise<Found | undefined>
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError
 ./family/control: function unmatchedTableRename(rename: TableRenameRequest, reason: string): StructuredError
 ./family/control: function unnamedFieldFillOf(policy: MigrationOperationPolicy): UnnamedFieldFill
