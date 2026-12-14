@@ -793,6 +793,31 @@ describe("MongoMigrationRunner, an error thrown while the Prisma space's own mig
     });
   });
 
+  it('does not say the database is unchanged when the reply to the signature write was lost after every operation was skipped', async () => {
+    const store = new PrismaCollectionsStore();
+    const inspection = new StubInspectionExecutor();
+    inspection.collections = [{ name: 'prisma_ledger', type: 'collection', options: {} }];
+    const lostReply = async (): Promise<boolean> => {
+      throw new Error('connection reset');
+    };
+    const dependencies = {
+      ...makeDependencies(store, inspection),
+      signatureOps: { ...store.ops, initSignature: lostReply },
+    };
+
+    const result = await new MongoMigrationRunner(dependencies).execute({
+      plan: { ...makePlan([createCollection('prisma_ledger')], null), spaceId: '_prisma' },
+      migrationEdges: [edge(EMPTY_CONTRACT_HASH, DEST, '001_first')],
+      destinationContract: makeContract(),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+      strictVerification: false,
+      executionChecks: { prechecks: false, postchecks: true, idempotencyChecks: true },
+    });
+
+    expect(result.assertNotOk().meta).toMatchObject({ databaseUnchanged: false });
+  });
+
   it("leaves an application space's thrown error to the runner's other handling", async () => {
     await expect(
       failingWith(Object.assign(new Error('raced'), { code: 48 }), 'app'),

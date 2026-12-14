@@ -2065,6 +2065,7 @@ export class MongoMigrationRunner {
       finished: 0,
       inFlight: false,
       inFlightMayHaveWritten: false,
+      recordWriteUnresolved: false,
       copyCounts: undefined,
     };
     const advice = () => outCopyRerunText(progress);
@@ -2115,6 +2116,7 @@ export class MongoMigrationRunner {
             withAdvice(result.failure, advice()),
             options.databaseChangedBefore !== true &&
               !changedDatabase &&
+              !progress.recordWriteUnresolved &&
               !(progress.inFlight && progress.inFlightMayHaveWritten),
           ),
         );
@@ -2354,6 +2356,7 @@ export class MongoMigrationRunner {
           profileHash,
           invariants: incomingInvariants,
         };
+        progress.recordWriteUnresolved = true;
         const swapFailure = existingSignature
           ? await this.updateSignature(
               signatureOps,
@@ -2362,17 +2365,20 @@ export class MongoMigrationRunner {
               destinationSignature,
             )
           : await this.initSignature(signatureOps, space, destinationSignature);
+        progress.recordWriteUnresolved = false;
         if (swapFailure !== undefined) return notOk(swapFailure);
         wrote();
         await this.recordLedgerEntries(signatureOps, space, options);
       }
 
       if (options.databasePolicies !== undefined) {
+        progress.recordWriteUnresolved = true;
         const policiesFailure = await this.recordDatabasePolicies(
           signatureOps,
           options.databasePolicies,
           options.policiesInForce,
         );
+        progress.recordWriteUnresolved = false;
         if (policiesFailure !== undefined) return notOk(policiesFailure);
         wrote();
         const signatureMoved = await this.signatureMovedAfterPolicies(
