@@ -185,7 +185,7 @@ The body is what is written between the quotes; the text is the canonical value.
 | `TaggedLiteralCanonicalization` `{ ok: true, body }`, from `canonicalizeTaggedLiteralBody` | `{ ok: true, text }` |
 | `TaggedLiteralExprAst.body()` | `TaggedLiteralExprAst.text()` |
 | `parseJsonBody`, `printJsonBody` from `@prisma/orm-family-sql/contract/data-type-support` | `parseJsonText`, `printJsonText` from `@prisma/orm-family-sql/contract/data-type-support` |
-| `checkSqlDefaultBody`, `reservedSqlDefaultBody` from `@prisma/orm-family-sql` (and `checkSqlDefaultBody` from `@prisma/orm-family-sql/family/control`) | `checkSqlDefaultText`, `reservedSqlDefaultText` |
+| `checkSqlDefaultBody`, `reservedSqlDefaultBody` from the SQL contract package's validators (and `checkSqlDefaultBody` from `@prisma/orm-family-sql/family/control`) | `checkSqlDefaultText`, `reservedSqlDefaultText` |
 
 An entry that registers the `json` tag changes its imports:
 

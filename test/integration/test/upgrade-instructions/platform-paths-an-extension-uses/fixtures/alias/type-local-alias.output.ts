@@ -1,3 +1,4 @@
-import { ContractSignatureRow, parseContractSignatureRow } from '@prisma/orm-family-sql/family/verify';
+import { parseContractSignatureRow } from '@prisma/orm-family-sql/family/verify';
+import { InvariantError } from '@prisma/orm-framework/utils/invariant-error';
 
-export { type ContractSignatureRow as Row, parseContractSignatureRow as parseRow };
+export { type InvariantError as Row, parseContractSignatureRow as parseRow };

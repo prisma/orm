@@ -6,11 +6,8 @@ import type {
   ConnectionCapabilityKey,
   HasCapabilities,
 } from '@internal/sql-contract/capability-providers';
-import {
-  CONNECTION,
-  capabilityKeysProvidedBy,
-  capabilityKeysText,
-} from '@internal/sql-contract/family-wiring';
+import { CONNECTION } from '@internal/sql-contract/capability-providers';
+import { capabilityKeysProvidedBy, capabilityKeysText } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
 import { runtimeLog } from './console-log';

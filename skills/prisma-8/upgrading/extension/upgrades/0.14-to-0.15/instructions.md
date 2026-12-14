@@ -9,8 +9,10 @@ changes:
       or a `defineContract(...)` of the SQL family's PSL or TypeScript authoring (in `@prisma/orm-family-sql`)
       (rather than through a target pack's own `defineContract` wrapper, which already supplies it),
       pass the now-required `createNamespace` option: `postgresCreateNamespace` from
-      `@prisma/orm-target-postgres/target/types`, or `sqliteCreateNamespace` from `@prisma/orm-target-sqlite/target/control`.
+      `@prisma/orm-target-postgres/target/types`, or `sqliteCreateNamespace` from `@prisma/orm-target-sqlite/target/types`.
       Without it, `contract emit` / build fails at runtime with "createNamespace is not a function".
+
+      Prisma 8.0 no longer publishes the SQL family's own `defineContract`: build a contract with your facade's `defineContract`, such as `@prisma/orm-postgres/contract-builder`, which supplies the namespace factory.
     detection:
       glob: "**/*.{ts,mts,cts}"
       contains:
@@ -104,6 +106,8 @@ changes:
       orchestration, which passes the aggregate as the oracle for you), drop the predicate and pass
       the aggregate (or any object implementing `SchemaOwnership`) as `ownership`. There is no
       names-set and no filter function — ownership lives in the aggregate; the planner only asks.
+
+      Prisma 8.0 publishes `MigrationPlanner` on `@prisma/orm-framework/components/control`, not on `@prisma/orm-family-sql/family/control`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       contains:
@@ -118,8 +122,8 @@ changes:
       if your extension called either function directly to compare a contract against a live/derived
       schema, use the generic node differ instead: `diffSchemas` (from
       `@prisma/orm-framework/components/control`) over two schema-IR trees, or a target's own
-      `buildXPlanDiff` (e.g. `buildPostgresPlanDiff` from `@prisma/orm-target-postgres`,
-      `buildSqlitePlanDiff` from the sqlite target) for the same op-render-stamped comparison the
+      `buildXPlanDiff` (e.g. `buildPostgresPlanDiff` or `buildSqlitePlanDiff`, which Prisma does not
+      publish, so they serve only inside the Prisma repository) for the same op-render-stamped comparison the
       planner itself runs.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -162,8 +166,8 @@ changes:
       `diffPostgresDatabaseSchema` is removed from `@prisma/orm-target-postgres` — the
       Postgres-specific coordinate-based `SchemaDiffer` implementation, retired alongside
       `SqlControlTargetDescriptor.diffDatabaseSchema` (see the entry above). If your extension
-      imported it directly, use `buildPostgresPlanDiff` from
-      `@prisma/orm-target-postgres` instead — it runs the same one-differ
+      imported it directly, use `diffSchemas` from `@prisma/orm-framework/components/control`;
+      inside the Prisma repository, `buildPostgresPlanDiff`, which Prisma does not publish, — it runs the same one-differ
       comparison the planner itself uses (relational + RLS-policy issues in one node-typed list,
       filter to the subset you need) and additionally stamps the op-render payload the planner reads.
     detection:
@@ -734,6 +738,8 @@ EXISTS. Purely additive to the ORM client's query surface; no extension-author S
 extension-author action required. Incidental substrate diff only.
 -->
 
+Prisma 8.0 no longer publishes `createModelAccessor` on `@prisma/orm-family-sql/orm-client`: only the SQL family's own packages use it. An extension reads models through the client's collections instead.
+
 <!--
 TML-2883 (rls-ts-authoring): Postgres RLS is now authorable in the TypeScript DSL,
 producing contracts wire-name-identical to the PSL `policy_*` / `@@rls` equivalents.
@@ -758,6 +764,8 @@ only elsewhere: `buildContractDefinition` from
 documented as user-facing), so no extension-author action is required. Incidental
 substrate diff only.
 -->
+
+Prisma 8.0 no longer publishes `buildContractDefinition` on `@prisma/orm-family-sql/contract-ts/contract-builder`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 <!--
 Dependabot runtime-deps group bump (PR #962): the packages/3-extensions/

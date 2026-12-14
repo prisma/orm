@@ -118,8 +118,6 @@
 (not exported) class SqlFamilyDescriptor, readonly required property version = "0.0.1"
 (not exported) class SqlFamilyDescriptor, required method create<TTargetId extends string>(stack: ControlStack<'sql', TTargetId>): SqlControlFamilyInstance
 (not exported) const COMPARISON_METHODS_META: { readonly eq: { readonly traits: readonly ["equality"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (value: unknown) => BinaryExpr | NullCheckExpr; }; readonly neq: { readonly traits: readonly ["equality"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (value: unknown) => BinaryExpr | NullCheckExpr; }; readonly in: { readonly traits: readonly ["equality"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (values: unknown) => BinaryExpr; }; readonly notIn: { readonly traits: readonly ["equality"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (values: unknown) => BinaryExpr; }; readonly gt: { readonly traits: readonly ["order"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (value: unknown) => BinaryExpr | NullCheckExpr; }; readonly lt: { readonly traits: readonly ["order"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (value: unknown) => BinaryExpr | NullCheckExpr; }; readonly gte: { readonly traits: readonly ["order"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (value: unknown) => BinaryExpr | NullCheckExpr; }; readonly lte: { readonly traits: readonly ["order"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (value: unknown) => BinaryExpr | NullCheckExpr; }; readonly like: { readonly traits: readonly ["textual"]; readonly create: (left: AnyExpression, codec: CodecRef | undefined) => (value: unknown) => BinaryExpr | NullCheckExpr; }; readonly asc: { readonly traits: readonly ["order"]; readonly create: (left: AnyExpression) => (options?: OrderOptions) => OrderByItem; }; readonly desc: { readonly traits: readonly ["order"]; readonly create: (left: AnyExpression) => (options?: OrderOptions) => OrderByItem; }; readonly isNull: { readonly traits: readonly []; readonly create: (left: AnyExpression) => () => NullCheckExpr; }; readonly isNotNull: { readonly traits: readonly []; readonly create: (left: AnyExpression) => () => NullCheckExpr; }; }
-(not exported) const CONNECTION = "conn"
-(not exported) const DATABASE = "db"
 (not exported) const FragmentFactsType: unique symbol
 (not exported) const INTERACTIVE_TRANSACTIONS: "conn.interactiveTransactions"
 (not exported) const JoinOuterScope: unique symbol
@@ -1363,6 +1361,8 @@
 ./contract-ts/contract-builder: type SqlNamespaceFactory = (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-ts/contract-builder: type TargetFieldRef<ModelName extends string = string, FieldName extends string = string, TSpaceId extends string = string> = { readonly kind: 'targetFieldRef'; readonly source: TargetFieldRefSource; readonly modelName: ModelName; readonly fieldName: FieldName; readonly spaceId?: TSpaceId extends '<self>' ? never : TSpaceId; readonly namespaceId?: string; readonly tableName?: string; readonly columnName?: string; }
 ./contract/capability-messages: function capabilityUnavailableMessage(feature: string, capabilities: readonly string[], reason?: string): string
+./contract/capability-providers: const CONNECTION = "conn"
+./contract/capability-providers: const DATABASE = "db"
 ./contract/capability-providers: type CapabilitiesByVersion = Readonly<Record<`${number}.${number}` | number, DatabaseCapabilities>>
 ./contract/capability-providers: type CapabilityKeysIn<Capabilities> = Capabilities extends readonly unknown[] ? Capabilities[number] : never
 ./contract/capability-providers: type ConnectionCapabilities = readonly ConnectionCapabilityKey[]
@@ -1814,6 +1814,8 @@
 ./contract: class UniqueConstraint, readonly required property columns: readonly string[]
 ./contract: class UniqueConstraint, static required method from(value: UniqueConstraint | UniqueConstraintInput): UniqueConstraint
 ./contract: const CODEC_INSTANCE_KIND: "codec-instance"
+./contract: const CONNECTION = "conn"
+./contract: const DATABASE = "db"
 ./contract: const DEFAULT_FK_CONSTRAINT = true
 ./contract: const DEFAULT_FK_INDEX = true
 ./contract: const JSON_TYPES: readonly ["string", "number", "boolean", "object", "array", "any"]

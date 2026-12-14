@@ -73,7 +73,6 @@ changes:
       contains:
         - "@internal/contract/testing"
       anyMatch: true
-    script: ./migrate-contract-testing-imports.ts
   - id: default-namespace-domain-access-retire-projection-helpers
     summary: |
       The transitional `@prisma/orm-framework/contract` helpers `contractModels`, `contractValueObjects`, `resolveSingleDomainNamespaceId`, `ContractModelsMap`, and `ContractValueObjectsMap` are removed. Read models/value objects through `domainModelsAtDefaultNamespace(contract.domain)` / `domainValueObjectsAtDefaultNamespace(contract.domain)` (these read the contract's sole namespace and throw on a multi-namespace contract). Typed model shapes use `ContractModelDefinitions<Contract>`. SQL namespace concretions must expose `qualifyTable`; hydrate migration scaffolds with `PostgresContractSerializer` (not `structuredClone`) so `qualifyTable` survives. Runtime SQL is namespace-qualified on Postgres.

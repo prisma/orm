@@ -139,7 +139,7 @@ changes:
         - 'Call connect\(\) at most once per client'
   - id: create-extension-takes-options
     summary: |
-      The free function `createExtension` from `@prisma/orm-target-postgres/target/migration` now takes an options object and an internal argument a `migration.ts` cannot pass, so a `migration.ts` that calls `createExtension('btree_gist')` fails with `Cannot read properties of undefined (reading 'lowerToExecuteRequest')`. The 8.0.0-rc.21 planner wrote this call into every migration that created an extension. Call the method on the migration class with the schema the extension is installed in, usually `public`: `this.createExtension({ schema: 'public', extension: 'btree_gist' })`, and drop `createExtension` from the import. The migration's `ops.json` does not change, so there is no need to run `node migration.ts` again.
+      The free function `createExtension` of the PostgreSQL target's migration module, which Prisma 8.0 no longer publishes, now takes an options object and an internal argument a `migration.ts` cannot pass, so a `migration.ts` that calls `createExtension('btree_gist')` fails with `Cannot read properties of undefined (reading 'lowerToExecuteRequest')`. The 8.0.0-rc.21 planner wrote this call into every migration that created an extension. Call the method on the migration class with the schema the extension is installed in, usually `public`: `this.createExtension({ schema: 'public', extension: 'btree_gist' })`, and drop `createExtension` from the import. The migration's `ops.json` does not change, so there is no need to run `node migration.ts` again.
     detection:
       glob: "**/migration.{ts,mts}"
       matches:
@@ -441,7 +441,7 @@ await expect(db.connect({ url })).rejects.toThrow('Postgres client is already bo
 
 ## `createExtension` is a method of the migration class
 
-In 8.0.0-rc.22 the free function `createExtension` from `@prisma/orm-target-postgres/target/migration` changed to take an options object and an internal argument that only the migration class can supply. A `migration.ts` that still calls it the old way fails when it runs, with `Cannot read properties of undefined (reading 'lowerToExecuteRequest')`. The 8.0.0-rc.21 planner wrote the old call into every migration that created an extension.
+In 8.0.0-rc.22 the free function `createExtension` of the PostgreSQL target's migration module changed to take an options object and an internal argument that only the migration class can supply. A `migration.ts` that still calls it the old way fails when it runs, with `Cannot read properties of undefined (reading 'lowerToExecuteRequest')`. The 8.0.0-rc.21 planner wrote the old call into every migration that created an extension.
 
 In every `migration.ts` the detection matches, call the method instead and remove `createExtension` from the import. In 8.0.0-rc.22 the method requires `schema`: pass the schema the extension is installed in, usually `public`.
 

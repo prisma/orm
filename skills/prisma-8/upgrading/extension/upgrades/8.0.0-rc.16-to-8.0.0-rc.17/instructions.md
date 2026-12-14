@@ -206,11 +206,15 @@ changes:
         - 'Cannot (?:define|apply) (?:the|a) scope|Pass the scope to with|Run the scope with apply|A scope (?:passed to with|applied with apply)|The scope was (?:made|declared)|the scope could not read the model|declaration in the scope'
   - id: collection-state-carries-locking
     summary: "CollectionState in @prisma/orm-family-sql/orm-client has a new required key, locking; a state literal built without spreading emptyState() must add it, carrying an existing state's value."
+
+    Prisma 8.0 no longer publishes emptyState(); a state literal spreads an existing state instead.
     detection:
       glob: "**/*.ts"
       contains:
         - "CollectionState"
 ---
+
+Prisma 8.0 no longer publishes `materializeForeignKeysAndIndexes` on `@prisma/orm-family-sql/contract/foreign-key-materialization`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 # 8.0.0-rc.16 → 8.0.0-rc.17 — Extension author upgrade instructions
 
@@ -595,3 +599,5 @@ Errors and compile errors about fragments say "fragment" where they said "scope"
 ## `collection-state-carries-locking`
 
 `CollectionState` in `@prisma/orm-family-sql/orm-client` now has a required `locking: ReadonlyArray<LockingClause> | undefined`, the row locks the collection's `forUpdate()`, `forNoKeyUpdate()`, `forShare()` and `forKeyShare()` recorded. Where you build a state literal, start from `{ ...emptyState(), ... }`, or, when you derive it from an existing state, spread that state or copy `locking: state.locking`. Setting `locking: undefined` while deriving from a locked state drops the caller's lock without an error.
+
+Prisma 8.0 no longer publishes `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use it. Build a state from an existing collection's `state`.

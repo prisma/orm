@@ -9199,15 +9199,6 @@
   },
   {
     "path": "./contract",
-    "export": "CONNECTION",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./contract",
     "export": "CapabilityProvider",
     "test": "type",
     "kind": "break",
@@ -9219,15 +9210,6 @@
     "path": "./contract",
     "export": "CheckExpressionRenderer",
     "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./contract",
-    "export": "DATABASE",
-    "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
@@ -9645,7 +9627,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract",
@@ -9654,7 +9636,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract",
@@ -9690,7 +9672,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract",
@@ -9721,26 +9703,8 @@
   },
   {
     "path": "./contract/capability-providers",
-    "export": "CONNECTION",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract/capability-providers no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./contract/capability-providers",
     "export": "CapabilityProvider",
     "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract/capability-providers no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./contract/capability-providers",
-    "export": "DATABASE",
-    "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
@@ -9888,7 +9852,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract/data-type no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract/data-type no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract/entity-handle-lowering-hook",
@@ -10194,7 +10158,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract/sql-expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract/sql-expression no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract/sql-expression",
@@ -10203,7 +10167,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract/sql-expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract/sql-expression no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract/sql-expression",
@@ -10329,7 +10293,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -10356,7 +10320,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -10392,7 +10356,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/errors no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/errors no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./errors",
@@ -10401,7 +10365,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/errors no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/errors no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/control",
@@ -10446,7 +10410,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/control",
@@ -10509,7 +10473,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/control",
@@ -10527,7 +10491,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/control",
@@ -10536,7 +10500,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/control",
@@ -10770,7 +10734,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/psl-build no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/family/psl-build no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/psl-build",
@@ -10833,7 +10797,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/verify no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/family/verify no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./operations",
@@ -10860,7 +10824,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/operations no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/operations no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./orm-client",
@@ -10932,7 +10896,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./orm-client",
@@ -10959,7 +10923,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./orm-client",
@@ -10968,7 +10932,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./orm-client",
@@ -11220,7 +11184,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11463,7 +11427,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11490,7 +11454,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11517,7 +11481,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11580,7 +11544,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11832,7 +11796,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11859,7 +11823,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11886,7 +11850,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11949,7 +11913,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -12111,7 +12075,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -12363,7 +12327,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12498,7 +12462,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12534,7 +12498,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/schema-ir/naming no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/schema-ir/naming no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./schema-ir/naming",
@@ -12624,7 +12588,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",

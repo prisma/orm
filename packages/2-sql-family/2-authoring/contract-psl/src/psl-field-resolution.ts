@@ -24,7 +24,7 @@ import {
 } from '@internal/psl-parser';
 import type { PslSources } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
-import { DATABASE } from '@internal/sql-contract/family-wiring';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type {
   AuthoredColumnDefault,
   EnumTypeHandle,

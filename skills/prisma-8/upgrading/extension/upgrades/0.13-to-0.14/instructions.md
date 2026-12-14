@@ -332,7 +332,8 @@ pnpm exec tsx .claude/skills/prisma-8/upgrading/extension/upgrades/0.13-to-0.14/
 import { createRuntime } from '@prisma/orm-family-sql/runtime';
 const runtime = createRuntime({ stackInstance, context, driver, ...opts });
 
-// After — Postgres
+// After — Postgres (inside the Prisma repository: Prisma does not publish PostgresRuntimeImpl;
+// an extension outside it creates its runtime through the facade's `postgres(...)` client)
 import { PostgresRuntimeImpl } from '@prisma/orm-postgres/runtime';
 const runtime = new PostgresRuntimeImpl({ adapter: stackInstance.adapter, context, driver, ...opts });
 

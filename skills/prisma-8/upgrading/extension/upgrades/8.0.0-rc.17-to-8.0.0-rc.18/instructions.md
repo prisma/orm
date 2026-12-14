@@ -128,6 +128,8 @@ changes:
   - id: collection-state-carries-tables
     summary: |
       A SQL ORM `CollectionState` has a required `tables` property holding the table scope and the aliased root table and variant tables of the collection, and `emptyState()` takes it as its argument. Build it with `createCollectionTables(contract, namespaceId, modelName)`. This applies to every hand-built state, including `IncludeExpr.nested`, a `combine()` branch state and the state of an include scalar selector.
+
+      Prisma 8.0 no longer publishes `createModelAccessor`, `createCollectionTables` or `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use them. An extension reads and writes through the client's collections, whose `state` already holds its tables; if your extension builds collection state by hand, tell us what for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -143,6 +145,8 @@ changes:
   - id: create-model-accessor-takes-tables
     summary: |
       `createModelAccessor` takes the collection's tables as its fourth argument, before the optional variant's discriminator value: `createModelAccessor(context, namespaceId, modelName, tables, variantValue?)`.
+
+      Prisma 8.0 no longer publishes `createModelAccessor`, `createCollectionTables` or `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use them. An extension reads and writes through the client's collections, whose `state` already holds its tables; if your extension builds collection state by hand, tell us what for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -437,7 +441,7 @@ function policyUsingParam(ctx: BlockSpecContext) {
 
 A spec factory that read `ctx.controlMutationDefaults.defaultFunctionRegistry` reads `ctx.defaultFunctionRegistry`.
 
-`blockSpecContext({ symbols, dataTypes })` from `@prisma/orm-framework/psl-parser` builds a `BlockSpecContext`. Every factory in `sqlAttributeSpecs` (from `@prisma/orm-family-sql`) takes the spec context, including those whose spec does not read it: call `sqlAttributeSpecs.model.map(ctx)`, not `sqlAttributeSpecs.model.map()`.
+`blockSpecContext({ symbols, dataTypes })` from `@prisma/orm-framework/psl-parser` builds a `BlockSpecContext`. Every factory in the SQL family's `sqlAttributeSpecs`, which Prisma does not publish, takes the spec context, including those whose spec does not read it: call `sqlAttributeSpecs.model.map(ctx)`, not `sqlAttributeSpecs.model.map()`.
 
 A spec that takes raw SQL can do what the SQL family and Postgres now do: declare `dataTypeValue(SQL_EXPRESSION_DATA_TYPE_ID, ctx.dataTypes)`, with `SQL_EXPRESSION_DATA_TYPE_ID` from `@prisma/orm-family-sql/contract/sql-expression`. The value it returns holds the canonical text; `sqlTextFromCanonical(value.value)` reads it.
 
@@ -521,7 +525,7 @@ The definition tree (`IndexNode`, `CheckNode`), `buildSqlContractFromDefinition`
 
 ### `sql-tag-lives-in-sql-contract`
 
-`sql` is defined in `@prisma/orm-family-sql/contract/sql-expression`, with `SqlExpression`, `isSqlExpression`, `readSqlExpression` and `requireSqlExpression`. Read a value through `readSqlExpression` or `requireSqlExpression`, not by checking `isSqlExpression` and reading `.text`: a value made by another installed copy of the package passes `isSqlExpression`, and only those two functions canonicalize its text. `@prisma/orm-family-sql/contract-ts/contract-builder` re-exports `sql` and `type SqlExpression`; `packages/2-sql/2-authoring/contract-ts/src/sql-default-literal.ts` is deleted, so import from one of those modules. A contract-builder facade that re-exports `sql` also re-exports `type SqlExpression` beside it, and never the class as a value.
+`sql` is defined in `@prisma/orm-family-sql/contract/sql-expression`, with `SqlExpression` and `requireSqlExpression`. Read a value through `requireSqlExpression(value, what)`, not by checking a marker and reading `.text`: a value made by another installed copy of the package carries the marker too, and `requireSqlExpression` canonicalizes its text. It throws `CONTRACT.ARGUMENT_INVALID`, naming `what`, when the value is not a `sql` value. Prisma 8.0 no longer publishes `isSqlExpression` or `readSqlExpression`, which the family's own packages use. `@prisma/orm-family-sql/contract-ts/contract-builder` re-exports `sql` and `type SqlExpression`; `packages/2-sql/2-authoring/contract-ts/src/sql-default-literal.ts` is deleted, so import from one of those modules. A contract-builder facade that re-exports `sql` also re-exports `type SqlExpression` beside it, and never the class as a value.
 
 The tag returns a `SqlExpression`, whose `text` is the canonical text. Code that read `` sql`...`.expression `` or typed the result as `ColumnDefault` reads `.text`, or passes the value to `.default()`, which stores `{ kind: 'function', expression: value.text }`. `describeTaggedLiteralFailure` and `resolveTemplateTagEscapes` are also exported from `@prisma/orm-framework/components/authoring`.
 
@@ -570,6 +574,8 @@ To test one codec alone, `postgresCodecTraitsOf(codecId)?.includes('textual') ==
 
 `normalizeIndexOptionValue` from `@prisma/orm-family-sql/schema-ir/naming` writes an array or object value as JSON, with object keys sorted at every depth, so `[['a', 'b']]` and `[['a'], ['b']]` no longer hash to the same index name and the order in which an object's keys were written does not change it. Scalar values hash as before. If an extension's contract declares a wire-named index whose options hold an array or an object, rebuild its contract space so the emitted index name and storage hash move together.
 
+Prisma 8.0 no longer publishes `normalizeIndexOptionValue` on `@prisma/orm-family-sql/schema-ir/naming`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ## SQL ORM collection state carries its tables
 
 These changes concern code that imports from `@prisma/orm-family-sql/orm-client` and builds SQL ORM collection state or model accessors by hand.
@@ -577,6 +583,8 @@ These changes concern code that imports from `@prisma/orm-family-sql/orm-client`
 ### `collection-state-carries-tables`
 
 `CollectionState.tables` is a `CollectionTables` value: the table scope plus the aliased root table and each aliased multi-table-inheritance variant table. `emptyState` takes it as a required argument. Build it from the contract with `createCollectionTables`:
+
+Prisma 8.0 no longer publishes `createModelAccessor`, `createCollectionTables` or `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use them. An extension reads and writes through the client's collections, whose `state` already holds its tables; if your extension builds collection state by hand, tell us what for in an issue at https://github.com/prisma/prisma.
 
 ```ts
 // before

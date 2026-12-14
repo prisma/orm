@@ -340,7 +340,7 @@ changes:
         - '"codecId"\s*:\s*"sql/int@1"'
   - id: contract-build-takes-lookups
     summary: |
-      `buildSqlContractFromDefinition` and the `defineContract` of `@prisma/orm-family-sql`
+      `buildSqlContractFromDefinition` from `@prisma/orm-family-sql/contract-ts/contract-builder` and the SQL family's `defineContract`, which Prisma 8.0 no longer publishes,
       require `codecLookup` and `dataTypeLookup`. The Postgres and SQLite `defineContract` facades
       build both from the target and `extensions`, so a TypeScript contract that uses an extension's
       codec must list that extension, or pass lookups that hold its codecs and data types.
@@ -1232,6 +1232,8 @@ This supersedes the section about lowering entries in the `data-types-column-def
 | `PSL_INVALID_DEFAULT_SQL` from `@prisma/orm-family-sql/family/control` | The string `'PSL_INVALID_DEFAULT_SQL'`. The code itself is unchanged |
 | `createPostgresDataTypeEntries`, `createSqliteDataTypeEntries` in the adapters | `postgresDataTypeEntries()` from `@prisma/orm-target-postgres/target/data-types`, `sqliteDataTypeEntries()` from `@prisma/orm-target-sqlite/target/data-types` |
 
+Prisma 8.0 no longer publishes `sqlExpressionAuthoringEntry` on `@prisma/orm-family-sql/contract/sql-expression`; the SQL family descriptor registers it, so an extension has nothing to register or import.
+
 Every key of `authoring.dataTypes` must now be the id of a data type that a component in the stack registers, or the key `tagEntryKey(tag)` of an entry that names the type its tag yields (see `authoring-entry-key-checked`). A key such as `lowering:sql` fails assembly with `CONTRACT.DATA_TYPE_UNREGISTERED`.
 
 The SQL family registers `sql/expression` and its entry itself. A target or an extension does not register it, and a target that registered it too fails assembly with `CONTRACT.DATA_TYPE_ENTRY_DUPLICATE` (or `CONTRACT.DATA_TYPE_DUPLICATE` if it registers only the type). Remove both from the target. No component's data types may declare a cast or a list cast from `sql/expression`. The SQL family refuses a stack that has one with `CONTRACT.DATA_TYPE_CASTS_FROM_SQL_EXPRESSION` when it creates its control instance.
@@ -1808,7 +1810,7 @@ The factories `fn` and `checkExpression` still take strings, as do `createPolicy
 + checkExpression('chk', 'price > 0')
 ```
 
-`createIndex` now takes its element list as `CreateIndexElements`, which holds strings and is exported from `@prisma/orm-target-postgres` next to `DdlIndexElements`. Code that typed the elements it passes to `createIndex` as `DdlIndexElements` uses `CreateIndexElements` instead.
+`createIndex` now takes its element list as `CreateIndexElements`, which holds strings, beside `DdlIndexElements` in the PostgreSQL target. Code that typed the elements it passes to `createIndex` as `DdlIndexElements` uses `CreateIndexElements` instead. Prisma does not publish either type, so this applies only inside the Prisma repository; an extension outside it passes a list of strings.
 
 Code that reads `.expression`, `.using`, `.withCheck` or `.where` of these nodes now reads `.text`. The TypeScript compiler reports a read only where the value goes to a `string`, such as a comparison with a string or a `string` parameter. It does not report a read placed in a template string, which renders `[object Object]`, or passed to a function that accepts any value, such as `JSON.stringify` or a code generator. Search your code for these reads and check each one.
 

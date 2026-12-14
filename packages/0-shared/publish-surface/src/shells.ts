@@ -550,6 +550,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'value-set-derivation-hook',
           ],
           unpublished: {
+            'authored-check-naming': 'only other packages of the SQL family import it',
+            factories: 'only tests import it',
+            'index-type-validation': 'only other packages of the SQL family import it',
+            validators: 'only other packages of the SQL family import it',
             'family-wiring': 'names only other packages of the SQL family import',
           },
         },
@@ -557,6 +561,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-sql-family/1-core/errors',
           name: '@internal/sql-errors',
           entry: 'errors',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/2-sql-family/1-core/operations',
@@ -564,6 +569,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'operations',
           subpaths: ['.'],
           unpublished: {
+            'query-operation-settlement': 'only other packages of the SQL family import it',
             'family-wiring': 'names only other packages of the SQL family import',
           },
         },
@@ -573,6 +579,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'schema-ir',
           subpaths: ['naming', 'types'],
           unpublished: {
+            '.': 'nothing imports it: its names are on the `naming` and `types` subpaths',
             'family-wiring': 'names only other packages of the SQL family import',
           },
         },
@@ -587,6 +594,14 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-contract-psl',
           entry: 'contract-psl',
           subpaths: ['map-names', 'provider'],
+          unpublished: {
+            '.': 'only tests import it',
+            'attribute-specs': 'only other packages of the SQL family import it',
+            'default-table-name': 'only other packages of the SQL family import it',
+            diagnostics: 'only other packages of the SQL family import it',
+            resolution: 'only other packages of the SQL family import it',
+            'sources-given-no-capabilities': 'only other packages of the SQL family import it',
+          },
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-ts',
@@ -604,6 +619,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-contract-emitter',
           entry: 'contract-emitter',
           published: false,
+          subpaths: [],
+          unpublished: {
+            '.': "the family's control descriptor, in this shell, is its one importer",
+          },
         },
         {
           dir: 'packages/2-sql-family/4-lanes/relational-core',
@@ -624,6 +643,8 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'types',
           ],
           unpublished: {
+            functions: 'only other packages of the SQL family import it',
+            middleware: 'only other packages of the SQL family import it',
             'family-wiring': 'names only other packages of the SQL family import',
           },
         },
@@ -632,6 +653,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-builder',
           entry: 'builder',
           subpaths: ['runtime', 'types'],
+          unpublished: {
+            '.': 'only tests import it',
+          },
         },
         {
           dir: 'packages/2-sql-family/5-runtime',
@@ -667,6 +691,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/3-extensions/sql-orm-client',
           name: '@internal/sql-orm-client',
           entry: 'orm-client',
+          subpaths: ['.'],
         },
       ],
     },

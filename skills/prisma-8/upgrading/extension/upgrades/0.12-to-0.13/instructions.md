@@ -205,6 +205,8 @@ const ref = codecRefForStorageColumn(storage, 'document', 'embedding');
 const ref = codecRefForStorageColumn(storage, 'public', 'document', 'embedding');
 ```
 
+Prisma 8.0 no longer publishes `codecRefForStorageColumn` on `@prisma/orm-family-sql/relational-core/codec-descriptor-registry`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 It now resolves the table via `resolveStorageTable(storage, tableName, namespaceId)` rather than scanning every namespace for the first bare-name match, so a name that is ambiguous across namespaces is no longer silently bound to whichever namespace happened to enumerate first.
 
 ### Validation

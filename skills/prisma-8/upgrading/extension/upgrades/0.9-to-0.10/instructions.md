@@ -102,10 +102,9 @@ There is no codemod for this — extensions construct `SqlStorage` via too many 
 
   The helper is idempotent — input already carrying the `kind` field passes through unchanged.
 
-- **Postgres-enum literal** (e.g. `types: { user_type: { codecId: 'pg/enum@1', nativeType: 'user_type', typeParams: { values: ['admin', 'user'] } } }`): the canonical fix is to replace with a `PostgresEnumType` class instance from `@prisma/orm-postgres`:
+- **Postgres-enum literal** (e.g. `types: { user_type: { codecId: 'pg/enum@1', nativeType: 'user_type', typeParams: { values: ['admin', 'user'] } } }`): the canonical fix is to replace with a `PostgresEnumType` class instance. Prisma 8.0 no longer publishes `PostgresEnumType`, and later releases replace it with native enum handles; this step applies only to code inside the Prisma repository at 0.10:
 
   ```ts
-  import { PostgresEnumType } from '@prisma/orm-postgres';
 
   const storage = new SqlStorage({
     types: {

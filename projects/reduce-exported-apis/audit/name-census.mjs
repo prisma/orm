@@ -718,7 +718,11 @@ function referencesOf(lines, own) {
   const names = new Set();
   for (const line of lines) {
     const text = line
-      .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '')
+      // A template literal type names the types it interpolates, such as `${typeof CONNECTION}`.
+      .replace(/`((?:[^`\\]|\\.)*)`/g, (_, body) =>
+        [...body.matchAll(/\$\{([^}]*)\}/g)].map((match) => ` ${match[1]} `).join(''),
+      )
+      .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, '')
       .replace(/\b(property|method|getter|setter|accessor) [\w$]+/g, '')
       .replace(/\.[\w$]+/g, '');
     for (const match of text.matchAll(identifier)) {
@@ -737,6 +741,7 @@ for (const shell of targetShells) {
     notExported: Object.fromEntries(
       [...notExported].map(([name, lines]) => [name, referencesOf(lines, name)]),
     ),
+    notExportedLines: Object.fromEntries(notExported),
   };
   for (const row of rows.values())
     if (row.package === shell && !row.reexportOf)

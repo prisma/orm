@@ -8,3 +8,4 @@ export type {
   HasCapabilities,
   RequiredCapabilities,
 } from '../capability-providers';
+export { CONNECTION, DATABASE } from '../capability-providers';

@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
-import { DATABASE } from '@internal/sql-contract/family-wiring';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
 import type { Declaration } from './types';

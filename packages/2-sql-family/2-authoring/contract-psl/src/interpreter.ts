@@ -87,12 +87,12 @@ import type {
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type {
   LoweredPackEntity,
   ResolvedPslModelRefs,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
 import {
-  DATABASE,
   deriveValueSetFromEntity,
   FOREIGN_KEY_INDEX_UNRESOLVED,
   isAuthoredIndexInput,

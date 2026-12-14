@@ -98,6 +98,8 @@ changes:
       `buildSqlAggregateDescriptorRegistry(descriptors, codecDescriptors)` from
       `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry` over a hand-written object —
       it settles the same registry the runtime does.
+
+      Prisma 8.0 no longer publishes `buildSqlAggregateDescriptorRegistry` on `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`: only the SQL family's own packages use it. A target contributes its aggregates as `types.aggregateDescriptors`, and the SQL runtime builds the registry from them.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       contains:
@@ -256,6 +258,8 @@ changes:
       prefix-shape test, `derivedCheckPrefixes` from `@prisma/orm-family-sql/schema-ir/naming`. An authored
       name that collides with a derived prefix shape is rejected at authoring with
       `CONTRACT.CHECK_NAME_RESERVED`.
+
+      Prisma 8.0 no longer publishes `derivedCheckPrefixes` on `@prisma/orm-family-sql/schema-ir/naming`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,tsx}"
       contains:
@@ -358,6 +362,8 @@ const context = {
   // …
 };
 ```
+
+Prisma 8.0 no longer publishes `buildSqlAggregateDescriptorRegistry` on `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`: only the SQL family's own packages use it. A target contributes its aggregates as `types.aggregateDescriptors`, and the SQL runtime builds the registry from them.
 
 Two distinct failures tell you which half is missing:
 

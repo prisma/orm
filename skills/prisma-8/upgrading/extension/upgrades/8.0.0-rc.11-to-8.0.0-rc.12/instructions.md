@@ -770,7 +770,7 @@ For integrations accepting both SQL and ORM callbacks, constrain the callback re
 
 ## `params-only-sql-facade-prepare`
 
-Find calls to `prepare(declaration, callback)` on clients created by the Postgres or SQLite facade (`@prisma/orm-postgres/runtime`, `@prisma/orm-sqlite/runtime`, or their `@prisma/orm-postgres/runtime` and `@prisma/orm-sqlite/runtime` counterparts). Resolve the receiver and callback rather than rewriting every method named `prepare`: native SQLite `database.prepare(sql)` and SQL runtime's existing params-only preparation are different APIs and must remain unchanged.
+Find calls to `prepare(declaration, callback)` on clients created by the Postgres or SQLite facade (`@prisma/orm-postgres/runtime` or `@prisma/orm-sqlite/runtime`). Resolve the receiver and callback rather than rewriting every method named `prepare`: native SQLite `database.prepare(sql)` and SQL runtime's existing params-only preparation are different APIs and must remain unchanged.
 
 Change callbacks from `(sql, params) => ...` to `(params) => ...`. Replace references bound to the removed `sql` callback argument with the same facade receiver's lexical `.sql` property. Preserve the params argument's name, declaration, SQL chain, row selection, filters and invocation target/options. For extracted callbacks, capture the same client in the enclosing scope; do not capture an invocation target or evaluate the callback twice. Update explicit callback type annotations to accept only the placeholder-params argument.
 
@@ -806,12 +806,9 @@ Review PostgreSQL extension codecs whose descriptors can be used by `CodecRef.ma
 
 ## `query-operation-types-move-to-the-postgres-target`
 
-The Postgres adapter no longer contributes query operations; the target does. Change the import:
+The Postgres adapter no longer contributes query operations; the target does. Change an import of `QueryOperationTypes` from the PostgreSQL adapter's `operation-types` module to the target's:
 
 ```ts
-// before
-import type { QueryOperationTypes } from '@prisma/orm-postgres/adapter/operation-types';
-// after
 import type { QueryOperationTypes } from '@prisma/orm-target-postgres/target/operation-types';
 ```
 

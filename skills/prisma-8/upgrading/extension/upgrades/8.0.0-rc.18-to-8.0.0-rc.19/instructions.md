@@ -47,6 +47,8 @@ changes:
   - id: activity-includes-client-activities
     summary: |
       `Activity` is `StatementActivity | TransactionActivity | ClientActivity`, and `ActivityEndedResult` includes `ClientActivityEnded`, in every program. A client activity's kind contains a hyphen, such as `orm-call`. A hook that narrows by ruling out `'transaction'` and then reads statement fields no longer compiles. Narrow by the kind you handle, such as `if (result.kind !== 'statement') return;`, and ignore kinds you do not know.
+
+      Prisma 8.0 publishes `ClientActivityEnded`, `TransactionActivity` and `TransactionEnded` on `@prisma/orm-framework/components/runtime` only; `@prisma/orm-family-sql/runtime` no longer re-exports them.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -1721,6 +1723,8 @@ authoring: {
 ```
 
 ## Contract types: one field type generic, and packs typed for `defineContract`
+
+In Prisma 8.0, build such a contract with your facade's `defineContract`, such as `@prisma/orm-postgres/contract-builder`. The SQL family's own `defineContract` on `@prisma/orm-family-sql/contract-ts/contract-builder` is no longer published.
 
 The emitted `contract.d.ts` of every family, and a contract built with `defineContract` in either family, now type their fields with one generic, `FieldTypesFromDomain` from `@prisma/orm-framework/contract/types`. A contract built with `defineContract` now has the same types as the `contract.d.ts` that `prisma contract emit` writes for it. The emitter reads a pack's codecs and descriptors at run time. A contract written in TypeScript has only the pack's types, so a pack states as types what the emitter derives. `QueryOperationTypesFunction` is exported from `@prisma/orm-family-sql/contract/types`, and `ParameterizedOutputTypesFunction` from `@prisma/orm-framework/contract/types`.
 

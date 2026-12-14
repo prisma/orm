@@ -117,7 +117,7 @@ changes:
   - id: mongo-runner-dependency-types-move-to-family
     summary: |
       `MongoRunnerDependencies` and `MarkerOperations` are exported from
-      `@prisma/orm-family-mongo/family/control-adapter` (`@prisma/orm-mongo/family/control-adapter`), no
+      `@prisma/orm-family-mongo/family/control-adapter`, no
       longer from `@prisma/orm-target-mongo/adapter/control` or `@prisma/orm-target-mongo/target/control` (the
       `adapter/control` and `target/control` subpaths of `@prisma/orm-mongo`).
     detection:
@@ -410,10 +410,10 @@ Rewrite each specifier. The exported names are unchanged.
 
 | Before | After |
 | --- | --- |
-| `@prisma/orm-mongo/adapter/<same four>` | `@prisma/orm-mongo/target/<same four>` |
+| `@prisma/orm-mongo/adapter/codec-ids` and `@prisma/orm-mongo/adapter/codec-types` | `@prisma/orm-mongo/target/codec-ids` and `@prisma/orm-mongo/target/codec-types` |
 | `@prisma/orm-target-mongo/adapter/<same four>` | `@prisma/orm-target-mongo/target/<same four>` |
 
-An extension outside this repository imports the published forms these rows give. Then re-sort the import block with the package's formatter (the new specifier sorts after `@prisma/orm-mongo-*`). A package that imports from `@prisma/orm-target-mongo/target` for the first time needs it in `dependencies`. A pack that emits a Mongo `contract.d.ts` re-emits it with `prisma contract emit`, or applies the same rewrite to the committed file; the contract JSON and hashes do not change.
+An extension outside this repository imports the published forms these rows give. Then re-sort the import block with the package's formatter. A package that imports from `@prisma/orm-target-mongo/target` for the first time needs it in `dependencies`. A pack that emits a Mongo `contract.d.ts` re-emits it with `prisma contract emit`, or applies the same rewrite to the committed file; the contract JSON and hashes do not change.
 
 `@prisma/orm-target-mongo/target/codecs` (`@prisma/orm-mongo/target/codecs`) also exports `mongoStandardCodecs` and `buildStandardCodecRegistry`, which the adapter used internally before.
 
@@ -436,7 +436,7 @@ Drop imports that are now unused and any family instance built only to pass as t
 
 ## `mongo-runner-dependency-types-move-to-family`
 
-Change the import of `MongoRunnerDependencies` or `MarkerOperations` to `@prisma/orm-mongo/family/control-adapter` (`@prisma/orm-family-mongo/family/control-adapter` inside this repository). The shapes are unchanged.
+Change the import of `MongoRunnerDependencies` or `MarkerOperations` to `@prisma/orm-family-mongo/family/control-adapter`. The shapes are unchanged. A later release renames `MarkerOperations` to `ContractSignatureOperations`.
 
 ## `mongo-control-adapter-creates-runner-dependencies`
 
