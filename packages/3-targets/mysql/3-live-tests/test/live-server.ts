@@ -1,10 +1,16 @@
 import type { MysqlDriverCreateOptions, MysqlRuntimeDriver } from '@internal/driver-mysql/runtime';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
-import type { ControlDriverDescriptor } from '@internal/framework-components/control';
+import type {
+  ContractSpace,
+  ControlDriverDescriptor,
+  MigrationRunnerFailure,
+} from '@internal/framework-components/control';
 import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
+import type { InstalledContractSpaceApplied } from '@internal/migration-tools/spaces';
 import type { MysqlClient, MysqlOptions } from '@internal/mysql/runtime';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import type { NoCollectionClasses } from '@internal/sql-orm-client';
+import type { Result } from '@internal/utils/result';
 import type { MysqlServerVariable } from '@repo/test-utils/mysql-database';
 import type { LiveContract, LiveTargetId } from '#live-types';
 
@@ -39,6 +45,12 @@ export interface LiveServer {
   readonly contract: LiveContract;
   readonly client: (options: LiveClientOptions) => LiveClient;
   readonly controlAdapter: () => SqlControlAdapter<LiveTargetId>;
+  /** The `_prisma` contract space the server's target carries: Prisma's own tables. */
+  readonly prismaSpace: ContractSpace;
+  /** Brings the `_prisma` space up to date on `driver`'s database, as every command that changes a database does first. */
+  readonly applyPrismaSpace: (
+    driver: SqlControlDriverInstance<LiveTargetId>,
+  ) => Promise<Result<InstalledContractSpaceApplied, MigrationRunnerFailure>>;
   readonly controlDriver: ControlDriverDescriptor<
     'sql',
     LiveTargetId,

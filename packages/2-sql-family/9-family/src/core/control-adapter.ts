@@ -185,7 +185,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   lockSignature(driver: SqlControlDriverInstance<TTarget>): Promise<void>;
 
   /**
-   * For a target whose DDL ends an open transaction: takes the signature lock outside any transaction, runs `work`, and releases the lock when `work` ends. `signSpaces` then creates the signature table inside `work`, under the lock, before the transaction that writes the signatures. Without it, `signSpaces` takes the lock with {@link lockSignature} and creates the signature table inside that transaction.
+   * For a target whose signature lock lives for the session, not the transaction: takes the lock outside any transaction, runs `work`, and releases the lock when `work` ends. `signSpaces` then writes the signatures in a transaction inside `work`. Without it, `signSpaces` takes the lock with {@link lockSignature} inside that transaction.
    */
   holdSignatureLock?<T>(
     driver: SqlControlDriverInstance<TTarget>,
@@ -214,20 +214,6 @@ export interface SqlControlAdapter<TTarget extends string = string>
     contract?: unknown,
     schema?: string,
   ): Promise<SqlSchemaIRNode>;
-
-  /**
-   * Ordered DDL queries that create the signature and ledger tables before a migration runner
-   * runs, on a target whose tables are not created by its Prisma space. A target with a Prisma
-   * space (PostgreSQL, SQLite) returns none.
-   */
-  bootstrapControlTableQueries(): readonly DdlNode[];
-
-  /**
-   * Ordered DDL queries that create the signature table for `sign`, without the ledger table, on a
-   * target whose tables are not created by its Prisma space. A target with a Prisma space
-   * (PostgreSQL, SQLite) returns none.
-   */
-  bootstrapSignQueries(): readonly DdlNode[];
 }
 
 /**

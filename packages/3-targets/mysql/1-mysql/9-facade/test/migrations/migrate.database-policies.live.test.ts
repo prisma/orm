@@ -21,7 +21,7 @@ import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
 import { frameworkComponents, loadExampleContract } from '../example-contract';
-import { controlStack, createAdapter, EVERY_CLASS } from './planner-harness';
+import { applyPrismaSpace, controlStack, createAdapter, EVERY_CLASS } from './planner-harness';
 
 const MIGRATE_ONLY: DatabasePolicies = {
   change: ['migrate'],
@@ -54,7 +54,9 @@ async function withDriver<T>(
 ): Promise<T> {
   const driver = await mysqlDriver.create(url);
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }
@@ -144,7 +146,7 @@ function selfEdgePlan(
 }
 
 async function recordedPolicies(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
-  return (await family.readSignature({ driver, space: 'app' }))?.meta['policies'];
+  return (await family.readDatabaseConfig({ driver })).policies;
 }
 
 async function ledgerLength(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
@@ -168,7 +170,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           recorded,
           later: later.ok,
           invariants: signature?.invariants,
-          kept: signature?.meta['policies'],
+          kept: await recordedPolicies(family, driver),
         }).toEqual({
           recorded: MIGRATE_ONLY,
           later: true,
@@ -319,7 +321,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
       withDriver(url, async (driver, family) => {
         await applyContract(family, driver);
         await driver.query(
-          `UPDATE \`_prisma_marker\` SET meta = '{"policies": "strict"}' WHERE space = 'app'`,
+          `INSERT INTO \`prisma_config\` (id, policies) VALUES (1, '"strict"') ON DUPLICATE KEY UPDATE policies = '"strict"'`,
         );
 
         await expect(

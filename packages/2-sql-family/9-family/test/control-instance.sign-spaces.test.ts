@@ -23,7 +23,6 @@ function createSignatureStore(
   initial: Record<string, StoredSignature>,
   options: {
     readonly casLosesOn?: string;
-    readonly bootstrapSql?: string;
     readonly holdsSignatureLockOutsideTransaction?: boolean;
     readonly recordedPolicies?: unknown;
   } = {},
@@ -38,10 +37,6 @@ function createSignatureStore(
     async readDatabaseConfig() {
       events.push('read config');
       return { policies: options.recordedPolicies };
-    },
-    bootstrapSignQueries: () => (options.bootstrapSql === undefined ? [] : [{}]),
-    async lowerToExecuteRequest() {
-      return { sql: options.bootstrapSql, params: [] };
     },
     async withTransaction<T>(_driver: unknown, fn: () => Promise<T>): Promise<T> {
       const snapshot = new Map(signatures);
@@ -440,48 +435,26 @@ describe('sql family signSpaces', () => {
     });
   });
 
-  it('takes the lock and creates the signature table inside the transaction that writes signatures', async () => {
-    const store = createSignatureStore(
-      {},
-      { bootstrapSql: 'CREATE TABLE IF NOT EXISTS signature' },
-    );
+  it('takes the lock inside the transaction that writes signatures, and creates no table', async () => {
+    const store = createSignatureStore({});
 
     await store.instance.signSpaces({
       driver: store.driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
     });
 
-    expect(store.events).toEqual([
-      'BEGIN',
-      'lock',
-      'CREATE TABLE IF NOT EXISTS signature',
-      'insert app',
-      'COMMIT',
-    ]);
+    expect(store.events).toEqual(['BEGIN', 'lock', 'insert app', 'COMMIT']);
   });
 
-  it('creates the signature table under a lock held outside the transaction when the adapter holds one', async () => {
-    const store = createSignatureStore(
-      {},
-      {
-        bootstrapSql: 'CREATE TABLE IF NOT EXISTS signature',
-        holdsSignatureLockOutsideTransaction: true,
-      },
-    );
+  it('writes the signatures under a lock held outside the transaction when the adapter holds one', async () => {
+    const store = createSignatureStore({}, { holdsSignatureLockOutsideTransaction: true });
 
     await store.instance.signSpaces({
       driver: store.driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
     });
 
-    expect(store.events).toEqual([
-      'hold lock',
-      'CREATE TABLE IF NOT EXISTS signature',
-      'BEGIN',
-      'insert app',
-      'COMMIT',
-      'release lock',
-    ]);
+    expect(store.events).toEqual(['hold lock', 'BEGIN', 'insert app', 'COMMIT', 'release lock']);
   });
 
   it('opens no transaction when there is no space to sign', async () => {

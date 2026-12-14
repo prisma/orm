@@ -1,7 +1,8 @@
-import mysqlDriver, { type MysqlControlDriver } from '@internal/driver-mysql/control';
+import mysqlDriver from '@internal/driver-mysql/control';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
+  storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import mysqlTarget from '@internal/target-mysql/runtime';
 import { acquireSignatureLock, releaseSignatureLock } from '@internal/target-mysql/signature-lock';
@@ -9,7 +10,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
-import { createAdapter } from './helpers';
+import { createAdapter, createPrismaTables } from './helpers';
 
 const MIGRATE_ONLY: DatabasePolicies = {
   change: ['migrate'],
@@ -18,13 +19,6 @@ const MIGRATE_ONLY: DatabasePolicies = {
     accessWidening: 'access-widening-forbidden',
   },
 };
-
-async function bootstrap(driver: MysqlControlDriver): Promise<void> {
-  const adapter = createAdapter();
-  for (const node of adapter.bootstrapControlTableQueries()) {
-    await driver.query((await adapter.lowerToExecuteRequest(node)).sql);
-  }
-}
 
 async function lockIsFree(url: string): Promise<boolean> {
   const other = await mysqlDriver.create(url);
@@ -42,24 +36,21 @@ async function lockIsFree(url: string): Promise<boolean> {
 describe('MysqlControlAdapter against a MySQL server', {
   timeout: timeouts.databaseOperation,
 }, () => {
-  it('creates the control tables, reads them back, and leaves them out of introspection', async () => {
+  it("reads Prisma's own tables back, and leaves them and the release candidates' out of introspection in any letter case", async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await mysqlDriver.create(url);
       try {
         expect(await adapter.readSignature(driver, 'app')).toBeNull();
-        for (const node of adapter.bootstrapControlTableQueries()) {
-          const { sql } = await adapter.lowerToExecuteRequest(node);
-          await driver.query(sql);
-          await driver.query(sql);
-        }
+        await createPrismaTables(driver);
+        await createPrismaTables(driver);
         expect(await adapter.readSignature(driver, 'app')).toBeNull();
         await driver.query(
-          'INSERT INTO `_prisma_marker` (core_hash, profile_hash, invariants) VALUES (?, ?, ?)',
-          ['sha256:core', 'sha256:profile', '["inv"]'],
+          'INSERT INTO `prisma_signatures` (space, core_hash, profile_hash, invariants) VALUES (?, ?, ?, ?)',
+          ['app', 'sha256:core', 'sha256:profile', '["inv"]'],
         );
         await driver.query(
-          'INSERT INTO `_prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
+          'INSERT INTO `prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
           ['app', 'init', 'sha256:m', 'sha256:core', '[{}]'],
         );
         expect(await adapter.readSignature(driver, 'app')).toMatchObject({
@@ -71,6 +62,8 @@ describe('MysqlControlAdapter against a MySQL server', {
         expect(await adapter.readLedger(driver)).toMatchObject([
           { space: 'app', migrationName: 'init', to: 'sha256:core', operationCount: 1 },
         ]);
+        await driver.query('CREATE TABLE `_prisma_marker` (id int)');
+        await driver.query('CREATE TABLE `PRISMA_LEDGER` (id int)');
         expect(Object.keys((await adapter.introspect(driver)).tables)).toEqual([]);
       } finally {
         await driver.close();
@@ -85,16 +78,14 @@ describe('MysqlControlAdapter against a MySQL server', {
         ...ifDefined('sessionSettings', mysqlTarget.sessionSettings),
       });
       try {
-        for (const node of adapter.bootstrapControlTableQueries()) {
-          await driver.query((await adapter.lowerToExecuteRequest(node)).sql);
-        }
+        await createPrismaTables(driver);
         const before = Date.now() - 1000;
-        await driver.query('INSERT INTO `_prisma_marker` (core_hash, profile_hash) VALUES (?, ?)', [
-          'sha256:core',
-          'sha256:profile',
-        ]);
         await driver.query(
-          'INSERT INTO `_prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
+          'INSERT INTO `prisma_signatures` (space, core_hash, profile_hash) VALUES (?, ?, ?)',
+          ['app', 'sha256:core', 'sha256:profile'],
+        );
+        await driver.query(
+          'INSERT INTO `prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
           ['app', 'init', 'sha256:m', 'sha256:core', '[]'],
         );
         const after = Date.now() + 1000;
@@ -167,7 +158,7 @@ describe('MysqlControlAdapter against a MySQL server', {
       const adapter = createAdapter();
       const driver = await mysqlDriver.create(url);
       try {
-        await bootstrap(driver);
+        await createPrismaTables(driver);
         await adapter.insertSignature(driver, 'ext', {
           storageHash: 'sha256:e1',
           profileHash: 'p',
@@ -221,20 +212,21 @@ describe('MysqlControlAdapter against a MySQL server', {
     });
   });
 
-  it('records database policies in meta, and later signature writes without them leave meta', async () => {
+  it('records database policies in prisma_config, and later signature writes without them leave them', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await mysqlDriver.create(url);
       try {
-        await bootstrap(driver);
+        await createPrismaTables(driver);
         await adapter.initSignature(driver, 'app', {
           storageHash: 'sha256:a1',
           profileHash: 'p',
           databasePolicies: MIGRATE_ONLY,
         });
-        const recorded = (await adapter.readSignature(driver, 'app'))?.meta;
+        const policies = async () => (await adapter.readDatabaseConfig(driver)).policies;
+        const recorded = await policies();
         await adapter.initSignature(driver, 'app', { storageHash: 'sha256:a2', profileHash: 'p' });
-        const afterUpsert = (await adapter.readSignature(driver, 'app'))?.meta;
+        const afterUpsert = await policies();
         await adapter.withTransaction(driver, () =>
           adapter.updateSignature(driver, 'app', 'sha256:a2', {
             storageHash: 'sha256:a3',
@@ -242,7 +234,7 @@ describe('MysqlControlAdapter against a MySQL server', {
             invariants: ['inv'],
           }),
         );
-        const afterSwap = (await adapter.readSignature(driver, 'app'))?.meta;
+        const afterSwap = await policies();
         await adapter.withTransaction(driver, () =>
           adapter.updateSignature(driver, 'app', 'sha256:a3', {
             storageHash: 'sha256:a4',
@@ -250,29 +242,21 @@ describe('MysqlControlAdapter against a MySQL server', {
             databasePolicies: DEFAULT_DATABASE_POLICIES,
           }),
         );
-        await adapter.initSignature(driver, 'ext', {
-          storageHash: 'sha256:e1',
-          profileHash: 'p',
-          databasePolicies: MIGRATE_ONLY,
-        });
-        await adapter.initSignature(driver, 'ext', {
-          storageHash: 'sha256:e2',
-          profileHash: 'p',
-          databasePolicies: DEFAULT_DATABASE_POLICIES,
-        });
+        const replaced = await policies();
+        await driver.query("DELETE FROM `prisma_signatures` WHERE space = 'app'");
 
         expect({
           recorded,
           afterUpsert,
           afterSwap,
-          replaced: (await adapter.readSignature(driver, 'app'))?.meta,
-          replacedByUpsert: (await adapter.readSignature(driver, 'ext'))?.meta,
+          replaced,
+          afterSignatureDeleted: await policies(),
         }).toEqual({
-          recorded: { policies: MIGRATE_ONLY },
-          afterUpsert: { policies: MIGRATE_ONLY },
-          afterSwap: { policies: MIGRATE_ONLY },
-          replaced: { policies: DEFAULT_DATABASE_POLICIES },
-          replacedByUpsert: { policies: DEFAULT_DATABASE_POLICIES },
+          recorded: storedDatabasePolicies(MIGRATE_ONLY),
+          afterUpsert: storedDatabasePolicies(MIGRATE_ONLY),
+          afterSwap: storedDatabasePolicies(MIGRATE_ONLY),
+          replaced: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES),
+          afterSignatureDeleted: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES),
         });
       } finally {
         await driver.close();
