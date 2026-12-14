@@ -330,6 +330,11 @@ describe('FilterEvaluator', () => {
       expect(() => evaluate(filter, { name: 'alice' })).toThrow(/Unsupported.*\$regex/);
     });
 
+    it('throws for an unsupported operator even when its path reaches no value through an array', () => {
+      const filter = MongoFieldFilter.of('options.pipeline.$lookup.from', '$regex', 'x');
+      expect(() => evaluate(filter, { options: { pipeline: [] } })).toThrow(/Unsupported.*\$regex/);
+    });
+
     it('raises MIGRATION.OPERATION_UNSUPPORTED as a structured error', () => {
       const filter = MongoFieldFilter.of('name', '$regex', 'alice');
       let caught: unknown;

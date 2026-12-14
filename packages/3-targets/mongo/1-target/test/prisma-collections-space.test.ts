@@ -394,9 +394,9 @@ describe("the first migration of the MongoDB target's _prisma space", () => {
       description.includes("is the project's own"),
     );
 
-    expect(projectCollectionChecks.map(({ object }) => object)).toEqual(
-      Object.values(PRISMA_COLLECTION_NAMES).map((name) => `collection "${name}"`),
-    );
+    expect(
+      projectCollectionChecks.map((check) => ('object' in check ? check.object : undefined)),
+    ).toEqual(Object.values(PRISMA_COLLECTION_NAMES).map((name) => `collection "${name}"`));
     for (const { description } of projectCollectionChecks) {
       expect(description).toContain('so the database is unchanged.');
       expect(description).toContain('If no model maps to the collection, rename it with db.');

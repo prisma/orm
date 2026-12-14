@@ -34,7 +34,7 @@ export function reservedCollectionSummary(collection: string): string {
  */
 export function reservedCollectionWhy(name: string, mappedBefore: boolean | undefined): string {
   const reserved = `Prisma keeps its own records in the collections ${Object.values(PRISMA_COLLECTION_NAMES).join(', ')}, and the release candidates of Prisma 8 kept them in ${RELEASE_CANDIDATE_COLLECTION_NAME}. A project's own collection never takes one of these names, so that Prisma's collections are never mixed with it. This command has changed none of the project's collections.`;
-  const throughMigration = `rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, and not by hand, which would leave the contract signature at a collection that no longer exists; a database that records no contract signature for the application may have it renamed by hand`;
+  const throughMigration = `rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, and not by hand, which would leave the contract signature at a collection that no longer exists; a database that records no contract signature for the contract space whose model maps to it may have it renamed by hand`;
   const byHand = `rename it by hand first, with db.${name}.renameCollection(<new name>)`;
   const remap =
     'map the model to another collection name in the contract, emit the contract, and run the command again';

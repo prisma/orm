@@ -105,7 +105,7 @@ const listCollections = new ListCollectionsCommand();
 const named = (name: string): MongoFilterExpr => MongoFieldFilter.eq('name', name);
 
 const projectCollectionRename = (name: string): string =>
-  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.${name}.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.${name}.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
 
 const noCollection = (
   description: string,
@@ -278,6 +278,32 @@ const signatureMatch: Document = { type: { $exists: false }, _id: { $ne: PRISMA_
 const ledgerMatch: Document = { type: 'ledger' };
 const policiesMatch: Document = { _id: APPLICATION_SPACE, 'meta.policies': { $exists: true } };
 
+/** What each copy must leave: checked after the copy, and again before `_prisma_migrations` is dropped. */
+const ledgerCopied = {
+  description: `Every ledger entry of collection "${RELEASE_CANDIDATE_COLLECTION}" must have its copy, of the same _id, in "prisma_ledger".`,
+  source: notCopied(ledgerMatch, 'prisma_ledger'),
+};
+const signaturesCopied = {
+  description: `Every contract signature of collection "${RELEASE_CANDIDATE_COLLECTION}" but one of the space "${PRISMA_SPACE}", whose document in "prisma_signatures" only the runner writes, must have its copy, of the same _id and with the same hashes and invariants, in "prisma_signatures".`,
+  source: notCopiedAsTheyAre(
+    signatureMatch,
+    { from: 'prisma_signatures', localField: '_id', foreignField: '_id' },
+    {
+      storageHash: '$storageHash',
+      profileHash: '$profileHash',
+      invariants: { $ifNull: ['$invariants', []] },
+    },
+  ),
+};
+const policiesCopied = {
+  description: `When the application's contract signature in collection "${RELEASE_CANDIDATE_COLLECTION}" records policies, "prisma_config" must hold the same policies.`,
+  source: notCopiedAsTheyAre(
+    policiesMatch,
+    { from: 'prisma_config', pipeline: [{ $match: { _id: 1 } }] },
+    { policies: '$meta.policies' },
+  ),
+};
+
 export default class M extends Migration {
   override describe() {
     return {
@@ -417,8 +443,8 @@ export default class M extends Migration {
           appliedAt: 1,
         },
         whenMatched: 'keepExisting',
-        copied: notCopied(ledgerMatch, 'prisma_ledger'),
-        copiedDescription: `Every ledger entry of collection "${RELEASE_CANDIDATE_COLLECTION}" must have its copy, of the same _id, in "prisma_ledger".`,
+        copied: ledgerCopied.source,
+        copiedDescription: ledgerCopied.description,
       }),
       moveOperation({
         id: '_prisma.move-signatures',
@@ -433,16 +459,8 @@ export default class M extends Migration {
           updatedAt: { $ifNull: ['$updatedAt', '$$NOW'] },
         },
         whenMatched: 'replace',
-        copied: notCopiedAsTheyAre(
-          signatureMatch,
-          { from: 'prisma_signatures', localField: '_id', foreignField: '_id' },
-          {
-            storageHash: '$storageHash',
-            profileHash: '$profileHash',
-            invariants: { $ifNull: ['$invariants', []] },
-          },
-        ),
-        copiedDescription: `Every contract signature of collection "${RELEASE_CANDIDATE_COLLECTION}" but one of the space "${PRISMA_SPACE}", whose document in "prisma_signatures" only the runner writes, must have its copy, of the same _id and with the same hashes and invariants, in "prisma_signatures".`,
+        copied: signaturesCopied.source,
+        copiedDescription: signaturesCopied.description,
       }),
       moveOperation({
         id: '_prisma.move-policies',
@@ -451,18 +469,21 @@ export default class M extends Migration {
         match: policiesMatch,
         project: { _id: { $literal: 1 }, policies: '$meta.policies' },
         whenMatched: 'replace',
-        copied: notCopiedAsTheyAre(
-          policiesMatch,
-          { from: 'prisma_config', pipeline: [{ $match: { _id: 1 } }] },
-          { policies: '$meta.policies' },
-        ),
-        copiedDescription: `When the application's contract signature in collection "${RELEASE_CANDIDATE_COLLECTION}" records policies, "prisma_config" must hold the same policies.`,
+        copied: policiesCopied.source,
+        copiedDescription: policiesCopied.description,
       }),
       {
         id: '_prisma.drop-release-candidate-collection',
         label: `Drop collection "${RELEASE_CANDIDATE_COLLECTION}"`,
         operationClass: 'destructive',
-        precheck: [],
+        precheck: [ledgerCopied, signaturesCopied, policiesCopied].map(
+          ({ description, source }): MongoMigrationCheck => ({
+            description: `${description} Prisma drops collection "${RELEASE_CANDIDATE_COLLECTION}" only then, since a document a release candidate's command wrote after it was copied would be lost with it. Stop every command of a release candidate, then run the command again: it copies what is left.`,
+            source,
+            filter: MongoExistsExpr.exists('_id'),
+            expect: 'notExists',
+          }),
+        ),
         execute: [
           {
             description: `drop collection "${RELEASE_CANDIDATE_COLLECTION}"`,

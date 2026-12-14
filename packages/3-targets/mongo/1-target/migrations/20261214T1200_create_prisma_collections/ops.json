@@ -526,7 +526,7 @@
         "object": "collection \"prisma_ledger\""
       },
       {
-        "description": "Collection \"prisma_signatures\", when it exists, must have a validator that declares \"_id\", \"storageHash\" and \"profileHash\" as strings and \"invariants\" as an array, because Prisma reads its records through those fields, so a collection \"prisma_signatures\" without them is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_signatures.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "description": "Collection \"prisma_signatures\", when it exists, must have a validator that declares \"_id\", \"storageHash\" and \"profileHash\" as strings and \"invariants\" as an array, because Prisma reads its records through those fields, so a collection \"prisma_signatures\" without them is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_signatures.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },
@@ -577,7 +577,7 @@
         "object": "collection \"prisma_signatures\""
       },
       {
-        "description": "Collection \"prisma_config\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_config\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_config.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "description": "Collection \"prisma_config\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_config\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_config.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },
@@ -635,7 +635,7 @@
         "object": "collection \"prisma_config\""
       },
       {
-        "description": "Collection \"prisma_ledger\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_ledger\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_ledger.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "description": "Collection \"prisma_ledger\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_ledger\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_ledger.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },
@@ -1265,7 +1265,212 @@
     "id": "_prisma.drop-release-candidate-collection",
     "label": "Drop collection \"_prisma_migrations\"",
     "operationClass": "destructive",
-    "precheck": [],
+    "precheck": [
+      {
+        "description": "Every ledger entry of collection \"_prisma_migrations\" must have its copy, of the same _id, in \"prisma_ledger\". Prisma drops collection \"_prisma_migrations\" only then, since a document a release candidate's command wrote after it was copied would be lost with it. Stop every command of a release candidate, then run the command again: it copies what is left.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "type": "ledger"
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_ledger",
+                  "localField": "_id",
+                  "foreignField": "_id",
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "copy": {
+                    "$size": 0
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      },
+      {
+        "description": "Every contract signature of collection \"_prisma_migrations\" but one of the space \"_prisma\", whose document in \"prisma_signatures\" only the runner writes, must have its copy, of the same _id and with the same hashes and invariants, in \"prisma_signatures\". Prisma drops collection \"_prisma_migrations\" only then, since a document a release candidate's command wrote after it was copied would be lost with it. Stop every command of a release candidate, then run the command again: it copies what is left.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "type": {
+                    "$exists": false
+                  },
+                  "_id": {
+                    "$ne": "_prisma"
+                  }
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_signatures",
+                  "localField": "_id",
+                  "foreignField": "_id",
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.storageHash", "$storageHash"]
+                          },
+                          {
+                            "$ne": ["$$copy.profileHash", "$profileHash"]
+                          },
+                          {
+                            "$ne": [
+                              "$$copy.invariants",
+                              {
+                                "$ifNull": ["$invariants", []]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      },
+      {
+        "description": "When the application's contract signature in collection \"_prisma_migrations\" records policies, \"prisma_config\" must hold the same policies. Prisma drops collection \"_prisma_migrations\" only then, since a document a release candidate's command wrote after it was copied would be lost with it. Stop every command of a release candidate, then run the command again: it copies what is left.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "_id": "app",
+                  "meta.policies": {
+                    "$exists": true
+                  }
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_config",
+                  "pipeline": [
+                    {
+                      "$match": {
+                        "_id": 1
+                      }
+                    }
+                  ],
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.policies", "$meta.policies"]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ],
     "execute": [
       {
         "description": "drop collection \"_prisma_migrations\"",

@@ -48,6 +48,24 @@ function valuesAt(
   };
 }
 
+const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
+  '$eq',
+  '$ne',
+  '$gt',
+  '$gte',
+  '$lt',
+  '$lte',
+  '$in',
+]);
+
+function unsupportedOperator(op: string) {
+  return mongoTargetError(
+    'MIGRATION.OPERATION_UNSUPPORTED',
+    `Unsupported filter operator in migration check: ${op}`,
+    { meta: { operator: op } },
+  );
+}
+
 function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boolean {
   switch (op) {
     case '$eq':
@@ -105,11 +123,7 @@ function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boo
     case '$in':
       return Array.isArray(expected) && expected.some((v) => deepEqual(actual, v));
     default:
-      throw mongoTargetError(
-        'MIGRATION.OPERATION_UNSUPPORTED',
-        `Unsupported filter operator in migration check: ${op}`,
-        { meta: { operator: op } },
-      );
+      throw unsupportedOperator(op);
   }
 }
 
@@ -129,6 +143,7 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   field(expr: MongoFieldFilter): boolean {
+    if (!SUPPORTED_FIELD_OPERATORS.has(expr.op)) throw unsupportedOperator(expr.op);
     const { values, throughArray } = valuesAt(this.doc, expr.field);
     if (!throughArray) return evaluateFieldOp(expr.op, values[0], expr.value);
     return expr.op === '$ne'

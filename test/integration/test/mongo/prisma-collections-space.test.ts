@@ -326,7 +326,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     expect(after['prisma_signatures']).toEqual(
       expect.arrayContaining([...(before['prisma_signatures'] ?? [])]),
     );
-    expect(after['prisma_ledger']).toHaveLength((before['prisma_ledger'] ?? []).length + 1);
+    expect(after['prisma_ledger']).toEqual(before['prisma_ledger']);
   });
 
   it("records no policies when the application's signature records none", async () => {
@@ -599,6 +599,87 @@ describe("applying the MongoDB target's _prisma contract space", {
       } as Document);
 
       await expectStopsNaming(`"${RELEASE_CANDIDATE}"`);
+    });
+
+    it("before dropping _prisma_migrations, on a ledger entry a release candidate's command wrote after the copy", async () => {
+      await createReleaseCandidateCollection();
+      await db.collection('late_ledger_entry').insertOne({
+        _id: new ObjectId(),
+        type: 'ledger',
+        space: 'app',
+        from: 'x',
+        to: 'y',
+        migrationName: '003_late',
+        migrationHash: 'late',
+        operations: [],
+        appliedAt,
+      } as Document);
+      const operations = firstMigrationOps.filter(
+        (op) => op.id !== '_prisma.drop-release-candidate-collection',
+      );
+      const drop = firstMigrationOps.find(
+        (op) => op.id === '_prisma.drop-release-candidate-collection',
+      );
+      const lateWrite = {
+        id: 'test.late-write',
+        label: "Write a ledger entry as a release candidate's command would",
+        operationClass: 'data',
+        name: 'test.late-write',
+        precheck: [],
+        run: [
+          {
+            collection: 'late_ledger_entry',
+            command: {
+              kind: 'rawAggregate',
+              collection: 'late_ledger_entry',
+              pipeline: [{ $merge: { into: RELEASE_CANDIDATE } }],
+            },
+            meta: { target: 'mongo', storageHash: '', lane: 'mongo-raw' },
+          },
+        ],
+        postcheck: [],
+      };
+
+      const result = await mongoTargetDescriptor.migrations.createRunner(familyInstance).execute({
+        driver,
+        perSpaceOptions: [
+          {
+            space: PRISMA_SPACE_ID,
+            plan: {
+              targetId: 'mongo',
+              spaceId: PRISMA_SPACE_ID,
+              origin: null,
+              destination: { storageHash: headHash },
+              operations: [...operations, lateWrite, drop] as never,
+            },
+            driver,
+            destinationContract: familyInstance.deserializeContract(contractSpace.contractJson),
+            policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
+            frameworkComponents: [],
+            migrationEdges: [
+              {
+                dirName: firstMigration,
+                migrationHash: 'late',
+                from: EMPTY_CONTRACT_HASH,
+                to: headHash,
+                operationCount: operations.length + 2,
+              },
+            ],
+            strictVerification: false,
+          },
+        ],
+      });
+
+      expect({
+        result: result.ok ? 'ok' : result.failure.code,
+        lateEntryKept: await db
+          .collection(RELEASE_CANDIDATE)
+          .countDocuments({ migrationName: '003_late' }),
+      }).toEqual({ result: 'MIGRATION.PRECHECK_FAILED', lateEntryKept: 1 });
+      expect((await apply()).ok).toBe(true);
+      expect(
+        await db.collection('prisma_ledger').countDocuments({ migrationName: '003_late' }),
+      ).toBe(1);
     });
 
     it('on a view that reads from _prisma_migrations', async () => {
