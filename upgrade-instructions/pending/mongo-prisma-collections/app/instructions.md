@@ -74,7 +74,7 @@ Before step 1, find out which databases this release has already started to move
 - **Ownership:** the form only shows that Prisma created `prisma_signatures` when the project has no collection of those names of its own. `prisma_config` and `prisma_ledger` are taken as Prisma's only with the exact validators Prisma creates them with. If the project might have one, ask the user whose it is before running any command against that database again.
 - **Never the earlier release** against a database whose move has started, or whose state or ownership is unknown: see the warning about rolling back above.
 - **A move that stopped part way** is finished by running this release's command against that database again, once ownership is settled.
-- **If any database has started to move,** stop before step 3 and tell the user which ones. The rename migration of step 3 would reach them with the next deploy, and there the collection of that name is Prisma's own, which it would rename; the user decides how those databases skip it.
+- **If any database has started to move,** stop before step 3 and tell the user which ones. The rename migration of step 3 would reach them with the next deploy, and there the collection of that name may now hold Prisma's records, which it would rename. A started move does not show who owns the collection, so the user settles that for each of those databases and decides how they skip the rename.
 - **Once every database is known not to have moved,** run steps 1 to 6 against every database.
 
 1. Keep, or put back, the Prisma release the project used before, and run steps 2 to 4 with it.
