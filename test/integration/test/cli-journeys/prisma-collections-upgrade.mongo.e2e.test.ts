@@ -77,7 +77,15 @@ async function emitContract(ctx: JourneyContext, fixture: string): Promise<void>
 
 /** Puts the application's signature, with migrate-only policies, and its ledger entries back into `_prisma_migrations`, as a release candidate keeps them, and drops Prisma's collections. */
 async function asReleaseCandidateLeftIt(db: Db): Promise<void> {
-  const app = await db.collection<{ _id: string }>('prisma_signatures').findOne({ _id: 'app' });
+  const app = await db
+    .collection<{
+      _id: string;
+      storageHash: string;
+      profileHash: string;
+      updatedAt: Date;
+      invariants: readonly string[];
+    }>('prisma_signatures')
+    .findOne({ _id: 'app' });
   const ledger = await db
     .collection('prisma_ledger')
     .find({ space: { $ne: PRISMA_SPACE_ID } })
@@ -87,14 +95,14 @@ async function asReleaseCandidateLeftIt(db: Db): Promise<void> {
     {
       _id: 'app',
       space: 'app',
-      storageHash: app?.['storageHash'],
-      profileHash: app?.['profileHash'],
+      storageHash: app?.storageHash,
+      profileHash: app?.profileHash,
       contractJson: null,
       canonicalVersion: null,
-      updatedAt: app?.['updatedAt'],
+      updatedAt: app?.updatedAt,
       appTag: null,
       meta: { policies: MIGRATE_ONLY },
-      invariants: app?.['invariants'],
+      invariants: app?.invariants,
     },
     ...ledger.map((entry) => ({
       ...entry,
