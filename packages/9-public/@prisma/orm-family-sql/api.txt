@@ -4817,21 +4817,20 @@
 ./runtime: class PreparedStatementImpl, required method query(target: RuntimeScope, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class PreparedStatementImpl<Params, Row> implements PreparedStatement<Params, Row>, LoweredPreparedStatement
 ./runtime: class SqlRuntimeBase, constructor(options: RuntimeOptions<TContract>)
-./runtime: class SqlRuntimeBase, protected required method acquireRawConnection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<SqlConnection>
+./runtime: class SqlRuntimeBase, protected required method ea_acquireRawConnection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<SqlConnection>
 ./runtime: class SqlRuntimeBase, protected required method ea_beginTransactionOn(connection: SqlConnection, owner: Ea_TransactionStartTarget, parent: ActivityParent | undefined, options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>
 ./runtime: class SqlRuntimeBase, protected required method ea_connectionActivitySource(connection: SqlConnection, owner: () => Ea_TransactionStartTarget): ActivitySource
 ./runtime: class SqlRuntimeBase, protected required method ea_connectionRoute(connection: SqlConnection, owner: Ea_TransactionStartTarget): ActivityRoute
+./runtime: class SqlRuntimeBase, protected required method ea_executeStatisticsAgainstQueryable(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, queryable: SqlQueryable, options?: ActivityExecuteOptions): Promise<SqlStatementStats>
+./runtime: class SqlRuntimeBase, protected required method ea_planContentHashFor(plan: HashablePlan, scope: ActivityRoute['scope'], parent: ActivityParent | undefined): Promise<string>
+./runtime: class SqlRuntimeBase, protected required method ea_queryAgainstQueryable<Row>(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, queryable: SqlQueryable, options?: ActivityExecuteOptions): AsyncIterableResult<Row>
+./runtime: class SqlRuntimeBase, protected required method ea_runPreparedExecuteAgainstQueryable<P>(ps: PreparedExecutionImpl<P>, userParams: unknown, queryable: SqlQueryable, options?: ActivityExecuteOptions): Promise<SqlStatementStats>
+./runtime: class SqlRuntimeBase, protected required method ea_runPreparedQueryAgainstQueryable<P, Row>(ps: PreparedStatementImpl<P, Row>, userParams: unknown, queryable: SqlQueryable, options?: ActivityExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, protected required method ea_startActivityOnRoute<K extends ClientActivityKind>(route: ActivityRoute, activity: StartActivity<K>, parent: ActivityParent | undefined): Promise<ActivityHandle<K>>
-./runtime: class SqlRuntimeBase, protected required method executeStatisticsAgainstQueryable(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, queryable: SqlQueryable, options?: ActivityExecuteOptions): Promise<SqlStatementStats>
 ./runtime: class SqlRuntimeBase, protected required method getListDecoder(): ListDecoder
 ./runtime: class SqlRuntimeBase, protected required method lower(plan: SqlQueryPlan, ctx: SqlCodecCallContext): Promise<SqlExecutionPlan>
-./runtime: class SqlRuntimeBase, protected required method planContentHashFor(plan: HashablePlan, scope: ActivityRoute['scope'], parent: ActivityParent | undefined): Promise<string>
-./runtime: class SqlRuntimeBase, protected required method queryAgainstQueryable<Row>(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, queryable: SqlQueryable, options?: ActivityExecuteOptions): AsyncIterableResult<Row>
-./runtime: class SqlRuntimeBase, protected required method queryableRoute(queryable: SqlQueryable, scope: ActivityRoute['scope'], parent: () => ActivityParent | undefined, options: Pick<ActivityRoute, 'runtimeWork' | 'transaction'>): ActivityRoute
 ./runtime: class SqlRuntimeBase, protected required method runDriver(exec: SqlExecutionPlan): AsyncIterable<Record<string, unknown>>
 ./runtime: class SqlRuntimeBase, protected required method runExecute(exec: SqlExecutionPlan): Promise<SqlStatementStats>
-./runtime: class SqlRuntimeBase, protected required method runPreparedExecuteAgainstQueryable<P>(ps: PreparedExecutionImpl<P>, userParams: unknown, queryable: SqlQueryable, options?: ActivityExecuteOptions): Promise<SqlStatementStats>
-./runtime: class SqlRuntimeBase, protected required method runPreparedQueryAgainstQueryable<P, Row>(ps: PreparedStatementImpl<P, Row>, userParams: unknown, queryable: SqlQueryable, options?: ActivityExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, readonly required property [activitySource]: ActivitySource
 ./runtime: class SqlRuntimeBase, required method [ea_preparedStatementExecute]<Params>(ps: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
 ./runtime: class SqlRuntimeBase, required method [ea_preparedStatementQuery]<Params, Row>(ps: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>

@@ -100,6 +100,13 @@ changes:
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:postgres|mysql|mariadb|sqlite)/orm-client['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:createCollectionTables|createPreparedRowQuery|createModelAccessor|NumericFieldNames|emptyState)(?![\\w$])"
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:postgres|mysql|mariadb|sqlite)/relational-core/ast['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:refuseReservedResultColumn|SqlCodecInstanceContext|PreparedExecuteRequest|isAggregateProjection|collectTableSources|isOrderByDirection|aggregateFnNames|checkLimitOffset|lockIncompatible|lockWaitPolicyOf|sqlVarcharColumn|sqlVarcharDecode|sqlVarcharEncode|AnyOperationArg|LockWaitRequest|AnyInsertValue|frozenCodecRef|isOrderByNulls|sqlFloatColumn|sqlFloatDecode|sqlFloatEncode|whereExprKinds|isAggregateFn|queryAstKinds|sqlCharColumn|sqlCharDecode|sqlCharEncode|sqlTextColumn|sqlTextDecode|sqlTextEncode|LockConflict|sqlIntColumn|sqlIntDecode|sqlIntEncode|sqlRawColumn|isWhereExpr|isQueryAst|TableRef|compact)(?![\\w$])"
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:postgres|mysql|mariadb|sqlite)/family-runtime['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:RuntimeParameterizedCodecDescriptor|validateCodecRegistryCompleteness|listParameterElementsMayBeNull|validateContractCodecMappings|ContractSignatureReadResult|ContractSignatureReader|RuntimeFamilyAdapter|ClientActivityEnded|TransactionActivity|lazyActivitySource|TransactionEnded|extractCodecIds|lowerSqlPlan)(?![\\w$])"
+  - id: sql-runtime-seam-early-access
+    summary: |
+      Six protected members of `SqlRuntimeBase` from `@prisma/orm-family-sql/runtime` take the Early Access prefix, because only the Supabase extension's runtime uses them: `acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` are now `ea_acquireRawConnection` and so on. `queryableRoute`, which no subclass used, is private.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - "(?<![\\w$])(?:runPreparedExecuteAgainstQueryable|executeStatisticsAgainstQueryable|runPreparedQueryAgainstQueryable|queryAgainstQueryable|acquireRawConnection|planContentHashFor|queryableRoute)\\s*[<(]"
 ---
 
 # `@prisma/orm-family-sql` publishes only the names extensions use
@@ -178,3 +185,18 @@ Some of these names have a published way to do the same thing:
 ### Each facade's forwarded paths
 
 The PostgreSQL, MySQL, MariaDB and SQLite facades forward `@prisma/orm-family-sql/builder/runtime`, `builder/types`, `runtime` (as `family-runtime`), `family/control`, `orm-client` and `relational-core/ast` whole, so the matching facade path loses the same names: `@prisma/orm-postgres/relational-core/ast` no longer exports what `@prisma/orm-family-sql/relational-core/ast` no longer exports, and so on.
+
+## `sql-runtime-seam-early-access`
+
+A SQL target or extension that subclasses `SqlRuntimeBase` renames each call or override of these protected members. Only the Supabase extension's runtime uses them, so they are Early Access and may change in a minor release; a target that does not run statements on its own sessions needs none of them.
+
+| Before | After |
+| --- | --- |
+| `acquireRawConnection` | `ea_acquireRawConnection` |
+| `queryAgainstQueryable` | `ea_queryAgainstQueryable` |
+| `executeStatisticsAgainstQueryable` | `ea_executeStatisticsAgainstQueryable` |
+| `runPreparedQueryAgainstQueryable` | `ea_runPreparedQueryAgainstQueryable` |
+| `runPreparedExecuteAgainstQueryable` | `ea_runPreparedExecuteAgainstQueryable` |
+| `planContentHashFor` | `ea_planContentHashFor` |
+
+`queryableRoute` is private; build a route for a held connection with `ea_connectionRoute`.
