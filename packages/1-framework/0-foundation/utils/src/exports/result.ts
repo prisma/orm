@@ -1,2 +1,6 @@
 export type { NotOk, Ok, Result } from '../result';
-export { and, notOk, ok, okVoid, or } from '../result';
+export {
+  notOk,
+  ok,
+  okVoid,
+} from '../result';

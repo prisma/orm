@@ -1,4 +1,4 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import type {
   ContractSignatureReadResult,
   SqlConnection,

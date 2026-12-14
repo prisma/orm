@@ -101,9 +101,7 @@ export type {
 } from '../shared/number-classifier';
 export {
   createNumberClassifier,
-  isNumeralText,
   signedRange,
-  storedNumeralText,
 } from '../shared/number-classifier';
 export { numeralText } from '../shared/numeral-text';
 export {
@@ -113,7 +111,6 @@ export {
   renderTsLiteral,
 } from '../shared/render-ts-literal';
 export {
-  CONTRACT_CODEC_DESCRIPTOR_MISSING,
   codecForRef,
   materializeCodec,
   resolveCodecDescriptorOrThrow,

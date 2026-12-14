@@ -16,6 +16,8 @@ import {
   checkSpacesDatabaseCapabilities,
   convertedColumnOf,
   keepRowsEdit,
+  prismaTablesMissingSummary,
+  prismaTablesMissingWhy,
   type RequiredColumn,
   removalsOfMigration,
   requiredColumnOf,
@@ -54,9 +56,9 @@ import { postgresDatabaseCapabilitiesNotProvided } from '../database-capabilitie
 import { postgresError } from '../errors';
 import {
   PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_MISSING_WHY,
+  PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
-  prismaTablesMissingSummary,
+  prismaTableLocation,
   qualifiedPrismaTable,
 } from '../prisma-tables';
 import { postgresCapabilitiesByVersion } from '../server-version';
@@ -488,10 +490,14 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     );
     const missing = found.rows.map((row) => row.table);
     if (missing.length === 0) return okVoid();
-    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
-      why: PRISMA_TABLES_MISSING_WHY,
-      meta: { signatureLocation: this.family.signatureLocation },
-    });
+    return runnerFailure(
+      'MIGRATION.PRISMA_TABLES_MISSING',
+      prismaTablesMissingSummary(missing.map(prismaTableLocation)),
+      {
+        why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
+        meta: { signatureLocation: this.family.signatureLocation },
+      },
+    );
   }
 
   private async runExpectationSteps(

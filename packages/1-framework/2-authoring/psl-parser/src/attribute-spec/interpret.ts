@@ -1,6 +1,7 @@
 import type { PslSpan } from '@internal/framework-components/psl-ast';
 import { blindCast } from '@internal/utils/casts';
-import { and, notOk, ok, okVoid, type Result } from '@internal/utils/result';
+import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
+import { and } from '@internal/utils/result-combinators';
 import { diagnosticSource, type PslDiagnostic } from '../diagnostic';
 import { nodePslSpan } from '../resolve';
 import type { FieldAttributeAst, ModelAttributeAst } from '../syntax/ast/attributes';

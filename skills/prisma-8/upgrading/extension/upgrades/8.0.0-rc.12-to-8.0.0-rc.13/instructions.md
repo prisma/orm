@@ -41,6 +41,8 @@ changes:
       the SQL family's `family/control` subpath to the framework's `components/authoring`, and
       `timestampNowControlDescriptor` moved to `components/control`. `temporalCodecPresetWithPrecision`
       and `temporalStringAuthoringPresets` stay in `family/control`.
+
+      Prisma 8.0 no longer publishes `timestampNowControlDescriptor`: write `{ id: TIMESTAMP_NOW_GENERATOR_ID }` where the extension called it, importing `TIMESTAMP_NOW_GENERATOR_ID` from `@prisma/orm-framework/components/authoring`, not `components/control`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -264,8 +266,9 @@ import {
   temporalAuthoringPresets,
   temporalCodecPreset,
 } from '@prisma/orm-framework/components/authoring';
-import { timestampNowControlDescriptor } from '@prisma/orm-framework/components/control';
 ```
+
+Prisma 8.0 no longer publishes `timestampNowControlDescriptor`. It returned `{ id: TIMESTAMP_NOW_GENERATOR_ID }`; write that object where the extension called it, with `TIMESTAMP_NOW_GENERATOR_ID` imported from `@prisma/orm-framework/components/authoring` as above, not from `components/control`.
 
 The same applies to the `family/control` subpaths of `@prisma/orm-postgres` and `@prisma/orm-sqlite` (move to their `components/authoring` and `components/control` subpaths), and to `@internal/family-sql/control` (move to `@internal/framework-components/authoring` and `@internal/framework-components/control`, published as the `components/authoring` and `components/control` subpaths of `@prisma/orm-framework`). Keep importing `temporalCodecPresetWithPrecision` and `temporalStringAuthoringPresets` from `family/control`.
 

@@ -6,9 +6,8 @@ export type {
 export {
   buildNamespacedEntities,
   buildSingleNamespaceView,
-  promoteBuiltinKinds,
 } from '../ir/contract-view';
-export { domainElementCoordinates } from '../ir/domain';
+
 export type { AnyEntityKindDescriptor, EntityKindDescriptor } from '../ir/entity-kind';
 export { hydrateNamespaceEntities } from '../ir/entity-kind';
 export type { IRNode } from '../ir/ir-node';

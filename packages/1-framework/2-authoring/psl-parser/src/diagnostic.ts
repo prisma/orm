@@ -1,6 +1,5 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
-import { InvariantError } from '@internal/utils/invariant-error';
 import type { PslSources, Range } from './source-file';
 import type { SyntaxNode } from './syntax/red';
 
@@ -33,19 +32,6 @@ export function diagnosticSource(sources: PslSources, node: SyntaxNode): Diagnos
           : sourceFile.pslSpanToRange(span);
       return { filename: sourceFile.filename, range };
     },
-  };
-}
-
-export function diagnosticFromSpan(
-  diagnostic: Pick<ContractSourceDiagnostic, 'code' | 'message' | 'span' | 'data'>,
-  source: DiagnosticSource,
-): PslDiagnostic {
-  if (diagnostic.span === undefined) throw new InvariantError('Owned PSL diagnostic has no span');
-  return {
-    code: diagnostic.code,
-    message: diagnostic.message,
-    ...source.at(diagnostic.span),
-    ...(diagnostic.data === undefined ? {} : { data: diagnostic.data }),
   };
 }
 

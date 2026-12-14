@@ -758,12 +758,6 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "AggregateInputMatch",
-      "status": "input",
-      "reason": "An aggregate descriptor a pack contributes declares it; aggregate resolution reads it."
-    },
-    {
-      "package": "@prisma/orm-framework",
       "type": "AggregateOutputCodec",
       "status": "input",
       "reason": "An aggregate descriptor a pack contributes declares it; emission reads it."
@@ -1301,6 +1295,18 @@
       "type": "IdentifierArgType",
       "status": "input",
       "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "PrismaTableName",
+      "status": "input",
+      "reason": "The names of the tables MySQL and MariaDB keep Prisma's own records in. A caller passes them where a table of Prisma's is named; a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "ReleaseCandidateTableName",
+      "status": "closed",
+      "reason": "The names of the tables the release candidates of Prisma 8 kept Prisma's own records in on MySQL and MariaDB. Those releases have shipped, so the set is fixed: no later release adds a name to it."
     },
     {
       "package": "@prisma/orm-target-sqlite",

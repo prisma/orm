@@ -52,12 +52,12 @@ The release candidates of Prisma 8 are published and keep the names they had. A 
 | Where | Release candidates | From `8.0.0` |
 | --- | --- | --- |
 | PostgreSQL schema | `prisma_contract`, holding `marker`, `ledger`, `contract` | `prisma`, holding `signatures`, `config`, `ledger`, `contract` |
-| SQLite and MySQL tables | `_prisma_marker`, `_prisma_ledger` | `prisma_signatures`, `prisma_config`, `prisma_ledger` |
+| SQLite, MySQL and MariaDB tables | `_prisma_marker`, `_prisma_ledger` | `prisma_signatures`, `prisma_config`, `prisma_ledger` |
 | MongoDB collection | `_prisma_migrations` | `prisma_signatures`, `prisma_config`, `prisma_ledger` |
 | Temporary names while a migration swaps enum values or storage names | `prisma_swap`, `prisma_swap_<name>` | unchanged; nothing is stored |
 | Column aliases in queries the ORM client generates | `__prisma_distinct_rn`, `__prisma_page_rn`, `__prisma_aggregate`, `__prisma_parent_key_…`, `__prisma_polymorphic_discriminator`, `__prisma_combine__…` | `prisma_…`; they are never stored and never seen by a user |
 
-PostgreSQL and SQLite follow this table today. MySQL, MariaDB, MongoDB and the query aliases move in later changes of the same project; this section says so until they have.
+PostgreSQL, SQLite, MySQL and MariaDB follow this table today. MongoDB and the query aliases move in later changes of the same project; this section says so until they have.
 
 ## Prisma 7's `_prisma_migrations` table
 

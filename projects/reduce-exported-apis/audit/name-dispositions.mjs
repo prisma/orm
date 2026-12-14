@@ -1,0 +1,237 @@
+// Decisions about names that the census cannot make. `build-name-audit.mjs` applies them before the tests of the slice contract.
+// Each key is `<published path>#<name>`; each value gives a decision (`keep`, `remove` or `ea`) and the reason the table shows.
+
+/** Names the five tests decide wrongly, each with the reason the table shows. */
+export const nameOverrides = {
+  // Names only below-GA packages of ours use. Rule 3 keeps each one GA when an outside author of that kind of package would need it, and gives it the Early Access prefix when it exists only for a seam of the one package that uses it; none of these is such a seam.
+  '@prisma/orm-framework/components/authoring#AuthoringAttributeSpecContributions': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): the shape in which any family contributes its model and field attribute specs',
+  },
+  '@prisma/orm-framework/components/authoring#DiscriminatorFieldRefusal': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): why a discriminator field was refused, which any family that reads `@@discriminator` reports',
+  },
+  '@prisma/orm-framework/components/authoring#DiscriminatorVariantRefusal': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): why a discriminator variant was refused, which any family that reads `@@base` reports',
+  },
+  '@prisma/orm-framework/components/authoring#EnumBlockSite': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): where an enum block was written, which any family needs to report a problem with one of its members',
+  },
+  '@prisma/orm-framework/components/authoring#EnumMemberProblem': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): the problems an enum member can have, which any family that stores enums reports',
+  },
+  '@prisma/orm-framework/components/authoring#enumMemberProblemDiagnostic': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): turns an enum member problem into the PSL diagnostic every family reports for it',
+  },
+  '@prisma/orm-framework/components/codec#DataTypeParamsProblem': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): a refused set of data type parameters, which any family that checks type parameters reports',
+  },
+  '@prisma/orm-framework/components/codec#isIntegerIn': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB target): checks a value against an integer range, which any target with bounded integer codecs needs',
+  },
+  '@prisma/orm-framework/components/codec#isoDateStringText': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB and SQLite targets): reads a date stored as ISO text, which any target that stores dates as text needs',
+  },
+  '@prisma/orm-framework/components/codec#requireValueOf': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): checks a written value has the data type a codec expects, which any family reading values needs',
+  },
+  '@prisma/orm-framework/components/control#DATABASE_POLICIES_META_KEY': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family and the MongoDB and MySQL targets): the key under which a migration stores its database policies, which every target that records policies writes; upgrade guides also name it',
+  },
+  '@prisma/orm-framework/components/control#FailedCheck': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB target): a precheck or postcheck that failed, which any target that runs migration checks reports',
+  },
+  '@prisma/orm-framework/components/control#ResolvedFieldBackfillStatement': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB target): a resolved backfill statement of a migration, which any target that backfills a field plans',
+  },
+  '@prisma/orm-framework/components/control#ResolvedFieldConvertStatement': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB target): a resolved convert statement of a migration, which any target that changes a field type plans',
+  },
+  '@prisma/orm-framework/components/psl-ast#namespacePslExtensionBlocks': {
+    decision: 'keep',
+    reason:
+      "3, below-GA packages only (the Supabase extension): reads a namespace's extension blocks from the PSL syntax tree; our PSL printer uses it too, so it is a general helper for any tool that walks a schema, not a seam of Supabase",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslNamedTypeDeclaration': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the Supabase extension): a node of the PSL syntax tree that `PslTypesBlock` holds; any tool that reads or writes a `types` block names it, so it is part of the tree, not a seam of Supabase',
+  },
+  '@prisma/orm-framework/components/runtime#RuntimeStatementStats': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): the statistics a runtime reports for a statement, which any family runtime fills in',
+  },
+  '@prisma/orm-framework/contract-authoring#enumMemberError': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): the error for an enum member a codec cannot store, which any family authoring enums raises',
+  },
+  '@prisma/orm-framework/contract/enum-accessor#EnumMemberCodecFor': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): the codec lookup the enum accessors take, which any family that builds enum accessors passes',
+  },
+  '@prisma/orm-framework/errors/execution#parseSignatureRowSafely': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB, MySQL and SQLite targets): reads the signature row a target stores in the database, which every target does',
+  },
+  '@prisma/orm-framework/psl-parser#int': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): an attribute argument type, one of the combinators any family or extension declares its attribute specs with',
+  },
+  '@prisma/orm-framework/psl-parser#json': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): an attribute argument type, one of the combinators any family or extension declares its attribute specs with',
+  },
+  '@prisma/orm-framework/psl-parser#num': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): an attribute argument type, one of the combinators any family or extension declares its attribute specs with',
+  },
+  '@prisma/orm-framework/psl-parser#UnsupportedAttribute': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): an attribute a family does not support, which any family reports',
+  },
+  '@prisma/orm-framework/psl-parser/interpret#consumeInvalidFkPairing': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB family): part of reading relations from PSL, which any family that interprets relations does',
+  },
+  '@prisma/orm-framework/ts-render#tsArraySource': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the SQLite target): writes an array as TypeScript source, which any target that generates code needs',
+  },
+  '@prisma/orm-framework/ts-render#tsQuotedTextSource': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the SQLite target): writes text as a quoted TypeScript string, which any target that generates code needs',
+  },
+  '@prisma/orm-framework/type-implementations/boolean#booleanFromInteger': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MySQL and SQLite targets): reads a boolean stored as an integer, which any target without a boolean column type needs',
+  },
+  '@prisma/orm-framework/type-implementations/boolean#integerFromBoolean': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MySQL and SQLite targets): stores a boolean as an integer, which any target without a boolean column type needs',
+  },
+  '@prisma/orm-framework/type-implementations/date#dateOfThisRealm': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB target): makes a date from another JavaScript realm usable, which any driver that hands back such dates needs',
+  },
+  '@prisma/orm-framework/type-implementations/date#hasDigitsBelow': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MySQL target): checks the precision of a written time, which any target with a fixed time precision needs',
+  },
+  '@prisma/orm-framework/type-implementations/date#withoutZerosBelowAMillisecond': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB and SQLite targets): normalises a time written below a millisecond, which any target that stores milliseconds needs',
+  },
+  '@prisma/orm-framework/type-implementations/date#withThreeFractionDigits': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB and SQLite targets): writes a time with millisecond precision, which any target that stores milliseconds needs',
+  },
+  '@prisma/orm-framework/type-implementations/decimal#decimalTextWithoutExponent': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB target): writes a decimal without an exponent, which any target that stores decimals as text needs',
+  },
+  '@prisma/orm-framework/type-implementations/decimal#decimalTextWithoutLeadingZeros': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB target): normalises decimal text, which any target that stores decimals as text needs',
+  },
+  '@prisma/orm-framework/type-implementations/duration#ISO_DURATION_AS_WRITTEN': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB, MySQL and SQLite targets): the syntax of an ISO duration, which any target that stores durations as text reads',
+  },
+  '@prisma/orm-framework/type-implementations/json#findNonJsonValue': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB and MySQL targets): finds the part of a value JSON cannot hold, which any target with a JSON codec reports',
+  },
+  '@prisma/orm-framework/type-implementations/now#INSTANT_STRING_NOW_GENERATOR_ID': {
+    decision: 'keep',
+    reason:
+      '3, below-GA packages only (the MongoDB, MySQL and SQLite targets): the id of the generator for the current time as text, which any target that stores times as text uses',
+  },
+  // Decisions the census gets wrong for other reasons.
+  '@prisma/orm-framework/components/authoring#unknownTypeChoiceArgumentMessage': {
+    decision: 'keep',
+    reason:
+      "kept for the build: the Postgres facade bundles a copy of psl-parser's `interpret` module, which imports it, so the facade's build needs it on a published path; the plan makes the facade depend on psl-parser normally before 8.0 so it can go",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslDefaultValue': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      "no test holds: its only user was psl-parser's entrypoint, which re-exported it and stops publishing it too",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslDefaultFunctionValue': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      "no test holds: its only user was psl-parser's entrypoint, which re-exported it and stops publishing it too",
+  },
+  '@prisma/orm-framework/components/psl-ast#PslDefaultLiteralValue': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      "no test holds: its only user was psl-parser's entrypoint, which re-exported it and stops publishing it too",
+  },
+  '@prisma/orm-framework/ts-render#JsonValue': {
+    decision: 'remove',
+    reason:
+      "no test holds: the declarations that name `JsonValue` import the one on `utils/json` or `contract/types`, and the census, which reads words, cannot tell them from ts-render's own",
+  },
+  '@prisma/orm-framework/ts-render#JsonObject': {
+    decision: 'remove',
+    reason:
+      "no test holds: the declarations that name `JsonObject` import the one on `utils/json`, and the census, which reads words, cannot tell it from ts-render's own",
+  },
+};
+
+/**
+ * An `export *` of a whole path by another package's entrypoint, such as a facade's `contract-types` module re-exporting `@internal/contract/types`, does not by itself keep every name on the path.
+ * It passes the names on, so a name an application, a generated file or a document imports through it counts for the name, as a facade's forwarded path does. Counting the re-export itself as a use would keep every name of the path whatever its users, which is what this slice exists to judge.
+ */
+export const wholesaleReexportKeeps = false;

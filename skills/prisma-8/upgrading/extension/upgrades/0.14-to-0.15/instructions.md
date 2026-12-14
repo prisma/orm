@@ -205,6 +205,8 @@ changes:
       constructs a `SchemaDiff` by hand, update both call sites to the single-list shape —
       concatenate the old two lists into one, in the same order, if you need to reproduce prior
       combined output.
+
+      Prisma 8.0 no longer publishes the `SchemaDiff` class. Keep the issues as a `SchemaDiffIssue[]` and filter that array where the code called `.filter()`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       contains:
