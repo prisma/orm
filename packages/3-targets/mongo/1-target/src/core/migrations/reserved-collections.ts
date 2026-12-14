@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import { isPrismaSpace } from '@internal/framework-components/control';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import {
   isReservedCollectionName,
   PRISMA_COLLECTION_NAMES,
@@ -19,4 +20,4 @@ export function reservedCollectionSummary(collection: string): string {
   return `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`;
 }
 
-export const RESERVED_COLLECTION_WHY = `Prisma keeps its own records in the collections ${Object.values(PRISMA_COLLECTION_NAMES).join(', ')}, and the release candidates of Prisma 8 kept them in ${RELEASE_CANDIDATE_COLLECTION_NAME}. A project's own collection never takes one of these names, so that Prisma's collections are never mixed with it. Map the model to another collection name in the contract, emit the contract, and run the command again. If the database already has a collection of that name holding the project's documents, rename it to the new name first, with db.<collection>.renameCollection(<new name>).`;
+export const RESERVED_COLLECTION_WHY = `Prisma keeps its own records in the collections ${Object.values(PRISMA_COLLECTION_NAMES).join(', ')}, and the release candidates of Prisma 8 kept them in ${RELEASE_CANDIDATE_COLLECTION_NAME}. A project's own collection never takes one of these names, so that Prisma's collections are never mixed with it. The database is unchanged. Map the model to another collection name in the contract, emit the contract, and run the command again. If a database already has a collection of that name holding the project's documents, do not rename it by hand, which would leave the contract signature at a collection that no longer exists: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say.`;

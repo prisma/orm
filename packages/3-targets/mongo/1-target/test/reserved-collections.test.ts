@@ -64,7 +64,9 @@ describe("collections of Prisma's names in a contract", () => {
           expect.objectContaining({
             kind: 'unsupportedOperation',
             summary: `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`,
-            why: expect.stringContaining('renameCollection'),
+            why: expect.stringMatching(
+              /The database is unchanged\..*do not rename it by hand.*upgrade instructions at https:/,
+            ),
           }),
         ],
       });

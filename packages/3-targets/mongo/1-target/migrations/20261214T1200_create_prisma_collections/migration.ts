@@ -102,6 +102,9 @@ const listCollections = new ListCollectionsCommand();
 
 const named = (name: string): MongoFilterExpr => MongoFieldFilter.eq('name', name);
 
+const projectCollectionRename = (name: string): string =>
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.${name}.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions say, then upgrade and run the command again.`;
+
 const noCollection = (
   description: string,
   object: string,
@@ -303,7 +306,7 @@ export default class M extends Migration {
             ),
           ),
           noCollection(
-            `Collection "prisma_signatures", when it exists, must have a validator that declares "_id", "storageHash" and "profileHash" as strings and "invariants" as an array, because Prisma reads its records through those fields, so a collection "prisma_signatures" without them is the project's own. Rename it with db.prisma_signatures.renameCollection(<other name>), change the contract and every other place that names it, then run the command again.`,
+            `Collection "prisma_signatures", when it exists, must have a validator that declares "_id", "storageHash" and "profileHash" as strings and "invariants" as an array, because Prisma reads its records through those fields, so a collection "prisma_signatures" without them is the project's own. ${projectCollectionRename('prisma_signatures')}`,
             'collection "prisma_signatures"',
             MongoAndExpr.of([
               named('prisma_signatures'),
@@ -328,7 +331,7 @@ export default class M extends Migration {
             .filter(({ name }) => name !== 'prisma_signatures')
             .map(({ name, jsonSchema }) =>
               noCollection(
-                `Collection "${name}", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection "${name}" with another validator, or none, is the project's own. Rename it with db.${name}.renameCollection(<other name>), change the contract and every other place that names it, then run the command again.`,
+                `Collection "${name}", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection "${name}" with another validator, or none, is the project's own. ${projectCollectionRename(name)}`,
                 `collection "${name}"`,
                 MongoAndExpr.of([
                   named(name),

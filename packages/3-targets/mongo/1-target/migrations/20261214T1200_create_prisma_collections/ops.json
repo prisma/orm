@@ -275,7 +275,7 @@
         "object": "collection \"prisma_ledger\""
       },
       {
-        "description": "Collection \"prisma_signatures\", when it exists, must have a validator that declares \"_id\", \"storageHash\" and \"profileHash\" as strings and \"invariants\" as an array, because Prisma reads its records through those fields, so a collection \"prisma_signatures\" without them is the project's own. Rename it with db.prisma_signatures.renameCollection(<other name>), change the contract and every other place that names it, then run the command again.",
+        "description": "Collection \"prisma_signatures\", when it exists, must have a validator that declares \"_id\", \"storageHash\" and \"profileHash\" as strings and \"invariants\" as an array, because Prisma reads its records through those fields, so a collection \"prisma_signatures\" without them is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_signatures.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },
@@ -326,7 +326,7 @@
         "object": "collection \"prisma_signatures\""
       },
       {
-        "description": "Collection \"prisma_config\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_config\" with another validator, or none, is the project's own. Rename it with db.prisma_config.renameCollection(<other name>), change the contract and every other place that names it, then run the command again.",
+        "description": "Collection \"prisma_config\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_config\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_config.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },
@@ -384,7 +384,7 @@
         "object": "collection \"prisma_config\""
       },
       {
-        "description": "Collection \"prisma_ledger\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_ledger\" with another validator, or none, is the project's own. Rename it with db.prisma_ledger.renameCollection(<other name>), change the contract and every other place that names it, then run the command again.",
+        "description": "Collection \"prisma_ledger\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_ledger\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_ledger.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },

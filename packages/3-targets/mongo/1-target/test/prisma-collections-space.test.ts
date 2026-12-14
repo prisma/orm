@@ -388,6 +388,22 @@ describe("the first migration of the MongoDB target's _prisma space", () => {
     ]);
   });
 
+  it("tells the owner of a project's own collection of one of Prisma's names that the database is unchanged, and to rename it by hand only when no model maps to it", () => {
+    const checks = ops.find(({ id }) => id === '_prisma.check-collections-are-prisma-collections');
+    const projectCollectionChecks = (checks?.precheck ?? []).filter(({ description }) =>
+      description.includes("is the project's own"),
+    );
+
+    expect(projectCollectionChecks.map(({ object }) => object)).toEqual(
+      Object.values(PRISMA_COLLECTION_NAMES).map((name) => `collection "${name}"`),
+    );
+    for (const { description } of projectCollectionChecks) {
+      expect(description).toContain('so the database is unchanged.');
+      expect(description).toContain('If no model maps to the collection, rename it with db.');
+      expect(description).toContain('If a model maps to it, do not rename it by hand');
+    }
+  });
+
   it.each(Object.values(PRISMA_COLLECTION_NAMES))(
     'creates %s with the validator the contract derives',
     (collection) => {
