@@ -122,7 +122,7 @@ MongoDB needs no "cannot tell" case like MySQL's. On MySQL that case serves a ro
 Operation 3 above, one precheck per condition, each with a message that names the collection and says what to do (rename it with `db.<name>.renameCollection(...)`, change the contract and every other place that names it, run the command again):
 
 - None of the three names is a view (MongoDB gives views and collections names from one set).
-- `prisma_signatures`, when it exists, has a validator that declares `_id`, `storageHash`, `profileHash` (strings) and `invariants` (array) and requires them. That is how a later release's form of the collection is still taken as Prisma's: within the major, a later release may add fields, but never change these.
+- `prisma_signatures`, when it exists, has a validator that declares `_id`, `storageHash`, `profileHash` (strings) and `invariants` (array). That is how a later release's form of the collection is still taken as Prisma's: within Prisma 8, a later migration of the space may add indexes and optional validator properties (an earlier release still writes documents without them), and nothing else.
 - `prisma_config` and `prisma_ledger`, when they exist, have exactly the validator the first migration creates (including `validationLevel` and `validationAction`). As ADR 339 says for MySQL, no collection vouches for another: a run that stopped once it created `prisma_signatures` must not take a project's own `prisma_config` as Prisma's. The same consequence follows as on MySQL: before a later release changes `prisma_config`'s or `prisma_ledger`'s validator, the MongoDB runner must write the Prisma space's document after each migration of the space, and a unit test of the space fails while any migration after the first names either collection.
 
 A project's own `prisma_config` with no validator, or another validator, or any documents under another validator, stops the command here with nothing changed. An empty collection with exactly Prisma's validator is adopted; that cannot happen by accident.
@@ -237,3 +237,14 @@ Built on 2026-12-14. The plan held; these are the places the code differs from i
 - **`PrismaCollectionName` is not exported.** Nothing outside the target needs the type, and an exported union of names would have to be declared as a value set.
 - **Code that runs the MongoDB runner or signs directly** now has to apply the Prisma space first, as on the SQL targets. The examples' tests do it through the published `applyInstalledContractSpace`; the integration tests create the three collections as the first migration does. The app and extension upgrade instructions say so.
 - **Introspection hides the four names exactly**, since MongoDB compares collection names by case.
+
+## What the first review changed
+
+Reviewed on 2026-12-14 (`wip/review-code/branch-mongo-prisma-space/`). What changed, and why:
+
+- **Crossing writes are reported.** Without a lock, a run that wrote a signature and a run that wrote only policies could both succeed, a result no serial order gives. Each side now reads the other's document again after its own write and reports `MIGRATION.CONCURRENT_CHANGE`; `db sign`, which runs no operations, puts back the signatures it moved. On MongoDB a race is reported, not prevented, and ADRs 190 and 320 say so.
+- **What a later migration may change** is pinned by the space's test, which judges a migration by the change to the space's contract and the commands it runs: indexes and optional validator properties may be added, nothing else. MongoDB's planner classes a validator change as widening, so the operations' classes cannot be the test.
+- **A failed attempt at the move.** An error thrown by the Prisma space's own migration says to run the command again, and one a concurrent first command causes is a concurrent change. The signatures and policies are copied again when their copy differs from its source, so a release candidate's tool that runs between two attempts loses nothing; this is safe because nothing of this release writes those documents while `_prisma_migrations` is there.
+- **The first migration's check** also requires a ledger entry's `_id` to be an ObjectId, which `prisma_ledger` requires.
+- **The missing-collections error** is built as the SQL family builds its own, from the target's locations, and the adapter refuses a first signature while the collections are missing.
+- **Not done, waiting on a permission:** the renames of `ContractSignatureOperations` to `PrismaCollectionOperations` (with the runner field `prismaCollectionOps`) and of `MongoLedgerEntryWrite` to `LedgerEntryInsert`, and making the planner's `spaceId` required. Each is a mechanical edit across many files, which the session's permission rules refused.
