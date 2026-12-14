@@ -2,12 +2,14 @@ import { MongoControlDriver } from '@internal/driver-mongo/control';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
+  PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
 import { timeouts } from '@repo/test-utils';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, type Document, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MongoControlAdapterImpl } from '../src/exports/control';
+import { createPrismaCollections } from './prisma-collections-fixture';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -30,7 +32,7 @@ beforeAll(async () => {
   });
   client = new MongoClient(replSet.getUri());
   await client.connect();
-  db = client.db('signature_policies_test');
+  db = client.db('database_config_test');
   driver = new MongoControlDriver(db, client);
 }, timeouts.spinUpMongoMemoryServer);
 
@@ -40,91 +42,73 @@ afterAll(async () => {
 }, timeouts.spinUpMongoMemoryServer);
 
 beforeEach(async () => {
-  await db.collection('_prisma_migrations').deleteMany({});
+  await db.dropDatabase();
+  await createPrismaCollections(db);
 });
+
+async function storePolicies(policies: unknown): Promise<void> {
+  await db.collection('prisma_config').insertOne({ _id: 1, policies } as Document);
+}
 
 describe("the database's config", { timeout: timeouts.databaseOperation }, () => {
-  it("names the application space's signature as where the policies are recorded", () => {
-    expect(controlAdapter.databaseConfigLocation).toBe(
-      "the application space's contract signature in _prisma_migrations",
-    );
+  it('names prisma_config as where the policies are recorded', () => {
+    expect(controlAdapter.databaseConfigLocation).toBe('the collection prisma_config');
   });
 
-  it("is read from the application space's signature", async () => {
-    await controlAdapter.initSignature(driver, 'app', {
-      storageHash: 'a1',
-      profileHash: 'p',
-      databasePolicies: MIGRATE_ONLY,
+  it('is read from the one document of prisma_config', async () => {
+    await storePolicies({ change: ['migrate'] });
+
+    expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({
+      policies: { change: ['migrate'] },
     });
-    await controlAdapter.initSignature(driver, 'audit', { storageHash: 'b1', profileHash: 'p' });
-
-    expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: MIGRATE_ONLY });
   });
 
-  it('records no policies when there is no application signature', async () => {
-    await controlAdapter.initSignature(driver, 'audit', { storageHash: 'b1', profileHash: 'p' });
-
+  it('records no policies when prisma_config has no document', async () => {
     expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: undefined });
+  });
+
+  it("is not reset by deleting the application space's signature", async () => {
+    await controlAdapter.initSignature(driver, 'app', { storageHash: 'a1', profileHash: 'p' });
+    await storePolicies({ change: ['migrate'] });
+    await db.collection('prisma_signatures').deleteOne({ _id: 'app' } as Document);
+
+    expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({
+      policies: { change: ['migrate'] },
+    });
+  });
+
+  it("is not blocked by a corrupt application space's signature", async () => {
+    await db
+      .collection('prisma_signatures')
+      .insertOne({ _id: 'app', storageHash: 1 } as Document, { bypassDocumentValidation: true });
+    await storePolicies({ change: ['migrate'] });
+
+    expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({
+      policies: { change: ['migrate'] },
+    });
   });
 });
 
-describe('database policies in the signature', { timeout: timeouts.databaseOperation }, () => {
-  it('initSignature records them in meta.policies', async () => {
-    await controlAdapter.initSignature(driver, 'app', {
-      storageHash: 'a1',
-      profileHash: 'p',
-      databasePolicies: MIGRATE_ONLY,
-    });
+describe('recordDatabasePolicies', { timeout: timeouts.databaseOperation }, () => {
+  it('records the policies in their stored form, given none to check', async () => {
+    expect(await controlAdapter.recordDatabasePolicies(driver, MIGRATE_ONLY, undefined)).toBe(true);
+    await controlAdapter.recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES, undefined);
 
-    expect((await controlAdapter.readSignature(driver, 'app'))?.meta).toEqual({
-      policies: MIGRATE_ONLY,
-    });
+    expect(await db.collection('prisma_config').find({}).toArray()).toEqual([
+      {
+        _id: 1,
+        policies: {
+          change: ['migrate', 'reconcile'],
+          dataProtection: {
+            dataLoss: 'data-loss-with-consent',
+            accessWidening: 'access-widening-with-consent',
+          },
+        },
+      },
+    ]);
   });
 
-  it('updateSignature without policies leaves meta as it was', async () => {
-    await controlAdapter.initSignature(driver, 'app', {
-      storageHash: 'a1',
-      profileHash: 'p',
-      databasePolicies: MIGRATE_ONLY,
-    });
-
-    await controlAdapter.updateSignature(driver, 'app', 'a1', {
-      storageHash: 'a2',
-      profileHash: 'p',
-      invariants: ['inv'],
-    });
-
-    const signature = await controlAdapter.readSignature(driver, 'app');
-    expect({ storageHash: signature?.storageHash, meta: signature?.meta }).toEqual({
-      storageHash: 'a2',
-      meta: { policies: MIGRATE_ONLY },
-    });
-  });
-
-  it('updateSignature with policies replaces them and keeps other meta keys', async () => {
-    await db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: 'app',
-      space: 'app',
-      storageHash: 'a1',
-      profileHash: 'p',
-      updatedAt: new Date(),
-      meta: { policies: MIGRATE_ONLY, note: 'kept' },
-      invariants: [],
-    });
-
-    const swapped = await controlAdapter.updateSignature(driver, 'app', 'a1', {
-      storageHash: 'a2',
-      profileHash: 'p',
-      databasePolicies: DEFAULT_DATABASE_POLICIES,
-    });
-
-    expect({ swapped, meta: (await controlAdapter.readSignature(driver, 'app'))?.meta }).toEqual({
-      swapped: true,
-      meta: { policies: DEFAULT_DATABASE_POLICIES, note: 'kept' },
-    });
-  });
-
-  describe('updateSignature given the policies the caller checked', () => {
+  describe('given the policies the caller checked', () => {
     const RECONCILE_FIRST = {
       change: ['reconcile', 'migrate'],
       dataProtection: {
@@ -133,21 +117,12 @@ describe('database policies in the signature', { timeout: timeouts.databaseOpera
       },
     };
 
-    async function swapWithStored(
-      meta: Record<string, unknown>,
+    async function recordWithStored(
+      stored: { readonly policies: unknown } | undefined,
       held: DatabasePolicies,
     ): Promise<boolean> {
-      await controlAdapter.initSignature(driver, 'app', { storageHash: 'a1', profileHash: 'p' });
-      await db
-        .collection<{ _id: string }>('_prisma_migrations')
-        .updateOne({ _id: 'app' }, { $set: { meta } });
-      return controlAdapter.updateSignature(
-        driver,
-        'app',
-        'a1',
-        { storageHash: 'a2', profileHash: 'p' },
-        held,
-      );
+      if (stored !== undefined) await storePolicies(stored.policies);
+      return controlAdapter.recordDatabasePolicies(driver, MIGRATE_ONLY, held);
     }
 
     it.each([
@@ -170,20 +145,31 @@ describe('database policies in the signature', { timeout: timeouts.databaseOpera
         { policies: RECONCILE_FIRST },
         DEFAULT_DATABASE_POLICIES,
       ],
-      ['no policies, when the defaults were checked', {}, DEFAULT_DATABASE_POLICIES],
+      ['no document, when the defaults were checked', undefined, DEFAULT_DATABASE_POLICIES],
+      ['no settings, when the defaults were checked', { policies: {} }, DEFAULT_DATABASE_POLICIES],
       [
         'only the settings that differ from the defaults',
         { policies: { change: ['migrate'] } },
         { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
       ],
-    ] as const)('swaps when the signature stores %s', async (_name, meta, held) => {
-      expect(await swapWithStored(meta, held)).toBe(true);
+    ] as const)('records them when prisma_config stores %s', async (_name, stored, held) => {
+      expect(await recordWithStored(stored, held)).toBe(true);
+      expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({
+        policies: {
+          change: ['migrate'],
+          dataProtection: {
+            dataLoss: 'data-loss-forbidden',
+            accessWidening: 'access-widening-forbidden',
+          },
+        },
+      });
     });
 
     it.each([
       ['other settings', { policies: MIGRATE_ONLY }, DEFAULT_DATABASE_POLICIES],
-      ['no policies, when others were checked', {}, MIGRATE_ONLY],
+      ['no document, when others were checked', undefined, MIGRATE_ONLY],
       ['policies that are not an object', { policies: 'strict' }, DEFAULT_DATABASE_POLICIES],
+      ['policies stored as null', { policies: null }, DEFAULT_DATABASE_POLICIES],
       [
         'data protection that is not an object',
         { policies: { dataProtection: 'x' } },
@@ -204,8 +190,116 @@ describe('database policies in the signature', { timeout: timeouts.databaseOpera
         { policies: { dataProtection: { extra: 1 } } },
         DEFAULT_DATABASE_POLICIES,
       ],
-    ] as const)('does not swap when the signature stores %s', async (_name, meta, held) => {
-      expect(await swapWithStored(meta, held)).toBe(false);
+    ] as const)('changes nothing when prisma_config stores %s', async (_name, stored, held) => {
+      const before = await db.collection('prisma_config').find({}).toArray();
+
+      expect(await recordWithStored(stored, held)).toBe(false);
+      expect(await db.collection('prisma_config').find({}).toArray()).toEqual(
+        stored === undefined ? before : [{ _id: 1, policies: stored.policies }],
+      );
     });
+
+    it('records the policies of only one of two processes that both found no document', async () => {
+      const results = await Promise.all([
+        controlAdapter.recordDatabasePolicies(driver, MIGRATE_ONLY, DEFAULT_DATABASE_POLICIES),
+        controlAdapter.recordDatabasePolicies(
+          driver,
+          { ...DEFAULT_DATABASE_POLICIES, change: ['reconcile'] },
+          DEFAULT_DATABASE_POLICIES,
+        ),
+      ]);
+
+      expect(results.filter(Boolean)).toHaveLength(1);
+    });
+  });
+});
+
+describe("Prisma's own collections", { timeout: timeouts.databaseOperation }, () => {
+  it('reports none missing once the first migration created them', async () => {
+    expect(await controlAdapter.missingPrismaCollections(driver)).toEqual([]);
+  });
+
+  it('names each one missing', async () => {
+    await db.dropCollection('prisma_signatures');
+    await db.dropCollection('prisma_ledger');
+
+    expect(await controlAdapter.missingPrismaCollections(driver)).toEqual([
+      'prisma_signatures',
+      'prisma_ledger',
+    ]);
+  });
+});
+
+describe("a release candidate's _prisma_migrations", {
+  timeout: timeouts.databaseOperation,
+}, () => {
+  async function releaseCandidateOnly(): Promise<void> {
+    await db.dropDatabase();
+    await db.collection('_prisma_migrations').insertOne({
+      _id: 'app',
+      space: 'app',
+      storageHash: 'a',
+      profileHash: 'p',
+      meta: { policies: MIGRATE_ONLY },
+    } as Document);
+  }
+
+  const behind = (why: string) => ({
+    code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+    why: expect.stringContaining(why),
+    meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+  });
+
+  it('makes every read outside the Prisma space report the records as behind', async () => {
+    await releaseCandidateOnly();
+
+    await expect(controlAdapter.readDatabaseConfig(driver)).rejects.toMatchObject(
+      behind('the collection _prisma_migrations'),
+    );
+    await expect(controlAdapter.readSignature(driver, 'app')).rejects.toMatchObject(
+      behind('the collection _prisma_migrations'),
+    );
+    await expect(controlAdapter.readAllSignatures(driver)).rejects.toMatchObject(
+      behind('the collection _prisma_migrations'),
+    );
+    await expect(controlAdapter.readLedger(driver, 'app')).rejects.toMatchObject(
+      behind('the collection _prisma_migrations'),
+    );
+  });
+
+  it('leaves the reads of the Prisma space itself alone', async () => {
+    await releaseCandidateOnly();
+
+    expect(await controlAdapter.readSignature(driver, PRISMA_SPACE_ID)).toBeNull();
+    expect(await controlAdapter.readLedger(driver, PRISMA_SPACE_ID)).toEqual([]);
+  });
+
+  it('says the move stopped part way once Prisma created its collections', async () => {
+    await db.collection('_prisma_migrations').insertOne({
+      _id: 'app',
+      space: 'app',
+      storageHash: 'a',
+      profileHash: 'p',
+    } as Document);
+
+    await expect(controlAdapter.readAllSignatures(driver)).rejects.toMatchObject(
+      behind('stopped part way'),
+    );
+  });
+
+  it('is ignored once the Prisma space has its signature', async () => {
+    await controlAdapter.initSignature(driver, PRISMA_SPACE_ID, {
+      storageHash: 'prisma',
+      profileHash: 'p',
+    });
+    await db.collection('_prisma_migrations').insertOne({
+      _id: 'app',
+      space: 'app',
+      storageHash: 'older',
+      profileHash: 'p',
+    } as Document);
+
+    expect(await controlAdapter.readSignature(driver, 'app')).toBeNull();
+    expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: undefined });
   });
 });

@@ -2,10 +2,11 @@ import type { LedgerEntryRecord } from '@internal/contract/types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { CliStructuredError } from '@internal/errors/control';
 import { timeouts } from '@repo/test-utils';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MongoControlAdapterImpl } from '../src/exports/control';
+import { createPrismaCollections } from './prisma-collections-fixture';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -34,7 +35,8 @@ afterAll(async () => {
 }, timeouts.spinUpMongoMemoryServer);
 
 beforeEach(async () => {
-  await db.collection('_prisma_migrations').deleteMany({});
+  await db.dropDatabase();
+  await createPrismaCollections(db);
 });
 
 describe('readSignature', () => {
@@ -43,56 +45,19 @@ describe('readSignature', () => {
     expect(signature).toBeNull();
   });
 
-  it('defaults meta to empty object when absent from document', async () => {
-    await db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: APP,
-      space: APP,
-      storageHash: 'abc',
-      profileHash: 'def',
-      updatedAt: new Date(),
-    });
-
-    const signature = await controlAdapter.readSignature(driver, APP);
-    expect(signature).not.toBeNull();
-    expect(signature?.meta).toEqual({});
-  });
-
-  it('defaults invariants to empty array when the field is absent (natural schemaless behaviour)', async () => {
-    await db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: APP,
-      space: APP,
-      storageHash: 'abc',
-      profileHash: 'def',
-      updatedAt: new Date(),
-    });
-
-    const signature = await controlAdapter.readSignature(driver, APP);
-    expect(signature?.invariants).toEqual([]);
-  });
-
-  it('defaults updatedAt to a fresh Date when absent from document', async () => {
-    await db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: APP,
-      space: APP,
-      storageHash: 'abc',
-      profileHash: 'def',
-    });
-
-    const signature = await controlAdapter.readSignature(driver, APP);
-    expect(signature?.updatedAt).toBeInstanceOf(Date);
-  });
-
   it('throws when invariants is present but not a string array (storage corruption)', async () => {
     // Absent is fine (schemaless default); present-but-malformed is a
     // hard error — corruption shouldn't be silently coerced.
-    await db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: APP,
-      space: APP,
-      storageHash: 'abc',
-      profileHash: 'def',
-      updatedAt: new Date(),
-      invariants: [1, 2, 3],
-    });
+    await db.collection<{ _id: string; [key: string]: unknown }>('prisma_signatures').insertOne(
+      {
+        _id: APP,
+        storageHash: 'abc',
+        profileHash: 'def',
+        updatedAt: new Date(),
+        invariants: [1, 2, 3],
+      },
+      { bypassDocumentValidation: true },
+    );
 
     await expect(controlAdapter.readSignature(driver, APP)).rejects.toSatisfy((err: unknown) => {
       expect(CliStructuredError.is(err)).toBe(true);
@@ -102,14 +67,16 @@ describe('readSignature', () => {
   });
 
   it('throws CONTRACT.SIGNATURE_ROW_CORRUPT when invariants is present but not an array (storage corruption)', async () => {
-    await db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: APP,
-      space: APP,
-      storageHash: 'abc',
-      profileHash: 'def',
-      updatedAt: new Date(),
-      invariants: 'not-an-array',
-    });
+    await db.collection<{ _id: string; [key: string]: unknown }>('prisma_signatures').insertOne(
+      {
+        _id: APP,
+        storageHash: 'abc',
+        profileHash: 'def',
+        updatedAt: new Date(),
+        invariants: 'not-an-array',
+      },
+      { bypassDocumentValidation: true },
+    );
 
     await expect(controlAdapter.readSignature(driver, APP)).rejects.toSatisfy((err: unknown) => {
       expect((err as CliStructuredError).toEnvelope().code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
@@ -138,19 +105,30 @@ describe('readSignature', () => {
 });
 
 describe('initSignature', () => {
-  it('writes a doc keyed by space: _id and space both equal the supplied space id', async () => {
-    await controlAdapter.initSignature(driver, APP, {
-      storageHash: 'abc',
-      profileHash: 'def',
-    });
+  it('writes a document keyed by the space id, with the fields every release reads', async () => {
+    expect(
+      await controlAdapter.initSignature(driver, APP, { storageHash: 'abc', profileHash: 'def' }),
+    ).toBe(true);
 
     const raw = await db
-      .collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations')
+      .collection<{ _id: string; [key: string]: unknown }>('prisma_signatures')
       .findOne({ _id: APP });
-    expect(raw?.['_id']).toBe(APP);
-    expect(raw?.['space']).toBe(APP);
-    expect(raw?.['storageHash']).toBe('abc');
-    expect(raw?.['profileHash']).toBe('def');
+    expect(raw).toEqual({
+      _id: APP,
+      storageHash: 'abc',
+      profileHash: 'def',
+      invariants: [],
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it('reports a space whose signature another process wrote first', async () => {
+    await controlAdapter.initSignature(driver, APP, { storageHash: 'first', profileHash: 'p' });
+
+    expect(
+      await controlAdapter.initSignature(driver, APP, { storageHash: 'second', profileHash: 'p' }),
+    ).toBe(false);
+    expect((await controlAdapter.readSignature(driver, APP))?.storageHash).toBe('first');
   });
 
   it('initializes a signature that can be read back', async () => {
@@ -192,7 +170,7 @@ describe('initSignature', () => {
       profileHash: 'extp1',
     });
 
-    const docs = await db.collection('_prisma_migrations').find({}).sort({ _id: 1 }).toArray();
+    const docs = await db.collection('prisma_signatures').find({}).sort({ _id: 1 }).toArray();
     expect(docs).toHaveLength(2);
     expect(docs.map((d) => d['_id'])).toEqual([APP, EXT]);
   });
@@ -376,7 +354,6 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
     const hashB = 'ledger-mid-b';
     const destHash = 'ledger-dest';
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'empty->ledger-mid-a',
       from: 'empty',
       to: hashA,
       migrationName: '001_a',
@@ -384,7 +361,6 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'edge.a' }],
     });
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: `${hashA}->${hashB}`,
       from: hashA,
       to: hashB,
       migrationName: '002_b',
@@ -392,7 +368,6 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'edge.b1' }, { id: 'edge.b2' }],
     });
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: `${hashB}->${destHash}`,
       from: hashB,
       to: destHash,
       migrationName: '003_c',
@@ -430,17 +405,17 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
   });
 
   it('skips legacy ledger docs missing migrationName or migrationHash', async () => {
-    await db.collection('_prisma_migrations').insertOne({
-      type: 'ledger',
-      space: APP,
-      edgeId: 'legacy-edge',
-      from: 'v1',
-      to: 'v2',
-      appliedAt: new Date('2024-01-01T00:00:00.000Z'),
-      operations: [],
-    });
+    await db.collection('prisma_ledger').insertOne(
+      {
+        space: APP,
+        from: 'v1',
+        to: 'v2',
+        appliedAt: new Date('2024-01-01T00:00:00.000Z'),
+        operations: [],
+      },
+      { bypassDocumentValidation: true },
+    );
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'edge-1',
       from: 'v1',
       to: 'v2',
       migrationName: '001_ok',
@@ -463,7 +438,6 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
 
   it('maps synth empty-string from to null', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: '->v1',
       from: '',
       to: 'v1',
       migrationName: '',
@@ -486,7 +460,6 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
 
   it('returns rows for every space when space is omitted', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'edge-app',
       from: 'empty',
       to: 'app-dest',
       migrationName: '001_app',
@@ -494,7 +467,6 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'app.op' }],
     });
     await controlAdapter.writeLedgerEntry(driver, EXT, {
-      edgeId: 'edge-ext',
       from: 'empty',
       to: 'ext-dest',
       migrationName: '001_ext',
@@ -528,7 +500,6 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
 describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
   it('writes a ledger entry that exists in collection, tagged with space', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'edge-1',
       from: 'v1',
       to: 'v2',
       migrationName: '001_init',
@@ -536,24 +507,23 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'op.one' }],
     });
 
-    const entries = await db.collection('_prisma_migrations').find({ type: 'ledger' }).toArray();
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({
-      type: 'ledger',
-      space: APP,
-      edgeId: 'edge-1',
-      from: 'v1',
-      to: 'v2',
-      migrationName: '001_init',
-      migrationHash: 'mig-1',
-      operations: [{ id: 'op.one' }],
-    });
-    expect(entries[0]?.['appliedAt']).toBeInstanceOf(Date);
+    const entries = await db.collection('prisma_ledger').find({}).toArray();
+    expect(entries).toEqual([
+      {
+        _id: expect.any(ObjectId),
+        space: APP,
+        from: 'v1',
+        to: 'v2',
+        migrationName: '001_init',
+        migrationHash: 'mig-1',
+        operations: [{ id: 'op.one' }],
+        appliedAt: expect.any(Date),
+      },
+    ]);
   });
 
   it('appends multiple ledger entries (append-only)', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'edge-1',
       from: 'v1',
       to: 'v2',
       migrationName: '001_a',
@@ -561,7 +531,6 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'a' }],
     });
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'edge-2',
       from: 'v2',
       to: 'v3',
       migrationName: '002_b',
@@ -569,19 +538,12 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'b' }],
     });
 
-    const entries = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .sort({ appliedAt: 1 })
-      .toArray();
-    expect(entries).toHaveLength(2);
-    expect(entries[0]?.['edgeId']).toBe('edge-1');
-    expect(entries[1]?.['edgeId']).toBe('edge-2');
+    const entries = await db.collection('prisma_ledger').find({}).sort({ _id: 1 }).toArray();
+    expect(entries.map((entry) => entry['migrationName'])).toEqual(['001_a', '002_b']);
   });
 
-  it('records the same edgeId across different spaces without collision (key is (space, edgeId))', async () => {
+  it('records the same migration in two spaces as two entries', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'edge-1',
       from: '',
       to: 'v1',
       migrationName: '',
@@ -589,7 +551,6 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
       operations: [],
     });
     await controlAdapter.writeLedgerEntry(driver, EXT, {
-      edgeId: 'edge-1',
       from: '',
       to: 'v1',
       migrationName: '',
@@ -597,58 +558,9 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
       operations: [],
     });
 
-    const entries = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .sort({ space: 1 })
-      .toArray();
+    const entries = await db.collection('prisma_ledger').find({}).sort({ space: 1 }).toArray();
     expect(entries).toHaveLength(2);
     expect(entries.map((e) => e['space'])).toEqual([APP, EXT]);
-  });
-});
-
-describe('mismatched _id and space (defence-in-depth)', () => {
-  // initSignature writes _id === space, so a row where the two diverge can
-  // only appear via direct corruption or a non-Prisma writer. The reads
-  // and CAS update should ignore such rows so a malformed doc can't
-  // masquerade as a signature for either of the two implied spaces.
-  const insertMismatched = async () =>
-    db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: APP,
-      space: EXT,
-      storageHash: 'rogue',
-      profileHash: 'rogue',
-      updatedAt: new Date(),
-    });
-
-  it('readSignature ignores a row whose _id does not equal space', async () => {
-    await insertMismatched();
-
-    expect(await controlAdapter.readSignature(driver, APP)).toBeNull();
-    expect(await controlAdapter.readSignature(driver, EXT)).toBeNull();
-  });
-
-  it('readAllSignatures excludes rows whose _id does not equal space', async () => {
-    await insertMismatched();
-    await controlAdapter.initSignature(driver, EXT, {
-      storageHash: 'ext1',
-      profileHash: 'p1',
-    });
-
-    const signatures = await controlAdapter.readAllSignatures(driver);
-    expect(signatures.size).toBe(1);
-    expect(signatures.get(EXT)?.storageHash).toBe('ext1');
-  });
-
-  it('updateSignature CAS does not match a row whose _id does not equal space', async () => {
-    await insertMismatched();
-
-    const updated = await controlAdapter.updateSignature(driver, APP, 'rogue', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-    });
-
-    expect(updated).toBe(false);
   });
 });
 
@@ -672,42 +584,5 @@ describe('readAllSignatures', () => {
     expect(signatures.size).toBe(2);
     expect(signatures.get(APP)?.storageHash).toBe('app1');
     expect(signatures.get(EXT)?.storageHash).toBe('ext1');
-  });
-
-  it('excludes ledger entries (filter keys on string _id with a space field)', async () => {
-    await controlAdapter.initSignature(driver, APP, {
-      storageHash: 'app1',
-      profileHash: 'p1',
-    });
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      edgeId: 'edge-1',
-      from: '',
-      to: 'app1',
-      migrationName: '',
-      migrationHash: 'app1',
-      operations: [],
-    });
-
-    const signatures = await controlAdapter.readAllSignatures(driver);
-    expect(signatures.size).toBe(1);
-    expect(signatures.has(APP)).toBe(true);
-  });
-
-  it('filters out malformed docs that lack the required space field', async () => {
-    await db.collection<{ _id: string; [key: string]: unknown }>('_prisma_migrations').insertOne({
-      _id: 'malformed',
-      storageHash: 'abc',
-      profileHash: 'def',
-      updatedAt: new Date(),
-    });
-    await controlAdapter.initSignature(driver, EXT, {
-      storageHash: 'ext1',
-      profileHash: 'p2',
-    });
-
-    const signatures = await controlAdapter.readAllSignatures(driver);
-    expect(signatures.size).toBe(1);
-    expect(signatures.has(EXT)).toBe(true);
-    expect(signatures.has('malformed')).toBe(false);
   });
 });
