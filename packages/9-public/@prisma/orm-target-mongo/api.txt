@@ -114,7 +114,7 @@
 ./adapter/control: class MongoControlAdapterImpl, required method readSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractSignatureRecord | null>
 ./adapter/control: class MongoControlAdapterImpl, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', 'mongo'>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
-./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntry(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, entry: MongoLedgerEntryWrite): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, startedFrom: null | string, entries: readonly MongoLedgerEntryWrite[]): Promise<void>
 ./adapter/control: class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Promise<Document[]>>
 ./adapter/control: class MongoInspectionExecutor, constructor(db: Db)
 ./adapter/control: class MongoInspectionExecutor, required method listCollections(_cmd: ListCollectionsCommand): Promise<Document[]>

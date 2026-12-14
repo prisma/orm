@@ -410,14 +410,15 @@ function expectReadLedger(
 describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
   it('writes the same migration again when the ledger has reached its starting point again since', async () => {
     const write = (from: string, to: string, startedFrom: string | null) =>
-      controlAdapter.writeLedgerEntry(driver, APP, {
-        startedFrom,
-        from,
-        to,
-        migrationName: `${from}-${to}`,
-        migrationHash: `${from}-${to}`,
-        operations: [],
-      });
+      controlAdapter.writeLedgerEntries(driver, APP, startedFrom, [
+        {
+          from,
+          to,
+          migrationName: `${from}-${to}`,
+          migrationHash: `${from}-${to}`,
+          operations: [],
+        },
+      ]);
     await write('empty', 'a', null);
     await write('a', 'b', 'a');
     await write('a', 'b', 'a');
@@ -431,16 +432,15 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
 
   it('writes the same migration from the same starting point once', async () => {
     const entry = {
-      startedFrom: null,
       from: 'empty',
       to: 'dest',
       migrationName: '001_a',
       migrationHash: 'mig-a',
       operations: [],
     };
-    await controlAdapter.writeLedgerEntry(driver, APP, entry);
-    await controlAdapter.writeLedgerEntry(driver, APP, entry);
-    await controlAdapter.writeLedgerEntry(driver, EXT, entry);
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [entry]);
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [entry]);
+    await controlAdapter.writeLedgerEntries(driver, EXT, null, [entry]);
 
     expect({
       app: (await controlAdapter.readLedger(driver, APP)).length,
@@ -456,30 +456,33 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
     const hashA = 'ledger-mid-a';
     const hashB = 'ledger-mid-b';
     const destHash = 'ledger-dest';
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: 'empty',
-      to: hashA,
-      migrationName: '001_a',
-      migrationHash: 'mig-a',
-      operations: [{ id: 'edge.a' }],
-    });
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: hashA,
-      to: hashB,
-      migrationName: '002_b',
-      migrationHash: 'mig-b',
-      operations: [{ id: 'edge.b1' }, { id: 'edge.b2' }],
-    });
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: hashB,
-      to: destHash,
-      migrationName: '003_c',
-      migrationHash: 'mig-c',
-      operations: [{ id: 'edge.c' }],
-    });
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: 'empty',
+        to: hashA,
+        migrationName: '001_a',
+        migrationHash: 'mig-a',
+        operations: [{ id: 'edge.a' }],
+      },
+    ]);
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: hashA,
+        to: hashB,
+        migrationName: '002_b',
+        migrationHash: 'mig-b',
+        operations: [{ id: 'edge.b1' }, { id: 'edge.b2' }],
+      },
+    ]);
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: hashB,
+        to: destHash,
+        migrationName: '003_c',
+        migrationHash: 'mig-c',
+        operations: [{ id: 'edge.c' }],
+      },
+    ]);
 
     const ledger = await controlAdapter.readLedger(driver, APP);
     expectReadLedger(ledger, [
@@ -521,14 +524,15 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       },
       { bypassDocumentValidation: true },
     );
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: 'v1',
-      to: 'v2',
-      migrationName: '001_ok',
-      migrationHash: 'ok',
-      operations: [{ id: 'op.one' }],
-    });
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: 'v1',
+        to: 'v2',
+        migrationName: '001_ok',
+        migrationHash: 'ok',
+        operations: [{ id: 'op.one' }],
+      },
+    ]);
 
     const ledger = await controlAdapter.readLedger(driver, APP);
     expectReadLedger(ledger, [
@@ -544,14 +548,15 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
   });
 
   it('maps synth empty-string from to null', async () => {
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: '',
-      to: 'v1',
-      migrationName: '',
-      migrationHash: 'v1',
-      operations: [],
-    });
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: '',
+        to: 'v1',
+        migrationName: '',
+        migrationHash: 'v1',
+        operations: [],
+      },
+    ]);
 
     const ledger = await controlAdapter.readLedger(driver, APP);
     expectReadLedger(ledger, [
@@ -567,22 +572,24 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
   });
 
   it('returns rows for every space when space is omitted', async () => {
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: 'empty',
-      to: 'app-dest',
-      migrationName: '001_app',
-      migrationHash: 'mig-app',
-      operations: [{ id: 'app.op' }],
-    });
-    await controlAdapter.writeLedgerEntry(driver, EXT, {
-      startedFrom: null,
-      from: 'empty',
-      to: 'ext-dest',
-      migrationName: '001_ext',
-      migrationHash: 'mig-ext',
-      operations: [{ id: 'ext.op' }],
-    });
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: 'empty',
+        to: 'app-dest',
+        migrationName: '001_app',
+        migrationHash: 'mig-app',
+        operations: [{ id: 'app.op' }],
+      },
+    ]);
+    await controlAdapter.writeLedgerEntries(driver, EXT, null, [
+      {
+        from: 'empty',
+        to: 'ext-dest',
+        migrationName: '001_ext',
+        migrationHash: 'mig-ext',
+        operations: [{ id: 'ext.op' }],
+      },
+    ]);
 
     const all = await controlAdapter.readLedger(driver);
     expectReadLedger(all, [
@@ -607,16 +614,17 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
   });
 });
 
-describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
+describe('writeLedgerEntries', { timeout: timeouts.databaseOperation }, () => {
   it('writes a ledger entry that exists in collection, tagged with space', async () => {
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: 'v1',
-      to: 'v2',
-      migrationName: '001_init',
-      migrationHash: 'mig-1',
-      operations: [{ id: 'op.one' }],
-    });
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: 'v1',
+        to: 'v2',
+        migrationName: '001_init',
+        migrationHash: 'mig-1',
+        operations: [{ id: 'op.one' }],
+      },
+    ]);
 
     const entries = await db.collection('prisma_ledger').find({}).toArray();
     expect(entries).toEqual([
@@ -634,22 +642,24 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
   });
 
   it('appends multiple ledger entries (append-only)', async () => {
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: 'v1',
-      to: 'v2',
-      migrationName: '001_a',
-      migrationHash: 'a',
-      operations: [{ id: 'a' }],
-    });
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: 'v2',
-      to: 'v3',
-      migrationName: '002_b',
-      migrationHash: 'b',
-      operations: [{ id: 'b' }],
-    });
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: 'v1',
+        to: 'v2',
+        migrationName: '001_a',
+        migrationHash: 'a',
+        operations: [{ id: 'a' }],
+      },
+    ]);
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: 'v2',
+        to: 'v3',
+        migrationName: '002_b',
+        migrationHash: 'b',
+        operations: [{ id: 'b' }],
+      },
+    ]);
 
     const entries = await db
       .collection('prisma_ledger')
@@ -660,22 +670,24 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
   });
 
   it('records the same migration in two spaces as two entries', async () => {
-    await controlAdapter.writeLedgerEntry(driver, APP, {
-      startedFrom: null,
-      from: '',
-      to: 'v1',
-      migrationName: '',
-      migrationHash: 'v1',
-      operations: [],
-    });
-    await controlAdapter.writeLedgerEntry(driver, EXT, {
-      startedFrom: null,
-      from: '',
-      to: 'v1',
-      migrationName: '',
-      migrationHash: 'v1',
-      operations: [],
-    });
+    await controlAdapter.writeLedgerEntries(driver, APP, null, [
+      {
+        from: '',
+        to: 'v1',
+        migrationName: '',
+        migrationHash: 'v1',
+        operations: [],
+      },
+    ]);
+    await controlAdapter.writeLedgerEntries(driver, EXT, null, [
+      {
+        from: '',
+        to: 'v1',
+        migrationName: '',
+        migrationHash: 'v1',
+        operations: [],
+      },
+    ]);
 
     const entries = await db.collection('prisma_ledger').find({}).sort({ space: 1 }).toArray();
     expect(entries).toHaveLength(2);

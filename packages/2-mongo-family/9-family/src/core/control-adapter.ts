@@ -16,8 +16,6 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
 /** A ledger entry as the runner writes it, one per applied migration. */
 export interface MongoLedgerEntryWrite {
-  /** The storage hash the space's signature recorded when the run began, or `null` when it had none. An entry is written once for each migration, starting point and ledger entry that recorded reaching that starting point, so a run retried after its signature write failed, or two runs at once, record the migration once. */
-  readonly startedFrom: string | null;
   readonly from: string;
   readonly to: string;
   readonly migrationName: string;
@@ -51,7 +49,12 @@ export interface ContractSignatureOperations {
     policies: DatabasePolicies,
     checkedPolicies: DatabasePolicies | undefined,
   ): Promise<boolean>;
-  writeLedgerEntry(space: string, entry: MongoLedgerEntryWrite): Promise<void>;
+  /** Writes the ledger entries of one run; see `MongoControlAdapter.writeLedgerEntries`. */
+  writeLedgerEntries(
+    space: string,
+    startedFrom: string | null,
+    entries: readonly MongoLedgerEntryWrite[],
+  ): Promise<void>;
 }
 
 /**
@@ -146,10 +149,14 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /** Appends a ledger entry for the given space. */
-  writeLedgerEntry(
+  /**
+   * Writes the ledger entries one run applied in `space`, in order. `startedFrom` is the storage hash the space's signature recorded when the run began, or `null` when it had none. Each entry is written once for its migration, `startedFrom`, and the latest entry that recorded reaching `startedFrom` when the run began, so a run retried after its signature write failed, or two runs at once, record each migration once. A starting point the ledger never recorded reaching, such as no signature or one `db sign` or a hand edit set, records a repeat application of the same migration only once; its operations still ran, and the signature says where the database is.
+   */
+  writeLedgerEntries(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    entry: MongoLedgerEntryWrite,
+    startedFrom: string | null,
+    entries: readonly MongoLedgerEntryWrite[],
   ): Promise<void>;
 
   /**

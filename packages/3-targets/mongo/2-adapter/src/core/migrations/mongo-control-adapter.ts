@@ -418,37 +418,40 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     }
   }
 
-  async writeLedgerEntry(
+  async writeLedgerEntries(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    entry: MongoLedgerEntryWrite,
+    startedFrom: string | null,
+    entries: readonly MongoLedgerEntryWrite[],
   ): Promise<void> {
-    const reachedStart = await this.#latestLedgerEntryReaching(driver, space, entry.startedFrom);
-    const document: Record<string, MongoValue> = {
-      _id: MongoParamRef.of(
-        ledgerEntryId([
-          space,
-          reachedStart,
-          entry.startedFrom ?? 'none',
-          entry.from,
-          entry.to,
-          entry.migrationHash,
-        ]),
-      ),
-      space,
-      from: entry.from,
-      to: entry.to,
-      migrationName: entry.migrationName,
-      migrationHash: entry.migrationHash,
-      operations: blindCast<ReadonlyArray<MongoValue>, 'ledger operation docs are BSON values'>(
-        entry.operations,
-      ),
-      appliedAt: this.#nextAppliedAt(),
-    };
-    try {
-      await this.#execute(driver, this.#ledger.insertOne(document));
-    } catch (error) {
-      if (!isDuplicateKeyError(error)) throw error;
+    const reachedStart = await this.#latestLedgerEntryReaching(driver, space, startedFrom);
+    for (const entry of entries) {
+      const document: Record<string, MongoValue> = {
+        _id: MongoParamRef.of(
+          ledgerEntryId([
+            space,
+            reachedStart,
+            startedFrom ?? 'none',
+            entry.from,
+            entry.to,
+            entry.migrationHash,
+          ]),
+        ),
+        space,
+        from: entry.from,
+        to: entry.to,
+        migrationName: entry.migrationName,
+        migrationHash: entry.migrationHash,
+        operations: blindCast<ReadonlyArray<MongoValue>, 'ledger operation docs are BSON values'>(
+          entry.operations,
+        ),
+        appliedAt: this.#nextAppliedAt(),
+      };
+      try {
+        await this.#execute(driver, this.#ledger.insertOne(document));
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
     }
   }
 
@@ -560,7 +563,8 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           this.updateSignature(controlDriver, space, expected, destination),
         recordDatabasePolicies: (policies, checkedPolicies) =>
           this.recordDatabasePolicies(controlDriver, policies, checkedPolicies),
-        writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
+        writeLedgerEntries: (space, startedFrom, entries) =>
+          this.writeLedgerEntries(controlDriver, space, startedFrom, entries),
       },
       introspectSchema: () => this.introspectSchema(controlDriver),
     };

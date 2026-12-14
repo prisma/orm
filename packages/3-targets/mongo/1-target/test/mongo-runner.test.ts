@@ -274,8 +274,8 @@ describe('MongoMigrationRunner schema verification', () => {
         return true;
       },
       recordDatabasePolicies: async () => true,
-      writeLedgerEntry: async () => {
-        calls.writeLedgerEntry++;
+      writeLedgerEntries: async (_space, _startedFrom, entries) => {
+        calls.writeLedgerEntry += entries.length;
       },
     };
     return { ops, calls };
@@ -414,7 +414,7 @@ describe('MongoMigrationRunner schema verification', () => {
 
 const LEDGER_TEST_SPACE_ID = 'ledger-test';
 
-type LedgerEntryPayload = Parameters<ContractSignatureOperations['writeLedgerEntry']>[1];
+type LedgerEntryPayload = Parameters<ContractSignatureOperations['writeLedgerEntries']>[2][number];
 
 function makeLedgerHarness(): {
   runner: MongoMigrationRunner;
@@ -430,8 +430,8 @@ function makeLedgerHarness(): {
     initSignature: async () => true,
     updateSignature: async () => true,
     recordDatabasePolicies: async () => true,
-    writeLedgerEntry: async (_space, entry) => {
-      ledgerEntries.push(entry);
+    writeLedgerEntries: async (_space, _startedFrom, entries) => {
+      ledgerEntries.push(...entries);
     },
   };
   const deps: MongoRunnerDependencies = {

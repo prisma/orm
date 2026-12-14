@@ -62,7 +62,7 @@ export const NOOP_SIGNATURE_OPS: ContractSignatureOperations = {
   initSignature: async () => true,
   updateSignature: async () => true,
   recordDatabasePolicies: async () => true,
-  writeLedgerEntry: async () => {},
+  writeLedgerEntries: async () => {},
 };
 
 export class EventLog {

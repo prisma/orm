@@ -48,7 +48,8 @@ createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): Mongo
         this.updateSignature(controlDriver, space, expected, destination),
       recordDatabasePolicies: (policies, checkedPolicies) =>
         this.recordDatabasePolicies(controlDriver, policies, checkedPolicies),
-      writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
+      writeLedgerEntries: (space, startedFrom, entries) =>
+        this.writeLedgerEntries(controlDriver, space, startedFrom, entries),
     },
     introspectSchema: () => this.introspectSchema(controlDriver),
   };
@@ -119,7 +120,11 @@ export interface ContractSignatureOperations {
     policies: DatabasePolicies,
     checkedPolicies: DatabasePolicies | undefined,
   ): Promise<boolean>;
-  writeLedgerEntry(space: string, entry: MongoLedgerEntryWrite): Promise<void>;
+  writeLedgerEntries(
+    space: string,
+    startedFrom: string | null,
+    entries: readonly MongoLedgerEntryWrite[],
+  ): Promise<void>;
 }
 ```
 

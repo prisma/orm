@@ -123,11 +123,13 @@ class PrismaCollectionsStore {
       this.config = policies;
       return true;
     },
-    writeLedgerEntry: async (space, entry) => {
-      const key = [space, entry.startedFrom, entry.from, entry.to, entry.migrationHash].join('\0');
-      if (this.#ledgerKeys.has(key)) return;
-      this.#ledgerKeys.add(key);
-      this.ledger.push(entry.migrationName);
+    writeLedgerEntries: async (space, startedFrom, entries) => {
+      for (const entry of entries) {
+        const key = [space, startedFrom, entry.from, entry.to, entry.migrationHash].join('\0');
+        if (this.#ledgerKeys.has(key)) continue;
+        this.#ledgerKeys.add(key);
+        this.ledger.push(entry.migrationName);
+      }
     },
   };
 }

@@ -2538,7 +2538,7 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma space's commands skip the runner once its signature is at the head. Each entry carries the storage hash the run started from, from which the adapter identifies it with the ledger entry that recorded reaching that point, so a run retried after its signature write failed, or a second run at once from the same signature, records each migration once, while the same migration applied again from a point the ledger reached again is recorded again. Returns whether it wrote any.
+   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma space's commands skip the runner once its signature is at the head. The entries go with the storage hash the run started from, which the adapter uses to write each migration once per starting point; see `MongoControlAdapter.writeLedgerEntries`. Returns whether it wrote any.
    */
   private async recordLedgerEntries(
     signatureOps: ContractSignatureOperations,
@@ -2554,23 +2554,21 @@ export class MongoMigrationRunner {
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }
-    const startedFrom = existingSignature?.storageHash ?? null;
-    let wroteAny = false;
     let offset = 0;
-    for (const edge of edges) {
+    const entries = edges.map((edge) => {
       const edgeOps = plan.operations.slice(offset, offset + edge.operationCount);
       offset += edge.operationCount;
-      await signatureOps.writeLedgerEntry(space, {
-        startedFrom,
+      return {
         from: edge.from,
         to: edge.to,
         migrationName: edge.dirName,
         migrationHash: edge.migrationHash,
         operations: edgeOps,
-      });
-      wroteAny = true;
-    }
-    return wroteAny;
+      };
+    });
+    if (entries.length === 0) return false;
+    await signatureOps.writeLedgerEntries(space, existingSignature?.storageHash ?? null, entries);
+    return true;
   }
 
   private async executeDmlOperation(
