@@ -264,7 +264,7 @@ function readLiteral(expression: ExpressionAst): LiteralRead {
 }
 ```
 
-A written value read into a codec, as `readWrittenValueIntoCodec` did for one value: read it, cast it to the codec's data type, build it under the codec's type parameters, let the codec check it, and store it. `valueFrom` and `fromDataTypeValue` throw when they refuse the value; the code returns that refusal, as the removed helper did with `PSL_VALUE_REFUSED`, and lets an `InvariantError`, which means a bug rather than a refused value, go on throwing. `isInvariantError` from `@prisma/orm-framework/utils/invariant-error` tells the two apart. A written list is read element by element, then through the data type's `listCast`.
+A written value read into a codec, as `readWrittenValueIntoCodec` did for one value: read it, cast it to the codec's data type, build it under the codec's type parameters, let the codec check it, and store it. `valueFrom` and `fromDataTypeValue` throw when they refuse the value; the code returns that refusal, as the removed helper did with `PSL_VALUE_REFUSED`, and lets an `InvariantError`, which means a bug rather than a refused value, go on throwing. `isInvariantError` from `@prisma/orm-framework/utils/invariant-error` tells the two apart. A value the type parameters refuse is refused by `castTypedValue` instead, as a `CastRefusal` of kind `refused-by-type`; the removed helper reported that as `PSL_VALUE_REFUSED` too. `describeRefusal` from `@prisma/orm-framework/components/authoring` words a `ReadRefusal` or `CastRefusal` as a code and a message, as the removed helper did. A written list is read element by element, then through the data type's `listCast`.
 
 ```ts
 import {
@@ -282,7 +282,7 @@ import {
   dataTypeParams,
 } from '@prisma/orm-framework/components/codec';
 import type { JsonValue } from '@prisma/orm-framework/contract/types';
-import { isInvariantError } from '@prisma/orm-framework/utils/invariant-error';
+import { InvariantError, isInvariantError } from '@prisma/orm-framework/utils/invariant-error';
 
 type StoredRead =
   | { readonly ok: true; readonly stored: JsonValue }
@@ -301,7 +301,7 @@ function readIntoCodec(
   written: WrittenScalar,
 ): StoredRead {
   const codec = codecForRef(codecLookup, ref);
-  if (codec === undefined) throw new Error(`No codec is registered for "${ref.codecId}".`);
+  if (codec === undefined) throw new InvariantError(`No codec is registered for "${ref.codecId}".`);
   const params = dataTypeParams(codec.dataType, ref.typeParams);
   const read = readWrittenValue(support, written);
   if (!read.ok) return { ok: false, refusal: read.failure };
