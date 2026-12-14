@@ -27,7 +27,32 @@ changes:
 
 Search extension code and tests for `_prisma_migrations`, outside `node_modules`, build output and the extension's recorded migrations, and only where they work with MongoDB. Read the recorded migrations too, but do not edit them: a migration's hash covers its operations. If a recorded migration that names `_prisma_migrations` will still run on a database that has not applied it, stop and tell the extension's author; the author decides how to replace it. In each other match, read `prisma_signatures` where the code reads a space's signature (`_id` is the space; there is no `space`, `contractJson`, `canonicalVersion`, `appTag` or `meta`), `prisma_config` where it reads the policies (one document, `_id: 1`, field `policies`), and `prisma_ledger` where it reads the ledger (no `type` or `edgeId`). Both collections also hold documents of the space `_prisma`; code that lists every space should leave them out.
 
-A test that runs the MongoDB migration runner or signs a database directly, without the commands or the control client, first creates Prisma's own collections by applying the target's `_prisma` contract space: call `bringPrismaSpaceUpToDate` on the control client, or `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` with the MongoDB target descriptor's `contractSpace`.
+A test that runs the MongoDB migration runner or signs a database directly, without the commands or the control client, first creates Prisma's own collections by applying the target's `_prisma` contract space. With the control client: `await createMongoControlClient({ connection: url }).bringPrismaSpaceUpToDate()` from `@prisma/orm-mongo/control`, then `close()` the client. Without it:
+
+```ts
+import { createMongoFamilyInstance, mongoFamilyDescriptor } from '@prisma/orm-family-mongo/family/control';
+import { createControlStack, PRISMA_SPACE_ID } from '@prisma/orm-framework/components/control';
+import mongoAdapterDescriptor from '@prisma/orm-target-mongo/adapter/control';
+import mongoControlDriver from '@prisma/orm-target-mongo/driver/control';
+import { mongoTargetDescriptor } from '@prisma/orm-target-mongo/target/control';
+import { applyInstalledContractSpace } from '@prisma/orm-toolchain/migration-tools/spaces';
+
+const driver = await mongoControlDriver.create(url);
+const applied = await applyInstalledContractSpace({
+  spaceId: PRISMA_SPACE_ID,
+  contractSpace: mongoTargetDescriptor.contractSpace!,
+  driver,
+  familyInstance: createMongoFamilyInstance(
+    createControlStack({ family: mongoFamilyDescriptor, target: mongoTargetDescriptor, adapter: mongoAdapterDescriptor }),
+  ),
+  migrations: mongoTargetDescriptor.migrations,
+  frameworkComponents: [],
+});
+if (!applied.ok) throw applied.failure;
+await driver.close();
+```
+
+An extension's own contract space may not declare a collection named `prisma_signatures`, `prisma_config`, `prisma_ledger` or `_prisma_migrations`: the planner refuses such a contract, and the runner refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`. Rename such a collection as the app instructions describe.
 
 ## `mongo-prisma-collections-api-breaks`
 

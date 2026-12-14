@@ -15,7 +15,7 @@ changes:
 
 Check first that the project uses MongoDB: its `prisma.config.ts` imports from `@prisma/orm-mongo`. On the other databases `_prisma_migrations` is the table Prisma 7 kept, which Prisma 8 leaves alone; change nothing for it.
 
-Every service and pipeline that changes a MongoDB database must move to this release at the same time. Once this release has moved a database's records, a release candidate's command-line tool no longer finds them, creates `_prisma_migrations` again, concludes the database was never migrated, and applies every migration again from the beginning. This release ignores a `_prisma_migrations` created again that way.
+Every service and pipeline that changes a MongoDB database must move to this release at the same time. Tell the user, before the first deploy: back up each database first, and once a command of this release has moved a database's records out of `_prisma_migrations`, do not roll a deploy back to a release candidate. (A command that stopped at one of the checks below moved nothing.) A release candidate's command-line tool no longer finds the moved records, concludes the database was never migrated, and applies every migration again from the beginning; restore the backup instead. If that has already happened, tell the user that the database's migrations ran a second time and must be checked; the `_prisma_migrations` collection the older tool created again holds nothing this release reads.
 
 Search the project for `_prisma_migrations`, outside `node_modules`, build output and planned migrations. Search planned migrations too, but only to read: a migration's hash covers its operations, so this upgrade does not edit them. If a planned migration that names `_prisma_migrations` will still run on a database that has not applied it, stop and tell the user; the user decides how to replace it. In each other match:
 
@@ -33,7 +33,18 @@ db._prisma_migrations.find({ type: { $exists: false } }, { space: 1, storageHash
 db.prisma_signatures.find({ _id: { $ne: '_prisma' } }, { storageHash: 1 })
 ```
 
-A test or script that runs the MongoDB migration runner or signs a database directly, without the commands or the control client, now fails with `MIGRATION.PRISMA_TABLES_MISSING` on a database the commands have not touched. Before it, apply the target's `_prisma` contract space: call `bringPrismaSpaceUpToDate` on the control client, or `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` with the `contractSpace` of `mongoTargetDescriptor` from `@prisma/orm-target-mongo/target/control`.
+A test or script that runs the MongoDB migration runner or signs a database directly, without the commands or the control client, now fails with `MIGRATION.PRISMA_TABLES_MISSING` on a database this release's commands have not touched. Before it, bring Prisma's own collections up to date with the control client of the database package:
+
+```ts
+import { createMongoControlClient } from '@prisma/orm-mongo/control';
+
+const client = createMongoControlClient({ connection: url });
+try {
+  await client.bringPrismaSpaceUpToDate();
+} finally {
+  await client.close();
+}
+```
 
 A role that runs Prisma's commands or `db verify` needs `listCollections` on the database and read access to the three collections, and the commands that change the database need write access too; MongoDB's `read` and `readWrite` roles on the database give them. A custom role granted `_prisma_migrations` by name needs the same grants on the new collections.
 
@@ -41,6 +52,15 @@ The first command checks what it finds before it changes anything, and stops wit
 
 - A document in `_prisma_migrations` that no release candidate wrote, since the collection is dropped once its documents are moved. Copy the document to a collection of the project's own, delete it from `_prisma_migrations`, then run the command again.
 - A view that reads from `_prisma_migrations`. Drop it, run the command, then create it again over the new collections.
-- A view, or a project's own collection, named `prisma_signatures`, `prisma_config` or `prisma_ledger`. Prisma takes such a collection as its own only when it has the validator Prisma creates it with. Rename the project's collection with `db.<collection>.renameCollection('<other name>')` and map its model to the new name. The planner refuses a contract that declares a collection of one of these names or `_prisma_migrations`.
+- A view, or a project's own collection, named `prisma_signatures`, `prisma_config` or `prisma_ledger`. Prisma takes such a collection as its own only when it is the one Prisma creates. The planner refuses a contract that declares a collection of one of these names or `_prisma_migrations`. To rename the project's collection, follow the steps below.
+
+**Renaming a project's own collection of one of Prisma's names.** The first command stops before it changes anything, so each database is still as the release the project used before left it. Rename the collection with that release, through a migration, and not by hand: a collection renamed by hand leaves the application's contract signature at a contract whose collection no longer exists, and only `db sign` could move it, which a database whose change policy permits only migrations refuses.
+
+1. Keep, or put back, the Prisma release the project used before, and run steps 2 to 4 with it.
+2. Map the model to another collection name in the contract, and emit the contract.
+3. Run `prisma migration plan`. Read the migration: it must rename the collection (`renameCollection`). If it drops the collection or creates a new one instead, stop and tell the user, since applying it would lose the collection's documents.
+4. Apply it to every database the project deploys to with `prisma db migrate`, which a database whose change policy permits only migrations accepts. A project that changes its databases with `db update` and has no migrations runs `prisma db update` instead, and reads its plan the same way.
+5. Upgrade to this release. If the project has migrations and a database may ever be set up from empty, plan a baseline: `prisma migration plan --from @empty --name baseline`. This release creates `prisma_config`, `prisma_signatures` and `prisma_ledger` before the project's migrations run, so an older migration that creates a collection of one of those names would stop on a new database; `db migrate` takes the shortest path from the empty contract, which is the baseline.
+6. Run `prisma db migrate`, or `prisma db update`, as usual.
 
 MongoDB commits each command as it runs, so a first command that is interrupted part way leaves part of the move done. Until it has finished, commands that only read report `CONTRACT.PRISMA_SPACE_BEHIND`. Run the command again: it finishes the move and copies no document twice.
