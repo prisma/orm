@@ -259,7 +259,7 @@ describe('MysqlMigrationPlanner', () => {
           kind: 'unsupportedOperation',
           summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
           why: expect.stringMatching(
-            /The database is unchanged\..*do not rename it by hand.*upgrade instructions at https:/,
+            /changed none of the project's \w+\. If a database already has .*the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model/,
           ),
           location: { entityKind: 'table', entityName: table },
         }),
