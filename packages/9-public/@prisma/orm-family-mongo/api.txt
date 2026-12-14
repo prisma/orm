@@ -1072,7 +1072,7 @@
 ./family/control-adapter: interface ContractSignatureOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
 ./family/control-adapter: interface ContractSignatureOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
 ./family/control-adapter: interface ContractSignatureOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family/control-adapter: interface ContractSignatureOperations, required method updateSignature(space: string, expectedFrom: string, destination: ContractSignatureInsert): Promise<boolean>
+./family/control-adapter: interface ContractSignatureOperations, required method updateSignature(space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
 ./family/control-adapter: interface ContractSignatureOperations, required method writeLedgerEntry(space: string, entry: MongoLedgerEntryWrite): Promise<void>
 ./family/control-adapter: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property signatureLocation: string
@@ -1235,7 +1235,7 @@
 ./family: interface ContractSignatureOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
 ./family: interface ContractSignatureOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
 ./family: interface ContractSignatureOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family: interface ContractSignatureOperations, required method updateSignature(space: string, expectedFrom: string, destination: ContractSignatureInsert): Promise<boolean>
+./family: interface ContractSignatureOperations, required method updateSignature(space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
 ./family: interface ContractSignatureOperations, required method writeLedgerEntry(space: string, entry: MongoLedgerEntryWrite): Promise<void>
 ./family: interface FieldRewrite
 ./family: interface FieldRewrite, readonly required property collection: string

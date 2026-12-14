@@ -40,8 +40,8 @@ createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): Mongo
     signatureOps: {
       readSignature: (space) => this.readSignature(controlDriver, space),
       initSignature: (space, destination) => this.initSignature(controlDriver, space, destination),
-      updateSignature: (space, expectedFrom, destination) =>
-        this.updateSignature(controlDriver, space, { storageHash: expectedFrom }, destination),
+      updateSignature: (space, expected, destination) =>
+        this.updateSignature(controlDriver, space, expected, destination),
       writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
     },
     introspectSchema: () => this.introspectSchema(controlDriver),
@@ -109,7 +109,7 @@ export interface ContractSignatureOperations {
   ): Promise<void>;
   updateSignature(
     space: string,
-    expectedFrom: string,
+    expected: { readonly storageHash: string; readonly profileHash?: string },
     destination: {
       readonly storageHash: string;
       readonly profileHash: string;

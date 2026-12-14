@@ -38,9 +38,10 @@ export interface ContractSignatureOperations {
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
   /** Inserts the signature of a space that has none. Returns `false` when another process wrote the space's signature first. */
   initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>;
+  /** Updates the signature of `space`; see `MongoControlAdapter.updateSignature`. */
   updateSignature(
     space: string,
-    expectedFrom: string,
+    expected: { readonly storageHash: string; readonly profileHash?: string },
     destination: ContractSignatureInsert,
   ): Promise<boolean>;
   /** Records the database's policies; see `MongoControlAdapter.recordDatabasePolicies`. */

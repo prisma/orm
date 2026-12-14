@@ -102,8 +102,8 @@ class PrismaCollectionsStore {
       };
       return true;
     },
-    updateSignature: async (_space, expectedFrom, destination) => {
-      if (this.signature?.storageHash !== expectedFrom) return false;
+    updateSignature: async (_space, expected, destination) => {
+      if (this.signature?.storageHash !== expected.storageHash) return false;
       this.signature = {
         ...this.signature,
         storageHash: destination.storageHash,

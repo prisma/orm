@@ -2454,7 +2454,7 @@ export class MongoMigrationRunner {
     expectedFrom: string,
     destination: ContractSignatureInsert,
   ): Promise<MongoMigrationRunnerFailure | undefined> {
-    if (await signatureOps.updateSignature(space, expectedFrom, destination)) {
+    if (await signatureOps.updateSignature(space, { storageHash: expectedFrom }, destination)) {
       return undefined;
     }
     const found = await signatureOps.readSignature(space);

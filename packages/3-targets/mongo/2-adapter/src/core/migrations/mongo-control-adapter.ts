@@ -508,8 +508,8 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         readDatabaseConfig: () => this.readDatabaseConfig(controlDriver),
         initSignature: (space, destination) =>
           this.initSignature(controlDriver, space, destination),
-        updateSignature: (space, expectedFrom, destination) =>
-          this.updateSignature(controlDriver, space, { storageHash: expectedFrom }, destination),
+        updateSignature: (space, expected, destination) =>
+          this.updateSignature(controlDriver, space, expected, destination),
         recordDatabasePolicies: (policies, checkedPolicies) =>
           this.recordDatabasePolicies(controlDriver, policies, checkedPolicies),
         writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
