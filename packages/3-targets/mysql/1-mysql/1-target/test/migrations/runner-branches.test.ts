@@ -21,8 +21,8 @@ interface Scenario {
   readonly verifies?: boolean;
   /** Prisma's own tables the database has; all three unless given. */
   readonly prismaTables?: readonly string[];
-  /** Whether `prisma_signatures` has the `_prisma` space's row, which the space's first migration writes last. */
-  readonly prismaRow?: boolean;
+  /** What the family's read of the space's signature throws, as the adapter's does for a release candidate's table left beside Prisma's. */
+  readonly signatureReadError?: Error;
   /** Prisma's own tables the role holds no grant on, which `information_schema` hides and the server refuses to open. */
   readonly ungranted?: readonly string[];
   /** Rows for a statement, before the defaults answer it. */
@@ -54,7 +54,7 @@ function setup(scenario: Scenario) {
   const driver = {
     familyId: 'sql',
     targetId: 'mysql',
-    async query(sql: string, params: readonly unknown[] = []) {
+    async query(sql: string) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
       if (sql.startsWith('SELECT VERSION()')) return { rows: [{ version: '8.4.3' }] };
@@ -69,16 +69,8 @@ function setup(scenario: Scenario) {
         if (!tables.includes(probed)) throw serverError(1146, `Table 'db.${probed}' doesn't exist`);
         return { rows: [] };
       }
-      if (sql.includes('information_schema.TABLES')) {
-        return {
-          rows: tables.filter((name) => params.includes(name)).map((name) => ({ name })),
-        };
-      }
       const answered = scenario.answer?.(sql);
       if (answered !== undefined) return { rows: answered };
-      if (sql.includes('FROM `prisma_signatures`')) {
-        return { rows: [{ result: scenario.prismaRow === true ? '1' : '0' }] };
-      }
       return { rows: [{ result: scenario.holds?.(sql) === false ? '0' : '1' }] };
     },
     async close() {},
@@ -90,6 +82,7 @@ function setup(scenario: Scenario) {
   const family = {
     signatureLocation: 'prisma_signatures',
     async readSignature() {
+      if (scenario.signatureReadError !== undefined) throw scenario.signatureReadError;
       return signature;
     },
     async introspect() {
@@ -296,21 +289,20 @@ describe('the MySQL migration runner, refusing an apply', () => {
     },
   );
 
-  it.each(['_prisma_marker', '_prisma_ledger'])(
-    "refuses to apply the application's space while the release candidates' %s is left, saying the records are behind, as a read does, so a stopped move is never taken as finished",
-    async (left) => {
-      const applied = run({ prismaTables: [...PRISMA_TABLES, left] });
-      const error = await applied.execute().catch((thrown: unknown) => thrown);
-      expect({ error, ran: applied.events.includes('EXEC') }).toEqual({
-        error: expect.objectContaining({
-          code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-          why: `They were being moved from the table \`${left}\`, where the release candidates of Prisma 8 kept them, into \`prisma_signatures\`, \`prisma_config\` and \`prisma_ledger\`, and the move stopped part way, so this release cannot read which contract the database matches until it has finished.`,
-          meta: expect.objectContaining({ failingSpace: 'app', databaseUnchanged: true }),
-        }),
-        ran: false,
-      });
-    },
-  );
+  it("refuses to apply the application's space with the error its signature read throws, before any operation runs, so a move the read finds unfinished is never taken as finished", async () => {
+    const behind = Object.assign(new Error('The records are not up to date'), {
+      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+    });
+    const applied = run({ signatureReadError: behind });
+    const error = await applied.execute().catch((thrown: unknown) => thrown);
+    expect({ error, ran: applied.events.includes('EXEC') }).toEqual({
+      error: expect.objectContaining({
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        meta: expect.objectContaining({ failingSpace: 'app', databaseUnchanged: true }),
+      }),
+      ran: false,
+    });
+  });
 
   it("does not say Prisma's tables are missing when the role holds no grant on one, which information_schema then hides", async () => {
     const applied = run({ ungranted: ['prisma_config'] });
@@ -325,21 +317,6 @@ describe('the MySQL migration runner, refusing an apply', () => {
         code: 'MIGRATION.EXECUTION_FAILED',
         message: "SELECT command denied to user 'app'@'%' for table 'prisma_config'",
       },
-      ran: false,
-    });
-  });
-
-  it("says the records are behind when the role may not read prisma_signatures and the release candidates' _prisma_marker is there", async () => {
-    const applied = run({
-      prismaTables: [...PRISMA_TABLES, '_prisma_marker'],
-      ungranted: ['prisma_signatures'],
-    });
-    const error = await applied.execute().catch((thrown: unknown) => thrown);
-    expect({ error, ran: applied.events.includes('EXEC') }).toEqual({
-      error: expect.objectContaining({
-        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        why: expect.stringMatching(/^They are in the table `_prisma_marker`,/),
-      }),
       ran: false,
     });
   });
@@ -385,18 +362,6 @@ describe('the MySQL migration runner, refusing an apply', () => {
       why: expect.stringContaining('and nothing has applied it to this database.'),
     });
   });
-
-  it.each(['_prisma_marker', '_prisma_ledger'])(
-    "applies the application's space when a release candidate's tool created its %s again after the move had finished",
-    async (left) => {
-      const applied = run({ prismaTables: [...PRISMA_TABLES, left], prismaRow: true });
-      const result = await applied.execute();
-      expect({ ok: result.ok, signed: applied.events.includes('initSignature') }).toEqual({
-        ok: true,
-        signed: true,
-      });
-    },
-  );
 
   it.each(['prisma_config', 'Prisma_Ledger', '_prisma_marker'])(
     'refuses a space other than _prisma whose contract declares the table %s, reserved for Prisma',

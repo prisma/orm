@@ -22,16 +22,16 @@ export function prismaTablesMissingSummary(missing: readonly string[]): string {
 }
 
 /**
- * Whether Prisma's own tables are in the form an earlier release left them, as `releaseCandidateTablesExist` answers. Each target decides what that means for it, and when to ask.
+ * What `readEarlierRelease` finds of Prisma's own tables in the form an earlier release left them, such as whether they are, or `undefined` without asking. Each target decides what it reads, and when to ask.
  *
- * Never for a read of the `_prisma` space's own row or ledger: no earlier release wrote either, and the space's first migration reads them to find it has not run yet.
+ * Never asked for a read of the `_prisma` space's own row or ledger: no earlier release wrote either, and the space's first migration reads them to find it has not run yet.
  */
-export async function prismaTablesFromEarlierRelease(
+export async function prismaTablesFromEarlierRelease<Found>(
   space: string | undefined,
-  releaseCandidateTablesExist: () => Promise<boolean>,
-): Promise<boolean> {
-  if (space !== undefined && isPrismaSpace(space)) return false;
-  return releaseCandidateTablesExist();
+  readEarlierRelease: () => Promise<Found>,
+): Promise<Found | undefined> {
+  if (space !== undefined && isPrismaSpace(space)) return undefined;
+  return readEarlierRelease();
 }
 
 /** The records are in a release candidate's tables, which `locations.releaseCandidateLocation` names. */

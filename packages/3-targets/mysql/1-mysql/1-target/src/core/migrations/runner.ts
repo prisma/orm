@@ -34,10 +34,14 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
-import { prismaTableExists } from '../prisma-table-exists';
-import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '../prisma-tables';
+import {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  type PrismaTableName,
+} from '../prisma-tables';
+import { isNoSuchTableError } from '../server-errors';
 import { withSignatureLock } from '../signature-lock';
-import { errorUnfinishedMove, readPrismaTablesState } from '../unfinished-move';
+import { firstValueHolds, quoteIdentifier } from '../sql-utils';
 import {
   blockingObjects,
   CONSTRAINT_NAME_TAKEN_SQL,
@@ -114,10 +118,15 @@ function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Optio
   }
 }
 
-function stepHolds(rows: readonly Record<string, unknown>[]): boolean {
-  const value = rows[0] === undefined ? undefined : Object.values(rows[0])[0];
-  if (typeof value === 'string') return value !== '0' && value.length > 0;
-  return Boolean(value);
+/** Whether the database lacks `table`. The server is asked to open it, since `information_schema` also hides a table the role holds no grant on: only its answer that no such table exists means the table is missing, and any other failure is thrown. */
+async function prismaTableMissing(driver: Driver, table: PrismaTableName): Promise<boolean> {
+  try {
+    await driver.query(`SELECT 1 FROM ${quoteIdentifier(table)} LIMIT 0`);
+    return false;
+  } catch (error) {
+    if (isNoSuchTableError(error)) return true;
+    throw error;
+  }
 }
 
 function skipRecord(operation: Op): Op {
@@ -306,16 +315,12 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /**
-   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. A release candidate's table left beside them means the space's first migration stopped part way, MySQL having committed each statement it ran, so the rows the runner would read may not have moved yet: the records are behind, as a read reports them. So are they when the role may not read `prisma_signatures` and a release candidate's table is there.
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. When the tables exist beside a release candidate's, the move into them is unfinished, or may be: the signature read that follows reports the records as behind, as every read does.
    */
   async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
-    const { signaturesTable, unfinishedMove } = await readPrismaTablesState(driver);
-    if (unfinishedMove !== undefined && unfinishedMove.progress !== 'not-started') {
-      throw errorUnfinishedMove(unfinishedMove);
-    }
-    const missing: string[] = signaturesTable === 'missing' ? [PRISMA_TABLE_NAMES.signatures] : [];
-    for (const table of [PRISMA_TABLE_NAMES.config, PRISMA_TABLE_NAMES.ledger]) {
-      if (!(await prismaTableExists(driver, table))) missing.push(table);
+    const missing: PrismaTableName[] = [];
+    for (const table of Object.values(PRISMA_TABLE_NAMES)) {
+      if (await prismaTableMissing(driver, table)) missing.push(table);
     }
     if (missing.length === 0) return okVoid();
     return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
@@ -369,7 +374,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   ): Promise<boolean> {
     if (steps.length === 0) return false;
     for (const step of steps) {
-      if (!stepHolds((await driver.query(step.sql, step.params ?? [])).rows)) return false;
+      if (!firstValueHolds((await driver.query(step.sql, step.params ?? [])).rows)) return false;
     }
     return true;
   }
@@ -380,7 +385,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     phase: 'precheck' | 'postcheck',
   ): Promise<Checked> {
     for (const step of operation[phase]) {
-      if (stepHolds((await driver.query(step.sql, step.params ?? [])).rows)) continue;
+      if (firstValueHolds((await driver.query(step.sql, step.params ?? [])).rows)) continue;
       const failedCheck = {
         operationId: operation.id,
         phase,
@@ -473,7 +478,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     for (const check of operation.precheck) {
       const dependedOn = tableDependentsOf(check);
       if (dependedOn === undefined) continue;
-      if (stepHolds((await driver.query(check.sql, check.params ?? [])).rows)) continue;
+      if (firstValueHolds((await driver.query(check.sql, check.params ?? [])).rows)) continue;
       const { rows } = await driver.query<BlockingObject>(
         TABLE_DEPENDENTS_SQL,
         tableDependentsParams(dependedOn.table),

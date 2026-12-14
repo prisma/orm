@@ -1,5 +1,6 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { withSignatureReadErrorHandling } from '@internal/errors/execution';
+import { prismaTablesFromEarlierRelease } from '@internal/family-sql/control';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
 import { isPrismaSpace } from '@internal/framework-components/control';
 import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
@@ -7,20 +8,36 @@ import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
 import {
   PRISMA_SPACE_SIGNATURE_COLUMNS,
   PRISMA_TABLE_NAMES,
-  type PrismaTablesQuery,
-  readPrismaTablesState,
-  readSignaturesTable,
-  type UnfinishedMove,
 } from '@internal/target-mysql/contract-free';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
 import { structuredError } from '@internal/utils/structured-error';
+import {
+  type PrismaTablesState,
+  type ReleaseCandidateTablesLeft,
+  readPrismaTablesState,
+  readSignaturesTable,
+  type StatementRunner,
+} from './prisma-tables-state';
 
 const SIGNATURE_COLUMNS = [...PRISMA_SPACE_SIGNATURE_COLUMNS, 'signed_at'] as const;
 
-/** A read of a space's signature, which for a move from the release candidates' tables that has not finished carries the move it found, so its error names what that one look saw. */
+/** A read of a space's signature, which for a release candidate's tables still there carries what it found of them, so its error names what that one look saw. */
 export type MysqlSignatureReadResult =
   | Exclude<ContractSignatureReadResult, { readonly kind: 'earlier-release' }>
-  | { readonly kind: 'earlier-release'; readonly move: UnfinishedMove };
+  | { readonly kind: 'earlier-release'; readonly found: ReleaseCandidateTablesLeft };
+
+/** What Prisma's tables say before a read of `space`: for any space but `_prisma`, whether a release candidate's tables are still there too. */
+async function readPrismaTablesStateFor(
+  driver: StatementRunner,
+  space: string | undefined,
+): Promise<PrismaTablesState> {
+  return (
+    (await prismaTablesFromEarlierRelease(space, () => readPrismaTablesState(driver))) ?? {
+      signaturesTable: await readSignaturesTable(driver),
+      releaseCandidateTablesLeft: undefined,
+    }
+  );
+}
 
 export function parseJsonColumn(column: string, text: unknown): unknown {
   if (typeof text !== 'string') return text;
@@ -54,7 +71,7 @@ export function decodeMysqlSignatureRow(
  * The rows of `prisma_signatures`, of `space` or of every space, read once the table is known to exist. The rows of every space, which include the Prisma space's, and the Prisma space's own row are read through {@link PRISMA_SPACE_SIGNATURE_COLUMNS} only, so a later major that changes `signed_at` does not break the read; their records carry the read's time as `updatedAt`.
  */
 export async function selectSignatureRows(
-  driver: PrismaTablesQuery,
+  driver: StatementRunner,
   space: string | undefined,
 ): Promise<readonly Readonly<Record<string, unknown>>[]> {
   const columns =
@@ -75,18 +92,16 @@ export async function selectSignatureRows(
  * A `prisma_signatures` that lacks a column the Prisma space's row is read through, or has it with another data type, was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
  */
 export async function readSignatureResult(
-  driver: PrismaTablesQuery,
+  driver: StatementRunner,
   space: string,
 ): Promise<MysqlSignatureReadResult> {
   return withSignatureReadErrorHandling(
     async (): Promise<MysqlSignatureReadResult> => {
-      const state = isPrismaSpace(space)
-        ? { signaturesTable: await readSignaturesTable(driver), unfinishedMove: undefined }
-        : await readPrismaTablesState(driver);
-      if (state.unfinishedMove !== undefined) {
-        return { kind: 'earlier-release', move: state.unfinishedMove };
+      const state = await readPrismaTablesStateFor(driver, space);
+      if (state.releaseCandidateTablesLeft !== undefined) {
+        return { kind: 'earlier-release', found: state.releaseCandidateTablesLeft };
       }
-      if (state.signaturesTable !== 'created-by-prisma' && state.signaturesTable !== 'other') {
+      if (state.signaturesTable !== 'prisma-form' && state.signaturesTable !== 'other') {
         return { kind: 'no-table' };
       }
       if (isPrismaSpace(space) && state.signaturesTable === 'other') return { kind: 'absent' };

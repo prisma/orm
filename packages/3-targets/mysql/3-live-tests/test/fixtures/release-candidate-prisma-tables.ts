@@ -1,4 +1,4 @@
-/** The tables the release candidates of Prisma 8 created on MySQL and MariaDB, from `8.0.0-rc.20` to `8.0.0-rc.25`, as the statements they ran, copied as text so nothing here depends on today's code. */
+/** The tables the release candidates of Prisma 8 created on MySQL and MariaDB, the same in each from `8.0.0-rc.20`, the first to support MySQL, to `8.0.0-rc.28`, as the statements they ran, copied as text so nothing here depends on today's code. */
 export const RELEASE_CANDIDATE_TABLES = [
   `CREATE TABLE IF NOT EXISTS \`_prisma_marker\` (
   \`space\` varchar(191) NOT NULL DEFAULT 'app' PRIMARY KEY,

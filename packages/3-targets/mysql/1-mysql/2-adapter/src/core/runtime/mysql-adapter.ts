@@ -8,12 +8,12 @@ import {
   type LowererContext,
   type SqlQueryable,
 } from '@internal/sql-relational-core/ast';
-import type { PrismaTablesQuery } from '@internal/target-mysql/contract-free';
 import { structuredError } from '@internal/utils/structured-error';
+import type { StatementRunner } from '../prisma-tables-state';
 import { readSignatureResult } from '../signature-read';
 import type { MysqlContract, MysqlSqlRenderer } from '../sql-renderer';
 
-function signatureQuery(queryable: SqlQueryable): PrismaTablesQuery {
+function statementRunner(queryable: SqlQueryable): StatementRunner {
   return {
     async query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]) {
       const rows: Row[] = [];
@@ -51,7 +51,7 @@ class MysqlAdapterImpl<TargetId extends string>
       target: options.targetId,
       capabilities: options.capabilities,
       readSignature: (queryable: SqlQueryable) =>
-        readSignatureResult(signatureQuery(queryable), APP_SPACE_ID),
+        readSignatureResult(statementRunner(queryable), APP_SPACE_ID),
     });
   }
 

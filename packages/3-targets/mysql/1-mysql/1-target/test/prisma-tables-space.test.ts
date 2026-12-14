@@ -31,6 +31,18 @@ function migrationsThatDoMoreThanAdd(migrations: readonly MigrationPackage[]): r
     .map((pkg) => pkg.dirName);
 }
 
+/** Migrations after the first that change `prisma_config` or `prisma_ledger`, found by either name anywhere in their operations. */
+function migrationsThatChangeConfigOrLedger(
+  migrations: readonly MigrationPackage[],
+): readonly string[] {
+  return migrations
+    .filter((pkg) => pkg.metadata.from !== null)
+    .filter((pkg) =>
+      pkg.ops.some((op) => /(?<!\w)prisma_(config|ledger)(?!\w)/i.test(JSON.stringify(op))),
+    )
+    .map((pkg) => pkg.dirName);
+}
+
 interface ContractColumn {
   readonly dataType: string;
   readonly nullable: boolean;
@@ -129,6 +141,30 @@ describe("the MySQL target's contract space for Prisma's own tables, which Maria
   it('only adds, and provides no invariant, in every migration after the first', () => {
     expect(prismaTablesSpace().migrations[0]?.metadata.from).toBeNull();
     expect(migrationsThatDoMoreThanAdd(prismaTablesSpace().migrations)).toEqual([]);
+  });
+
+  it('changes neither prisma_config nor prisma_ledger in any migration after the first, which the runner cannot yet resume', () => {
+    expect(
+      migrationsThatChangeConfigOrLedger(prismaTablesSpace().migrations),
+      "A migration after the first changes prisma_config or prisma_ledger. A run that stops after it, before the runner writes the _prisma row, makes the next command run the first migration again, which refuses the changed table. Make the MySQL runner write the _prisma space's row after each migration of that space first: see ADR 339, section 'MySQL and MariaDB', 'No table vouches for another'.",
+    ).toEqual([]);
+  });
+
+  it('finds a later migration that adds a column to prisma_config', () => {
+    const [first] = prismaTablesSpace().migrations;
+    if (first === undefined) throw new Error('the space has no migration');
+    const later: MigrationPackage = {
+      dirName: 'later',
+      metadata: { ...first.metadata, from: first.metadata.to },
+      ops: [
+        {
+          id: 'column.prisma_config.note',
+          label: 'Add column note',
+          operationClass: 'additive',
+        },
+      ],
+    };
+    expect(migrationsThatChangeConfigOrLedger([first, later])).toEqual(['later']);
   });
 });
 

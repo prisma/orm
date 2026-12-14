@@ -7,8 +7,9 @@ import {
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
-import { PRISMA_TABLE_NAMES, prismaTableExists } from '@internal/target-mysql/contract-free';
+import { PRISMA_TABLE_NAMES } from '@internal/target-mysql/contract-free';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
+import { prismaTableExists } from '../prisma-tables-state';
 import { parseJsonColumn } from '../signature-read';
 
 type Driver = SqlControlDriverInstance<string>;

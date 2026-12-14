@@ -7,6 +7,7 @@ import {
 import {
   contractColumns,
   errorPrismaTablesMissing,
+  prismaTablesFromEarlierRelease,
   readColumnDefault,
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
@@ -18,7 +19,6 @@ import {
   type ControlStack,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  isPrismaSpace,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import {
@@ -31,18 +31,13 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { assembleMysqlCodecRegistry, type MysqlCodecRegistry } from '@internal/target-mysql/codecs';
-import {
-  errorUnfinishedMove,
-  PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_LOCATIONS,
-  prismaTableExists,
-  readPrismaTablesState,
-} from '@internal/target-mysql/contract-free';
+import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '@internal/target-mysql/contract-free';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { mysqlQueryNotYetSupported } from '@internal/target-mysql/errors';
 import { readMysqlVersionText } from '@internal/target-mysql/server-version';
 import { withSignatureLock } from '@internal/target-mysql/signature-lock';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
+import { prismaTableExists, readPrismaTablesState } from '../prisma-tables-state';
 import {
   decodeMysqlSignatureRow,
   readSignatureResult,
@@ -51,6 +46,7 @@ import {
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';
 import { buildMysqlSchemaIR, type MysqlCatalogRows } from './introspection';
+import { errorReleaseCandidateTablesLeft } from './release-candidate-tables-error';
 import {
   compareAndSwapSignatureRow,
   insertLedgerRow,
@@ -145,7 +141,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await readSignatureResult(driver, space);
-    if (result.kind === 'earlier-release') throw errorUnfinishedMove(result.move);
+    if (result.kind === 'earlier-release') throw errorReleaseCandidateTablesLeft(result.found);
     return result.kind === 'present' ? result.record : null;
   }
 
@@ -156,8 +152,10 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<DatabaseConfigRecord> {
     try {
-      const { unfinishedMove } = await readPrismaTablesState(driver);
-      if (unfinishedMove !== undefined) throw errorUnfinishedMove(unfinishedMove);
+      const { releaseCandidateTablesLeft } = await readPrismaTablesState(driver);
+      if (releaseCandidateTablesLeft !== undefined) {
+        throw errorReleaseCandidateTablesLeft(releaseCandidateTablesLeft);
+      }
       if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.config))) {
         return { policies: undefined };
       }
@@ -177,8 +175,10 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     return withSignatureReadErrorHandling(
       async () => {
-        const { signaturesTable, unfinishedMove } = await readPrismaTablesState(driver);
-        if (unfinishedMove !== undefined) throw errorUnfinishedMove(unfinishedMove);
+        const { signaturesTable, releaseCandidateTablesLeft } = await readPrismaTablesState(driver);
+        if (releaseCandidateTablesLeft !== undefined) {
+          throw errorReleaseCandidateTablesLeft(releaseCandidateTablesLeft);
+        }
         const signatures = new Map<string, ContractSignatureRecord>();
         if (signaturesTable === 'missing' || signaturesTable === 'refused') return signatures;
         for (const row of await selectSignatureRows(driver, undefined)) {
@@ -203,11 +203,11 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<readonly LedgerEntryRecord[]> {
     return withSignatureReadErrorHandling(
       async () => {
-        const move =
-          space !== undefined && isPrismaSpace(space)
-            ? undefined
-            : (await readPrismaTablesState(driver)).unfinishedMove;
-        if (move !== undefined) throw errorUnfinishedMove(move);
+        const found = await prismaTablesFromEarlierRelease(
+          space,
+          async () => (await readPrismaTablesState(driver)).releaseCandidateTablesLeft,
+        );
+        if (found !== undefined) throw errorReleaseCandidateTablesLeft(found);
         return (await readLedgerEntries(driver, space)) ?? [];
       },
       { space: space ?? '*', signatureLocation: LEDGER_TABLE },
