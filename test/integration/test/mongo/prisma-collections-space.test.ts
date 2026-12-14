@@ -4,7 +4,9 @@ import { createMongoFamilyInstance, mongoFamilyDescriptor } from '@internal/fami
 import {
   APP_SPACE_ID,
   type ControlDriverInstance,
+  compareDatabasePolicies,
   createControlStack,
+  DEFAULT_DATABASE_POLICIES,
   PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
@@ -192,6 +194,80 @@ describe("applying the MongoDB target's _prisma contract space", {
     appliedAt: expect.any(Date),
   };
 
+  /** What a release candidate's database made by `createReleaseCandidateCollection` holds once the move has finished. */
+  const upgraded = () => ({
+    prisma_config: [{ _id: 1, policies: migrateOnly }],
+    prisma_ledger: [...movedLedger, prismaSpaceLedgerEntry],
+    prisma_signatures: [
+      prismaSpaceSignature,
+      {
+        _id: 'app',
+        storageHash: 'app-storage',
+        profileHash: 'app-profile',
+        invariants: ['app-inv'],
+        updatedAt: signedAt,
+      },
+      {
+        _id: 'ext',
+        storageHash: 'ext-storage',
+        profileHash: 'ext-profile',
+        invariants: [],
+        updatedAt: expect.any(Date),
+      },
+    ],
+  });
+
+  const firstMigrationOps = contractSpace.migrations[0]!.ops;
+
+  /** Runs the first `count` operations of the space's first migration, then stops before the runner writes the Prisma space's signature, as a command interrupted there would. */
+  async function applyFirst(count: number): Promise<void> {
+    const stop = {
+      id: 'test.stop',
+      label: 'Stop',
+      operationClass: 'additive',
+      precheck: [
+        {
+          description: 'stop here',
+          source: { kind: 'listCollections' },
+          filter: { kind: 'exists', field: 'name', exists: true },
+          expect: 'notExists',
+        },
+      ],
+      execute: [],
+      postcheck: [],
+    };
+    const result = await mongoTargetDescriptor.migrations.createRunner(familyInstance).execute({
+      driver,
+      perSpaceOptions: [
+        {
+          space: PRISMA_SPACE_ID,
+          plan: {
+            targetId: 'mongo',
+            spaceId: PRISMA_SPACE_ID,
+            origin: null,
+            destination: { storageHash: headHash },
+            operations: [...firstMigrationOps.slice(0, count), stop] as never,
+          },
+          driver,
+          destinationContract: familyInstance.deserializeContract(contractSpace.contractJson),
+          policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
+          frameworkComponents: [],
+          migrationEdges: [
+            {
+              dirName: firstMigration,
+              migrationHash: 'stopped',
+              from: EMPTY_CONTRACT_HASH,
+              to: headHash,
+              operationCount: count + 1,
+            },
+          ],
+          strictVerification: false,
+        },
+      ],
+    });
+    expect(result.ok ? 'ok' : result.failure.code).toBe('MIGRATION.PRECHECK_FAILED');
+  }
+
   it('creates prisma_signatures, prisma_config and prisma_ledger, with their validators, and its own documents on a fresh database', async () => {
     const result = await apply();
 
@@ -227,27 +303,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     const result = await apply();
 
     expect(result.ok && result.value.outcome).toBe('applied');
-    expect(await contents()).toEqual({
-      prisma_config: [{ _id: 1, policies: migrateOnly }],
-      prisma_ledger: [...movedLedger, prismaSpaceLedgerEntry],
-      prisma_signatures: [
-        prismaSpaceSignature,
-        {
-          _id: 'app',
-          storageHash: 'app-storage',
-          profileHash: 'app-profile',
-          invariants: ['app-inv'],
-          updatedAt: signedAt,
-        },
-        {
-          _id: 'ext',
-          storageHash: 'ext-storage',
-          profileHash: 'ext-profile',
-          invariants: [],
-          updatedAt: expect.any(Date),
-        },
-      ],
-    });
+    expect(await contents()).toEqual(upgraded());
     expect(await familyInstance.readDatabaseConfig({ driver })).toEqual({ policies: migrateOnly });
     expect([...(await familyInstance.readAllSignatures({ driver })).keys()].sort()).toEqual([
       PRISMA_SPACE_ID,
@@ -288,7 +344,80 @@ describe("applying the MongoDB target's _prisma contract space", {
     await apply();
 
     expect(await documents('prisma_config')).toEqual([{ _id: 1, policies: null }]);
+    expect(
+      compareDatabasePolicies(
+        await familyInstance.readDatabaseConfig({ driver }),
+        DEFAULT_DATABASE_POLICIES,
+      ).kind,
+    ).toBe('unreadable');
   });
+
+  it.each(Array.from({ length: 8 }, (_, index) => index + 2))(
+    'finishes a move stopped after its first %i operations, copying nothing twice',
+    async (count) => {
+      await createReleaseCandidateCollection();
+      await applyFirst(count);
+
+      if (count < firstMigrationOps.length) {
+        await expect(familyInstance.readAllSignatures({ driver })).rejects.toMatchObject({
+          code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+          why: expect.stringContaining(
+            count < 3 ? 'They are in the collection' : 'stopped part way',
+          ),
+        });
+      } else {
+        expect(
+          (await familyInstance.readSignature({ driver, space: APP_SPACE_ID }))?.storageHash,
+        ).toBe('app-storage');
+      }
+
+      const result = await apply();
+
+      expect(result.ok && result.value.outcome).toBe('applied');
+      expect(await contents()).toEqual(upgraded());
+    },
+  );
+
+  it("takes the signatures and policies a release candidate's tool wrote between two attempts at the move", async () => {
+    await createReleaseCandidateCollection();
+    await applyFirst(firstMigrationOps.findIndex(({ id }) => id === '_prisma.move-policies') + 1);
+    await db.collection(RELEASE_CANDIDATE).updateOne({ _id: 'app' } as Document, {
+      $set: { storageHash: 'app-storage-2', 'meta.policies': DEFAULT_DATABASE_POLICIES },
+    });
+
+    const result = await apply();
+
+    expect(result.ok && result.value.outcome).toBe('applied');
+    expect({
+      signature: (await familyInstance.readSignature({ driver, space: APP_SPACE_ID }))?.storageHash,
+      config: await familyInstance.readDatabaseConfig({ driver }),
+    }).toEqual({
+      signature: 'app-storage-2',
+      config: { policies: DEFAULT_DATABASE_POLICIES },
+    });
+  });
+
+  it.each([1, 2, 3])(
+    'two first commands at once each finish or report a concurrent change, and a third leaves one upgrade (round %i)',
+    async () => {
+      await createReleaseCandidateCollection();
+
+      const results = await Promise.allSettled([apply(), apply()]);
+
+      for (const settled of results) {
+        const outcome =
+          settled.status === 'rejected'
+            ? Reflect.get(Object(settled.reason), 'code')
+            : settled.value.ok
+              ? 'ok'
+              : settled.value.failure.code;
+        expect(['ok', 'MIGRATION.CONCURRENT_CHANGE']).toContain(outcome);
+      }
+      const third = await apply();
+      expect(third.ok).toBe(true);
+      expect(await contents()).toEqual(upgraded());
+    },
+  );
 
   it("runs on a prisma_signatures a later release of Prisma 8 widened, taking it as Prisma's", async () => {
     await apply();
@@ -450,6 +579,24 @@ describe("applying the MongoDB target's _prisma contract space", {
       await db
         .collection(RELEASE_CANDIDATE)
         .insertOne({ _id: 'note', text: 'keep me' } as Document);
+
+      await expectStopsNaming(`"${RELEASE_CANDIDATE}"`);
+    });
+
+    it('on a ledger entry in _prisma_migrations whose _id is not an ObjectId, which prisma_ledger cannot hold', async () => {
+      await createReleaseCandidateCollection();
+      await db.collection(RELEASE_CANDIDATE).insertOne({
+        _id: 'ledger-entry',
+        type: 'ledger',
+        space: 'app',
+        edgeId: '->x',
+        from: '',
+        to: 'x',
+        migrationName: '002_x',
+        migrationHash: 'x',
+        operations: [],
+        appliedAt,
+      } as Document);
 
       await expectStopsNaming(`"${RELEASE_CANDIDATE}"`);
     });
