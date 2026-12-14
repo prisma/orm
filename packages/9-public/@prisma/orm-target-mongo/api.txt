@@ -62,6 +62,7 @@
 (not exported) interface FillStoredKeyOptions extends StoredKeyOptions
 (not exported) interface FillStoredKeyOptions, readonly required property value: JsonValue
 (not exported) interface MongoPlanOptions
+(not exported) interface MongoPlanOptions, readonly optional property spaceId?: string
 (not exported) interface MongoPlanOptions, readonly required property contract: unknown
 (not exported) interface MongoPlanOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>
 (not exported) interface MongoPlanOptions, readonly required property fromContract: Contract | null
@@ -98,20 +99,22 @@
 (not exported) type StoredValue = boolean | number | string
 ./adapter/control: class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'>
 ./adapter/control: class MongoControlAdapterImpl, constructor(codecs?: MongoCodecRegistry)
-./adapter/control: class MongoControlAdapterImpl, readonly required property databaseConfigLocation = "the application space's contract signature in _prisma_migrations"
+./adapter/control: class MongoControlAdapterImpl, readonly required property databaseConfigLocation: string
 ./adapter/control: class MongoControlAdapterImpl, readonly required property familyId: "mongo"
-./adapter/control: class MongoControlAdapterImpl, readonly required property signatureLocation = "_prisma_migrations"
+./adapter/control: class MongoControlAdapterImpl, readonly required property signatureLocation: "prisma_signatures"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): MongoRunnerDependencies
 ./adapter/control: class MongoControlAdapterImpl, required method executeDdl(driver: MongoQueryable, command: AnyMongoDdlCommand): Promise<void>
-./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureDestination): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
+./adapter/control: class MongoControlAdapterImpl, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<readonly string[]>
 ./adapter/control: class MongoControlAdapterImpl, required method readAllSignatures(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./adapter/control: class MongoControlAdapterImpl, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class MongoControlAdapterImpl, required method readLedger(driver: ControlDriverInstance<'mongo', 'mongo'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class MongoControlAdapterImpl, required method readSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractSignatureRecord | null>
-./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expectedFrom: string, destination: ContractSignatureDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>
-./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntry(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', 'mongo'>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
+./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expectedFrom: string, destination: ContractSignatureInsert): Promise<boolean>
+./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntry(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, entry: MongoLedgerEntryWrite): Promise<void>
 ./adapter/control: class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Promise<Document[]>>
 ./adapter/control: class MongoInspectionExecutor, constructor(db: Db)
 ./adapter/control: class MongoInspectionExecutor, required method listCollections(_cmd: ListCollectionsCommand): Promise<Document[]>
@@ -401,6 +404,11 @@
 ./target/pack: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>
 ./target/pack: type CodecTypes = { readonly 'mongo/objectId@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; readonly 'mongo/string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order' | 'textual'; }; readonly 'mongo/double@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int32@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/bool@1': { readonly input: boolean; readonly output: boolean; readonly traits: 'boolean' | 'equality'; }; readonly 'mongo/date@1': { readonly input: Date; readonly output: Date; readonly traits: 'equality' | 'order'; }; readonly 'mongo/vector@1': { readonly input: readonly number[]; readonly output: readonly number[]; readonly traits: 'equality'; }; readonly 'mongo/int64@1': { readonly input: bigint; readonly output: bigint; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int64Number@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/decimal128@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'numeric' | 'order'; readonly keepsWrittenForm: true; }; readonly 'mongo/decimal128-bignumber@1': { readonly input: BigNumber; readonly output: BigNumber; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/binary@1': { readonly input: Uint8Array; readonly output: Uint8Array; readonly traits: 'equality'; }; readonly 'mongo/json@1': { readonly input: JsonValue; readonly output: JsonValue; readonly traits: never; }; readonly 'mongo/bson@1': { readonly input: BsonInputValue; readonly output: BsonValue; readonly traits: never; }; readonly 'mongo/date-instant@1': { readonly input: Temporal.Instant; readonly output: Temporal.Instant; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-instant-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-temporal@1': { readonly input: Temporal.PlainDate; readonly output: Temporal.PlainDate; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-temporal@1': { readonly input: Temporal.PlainTime; readonly output: Temporal.PlainTime; readonly traits: 'equality' | 'order'; }; readonly 'mongo/duration-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; }
 ./target/pack: type Vector<N extends number = number> = readonly number[] & { readonly __vectorLength?: N; }
+./target/prisma-collections: const PRISMA_COLLECTION_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
+./target/prisma-collections: const PRISMA_CONFIG_DOCUMENT_ID = 1
+./target/prisma-collections: const PRISMA_SPACE_SIGNATURE_FIELDS: readonly ["_id", "storageHash", "profileHash", "invariants"]
+./target/prisma-collections: const RELEASE_CANDIDATE_COLLECTION_NAME = "_prisma_migrations"
+./target/prisma-collections: function isReservedCollectionName(collection: string): boolean
 ./target/prisma6-binding: const prisma6MongoBinding: { readonly target: TargetPackRef<"mongo", "mongo">; readonly providers: readonly ["mongodb"]; readonly scalarCodecIds: { readonly String: "mongo/string@1"; readonly Int: "mongo/int64Number@1"; readonly Float: "mongo/double@1"; readonly Boolean: "mongo/bool@1"; readonly DateTime: "mongo/date@1"; readonly BigInt: "mongo/int64@1"; readonly Decimal: "mongo/decimal128-bignumber@1"; readonly Bytes: "mongo/binary@1"; readonly Json: "mongo/json@1"; }; readonly nativeTypeCodecIds: { readonly String: { readonly 'db.String': "mongo/string@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Boolean: { readonly 'db.Bool': "mongo/bool@1"; }; readonly Int: { readonly 'db.Int': "mongo/int32@1"; readonly 'db.Long': "mongo/int64Number@1"; }; readonly BigInt: { readonly 'db.Long': "mongo/int64@1"; }; readonly Float: { readonly 'db.Double': "mongo/double@1"; }; readonly DateTime: { readonly 'db.Date': "mongo/date@1"; }; readonly Bytes: { readonly 'db.BinData': "mongo/binary@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Json: { readonly 'db.Json': "mongo/json@1"; }; }; readonly objectIdCodecId: "mongo/objectId@1"; }
 ./target/runtime: const mongoNowGenerators: readonly [{ readonly id: "instantNow"; readonly generate: typeof instantNow; }, { readonly id: "plainDateNow"; readonly generate: typeof plainDateNow; }, { readonly id: "plainTimeNow"; readonly generate: typeof plainTimeNow; }, { readonly id: "instantStringNow"; readonly generate: typeof instantStringNow; }, { readonly id: "dateStringNow"; readonly generate: typeof nowValues.dateStringNow; }, { readonly id: "timeStringNow"; readonly generate: typeof timeStringNow; }]
 ./target/runtime: export default = const mongoRuntimeTargetDescriptor: RuntimeTargetDescriptor<'mongo', 'mongo', MongoRuntimeTargetInstance>
@@ -544,6 +552,10 @@
 ./target: const MONGO_TIME_STRING_CODEC_ID: "mongo/time-string@1"
 ./target: const MONGO_TIME_TEMPORAL_CODEC_ID: "mongo/time-temporal@1"
 ./target: const MONGO_VECTOR_CODEC_ID: "mongo/vector@1"
+./target: const PRISMA_COLLECTION_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
+./target: const PRISMA_CONFIG_DOCUMENT_ID = 1
+./target: const PRISMA_SPACE_SIGNATURE_FIELDS: readonly ["_id", "storageHash", "profileHash", "invariants"]
+./target: const RELEASE_CANDIDATE_COLLECTION_NAME = "_prisma_migrations"
 ./target: const mongoBinary: MongoDataType
 ./target: const mongoBool: MongoDataType
 ./target: const mongoBson: MongoDataType
@@ -584,6 +596,7 @@
 ./target: function dropIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
 ./target: function fillField(options: FillFieldOptions): MongoDmlOperation
 ./target: function fillStoredKey(options: FillStoredKeyOptions): MongoDmlOperation
+./target: function isReservedCollectionName(collection: string): boolean
 ./target: function mongoCalendarDateText(text: string): string
 ./target: function mongoDescriptorById(codecId: string): CodecDescriptor | undefined
 ./target: function mongoDurationText(text: string): string
