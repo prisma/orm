@@ -1047,7 +1047,7 @@ Per-repo stop conditions beyond the canonical ones:
 
 **Mitigation.** When a design exempts anything from a rule, cite the code or the test that shows the reason holds, and add a test that runs the rule on the exempt case and shows the outcome the exemption expects.
 
-**Reference incident.** Database change policies, 2026-10 to 2026-12: the spec exempted `db init` from the change policy because "it runs only on a database with no marker". `db init` plans from the live schema on any database and rewrites its signature, so from the merge that added policies (prisma/orm#30926) until the fix it could change a database whose policy allowed only migrations. prisma/orm#31357 made it obey the policy, and rewrote the docs that described the old belief.
+**Reference incident.** Database change policies, 2026-10 to 2026-12: the spec exempted `db init` from the change policy on the belief that it runs only on a database with no marker. `db init` plans from the live schema on any database and rewrites its signature, so from the merge that added policies (prisma/orm#30926) until the fix it could change a database whose policy allowed only migrations. prisma/orm#31357 made it obey the policy, and rewrote the docs that described the old belief.
 
 ### F63. A slice built in another repository departs from the design, and our decision record and skill keep describing the design
 
@@ -1055,6 +1055,8 @@ Per-repo stop conditions beyond the canonical ones:
 
 **Root cause.** Our project tracks the other repository's slice as done when its pull request merges. Nobody reads the merged pull request against the documents in our repository that describe it, because those documents were written and reviewed before the slice started.
 
+**Detection signal.** A merged pull request in another repository whose description names an alternative our design chose, or rejects a setting our documents describe.
+
 **Mitigation.** When a slice merges in another repository, read its pull request description against every document in this repository that names that repository's behaviour (decision records, the `prisma-8` skill, the error reference), and correct them in the project's next pull request.
 
-**Reference incident.** Database change policies, 2026-11: ADR 320 and the plan said a Composer deploy would accept `permitPolicyChange` and pass it to the ORM. prisma/composer#463 chose never to give that consent, because a setting on the deployment would stay in place after the change it was meant for. ADR 320 and the `prisma-8` skill still described the setting until the close-out corrected them two weeks later.
+**Reference incident.** Database change policies, 2026-11: ADR 320 and the plan said a Composer deploy would accept `permitPolicyChange` and pass it to the ORM. prisma/composer#463 chose never to give that consent, because a setting on the deployment would stay in place after the change it was meant for. ADR 320 still described the setting, and the `prisma-8` skill still said deploys migrate to the contract built with the deploy, until the close-out corrected both two weeks later.

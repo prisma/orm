@@ -124,10 +124,9 @@ Beyond the canonical project DoD items:
 - [ ] A report from the project's intended user during the project is answered, fixed or ticketed before close-out, because it is the only evidence that does not come from our own assumptions.
 - [ ] Upgrade instructions and release notes for a released version say only what its tag contains. Check the tag before writing that a release fixes something. (All three added 2026-11-24, external-target-integration: the project was reported finished with its changes merged and unreleased, and a release's upgrade guide described a fix the release did not carry.)
 
-- [ ] Each slice built in another repository has its merged pull request read against this repository's decision records, skill and docs that describe that repository's behaviour, and any difference corrected ([F63](./failure-modes.md#f63-a-slice-built-in-another-repository-departs-from-the-design-and-our-decision-record-and-skill-keep-describing-the-design)). (Added 2026-12-14, database change policies.)
-
 ### Documentation & migration
 
+- [ ] Each slice built in another repository has its merged pull request read against this repository's decision records, skill and docs that describe that repository's behaviour, and any difference corrected ([F63](./failure-modes.md#f63-a-slice-built-in-another-repository-departs-from-the-design-and-our-decision-record-and-skill-keep-describing-the-design)). (Added 2026-12-14, database change policies.)
 - [ ] Long-lived docs migrated to `docs/` (per the doc-maintenance rule); subsystem / patterns docs updated if the project affects them.
 - [ ] Any new architecture docs are linked from `docs/architecture docs/`.
 - [ ] References to `projects/<project>/**` removed from the codebase (per the doc-maintenance rule).

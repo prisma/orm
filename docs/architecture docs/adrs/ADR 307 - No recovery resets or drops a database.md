@@ -13,15 +13,13 @@ No error, document or skill recommends resetting or dropping a database to fix a
 The commonest case is a database whose signature names a contract that is not in the migration graph:
 
 ```text
-✖ The database is at a contract that is not in the migration graph (MIGRATION.SIGNATURE_NOT_IN_GRAPH)
-  why  The database's signature names 267755c4…, which no migration in migrations/app starts or ends at. After 9f1e02ab…, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.
-  next Unless this database changes only through migrations, as production does, move it with db update; its data stays:
-         prisma db update --to 4b1c…e09a --dry-run --db <url>
-         prisma db update --to 4b1c…e09a --db <url>
-       Otherwise plan a migration from 9f1e02ab… to its current contract, then one to 4b1c…e09a, and deploy again.
+✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database is at a contract that is not in the migration graph
+  why: The database's contract signature names 267755c4…, which no migration in migrations/app starts or ends at. After 9f1e02ab…, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.
+→ Move the database with db update, which needs no reset and asks before losing data. Preview the changes: prisma db update --to 4b1c…e09a --dry-run --db <url>
+→ Reconcile the database: prisma db update --to 4b1c…e09a --db <url>
 ```
 
-The error gives both recoveries; the condition on the first says which kind of database each is for.
+The error gives the one recovery the database's change policy permits. This database's policy permits `db update`; on one that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
 
 ## Why
 
