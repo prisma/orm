@@ -451,10 +451,15 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
       const first = await run([addPlanValidator(true)]);
       expect(first.ok).toBe(true);
       await db.collection('users').insertOne({ name: 'Bo' }, { bypassDocumentValidation: true });
-      await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
-        storageHash: 'origin',
-        profileHash: 'p1',
-      });
+      await controlAdapter.updateSignature(
+        new MongoControlDriver(db, client),
+        'app',
+        { storageHash: 'dest' },
+        {
+          storageHash: 'origin',
+          profileHash: 'p1',
+        },
+      );
 
       const again = await run([
         setValidation('users', schemaWithPlan, {

@@ -341,9 +341,8 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   async updateSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    expectedFrom: string,
+    expected: { readonly storageHash: string; readonly profileHash?: string },
     destination: ContractSignatureInsert,
-    expectedProfileHash?: string,
   ): Promise<boolean> {
     const { invariants } = destination;
     const fields: Record<string, MongoAggExpr> = {
@@ -355,14 +354,15 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         invariants === undefined ? undefined : this.#invariantMergeExpr(invariants),
       ),
     };
+    const { profileHash } = expected;
     const atExpected = this.#signatures
       .match((f) => f._id.eq(space))
-      .match((f) => f.storageHash.eq(expectedFrom));
+      .match((f) => f.storageHash.eq(expected.storageHash));
     const docs = await this.#execute(
       driver,
-      (expectedProfileHash === undefined
+      (profileHash === undefined
         ? atExpected
-        : atExpected.match((f) => f.profileHash.eq(expectedProfileHash))
+        : atExpected.match((f) => f.profileHash.eq(profileHash))
       ).findOneAndUpdate((f) => [f.stage.set(fields)], { upsert: false }),
     );
     return docs.length > 0;
@@ -509,7 +509,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         initSignature: (space, destination) =>
           this.initSignature(controlDriver, space, destination),
         updateSignature: (space, expectedFrom, destination) =>
-          this.updateSignature(controlDriver, space, expectedFrom, destination),
+          this.updateSignature(controlDriver, space, { storageHash: expectedFrom }, destination),
         recordDatabasePolicies: (policies, checkedPolicies) =>
           this.recordDatabasePolicies(controlDriver, policies, checkedPolicies),
         writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),

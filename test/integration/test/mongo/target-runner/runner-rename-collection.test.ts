@@ -174,7 +174,7 @@ describe('MongoMigrationRunner - renameCollection', () => {
       const reset = await controlAdapter.updateSignature(
         new MongoControlDriver(db, client),
         'app',
-        'dest',
+        { storageHash: 'dest' },
         { storageHash: 'origin', profileHash: 'p1' },
       );
       expect(reset).toBe(true);

@@ -314,10 +314,15 @@ describe('MongoMigrationRunner, a data transform filled in by the user', () => {
       const contract = usersContract(properties);
 
       const first = await run(operations, contract);
-      await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
-        storageHash: 'origin',
-        profileHash: 'p1',
-      });
+      await controlAdapter.updateSignature(
+        new MongoControlDriver(db, client),
+        'app',
+        { storageHash: 'dest' },
+        {
+          storageHash: 'origin',
+          profileHash: 'p1',
+        },
+      );
       const again = await run(operations, contract);
 
       expect({

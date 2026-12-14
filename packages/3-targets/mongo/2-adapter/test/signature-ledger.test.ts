@@ -183,10 +183,15 @@ describe('updateSignature', () => {
       profileHash: 'p1',
     });
 
-    const updated = await controlAdapter.updateSignature(driver, APP, 'v1', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-    });
+    const updated = await controlAdapter.updateSignature(
+      driver,
+      APP,
+      { storageHash: 'v1' },
+      {
+        storageHash: 'v2',
+        profileHash: 'p2',
+      },
+    );
 
     expect(updated).toBe(true);
 
@@ -201,10 +206,15 @@ describe('updateSignature', () => {
       profileHash: 'p1',
     });
 
-    const updated = await controlAdapter.updateSignature(driver, APP, 'wrong', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-    });
+    const updated = await controlAdapter.updateSignature(
+      driver,
+      APP,
+      { storageHash: 'wrong' },
+      {
+        storageHash: 'v2',
+        profileHash: 'p2',
+      },
+    );
 
     expect(updated).toBe(false);
 
@@ -218,9 +228,8 @@ describe('updateSignature', () => {
     const updated = await controlAdapter.updateSignature(
       driver,
       APP,
-      'v1',
+      { storageHash: 'v1', profileHash: 'p1' },
       { storageHash: 'v0', profileHash: 'p0' },
-      'p1',
     );
 
     const signature = await controlAdapter.readSignature(driver, APP);
@@ -241,10 +250,15 @@ describe('updateSignature', () => {
       profileHash: 'p1',
     });
 
-    const updated = await controlAdapter.updateSignature(driver, APP, 'v1', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-    });
+    const updated = await controlAdapter.updateSignature(
+      driver,
+      APP,
+      { storageHash: 'v1' },
+      {
+        storageHash: 'v2',
+        profileHash: 'p2',
+      },
+    );
 
     expect(updated).toBe(true);
     const appSignature = await controlAdapter.readSignature(driver, APP);
@@ -260,11 +274,16 @@ describe('updateSignature', () => {
       invariants: ['alpha'],
     });
 
-    const updated = await controlAdapter.updateSignature(driver, APP, 'v1', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-      invariants: ['beta', 'gamma'],
-    });
+    const updated = await controlAdapter.updateSignature(
+      driver,
+      APP,
+      { storageHash: 'v1' },
+      {
+        storageHash: 'v2',
+        profileHash: 'p2',
+        invariants: ['beta', 'gamma'],
+      },
+    );
 
     expect(updated).toBe(true);
     const signature = await controlAdapter.readSignature(driver, APP);
@@ -278,11 +297,16 @@ describe('updateSignature', () => {
       invariants: ['gamma', 'alpha'],
     });
 
-    await controlAdapter.updateSignature(driver, APP, 'v1', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-      invariants: ['delta', 'alpha', 'beta'],
-    });
+    await controlAdapter.updateSignature(
+      driver,
+      APP,
+      { storageHash: 'v1' },
+      {
+        storageHash: 'v2',
+        profileHash: 'p2',
+        invariants: ['delta', 'alpha', 'beta'],
+      },
+    );
 
     const signature = await controlAdapter.readSignature(driver, APP);
     expect(signature?.invariants).toEqual(['alpha', 'beta', 'delta', 'gamma']);
@@ -295,10 +319,15 @@ describe('updateSignature', () => {
       invariants: ['alpha'],
     });
 
-    await controlAdapter.updateSignature(driver, APP, 'v1', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-    });
+    await controlAdapter.updateSignature(
+      driver,
+      APP,
+      { storageHash: 'v1' },
+      {
+        storageHash: 'v2',
+        profileHash: 'p2',
+      },
+    );
 
     const signature = await controlAdapter.readSignature(driver, APP);
     expect(signature?.invariants).toEqual(['alpha']);
@@ -311,11 +340,16 @@ describe('updateSignature', () => {
       invariants: ['alpha', 'beta'],
     });
 
-    await controlAdapter.updateSignature(driver, APP, 'v1', {
-      storageHash: 'v2',
-      profileHash: 'p2',
-      invariants: [],
-    });
+    await controlAdapter.updateSignature(
+      driver,
+      APP,
+      { storageHash: 'v1' },
+      {
+        storageHash: 'v2',
+        profileHash: 'p2',
+        invariants: [],
+      },
+    );
 
     const signature = await controlAdapter.readSignature(driver, APP);
     expect(signature?.invariants).toEqual(['alpha', 'beta']);
@@ -331,16 +365,26 @@ describe('updateSignature', () => {
     });
 
     const [updatedA, updatedB] = await Promise.all([
-      controlAdapter.updateSignature(driver, APP, 'v1', {
-        storageHash: 'v1',
-        profileHash: 'p1',
-        invariants: ['alpha'],
-      }),
-      controlAdapter.updateSignature(driver, APP, 'v1', {
-        storageHash: 'v1',
-        profileHash: 'p1',
-        invariants: ['beta'],
-      }),
+      controlAdapter.updateSignature(
+        driver,
+        APP,
+        { storageHash: 'v1' },
+        {
+          storageHash: 'v1',
+          profileHash: 'p1',
+          invariants: ['alpha'],
+        },
+      ),
+      controlAdapter.updateSignature(
+        driver,
+        APP,
+        { storageHash: 'v1' },
+        {
+          storageHash: 'v1',
+          profileHash: 'p1',
+          invariants: ['beta'],
+        },
+      ),
     ]);
 
     expect(updatedA).toBe(true);

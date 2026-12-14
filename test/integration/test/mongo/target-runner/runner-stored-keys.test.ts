@@ -98,10 +98,15 @@ async function run(operations: readonly AnyMongoMigrationOperation[]) {
 }
 
 async function runAgain(operations: readonly AnyMongoMigrationOperation[]) {
-  await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
-    storageHash: 'origin',
-    profileHash: 'p1',
-  });
+  await controlAdapter.updateSignature(
+    new MongoControlDriver(db, client),
+    'app',
+    { storageHash: 'dest' },
+    {
+      storageHash: 'origin',
+      profileHash: 'p1',
+    },
+  );
   return run(operations);
 }
 

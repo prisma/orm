@@ -1085,7 +1085,7 @@
 ./family/control-adapter: interface MongoControlAdapter, required method readLedger(driver: ControlDriverInstance<'mongo', TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./family/control-adapter: interface MongoControlAdapter, required method readSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractSignatureRecord | null>
 ./family/control-adapter: interface MongoControlAdapter, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', TTarget>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family/control-adapter: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expectedFrom: string, destination: ContractSignatureInsert, expectedProfileHash?: string): Promise<boolean>
+./family/control-adapter: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method writeLedgerEntry(driver: ControlDriverInstance<'mongo', TTarget>, space: string, entry: MongoLedgerEntryWrite): Promise<void>
 ./family/control-adapter: interface MongoControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'mongo', TTarget>
 ./family/control-adapter: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
@@ -1252,7 +1252,7 @@
 ./family: interface MongoControlAdapter, required method readLedger(driver: ControlDriverInstance<'mongo', TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./family: interface MongoControlAdapter, required method readSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractSignatureRecord | null>
 ./family: interface MongoControlAdapter, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', TTarget>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expectedFrom: string, destination: ContractSignatureInsert, expectedProfileHash?: string): Promise<boolean>
+./family: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
 ./family: interface MongoControlAdapter, required method writeLedgerEntry(driver: ControlDriverInstance<'mongo', TTarget>, space: string, entry: MongoLedgerEntryWrite): Promise<void>
 ./family: interface MongoControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'mongo', TTarget>
 ./family: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>

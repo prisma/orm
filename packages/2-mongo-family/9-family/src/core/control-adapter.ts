@@ -124,14 +124,13 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
-   * Atomically updates the signature document of `space` while it holds the storage hash `expectedFrom` and, when given, the profile hash `expectedProfileHash`. Returns `true` when the swap succeeded, `false` when another process changed the signature first.
+   * Atomically updates the signature document of `space` while it holds the storage hash of `expected` and, when `expected` gives one, its profile hash. Returns `true` when the swap succeeded, `false` when another process changed the signature first.
    */
   updateSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    expectedFrom: string,
+    expected: { readonly storageHash: string; readonly profileHash?: string },
     destination: ContractSignatureInsert,
-    expectedProfileHash?: string,
   ): Promise<boolean>;
 
   /**

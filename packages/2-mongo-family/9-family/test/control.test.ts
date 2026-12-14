@@ -374,7 +374,7 @@ describe('createMongoFamilyInstance', () => {
 
       expect({ status: signature?.status, writes }).toEqual({
         status: 'updated',
-        writes: [['update', 'app', 'old', contractHashes]],
+        writes: [['update', 'app', expected, contractHashes]],
       });
     });
 
@@ -403,8 +403,8 @@ describe('createMongoFamilyInstance', () => {
           },
         ],
         writes: [
-          ['update', 'app', 'old', contractHashes],
-          ['update', 'app', contractHashes.storageHash, expected, contractHashes.profileHash],
+          ['update', 'app', expected, contractHashes],
+          ['update', 'app', contractHashes, expected],
         ],
       });
     });
@@ -422,7 +422,7 @@ describe('createMongoFamilyInstance', () => {
         signatures: [
           { status: 'updated', space: 'audit', contract: contractHashes, previous: expected },
         ],
-        writes: [['update', 'audit', 'old', contractHashes]],
+        writes: [['update', 'audit', expected, contractHashes]],
       });
     });
 

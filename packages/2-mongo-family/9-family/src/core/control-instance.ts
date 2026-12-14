@@ -258,7 +258,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     } else if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
     } else if (
-      await controlAdapter.updateSignature(driver, space, existing.storageHash, {
+      await controlAdapter.updateSignature(driver, space, existing, {
         storageHash,
         profileHash,
       })
@@ -292,9 +292,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       await getControlAdapter().updateSignature(
         driver,
         outcome.space,
-        outcome.contract.storageHash,
+        outcome.contract,
         outcome.previous,
-        outcome.contract.profileHash,
       );
     }
     return kept;

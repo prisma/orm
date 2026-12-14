@@ -41,7 +41,7 @@ createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): Mongo
       readSignature: (space) => this.readSignature(controlDriver, space),
       initSignature: (space, destination) => this.initSignature(controlDriver, space, destination),
       updateSignature: (space, expectedFrom, destination) =>
-        this.updateSignature(controlDriver, space, expectedFrom, destination),
+        this.updateSignature(controlDriver, space, { storageHash: expectedFrom }, destination),
       writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
     },
     introspectSchema: () => this.introspectSchema(controlDriver),

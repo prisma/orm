@@ -195,10 +195,15 @@ describe('MongoMigrationRunner - field rewrites', () => {
       await createClosedUsers();
       const first = await run(renameNamePlan, usersWithFullName);
       expect(first.ok).toBe(true);
-      await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
-        storageHash: 'origin',
-        profileHash: 'p1',
-      });
+      await controlAdapter.updateSignature(
+        new MongoControlDriver(db, client),
+        'app',
+        { storageHash: 'dest' },
+        {
+          storageHash: 'origin',
+          profileHash: 'p1',
+        },
+      );
 
       const second = await run(renameNamePlan, usersWithFullName);
 
