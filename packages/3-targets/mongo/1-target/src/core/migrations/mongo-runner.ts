@@ -1634,6 +1634,8 @@ interface DmlPosition {
   readonly plan: readonly AnyMongoMigrationOperation[];
   /** See {@link Ran.skips}. */
   readonly skips: boolean;
+  /** Whether the operation is the Prisma space's, whose thrown errors {@link prismaSpaceThrownFailure} reads. */
+  readonly prismaSpace: boolean;
 }
 
 /** The operations of `position`'s migration before index `end`. */
@@ -2196,6 +2198,7 @@ export class MongoMigrationRunner {
               contract: options.destinationContract,
               plan: operations,
               skips,
+              prismaSpace: isPrismaSpace(space),
               source: sourceOf({
                 space,
                 dirName: migrationDirNameAt(options.migrationEdges, operationIndex),
@@ -2357,6 +2360,9 @@ export class MongoMigrationRunner {
           invariants: incomingInvariants,
         };
         progress.recordWriteUnresolved = true;
+        if (await this.recordLedgerEntries(signatureOps, space, options, existingSignature)) {
+          wrote();
+        }
         const swapFailure = existingSignature
           ? await this.updateSignature(
               signatureOps,
@@ -2368,7 +2374,6 @@ export class MongoMigrationRunner {
         progress.recordWriteUnresolved = false;
         if (swapFailure !== undefined) return notOk(swapFailure);
         wrote();
-        await this.recordLedgerEntries(signatureOps, space, options);
       }
 
       if (options.databasePolicies !== undefined) {
@@ -2532,11 +2537,15 @@ export class MongoMigrationRunner {
     );
   }
 
+  /**
+   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma space's commands skip the runner once its signature is at the head. Each entry's key names the migration and the signature the run started from, so a run retried after its signature write failed, or a second run at once from the same signature, records each migration once, while a later application of the same migration from another signature is recorded again. Returns whether it wrote any.
+   */
   private async recordLedgerEntries(
     signatureOps: ContractSignatureOperations,
     space: string,
     options: MongoMigrationRunnerExecuteOptions,
-  ): Promise<void> {
+    existingSignature: ContractSignatureRecord | null,
+  ): Promise<boolean> {
     const plan = options.plan;
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
@@ -2545,18 +2554,26 @@ export class MongoMigrationRunner {
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }
+    const startedFrom =
+      existingSignature === null
+        ? 'none'
+        : `${existingSignature.storageHash}@${existingSignature.updatedAt.toISOString()}`;
+    let wroteAny = false;
     let offset = 0;
     for (const edge of edges) {
       const edgeOps = plan.operations.slice(offset, offset + edge.operationCount);
       offset += edge.operationCount;
       await signatureOps.writeLedgerEntry(space, {
+        key: [startedFrom, edge.from, edge.to, edge.migrationHash].join('\0'),
         from: edge.from,
         to: edge.to,
         migrationName: edge.dirName,
         migrationHash: edge.migrationHash,
         operations: edgeOps,
       });
+      wroteAny = true;
     }
+    return wroteAny;
   }
 
   private async executeDmlOperation(
@@ -2607,6 +2624,7 @@ export class MongoMigrationRunner {
         }
         if (reportedChange || !reportedNoChange) wrote();
       } catch (error) {
+        if (position.prismaSpace) throw error;
         const refusal = bypassValidationRefusal(op, plan, error, before);
         if (refusal !== undefined) return { executed: false, failure: refusal };
         const failure = rewriteFailure(op, plan, error, position);

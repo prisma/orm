@@ -80,6 +80,7 @@ function signatureAt(storageHash: string): ContractSignatureRecord {
 /** Prisma's own collections as the runner sees them: the signature, the one config document, and the ledger, written the way the Mongo control adapter writes them. */
 class PrismaCollectionsStore {
   readonly ledger: string[] = [];
+  readonly #ledgerKeys = new Set<string>();
   missing: readonly string[] = [];
 
   constructor(
@@ -122,7 +123,9 @@ class PrismaCollectionsStore {
       this.config = policies;
       return true;
     },
-    writeLedgerEntry: async (_space, entry) => {
+    writeLedgerEntry: async (space, entry) => {
+      if (this.#ledgerKeys.has(`${space}\0${entry.key}`)) return;
+      this.#ledgerKeys.add(`${space}\0${entry.key}`);
       this.ledger.push(entry.migrationName);
     },
   };
@@ -816,6 +819,50 @@ describe("MongoMigrationRunner, an error thrown while the Prisma space's own mig
     });
 
     expect(result.assertNotOk().meta).toMatchObject({ databaseUnchanged: false });
+  });
+
+  it('writes the ledger entry before the signature, and once, when the run after a failed signature write records the same migration', async () => {
+    const store = new PrismaCollectionsStore();
+    const inspection = new StubInspectionExecutor();
+    inspection.collections = [{ name: 'prisma_ledger', type: 'collection', options: {} }];
+    const options = {
+      plan: { ...makePlan([createCollection('prisma_ledger')], null), spaceId: '_prisma' },
+      migrationEdges: [edge(EMPTY_CONTRACT_HASH, DEST, '001_first')],
+      destinationContract: makeContract(),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+      strictVerification: false,
+      executionChecks: { prechecks: false, postchecks: true, idempotencyChecks: true },
+    };
+    const failing = new MongoMigrationRunner({
+      ...makeDependencies(store, inspection),
+      signatureOps: {
+        ...store.ops,
+        initSignature: async () => {
+          throw new Error('connection reset');
+        },
+      },
+    });
+
+    const first = await failing.execute(options);
+    const ledgerAfterFirst = [...store.ledger];
+    const second = await new MongoMigrationRunner(makeDependencies(store, inspection)).execute(
+      options,
+    );
+
+    expect({
+      first: first.ok ? 'applied' : first.failure.code,
+      ledgerAfterFirst,
+      second: second.ok ? 'applied' : second.failure.code,
+      ledger: store.ledger,
+      signature: store.signature?.storageHash,
+    }).toEqual({
+      first: 'MIGRATION.EXECUTION_FAILED',
+      ledgerAfterFirst: ['001_first'],
+      second: 'applied',
+      ledger: ['001_first'],
+      signature: DEST,
+    });
   });
 
   it("leaves an application space's thrown error to the runner's other handling", async () => {

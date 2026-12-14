@@ -38,10 +38,16 @@ createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): Mongo
     driver: controlDriver,
     executeDdl: (command) => this.executeDdl(controlDriver, command),
     signatureOps: {
+      signatureLocation: this.signatureLocation,
+      databaseConfigLocation: this.databaseConfigLocation,
+      missingPrismaCollections: () => this.missingPrismaCollections(controlDriver),
       readSignature: (space) => this.readSignature(controlDriver, space),
+      readDatabaseConfig: () => this.readDatabaseConfig(controlDriver),
       initSignature: (space, destination) => this.initSignature(controlDriver, space, destination),
       updateSignature: (space, expected, destination) =>
         this.updateSignature(controlDriver, space, expected, destination),
+      recordDatabasePolicies: (policies, checkedPolicies) =>
+        this.recordDatabasePolicies(controlDriver, policies, checkedPolicies),
       writeLedgerEntry: (space, entry) => this.writeLedgerEntry(controlDriver, space, entry),
     },
     introspectSchema: () => this.introspectSchema(controlDriver),
@@ -94,39 +100,26 @@ A separate DML executor that called `db.collection(...)` directly for data trans
 
 ### ContractSignatureOperations
 
-The runner needs to read, initialize, and CAS-update the migration contract signature, and append ledger entries ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md)). These four operations are abstracted behind a `ContractSignatureOperations` interface:
+The runner needs to read, initialize, and CAS-update the migration contract signature, record the database's policies, and append ledger entries, each once ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md)). These operations are abstracted behind a `ContractSignatureOperations` interface:
 
 ```ts
 export interface ContractSignatureOperations {
+  readonly signatureLocation: string;
+  readonly databaseConfigLocation: string;
+  missingPrismaCollections(): Promise<readonly string[]>;
   readSignature(space: string): Promise<ContractSignatureRecord | null>;
-  initSignature(
-    space: string,
-    destination: {
-      readonly storageHash: string;
-      readonly profileHash: string;
-      readonly invariants?: readonly string[];
-    },
-  ): Promise<void>;
+  readDatabaseConfig(): Promise<DatabaseConfigRecord>;
+  initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>;
   updateSignature(
     space: string,
     expected: { readonly storageHash: string; readonly profileHash?: string },
-    destination: {
-      readonly storageHash: string;
-      readonly profileHash: string;
-      readonly invariants?: readonly string[];
-    },
+    destination: ContractSignatureInsert,
   ): Promise<boolean>;
-  writeLedgerEntry(
-    space: string,
-    entry: {
-      readonly edgeId: string;
-      readonly from: string;
-      readonly to: string;
-      readonly migrationName: string;
-      readonly migrationHash: string;
-      readonly operations: readonly unknown[];
-    },
-  ): Promise<void>;
+  recordDatabasePolicies(
+    policies: DatabasePolicies,
+    checkedPolicies: DatabasePolicies | undefined,
+  ): Promise<boolean>;
+  writeLedgerEntry(space: string, entry: MongoLedgerEntryWrite): Promise<void>;
 }
 ```
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import {
   errorDatabasePoliciesReadFailed,
@@ -39,7 +40,7 @@ import {
 import { fn } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
-import type { MongoValue } from '@internal/mongo-value';
+import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
 import {
   PRISMA_COLLECTION_NAMES,
   PRISMA_COLLECTIONS_LOCATIONS,
@@ -48,7 +49,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
-import { type Document, MongoServerError } from 'mongodb';
+import { type Document, MongoServerError, ObjectId } from 'mongodb';
 import { createMongoAdapter } from '../../mongo-adapter';
 import { describeReceivedValue, mongoAdapterError } from '../errors';
 import { introspectSchema } from '../introspect-schema';
@@ -155,6 +156,11 @@ function policiesHoldExpr(checkedPolicies: DatabasePolicies): MongoAggExpr {
 /**
  * Mongo control adapter for control-plane operations like introspection and the reads and writes of Prisma's own collections. Implements the family-level `MongoControlAdapter` SPI. Every read and write of a document builds a canonical command inline via the contract-free fluent builder and dispatches it through the family adapter's lowering path (`createMongoAdapter().lower(plan, {})`) onto the Mongo wire transport (`driver.execute(wireCommand)`), the same route SQL signature and ledger operations take through `adapter.lower()` → `driver.query()`. Listing collections, which the builder has no command for, goes to the driver's database directly, as introspection does.
  */
+/** The `_id` of the ledger entry `key` names in `space`, the same for every write of it. */
+function ledgerEntryId(space: string, key: string): ObjectId {
+  return new ObjectId(createHash('sha256').update(`${space}\0${key}`).digest('hex').slice(0, 24));
+}
+
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
@@ -164,6 +170,8 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly #signatures = collection<SignatureDocShape>(PRISMA_COLLECTION_NAMES.signatures);
   readonly #config = collection<ConfigDocShape>(PRISMA_COLLECTION_NAMES.config);
   readonly #ledger = collection<LedgerDocShape>(PRISMA_COLLECTION_NAMES.ledger);
+  /** When this adapter last wrote a ledger entry: each entry it writes is later, so entries one run writes keep their order when the ledger is read by time. */
+  #lastAppliedAt = 0;
 
   constructor(codecs?: MongoCodecRegistry) {
     this.#adapter = createMongoAdapter(codecs);
@@ -416,6 +424,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     entry: MongoLedgerEntryWrite,
   ): Promise<void> {
     const document: Record<string, MongoValue> = {
+      _id: MongoParamRef.of(ledgerEntryId(space, entry.key)),
       space,
       from: entry.from,
       to: entry.to,
@@ -424,9 +433,18 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       operations: blindCast<ReadonlyArray<MongoValue>, 'ledger operation docs are BSON values'>(
         entry.operations,
       ),
-      appliedAt: new Date(),
+      appliedAt: this.#nextAppliedAt(),
     };
-    await this.#execute(driver, this.#ledger.insertOne(document));
+    try {
+      await this.#execute(driver, this.#ledger.insertOne(document));
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+    }
+  }
+
+  #nextAppliedAt(): Date {
+    this.#lastAppliedAt = Math.max(Date.now(), this.#lastAppliedAt + 1);
+    return new Date(this.#lastAppliedAt);
   }
 
   async readLedger(
@@ -436,10 +454,10 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     const chain = this.#ledger.aggregate();
     const command =
       space === undefined
-        ? chain.sort({ _id: 1 }).build()
+        ? chain.sort({ appliedAt: 1, _id: 1 }).build()
         : chain
             .match((f) => f.space.eq(space))
-            .sort({ _id: 1 })
+            .sort({ appliedAt: 1, _id: 1 })
             .build();
     const docs = await withSignatureReadErrorHandling(
       async () => {

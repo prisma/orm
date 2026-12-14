@@ -76,10 +76,11 @@ Without a lock, the two writes can cross: a run that checked the policies, ran i
 
 ### The ledger
 
-Append-only documents recording each applied migration as an edge (from → to):
+Append-only documents recording each applied migration as an edge (from → to). The runner writes a space's entries before its signature, so a signature never records a migration whose entry is missing: the Prisma space's commands skip the runner once that space's signature is at its head. Each entry's `_id` is derived from a key that names the migration and the signature the run started from, so a run retried after its signature write failed, or a second run at the same time, writes an entry only once:
 
 ```ts
 await db.collection('prisma_ledger').insertOne({
+  _id: ledgerEntryId(space, key),
   space,
   from: fromHash,
   to: toHash,
@@ -90,7 +91,7 @@ await db.collection('prisma_ledger').insertOne({
 });
 ```
 
-The ledger is for audit and history — which migrations were applied, in what order, and when. Its documents' `ObjectId` keys roughly follow the order they were written in, but two processes writing at once can produce keys that sort out of order, so neither they nor `appliedAt` are a reliable apply order. It is not used for correctness decisions, apart from the Prisma space's ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The contract signature alone is authoritative for "where is the database now?"
+The ledger is for audit and history — which migrations were applied, in what order, and when. The ledger is read in the order of `appliedAt`, which the entries one process writes increase in; two processes writing at once can interleave, so it is not a reliable apply order across them. It is not used for correctness decisions, apart from the Prisma space's ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The contract signature alone is authoritative for "where is the database now?"
 
 ### A database a release candidate set up
 

@@ -384,6 +384,37 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
   });
 });
 
+describe("MongoMigrationRunner, a copy that fails in the Prisma space's migration", () => {
+  it('reports a duplicate key as a concurrent change, since another command bringing the records up to date copied the document first', async () => {
+    const harness = makeHarness();
+    harness.driver.failCopiesWith(
+      new MongoServerError({
+        ok: 0,
+        code: 11000,
+        codeName: 'DuplicateKey',
+        errmsg: 'E11000 duplicate key error',
+      }),
+      harness.adapter,
+    );
+
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [
+        dataTransform('move the ledger', {
+          run: () =>
+            rawAggregate('_prisma_migrations', [
+              { $match: { type: 'ledger' } },
+              { $merge: { into: 'prisma_ledger', whenMatched: 'keepExisting' } },
+            ]),
+        }),
+      ],
+      { spaceId: '_prisma', dirName: '20261214T1200_create_prisma_collections' },
+    );
+
+    expect(result.assertNotOk()).toMatchObject({ code: 'MIGRATION.CONCURRENT_CHANGE' });
+  });
+});
+
 describe("MongoMigrationRunner, a copy that fails in an extension's migration", () => {
   const fail = (extra: Record<string, unknown>) =>
     new MongoServerError({

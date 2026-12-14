@@ -1091,6 +1091,7 @@
 ./family/control-adapter: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
 ./family/control-adapter: interface MongoLedgerEntryWrite
 ./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property from: string
+./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property key: string
 ./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property migrationHash: string
 ./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property migrationName: string
 ./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property operations: readonly unknown[]
@@ -1267,6 +1268,7 @@
 ./family: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family: interface MongoLedgerEntryWrite
 ./family: interface MongoLedgerEntryWrite, readonly required property from: string
+./family: interface MongoLedgerEntryWrite, readonly required property key: string
 ./family: interface MongoLedgerEntryWrite, readonly required property migrationHash: string
 ./family: interface MongoLedgerEntryWrite, readonly required property migrationName: string
 ./family: interface MongoLedgerEntryWrite, readonly required property operations: readonly unknown[]

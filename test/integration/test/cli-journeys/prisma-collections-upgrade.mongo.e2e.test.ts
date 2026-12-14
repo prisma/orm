@@ -212,9 +212,9 @@ describe("Journeys (MongoDB): Prisma's own collections on a database a release c
       signatures: (
         await db.collection('prisma_signatures').find({}).sort({ _id: 1 }).toArray()
       ).map(({ _id, storageHash }) => ({ _id, storageHash })),
-      ledger: (await db.collection('prisma_ledger').find({}).sort({ _id: 1 }).toArray()).map(
-        ({ space, migrationName }) => ({ space, migrationName }),
-      ),
+      ledger: (
+        await db.collection('prisma_ledger').find({}).sort({ appliedAt: 1, _id: 1 }).toArray()
+      ).map(({ space, migrationName }) => ({ space, migrationName })),
     });
     const expected = {
       collections: PRISMA_COLLECTIONS,

@@ -408,6 +408,25 @@ function expectReadLedger(
 }
 
 describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
+  it('writes an entry whose key an earlier write used only once', async () => {
+    const entry = {
+      key: 'same',
+      from: 'empty',
+      to: 'dest',
+      migrationName: '001_a',
+      migrationHash: 'mig-a',
+      operations: [],
+    };
+    await controlAdapter.writeLedgerEntry(driver, APP, entry);
+    await controlAdapter.writeLedgerEntry(driver, APP, entry);
+    await controlAdapter.writeLedgerEntry(driver, EXT, entry);
+
+    expect({
+      app: (await controlAdapter.readLedger(driver, APP)).length,
+      ext: (await controlAdapter.readLedger(driver, EXT)).length,
+    }).toEqual({ app: 1, ext: 1 });
+  });
+
   it('returns an empty array when no ledger entries exist for the space', async () => {
     expect(await controlAdapter.readLedger(driver, APP)).toEqual([]);
   });
@@ -417,6 +436,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
     const hashB = 'ledger-mid-b';
     const destHash = 'ledger-dest';
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k1',
       from: 'empty',
       to: hashA,
       migrationName: '001_a',
@@ -424,6 +444,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'edge.a' }],
     });
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k2',
       from: hashA,
       to: hashB,
       migrationName: '002_b',
@@ -431,6 +452,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'edge.b1' }, { id: 'edge.b2' }],
     });
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k3',
       from: hashB,
       to: destHash,
       migrationName: '003_c',
@@ -479,6 +501,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       { bypassDocumentValidation: true },
     );
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k4',
       from: 'v1',
       to: 'v2',
       migrationName: '001_ok',
@@ -501,6 +524,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
 
   it('maps synth empty-string from to null', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k5',
       from: '',
       to: 'v1',
       migrationName: '',
@@ -523,6 +547,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
 
   it('returns rows for every space when space is omitted', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k6',
       from: 'empty',
       to: 'app-dest',
       migrationName: '001_app',
@@ -530,6 +555,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'app.op' }],
     });
     await controlAdapter.writeLedgerEntry(driver, EXT, {
+      key: 'k7',
       from: 'empty',
       to: 'ext-dest',
       migrationName: '001_ext',
@@ -563,6 +589,7 @@ describe('readLedger', { timeout: timeouts.databaseOperation }, () => {
 describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
   it('writes a ledger entry that exists in collection, tagged with space', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k8',
       from: 'v1',
       to: 'v2',
       migrationName: '001_init',
@@ -587,6 +614,7 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
 
   it('appends multiple ledger entries (append-only)', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k9',
       from: 'v1',
       to: 'v2',
       migrationName: '001_a',
@@ -594,6 +622,7 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
       operations: [{ id: 'a' }],
     });
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k10',
       from: 'v2',
       to: 'v3',
       migrationName: '002_b',
@@ -607,6 +636,7 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
 
   it('records the same migration in two spaces as two entries', async () => {
     await controlAdapter.writeLedgerEntry(driver, APP, {
+      key: 'k11',
       from: '',
       to: 'v1',
       migrationName: '',
@@ -614,6 +644,7 @@ describe('writeLedgerEntry', { timeout: timeouts.databaseOperation }, () => {
       operations: [],
     });
     await controlAdapter.writeLedgerEntry(driver, EXT, {
+      key: 'k12',
       from: '',
       to: 'v1',
       migrationName: '',
