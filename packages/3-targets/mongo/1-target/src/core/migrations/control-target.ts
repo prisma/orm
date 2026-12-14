@@ -34,6 +34,7 @@ import contractJson from '../../contract.json' with { type: 'json' };
 import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
+import { mongoTargetError } from '../mongo-target-errors';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -41,6 +42,11 @@ import {
   type MongoMigrationRunnerExecuteOptions,
 } from './mongo-runner';
 import { MongoTargetSchemaVerifier } from './mongo-target-schema-verifier';
+import {
+  RESERVED_COLLECTION_WHY,
+  reservedCollectionSummary,
+  reservedCollectionUses,
+} from './reserved-collections';
 import { entityNamesDeclaredBy, scopeVerifyResultToSpace } from './scope-verify-result';
 
 export type { MongoControlTargetDescriptor };
@@ -60,6 +66,26 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
   ],
   headRef,
 });
+
+/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a collection reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
+function ensureNoSpaceDeclaresReservedCollection(
+  perSpaceOptions: ReadonlyArray<{ readonly space: string; readonly destinationContract: unknown }>,
+): void {
+  for (const { space, destinationContract } of perSpaceOptions) {
+    const [collection] = reservedCollectionUses(
+      space,
+      blindCast<Contract, 'destinationContract validated at aggregate boundary'>(
+        destinationContract,
+      ),
+    );
+    if (collection === undefined) continue;
+    throw mongoTargetError(
+      'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      reservedCollectionSummary(collection),
+      { why: RESERVED_COLLECTION_WHY, meta: { space, collection } },
+    );
+  }
+}
 
 /**
  * `migration.ts` default-exports a `Migration` subclass whose `operations`
@@ -133,6 +159,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           perSpaceOptions,
           expectedDatabasePolicies,
         }): Promise<MigrationRunnerResult> {
+          ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
           if (expectedDatabasePolicies !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
             const checked = await checkDatabasePolicies(

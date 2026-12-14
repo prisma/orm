@@ -54,12 +54,14 @@ export const ALL_POLICY: MigrationOperationPolicy = {
 };
 
 export const NOOP_SIGNATURE_OPS: ContractSignatureOperations = {
-  signatureLocation: '_prisma_migrations',
-  databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+  signatureLocation: 'prisma_signatures',
+  databaseConfigLocation: 'the collection prisma_config',
+  missingPrismaCollections: async () => [],
   readSignature: async () => null,
   readDatabaseConfig: async () => ({ policies: undefined }),
-  initSignature: async () => {},
+  initSignature: async () => true,
   updateSignature: async () => true,
+  recordDatabasePolicies: async () => true,
   writeLedgerEntry: async () => {},
 };
 

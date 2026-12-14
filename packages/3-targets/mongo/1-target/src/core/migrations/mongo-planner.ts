@@ -1,19 +1,20 @@
 import type { Contract, ContractWithDomain } from '@internal/contract/types';
 import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import type {
-  OpFactoryCall as FrameworkOpFactoryCall,
-  MigrationDataLoss,
-  MigrationOperationPolicy,
-  MigrationPlanner,
-  MigrationPlannerConflict,
-  MigrationPlannerResult,
-  MigrationPlanWithAuthoringSurface,
-  MigrationScaffoldContext,
-  ModelCoordinate,
-  PlanOrigin,
-  ResolvedMigrationStatement,
-  ResolvedRenameStatement,
+import {
+  APP_SPACE_ID,
+  type OpFactoryCall as FrameworkOpFactoryCall,
+  type MigrationDataLoss,
+  type MigrationOperationPolicy,
+  type MigrationPlanner,
+  type MigrationPlannerConflict,
+  type MigrationPlannerResult,
+  type MigrationPlanWithAuthoringSurface,
+  type MigrationScaffoldContext,
+  type ModelCoordinate,
+  type PlanOrigin,
+  type ResolvedMigrationStatement,
+  type ResolvedRenameStatement,
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
@@ -74,6 +75,11 @@ import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
+import {
+  RESERVED_COLLECTION_WHY,
+  reservedCollectionSummary,
+  reservedCollectionUses,
+} from './reserved-collections';
 
 export type PlanCallsResult =
   | {
@@ -148,6 +154,8 @@ function modelStoredInDestination(
 
 export interface MongoPlanOptions {
   readonly contract: unknown;
+  /** The contract space the plan is for; the application's when absent. */
+  readonly spaceId?: string;
   readonly schema: unknown;
   readonly policy: MigrationOperationPolicy;
   /** The contract the planner reads as the starting state, or `null` when it has none. */
@@ -279,6 +287,20 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
   }
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
+    const reserved = reservedCollectionUses(
+      options.spaceId ?? APP_SPACE_ID,
+      mongoContractOf(options.contract),
+    );
+    if (reserved.length > 0) {
+      return {
+        kind: 'failure',
+        conflicts: reserved.map((collection) => ({
+          kind: 'unsupportedOperation',
+          summary: reservedCollectionSummary(collection),
+          why: RESERVED_COLLECTION_WHY,
+        })),
+      };
+    }
     const statementPlan = this.#statementPlanOf(options);
     if (!statementPlan.ok) return { kind: 'failure', conflicts: statementPlan.failure };
     return this.#planFrom(options, statementPlan.value);

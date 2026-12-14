@@ -6,7 +6,6 @@ import type {
 } from '@internal/family-mongo/control-adapter';
 import {
   compareDatabasePolicies,
-  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MigrationOperationPolicy,
@@ -21,7 +20,7 @@ import type {
   AnyMongoMigrationOperation,
   MongoInspectionCommandVisitor,
 } from '@internal/mongo-query-ast/control';
-import { MongoSchemaIR } from '@internal/mongo-schema-ir';
+import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
@@ -65,8 +64,7 @@ class StubInspectionExecutor
   }
 }
 
-/** A signature store that writes what the runner asks for, the way the Mongo control adapter does. */
-function signatureAt(storageHash: string, meta: Record<string, unknown>): ContractSignatureRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: DEST,
@@ -74,54 +72,54 @@ function signatureAt(storageHash: string, meta: Record<string, unknown>): Contra
     canonicalVersion: null,
     updatedAt: new Date(0),
     appTag: null,
-    meta,
+    meta: {},
     invariants: [],
   };
 }
 
-class ContractSignatureStore {
+/** Prisma's own collections as the runner sees them: the signature, the one config document, and the ledger, written the way the Mongo control adapter writes them. */
+class PrismaCollectionsStore {
   readonly ledger: string[] = [];
+  missing: readonly string[] = [];
 
-  constructor(public signature: ContractSignatureRecord | null = null) {}
+  constructor(
+    public signature: ContractSignatureRecord | null = null,
+    public config: unknown = undefined,
+  ) {}
 
   readonly ops: ContractSignatureOperations = {
-    signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+    signatureLocation: 'prisma_signatures',
+    databaseConfigLocation: 'the collection prisma_config',
+    missingPrismaCollections: async () => this.missing,
     readSignature: async () => this.signature,
-    readDatabaseConfig: async () => ({
-      policies: this.signature?.meta[DATABASE_POLICIES_META_KEY],
-    }),
+    readDatabaseConfig: async () => ({ policies: this.config }),
     initSignature: async (_space, destination) => {
+      if (this.signature !== null) return false;
       this.signature = {
-        storageHash: destination.storageHash,
+        ...signatureAt(destination.storageHash),
         profileHash: destination.profileHash,
-        contractJson: null,
-        canonicalVersion: null,
-        updatedAt: new Date(0),
-        appTag: null,
-        meta: destination.databasePolicies ? { policies: destination.databasePolicies } : {},
         invariants: [...(destination.invariants ?? [])],
       };
+      return true;
     },
-    updateSignature: async (_space, expectedFrom, destination, checkedPolicies) => {
+    updateSignature: async (_space, expectedFrom, destination) => {
       if (this.signature?.storageHash !== expectedFrom) return false;
-      if (
-        checkedPolicies !== undefined &&
-        compareDatabasePolicies(
-          { policies: this.signature.meta[DATABASE_POLICIES_META_KEY] },
-          checkedPolicies,
-        ).kind !== 'held'
-      ) {
-        return false;
-      }
       this.signature = {
         ...this.signature,
         storageHash: destination.storageHash,
         profileHash: destination.profileHash,
-        meta: destination.databasePolicies
-          ? { ...this.signature.meta, policies: destination.databasePolicies }
-          : this.signature.meta,
+        updatedAt: new Date(1),
       };
+      return true;
+    },
+    recordDatabasePolicies: async (policies, checkedPolicies) => {
+      if (
+        checkedPolicies !== undefined &&
+        compareDatabasePolicies({ policies: this.config }, checkedPolicies).kind !== 'held'
+      ) {
+        return false;
+      }
+      this.config = policies;
       return true;
     },
     writeLedgerEntry: async (_space, entry) => {
@@ -131,7 +129,7 @@ class ContractSignatureStore {
 }
 
 function makeDependencies(
-  store: ContractSignatureStore,
+  store: PrismaCollectionsStore,
   inspection = new StubInspectionExecutor(),
   executeDdl: MongoRunnerDependencies['executeDdl'] = async () => {},
 ): MongoRunnerDependencies {
@@ -145,7 +143,7 @@ function makeDependencies(
   };
 }
 
-function makeRunner(store: ContractSignatureStore, inspection = new StubInspectionExecutor()) {
+function makeRunner(store: PrismaCollectionsStore, inspection = new StubInspectionExecutor()) {
   return new MongoMigrationRunner(makeDependencies(store, inspection));
 }
 
@@ -163,8 +161,8 @@ function runSpaces(
 ) {
   const family = {
     createRunnerDependencies: () => dependencies,
-    signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+    signatureLocation: 'prisma_signatures',
+    databaseConfigLocation: 'the collection prisma_config',
   } as unknown as MongoControlFamilyInstance;
   return mongoTargetDescriptor.migrations.createRunner(family).execute({
     driver: {} as never,
@@ -228,8 +226,8 @@ function run(
 }
 
 describe('MongoMigrationRunner database policies', () => {
-  it('records the policies with the signature of a first run', async () => {
-    const store = new ContractSignatureStore();
+  it('records the policies in the config after the signature of a first run', async () => {
+    const store = new PrismaCollectionsStore();
 
     const result = await run(
       makeRunner(store),
@@ -239,37 +237,42 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     result.assertOk();
-    expect(store.signature?.meta).toEqual({ policies: MIGRATE_ONLY });
+    expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
+      storageHash: DEST,
+      config: MIGRATE_ONLY,
+    });
   });
 
   it('leaves the policies when a later run does not set them', async () => {
-    const store = new ContractSignatureStore(signatureAt('mid', { policies: MIGRATE_ONLY }));
+    const store = new PrismaCollectionsStore(signatureAt('mid'), MIGRATE_ONLY);
 
     const result = await run(makeRunner(store), makePlan([createCollection('items')], 'mid'), [
       edge('mid', DEST, '002_items'),
     ]);
 
     result.assertOk();
-    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
+    expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
       storageHash: DEST,
-      meta: { policies: MIGRATE_ONLY },
+      config: MIGRATE_ONLY,
     });
   });
 
-  it('writes the signature and no ledger entry for a run with no migrations', async () => {
-    const store = new ContractSignatureStore(signatureAt(DEST, {}));
+  it('records only the policies, and no signature or ledger entry, for a run with no migrations', async () => {
+    const signature = signatureAt(DEST);
+    const store = new PrismaCollectionsStore(signature);
 
     const result = await run(makeRunner(store), makePlan([], DEST), [], MIGRATE_ONLY);
 
     result.assertOk();
-    expect({ meta: store.signature?.meta, ledger: store.ledger }).toEqual({
-      meta: { policies: MIGRATE_ONLY },
+    expect({ signature: store.signature, config: store.config, ledger: store.ledger }).toEqual({
+      signature,
+      config: MIGRATE_ONLY,
       ledger: [],
     });
   });
 
   it('leaves the policies unchanged when the second of two migrations fails', async () => {
-    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const store = new PrismaCollectionsStore(signatureAt('start'), MIGRATE_ONLY);
     const inspection = new StubInspectionExecutor();
     inspection.collections = [{ name: 'orders' }];
 
@@ -281,14 +284,14 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk().code).toBe('MIGRATION.PRECHECK_FAILED');
-    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
+    expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
       storageHash: 'start',
-      meta: { policies: MIGRATE_ONLY },
+      config: MIGRATE_ONLY,
     });
   });
 
   it('records the policies and writes no ledger entry for a db update that changes nothing', async () => {
-    const store = new ContractSignatureStore(signatureAt(DEST, {}));
+    const store = new PrismaCollectionsStore(signatureAt(DEST));
 
     const result = await run(
       makeRunner(store),
@@ -298,14 +301,14 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     result.assertOk();
-    expect({ meta: store.signature?.meta, ledger: store.ledger }).toEqual({
-      meta: { policies: MIGRATE_ONLY },
+    expect({ config: store.config, ledger: store.ledger }).toEqual({
+      config: MIGRATE_ONLY,
       ledger: [],
     });
   });
 
   it('fails as a concurrent change, before the first space runs an operation, when the policies moved after the caller checked them', async () => {
-    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const store = new PrismaCollectionsStore(signatureAt('start'), MIGRATE_ONLY);
     const commands: unknown[] = [];
 
     const result = await runSpaces(
@@ -343,14 +346,12 @@ describe('MongoMigrationRunner database policies', () => {
     });
   });
 
-  it('leaves the application signature when its policies move after the check, swapping only while it stores the checked ones', async () => {
-    const store = new ContractSignatureStore(signatureAt('start', {}));
+  it('writes the signature but not its policies when the policies move during the run, and reports the move', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
 
     const result = await runSpaces(
       makeDependencies(store, undefined, async () => {
-        if (store.signature !== null) {
-          store.signature = { ...store.signature, meta: { policies: MIGRATE_ONLY } };
-        }
+        store.config = MIGRATE_ONLY;
       }),
       [
         {
@@ -367,42 +368,65 @@ describe('MongoMigrationRunner database policies', () => {
       code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
     });
-    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
-      storageHash: 'start',
-      meta: { policies: MIGRATE_ONLY },
+    expect({
+      storageHash: store.signature?.storageHash,
+      config: store.config,
+      ledger: store.ledger,
+    }).toEqual({ storageHash: DEST, config: MIGRATE_ONLY, ledger: ['002_items'] });
+  });
+
+  it('writes the signature when the policies move during a run that records none, as if the run had finished first', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+
+    const result = await runSpaces(
+      makeDependencies(store, undefined, async () => {
+        store.config = MIGRATE_ONLY;
+      }),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+    );
+
+    result.assertOk();
+    expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
+      storageHash: DEST,
+      config: MIGRATE_ONLY,
     });
   });
 
-  it('reports policies that become unreadable after the check as corrupt policies, not a moved storage hash', async () => {
-    const store = new ContractSignatureStore(signatureAt('start', {}));
+  it('reports policies that become unreadable during a run that records policies as corrupt policies', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
 
     await expect(
       runSpaces(
         makeDependencies(store, undefined, async () => {
-          if (store.signature !== null)
-            store.signature = { ...store.signature, meta: { policies: 'strict' } };
+          store.config = 'strict';
         }),
         [
           {
             space: 'app',
             plan: makePlan([createCollection('items')], 'start'),
             migrationEdges: [edge('start', DEST, '002_items')],
+            databasePolicies: RECONCILE_ONLY,
           },
         ],
         DEFAULT_DATABASE_POLICIES,
       ),
     ).rejects.toMatchObject({ code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' });
-    expect(store.signature?.storageHash).toBe('start');
+    expect(store.config).toBe('strict');
   });
 
-  it('writes the signature when another process stored the same policies in another form', async () => {
-    const store = new ContractSignatureStore(signatureAt('start', {}));
+  it('records the policies when another process stored the same ones in another form', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
 
     const result = await runSpaces(
       makeDependencies(store, undefined, async () => {
-        if (store.signature !== null) {
-          store.signature = { ...store.signature, meta: { policies: DEFAULT_DATABASE_POLICIES } };
-        }
+        store.config = DEFAULT_DATABASE_POLICIES;
       }),
       [
         {
@@ -416,14 +440,14 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     result.assertOk();
-    expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
+    expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
       storageHash: DEST,
-      meta: { policies: RECONCILE_ONLY },
+      config: RECONCILE_ONLY,
     });
   });
 
-  it('says the signature was changed and changed back when the swap fails while the signature holds the hash and the policies', async () => {
-    const store = new ContractSignatureStore(signatureAt('start', {}));
+  it('says the signature was changed and changed back when the swap fails while the signature holds the hash', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
     const dependencies = makeDependencies(store);
 
     const result = await runSpaces(
@@ -447,8 +471,39 @@ describe('MongoMigrationRunner database policies', () => {
     });
   });
 
+  it('reports a signature another process wrote first as a concurrent change', async () => {
+    const store = new PrismaCollectionsStore();
+    const dependencies = makeDependencies(store);
+
+    const result = await runSpaces(
+      {
+        ...dependencies,
+        signatureOps: {
+          ...store.ops,
+          initSignature: async () => {
+            store.signature = signatureAt('other');
+            return false;
+          },
+        },
+      },
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], null),
+          migrationEdges: [edge(EMPTY_CONTRACT_HASH, DEST, '001_items')],
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+    );
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      meta: { reason: 'storageHash', space: 'app', foundStorageHash: 'other' },
+    });
+  });
+
   it('reports policies it cannot read as corrupt policies, naming where they are recorded', async () => {
-    const store = new ContractSignatureStore(signatureAt('start', { policies: 'strict' }));
+    const store = new PrismaCollectionsStore(signatureAt('start'), 'strict');
 
     await expect(
       runSpaces(
@@ -458,52 +513,12 @@ describe('MongoMigrationRunner database policies', () => {
       ),
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-      meta: {
-        databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
-      },
-    });
-  });
-
-  it("guards the application space's signature with the policies in force, and leaves an extension space's signature unguarded", async () => {
-    const appStore = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
-    const extensionStore = new ContractSignatureStore(signatureAt('start', {}));
-    const runWith = (
-      store: ContractSignatureStore,
-      policiesInForce: DatabasePolicies,
-      spaceId?: string,
-    ) =>
-      makeRunner(store).execute({
-        plan: {
-          ...makePlan([createCollection('items')], 'start'),
-          ...ifDefined('spaceId', spaceId),
-        },
-        migrationEdges: [edge('start', DEST, '002_items')],
-        destinationContract: makeContract(),
-        policy: ALL_POLICY,
-        frameworkComponents: [],
-        strictVerification: false,
-        executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
-        policiesInForce,
-      });
-
-    const app = await runWith(appStore, DEFAULT_DATABASE_POLICIES);
-    const extension = await runWith(extensionStore, MIGRATE_ONLY, 'audit');
-
-    expect({
-      app: app.ok ? 'applied' : app.failure.meta?.['reason'],
-      appHash: appStore.signature?.storageHash,
-      extension: extension.ok ? 'applied' : extension.failure,
-      extensionHash: extensionStore.signature?.storageHash,
-    }).toEqual({
-      app: 'databasePolicies',
-      appHash: 'start',
-      extension: 'applied',
-      extensionHash: DEST,
+      meta: { databaseConfigLocation: 'the collection prisma_config' },
     });
   });
 
   it("gives an extension space's refusal the ways the database's policies permit, as the application space's", async () => {
-    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const store = new PrismaCollectionsStore(signatureAt('start'), MIGRATE_ONLY);
     const inspection = new StubInspectionExecutor();
     inspection.collections = [{ name: 'audit_log' }];
 
@@ -529,5 +544,68 @@ describe('MongoMigrationRunner database policies', () => {
       why: expect.stringContaining('moving the collection aside'),
     });
     expect(failure.why).not.toContain('db sign');
+  });
+});
+
+describe("MongoMigrationRunner and Prisma's own collections", () => {
+  it("refuses a space before any operation while Prisma's own collections are missing", async () => {
+    const store = new PrismaCollectionsStore();
+    store.missing = ['prisma_signatures', 'prisma_config', 'prisma_ledger'];
+    const commands: unknown[] = [];
+
+    const result = await run(
+      new MongoMigrationRunner(
+        makeDependencies(store, undefined, async (command) => {
+          commands.push(command);
+        }),
+      ),
+      makePlan([createCollection('orders')], null),
+      [edge(EMPTY_CONTRACT_HASH, DEST, '001_orders')],
+    );
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.PRISMA_TABLES_MISSING',
+      message:
+        "Prisma's own collections are missing from this database: prisma_signatures, prisma_config and prisma_ledger do not exist.",
+      meta: { signatureLocation: 'prisma_signatures' },
+    });
+    expect({ commands, signature: store.signature }).toEqual({ commands: [], signature: null });
+  });
+
+  it('applies the Prisma space while its own collections are missing, since its first migration creates them, and checks its schema no further', async () => {
+    const store = new PrismaCollectionsStore();
+    store.missing = ['prisma_signatures', 'prisma_config', 'prisma_ledger'];
+    const dependencies = {
+      ...makeDependencies(store),
+      introspectSchema: async () =>
+        new MongoSchemaIR([new MongoSchemaCollection({ name: 'stray' })], { fromDatabase: true }),
+    };
+    const options = (spaceId: string) => ({
+      plan: { ...makePlan([], null), spaceId },
+      migrationEdges: [
+        {
+          migrationHash: '001',
+          dirName: '001_first',
+          from: EMPTY_CONTRACT_HASH,
+          to: DEST,
+          operationCount: 0,
+        },
+      ],
+      destinationContract: makeContract(),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+      strictVerification: true,
+      executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
+    });
+
+    const prisma = await new MongoMigrationRunner(dependencies).execute(options('_prisma'));
+    store.missing = [];
+    store.signature = null;
+    const app = await new MongoMigrationRunner(dependencies).execute(options('app'));
+
+    expect({
+      prisma: prisma.ok ? 'applied' : prisma.failure.code,
+      app: app.ok ? 'applied' : app.failure.code,
+    }).toEqual({ prisma: 'applied', app: 'MIGRATION.SCHEMA_VERIFY_FAILED' });
   });
 });

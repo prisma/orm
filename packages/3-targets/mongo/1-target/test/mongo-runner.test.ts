@@ -260,17 +260,20 @@ describe('MongoMigrationRunner schema verification', () => {
   } {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
     const ops: ContractSignatureOperations = {
-      signatureLocation: '_prisma_migrations',
-      databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+      signatureLocation: 'prisma_signatures',
+      databaseConfigLocation: 'the collection prisma_config',
+      missingPrismaCollections: async () => [],
       readSignature: async () => null,
       readDatabaseConfig: async () => ({ policies: undefined }),
       initSignature: async () => {
         calls.initSignature++;
+        return true;
       },
       updateSignature: async () => {
         calls.updateSignature++;
         return true;
       },
+      recordDatabasePolicies: async () => true,
       writeLedgerEntry: async () => {
         calls.writeLedgerEntry++;
       },
@@ -419,12 +422,14 @@ function makeLedgerHarness(): {
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
   const signatureOps: ContractSignatureOperations = {
-    signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+    signatureLocation: 'prisma_signatures',
+    databaseConfigLocation: 'the collection prisma_config',
+    missingPrismaCollections: async () => [],
     readSignature: async () => null,
     readDatabaseConfig: async () => ({ policies: undefined }),
-    initSignature: async () => {},
+    initSignature: async () => true,
     updateSignature: async () => true,
+    recordDatabasePolicies: async () => true,
     writeLedgerEntry: async (_space, entry) => {
       ledgerEntries.push(entry);
     },
@@ -493,7 +498,6 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     });
     expect(ledgerEntries).toHaveLength(1);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `${EMPTY_CONTRACT_HASH}->${destHash}`,
       from: EMPTY_CONTRACT_HASH,
       to: destHash,
       migrationName: '001_single',
@@ -558,19 +562,16 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     expect(ledgerEntries).toHaveLength(3);
     expect(ledgerEntries.map((e) => e.migrationName)).toEqual(['001_a', '002_b', '003_c']);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `${EMPTY_CONTRACT_HASH}->${hashA}`,
       from: EMPTY_CONTRACT_HASH,
       to: hashA,
       migrationHash: 'mig-a',
     });
     expect(ledgerEntries[1]).toMatchObject({
-      edgeId: `${hashA}->${hashB}`,
       from: hashA,
       to: hashB,
       migrationHash: 'mig-b',
     });
     expect(ledgerEntries[2]).toMatchObject({
-      edgeId: `${hashB}->${destHash}`,
       from: hashB,
       to: destHash,
       migrationHash: 'mig-c',
@@ -641,7 +642,6 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     });
     expect(ledgerEntries).toHaveLength(1);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `->${destHash}`,
       from: '',
       to: destHash,
       migrationName: '',

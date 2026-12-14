@@ -1,6 +1,11 @@
 import { asNamespaceId, type ContractSignatureRecord } from '@internal/contract/types';
 import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
-import { fieldRewriteOf, signatureSwapFailure } from '@internal/family-mongo/control';
+import {
+  fieldRewriteOf,
+  PRISMA_COLLECTIONS_MISSING_WHY,
+  prismaCollectionsMissingSummary,
+  signatureSwapFailure,
+} from '@internal/family-mongo/control';
 import type {
   ContractSignatureOperations,
   MongoRunnerDependencies,
@@ -9,7 +14,7 @@ import { collationsMatch, verifyMongoSchema } from '@internal/family-mongo/schem
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
-  type ContractSignatureDestination,
+  type ContractSignatureInsert,
   compareDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
@@ -21,6 +26,7 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   fieldStatementText,
+  isPrismaSpace,
   type KeepDataEdit,
   type MigrationOperationPolicy,
   type MigrationPlan,
@@ -370,9 +376,9 @@ function runnerFailure(
 
 function storageHashMovedFailure(
   space: string,
-  expectedFrom: string,
+  expectedFrom: string | null,
   found: ContractSignatureRecord | null,
-  destination: ContractSignatureDestination,
+  destination: ContractSignatureInsert,
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
     'MIGRATION.CONCURRENT_CHANGE',
@@ -392,7 +398,7 @@ function storageHashMovedFailure(
 function signatureChangedFailure(
   space: string,
   expectedFrom: string,
-  destination: ContractSignatureDestination,
+  destination: ContractSignatureInsert,
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
     'MIGRATION.CONCURRENT_CHANGE',
@@ -2060,6 +2066,19 @@ export class MongoMigrationRunner {
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
     if (policyCheck) return policyCheck;
 
+    if (!isPrismaSpace(space)) {
+      const missing = await signatureOps.missingPrismaCollections();
+      if (missing.length > 0) {
+        return runnerFailure(
+          'MIGRATION.PRISMA_TABLES_MISSING',
+          prismaCollectionsMissingSummary(missing),
+          {
+            why: PRISMA_COLLECTIONS_MISSING_WHY,
+            meta: { signatureLocation: signatureOps.signatureLocation },
+          },
+        );
+      }
+    }
     const existingSignature = await signatureOps.readSignature(space);
 
     const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
@@ -2243,83 +2262,116 @@ export class MongoMigrationRunner {
       operationsExecuted === 0 && signatureAlreadyAtDestination && incomingIsSubsetOfExisting;
 
     if (!isNoOp || options.databasePolicies !== undefined) {
-      const liveSchema = await this.deps.introspectSchema();
-      // When an aggregate spans more than one space the live database holds
-      // collections owned by sibling spaces; verify against the full schema,
-      // then let the target descriptor's `execute`-injected `scopeVerifyResult`
-      // drop the `extra` findings for the collections those siblings own.
-      // Callers that don't scope leave the result unchanged.
-      const rawVerifyResult = verifyMongoSchema({
-        contract: options.destinationContract,
-        schema: liveSchema,
-        strict: options.strictVerification ?? true,
-        frameworkComponents: options.frameworkComponents,
-        ...(options.context ? { context: options.context } : {}),
-      });
-      const verifyResult = options.scopeVerifyResult
-        ? options.scopeVerifyResult(rawVerifyResult)
-        : rawVerifyResult;
-      if (!verifyResult.ok) {
-        return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', verifyResult.summary, {
-          why: schemaCheckWhy(verifyResult.schema.issues),
-          meta: { schemaIssues: verifyResult.schema.issues },
-        });
+      if (!isPrismaSpace(space)) {
+        const verified = await this.verifySpaceSchema(options);
+        if (verified !== undefined) return verified;
       }
 
-      if (existingSignature) {
-        const swapFailure = await this.updateSignature(
-          signatureOps,
-          space,
-          existingSignature.storageHash,
-          {
-            storageHash: destination.storageHash,
-            profileHash,
-            invariants: incomingInvariants,
-            ...ifDefined('databasePolicies', options.databasePolicies),
-          },
-          space === APP_SPACE_ID ? options.policiesInForce : undefined,
-        );
-        if (swapFailure !== undefined) return notOk(swapFailure);
-      } else {
-        await signatureOps.initSignature(space, {
+      if (!isNoOp) {
+        const destinationSignature: ContractSignatureInsert = {
           storageHash: destination.storageHash,
           profileHash,
           invariants: incomingInvariants,
-          ...ifDefined('databasePolicies', options.databasePolicies),
-        });
+        };
+        const swapFailure = existingSignature
+          ? await this.updateSignature(
+              signatureOps,
+              space,
+              existingSignature.storageHash,
+              destinationSignature,
+            )
+          : await this.initSignature(signatureOps, space, destinationSignature);
+        if (swapFailure !== undefined) return notOk(swapFailure);
+        wrote();
+        await this.recordLedgerEntries(signatureOps, space, options);
       }
-      wrote();
 
-      if (!isNoOp) await this.recordLedgerEntries(signatureOps, space, options);
+      if (options.databasePolicies !== undefined) {
+        const policiesFailure = await this.recordDatabasePolicies(
+          signatureOps,
+          options.databasePolicies,
+          options.policiesInForce,
+        );
+        if (policiesFailure !== undefined) return notOk(policiesFailure);
+        wrote();
+      }
     }
 
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
 
   /**
-   * Writes the signature while it still holds `expectedFrom` and, for the application space, while its
-   * policies read as those the run checked.
+   * Checks the space's schema after its operations ran, against the full live database, with the `extra` findings for collections a sibling space owns dropped by the `scopeVerifyResult` the target descriptor's `execute` injects.
    */
+  private async verifySpaceSchema(
+    options: MongoMigrationRunnerExecuteOptions,
+  ): Promise<MongoMigrationRunnerResult | undefined> {
+    const liveSchema = await this.deps.introspectSchema();
+    const rawVerifyResult = verifyMongoSchema({
+      contract: options.destinationContract,
+      schema: liveSchema,
+      strict: options.strictVerification ?? true,
+      frameworkComponents: options.frameworkComponents,
+      ...(options.context ? { context: options.context } : {}),
+    });
+    const verifyResult = options.scopeVerifyResult
+      ? options.scopeVerifyResult(rawVerifyResult)
+      : rawVerifyResult;
+    if (verifyResult.ok) return undefined;
+    return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', verifyResult.summary, {
+      why: schemaCheckWhy(verifyResult.schema.issues),
+      meta: { schemaIssues: verifyResult.schema.issues },
+    });
+  }
+
+  /** Writes the signature of a space that has none, unless another process wrote it first. */
+  private async initSignature(
+    signatureOps: ContractSignatureOperations,
+    space: string,
+    destination: ContractSignatureInsert,
+  ): Promise<MongoMigrationRunnerFailure | undefined> {
+    if (await signatureOps.initSignature(space, destination)) return undefined;
+    const found = await signatureOps.readSignature(space);
+    return storageHashMovedFailure(space, null, found, destination);
+  }
+
+  /** Writes the signature while it still holds `expectedFrom`. */
   private async updateSignature(
     signatureOps: ContractSignatureOperations,
     space: string,
     expectedFrom: string,
-    destination: ContractSignatureDestination,
-    checkedPolicies: DatabasePolicies | undefined,
+    destination: ContractSignatureInsert,
   ): Promise<MongoMigrationRunnerFailure | undefined> {
-    if (await signatureOps.updateSignature(space, expectedFrom, destination, checkedPolicies)) {
+    if (await signatureOps.updateSignature(space, expectedFrom, destination)) {
       return undefined;
     }
     const found = await signatureOps.readSignature(space);
-    const failure = signatureSwapFailure(found, expectedFrom, checkedPolicies);
-    if (failure.kind === 'policiesUnreadable') throw policiesCorrupt(signatureOps, failure.why);
-    if (failure.kind === 'policiesMoved' && checkedPolicies !== undefined) {
-      return databasePoliciesMovedFailure(checkedPolicies, failure.found);
-    }
+    const failure = signatureSwapFailure(found, expectedFrom);
     if (failure.kind === 'signatureChanged') {
       return signatureChangedFailure(space, expectedFrom, destination);
     }
     return storageHashMovedFailure(space, expectedFrom, found, destination);
+  }
+
+  /**
+   * Records the database's policies after the space's signature, and only while they still read as those the run checked, so a change another process made during the run is never overridden. The signature written before stays: the run's operations have already run.
+   */
+  private async recordDatabasePolicies(
+    signatureOps: ContractSignatureOperations,
+    policies: DatabasePolicies,
+    checkedPolicies: DatabasePolicies | undefined,
+  ): Promise<MongoMigrationRunnerFailure | undefined> {
+    if (await signatureOps.recordDatabasePolicies(policies, checkedPolicies)) return undefined;
+    if (checkedPolicies === undefined) return undefined;
+    const comparison = compareDatabasePolicies(
+      await signatureOps.readDatabaseConfig(),
+      checkedPolicies,
+    );
+    if (comparison.kind === 'unreadable') throw policiesCorrupt(signatureOps, comparison.why);
+    return databasePoliciesMovedFailure(
+      checkedPolicies,
+      comparison.kind === 'moved' ? comparison.found : checkedPolicies,
+    );
   }
 
   private async recordLedgerEntries(
@@ -2340,7 +2392,6 @@ export class MongoMigrationRunner {
       const edgeOps = plan.operations.slice(offset, offset + edge.operationCount);
       offset += edge.operationCount;
       await signatureOps.writeLedgerEntry(space, {
-        edgeId: `${edge.from}->${edge.to}`,
         from: edge.from,
         to: edge.to,
         migrationName: edge.dirName,

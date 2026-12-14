@@ -5,9 +5,6 @@ export const PRISMA_COLLECTION_NAMES = {
   ledger: 'prisma_ledger',
 } as const;
 
-export type PrismaCollectionName =
-  (typeof PRISMA_COLLECTION_NAMES)[keyof typeof PRISMA_COLLECTION_NAMES];
-
 /**
  * The fields of a `prisma_signatures` document every release of Prisma 8 reads the Prisma space's own document through. A later release may add fields and change the rest of Prisma's own collections, but never these, so each release recognises the document whatever release brought the database further.
  */
