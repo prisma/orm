@@ -150,9 +150,13 @@ for (const row of rows) {
 const notExported = census.signatures[packageName].notExported;
 const notExportedLines = census.signatures[packageName].notExportedLines;
 /** Whether the current api.txt prints `name` as a declaration it does not export because the table removed it: its text is a removed row's own declaration. */
+/** A declaration's text without the `_2`-style suffixes api.txt adds to a word another declaration also has, so a renumbered word does not hide a match. */
+const unnumbered = (lines) =>
+  JSON.stringify((lines ?? []).map((line) => line.replace(/([A-Za-z$][\w$]*)_\d+\b/g, '$1')));
 const isRemovedDeclaration = (name) =>
+  Object.hasOwn(notExportedLines, name) &&
   (byName.get(name) ?? []).some(
-    (row) => !row.published && JSON.stringify(row.lines) === JSON.stringify(notExportedLines[name]),
+    (row) => !row.published && unnumbered(row.lines) === unnumbered(notExportedLines[name]),
   );
 /** Whether a word in a kept signature names a declaration the package never exported, rather than a row: api.txt prints it as not exported, no published name has the word, and it is not a removed row's own declaration. */
 const namesHiddenDeclaration = (name) =>

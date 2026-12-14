@@ -1977,7 +1977,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mysql/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-mysql/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
   },
   {
     "path": "./family/control",
@@ -1986,7 +1986,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mysql/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-mysql/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
   },
   {
     "path": "./family/control",
@@ -2058,7 +2058,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mysql/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-mysql/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
   },
   {
     "path": "./family/control",
@@ -2202,7 +2202,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mysql/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-mysql/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -2247,7 +2247,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mysql/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-mysql/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -2256,7 +2256,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mysql/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-mysql/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",

@@ -193,7 +193,7 @@ Some of these names have a published way to do the same thing:
 | `defineContract`, `buildContractDefinition` | Build a contract with your facade's `defineContract`, such as `@prisma/orm-postgres/contract-builder`. A target built outside Prisma writes its own `defineContract` on `buildBoundContract` from `@prisma/orm-family-sql/contract-ts/contract-builder`, as the PostgreSQL facade does. |
 | `ContractSignatureRow` | Pass the row you read to `parseContractSignatureRow` from `@prisma/orm-family-sql/family/verify`: it takes `unknown`, so the row needs no type. |
 | `SqlControlAdapterDescriptor` on `family/control-adapter` | `@prisma/orm-family-sql/family/control` publishes a different interface of the same name, which extends `ControlAdapterDescriptor`; type a control adapter descriptor with that one. |
-| `isSqlExpression`, `readSqlExpression` | Read a value with `requireSqlExpression(value, what)` from `@prisma/orm-family-sql/contract/sql-expression`: it returns the `SqlExpression`, and where the value is not a `sql` value it throws `CONTRACT.ARGUMENT_INVALID` naming `what`. |
+| `isSqlExpression`, `readSqlExpression` | Read a value with `requireSqlExpression(value, what)` from `@prisma/orm-family-sql/contract/sql-expression`: it returns the `SqlExpression`, and where the value is not a `sql` value it throws `CONTRACT.ARGUMENT_INVALID` naming `what`. A caller that only wants to know whether a value is a `sql` value catches that error. |
 | `ExpressionImpl` | Build an expression with the published builders, such as `buildOperation` from `@prisma/orm-family-sql/relational-core/expression`, and type it as `Expression`. |
 
 ### Each facade's forwarded paths

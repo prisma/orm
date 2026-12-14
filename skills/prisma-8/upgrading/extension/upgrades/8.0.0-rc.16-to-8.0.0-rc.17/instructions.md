@@ -63,6 +63,8 @@ changes:
   - id: foreign-key-materialization-takes-one-input
     summary: |
       `materializeForeignKeysAndIndexes()` from `@prisma/orm-family-sql/contract/foreign-key-materialization` takes one object, `{ tableName, foreignKeys, declaredIndexes, uniques, primaryKey, warnings }`, where each declared index is `{ index, namedByUser }`, and a foreign key's `index` is `true`, `false` or the name of a declared index, unique constraint or primary key. `backingIndexColumnKeys()`, `isBackedByColumnKeys()` and `BackingIndexCandidates` are removed; `derivedBackingIndexIsRedundant()` answers whether a table already serves a foreign key's lookups, by the rule the build uses.
+
+      Prisma 8.0 no longer publishes `materializeForeignKeysAndIndexes` on `@prisma/orm-family-sql/contract/foreign-key-materialization`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -205,9 +207,7 @@ changes:
       matches:
         - 'Cannot (?:define|apply) (?:the|a) scope|Pass the scope to with|Run the scope with apply|A scope (?:passed to with|applied with apply)|The scope was (?:made|declared)|the scope could not read the model|declaration in the scope'
   - id: collection-state-carries-locking
-    summary: "CollectionState in @prisma/orm-family-sql/orm-client has a new required key, locking; a state literal built without spreading emptyState() must add it, carrying an existing state's value."
-
-    Prisma 8.0 no longer publishes emptyState(); a state literal spreads an existing state instead.
+    summary: "CollectionState in @prisma/orm-family-sql/orm-client has a new required key, locking; a state literal built without spreading emptyState() must add it, carrying an existing state's value. Prisma 8.0 no longer publishes emptyState(); a state literal spreads an existing state instead."
     detection:
       glob: "**/*.ts"
       contains:

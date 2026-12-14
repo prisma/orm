@@ -1238,10 +1238,12 @@ Every key of `authoring.dataTypes` must now be the id of a data type that a comp
 
 The SQL family registers `sql/expression` and its entry itself. A target or an extension does not register it, and a target that registered it too fails assembly with `CONTRACT.DATA_TYPE_ENTRY_DUPLICATE` (or `CONTRACT.DATA_TYPE_DUPLICATE` if it registers only the type). Remove both from the target. No component's data types may declare a cast or a list cast from `sql/expression`. The SQL family refuses a stack that has one with `CONTRACT.DATA_TYPE_CASTS_FROM_SQL_EXPRESSION` when it creates its control instance.
 
-Two types exported from `@prisma/orm-family-sql` changed:
+Two types changed:
 
-- The `WrittenValue` tag arm names its text `text`, not `body`.
+- The `WrittenValue` tag arm names its text `text`, not `body`. `WrittenValue` is published on `@prisma/orm-framework/components/authoring`.
 - The `unreadable` arm of `DefaultRefusal` has no `json` field. A JSON text that is not a JSON document is an ordinary `unreadable` refusal.
+
+Prisma does not publish `readDataTypeDefault`, `DefaultRefusal` or `DefaultColumn`: they belong to the SQL family's PSL interpreter, which reads column defaults itself, so an extension outside the Prisma repository has nothing to change for them.
 
 ## `prefixed-sql-tags-are-removed`
 

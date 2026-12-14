@@ -166,9 +166,9 @@ changes:
       `diffPostgresDatabaseSchema` is removed from `@prisma/orm-target-postgres` — the
       Postgres-specific coordinate-based `SchemaDiffer` implementation, retired alongside
       `SqlControlTargetDescriptor.diffDatabaseSchema` (see the entry above). If your extension
-      imported it directly, use `diffSchemas` from `@prisma/orm-framework/components/control`;
-      inside the Prisma repository, `buildPostgresPlanDiff`, which Prisma does not publish, — it runs the same one-differ
-      comparison the planner itself uses (relational + RLS-policy issues in one node-typed list,
+      imported it directly, use `diffSchemas` from `@prisma/orm-framework/components/control`.
+      Inside the Prisma repository, `buildPostgresPlanDiff`, which Prisma does not publish, runs the same
+      one-differ comparison the planner itself uses (relational + RLS-policy issues in one node-typed list,
       filter to the subset you need) and additionally stamps the op-render payload the planner reads.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -383,7 +383,7 @@ changes:
       have no physical index (previously unexpressible in PSL — verify would report the synthesized
       index `not-found`). `contract infer` now emits `index: false` automatically for FKs it introspects
       without a live backing index, using the same column-key predicate verify uses (shared helper
-      `backingIndexColumnKeys`/`isBackedByColumnKeys` in `@prisma/orm-family-sql`). Purely additive —
+      `backingIndexColumnKeys`/`isBackedByColumnKeys` in the SQL family, which Prisma does not publish). Purely additive —
       omitted `index` keeps the default `true`; existing contracts re-emit byte-identically.
     detection:
       glob: "**/*.prisma"
