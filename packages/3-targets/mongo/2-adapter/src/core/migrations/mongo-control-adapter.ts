@@ -343,6 +343,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     space: string,
     expectedFrom: string,
     destination: ContractSignatureInsert,
+    expectedProfileHash?: string,
   ): Promise<boolean> {
     const { invariants } = destination;
     const fields: Record<string, MongoAggExpr> = {
@@ -354,12 +355,15 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         invariants === undefined ? undefined : this.#invariantMergeExpr(invariants),
       ),
     };
+    const atExpected = this.#signatures
+      .match((f) => f._id.eq(space))
+      .match((f) => f.storageHash.eq(expectedFrom));
     const docs = await this.#execute(
       driver,
-      this.#signatures
-        .match((f) => f._id.eq(space))
-        .match((f) => f.storageHash.eq(expectedFrom))
-        .findOneAndUpdate((f) => [f.stage.set(fields)], { upsert: false }),
+      (expectedProfileHash === undefined
+        ? atExpected
+        : atExpected.match((f) => f.profileHash.eq(expectedProfileHash))
+      ).findOneAndUpdate((f) => [f.stage.set(fields)], { upsert: false }),
     );
     return docs.length > 0;
   }

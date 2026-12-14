@@ -212,6 +212,25 @@ describe('updateSignature', () => {
     expect(signature?.storageHash).toBe('v1');
   });
 
+  it('leaves a signature whose profile hash moved when it is given the profile hash it expects', async () => {
+    await controlAdapter.initSignature(driver, APP, { storageHash: 'v1', profileHash: 'p2' });
+
+    const updated = await controlAdapter.updateSignature(
+      driver,
+      APP,
+      'v1',
+      { storageHash: 'v0', profileHash: 'p0' },
+      'p1',
+    );
+
+    const signature = await controlAdapter.readSignature(driver, APP);
+    expect({
+      updated,
+      storageHash: signature?.storageHash,
+      profileHash: signature?.profileHash,
+    }).toEqual({ updated: false, storageHash: 'v1', profileHash: 'p2' });
+  });
+
   it('does not cross-update a different space (CAS is per-space)', async () => {
     await controlAdapter.initSignature(driver, APP, {
       storageHash: 'v1',

@@ -404,7 +404,7 @@ describe('createMongoFamilyInstance', () => {
         ],
         writes: [
           ['update', 'app', 'old', contractHashes],
-          ['update', 'app', contractHashes.storageHash, expected],
+          ['update', 'app', contractHashes.storageHash, expected, contractHashes.profileHash],
         ],
       });
     });

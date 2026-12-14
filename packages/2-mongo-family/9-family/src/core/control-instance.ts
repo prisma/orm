@@ -294,6 +294,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         outcome.space,
         outcome.contract.storageHash,
         outcome.previous,
+        outcome.contract.profileHash,
       );
     }
     return kept;
