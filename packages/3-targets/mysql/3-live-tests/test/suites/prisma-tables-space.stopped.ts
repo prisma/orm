@@ -1,5 +1,6 @@
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { RELEASE_CANDIDATE_TABLES } from '../fixtures/release-candidate-prisma-tables';
 import type { LiveServer } from '../live-server';
 import {
   applicationRecords,
@@ -28,12 +29,12 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
         ],
         [
           'after dropping _prisma_ledger',
-          [...CREATE_TABLES, ['_prisma.move-ledger', 2]],
+          [...CREATE_TABLES, ['_prisma.move-ledger', 3]],
           ['_prisma_marker'],
         ],
         [
           'after copying the signatures and the policies',
-          [...CREATE_TABLES, ['_prisma.move-ledger', 2], ['_prisma.move-marker', 2]],
+          [...CREATE_TABLES, ['_prisma.move-ledger', 3], ['_prisma.move-marker', 2]],
           ['_prisma_marker'],
         ],
         [
@@ -106,6 +107,47 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
       );
     });
 
+    it("finishes a move a release candidate's tool wrote to after it stopped, replacing the stale copies and keeping every ledger row", async () => {
+      await withDatabase(server, async (driver) => {
+        await createReleaseCandidateTables(driver);
+        await runFirstMigrationUntil(server, driver, [
+          ...CREATE_TABLES,
+          ['_prisma.move-ledger', 3],
+          ['_prisma.move-marker', 2],
+        ]);
+        await driver.query(RELEASE_CANDIDATE_TABLES[1]);
+        await driver.query(
+          "INSERT INTO `_prisma_ledger` (id, created_at, space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES (3, '2026-11-02 10:00:00.000', 'app', '002_app', 'app-mig-2', 'app-core', 'app-core-2', '[]')",
+        );
+        await driver.query(
+          "UPDATE `_prisma_marker` SET core_hash = 'app-core-2', profile_hash = 'app-profile-2', meta = ? WHERE space = 'app'",
+          [JSON.stringify({ policies: { ...MIGRATE_ONLY, change: ['migrate', 'reconcile'] } })],
+        );
+
+        const result = await server.applyPrismaSpace(driver);
+        const after = await contents(driver);
+
+        expect({
+          outcome: result.ok && result.value.outcome,
+          app: after.signatures
+            ?.filter((row) => row['space'] === 'app')
+            .map((row) => [row['core_hash'], row['profile_hash']]),
+          policies: after.config?.map((row) => JSON.parse(String(row['policies']))),
+          ledger: after.ledger?.map((row) => [row['space'], row['migration_name']]),
+        }).toEqual({
+          outcome: 'applied',
+          app: [['app-core-2', 'app-profile-2']],
+          policies: [{ ...MIGRATE_ONLY, change: ['migrate', 'reconcile'] }],
+          ledger: [
+            ['ext', '001_ext'],
+            ['app', '001_app'],
+            ['app', '002_app'],
+            ['_prisma', expect.any(String)],
+          ],
+        });
+      });
+    });
+
     it("says a release candidate's records are in its tables, not that a move stopped, while nothing has moved them", async () => {
       await withDatabase(server, async (driver) => {
         await createReleaseCandidateTables(driver);
@@ -132,7 +174,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
         );
         await runFirstMigrationUntil(server, driver, [
           ...CREATE_TABLES,
-          ['_prisma.move-ledger', 2],
+          ['_prisma.move-ledger', 3],
           ['_prisma.move-marker', 1],
         ]);
 
@@ -165,7 +207,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
         await createReleaseCandidateTables(driver);
         await runFirstMigrationUntil(server, driver, [
           ...CREATE_TABLES,
-          ['_prisma.move-ledger', 2],
+          ['_prisma.move-ledger', 3],
           ['_prisma.move-marker', 3],
         ]);
 

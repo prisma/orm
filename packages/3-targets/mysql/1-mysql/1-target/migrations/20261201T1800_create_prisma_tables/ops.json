@@ -578,8 +578,12 @@
     "precheck": [],
     "execute": [
       {
-        "description": "copy each row of \"_prisma_ledger\" that an earlier run did not copy into \"prisma_ledger\", with its id, in order",
-        "sql": "INSERT INTO `prisma_ledger` (`id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`)\nSELECT l.`id`, l.`created_at`, l.`space`, l.`migration_name`, l.`migration_hash`, l.`origin_core_hash`, l.`origin_profile_hash`, l.`destination_core_hash`, l.`destination_profile_hash`, l.`operations`\nFROM `_prisma_ledger` l\nWHERE NOT EXISTS (SELECT 1 FROM `prisma_ledger` n WHERE n.`id` = l.`id`)\nORDER BY l.`id`"
+        "description": "copy each row of \"_prisma_ledger\" that an earlier run did not copy into \"prisma_ledger\", with its id, in order, unless a row of \"prisma_ledger\" that is not its copy already has the id of one of them, as when a release candidate's tool created \"_prisma_ledger\" again after an earlier run moved it",
+        "sql": "INSERT INTO `prisma_ledger` (`id`, `created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`)\nSELECT l.`id`, l.`created_at`, l.`space`, l.`migration_name`, l.`migration_hash`, l.`origin_core_hash`, l.`origin_profile_hash`, l.`destination_core_hash`, l.`destination_profile_hash`, l.`operations`\nFROM `_prisma_ledger` l\nWHERE NOT EXISTS (SELECT 1 FROM `prisma_ledger` n WHERE n.`space` = l.`space` AND n.`migration_hash` = l.`migration_hash` AND n.`created_at` = l.`created_at` AND n.`destination_core_hash` = l.`destination_core_hash` AND n.`origin_core_hash` <=> l.`origin_core_hash`)\n  AND NOT EXISTS (SELECT 1 FROM `_prisma_ledger` c JOIN `prisma_ledger` n ON n.`id` = c.`id` WHERE NOT (n.`space` = c.`space` AND n.`migration_hash` = c.`migration_hash` AND n.`created_at` = c.`created_at` AND n.`destination_core_hash` = c.`destination_core_hash` AND n.`origin_core_hash` <=> c.`origin_core_hash`))\nORDER BY l.`id`"
+      },
+      {
+        "description": "copy each row of \"_prisma_ledger\" still not copied, in order, under a new id, since its own is taken by another row of \"prisma_ledger\"",
+        "sql": "INSERT INTO `prisma_ledger` (`created_at`, `space`, `migration_name`, `migration_hash`, `origin_core_hash`, `origin_profile_hash`, `destination_core_hash`, `destination_profile_hash`, `operations`)\nSELECT l.`created_at`, l.`space`, l.`migration_name`, l.`migration_hash`, l.`origin_core_hash`, l.`origin_profile_hash`, l.`destination_core_hash`, l.`destination_profile_hash`, l.`operations`\nFROM `_prisma_ledger` l\nWHERE NOT EXISTS (SELECT 1 FROM `prisma_ledger` n WHERE n.`space` = l.`space` AND n.`migration_hash` = l.`migration_hash` AND n.`created_at` = l.`created_at` AND n.`destination_core_hash` = l.`destination_core_hash` AND n.`origin_core_hash` <=> l.`origin_core_hash`)\nORDER BY l.`id`"
       },
       {
         "description": "drop table \"_prisma_ledger\"",
@@ -608,12 +612,12 @@
     "precheck": [],
     "execute": [
       {
-        "description": "copy each row of \"_prisma_marker\" that an earlier run did not copy into \"prisma_signatures\", with its hashes, its invariants and when it was written, except a row of the space \"_prisma\", whose row in \"prisma_signatures\" only the runner writes, once the move has finished",
-        "sql": "INSERT INTO `prisma_signatures` (`space`, `core_hash`, `profile_hash`, `invariants`, `signed_at`)\nSELECT m.`space`, m.`core_hash`, m.`profile_hash`, m.`invariants`, m.`updated_at`\nFROM `_prisma_marker` m\nWHERE m.`space` <> '_prisma'\n  AND NOT EXISTS (SELECT 1 FROM `prisma_signatures` s WHERE s.`space` = m.`space`)"
+        "description": "copy each row of \"_prisma_marker\" into \"prisma_signatures\", with its hashes, its invariants and when it was written, replacing the copy an earlier run made, which a release candidate's tool may have moved on since, except a row of the space \"_prisma\", whose row in \"prisma_signatures\" only the runner writes, once the move has finished",
+        "sql": "INSERT INTO `prisma_signatures` (`space`, `core_hash`, `profile_hash`, `invariants`, `signed_at`)\nSELECT m.`space`, m.`core_hash`, m.`profile_hash`, m.`invariants`, m.`updated_at`\nFROM `_prisma_marker` m\nWHERE m.`space` <> '_prisma'\nON DUPLICATE KEY UPDATE `core_hash` = m.`core_hash`, `profile_hash` = m.`profile_hash`, `invariants` = m.`invariants`, `signed_at` = m.`updated_at`"
       },
       {
-        "description": "copy the policies recorded on the application's row of \"_prisma_marker\", when it records them and an earlier run did not copy them, into \"prisma_config\"; a \"meta\" that is not JSON is copied as it is, so the policies read as unreadable instead of as the defaults",
-        "sql": "INSERT INTO `prisma_config` (`id`, `policies`)\nSELECT 1, CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') ELSE m.`meta` END\nFROM `_prisma_marker` m\nWHERE m.`space` = 'app'\n  AND CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') IS NOT NULL ELSE TRUE END\n  AND NOT EXISTS (SELECT 1 FROM `prisma_config`)"
+        "description": "copy the policies recorded on the application's row of \"_prisma_marker\", when it records them, into \"prisma_config\", replacing the copy an earlier run made, which a release candidate's tool may have changed since; a \"meta\" that is not JSON is copied as it is, so the policies read as unreadable instead of as the defaults",
+        "sql": "INSERT INTO `prisma_config` (`id`, `policies`)\nSELECT 1, CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') ELSE m.`meta` END\nFROM `_prisma_marker` m\nWHERE m.`space` = 'app'\n  AND CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') IS NOT NULL ELSE TRUE END\nON DUPLICATE KEY UPDATE `policies` = CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') ELSE m.`meta` END"
       },
       {
         "description": "drop table \"_prisma_marker\"",
