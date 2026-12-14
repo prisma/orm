@@ -88,6 +88,11 @@ Stopping point for the open upgrade issues: every urgent and high issue is close
 
 Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgent and start immediately. They were already required for GA; what changed is the order. They move to the top of the editor and tools stream. The VS Code extension work that depends on them (items 2 and 3 of that stream) waits on them. Background from 2026-09-28: several emulators of each type can run, so status is a list; the eval found that stopping `prisma dev` leaves the emulator processes running and no stop or cleanup command exists.
 
+## Changes of 2026-12-14
+
+- Nested writes on relations and expressions in updates are done in the scope GA needs. Stream 4, rows 2 and 4. The slices still open in both projects are not needed for GA or for parity with Prisma 7, and continue after GA.
+- The VS Code extension's formatter does not work without the language server, and is no longer a GA requirement. Stream 3, row 2. Reason: the formatter needs the project's config, and the config cannot be loaded until the project's npm dependencies are installed.
+
 ## Changes of 2026-11-26
 
 - The docs restructure (stream 5, row 5) is done when the docs no longer work around a defect in a Prisma tool whose fix is in a published release (Will, 2026-11-26). The row had no end, so it could not close, although the audit's restructure, corrections and new pages had merged. After that, each release's docs update removes the workarounds that release fixes.
@@ -246,7 +251,7 @@ Since 2026-10-30 that label belongs to each database's package, and the framewor
 | In parallel | Upgrade path: Prisma 7 schema gaps, upgrade guide rewrite. The baseline command listed here on 2026-09-28 is not needed (2026-10-05, see context.md). | Will is working on it now. |
 | In parallel | Docs items from the eval | 11 items, 5 high. Owned by the team. |
 | In parallel | Multi-file PSL | 2 of 3 parts merged. Language server part open in prisma/orm#30456. |
-| In parallel, Serhii | VS Code extension | Critical. Serhii is working on it. No Linear project found. Must have at GA: the formatter works without the `prisma` CLI installed, go-to-definition into PSL, multi-file PSL support, integration with the `prisma` emulator controls. |
+| In parallel, Serhii | VS Code extension | Critical. Serhii is working on it. No Linear project found. Must have at GA: go-to-definition into PSL, multi-file PSL support, integration with the `prisma` emulator controls. |
 | Not ordered yet | Emulator controls in the `prisma` CLI: start, stop, list, reset. Several emulators of each type can run, so status is a list. | Not tracked. The VS Code extension depends on it. The eval found that stopping `prisma dev` leaves the emulator processes running and that no stop or cleanup command exists. |
 | Not ordered yet | "Contract print and Prisma 7 source follow-ups" | Linear project created 2026-09-28. 18 issues, all backlog, 3 high (TML-3322, 3323, 3326). |
 
