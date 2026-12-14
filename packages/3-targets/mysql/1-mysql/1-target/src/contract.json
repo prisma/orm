@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "adf9a7d1ec19c7b3c090b80fefba76800b8721e2cb7680597f29db968c15ce4f",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "prisma_config": {
       "model": "Config",
@@ -451,17 +451,7 @@
     },
     "storageHash": "c9b8c35275d7654636b2ed1c50a9bcf3a5dc6f60893c73d43aa0e9aecb716eb1"
   },
-  "requiredCapabilities": [
-    "conn.interactiveTransactions",
-    "db.defaultInInsert",
-    "db.enums",
-    "db.foreignKeys",
-    "db.jsonAgg",
-    "db.jsonAggWithoutTruncation",
-    "db.limit",
-    "db.orderBy",
-    "db.outerReferencesInDerivedTables"
-  ],
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

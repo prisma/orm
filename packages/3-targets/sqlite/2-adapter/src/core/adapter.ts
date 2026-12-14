@@ -567,6 +567,32 @@ function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
   }
 }
 
+const ARITHMETIC_OPERATORS: Readonly<Record<string, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
+const COMPARISON_OPERATORS: Readonly<Record<string, string>> = {
+  eq: '=',
+  neq: '!=',
+  isNotDistinctFrom: 'IS',
+  isDistinctFrom: 'IS NOT',
+  gt: '>',
+  lt: '<',
+  gte: '>=',
+  lte: '<=',
+  like: 'LIKE',
+  in: 'IN',
+  notIn: 'NOT IN',
+};
+
+function arithmeticOperand(expr: AnyExpression, ctx: SqliteRenderContext): string {
+  const rendered = renderExpr(expr, ctx);
+  return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
+}
+
 function renderNullCheck(expr: NullCheckExpr, ctx: SqliteRenderContext): string {
   const rendered = renderExpr(expr.expr, ctx);
   const renderedExpr = requiresNullCheckGrouping(expr.expr.kind) ? `(${rendered})` : rendered;
@@ -587,6 +613,21 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       'RUNTIME.AST_UNSUPPORTED',
       'SQLite has no arrays, so `in` and `notIn` take a fixed list of values or a subquery, not a list expression such as a list parameter',
       { meta: { target: 'sqlite', feature: 'membership-in-array' } },
+    );
+  }
+  const { op } = expr;
+  const arithmeticToken = Object.hasOwn(ARITHMETIC_OPERATORS, op)
+    ? ARITHMETIC_OPERATORS[op]
+    : undefined;
+  if (arithmeticToken !== undefined) {
+    return `(${arithmeticOperand(expr.left, ctx)} ${arithmeticToken} ${arithmeticOperand(expr.right, ctx)})`;
+  }
+  const token = Object.hasOwn(COMPARISON_OPERATORS, op) ? COMPARISON_OPERATORS[op] : undefined;
+  if (token === undefined) {
+    throw structuredError(
+      'RUNTIME.AST_UNSUPPORTED',
+      `SQLite has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
+      { meta: { target: 'sqlite', feature: 'binary-operator', operator: op } },
     );
   }
 
@@ -623,21 +664,7 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
       break;
   }
 
-  const operatorMap: Record<BinaryExpr['op'], string> = {
-    eq: '=',
-    neq: '!=',
-    isNotDistinctFrom: 'IS',
-    isDistinctFrom: 'IS NOT',
-    gt: '>',
-    lt: '<',
-    gte: '>=',
-    lte: '<=',
-    like: 'LIKE',
-    in: 'IN',
-    notIn: 'NOT IN',
-  };
-
-  return `${leftRendered} ${operatorMap[expr.op]} ${right}`;
+  return `${leftRendered} ${token} ${right}`;
 }
 
 function renderListLiteral(expr: ListExpression, ctx: SqliteRenderContext): string {

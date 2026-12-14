@@ -8,11 +8,10 @@ import {
 import { createSqlExecutionStack } from '@internal/sql-runtime';
 import mariadbRuntimeTarget from '@internal/target-mariadb/runtime';
 import { describe, expect, it } from 'vitest';
-import { mariadbAdapterCapabilities } from '../src/core/capabilities';
 import mariadbRuntimeAdapter from '../src/core/runtime/runtime-adapter';
 
 describe('the MariaDB runtime adapter', () => {
-  it("carries the MariaDB target id, profile and capabilities, and lowers with MariaDB's renderer", () => {
+  it("carries the MariaDB target id and profile, declares no capabilities, and lowers with MariaDB's renderer", () => {
     const adapter = mariadbRuntimeAdapter.create(
       createSqlExecutionStack({
         target: mariadbRuntimeTarget,
@@ -38,7 +37,7 @@ describe('the MariaDB runtime adapter', () => {
       profile: {
         id: 'mariadb/default@1',
         target: 'mariadb',
-        capabilities: mariadbAdapterCapabilities,
+        capabilities: [],
       },
       sql: 'INSERT INTO `user` (`email`) VALUES (?1) ON DUPLICATE KEY UPDATE `email` = VALUES(`email`)',
     });

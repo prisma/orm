@@ -18,9 +18,7 @@ const stack = createControlStack({ family: sql, target: postgres, adapter: postg
 function emit(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'sql-varchar.psl',
-    context: contractSourceContextFromControlStack(stack, {
-      capabilities: [...postgres18, ...postgresDriver],
-    }),
+    context: contractSourceContextFromControlStack(stack),
   });
   const warnings: ContractSourceDiagnostic[] = [];
   const result = withSeedDiagnostics(
@@ -29,7 +27,7 @@ function emit(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       reportWarning: (diagnostic) => {

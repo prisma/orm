@@ -11,7 +11,11 @@ import mysql from '@internal/target-mysql/control';
 import mysqlPackRef from '@internal/target-mysql/pack';
 import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  mysql8_4,
+  mysqlDriver as mysqlDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -32,7 +36,7 @@ function emit(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...mysql8_4, ...mysqlDriverCapabilities]),
       target: mysqlPackRef,
       createNamespace: mysqlCreateNamespace,
       reportWarning: (diagnostic) => {
@@ -79,23 +83,32 @@ describe('sql.Varchar on MySQL', () => {
   });
 
   it('gives the type and contract the deprecated sql.String gives, from the TypeScript builder', () => {
-    const throughString = defineContract({}, ({ field, model, type }) => {
-      expectTypeOf(type.sql.String(50)).toEqualTypeOf(type.sql.Varchar(50));
-      return {
+    const throughString = defineContract(
+      { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+      ({ field, model, type }) => {
+        expectTypeOf(type.sql.String(50)).toEqualTypeOf(type.sql.Varchar(50));
+        return {
+          models: {
+            Label: model('Label', {
+              fields: {
+                id: field.column(type.Int()).id(),
+                name: field.column(type.sql.String(50)),
+              },
+            }),
+          },
+        };
+      },
+    );
+    const throughVarchar = defineContract(
+      { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+      ({ field, model, type }) => ({
         models: {
           Label: model('Label', {
-            fields: { id: field.column(type.Int()).id(), name: field.column(type.sql.String(50)) },
+            fields: { id: field.column(type.Int()).id(), name: field.column(type.sql.Varchar(50)) },
           }),
         },
-      };
-    });
-    const throughVarchar = defineContract({}, ({ field, model, type }) => ({
-      models: {
-        Label: model('Label', {
-          fields: { id: field.column(type.Int()).id(), name: field.column(type.sql.Varchar(50)) },
-        }),
-      },
-    }));
+      }),
+    );
     expect(throughString).toEqual(throughVarchar);
   });
 });

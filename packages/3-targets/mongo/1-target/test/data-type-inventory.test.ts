@@ -13,6 +13,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   'mongo/int64@1': 'mongo/int64',
   'mongo/int64Number@1': 'mongo/int64',
   'mongo/decimal128@1': 'mongo/decimal128',
+  'mongo/decimal128-bignumber@1': 'mongo/decimal128',
   'mongo/binary@1': 'mongo/binary',
   'mongo/json@1': 'mongo/json',
   'mongo/bson@1': 'mongo/bson',

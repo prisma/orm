@@ -16,7 +16,14 @@ import type {
   Runtime,
   RuntimeQueryable,
 } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import sqlite from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
@@ -235,6 +242,7 @@ async function postgresEnvironment(name: string): Promise<Environment> {
 }
 
 const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
   models: {
     User: model('User', {
       fields: { id: field.column(integerNumberColumn).id(), name: field.column(textColumn) },
@@ -378,6 +386,7 @@ it('binds included columns inside the db.prepare callback and retains them acros
     relations: { author: rel.belongsTo(User, { from: 'userId', to: 'id' }) },
   });
   const contract = defineContract({
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
     models: { User: User.relations({ posts: rel.hasMany(() => Post, { by: 'userId' }) }), Post },
   });
   const directory = mkdtempSync(join(tmpdir(), 'prepared-include-bindings-'));

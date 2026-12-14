@@ -2,17 +2,20 @@ import { Collection, orm } from '@internal/sql-orm-client';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Contract } from '../../1-target/test/fixtures/sqlite-contract.d';
 import contractJson from '../../1-target/test/fixtures/sqlite-contract.json' with { type: 'json' };
-import { defineContract } from '../src/exports/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '../src/exports/contract-builder';
 import sqlite from '../src/exports/runtime';
 import sqliteStatic, { contractFromJson } from '../src/exports/static';
 
-const withFragmentModel = defineContract({}, ({ field, model, gen, type }) => ({
-  models: {
-    fragment: model('fragment', {
-      fields: { id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()) },
-    }),
-  },
-}));
+const withFragmentModel = defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  ({ field, model, gen, type }) => ({
+    models: {
+      fragment: model('fragment', {
+        fields: { id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()) },
+      }),
+    },
+  }),
+);
 
 describe('a model named fragment', () => {
   it('is the collection db.orm.fragment, and db.fragment is still the fragment member', () => {

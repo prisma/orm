@@ -2364,6 +2364,9 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -3980,6 +3983,9 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       temporal-spec:
         specifier: 1.0.1
         version: 1.0.1
@@ -4296,6 +4302,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -4594,12 +4603,21 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/target-package-config
+      '@internal/ts-render':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../1-framework/1-core/ts-render
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -4796,6 +4814,9 @@ importers:
       '@internal/driver-mariadb':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
+      '@internal/driver-mysql':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../1-mysql/3-driver
       '@internal/family-sql':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/9-family
@@ -4823,6 +4844,9 @@ importers:
       '@internal/target-package-config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/target-package-config
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/utils
@@ -4830,9 +4854,6 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
     devDependencies:
-      '@internal/driver-mysql':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../../1-mysql/3-driver
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/1-core/framework-components
@@ -5251,6 +5272,9 @@ importers:
       '@internal/sql-errors':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-sql-family/1-core/errors
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -5329,6 +5353,9 @@ importers:
       '@internal/ts-render':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/ts-render
+      '@internal/type-implementations':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-shared/type-implementations
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -5338,6 +5365,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -5709,6 +5739,9 @@ importers:
       '@internal/target-sqlite':
         specifier: workspace:8.0.0-rc.28
         version: link:../1-target
+      '@internal/ts-render':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/1-core/ts-render
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
@@ -6014,6 +6047,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       mongodb:
         specifier: 'catalog:'
         version: 7.5.0(socks@2.8.9)
@@ -6175,6 +6211,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6343,6 +6382,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6392,6 +6434,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -11568,6 +11613,9 @@ packages:
 
   bidi-js@1.1.0:
     resolution: {integrity: sha512-fX1Onk0tdVPC7obPWB5EbJ1z7NVhLq4m2xZLq2YXBkxzMXIGRpNMU88n0EPgWseKl12J7zXs7qrDxPK4sRs2fg==}
+
+  bignumber.js@11.1.5:
+    resolution: {integrity: sha512-6WmzCNtUnfKpbozq+hOgWaZMMzORmYBwF1xZScyoIX3QRYWeKTtxxwDOW5tIz7C9BdjkIYHGTcelCLkXg0mndw==}
 
   bindings@1.5.0:
     resolution: {integrity: sha512-p2q/t/mhvuOj/UeLlV6566GD/guowlr0hHxClI0W9m7MWYkL1F0hLo+0Aexs9HSPCtR1SXQ0TD3MMKrXZajbiQ==}
@@ -18057,6 +18105,8 @@ snapshots:
   bidi-js@1.1.0:
     dependencies:
       require-from-string: 2.0.2
+
+  bignumber.js@11.1.5: {}
 
   bindings@1.5.0:
     dependencies:

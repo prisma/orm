@@ -59,7 +59,6 @@ describe('the record an emitted contract keeps of an extension', () => {
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs: [schemaPath],
-      capabilities: stack.capabilities,
     });
     if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure, null, 2));
     return emit(
@@ -77,7 +76,6 @@ describe('the record an emitted contract keeps of an extension', () => {
     };
 
     expect(contract.extensions['pgvector']).toEqual({
-      capabilities: pgvector.capabilities,
       familyId: 'sql',
       id: 'pgvector',
       kind: 'extension',

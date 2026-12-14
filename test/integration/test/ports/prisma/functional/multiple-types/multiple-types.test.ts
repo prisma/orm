@@ -13,7 +13,8 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 // Prisma 8 type differences from upstream Prisma Client:
 //   - BigInt  → bigint   (pg/int8@1 carries the full signed 64-bit range, which a
 //                         JS number cannot hold past 2^53)
-//   - Decimal → string   (pg/numeric@1 codec output is `string`, not Prisma.Decimal)
+//   - Decimal → string   (the fixture writes Decimal(as: string), whose pg/numeric@1
+//                         codec output is `string`; a bare Decimal reads a BigNumber)
 //   - DateTime → Temporal.Instant (Prisma returns a Date; pg/timestamptz-temporal@1 parses
 //                         PostgreSQL's own text into an instant instead)
 //   - Bytes   → Uint8Array (same as Prisma, but always a plain Uint8Array not Buffer)
@@ -129,7 +130,7 @@ describe('ports/prisma/functional/multiple-types', () => {
           string: null,
         });
         // bInt comes back as bigint (pg/int8@1 codec output)
-        // dec comes back as string (pg/numeric@1 codec output)
+        // dec comes back as string (Decimal(as: string), pg/numeric@1 codec output)
         expect(valuesRow).toMatchObject({
           string: 'str',
           int: 42,

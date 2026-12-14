@@ -112,7 +112,6 @@ function authoredContract(schema: string): Contract<SqlStorage> {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   const result = withSeedDiagnostics(
@@ -121,7 +120,7 @@ function authoredContract(schema: string): Contract<SqlStorage> {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresTargetDescriptorMeta,
       createNamespace: postgresCreateNamespace,
     }),

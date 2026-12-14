@@ -9,7 +9,13 @@ import { instantiateExecutionStack } from '@internal/framework-components/execut
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sql } from '@internal/sql-builder/runtime';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -31,7 +37,10 @@ const Post = model('Post', {
   },
 }).sql({ table: 'posts' });
 
-const contract = defineContract({ models: { User, Post } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User, Post },
+});
 
 describe('integration: SQLite comparison projections', {
   timeout: timeouts.databaseOperation,

@@ -9,7 +9,15 @@ import { enumRefusalOf, readContractValue } from '@internal/framework-components
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { defineContract, enumType, field, member, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  enumType,
+  field,
+  member,
+  model,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import sqlite from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import sqliteTargetControl from '@internal/target-sqlite/control';
@@ -55,6 +63,7 @@ const authoringRefusals: Readonly<Record<string, string>> = {};
 
 function contractWith(enums: Record<string, EnumTypeHandle>) {
   return defineContract({
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
     enums,
     models: Object.fromEntries(
       Object.entries(enums).map(([name, handle]) => [

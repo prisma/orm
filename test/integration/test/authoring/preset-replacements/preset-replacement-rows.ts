@@ -252,8 +252,8 @@ export const postgresRows: readonly SqlRow<PostgresHelpers>[] = [
   },
   {
     model: 'NumericColumn',
-    psl: { preset: 'decimal()', replacement: 'Decimal' },
-    ts: ({ field, type }) => field.column(type.Decimal()),
+    psl: { preset: 'decimal()', replacement: 'Decimal(as: string)' },
+    ts: ({ field, type }) => field.column(type.Decimal({ as: 'string' })),
   },
   {
     model: 'Bool',

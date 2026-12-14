@@ -65,7 +65,7 @@
               "decimal": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1"
+                  "codecId": "pg/numeric-bignumber@1"
                 },
                 "nullable": false
               },
@@ -115,7 +115,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "fe0ae31dbbfb133a4ec8d118b62edc234fed69e3de7a267d3766f44ad6ef6bb6",
+    "storageHash": "f04586bbcd11955c8dba8886c01a75c7c4faefb118284aa36a2d73acef1a0a88",
     "namespaces": {
       "public": {
         "id": "public",
@@ -147,7 +147,7 @@
                 },
                 "decimal": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false
                 },

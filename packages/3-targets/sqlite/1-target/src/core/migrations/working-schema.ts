@@ -175,6 +175,7 @@ function mapTables(
       }),
     ),
     ...ifDefined('annotations', schema.annotations),
+    databaseVersionText: schema.databaseVersionText,
   });
 }
 

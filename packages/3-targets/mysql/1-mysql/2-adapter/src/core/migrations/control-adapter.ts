@@ -40,6 +40,7 @@ import {
 } from '@internal/target-mysql/contract-free';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { mysqlQueryNotYetSupported } from '@internal/target-mysql/errors';
+import { readMysqlVersionText } from '@internal/target-mysql/server-version';
 import { withSignatureLock } from '@internal/target-mysql/signature-lock';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import {
@@ -312,7 +313,10 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<SqlSchemaIR> {
     const columns = contractColumns(contract);
     return buildMysqlSchemaIR(
-      await this.readCatalog(driver),
+      {
+        ...(await this.readCatalog(driver)),
+        databaseVersionText: await readMysqlVersionText(driver),
+      },
       this.declaredDataTypes,
       async (tableName, columnName, rawDefault, body) => {
         const column = columns.columnOf(undefined, tableName, columnName);

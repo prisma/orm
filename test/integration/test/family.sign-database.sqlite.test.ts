@@ -9,7 +9,13 @@ import {
   createControlStack,
   PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -28,6 +34,7 @@ const familyInstance = sql.create(
 const firstContract = familyInstance.deserializeContract(
   sqliteTarget.contractSerializer.serializeContract(
     defineContract({
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       models: {
         User: model('User', { fields: { id: field.column(integerNumberColumn).id() } }).sql({
           table: 'user',
@@ -40,6 +47,7 @@ const firstContract = familyInstance.deserializeContract(
 const secondContract = familyInstance.deserializeContract(
   sqliteTarget.contractSerializer.serializeContract(
     defineContract({
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       models: {
         User: model('User', {
           fields: {

@@ -8,7 +8,11 @@ import mysql from '@internal/target-mysql/control';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  mysql8_4,
+  mysqlDriver as mysqlDriverCapabilities,
+} from '../src/exports/contract-builder';
 import {
   exampleContractSchema,
   exampleTablesDdl,
@@ -27,50 +31,59 @@ async function introspect(driver: MysqlControlDriver, contract?: unknown): Promi
 }
 
 function contractWithBothKindsOfUniqueness() {
-  return defineContract({}, ({ field, model, type }) => ({
-    models: {
-      Account: model('Account', {
-        fields: {
-          id: field.column(type.Int()).id(),
-          email: field.column(type.String()).unique(),
-          handle: field.column(type.String()),
-        },
-      }).sql(({ cols, constraints }) => ({
-        indexes: [constraints.index([cols.handle], { unique: true })],
-      })),
-    },
-  }));
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+    ({ field, model, type }) => ({
+      models: {
+        Account: model('Account', {
+          fields: {
+            id: field.column(type.Int()).id(),
+            email: field.column(type.String()).unique(),
+            handle: field.column(type.String()),
+          },
+        }).sql(({ cols, constraints }) => ({
+          indexes: [constraints.index([cols.handle], { unique: true })],
+        })),
+      },
+    }),
+  );
 }
 
 function contractWithTextDefault() {
-  return defineContract({}, ({ field, model, type }) => ({
-    models: {
-      Note: model('Note', {
-        fields: {
-          id: field.column(type.Int()).id(),
-          body: field.column({ codecId: 'mysql/text@1' }).default("it's a \\ b"),
-        },
-      }),
-    },
-  }));
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+    ({ field, model, type }) => ({
+      models: {
+        Note: model('Note', {
+          fields: {
+            id: field.column(type.Int()).id(),
+            body: field.column({ codecId: 'mysql/text@1' }).default("it's a \\ b"),
+          },
+        }),
+      },
+    }),
+  );
 }
 
 function contractWithIndexNamedLikeItsForeignKey() {
-  return defineContract({}, ({ field, model, type }) => {
-    const User = model('User', { fields: { id: field.column(type.Int()).id() } });
-    const Post = model('Post', {
-      fields: { id: field.column(type.Int()).id(), authorId: field.column(type.Int()) },
-    });
-    return {
-      models: {
-        User,
-        Post: Post.sql(({ cols, constraints }) => ({
-          foreignKeys: [constraints.foreignKey(cols.authorId, User.refs.id, { index: false })],
-          indexes: [constraints.index([cols.authorId], { map: 'fk_x' })],
-        })),
-      },
-    };
-  });
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+    ({ field, model, type }) => {
+      const User = model('User', { fields: { id: field.column(type.Int()).id() } });
+      const Post = model('Post', {
+        fields: { id: field.column(type.Int()).id(), authorId: field.column(type.Int()) },
+      });
+      return {
+        models: {
+          User,
+          Post: Post.sql(({ cols, constraints }) => ({
+            foreignKeys: [constraints.foreignKey(cols.authorId, User.refs.id, { index: false })],
+            indexes: [constraints.index([cols.authorId], { map: 'fk_x' })],
+          })),
+        },
+      };
+    },
+  );
 }
 
 const tablesWithIndexNamedLikeItsForeignKey = [
@@ -116,6 +129,7 @@ describe('introspecting a MySQL database made by hand', {
         ).toEqual([]);
         expect(actual).toEqual(
           new SqlSchemaIR({
+            databaseVersionText: expect.stringMatching(/^\d+\.\d+\.\d+/),
             tables: {
               Post: {
                 name: 'Post',

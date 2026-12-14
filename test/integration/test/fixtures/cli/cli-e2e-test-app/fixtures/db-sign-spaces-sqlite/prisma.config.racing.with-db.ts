@@ -1,5 +1,9 @@
 import sqliteDriver from '@internal/driver-sqlite/control';
-import { defineConfig as ormConfig } from '@internal/sqlite/config';
+import {
+  defineConfig as ormConfig,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/config';
 import { definePrismaConfig } from '@prisma/cli-engine';
 import testSqliteSpaceExtension from '../../../../contract-space-fixture/sqlite';
 import { racingDriver } from '../fixtures/db-sign-spaces/racing-driver';
@@ -9,7 +13,10 @@ import { racingDriver } from '../fixtures/db-sign-spaces/racing-driver';
 export default definePrismaConfig({
   orm: {
     ...ormConfig({
-      contract: './contract.prisma',
+      contract: {
+        path: './contract.prisma',
+        requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+      },
       output: 'output',
       extensions: [testSqliteSpaceExtension],
       db: { connection: '{{DB_PATH}}' },

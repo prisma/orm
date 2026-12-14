@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { defineConfig } from '../src/config/define-config';
 import { createMariadbControlClient } from '../src/exports/control';
 
-const fixture = (fileName: string) => resolve(import.meta.dirname, 'fixtures', fileName);
+const fixture = (name: string) => `${resolve(import.meta.dirname, 'fixtures', name)}.ts` as const;
 
 async function emitFailure(
   client: ReturnType<typeof createMariadbControlClient>,
@@ -30,7 +30,7 @@ async function emitFailure(
 
 describe('a TypeScript contract built for another target', () => {
   it("is refused by MariaDB's defineConfig when it was built with MySQL's defineContract, naming both targets", async () => {
-    const contract = fixture('mysql-contract.ts');
+    const contract = fixture('mysql-contract');
     expect(
       await emitFailure(createMariadbControlClient(), defineConfig({ contract }).contract),
     ).toMatchObject({
@@ -47,7 +47,7 @@ describe('a TypeScript contract built for another target', () => {
   });
 
   it("is refused by MySQL's defineConfig when it was built with MariaDB's defineContract, naming both targets", async () => {
-    const contract = fixture('example-contract.ts');
+    const contract = fixture('example-contract');
     expect(
       await emitFailure(createMysqlControlClient(), mysqlDefineConfig({ contract }).contract),
     ).toMatchObject({

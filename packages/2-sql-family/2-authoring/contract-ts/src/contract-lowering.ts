@@ -16,7 +16,6 @@ import {
   assembleGeneratorFunctions,
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
-  unionCapabilityKeys,
 } from '@internal/framework-components/components';
 import { sqlColumnLength } from '@internal/sql-contract/data-type';
 import {
@@ -1424,15 +1423,6 @@ function lowerPackEntityHandles(
   return pack;
 }
 
-function requiredCapabilitiesOf(
-  definition: LoweringInput,
-): ContractDefinition['requiredCapabilities'] {
-  const { adapter, requiredCapabilities } = definition;
-  if (adapter?.capabilities === undefined) return requiredCapabilities;
-  if (requiredCapabilities === undefined) return adapter.capabilities;
-  return unionCapabilityKeys(requiredCapabilities, adapter.capabilities);
-}
-
 export function buildContractDefinition(definition: LoweringInput): ContractDefinition {
   refuseTypesKey(definition, 'buildContractDefinition');
   const collection = collectRuntimeModelSpecs(definition);
@@ -1455,7 +1445,7 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
     target: definition.target,
     ...ifDefined('defaultControlPolicy', definition.defaultControlPolicy),
     ...(definition.extensions ? { extensions: definition.extensions } : {}),
-    ...ifDefined('requiredCapabilities', requiredCapabilitiesOf(definition)),
+    ...ifDefined('requiredCapabilities', definition.requiredCapabilities),
     ...(definition.storageHash ? { storageHash: definition.storageHash } : {}),
     ...(definition.foreignKeyDefaults ? { foreignKeyDefaults: definition.foreignKeyDefaults } : {}),
     ...(Object.keys(collection.databaseTypes).length > 0

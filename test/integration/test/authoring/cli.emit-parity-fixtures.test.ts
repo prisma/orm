@@ -63,7 +63,6 @@ function sourceContextFromConfig(config: PrismaConfig): ContractSourceContext {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: config.contract?.source.inputs ?? [],
-    capabilities: stack.capabilities,
   };
 }
 

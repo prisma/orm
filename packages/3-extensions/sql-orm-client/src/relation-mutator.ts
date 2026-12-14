@@ -1,11 +1,16 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
+import { withScopeCopy } from './collection-tables';
+import { createModelAccessor, createModelCallbackTools } from './model-accessor';
 import type {
   CollectionState,
   ConflictRowCreateInput,
   FilteredRelationMutator,
+  ModelCallbackTools,
   MutationCreateInput,
   NestedCreateOptions,
   RelationMutation,
@@ -15,6 +20,7 @@ import type {
   RelationMutationFilter,
   RelationMutationUpdateAllData,
   RelationMutator,
+  VariantAwareModelAccessor,
 } from './types';
 
 export interface RelationCollection<
@@ -22,10 +28,50 @@ export interface RelationCollection<
   ModelName extends string,
 > {
   readonly state: CollectionState;
+  readonly ctx: { readonly context: ExecutionContext<Contract<SqlStorage>> };
+  readonly modelName: string;
+  readonly namespaceId: string;
   where(
     filter: RelationMutationFilter<TContract, ModelName>,
   ): RelationCollection<TContract, ModelName>;
   variant(value: string): RelationCollection<TContract, ModelName>;
+}
+
+type RelationUpdateData<TContract extends Contract<SqlStorage>, ModelName extends string> =
+  | RelationMutationUpdateAllData<TContract, ModelName>
+  | ((
+      model: VariantAwareModelAccessor<TContract, ModelName, undefined, never>,
+      tools: ModelCallbackTools<TContract, ModelName, never>,
+    ) => RelationMutationUpdateAllData<TContract, ModelName>);
+
+function dataOf<TContract extends Contract<SqlStorage>, ModelName extends string>(
+  related: RelationCollection<TContract, ModelName>,
+  data: RelationUpdateData<TContract, ModelName>,
+): RelationMutationUpdateAllData<TContract, ModelName> {
+  if (typeof data !== 'function') {
+    return { ...data };
+  }
+  const { context } = related.ctx;
+  const tables = withScopeCopy(related.state.tables);
+  const resolve = blindCast<
+    (
+      model: VariantAwareModelAccessor<Contract<SqlStorage>, string, undefined, string>,
+      tools: ModelCallbackTools<Contract<SqlStorage>, string, string>,
+    ) => RelationMutationUpdateAllData<TContract, ModelName>,
+    "the related collection is the relation's target model in its namespace, so the accessor and tools built from its model name and namespace are the ones the callback's ModelName and NsId describe"
+  >(data);
+  return {
+    ...resolve(
+      createModelAccessor(
+        context,
+        related.namespaceId,
+        related.modelName,
+        tables,
+        related.state.variantValue,
+      ),
+      createModelCallbackTools(context, related.modelName, tables),
+    ),
+  };
 }
 
 function createFilteredRelationMutator<
@@ -38,14 +84,14 @@ function createFilteredRelationMutator<
     where(input: RelationMutationFilter<TContract, ModelName>) {
       return createFilteredRelationMutator<TContract, ModelName>(related.where(input));
     },
-    updateAll(data: RelationMutationUpdateAllData<TContract, ModelName>) {
-      return { kind: 'updateAll', state: related.state, data: { ...data } };
+    updateAll(data: RelationUpdateData<TContract, ModelName>) {
+      return { kind: 'updateAll', state: related.state, data: dataOf(related, data) };
     },
     deleteAll() {
       return { kind: 'deleteAll', state: related.state };
     },
-    updateFirst(data: RelationMutationUpdateAllData<TContract, ModelName>) {
-      return { kind: 'updateFirst', state: related.state, data: { ...data } };
+    updateFirst(data: RelationUpdateData<TContract, ModelName>) {
+      return { kind: 'updateFirst', state: related.state, data: dataOf(related, data) };
     },
     deleteFirst() {
       return { kind: 'deleteFirst', state: related.state };

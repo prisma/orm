@@ -22,6 +22,7 @@ describeTemporalFallbackEntries({
     '@prisma/orm-sqlite ./contract-builder',
   ],
   entriesThatLoadThePolyfill: [
+    '@prisma/orm-target-sqlite ./target',
     '@prisma/orm-target-sqlite ./target/control',
     '@prisma/orm-sqlite ./config',
     '@prisma/orm-sqlite ./control',

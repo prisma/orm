@@ -41,6 +41,7 @@ export default definePrismaConfig({
         output: '../1-target/src/contract.json',
         target: mysql,
         createNamespace: mysqlCreateNamespace,
+        requiredCapabilities: [],
       }),
       typesModule: '#contract-types',
     },

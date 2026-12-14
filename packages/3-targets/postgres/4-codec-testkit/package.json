@@ -27,6 +27,7 @@
   "devDependencies": {
     "@internal/driver-postgres": "workspace:8.0.0-rc.28",
     "@internal/sql-errors": "workspace:8.0.0-rc.28",
+    "@internal/type-implementations": "workspace:8.0.0-rc.28",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",

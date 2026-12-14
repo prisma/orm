@@ -12,6 +12,7 @@ export default defineConfig({
     'src/exports/foreign-key-materialization.ts',
     'src/exports/index-naming.ts',
     'src/exports/referential-action-sql.ts',
+    'src/exports/required-capabilities.ts',
     'src/exports/resolve-storage-table.ts',
     'src/exports/types.ts',
     'src/exports/validators.ts',

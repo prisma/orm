@@ -14,16 +14,17 @@ import type {
   TypeMaps as TypeMapsType,
 } from '#contract-types';
 import type { CodecTypes as MysqlTypes } from '@internal/target-mysql/codec-types';
+import type { QueryOperationTypes as MysqlTargetQueryOps } from '@internal/target-mysql/operation-types';
 
 export type StorageHash =
   StorageHashBase<'c9b8c35275d7654636b2ed1c50a9bcf3a5dc6f60893c73d43aa0e9aecb716eb1'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'adf9a7d1ec19c7b3c090b80fefba76800b8721e2cb7680597f29db968c15ce4f'>;
+  ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = Record<string, never>;
+export type QueryOperationTypes = MysqlTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
@@ -70,6 +71,10 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
       readonly 'mysql/double@1': { readonly output: 'mysql/double@1'; readonly nullable: true };
       readonly 'mysql/enum@1': { readonly output: 'mysql/enum@1'; readonly nullable: true };
@@ -123,6 +128,10 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'mysql/datetime@1': { readonly output: 'mysql/datetime@1'; readonly nullable: true };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
       readonly 'mysql/double@1': { readonly output: 'mysql/double@1'; readonly nullable: true };
       readonly 'mysql/enum@1': { readonly output: 'mysql/enum@1'; readonly nullable: true };
@@ -160,6 +169,10 @@ export type AggregateTypes = {
       };
       readonly 'mysql/bigintnumber@1': {
         readonly output: 'mysql/bigintnumber@1';
+        readonly nullable: true;
+      };
+      readonly 'mysql/decimal-bignumber@1': {
+        readonly output: 'mysql/decimal-bignumber@1';
         readonly nullable: true;
       };
       readonly 'mysql/decimal@1': { readonly output: 'mysql/decimal@1'; readonly nullable: true };
@@ -620,17 +633,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly requiredCapabilities: readonly (
-    | 'conn.interactiveTransactions'
-    | 'db.defaultInInsert'
-    | 'db.enums'
-    | 'db.foreignKeys'
-    | 'db.jsonAgg'
-    | 'db.jsonAggWithoutTruncation'
-    | 'db.limit'
-    | 'db.orderBy'
-    | 'db.outerReferencesInDerivedTables'
-  )[];
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

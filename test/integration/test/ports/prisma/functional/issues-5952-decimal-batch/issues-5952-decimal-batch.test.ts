@@ -8,8 +8,9 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 //
 // Upstream seeds two Resource rows (decimal @unique) with decimals '1.2' and '2.4'
 // and reads them back concurrently, asserting each round-trips as `new Prisma.Decimal(...)`.
-// In Prisma 8 Decimal (pg/numeric@1) is stored/returned as a plain string; the
-// faithful equivalent asserts the returned string equals the seeded decimal string.
+// In Prisma 8 a bare Decimal reads a BigNumber. The fixture writes
+// Decimal(as: string) (pg/numeric@1), which reads decimal text, so the port
+// asserts the returned string equals the seeded decimal string.
 //
 // Dispositions (per upstream test):
 //   - 'findUnique decimal with Promise.all'      → PORTED: two concurrent `.first({decimal})`.

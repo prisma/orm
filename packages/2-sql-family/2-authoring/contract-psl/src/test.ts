@@ -17,7 +17,11 @@ export type SqlContextInput = Pick<
   | 'reportWarning'
 >;
 
-export function sqlContextInput(context: ContractSourceContext): SqlContextInput {
+/** The interpreter input a source builds from `context`, with the required capabilities the contract's author lists. */
+export function sqlContextInput(
+  context: ContractSourceContext,
+  requiredCapabilities: SqlContextInput['requiredCapabilities'],
+): SqlContextInput {
   return {
     authoringContributions: context.authoringContributions,
     scalarColumnDescriptors: collectScalarTypeConstructors(context.authoringContributions.type),
@@ -27,7 +31,7 @@ export function sqlContextInput(context: ContractSourceContext): SqlContextInput
     composedExtensionContracts: context.composedExtensionContracts,
     controlMutationDefaults: context.controlMutationDefaults,
     generatorFunctions: context.generatorFunctions,
-    requiredCapabilities: context.capabilities,
+    requiredCapabilities,
     codecLookup: context.codecLookup,
     dataTypes: context.dataTypes,
     ...ifDefined('reportWarning', context.reportWarning),

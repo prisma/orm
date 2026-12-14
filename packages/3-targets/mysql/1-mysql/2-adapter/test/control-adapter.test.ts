@@ -7,7 +7,6 @@ import { DdlColumn, DdlNode } from '@internal/sql-relational-core/ast';
 import { createTable } from '@internal/target-mysql/contract-free';
 import type { MysqlDdlVisitor } from '@internal/target-mysql/ddl';
 import { describe, expect, it } from 'vitest';
-import { mysqlAdapterCapabilities } from '../src/core/capabilities';
 import { createAdapter, recordingDriver } from './helpers';
 
 class OtherDdl extends DdlNode {
@@ -90,20 +89,6 @@ const PRISMAS_SIGNATURE_COLUMNS = {
 };
 
 describe('MysqlControlAdapter', () => {
-  it('reports the capabilities of MySQL 8.4', () => {
-    expect(mysqlAdapterCapabilities).toEqual([
-      'conn.interactiveTransactions',
-      'db.defaultInInsert',
-      'db.enums',
-      'db.foreignKeys',
-      'db.jsonAgg',
-      'db.jsonAggWithoutTruncation',
-      'db.limit',
-      'db.orderBy',
-      'db.outerReferencesInDerivedTables',
-    ]);
-  });
-
   it('names its signature table', () => {
     expect(createAdapter().signatureLocation).toBe('prisma_signatures');
   });

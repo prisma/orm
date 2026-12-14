@@ -1,6 +1,6 @@
 import { Collection } from '@internal/sql-orm-client';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, mysql8_4, mysqlDriver } from '../../src/exports/contract-builder';
 import mysql, { type MysqlClient, type MysqlTransactionContext } from '../../src/exports/runtime';
 import mysqlStatic, { contractFromJson } from '../../src/exports/static';
 import type { Contract } from '../fixtures/generated/contract.d';
@@ -40,11 +40,14 @@ describe('the fragment member of a MySQL client', () => {
 describe('a MySQL model named fragment', () => {
   it('is the collection db.orm.fragment, beside db.fragment', () => {
     const db = mysql({
-      contract: defineContract({}, ({ field, model, type }) => ({
-        models: {
-          fragment: model('fragment', { fields: { id: field.column(type.Int()).id() } }),
-        },
-      })),
+      contract: defineContract(
+        { requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+        ({ field, model, type }) => ({
+          models: {
+            fragment: model('fragment', { fields: { id: field.column(type.Int()).id() } }),
+          },
+        }),
+      ),
     });
 
     expect(db.orm.fragment).toBeInstanceOf(Collection);

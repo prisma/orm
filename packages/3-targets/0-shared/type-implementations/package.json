@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@internal/utils": "workspace:8.0.0-rc.28",
+    "bignumber.js": "11.1.5",
     "temporal-spec": "1.0.1"
   },
   "devDependencies": {
@@ -40,6 +41,7 @@
     "src"
   ],
   "exports": {
+    "./big-number": "./dist/big-number.mjs",
     "./boolean": "./dist/boolean.mjs",
     "./date": "./dist/date.mjs",
     "./decimal": "./dist/decimal.mjs",

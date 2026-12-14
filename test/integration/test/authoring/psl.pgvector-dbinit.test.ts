@@ -95,7 +95,6 @@ describe(
         controlMutationDefaults: stack.controlMutationDefaults,
         generatorFunctions: stack.generatorFunctions,
         resolvedInputs: [schemaPath],
-        capabilities: stack.capabilities,
       });
       expect(pslResult.ok).toBe(true);
       if (!pslResult.ok) {

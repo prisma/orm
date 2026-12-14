@@ -30,7 +30,6 @@ const emptyContext: ContractSourceContext = {
   },
   generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
   resolvedInputs: [],
-  capabilities: [],
 };
 
 function minimalMongoContract(overrides?: {

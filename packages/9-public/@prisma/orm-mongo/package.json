@@ -21,8 +21,8 @@
   "dependencies": {
     "mongodb-connection-string-url": "catalog:",
     "pathe": "^2.0.3",
-    "tinyglobby": "catalog:",
-    "temporal-spec": "1.0.1"
+    "temporal-spec": "1.0.1",
+    "tinyglobby": "catalog:"
   },
   "devDependencies": {
     "@internal/mongo": "workspace:8.0.0-rc.28",

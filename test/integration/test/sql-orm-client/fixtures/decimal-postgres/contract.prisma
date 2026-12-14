@@ -1,0 +1,30 @@
+// use prisma-8
+
+model Invoice {
+  id      Int                 @id
+  total   Decimal
+  rebate  Decimal?
+  printed Decimal(as: string)
+
+  lines InvoiceLine[]
+
+  @@map("decimal_invoice")
+}
+
+model InvoiceLine {
+  id        Int     @id
+  invoiceId Int     @map("invoice_id")
+  amount    Decimal
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@map("decimal_invoice_line")
+}
+
+model Price {
+  id      Int       @id
+  amount  Decimal   @unique
+  history Decimal[]
+
+  @@map("decimal_price")
+}

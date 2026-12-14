@@ -1,13 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
 import { structuredError } from '@internal/utils/structured-error';
 
-/** The capability keys in `lists`, each once, in the order they first appear. `contract.json` and the profile hash sort them; nothing else needs an order. */
-export function unionCapabilityKeys<Key extends string>(
-  ...lists: ReadonlyArray<readonly Key[]>
-): readonly Key[] {
-  return [...new Set(lists.flat())];
-}
-
 /**
  * The capability keys `component` declares, or none when it declares no `capabilities`. A component whose `capabilities` is not a list of keys, such as one written for a development build that grouped them by provider (`{ db: { returning: true } }`), is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`, naming it by its `id`, or by `name` for a component that has no id, such as a driver instance: its type no longer allows that, and a list read past the type would provide nothing without a word. The mistake is the component author's, so it is reported as theirs, not as a fault in Prisma.
  */

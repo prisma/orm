@@ -674,7 +674,10 @@ describe("the contract's capabilities", () => {
   function targetWithCapabilities(
     capabilities: readonly string[],
   ): SqlRuntimeTargetDescriptor<'postgres'> {
-    return { ...createTestTargetDescriptor(), capabilities };
+    return blindCast<
+      SqlRuntimeTargetDescriptor<'postgres'>,
+      'a target written for a release whose targets declared capabilities'
+    >({ ...createTestTargetDescriptor(), capabilities });
   }
 
   function adapterWithCapabilities(

@@ -1,13 +1,16 @@
-import { defineContract } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
 
-export const contract = defineContract({}, ({ field, model, type }) => ({
-  models: {
-    Invoice: model('Invoice', {
-      fields: {
-        id: field.column(type.Int()).id(),
-        total: field.column(type.Decimal()),
-        visits: field.column(type.BigIntNumber()),
-      },
-    }).sql({ table: 'invoice' }),
-  },
-}));
+export const contract = defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  ({ field, model, type }) => ({
+    models: {
+      Invoice: model('Invoice', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          total: field.column(type.Decimal()),
+          visits: field.column(type.BigIntNumber()),
+        },
+      }).sql({ table: 'invoice' }),
+    },
+  }),
+);

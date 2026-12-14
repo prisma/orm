@@ -2249,10 +2249,28 @@ export type RelationMutationUpdateAllData<
   ModelName extends string,
   ParentLinkFields extends string = never,
   NsId extends string = never,
-> = Partial<DefaultModelInputRow<TContract, ModelName, NsId>> &
-  WithoutDiscriminator<TContract, ModelName, NsId> & {
-    readonly [K in ParentLinkFields]?: never;
-  };
+> = ScalarUpdateValues<TContract, ModelName, NsId> & WithoutParentLink<ParentLinkFields>;
+
+type WithoutParentLink<ParentLinkFields extends string> = [ParentLinkFields] extends [never]
+  ? unknown
+  : { readonly [K in ParentLinkFields]?: never };
+
+type RelationUpdateCallback<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  ParentLinkFields extends string,
+  VariantValue extends string | undefined,
+  NsId extends string,
+  Values,
+> = (
+  model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
+  tools: ModelCallbackTools<TContract, ModelName, NsId>,
+) => ExactKeys<
+  Values,
+  RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>
+> & {
+  [K in Extract<keyof Values, ParentLinkFields>]: never;
+};
 
 export interface RelationMutationUpdateAll<
   TContract extends Contract<SqlStorage>,
@@ -2513,8 +2531,10 @@ export interface SingleRowRelationMutator<
     NsId,
     DeleteDisabled
   >;
-  updateFirst(
-    data: RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>,
+  updateFirst<Values>(
+    data:
+      | RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>
+      | RelationUpdateCallback<TContract, ModelName, ParentLinkFields, VariantValue, NsId, Values>,
   ): RelationMutationUpdateFirst<TContract, ModelName, NsId>;
   deleteFirst: DeleteDisabled extends true
     ? (unavailable: never) => RelationMutationDeleteFirst
@@ -2531,8 +2551,10 @@ export interface FilteredRelationMutator<
   where(
     filter: RelationMutationFilter<TContract, ModelName, VariantValue, NsId>,
   ): FilteredRelationMutator<TContract, ModelName, ParentLinkFields, VariantValue, NsId>;
-  updateAll(
-    data: RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>,
+  updateAll<Values>(
+    data:
+      | RelationMutationUpdateAllData<TContract, ModelName, ParentLinkFields, NsId>
+      | RelationUpdateCallback<TContract, ModelName, ParentLinkFields, VariantValue, NsId, Values>,
   ): RelationMutationUpdateAll<TContract, ModelName, NsId>;
   deleteAll(): RelationMutationDeleteAll;
 }
@@ -2742,8 +2764,26 @@ export interface VariantRelationMutator<
       ConflictActions,
       DeleteDisabled
     >,
-    'connect' | 'disconnect' | 'updateAll' | 'deleteAll' | 'updateFirst' | 'deleteFirst'
+    'connect' | 'disconnect' | 'deleteAll' | 'deleteFirst'
   > {
+  readonly updateAll: Writes extends 'many'
+    ? FilteredRelationMutator<
+        TContract,
+        ModelName,
+        ParentLinkFields,
+        VariantValue,
+        NsId
+      >['updateAll']
+    : (data: never) => RelationMutationUpdateAll<TContract, ModelName, NsId>;
+  readonly updateFirst: Writes extends 'one'
+    ? SingleRowRelationMutator<
+        TContract,
+        ModelName,
+        ParentLinkFields,
+        VariantValue,
+        NsId
+      >['updateFirst']
+    : (data: never) => RelationMutationUpdateFirst<TContract, ModelName, NsId>;
   readonly where: Writes extends 'none'
     ? (
         input: never,

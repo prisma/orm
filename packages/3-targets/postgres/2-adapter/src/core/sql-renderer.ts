@@ -511,7 +511,8 @@ function renderNullCheck(
   pim: ParamIndexMap,
 ): string {
   const rendered = renderExpr(expr.expr, contract, pim);
-  const renderedExpr = isAtomicExpressionKind(expr.expr.kind) ? rendered : `(${rendered})`;
+  const renderedExpr =
+    isAtomicExpressionKind(expr.expr.kind) || isArithmetic(expr.expr) ? rendered : `(${rendered})`;
   return expr.isNull ? `${renderedExpr} IS NULL` : `${renderedExpr} IS NOT NULL`;
 }
 
@@ -559,6 +560,7 @@ const PREDICATE_KINDS: ReadonlySet<AnyExpression['kind']> = new Set([
 
 /** A comparison's left operand, grouped when it is a predicate, an operation or a subquery. */
 function groupedLeftOperand(node: AnyExpression, rendered: string): string {
+  if (isArithmetic(node)) return rendered;
   return PREDICATE_KINDS.has(node.kind) || node.kind === 'operation' || node.kind === 'subquery'
     ? `(${rendered})`
     : rendered;
@@ -566,7 +568,45 @@ function groupedLeftOperand(node: AnyExpression, rendered: string): string {
 
 /** A comparison's right operand, grouped when it is a predicate. Operations and raw SQL render as written: every operation the targets ship binds tighter than a comparison, and grouping one would change migration SQL already stored in users' projects. */
 function groupedRightOperand(node: AnyExpression, rendered: string): string {
+  if (isArithmetic(node)) return rendered;
   return PREDICATE_KINDS.has(node.kind) ? `(${rendered})` : rendered;
+}
+
+const ARITHMETIC_OPERATORS: Readonly<Record<string, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+};
+
+const COMPARISON_OPERATORS: Readonly<Record<string, string>> = {
+  eq: '=',
+  neq: '!=',
+  isNotDistinctFrom: 'IS NOT DISTINCT FROM',
+  isDistinctFrom: 'IS DISTINCT FROM',
+  gt: '>',
+  lt: '<',
+  gte: '>=',
+  lte: '<=',
+  like: 'LIKE',
+  in: 'IN',
+  notIn: 'NOT IN',
+};
+
+function isArithmetic(node: AnyExpression): boolean {
+  return node.kind === 'binary' && Object.hasOwn(ARITHMETIC_OPERATORS, node.op);
+}
+
+function arithmeticOperand(
+  node: AnyExpression,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  if (node.kind === 'param-ref' || node.kind === 'prepared-param-ref') {
+    return renderParamRef(node, pim, true);
+  }
+  const rendered = renderExpr(node, contract, pim);
+  return node.kind === 'operation' || node.kind === 'raw-expr' ? `(${rendered})` : rendered;
 }
 
 function renderListOperandMembership(
@@ -598,6 +638,21 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
   }
   if (isMembershipInArray(expr)) {
     return renderListOperandMembership(expr, contract, pim);
+  }
+  const { op } = expr;
+  const arithmeticToken = Object.hasOwn(ARITHMETIC_OPERATORS, op)
+    ? ARITHMETIC_OPERATORS[op]
+    : undefined;
+  if (arithmeticToken !== undefined) {
+    return `(${arithmeticOperand(expr.left, contract, pim)} ${arithmeticToken} ${arithmeticOperand(expr.right, contract, pim)})`;
+  }
+  const token = Object.hasOwn(COMPARISON_OPERATORS, op) ? COMPARISON_OPERATORS[op] : undefined;
+  if (token === undefined) {
+    throw adapterError(
+      'RUNTIME.AST_UNSUPPORTED',
+      `Postgres has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
+      { meta: { target: 'postgres', feature: 'binary-operator', operator: op } },
+    );
   }
 
   const leftExpr = expr.left;
@@ -635,21 +690,7 @@ function renderBinary(expr: BinaryExpr, contract: PostgresContract, pim: ParamIn
     }
   }
 
-  const operatorMap: Record<BinaryExpr['op'], string> = {
-    eq: '=',
-    neq: '!=',
-    isNotDistinctFrom: 'IS NOT DISTINCT FROM',
-    isDistinctFrom: 'IS DISTINCT FROM',
-    gt: '>',
-    lt: '<',
-    gte: '>=',
-    lte: '<=',
-    like: 'LIKE',
-    in: 'IN',
-    notIn: 'NOT IN',
-  };
-
-  return `${leftRendered} ${operatorMap[expr.op]} ${right}`;
+  return `${leftRendered} ${token} ${right}`;
 }
 
 function renderListLiteral(
@@ -932,6 +973,7 @@ function renderParamRef(ref: AnyParamRef, pim: ParamIndexMap, forceCast = false)
     pim.types,
     ref.codec.many,
     ref.codec.typeParams,
+    forceCast,
   );
 }
 

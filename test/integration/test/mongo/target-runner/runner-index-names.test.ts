@@ -58,7 +58,6 @@ async function contractFromPsl(fileName: string): Promise<MongoContract> {
     controlMutationDefaults: mongoStack.controlMutationDefaults,
     generatorFunctions: mongoStack.generatorFunctions,
     resolvedInputs: [path],
-    capabilities: mongoStack.capabilities,
   };
   const loaded = await mongoContract(path, { target: mongoTargetPack }).source.load(context);
   if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure));

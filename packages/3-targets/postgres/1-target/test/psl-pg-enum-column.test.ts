@@ -64,7 +64,6 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: [],
   defaultNamespaceId: 'public',
   // Native-enum column type names are schema-qualified at construction via the
   // target's `authoring.qualifyColumnType` hook, so this minimal target must
@@ -116,7 +115,6 @@ function interpret(source: string, capabilities: readonly string[] = []) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities,
     },
   });
   return withSeedDiagnostics(
@@ -125,7 +123,7 @@ function interpret(source: string, capabilities: readonly string[] = []) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, capabilities),
       target: postgresTarget,
       createNamespace: postgresCreateNamespace,
     }),

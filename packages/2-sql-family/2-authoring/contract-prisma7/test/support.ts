@@ -43,7 +43,6 @@ export function postgresSourceContext(
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs,
-    capabilities: stack.capabilities,
   };
 }
 
@@ -159,7 +158,7 @@ export function interpretSchemaTextResult(
     dataTypes: context.dataTypes,
     composedExtensions: [...context.composedExtensions, ...composedPacks.keys()],
     composedExtensionContracts: new Map([...context.composedExtensionContracts, ...composedPacks]),
-    requiredCapabilities: context.capabilities,
+    requiredCapabilities: [],
   });
 }
 

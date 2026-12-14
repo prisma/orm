@@ -21,9 +21,11 @@ export type {
   ModelLike,
   ModelNode,
   NamespaceId,
+  NumericOperationEntry,
   PrimaryKeyNode,
   ReferentialAction,
   RelationNode,
+  SameCodecIds,
   ScalarFieldBuilder,
   SqlExpression,
   StorageHashBase,
@@ -41,4 +43,7 @@ export {
   rel,
   sql,
 } from '@internal/mysql/contract-builder';
+export type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+export type { BigNumber } from '@internal/type-implementations/big-number';
+export { mariadb10_11, mariadbDriver } from '../contract/contract-capabilities';
 export { defineContract } from '../contract/define-contract';

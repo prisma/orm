@@ -57,6 +57,7 @@ function setup(scenario: Scenario) {
     async query(sql: string, params: readonly unknown[] = []) {
       events.push(sql.split('(')[0] ?? sql);
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
+      if (sql.startsWith('SELECT VERSION()')) return { rows: [{ version: '8.4.3' }] };
       const tables = (scenario.prismaTables ?? PRISMA_TABLES).filter(
         (name) => !scenario.ungranted?.includes(name),
       );
@@ -151,6 +152,7 @@ function run(
         },
       },
       profileHash: 'p',
+      requiredCapabilities: [],
     } as never,
     policy: { allowedOperationClasses: plan.classes ?? ['additive'] },
     frameworkComponents: [],

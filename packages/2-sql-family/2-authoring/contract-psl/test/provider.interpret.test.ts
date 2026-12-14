@@ -60,8 +60,11 @@ function interpretViaSource(
   return withSeedDiagnostics(source.interpret(input, context), input.binderDiagnostics);
 }
 
-function interpretCapableSource(schemaPath: string) {
-  const contract = prismaContract(schemaPath, baseOptions);
+function interpretCapableSource(schemaPath: string, requiredCapabilities?: readonly string[]) {
+  const contract = prismaContract(
+    schemaPath,
+    requiredCapabilities === undefined ? baseOptions : { ...baseOptions, requiredCapabilities },
+  );
   if (!hasPslInterpreter(contract.source)) {
     throw new Error('expected prismaContract source to carry the interpret capability');
   }
@@ -101,7 +104,7 @@ model User {
     await writeFile(schemaPath, schema, 'utf-8');
 
     process.chdir(tempDir);
-    const source = interpretCapableSource(SOURCE_ID);
+    const source = interpretCapableSource(SOURCE_ID, ['db.scalarList']);
     const loadResult = await source.load(
       createPostgresTestContext({ resolvedInputs: [schemaPath] }),
     );

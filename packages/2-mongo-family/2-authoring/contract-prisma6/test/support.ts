@@ -31,7 +31,6 @@ export function mongoSourceContext(resolvedInputs: readonly string[]): ContractS
     controlMutationDefaults: mongoStack.controlMutationDefaults,
     generatorFunctions: mongoStack.generatorFunctions,
     resolvedInputs,
-    capabilities: mongoStack.capabilities,
   };
 }
 

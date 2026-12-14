@@ -8,9 +8,11 @@ import {
   PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
 import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { relationalNodeEntityKind, relationalNodeGranularity } from '@internal/sql-schema-ir/types';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
+import { blindCast } from '@internal/utils/casts';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
 import createTablesMetadata from '../../../migrations/20261201T1200_create_prisma_tables/migration.json' with {
   type: 'json',
@@ -22,7 +24,9 @@ import headRef from '../../../migrations/refs/head.json' with { type: 'json' };
 import contractJson from '../../contract.json' with { type: 'json' };
 import { sqliteTargetDescriptorMeta } from '../descriptor-meta';
 import { sqliteError } from '../errors';
+import { sqliteCapabilitiesByVersion } from '../server-version';
 import { SqliteContractSerializer } from '../sqlite-contract-serializer';
+import { sqliteDatabaseCapabilitiesNotProvidedHook } from './database-capabilities';
 import { diffSqliteSchema, sqliteContractToSchema } from './diff-database-schema';
 import { createSqliteMigrationPlanner } from './planner';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
@@ -47,10 +51,12 @@ function isSqlContract(contract: Contract | null): contract is Contract<SqlStora
   return contract === null || contract.storage instanceof SqlStorage;
 }
 
-function createSqliteControlTargetDescriptor(): SqlControlTargetDescriptor<
-  'sqlite',
-  SqlitePlanTargetDetails
-> {
+/**
+ * The SQLite control target, which checks the database against `capabilitiesByVersion` when it signs and when its runner applies a plan. Tests pass a table whose rows differ; every other caller uses the default descriptor.
+ */
+export function createSqliteControlTargetDescriptor(
+  capabilitiesByVersion: CapabilitiesByVersion = sqliteCapabilitiesByVersion,
+): SqlControlTargetDescriptor<'sqlite', SqlitePlanTargetDetails> {
   setFallbackTemporal(fallbackTemporal);
   return {
     ...sqliteTargetDescriptorMeta,
@@ -64,12 +70,17 @@ function createSqliteControlTargetDescriptor(): SqlControlTargetDescriptor<
     classifyEntityKind: relationalNodeEntityKind,
     accessChangesOf: () => [],
     readOperations: readSqliteOperations,
+    databaseCapabilitiesNotProvided:
+      sqliteDatabaseCapabilitiesNotProvidedHook(capabilitiesByVersion),
     migrations: {
       createPlanner(adapter: SqlControlAdapter<'sqlite'>): MigrationPlanner<'sql', 'sqlite'> {
         return createSqliteMigrationPlanner(adapter);
       },
       createRunner(family) {
-        return createSqliteMigrationRunner(family) as MigrationRunner<'sql', 'sqlite'>;
+        return blindCast<
+          MigrationRunner<'sql', 'sqlite'>,
+          'the SQL runner takes SQL per-space options; the framework types them as the generic MigrationRunnerPerSpaceOptions'
+        >(createSqliteMigrationRunner(family, capabilitiesByVersion));
       },
       contractToSchema(contract, frameworkComponents) {
         // The framework SPI types `contract` as the generic
@@ -98,7 +109,7 @@ function createSqliteControlTargetDescriptor(): SqlControlTargetDescriptor<
       return createSqliteMigrationPlanner(adapter);
     },
     createRunner(family) {
-      return createSqliteMigrationRunner(family);
+      return createSqliteMigrationRunner(family, capabilitiesByVersion);
     },
   };
 }

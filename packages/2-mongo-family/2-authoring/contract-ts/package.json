@@ -24,6 +24,7 @@
     "@internal/mongo-contract": "workspace:8.0.0-rc.28",
     "@internal/mongo-value": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
+    "bignumber.js": "11.1.5",
     "pathe": "^2.0.3",
     "temporal-spec": "1.0.1"
   },

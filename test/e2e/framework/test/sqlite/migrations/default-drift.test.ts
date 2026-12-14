@@ -1,4 +1,10 @@
-import { defineContract, field, model } from '@prisma/orm-sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver,
+} from '@prisma/orm-sqlite/contract-builder';
 import { describe, expect, it } from 'vitest';
 import { applyMigration, int, integerNumberColumn } from './harness';
 
@@ -12,6 +18,7 @@ describe('SQLite Migration E2E - integer default drift', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             Setting: model('Setting', {
               fields: {

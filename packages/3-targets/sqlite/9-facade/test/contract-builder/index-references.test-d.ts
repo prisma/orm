@@ -1,5 +1,11 @@
 import { expectTypeOf, test } from 'vitest';
-import { defineContract, field, model } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver,
+} from '../../src/exports/contract-builder';
 import sqlite from '../../src/exports/runtime';
 
 const integer = { codecId: 'sqlite/integer@1' } as const;
@@ -31,7 +37,10 @@ const Article = model('Article', {
   ],
 }));
 
-const contract = defineContract({ models: { Author, Article } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+  models: { Author, Article },
+});
 const db = sqlite({ contract, path: ':memory:' });
 
 test('a where callback offers exactly the declared index names and the foreign key backing indexes', () => {

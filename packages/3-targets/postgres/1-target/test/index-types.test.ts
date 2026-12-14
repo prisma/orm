@@ -76,7 +76,6 @@ function interpret(source: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   return withSeedDiagnostics(
@@ -85,7 +84,7 @@ function interpret(source: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresTargetDescriptorMeta,
       createNamespace: postgresCreateNamespace,
     }),

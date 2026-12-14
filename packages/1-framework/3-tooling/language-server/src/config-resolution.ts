@@ -126,7 +126,6 @@ function resolveInterpretation(
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs: [...inputs.uris()],
-      capabilities: stack.capabilities,
       defaultNamespaceId: stack.target.defaultNamespaceId,
     },
   };

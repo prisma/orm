@@ -71,12 +71,17 @@ const builtinNames: ReadonlySet<string> = new Set([
 
 /** The query operations the SQL targets in this repository have in 8.0. Only an extension's operation may not take one: an extension must not provide an operation its target provides (ADR 342). */
 const targetOperationNames: ReadonlySet<string> = new Set([
+  'add',
+  'divide',
   'fullTextHeadline',
   'fullTextMatches',
   'fullTextRank',
   'ilike',
+  'integerDivide',
+  'multiply',
   'phrasetoTsquery',
   'plaintoTsquery',
+  'subtract',
   'toTsquery',
   'websearchToTsquery',
 ]);

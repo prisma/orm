@@ -10,6 +10,7 @@ import { createMysqlControlTargetDescriptor } from '@internal/target-mysql/contr
 import mysqlPackRef from '@internal/target-mysql/pack';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createMysqlDefineConfig } from '../../src/config/define-config';
+import { mysql8_4, mysqlDriver } from '../../src/contract/contract-capabilities';
 
 const mariadbMeta = { ...mysqlPackRef, targetId: 'mariadb', id: 'mariadb' } as const;
 
@@ -32,12 +33,17 @@ const mariadbComponents = {
   typesModule: '@acme/mariadb/contract-types',
   migrationModule: '#migration-helpers',
   contractBuilderModule: '@prisma/orm-mariadb/contract-builder',
+  configModule: '@prisma/orm-mariadb/config',
+  requiredCapabilityLists: ['mariadb10_11', 'mariadbDriver'],
 };
 
 describe('createMysqlDefineConfig', () => {
   it('builds the defineConfig of a target that extends MySQL from its components', () => {
     const config = createMysqlDefineConfig(mariadbComponents)({
-      contract: './prisma/contract.prisma',
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...mysql8_4, ...mysqlDriver],
+      },
       db: { connection: 'mysql://root@localhost:3306/app' },
     });
     expectTypeOf(config).toEqualTypeOf<PrismaConfig<'sql', 'mariadb'>>();
@@ -66,7 +72,9 @@ describe('createMysqlDefineConfig', () => {
     ['a glob', './prisma/**', './prisma/contract.json'],
     ['a folder', './prisma', './prisma.json'],
   ])('builds %s contract path through the Prisma schema provider', (_kind, contract, output) => {
-    const config = createMysqlDefineConfig(mariadbComponents)({ contract });
+    const config = createMysqlDefineConfig(mariadbComponents)({
+      contract: { path: contract, requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+    });
     expect({ output: config.contract?.output, inputs: config.contract?.source.inputs }).toEqual({
       output,
       inputs: [contract],
@@ -92,7 +100,11 @@ describe('createMysqlDefineConfig', () => {
   it.each(['./prisma/contract.mts', './prisma/contract.cts', './prisma/contract.tsx'])(
     'refuses the TypeScript contract %s, which is not a .ts file',
     (contract) => {
-      expect(() => createMysqlDefineConfig(mariadbComponents)({ contract })).toThrow(
+      expect(() =>
+        createMysqlDefineConfig(mariadbComponents)({
+          contract: { path: contract, requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+        }),
+      ).toThrow(
         expect.objectContaining({
           name: 'StructuredError',
           code: 'CONFIG.VALIDATION_FAILED',

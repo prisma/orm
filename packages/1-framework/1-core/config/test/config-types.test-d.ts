@@ -12,6 +12,7 @@ import type { FutureCase } from '@internal/utils/types';
 import { expectTypeOf, test } from 'vitest';
 import { defineConfig, type PrismaConfig } from '../src/config-types';
 import type {
+  ContractSourceContext,
   ContractSourceDiagnostic,
   ContractSourceFormat,
   ContractSourceProvider,
@@ -238,4 +239,8 @@ test('rejects mismatched target in adapter descriptor', () => {
   };
 
   void config;
+});
+
+test('a contract source context offers no capabilities', () => {
+  expectTypeOf<'capabilities'>().not.toExtend<keyof ContractSourceContext>();
 });

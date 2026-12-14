@@ -24,6 +24,7 @@ import {
   createComposedAuthoringHelpers,
 } from './composed-authoring-helpers';
 import {
+  type AdapterContractContributions,
   type ContractInput,
   type ContractModelBuilder,
   check,
@@ -655,6 +656,7 @@ export function defineContract(
 }
 
 export type {
+  AdapterContractContributions,
   ComposedAuthoringHelpers,
   ContractInput,
   ContractModelBuilder,

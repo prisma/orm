@@ -2550,5 +2550,35 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo-mariadb",
+    "file": "prisma.config.ts",
+    "line": 8,
+    "code": "TS2322",
+    "message": "Type '\"./prisma/contract.prisma\"' is not assignable to type '`${string}.ts` | MysqlContractEntry<string>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "A MySQL or MariaDB config names its Prisma schema with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...mysql8_4, ...mysqlDriver] }` (MariaDB: `mariadb10_11`, `mariadbDriver`); a bare path is refused. The upgrade instructions write the entry."
+  },
+  {
+    "app": "prisma-8-demo-mysql",
+    "file": "prisma.config.ts",
+    "line": 8,
+    "code": "TS2322",
+    "message": "Type '\"./prisma/contract.prisma\"' is not assignable to type '`${string}.ts` | MysqlContractEntry<string>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "A MySQL or MariaDB config names its Prisma schema with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...mysql8_4, ...mysqlDriver] }` (MariaDB: `mariadb10_11`, `mariadbDriver`); a bare path is refused. The upgrade instructions write the entry."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "prisma/contract.ts",
+    "line": 8,
+    "code": "TS2345",
+    "message": "Argument of type '{}' is not assignable to parameter of type 'SqliteScaffold<RequiredCapabilities, undefined, Record<never, never>, undefined>'. Property 'requiredCapabilities' is missing in type '{}' but required in type '{ readonly requiredCapabilities: RequiredCapabilities; readonly foreignKeyDefaults?: undefined; readonly codecLookup?: CodecLookupWithDescriptors; readonly dataTypeLookup?: DataTypeLookup; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "A SQLite contract lists the capabilities it requires: `defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ...)`. The upgrade instructions add the list."
   }
 ]

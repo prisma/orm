@@ -10,6 +10,6 @@ describe('the driver capabilities', () => {
   });
 
   it('declares nothing on the control driver, which migrates and does not run the application', () => {
-    expect(postgresControlDriver.capabilities).toEqual([]);
+    expect(Object.hasOwn(postgresControlDriver, 'capabilities')).toBe(false);
   });
 });

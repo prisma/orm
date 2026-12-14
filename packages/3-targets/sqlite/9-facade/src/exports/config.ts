@@ -1,2 +1,4 @@
-export type { SqliteConfigOptions } from '../config/define-config';
+export type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+export type { SqliteConfigOptions, SqliteContractEntry } from '../config/define-config';
 export { defineConfig } from '../config/define-config';
+export { sqlite3_38, sqliteDriver } from '../contract/contract-capabilities';

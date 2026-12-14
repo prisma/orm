@@ -9,7 +9,11 @@ import {
 } from '@internal/framework-components/control';
 import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
 import { SqlStorage } from '@internal/sql-contract/types';
-import { relationalNodeEntityKind, relationalNodeGranularity } from '@internal/sql-schema-ir/types';
+import {
+  relationalNodeEntityKind,
+  relationalNodeGranularity,
+  SqlSchemaIR,
+} from '@internal/sql-schema-ir/types';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
 import { blindCast } from '@internal/utils/casts';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
@@ -24,6 +28,11 @@ import contractJson from '../../contract.json' with { type: 'json' };
 import { mysqlTargetDescriptorMeta } from '../descriptor-meta';
 import { mysqlError } from '../errors';
 import { MysqlContractSerializer } from '../mysql-contract-serializer';
+import {
+  type MysqlDatabaseVersions,
+  mysqlDatabaseCapabilitiesNotProvided,
+  mysqlDatabaseVersions,
+} from './database-capabilities';
 import { diffMysqlSchema, mysqlContractToSchema } from './diff-database-schema';
 import { MysqlSchemaVerifier } from './mysql-schema-verifier';
 import { createMysqlMigrationPlanner } from './planner';
@@ -59,6 +68,7 @@ type ControlTargetKeysMysqlBuilds =
   | 'classifyEntityKind'
   | 'accessChangesOf'
   | 'readOperations'
+  | 'databaseCapabilitiesNotProvided'
   | 'migrations'
   | 'create'
   | 'createPlanner'
@@ -69,6 +79,8 @@ export interface MysqlControlTargetOptions<TargetId extends string> {
     SqlControlTargetDescriptor<TargetId, MysqlPlanTargetDetails>,
     ControlTargetKeysMysqlBuilds
   >;
+  /** The database's name and table of versions that signing and the runner check the database against; MySQL's by default. */
+  readonly versions?: MysqlDatabaseVersions;
 }
 
 /** The control target of MySQL, or of a target that extends it, which reuses MySQL's planner, runner, schema verifier and contract serializer under its own target id. */
@@ -76,7 +88,7 @@ export function createMysqlControlTargetDescriptor<TargetId extends string = 'my
   options: MysqlControlTargetOptions<TargetId>,
 ): SqlControlTargetDescriptor<TargetId, MysqlPlanTargetDetails> {
   setFallbackTemporal(fallbackTemporal);
-  const { descriptorMeta } = options;
+  const { descriptorMeta, versions = mysqlDatabaseVersions } = options;
   const migrationTarget = { targetId: descriptorMeta.targetId };
   return {
     ...descriptorMeta,
@@ -88,6 +100,13 @@ export function createMysqlControlTargetDescriptor<TargetId extends string = 'my
     classifyEntityKind: relationalNodeEntityKind,
     accessChangesOf: () => [],
     readOperations: readMysqlOperations,
+    databaseCapabilitiesNotProvided({ contract, schema }) {
+      return mysqlDatabaseCapabilitiesNotProvided({
+        versions,
+        required: contract.requiredCapabilities,
+        versionText: schema instanceof SqlSchemaIR ? schema.databaseVersionText : undefined,
+      });
+    },
     migrations: {
       createPlanner(adapter: SqlControlAdapter<TargetId>): MigrationPlanner<'sql', TargetId> {
         return createMysqlMigrationPlanner(adapter, migrationTarget);
@@ -96,7 +115,7 @@ export function createMysqlControlTargetDescriptor<TargetId extends string = 'my
         return blindCast<
           MigrationRunner<'sql', TargetId>,
           'the SQL runner takes SQL per-space options; the framework types them as the generic MigrationRunnerPerSpaceOptions'
-        >(createMysqlMigrationRunner(family));
+        >(createMysqlMigrationRunner(family, versions));
       },
       contractToSchema(contract, frameworkComponents) {
         if (!isSqlContract(contract)) {
@@ -115,7 +134,7 @@ export function createMysqlControlTargetDescriptor<TargetId extends string = 'my
       return createMysqlMigrationPlanner(adapter, migrationTarget);
     },
     createRunner(family) {
-      return createMysqlMigrationRunner(family);
+      return createMysqlMigrationRunner(family, versions);
     },
   };
 }

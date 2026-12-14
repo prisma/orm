@@ -11,6 +11,7 @@ import {
   MONGO_DATE_INSTANT_STRING_CODEC_ID,
   MONGO_DATE_STRING_CODEC_ID,
   MONGO_DATE_TEMPORAL_CODEC_ID,
+  MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
   MONGO_DECIMAL128_CODEC_ID,
   MONGO_DOUBLE_CODEC_ID,
   MONGO_DURATION_STRING_CODEC_ID,
@@ -72,6 +73,12 @@ const mongoExplicitScalarTypes = {
     documentation:
       'A 128-bit decimal read as decimal text without an exponent, stored as BSON decimal.',
     output: { codecId: MONGO_DECIMAL128_CODEC_ID },
+  },
+  Decimal128BigNumber: {
+    kind: 'typeConstructor',
+    documentation:
+      'A 128-bit decimal read as a BigNumber from bignumber.js, which keeps every digit and no trailing zeros, stored as BSON decimal.',
+    output: { codecId: MONGO_DECIMAL128_BIGNUMBER_CODEC_ID },
   },
   Binary: {
     kind: 'typeConstructor',
@@ -161,9 +168,21 @@ const mongoConvenienceScalarTypes = {
   Decimal: {
     kind: 'typeChoice',
     documentation:
-      'An exact decimal number, read as decimal text such as "12.50", stored as BSON decimal.',
-    args: [storageOption('decimal')],
-    choices: [{ when: { storage: 'decimal' }, type: 'Decimal128' }],
+      'An exact decimal number, stored as BSON decimal. `as` is what the application reads: bigNumber, a BigNumber from bignumber.js that keeps every digit, or string, decimal text such as "12.50".',
+    args: [
+      {
+        kind: 'option',
+        name: 'as',
+        values: ['bigNumber', 'string'],
+        default: 'bigNumber',
+        optional: true,
+      },
+      storageOption('decimal'),
+    ],
+    choices: [
+      { when: { as: 'bigNumber', storage: 'decimal' }, type: 'Decimal128BigNumber' },
+      { when: { as: 'string', storage: 'decimal' }, type: 'Decimal128' },
+    ],
   },
   Boolean: {
     kind: 'typeChoice',
