@@ -134,7 +134,7 @@ interface Advice {
 }
 
 const MOVE_WITHOUT_RESET =
-  'Move the database with db update, which moves it without a reset and asks before losing data.';
+  'db update moves the database without a reset and asks before losing data.';
 
 /** The `db update` arguments that name the target as the command was given it, or undefined when `db update` cannot reach it. */
 function reconcileArgs(

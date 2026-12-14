@@ -201,7 +201,7 @@ withTempDir(({ createTempDir }) => {
                 {
                   kind: 'run-command',
                   label:
-                    'Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes',
+                    'db update moves the database without a reset and asks before losing data. Preview the changes',
                   command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
                 {
@@ -236,7 +236,7 @@ withTempDir(({ createTempDir }) => {
 
             expect(drift.exitCode).toBe(2);
             expect(stripAnsi(`${drift.stdout}\n${drift.stderr}`).split('\n')).toContain(
-              `→ Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
+              `→ db update moves the database without a reset and asks before losing data. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
             );
           });
         });
@@ -256,7 +256,7 @@ withTempDir(({ createTempDir }) => {
             const preview = await runDbUpdate(ctx, [
               ...printedDbUpdateArgs(
                 refused,
-                'Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes',
+                'db update moves the database without a reset and asks before losing data. Preview the changes',
               ),
               '--json',
             ]);
