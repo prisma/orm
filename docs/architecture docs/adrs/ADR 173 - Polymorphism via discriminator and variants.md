@@ -186,21 +186,21 @@ The `discriminator`/`variants`/`base` pattern applies identically to value objec
   "ContactInfo": {
     "discriminator": { "field": "channel" },
     "variants": {
-      "email": { "model": "EmailContact", "namespace": "__unbound__" },
-      "phone": { "model": "PhoneContact", "namespace": "__unbound__" }
+      "email": { "model": "EmailContact", "namespace": "unbound" },
+      "phone": { "model": "PhoneContact", "namespace": "unbound" }
     },
     "fields": {
       "channel": { "nullable": false, "codecId": "mongo/string@1" }
     }
   },
   "EmailContact": {
-    "base": { "model": "ContactInfo", "namespace": "__unbound__" },
+    "base": { "model": "ContactInfo", "namespace": "unbound" },
     "fields": {
       "address": { "nullable": false, "codecId": "mongo/string@1" }
     }
   },
   "PhoneContact": {
-    "base": { "model": "ContactInfo", "namespace": "__unbound__" },
+    "base": { "model": "ContactInfo", "namespace": "unbound" },
     "fields": {
       "number": { "nullable": false, "codecId": "mongo/string@1" }
     }

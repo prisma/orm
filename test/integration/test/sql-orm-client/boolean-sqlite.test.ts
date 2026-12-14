@@ -68,7 +68,7 @@ describe('integration/Boolean on sqlite', () => {
   });
 
   it('emits sqlite/boolean@1 on the data type sqlite/boolean, with the default true', () => {
-    const columns = contractJson.storage.namespaces.__unbound__.entries.table.account.columns;
+    const columns = contractJson.storage.namespaces.unbound.entries.table.account.columns;
     expect({ active: columns.active, admin: columns.admin }).toEqual({
       active: {
         codecId: 'sqlite/boolean@1',

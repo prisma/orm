@@ -293,7 +293,7 @@ describe('validateMongoStorage()', () => {
       expect(() =>
         validateMongoStorage(toOneContract({ nullable: true, authorIdNullable: false })),
       ).toThrow(
-        /Relation "author" on model "__unbound__:Post" is nullable but every local field is required.*"authorId"/,
+        /Relation "author" on model "unbound:Post" is nullable but every local field is required.*"authorId"/,
       );
     });
 
@@ -301,7 +301,7 @@ describe('validateMongoStorage()', () => {
       expect(() =>
         validateMongoStorage(toOneContract({ nullable: false, authorIdNullable: true })),
       ).toThrow(
-        /Relation "author" on model "__unbound__:Post" is required but a local field is nullable.*"authorId"/,
+        /Relation "author" on model "unbound:Post" is required but a local field is nullable.*"authorId"/,
       );
     });
 
@@ -352,7 +352,7 @@ describe('validateMongoStorage()', () => {
 
     it('rejects nullable: false on the 1:1 side that does not own the foreign key', () => {
       expect(() => validateMongoStorage(backSideContract(false))).toThrow(
-        /Relation "profile" on model "__unbound__:User" is required but does not own the foreign key/,
+        /Relation "profile" on model "unbound:User" is required but does not own the foreign key/,
       );
     });
   });
@@ -621,7 +621,7 @@ describe('validateMongoStorage()', () => {
         },
       });
       expect(() => validateMongoStorage(contract)).toThrow(
-        'Model "__unbound__:Item" field "title" has no entry in storage.fields',
+        'Model "unbound:Item" field "title" has no entry in storage.fields',
       );
     });
 
@@ -639,7 +639,7 @@ describe('validateMongoStorage()', () => {
         },
       });
       expect(() => validateMongoStorage(contract)).toThrow(
-        'Model "__unbound__:Item" storage.fields names "title", which is not a field of the model',
+        'Model "unbound:Item" storage.fields names "title", which is not a field of the model',
       );
     });
 
@@ -657,7 +657,7 @@ describe('validateMongoStorage()', () => {
         },
       });
       expect(() => validateMongoStorage(contract)).toThrow(
-        'Model "__unbound__:Item" fields "id" and "otherId" are both stored as "_id"',
+        'Model "unbound:Item" fields "id" and "otherId" are both stored as "_id"',
       );
     });
 
@@ -683,7 +683,7 @@ describe('validateMongoStorage()', () => {
         },
       });
       expect(() => validateMongoStorage(contract)).toThrow(
-        'Model "__unbound__:SpecialItem" fields "kind" and "label" are both stored as "kind"',
+        'Model "unbound:SpecialItem" fields "kind" and "label" are both stored as "kind"',
       );
     });
 
@@ -709,7 +709,7 @@ describe('validateMongoStorage()', () => {
         expect.objectContaining({
           code: 'CONTRACT.VALIDATION_FAILED',
           message:
-            'Contract storage validation failed:\n- Model "__unbound__:Item" field "kind" has no entry in storage.fields',
+            'Contract storage validation failed:\n- Model "unbound:Item" field "kind" has no entry in storage.fields',
         }),
       );
     });
@@ -735,7 +735,7 @@ describe('validateMongoStorage()', () => {
         },
       });
       expect(() => validateMongoStorage(contract)).toThrow(
-        'Model "__unbound__:Item" field "notes" and embed relation "comments" are both stored as "notes"',
+        'Model "unbound:Item" field "notes" and embed relation "comments" are both stored as "notes"',
       );
     });
 
@@ -760,7 +760,7 @@ describe('validateMongoStorage()', () => {
         },
       });
       expect(() => validateMongoStorage(contract)).toThrow(
-        'Contract storage validation failed:\n- Model "__unbound__:Item" field "label" is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key\n- Model "__unbound__:Item" embed relation "comments" is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key',
+        'Contract storage validation failed:\n- Model "unbound:Item" field "label" is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key\n- Model "unbound:Item" embed relation "comments" is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key',
       );
     });
 

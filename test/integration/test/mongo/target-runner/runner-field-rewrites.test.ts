@@ -79,8 +79,8 @@ function contractWith(collections: Record<string, MongoCollection>): MongoContra
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: collections },
         },

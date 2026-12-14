@@ -21,7 +21,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 
 const controlAdapter = new MongoControlAdapterImpl();
-export const NS = asNamespaceId('__unbound__');
+export const NS = asNamespaceId('unbound');
 const policy: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'],
 };
@@ -71,7 +71,7 @@ export function contract(
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: Object.fromEntries(
             Object.entries(models).map(([name, spec]) => [
               name,
@@ -93,7 +93,7 @@ export function contract(
                 ...(spec.owner === undefined ? {} : { owner: spec.owner }),
                 ...(spec.base === undefined
                   ? {}
-                  : { base: { namespace: '__unbound__', model: spec.base } }),
+                  : { base: { namespace: 'unbound', model: spec.base } }),
                 ...(spec.variants === undefined
                   ? {}
                   : {
@@ -101,7 +101,7 @@ export function contract(
                       variants: Object.fromEntries(
                         Object.entries(spec.variants).map(([variant, value]) => [
                           value,
-                          { namespace: '__unbound__', model: variant },
+                          { namespace: 'unbound', model: variant },
                         ]),
                       ),
                     }),
@@ -114,8 +114,8 @@ export function contract(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: collections },
         },

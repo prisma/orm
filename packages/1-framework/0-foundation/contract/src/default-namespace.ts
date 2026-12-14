@@ -8,7 +8,7 @@ import { contractError } from './contract-errors';
  * descriptor; the framework names the sentinel, never a target. Mirrors
  * storage's `UNBOUND_NAMESPACE_ID` on the domain plane.
  */
-export const UNBOUND_DOMAIN_NAMESPACE_ID = '__unbound__' as const;
+export const UNBOUND_DOMAIN_NAMESPACE_ID = 'unbound' as const;
 
 /**
  * Resolve the single domain namespace of a single-namespace contract.

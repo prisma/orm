@@ -34,7 +34,7 @@ function contractWith(
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: Object.fromEntries(
             Object.entries(models).map(([model, collection]) => [
               model,
@@ -44,7 +44,7 @@ function contractWith(
                 storage: { collection },
                 ...(bases[model] === undefined
                   ? {}
-                  : { base: { namespace: '__unbound__', model: bases[model] } }),
+                  : { base: { namespace: 'unbound', model: bases[model] } }),
               },
             ]),
           ),
@@ -54,8 +54,8 @@ function contractWith(
     storage: {
       storageHash: `storage-${seed}`,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: Object.fromEntries(
@@ -116,7 +116,7 @@ describe('MongoDB planner, data loss', () => {
       dataLoss: [
         {
           operationIndex: dropCollection,
-          subject: { kind: 'model', namespaceId: asNamespaceId('__unbound__'), model: 'Event' },
+          subject: { kind: 'model', namespaceId: asNamespaceId('unbound'), model: 'Event' },
           loss: 'drop',
           label: 'Drop collection events',
         },
@@ -153,7 +153,7 @@ describe('MongoDB planner, data loss', () => {
     ).toEqual([
       {
         operation: 'Drop collection events',
-        subject: { kind: 'model', namespaceId: asNamespaceId('__unbound__'), model: 'Event' },
+        subject: { kind: 'model', namespaceId: asNamespaceId('unbound'), model: 'Event' },
       },
     ]);
   });
@@ -202,7 +202,7 @@ describe('MongoDB planner, data loss', () => {
       dataLoss: [
         {
           operationIndex: 2,
-          subject: { kind: 'model', namespaceId: asNamespaceId('__unbound__'), model: 'Event' },
+          subject: { kind: 'model', namespaceId: asNamespaceId('unbound'), model: 'Event' },
           loss: 'drop',
           label: 'Drop collection events',
           keepDataAdvice:

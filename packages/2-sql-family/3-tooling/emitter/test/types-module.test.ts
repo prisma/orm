@@ -18,7 +18,7 @@ function emit(): string {
     models: {
       User: {
         storage: {
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           table: 'user',
           fields: { id: { column: 'id' } },
         },

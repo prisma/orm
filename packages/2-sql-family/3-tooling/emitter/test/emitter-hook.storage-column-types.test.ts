@@ -272,7 +272,7 @@ describe('StorageColumnTypes', () => {
     );
   });
 
-  it('emits the __unbound__ namespace in StorageColumnTypes', () => {
+  it('emits the unbound namespace in StorageColumnTypes', () => {
     const contract = createContract({
       domain: {
         namespaces: {
@@ -321,7 +321,7 @@ describe('StorageColumnTypes', () => {
     const dts = generateContractDts(contract, sqlEmission, [], testHashes, TYPES_MODULE);
 
     expect(dts).toContain('export type StorageColumnTypes =');
-    // __unbound__ is a valid identifier so serializeObjectKey does not quote it.
+    // unbound is a valid identifier so serializeObjectKey does not quote it.
     expect(dts).toContain(`readonly ${UNBOUND_NAMESPACE_ID}:`);
   });
 

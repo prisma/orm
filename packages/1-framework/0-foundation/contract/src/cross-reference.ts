@@ -1,5 +1,6 @@
 import { blindCast } from '@internal/utils/casts';
 import { type Type, type } from 'arktype';
+import { UNBOUND_DOMAIN_NAMESPACE_ID } from './default-namespace';
 import { asNamespaceId, type NamespaceId } from './namespace-id';
 
 export interface CrossReference {
@@ -25,11 +26,9 @@ export const CrossReferenceSchema = /* @__PURE__ */ blindCast<
   }),
 );
 
-const DEFAULT_CROSS_REF_NAMESPACE = '__unbound__';
-
 export function crossRef(
   model: string,
-  namespace: string = DEFAULT_CROSS_REF_NAMESPACE,
+  namespace: string = UNBOUND_DOMAIN_NAMESPACE_ID,
   space?: string,
 ): CrossReference {
   return {

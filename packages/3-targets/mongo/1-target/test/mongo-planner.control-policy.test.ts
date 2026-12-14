@@ -48,8 +48,8 @@ function contractOf(
     storage: new MongoStorage({
       storageHash: coreHash('test-storage'),
       namespaces: {
-        __unbound__: buildMongoNamespace({
-          id: '__unbound__',
+        unbound: buildMongoNamespace({
+          id: 'unbound',
           entries: {
             collection: Object.fromEntries(
               Object.entries(collections).map(([name, input]) => [

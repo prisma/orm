@@ -153,7 +153,7 @@ describe('nullability-tightening backfill', async () => {
         {
           kind: 'backfill',
           entity: 'field',
-          field: { namespaceId: asNamespaceId('__unbound__'), model: 'User', field: 'email' },
+          field: { namespaceId: asNamespaceId('unbound'), model: 'User', field: 'email' },
         },
       ],
       frameworkComponents: sqliteTestComponents,

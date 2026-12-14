@@ -76,7 +76,7 @@ const usersWithPlan = {
   roots: {},
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           User: {
             fields: { name: {}, plan: {} },
@@ -93,8 +93,8 @@ const usersWithPlan = {
   storage: {
     storageHash: 'dest',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'mongo-namespace',
         entries: {
           collection: {

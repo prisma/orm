@@ -22,7 +22,7 @@ const MIG1_DIR = '20260513T0505_initial';
 const MIG2_DIR = '20260513T0507_add_product_category_index';
 const MIG3_DIR = '20260513T0508_backfill_product_status';
 
-const UNBOUND_NAMESPACE_ID = '__unbound__' as const;
+const UNBOUND_NAMESPACE_ID = 'unbound' as const;
 
 type FlatMongoStorage = {
   storageHash: string;

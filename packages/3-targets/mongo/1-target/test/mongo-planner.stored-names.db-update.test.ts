@@ -63,7 +63,7 @@ describe('MongoMigrationPlanner, a collection a database already has under its n
             field: 'name',
             kind: 'field',
             model: 'User',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
           },
         },
       ],

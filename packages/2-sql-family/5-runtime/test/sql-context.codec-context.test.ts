@@ -98,7 +98,7 @@ describe('buildContractCodecRegistry — per-column codec instance context', () 
       storage: new SqlStorage({
         storageHash: coreHash('test'),
         namespaces: {
-          __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: tables } }),
+          unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: tables } }),
         },
       }),
       extensions: {},
@@ -119,7 +119,7 @@ describe('buildContractCodecRegistry — per-column codec instance context', () 
       extensions: [descriptor],
     });
 
-    const columnInstance = context.contractCodecs.forColumn('__unbound__', 'users', 'field');
+    const columnInstance = context.contractCodecs.forColumn('unbound', 'users', 'field');
     expect(columnInstance).toBeDefined();
 
     const columnCtx = instances.find(({ codec }) => codec === columnInstance)?.ctx;
@@ -206,7 +206,7 @@ describe('buildContractCodecRegistry — forCodecRef content-keyed cache', () =>
     const storage = new SqlStorage({
       storageHash: coreHash('test'),
       namespaces: {
-        __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: tables } }),
+        unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: tables } }),
       },
       ...ifDefined(
         'types',
@@ -343,8 +343,8 @@ describe('buildContractCodecRegistry — forCodecRef content-keyed cache', () =>
         { table: 'Page', column: 'embedding' },
       ],
     });
-    expect(context.contractCodecs.forColumn('__unbound__', 'Doc', 'embedding')).toBe(codec);
-    expect(context.contractCodecs.forColumn('__unbound__', 'Page', 'embedding')).toBe(codec);
+    expect(context.contractCodecs.forColumn('unbound', 'Doc', 'embedding')).toBe(codec);
+    expect(context.contractCodecs.forColumn('unbound', 'Page', 'embedding')).toBe(codec);
   });
 
   it('throws RUNTIME.CODEC_DESCRIPTOR_MISSING when the codecId is unknown to the resolver', () => {
@@ -431,7 +431,7 @@ describe('buildContractCodecRegistry — forColumn delegates to forCodecRef', ()
       storage: new SqlStorage({
         storageHash: coreHash('test'),
         namespaces: {
-          __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: tables } }),
+          unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: tables } }),
         },
       }),
       extensions: {},
@@ -450,8 +450,8 @@ describe('buildContractCodecRegistry — forColumn delegates to forCodecRef', ()
       extensions: [descriptor],
     });
 
-    const fromColumn = context.contractCodecs.forColumn('__unbound__', 'users', 'field');
-    const ref = context.codecDescriptors.codecRefForColumn('__unbound__', 'users', 'field');
+    const fromColumn = context.contractCodecs.forColumn('unbound', 'users', 'field');
+    const ref = context.codecDescriptors.codecRefForColumn('unbound', 'users', 'field');
     expect(ref).toBeDefined();
     const fromRef = context.contractCodecs.forCodecRef(ref!);
 
@@ -470,8 +470,8 @@ describe('buildContractCodecRegistry — forColumn delegates to forCodecRef', ()
       extensions: [descriptor],
     });
 
-    const usersInstance = context.contractCodecs.forColumn('__unbound__', 'users', 'field');
-    const ordersInstance = context.contractCodecs.forColumn('__unbound__', 'orders', 'field');
+    const usersInstance = context.contractCodecs.forColumn('unbound', 'users', 'field');
+    const ordersInstance = context.contractCodecs.forColumn('unbound', 'orders', 'field');
 
     expect(usersInstance).toBeDefined();
     expect(ordersInstance).toBe(usersInstance);

@@ -9,7 +9,8 @@ import type {
   FamilyPackRef,
   TargetPackRef,
 } from '@internal/framework-components/components';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
+import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNSPECIFIED_PSL_NAMESPACE_ID } from '@internal/framework-components/psl-ast';
 import type { PackEntityHandle } from '@internal/sql-contract/entity-handle-lowering-hook';
 import type {
   AuthoredStorageTypeInstance,
@@ -168,14 +169,12 @@ function targetNameOf(target: TargetPackRef<'sql', string>): string {
  * Per-target reserved namespace names enforced by `defineContract` for
  * SQL family contracts. Two categories:
  *
- * 1. **IR sentinels** (`__unbound__`, `__unspecified__`) — reserved on
- *    every SQL target. The double-underscore decoration marks them as
- *    framework-reserved coordinates; user code must not declare them
- *    explicitly.
- * 2. **The PSL keyword `unbound`** — the name PSL writes for the
- *    late-binding opt-in (`namespace unbound { … }`), so the TS surface
- *    rejects it from `defineContract({ namespaces })` lists on every
- *    target that accepts namespaces. A target whose `supportsNamespaces` is false rejects every
+ * 1. **The parser sentinel** `__unspecified__` — reserved on every SQL
+ *    target; user code must not declare it explicitly.
+ * 2. **The late-binding namespace `unbound`** — PSL opts into it with
+ *    `namespace unbound { … }`, so the TS surface rejects it from
+ *    `defineContract({ namespaces })` lists on every target that accepts
+ *    namespaces. A target whose `supportsNamespaces` is false rejects every
  *    non-empty namespaces list outright; callers should declare
  *    `namespaces: []` or omit the field.
  */
@@ -213,14 +212,14 @@ function validateNamespaceDeclarations(
         { meta: { namespace, reason: 'whitespace-only' } },
       );
     }
-    if (namespace === '__unbound__' || namespace === '__unspecified__') {
+    if (namespace === UNSPECIFIED_PSL_NAMESPACE_ID) {
       throw contractError(
         'CONTRACT.NAMESPACE_INVALID',
         `defineContract: namespace name "${namespace}" is a reserved IR sentinel and cannot appear in the declared namespaces list.`,
         { meta: { namespace, reason: 'reserved-ir-sentinel' } },
       );
     }
-    if (namespace === UNBOUND_PSL_NAMESPACE_NAME) {
+    if (namespace === UNBOUND_NAMESPACE_ID) {
       throw contractError(
         'CONTRACT.NAMESPACE_INVALID',
         `defineContract: namespace name "${namespace}" is reserved by ${targetNameOf(target)} for the late-binding opt-in (use \`namespace ${namespace} { … }\` in PSL instead of declaring it as a regular schema).`,
@@ -244,10 +243,9 @@ function validateNamespaceDeclarations(
  * rules so the per-model surface stays consistent with the contract-
  * level surface:
  *
- * - `__unbound__` / `__unspecified__` — reserved IR sentinels on
- *   every SQL target.
- * - The PSL keyword `unbound` — reserved for the PSL late-binding
- *   opt-in, which the TS builder has no surface for.
+ * - `__unspecified__` — the reserved parser sentinel on every SQL target.
+ * - `unbound` — reserved for the PSL late-binding opt-in, which the TS
+ *   builder has no surface for.
  *
  * Additionally enforces that each per-model `namespace` references an
  * entry in the contract's declared `namespaces` list.
@@ -276,7 +274,7 @@ function validatePerModelNamespaces(
       );
     }
 
-    if (perModelNamespace === '__unbound__' || perModelNamespace === '__unspecified__') {
+    if (perModelNamespace === UNSPECIFIED_PSL_NAMESPACE_ID) {
       throw contractError(
         'CONTRACT.NAMESPACE_INVALID',
         `defineContract: model "${modelKey}" sets \`namespace: "${perModelNamespace}"\` but that name is a reserved IR sentinel and cannot appear in user code.`,
@@ -284,7 +282,7 @@ function validatePerModelNamespaces(
       );
     }
 
-    if (perModelNamespace === UNBOUND_PSL_NAMESPACE_NAME) {
+    if (perModelNamespace === UNBOUND_NAMESPACE_ID) {
       throw contractError(
         'CONTRACT.NAMESPACE_INVALID',
         `defineContract: model "${modelKey}" sets \`namespace: "${perModelNamespace}"\` but that name is reserved by ${targetNameOf(target)} for the late-binding opt-in (use \`namespace ${perModelNamespace} { … }\` in PSL instead — there is no equivalent surface in the TS builder today).`,

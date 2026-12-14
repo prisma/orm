@@ -115,7 +115,7 @@ describe('DropTableCall', () => {
     expect(new DropTableCall('public', 'user').renderTypeScript()).toBe(
       'this.dropTable({ schema: "public", table: "user" })',
     );
-    expect(new DropTableCall('__unbound__', 'user').renderTypeScript()).toBe(
+    expect(new DropTableCall('unbound', 'user').renderTypeScript()).toBe(
       'this.dropTable({ table: "user" })',
     );
     expect(new DropTableCall('public', 'user').importRequirements()).toEqual([]);

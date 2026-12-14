@@ -99,8 +99,8 @@ function packDeclaring(extension: string): Contract {
     targetFamily: 'sql',
     storage: {
       namespaces: {
-        __unbound__: postgresCreateNamespace({
-          id: '__unbound__',
+        unbound: postgresCreateNamespace({
+          id: 'unbound',
           entries: {
             table: {},
             extension: { [extension]: new PostgresExtension({ name: extension }) },
@@ -150,13 +150,13 @@ model User {
   id Int @id
 }
 `);
-    expect(extensionsOf(result, '__unbound__')).toEqual({
+    expect(extensionsOf(result, 'unbound')).toEqual({
       pg_trgm: new PostgresExtension({ name: 'pg_trgm' }),
     });
     expect(extensionsOf(result, 'public')).toEqual({});
   });
 
-  it('serializes an unbound extension under __unbound__ in contract JSON', () => {
+  it('serializes an unbound extension under unbound in contract JSON', () => {
     const result = interpret(`
 namespace unbound {
   extension pg_trgm {}
@@ -176,7 +176,7 @@ model User {
         ),
       ),
     );
-    expect(json.storage.namespaces.__unbound__.entries.extension).toEqual({
+    expect(json.storage.namespaces.unbound.entries.extension).toEqual({
       pg_trgm: { kind: 'extension', name: 'pg_trgm' },
     });
   });
@@ -331,7 +331,7 @@ model User {
       ['namespace unbound {', '  extension pg_trgm {', '  }', '}'].join('\n'),
     );
     const reread = interpret(printed);
-    expect(extensionsOf(reread, '__unbound__')).toEqual({
+    expect(extensionsOf(reread, 'unbound')).toEqual({
       pg_trgm: new PostgresExtension({ name: 'pg_trgm' }),
     });
     expect(extensionsOf(reread, 'public')).toEqual({});

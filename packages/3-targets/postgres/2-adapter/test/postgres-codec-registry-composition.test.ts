@@ -81,8 +81,8 @@ const contract = new SqlContractSerializer().deserializeContract({
   storage: {
     storageHash: 'sha256:postgres-codec-registry-composition',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             records: {

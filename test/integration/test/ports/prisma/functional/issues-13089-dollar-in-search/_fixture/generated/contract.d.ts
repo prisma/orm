@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7bded734a6467acbcda9849d8fd484be38b60509aa50fda1d9f4cab458ad0fb1'>;
+  StorageHashBase<'4a294605ea986041578e669b55a2b30fa95cc92e0a8a43a1ae09dc24d8fdb9bc'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -46,14 +46,14 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_users = {
-    firstName: FieldOutputTypes['__unbound__']['users']['firstName'];
-    id: FieldOutputTypes['__unbound__']['users']['id'];
+    firstName: FieldOutputTypes['unbound']['users']['firstName'];
+    id: FieldOutputTypes['unbound']['users']['id'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     users: Models.unbound_users;
   };
 };
@@ -63,8 +63,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -104,11 +104,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'users' };
+    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'users' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly users: {
             readonly fields: {

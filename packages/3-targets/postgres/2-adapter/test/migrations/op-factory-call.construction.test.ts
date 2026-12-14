@@ -87,9 +87,9 @@ describe('Postgres call classes - construction + toOp parity', () => {
     );
   });
 
-  it('CreateTableCall.toOp with __unbound__ schema produces an unqualified table name', async () => {
+  it('CreateTableCall.toOp with unbound schema produces an unqualified table name', async () => {
     const call = new CreateTableCall(
-      '__unbound__',
+      'unbound',
       'item',
       [col('id', 'text', { notNull: true })],
       [primaryKey(['id'])],
@@ -118,8 +118,8 @@ describe('Postgres call classes - construction + toOp parity', () => {
     });
   });
 
-  it('AddColumnCall.toOp with __unbound__ schema produces an unqualified table name', async () => {
-    const call = new AddColumnCall('__unbound__', 'item', col('score', 'int'), postgresDataTypes);
+  it('AddColumnCall.toOp with unbound schema produces an unqualified table name', async () => {
+    const call = new AddColumnCall('unbound', 'item', col('score', 'int'), postgresDataTypes);
     const op = await call.toOp(testAdapter);
     expect(op.execute[0]?.sql).toBe('ALTER TABLE "item" ADD COLUMN "score" int');
   });

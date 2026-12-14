@@ -90,7 +90,7 @@ function interpret(
     sourceId: 'mongo-enum-schema.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: { ...scalarTypeConstructors, ...authoringContributions.type },
@@ -132,7 +132,7 @@ function interpretOk(
 }
 
 describe('PSL enum lowering', { timeout: timeouts.typeScriptCompilation }, () => {
-  it('lowers enum block to domain.namespaces[__unbound__].enum', () => {
+  it('lowers enum block to domain.namespaces[unbound].enum', () => {
     const contract = interpretOk(`
 enum Role {
   @@type("mongo/string@1")

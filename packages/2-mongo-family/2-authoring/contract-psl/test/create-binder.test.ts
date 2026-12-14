@@ -100,14 +100,14 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
 
     const defaultFunctionRegistry = new Map();
 
     const context: ContractSourceContext = {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         dataTypes: {},
@@ -207,10 +207,10 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
     const context: ContractSourceContext = {
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensions: [],
       composedExtensionContracts: new Map(),
       authoringContributions: {
@@ -276,10 +276,10 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
     const context: ContractSourceContext = {
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensions: [],
       composedExtensionContracts: new Map(),
       authoringContributions: {

@@ -69,7 +69,7 @@ describe('integration/Decimal and BigIntNumber on sqlite', () => {
   });
 
   it('emits sqlite/decimal@1 for Decimal and sqlite/integer@1 for BigIntNumber', () => {
-    const columns = contractJson.storage.namespaces.__unbound__.entries.table.invoice.columns;
+    const columns = contractJson.storage.namespaces.unbound.entries.table.invoice.columns;
     expect({
       total: columns.total.codecId,
       rebate: columns.rebate.codecId,

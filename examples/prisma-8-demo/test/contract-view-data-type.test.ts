@@ -36,8 +36,8 @@ const contract = blindCast<
   storage: {
     storageHash: 'storage_hash',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'postgres-unbound-schema',
         entries: {
           table: {

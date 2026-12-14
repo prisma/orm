@@ -119,6 +119,22 @@ describe("the SQLite target's contract space for Prisma's own tables", () => {
     expect(outcome.kind).toBe('ok');
   });
 
+  it('reaches its head from the contract its first migration records, where 8.0.0-rc.27 and rc.28 left a database', () => {
+    const space = prismaTablesSpace();
+    const firstMigrationContract = space.migrations[0]?.metadata.to;
+    if (firstMigrationContract === undefined) throw new Error('the space has no migration');
+    const outcome = findPathWithDecision(
+      reconstructGraph(space.migrations),
+      firstMigrationContract,
+      space.headRef.hash,
+      { required: new Set(space.headRef.invariants) },
+    );
+    expect({ kind: outcome.kind, atHead: firstMigrationContract === space.headRef.hash }).toEqual({
+      kind: 'ok',
+      atHead: false,
+    });
+  });
+
   it('only adds, and provides no invariant, in every migration after the first', () => {
     expect(prismaTablesSpace().migrations[0]?.metadata.from).toBeNull();
     expect(migrationsThatDoMoreThanAdd(prismaTablesSpace().migrations)).toEqual([]);

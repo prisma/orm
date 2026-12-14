@@ -332,8 +332,8 @@ export function makeContract(profileHash: string): MongoContract {
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: {} },
         },

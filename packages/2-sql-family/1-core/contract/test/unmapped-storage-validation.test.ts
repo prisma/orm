@@ -89,7 +89,7 @@ describe('storage no model maps', () => {
 
     expect(() => validateSqlContractFully(contract)).toThrow(
       new ContractValidationError(
-        'Model "__unbound__:User" field "email" has no entry in storage.fields, so no column holds it',
+        'Model "unbound:User" field "email" has no entry in storage.fields, so no column holds it',
         'storage',
       ),
     );
@@ -113,7 +113,7 @@ describe('storage no model maps', () => {
 
     expect(() => validateSqlContractFully(contract)).toThrow(
       new ContractValidationError(
-        'Execution default for column "legacy_key" of table "__unbound__.user" targets a column no field maps; execution defaults are declared on fields. Give the column a database default instead.',
+        'Execution default for column "legacy_key" of table "unbound.user" targets a column no field maps; execution defaults are declared on fields. Give the column a database default instead.',
         'storage',
       ),
     );

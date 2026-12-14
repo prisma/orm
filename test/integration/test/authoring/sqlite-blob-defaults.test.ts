@@ -13,7 +13,7 @@ async function author(attribute: string) {
     };
   }
   const contract = result.value as Contract<SqlStorage>;
-  const columns = contract.storage.namespaces['__unbound__']?.entries['table']?.['Event']?.columns;
+  const columns = contract.storage.namespaces['unbound']?.entries['table']?.['Event']?.columns;
   return { payload: columns?.['payload'] };
 }
 

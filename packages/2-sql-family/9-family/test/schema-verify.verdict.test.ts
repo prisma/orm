@@ -446,7 +446,7 @@ describe('differ verdict — primary keys', () => {
 });
 
 describe('differ verdict — foreign keys', () => {
-  const NS = '__unbound__';
+  const NS = 'unbound';
   const contractWithFk = (actions?: { onDelete?: 'cascade' | 'noAction' }) =>
     createTestContract({
       user: createContractTable(

@@ -11,10 +11,7 @@ import type {
 } from '@internal/framework-components/authoring';
 import { temporalTypeAliases } from '@internal/framework-components/authoring';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import {
-  type ContributedPslDiagnosticCode,
-  UNBOUND_PSL_NAMESPACE_NAME,
-} from '@internal/framework-components/psl-ast';
+import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import type {
   AttributeSpecContext,
   BlockSpecContext,
@@ -947,7 +944,7 @@ export function postgresLowerEntityHandles(
           );
         }
         // Roles are cluster-scoped in Postgres, so they always land in the
-        // `__unbound__` namespace — identical to a PSL `role` block
+        // `unbound` namespace — identical to a PSL `role` block
         // (`lowerRoleFromBlock`) and matching the `PostgresRole` class's own
         // contract. The declaring surface (TS entities vs PSL) does not move
         // the slot.
@@ -981,13 +978,9 @@ export function postgresLowerEntityHandles(
         }
         if (declaredIn !== undefined) {
           const namespaces = [declaredIn, namespaceId].sort();
-          const namespaceNames = namespaces.map((id) =>
-            id === UNBOUND_NAMESPACE_ID ? UNBOUND_PSL_NAMESPACE_NAME : id,
-          );
           throw postgresError(
             'CONTRACT.NAME_DUPLICATE',
-            `defineContract: extension "${extensionHandle.name}" is declared in namespaces ${namespaceNames
-              .sort()
+            `defineContract: extension "${extensionHandle.name}" is declared in namespaces ${namespaces
               .map((name) => `"${name}"`)
               .join(' and ')}; declare it in one namespace only.`,
             { meta: { kind: 'extension', name: extensionHandle.name, namespaces } },

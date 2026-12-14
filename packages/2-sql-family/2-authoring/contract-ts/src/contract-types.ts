@@ -1250,7 +1250,7 @@ type BuiltDomain<Definition> =
   BuiltDocumentScopedTypes<Definition> extends Record<never, never>
     ? Record<never, never>
     : {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly types: BuiltDocumentScopedTypes<Definition>;
         };
       };

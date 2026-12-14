@@ -102,7 +102,7 @@ function interpretMongoPsl(schema: string) {
     sourceId: 'mongo-value-objects.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: scalarTypeConstructors,
@@ -410,7 +410,7 @@ type Metadata {
       ContractField
     >;
 
-    expect(mongoItemFields['meta']!.type).toEqual(valueObjectRef('__unbound__', 'Metadata'));
+    expect(mongoItemFields['meta']!.type).toEqual(valueObjectRef('unbound', 'Metadata'));
     expect(sqlItemFields['meta']!.type).toEqual(valueObjectRef('public', 'Metadata'));
   });
 
@@ -461,7 +461,7 @@ type Address {
     const sqlShipping = valueObjectsAtDefaultNamespace(sqlResult.value)!['ShippingInfo']!
       .fields as Record<string, ContractField>;
 
-    expect(mongoShipping['address']!.type).toEqual(valueObjectRef('__unbound__', 'Address'));
+    expect(mongoShipping['address']!.type).toEqual(valueObjectRef('unbound', 'Address'));
     expect(sqlShipping['address']!.type).toEqual(valueObjectRef('public', 'Address'));
   });
 });

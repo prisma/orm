@@ -6,12 +6,12 @@
   "roots": {
     "events": {
       "model": "Event",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Event": {
             "fields": {
@@ -139,7 +139,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "events": {
@@ -204,7 +204,7 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
@@ -222,7 +222,7 @@
           "ref": {
             "entry": "events",
             "field": "createdOn",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -233,7 +233,7 @@
           "ref": {
             "entry": "events",
             "field": "updatedAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]

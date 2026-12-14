@@ -4,8 +4,8 @@ import type { FieldInputTypes, FieldOutputTypes } from '../fixtures/mysql/genera
 
 describe('a bare Decimal field in the emitted contract', () => {
   test('reads and writes a BigNumber, and Decimal(as: string) decimal text', () => {
-    type Purse = FieldOutputTypes['__unbound__']['Purse'];
-    type PurseInput = FieldInputTypes['__unbound__']['Purse'];
+    type Purse = FieldOutputTypes['unbound']['Purse'];
+    type PurseInput = FieldInputTypes['unbound']['Purse'];
     expectTypeOf<Purse['amount']>().toEqualTypeOf<BigNumber>();
     expectTypeOf<Purse['code']>().toEqualTypeOf<BigNumber>();
     expectTypeOf<PurseInput['amount']>().toEqualTypeOf<BigNumber>();

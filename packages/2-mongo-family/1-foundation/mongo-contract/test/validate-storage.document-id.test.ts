@@ -134,7 +134,7 @@ describe('validateMongoStorage() and the rules every MongoDB contract source fol
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
         message:
-          'Contract storage validation failed:\n- Model "__unbound__:Item" field "_id" has no entry in storage.fields',
+          'Contract storage validation failed:\n- Model "unbound:Item" field "_id" has no entry in storage.fields',
       }),
     );
   });

@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'46a5bd1133794f57ab17c46834b834a034cbddc10e07df71163e082d497d298d'>;
+  StorageHashBase<'0c4d3f84c4490e61fe0165583feb846c897b6c327c1c4b61b1fa55a51b2329bd'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -214,17 +214,17 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Invoice = {
-    id: FieldOutputTypes['__unbound__']['Invoice']['id'];
-    rebate: FieldOutputTypes['__unbound__']['Invoice']['rebate'];
-    total: FieldOutputTypes['__unbound__']['Invoice']['total'];
-    visits: FieldOutputTypes['__unbound__']['Invoice']['visits'];
+    id: FieldOutputTypes['unbound']['Invoice']['id'];
+    rebate: FieldOutputTypes['unbound']['Invoice']['rebate'];
+    total: FieldOutputTypes['unbound']['Invoice']['total'];
+    visits: FieldOutputTypes['unbound']['Invoice']['visits'];
     lines: InvoiceLine[];
     readonly [RelationKeys]?: 'lines';
   };
   export type InvoiceLine = {
-    amount: FieldOutputTypes['__unbound__']['InvoiceLine']['amount'];
-    id: FieldOutputTypes['__unbound__']['InvoiceLine']['id'];
-    invoiceId: FieldOutputTypes['__unbound__']['InvoiceLine']['invoiceId'];
+    amount: FieldOutputTypes['unbound']['InvoiceLine']['amount'];
+    id: FieldOutputTypes['unbound']['InvoiceLine']['id'];
+    invoiceId: FieldOutputTypes['unbound']['InvoiceLine']['invoiceId'];
     invoice: Invoice;
     readonly [RelationKeys]?: 'invoice';
   };
@@ -248,8 +248,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -319,12 +319,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'invoice_line';
                     readonly columns: readonly ['invoice_id'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'invoice';
                     readonly columns: readonly ['id'];
                   };
@@ -342,18 +342,15 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly invoice: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Invoice';
-    };
+    readonly invoice: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Invoice' };
     readonly invoice_line: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'InvoiceLine';
     };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Invoice: {
             readonly fields: {
@@ -377,7 +374,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly lines: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'InvoiceLine';
                 };
                 readonly cardinality: '1:N';
@@ -389,7 +386,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'invoice';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly rebate: { readonly column: 'rebate' };
@@ -416,7 +413,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly invoice: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Invoice';
                 };
                 readonly cardinality: 'N:1';
@@ -429,7 +426,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'invoice_line';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly amount: { readonly column: 'amount' };
                 readonly id: { readonly column: 'id' };

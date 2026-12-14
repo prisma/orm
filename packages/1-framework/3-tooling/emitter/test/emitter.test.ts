@@ -71,21 +71,21 @@ describe('emitter', () => {
       models: {
         Post: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'post',
             fields: { id: { column: 'id' }, authorId: { column: 'author_id' } },
           },
           fields: { id: int, authorId: int },
           relations: {
             author: {
-              to: { namespace: '__unbound__', model: 'User' },
+              to: { namespace: 'unbound', model: 'User' },
               cardinality: 'N:1',
               on: { localFields: ['authorId'], targetFields: ['id'] },
             },
           },
         },
         User: {
-          storage: { namespaceId: '__unbound__', table: 'user', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'user', fields: { id: { column: 'id' } } },
           fields: { id: int },
           relations: {},
         },
@@ -111,7 +111,7 @@ describe('emitter', () => {
     await expect(emit(ir, { codecTypeImports: [] }, mockSqlHook)).rejects.toMatchObject({
       code: 'CONTRACT.RELATION_INVALID',
       message:
-        'Relation "author" on model "__unbound__:Post" is a N:1 relation and must carry a boolean "nullable"',
+        'Relation "author" on model "unbound:Post" is a N:1 relation and must carry a boolean "nullable"',
       meta: { modelName: 'Post', relationName: 'author', reason: 'to-one-nullability-missing' },
     });
   });
@@ -123,7 +123,7 @@ describe('emitter', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: {
                 id: { column: 'id' },
@@ -190,7 +190,7 @@ describe('emitter', () => {
     const ir = createTestContract({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'user', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'user', fields: { id: { column: 'id' } } },
           fields: {
             id: { type: { kind: 'scalar', codecId: 'pg/int4@1' }, nullable: false, many: false },
           },
@@ -321,7 +321,7 @@ describe('emitter', () => {
 
     const result = await emit(ir, options, mockSqlHook);
     expect(result.contractDts).toContain(
-      "export type AddressOutput = ValueObjectOutputTypes['__unbound__']['Address'];",
+      "export type AddressOutput = ValueObjectOutputTypes['unbound']['Address'];",
     );
     expect(result.contractDts).not.toContain('readonly valueObjects:');
   });

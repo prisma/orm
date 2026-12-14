@@ -124,7 +124,7 @@ describe('hand-authored migration (backfill-product-status)', {
       // peer collections (carts, orders, …) that the chain prerequisites
       // would normally create.
       const STORAGE_HASH = '50134e16bc78b848f51f2dc00025eb3b4bbcbee55f402f7d9b71608a1b2d0c65';
-      const UNBOUND_NAMESPACE_ID = '__unbound__' as const;
+      const UNBOUND_NAMESPACE_ID = 'unbound' as const;
       const result = await runner.execute({
         plan: {
           targetId: 'mongo',

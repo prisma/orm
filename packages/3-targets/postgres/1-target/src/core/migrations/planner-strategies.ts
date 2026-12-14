@@ -101,7 +101,7 @@ export function tableAt(
  * namespaces dispatch to their polymorphic `ddlSchemaName` override —
  * named schemas return their own id; the unbound singleton returns
  * `UNBOUND_NAMESPACE_ID`. Legacy single-namespace contracts whose
- * `__unbound__` slot is the framework-default `SqlUnboundNamespace`
+ * `unbound` slot is the framework-default `SqlUnboundNamespace`
  * (rather than the Postgres-aware `PostgresUnboundSchema`) flow the
  * coordinate through unchanged so downstream `qualifyTableName`
  * resolves polymorphically.

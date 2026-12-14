@@ -17,7 +17,7 @@ import type { CodecTypes as SqliteTypes } from '@internal/target-sqlite/codec-ty
 import type { QueryOperationTypes as SqliteTargetQueryOps } from '@internal/target-sqlite/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507'>;
+  StorageHashBase<'739fdda6ebbb590075bafede5d1c4bdeb2072c02da4f2869f9ee630b35ab1f20'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -214,29 +214,29 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Config = {
-    id: FieldOutputTypes['__unbound__']['Config']['id'];
-    policies: FieldOutputTypes['__unbound__']['Config']['policies'];
+    id: FieldOutputTypes['unbound']['Config']['id'];
+    policies: FieldOutputTypes['unbound']['Config']['policies'];
     readonly [RelationKeys]?: never;
   };
   export type Ledger = {
-    createdAt: FieldOutputTypes['__unbound__']['Ledger']['createdAt'];
-    destinationCoreHash: FieldOutputTypes['__unbound__']['Ledger']['destinationCoreHash'];
-    destinationProfileHash: FieldOutputTypes['__unbound__']['Ledger']['destinationProfileHash'];
-    id: FieldOutputTypes['__unbound__']['Ledger']['id'];
-    migrationHash: FieldOutputTypes['__unbound__']['Ledger']['migrationHash'];
-    migrationName: FieldOutputTypes['__unbound__']['Ledger']['migrationName'];
-    operations: FieldOutputTypes['__unbound__']['Ledger']['operations'];
-    originCoreHash: FieldOutputTypes['__unbound__']['Ledger']['originCoreHash'];
-    originProfileHash: FieldOutputTypes['__unbound__']['Ledger']['originProfileHash'];
-    space: FieldOutputTypes['__unbound__']['Ledger']['space'];
+    createdAt: FieldOutputTypes['unbound']['Ledger']['createdAt'];
+    destinationCoreHash: FieldOutputTypes['unbound']['Ledger']['destinationCoreHash'];
+    destinationProfileHash: FieldOutputTypes['unbound']['Ledger']['destinationProfileHash'];
+    id: FieldOutputTypes['unbound']['Ledger']['id'];
+    migrationHash: FieldOutputTypes['unbound']['Ledger']['migrationHash'];
+    migrationName: FieldOutputTypes['unbound']['Ledger']['migrationName'];
+    operations: FieldOutputTypes['unbound']['Ledger']['operations'];
+    originCoreHash: FieldOutputTypes['unbound']['Ledger']['originCoreHash'];
+    originProfileHash: FieldOutputTypes['unbound']['Ledger']['originProfileHash'];
+    space: FieldOutputTypes['unbound']['Ledger']['space'];
     readonly [RelationKeys]?: never;
   };
   export type Signature = {
-    coreHash: FieldOutputTypes['__unbound__']['Signature']['coreHash'];
-    invariants: FieldOutputTypes['__unbound__']['Signature']['invariants'];
-    profileHash: FieldOutputTypes['__unbound__']['Signature']['profileHash'];
-    signedAt: FieldOutputTypes['__unbound__']['Signature']['signedAt'];
-    space: FieldOutputTypes['__unbound__']['Signature']['space'];
+    coreHash: FieldOutputTypes['unbound']['Signature']['coreHash'];
+    invariants: FieldOutputTypes['unbound']['Signature']['invariants'];
+    profileHash: FieldOutputTypes['unbound']['Signature']['profileHash'];
+    signedAt: FieldOutputTypes['unbound']['Signature']['signedAt'];
+    space: FieldOutputTypes['unbound']['Signature']['space'];
     readonly [RelationKeys]?: never;
   };
 }
@@ -260,8 +260,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -421,21 +421,21 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly prisma_config: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Config';
     };
     readonly prisma_ledger: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Ledger';
     };
     readonly prisma_signatures: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Signature';
     };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Config: {
             readonly fields: {
@@ -451,7 +451,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'prisma_config';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly policies: { readonly column: 'policies' };
@@ -507,7 +507,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'prisma_ledger';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly destinationCoreHash: { readonly column: 'destination_core_hash' };
@@ -551,7 +551,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'prisma_signatures';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly coreHash: { readonly column: 'core_hash' };
                 readonly invariants: { readonly column: 'invariants' };

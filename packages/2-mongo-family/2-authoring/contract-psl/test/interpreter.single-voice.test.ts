@@ -119,7 +119,7 @@ model Item {
         type: {
           kind: 'valueObject',
           plane: 'storage',
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           entityKind: 'valueObject',
           entityName: 'String',
         },

@@ -41,7 +41,7 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: Object.fromEntries(Object.keys(properties).map((field) => [field, {}])),
@@ -60,8 +60,8 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {

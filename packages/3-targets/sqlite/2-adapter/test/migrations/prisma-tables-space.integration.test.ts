@@ -14,7 +14,8 @@ import {
 
 const contractSpace = sqliteTargetDescriptor.contractSpace!;
 const headHash = contractSpace.headRef.hash;
-const firstMigration = contractSpace.migrations[0]!.dirName;
+const firstMigration = contractSpace.migrations[0]!;
+const migrationNames = contractSpace.migrations.map((migration) => migration.dirName);
 
 const migrateOnly = {
   change: ['migrate'],
@@ -121,7 +122,33 @@ describe("applying the SQLite target's _prisma contract space", {
       tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
       signatures: [{ space: '_prisma', core_hash: headHash, invariants: '[]' }],
       config: [],
-      ledger: [{ space: '_prisma', migration_name: firstMigration }],
+      ledger: migrationNames.map((name) => ({ space: '_prisma', migration_name: name })),
+    });
+  });
+
+  it('brings a database at the contract of its first migration, as 8.0.0-rc.27 and rc.28 left it, to its head', async () => {
+    const driver = await emptyDatabase();
+    (await apply(driver)).assertOk();
+    driver.db
+      .prepare("UPDATE prisma_signatures SET core_hash = ? WHERE space = '_prisma'")
+      .run(firstMigration.metadata.to);
+    driver.db
+      .prepare("DELETE FROM prisma_ledger WHERE space = '_prisma' AND migration_name <> ?")
+      .run(firstMigration.dirName);
+
+    const result = await apply(driver);
+
+    expect({
+      outcome: result.ok && result.value.outcome,
+      signatures: rows(driver, "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'"),
+      ledger: rows(
+        driver,
+        "SELECT migration_name FROM prisma_ledger WHERE space = '_prisma' ORDER BY id",
+      ),
+    }).toEqual({
+      outcome: 'applied',
+      signatures: [{ core_hash: headHash }],
+      ledger: migrationNames.map((name) => ({ migration_name: name })),
     });
   });
 
@@ -164,9 +191,9 @@ describe("applying the SQLite target's _prisma contract space", {
           ),
         })),
         config: after.config,
-        ledger: after.ledger.slice(0, -1),
+        ledger: after.ledger.slice(0, -migrationNames.length),
         ownLedger: after.ledger
-          .slice(-1)
+          .slice(-migrationNames.length)
           .map((row) => [
             (row as Record<string, unknown>)['space'],
             (row as Record<string, unknown>)['migration_name'],
@@ -198,7 +225,7 @@ describe("applying the SQLite target's _prisma contract space", {
         ],
         config: [{ id: 1, policies: JSON.stringify(migrateOnly) }],
         ledger: ledgerBefore,
-        ownLedger: [['_prisma', firstMigration]],
+        ownLedger: migrationNames.map((name) => ['_prisma', name]),
       });
       await expect(familyInstance.readDatabaseConfig({ driver })).resolves.toEqual({
         policies: migrateOnly,

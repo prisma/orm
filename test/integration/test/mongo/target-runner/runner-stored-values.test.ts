@@ -62,8 +62,8 @@ const contract = {
   storage: {
     storageHash: 'dest',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'mongo-namespace',
         entries: { collection: { users: new MongoCollection({}) } },
       },

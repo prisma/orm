@@ -28,7 +28,7 @@ describe('MongoContractView', () => {
     expect(view.collection.users).toBe(rawCollections['users']);
   });
 
-  it('view.namespace.__unbound__ reaches the default namespace by id', () => {
+  it('view.namespace.unbound reaches the default namespace by id', () => {
     const view = MongoContractView.from(contract);
     expect(view.namespace[UNBOUND_NAMESPACE_ID].collection.tasks).toBe(view.collection.tasks);
   });

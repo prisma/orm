@@ -142,7 +142,7 @@ describe('to-one relation nullability on deserialization', () => {
       authorIdColumn: 'missing',
     });
     expect(() => hydratedAuthor(json)).toThrow(
-      'Relation "author" on model "__unbound__:Post" joins on "authorId", which is not a field of model "__unbound__:Post"',
+      'Relation "author" on model "unbound:Post" joins on "authorId", which is not a field of model "unbound:Post"',
     );
   });
 

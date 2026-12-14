@@ -6,24 +6,24 @@
   "roots": {
     "CreatedAt": {
       "model": "CreatedAt",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "TimestampBothPhases": {
       "model": "TimestampBothPhases",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "TimestampOnUpdate": {
       "model": "TimestampOnUpdate",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "UpdatedAt": {
       "model": "UpdatedAt",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "CreatedAt": {
             "fields": {
@@ -151,7 +151,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "CreatedAt": {
@@ -240,7 +240,7 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
@@ -258,7 +258,7 @@
           "ref": {
             "entry": "CreatedAt",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -273,7 +273,7 @@
           "ref": {
             "entry": "TimestampBothPhases",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -284,7 +284,7 @@
           "ref": {
             "entry": "TimestampOnUpdate",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -299,7 +299,7 @@
           "ref": {
             "entry": "UpdatedAt",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]

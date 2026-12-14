@@ -13,7 +13,7 @@ import {
 } from '../src/mongo-execution-stack';
 import { testContract } from './mongo-middleware-fixtures';
 
-const NS = '__unbound__';
+const NS = 'unbound';
 
 const textType = dataType('test/text', { read: (json) => readJsonString('test/text', json) });
 

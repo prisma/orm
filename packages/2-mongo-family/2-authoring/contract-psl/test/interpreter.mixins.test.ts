@@ -57,7 +57,7 @@ describe('a schema that uses a model mixin', () => {
 
     expect(contract).toEqual(contractOf(inline));
     expect(
-      Object.keys(contract.domain.namespaces['__unbound__']?.models['User']?.fields ?? {}),
+      Object.keys(contract.domain.namespaces['unbound']?.models['User']?.fields ?? {}),
     ).toEqual(expect.arrayContaining(['createdAt', 'label']));
   });
 });

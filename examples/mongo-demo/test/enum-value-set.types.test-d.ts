@@ -17,13 +17,13 @@ const ROLE_UNION = ['admin', 'author', 'reader'] as const;
 type RoleUnion = (typeof ROLE_UNION)[number];
 
 // Emit side: the emitted FieldOutputTypes narrows the enum field to the value union.
-type EmittedRole = FieldOutputTypes['__unbound__']['User']['role'];
+type EmittedRole = FieldOutputTypes['unbound']['User']['role'];
 
 // Emit side (consumer): the ORM read row derives the same union from the emitted contract.
 type OrmRole = DefaultModelRow<Contract, 'User'>['role'];
 
 // No-emit side: the value union carried by the domain enum (`typeof contract`, via db.enums).
-type NoEmitRoleValues = EnumValues<NamespacedEnums<Contract>['__unbound__']['UserRole']>;
+type NoEmitRoleValues = EnumValues<NamespacedEnums<Contract>['unbound']['UserRole']>;
 
 test('emit: FieldOutputTypes types the enum field as the value union, not string', () => {
   expectTypeOf<EmittedRole>().toEqualTypeOf<RoleUnion>();

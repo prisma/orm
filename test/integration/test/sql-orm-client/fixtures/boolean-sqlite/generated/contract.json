@@ -6,16 +6,16 @@
   "roots": {
     "account": {
       "model": "Account",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "membership": {
       "model": "Membership",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Account": {
             "fields": {
@@ -54,7 +54,7 @@
                 },
                 "to": {
                   "model": "Membership",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -70,7 +70,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "account"
             }
           },
@@ -112,7 +112,7 @@
                 },
                 "to": {
                   "model": "Account",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -128,7 +128,7 @@
                   "column": "owner"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "membership"
             }
           }
@@ -138,7 +138,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "account": {
@@ -199,14 +199,14 @@
                     "columns": [
                       "account_id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "membership"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "account"
                   }
                 }
@@ -230,10 +230,10 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "c1219865ff4a58020a07d442ced1f19e42a39f828924406c44350214f5766493"
+    "storageHash": "47f4478e09f4cc2691104c375697b5794b8d1026ff482471b481e0c9a01c50ce"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

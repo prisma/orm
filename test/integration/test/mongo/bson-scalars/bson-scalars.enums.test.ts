@@ -4,8 +4,7 @@ import { timeouts, withMongoPort } from '../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-type Role =
-  Contract['domain']['namespaces']['__unbound__']['enum']['Role']['members'][number]['value'];
+type Role = Contract['domain']['namespaces']['unbound']['enum']['Role']['members'][number]['value'];
 
 function untypedRole(value: string): Role {
   return value as Role;

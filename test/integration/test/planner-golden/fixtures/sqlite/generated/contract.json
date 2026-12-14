@@ -6,12 +6,12 @@
   "roots": {
     "scalar": {
       "model": "Scalar",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Scalar": {
             "fields": {
@@ -189,7 +189,7 @@
                   "column": "varcharLength"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "scalar"
             }
           }
@@ -199,7 +199,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "scalar": {
@@ -309,10 +309,10 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "0afbfa94eb2fe381f6119a2dfefe35ae9a30208ded673025846bc15497a032ad"
+    "storageHash": "4d5ef74a3fa78f2a2bf57a5e97ab36bc17ed37523c15fecc1b0e44eef35fb1a9"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

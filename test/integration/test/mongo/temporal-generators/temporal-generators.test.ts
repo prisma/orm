@@ -110,6 +110,6 @@ describe('Mongo date generators from PSL and TS', () => {
     expectTypeOf<Refs['field']>().toEqualTypeOf<
       'createdAt' | 'touchedAt' | 'updatedAt' | 'updated_at'
     >();
-    expectTypeOf<Refs['namespace']>().toEqualTypeOf<'__unbound__'>();
+    expectTypeOf<Refs['namespace']>().toEqualTypeOf<'unbound'>();
   });
 });

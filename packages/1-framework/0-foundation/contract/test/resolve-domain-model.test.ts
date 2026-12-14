@@ -46,7 +46,7 @@ describe('resolveDomainModel', () => {
 
     const resolved = resolveDomainModel(domain, 'User');
 
-    expect(resolved?.namespaceId).toBe('__unbound__');
+    expect(resolved?.namespaceId).toBe('unbound');
     expect(resolved?.model).toBe(user);
   });
 

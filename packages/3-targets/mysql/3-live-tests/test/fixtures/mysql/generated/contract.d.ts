@@ -17,7 +17,7 @@ import type {
 } from '@internal/mysql/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'9f19ad0bb06adf0b484204667d0c1e6506c655622252c4e8f15357b613df6d40'>;
+  StorageHashBase<'c8a2e450c5cc1d4ee2f46d9c91b1984c18972fdf9039eb85edb31bb26ecbaa20'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'36473b56ac1d47fe6097dab19b41f3fa8106ebdf7761f2d82c2a34450b908961'>;
@@ -199,7 +199,7 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
 type ParameterizedOutputTypeFunctions = never;
 
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly Task: {
         readonly type: { readonly output: 'bug' | 'feature'; readonly input: 'bug' | 'feature' };
@@ -227,7 +227,7 @@ export type FieldInputTypes = FieldTypesFromDomain<
   ContractBase['storage']['namespaces']
 >;
 type ColumnTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Task: {
       readonly type: { readonly output: 'bug' | 'feature'; readonly input: 'bug' | 'feature' };
     };
@@ -253,132 +253,132 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Account = {
-    id: FieldOutputTypes['__unbound__']['Account']['id'];
-    name: FieldOutputTypes['__unbound__']['Account']['name'];
+    id: FieldOutputTypes['unbound']['Account']['id'];
+    name: FieldOutputTypes['unbound']['Account']['name'];
     events: Event[];
     readonly [RelationKeys]?: 'events';
   };
   export type Author = {
-    id: FieldOutputTypes['__unbound__']['Author']['id'];
+    id: FieldOutputTypes['unbound']['Author']['id'];
     notes: Note[];
     readonly [RelationKeys]?: 'notes';
   };
   export type Bug = {
-    id: FieldOutputTypes['__unbound__']['Task']['id'];
-    parentId: FieldOutputTypes['__unbound__']['Task']['parentId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    id: FieldOutputTypes['unbound']['Task']['id'];
+    parentId: FieldOutputTypes['unbound']['Task']['parentId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'bug';
-    severity: FieldOutputTypes['__unbound__']['Bug']['severity'];
+    severity: FieldOutputTypes['unbound']['Bug']['severity'];
     parent: AnyTask | null;
     subtasks: AnyTask[];
     readonly [RelationKeys]?: 'parent' | 'subtasks';
   };
   export type Counter = {
-    big: FieldOutputTypes['__unbound__']['Counter']['big'];
-    id: FieldOutputTypes['__unbound__']['Counter']['id'];
+    big: FieldOutputTypes['unbound']['Counter']['big'];
+    id: FieldOutputTypes['unbound']['Counter']['id'];
     readonly [RelationKeys]?: never;
   };
   export type Drawer = {
-    id: FieldOutputTypes['__unbound__']['Drawer']['id'];
+    id: FieldOutputTypes['unbound']['Drawer']['id'];
     items: Item[];
     readonly [RelationKeys]?: 'items';
   };
   export type Event = {
-    accountId: FieldOutputTypes['__unbound__']['Event']['accountId'];
-    at: FieldOutputTypes['__unbound__']['Event']['at'];
-    id: FieldOutputTypes['__unbound__']['Event']['id'];
+    accountId: FieldOutputTypes['unbound']['Event']['accountId'];
+    at: FieldOutputTypes['unbound']['Event']['at'];
+    id: FieldOutputTypes['unbound']['Event']['id'];
     account: Account;
     readonly [RelationKeys]?: 'account';
   };
   export type Feature = {
-    id: FieldOutputTypes['__unbound__']['Task']['id'];
-    parentId: FieldOutputTypes['__unbound__']['Task']['parentId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    id: FieldOutputTypes['unbound']['Task']['id'];
+    parentId: FieldOutputTypes['unbound']['Task']['parentId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'feature';
-    priority: FieldOutputTypes['__unbound__']['Feature']['priority'];
+    priority: FieldOutputTypes['unbound']['Feature']['priority'];
     parent: AnyTask | null;
     subtasks: AnyTask[];
     readonly [RelationKeys]?: 'parent' | 'subtasks';
   };
   export type Item = {
-    data: FieldOutputTypes['__unbound__']['Item']['data'];
-    doc: FieldOutputTypes['__unbound__']['Item']['doc'];
-    drawerId: FieldOutputTypes['__unbound__']['Item']['drawerId'];
-    extra: FieldOutputTypes['__unbound__']['Item']['extra'];
-    id: FieldOutputTypes['__unbound__']['Item']['id'];
-    on: FieldOutputTypes['__unbound__']['Item']['on'];
+    data: FieldOutputTypes['unbound']['Item']['data'];
+    doc: FieldOutputTypes['unbound']['Item']['doc'];
+    drawerId: FieldOutputTypes['unbound']['Item']['drawerId'];
+    extra: FieldOutputTypes['unbound']['Item']['extra'];
+    id: FieldOutputTypes['unbound']['Item']['id'];
+    on: FieldOutputTypes['unbound']['Item']['on'];
     drawer: Drawer;
     readonly [RelationKeys]?: 'drawer';
   };
   export type Ledger = {
-    cents: FieldOutputTypes['__unbound__']['Ledger']['cents'];
-    id: FieldOutputTypes['__unbound__']['Ledger']['id'];
-    wide: FieldOutputTypes['__unbound__']['Ledger']['wide'];
+    cents: FieldOutputTypes['unbound']['Ledger']['cents'];
+    id: FieldOutputTypes['unbound']['Ledger']['id'];
+    wide: FieldOutputTypes['unbound']['Ledger']['wide'];
     readonly [RelationKeys]?: never;
   };
   export type Measure = {
-    amount: FieldOutputTypes['__unbound__']['Measure']['amount'];
-    count: FieldOutputTypes['__unbound__']['Measure']['count'];
-    id: FieldOutputTypes['__unbound__']['Measure']['id'];
-    label: FieldOutputTypes['__unbound__']['Measure']['label'];
-    price: FieldOutputTypes['__unbound__']['Measure']['price'];
-    ratio: FieldOutputTypes['__unbound__']['Measure']['ratio'];
-    shelfId: FieldOutputTypes['__unbound__']['Measure']['shelfId'];
+    amount: FieldOutputTypes['unbound']['Measure']['amount'];
+    count: FieldOutputTypes['unbound']['Measure']['count'];
+    id: FieldOutputTypes['unbound']['Measure']['id'];
+    label: FieldOutputTypes['unbound']['Measure']['label'];
+    price: FieldOutputTypes['unbound']['Measure']['price'];
+    ratio: FieldOutputTypes['unbound']['Measure']['ratio'];
+    shelfId: FieldOutputTypes['unbound']['Measure']['shelfId'];
     shelf: Shelf;
     readonly [RelationKeys]?: 'shelf';
   };
   export type Note = {
-    authorId: FieldOutputTypes['__unbound__']['Note']['authorId'];
-    body: FieldOutputTypes['__unbound__']['Note']['body'];
-    id: FieldOutputTypes['__unbound__']['Note']['id'];
-    summary: FieldOutputTypes['__unbound__']['Note']['summary'];
+    authorId: FieldOutputTypes['unbound']['Note']['authorId'];
+    body: FieldOutputTypes['unbound']['Note']['body'];
+    id: FieldOutputTypes['unbound']['Note']['id'];
+    summary: FieldOutputTypes['unbound']['Note']['summary'];
     author: Author;
     readonly [RelationKeys]?: 'author';
   };
   export type Post = {
-    authorId: FieldOutputTypes['__unbound__']['Post']['authorId'];
-    id: FieldOutputTypes['__unbound__']['Post']['id'];
-    title: FieldOutputTypes['__unbound__']['Post']['title'];
+    authorId: FieldOutputTypes['unbound']['Post']['authorId'];
+    id: FieldOutputTypes['unbound']['Post']['id'];
+    title: FieldOutputTypes['unbound']['Post']['title'];
     author: User;
     readonly [RelationKeys]?: 'author';
   };
   export type Purse = {
-    amount: FieldOutputTypes['__unbound__']['Purse']['amount'];
-    code: FieldOutputTypes['__unbound__']['Purse']['code'];
-    id: FieldOutputTypes['__unbound__']['Purse']['id'];
-    printed: FieldOutputTypes['__unbound__']['Purse']['printed'];
-    walletId: FieldOutputTypes['__unbound__']['Purse']['walletId'];
+    amount: FieldOutputTypes['unbound']['Purse']['amount'];
+    code: FieldOutputTypes['unbound']['Purse']['code'];
+    id: FieldOutputTypes['unbound']['Purse']['id'];
+    printed: FieldOutputTypes['unbound']['Purse']['printed'];
+    walletId: FieldOutputTypes['unbound']['Purse']['walletId'];
     wallet: Wallet;
     readonly [RelationKeys]?: 'wallet';
   };
   export type Shelf = {
-    id: FieldOutputTypes['__unbound__']['Shelf']['id'];
+    id: FieldOutputTypes['unbound']['Shelf']['id'];
     measures: Measure[];
     readonly [RelationKeys]?: 'measures';
   };
   export type Task = {
-    id: FieldOutputTypes['__unbound__']['Task']['id'];
-    parentId: FieldOutputTypes['__unbound__']['Task']['parentId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    id: FieldOutputTypes['unbound']['Task']['id'];
+    parentId: FieldOutputTypes['unbound']['Task']['parentId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'bug' | 'feature';
     parent: AnyTask | null;
     subtasks: AnyTask[];
     readonly [RelationKeys]?: 'parent' | 'subtasks';
   };
   export type Tick = {
-    at: FieldOutputTypes['__unbound__']['Tick']['at'];
-    label: FieldOutputTypes['__unbound__']['Tick']['label'];
+    at: FieldOutputTypes['unbound']['Tick']['at'];
+    label: FieldOutputTypes['unbound']['Tick']['label'];
     readonly [RelationKeys]?: never;
   };
   export type User = {
-    email: FieldOutputTypes['__unbound__']['User']['email'];
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    role: FieldOutputTypes['__unbound__']['User']['role'];
+    email: FieldOutputTypes['unbound']['User']['email'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    role: FieldOutputTypes['unbound']['User']['role'];
     posts: Post[];
     readonly [RelationKeys]?: 'posts';
   };
   export type Wallet = {
-    id: FieldOutputTypes['__unbound__']['Wallet']['id'];
+    id: FieldOutputTypes['unbound']['Wallet']['id'];
     purses: Purse[];
     readonly [RelationKeys]?: 'purses';
   };
@@ -420,8 +420,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mysql-namespace';
         readonly entries: {
           readonly table: {
@@ -529,12 +529,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Event';
                     readonly columns: readonly ['accountId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Account';
                     readonly columns: readonly ['id'];
                   };
@@ -562,12 +562,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Feature';
                     readonly columns: readonly ['id'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Task';
                     readonly columns: readonly ['id'];
                   };
@@ -626,12 +626,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Item';
                     readonly columns: readonly ['drawerId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Drawer';
                     readonly columns: readonly ['id'];
                   };
@@ -726,12 +726,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Measure';
                     readonly columns: readonly ['shelfId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Shelf';
                     readonly columns: readonly ['id'];
                   };
@@ -780,12 +780,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Note';
                     readonly columns: readonly ['authorId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Author';
                     readonly columns: readonly ['id'];
                   };
@@ -831,12 +831,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Post';
                     readonly columns: readonly ['authorId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'User';
                     readonly columns: readonly ['id'];
                   };
@@ -892,12 +892,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Purse';
                     readonly columns: readonly ['walletId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Wallet';
                     readonly columns: readonly ['id'];
                   };
@@ -967,12 +967,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Task';
                     readonly columns: readonly ['parentId'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'Task';
                     readonly columns: readonly ['id'];
                   };
@@ -1068,35 +1068,26 @@ type ContractBase = Omit<
   readonly target: 'mysql';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly Account: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Account';
-    };
-    readonly Author: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Author' };
-    readonly Counter: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Counter';
-    };
-    readonly Drawer: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Drawer' };
-    readonly Event: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Event' };
-    readonly Item: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Item' };
-    readonly Ledger: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Ledger' };
-    readonly Measure: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Measure';
-    };
-    readonly Note: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Note' };
-    readonly Post: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
-    readonly Purse: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Purse' };
-    readonly Shelf: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Shelf' };
-    readonly Task: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
-    readonly Tick: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Tick' };
-    readonly User: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
-    readonly Wallet: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Wallet' };
+    readonly Account: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Account' };
+    readonly Author: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Author' };
+    readonly Counter: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Counter' };
+    readonly Drawer: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Drawer' };
+    readonly Event: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
+    readonly Item: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Item' };
+    readonly Ledger: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Ledger' };
+    readonly Measure: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Measure' };
+    readonly Note: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Note' };
+    readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
+    readonly Purse: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Purse' };
+    readonly Shelf: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Shelf' };
+    readonly Task: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
+    readonly Tick: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Tick' };
+    readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
+    readonly Wallet: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Wallet' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Account: {
             readonly fields: {
@@ -1116,7 +1107,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly events: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Event';
                 };
                 readonly cardinality: '1:N';
@@ -1128,7 +1119,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Account';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
@@ -1145,7 +1136,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly notes: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Note';
                 };
                 readonly cardinality: '1:N';
@@ -1157,7 +1148,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Author';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly id: { readonly column: 'id' } };
             };
           };
@@ -1175,13 +1166,10 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'Task';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly severity: { readonly column: 'severity' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Task';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
           };
           readonly Counter: {
             readonly fields: {
@@ -1197,7 +1185,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'Counter';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly big: { readonly column: 'big' };
                 readonly id: { readonly column: 'id' };
@@ -1214,7 +1202,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly items: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Item';
                 };
                 readonly cardinality: '1:N';
@@ -1226,7 +1214,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Drawer';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly id: { readonly column: 'id' } };
             };
           };
@@ -1252,7 +1240,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly account: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Account';
                 };
                 readonly cardinality: 'N:1';
@@ -1265,7 +1253,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Event';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly accountId: { readonly column: 'accountId' };
                 readonly at: { readonly column: 'at' };
@@ -1283,13 +1271,10 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'Feature';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly priority: { readonly column: 'priority' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Task';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
           };
           readonly Item: {
             readonly fields: {
@@ -1321,7 +1306,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly drawer: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Drawer';
                 };
                 readonly cardinality: 'N:1';
@@ -1334,7 +1319,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Item';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly data: { readonly column: 'data' };
                 readonly doc: { readonly column: 'doc' };
@@ -1371,7 +1356,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'Ledger';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly cents: { readonly column: 'cents' };
                 readonly id: { readonly column: 'id' };
@@ -1424,7 +1409,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly shelf: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Shelf';
                 };
                 readonly cardinality: 'N:1';
@@ -1437,7 +1422,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Measure';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly amount: { readonly column: 'amount' };
                 readonly count: { readonly column: 'count' };
@@ -1479,7 +1464,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly author: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Author';
                 };
                 readonly cardinality: 'N:1';
@@ -1492,7 +1477,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Note';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly authorId: { readonly column: 'authorId' };
                 readonly body: { readonly column: 'body' };
@@ -1523,7 +1508,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly author: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -1536,7 +1521,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Post';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly authorId: { readonly column: 'authorId' };
                 readonly id: { readonly column: 'id' };
@@ -1582,7 +1567,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly wallet: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Wallet';
                 };
                 readonly cardinality: 'N:1';
@@ -1595,7 +1580,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Purse';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly amount: { readonly column: 'amount' };
                 readonly code: { readonly column: 'code' };
@@ -1615,7 +1600,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly measures: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Measure';
                 };
                 readonly cardinality: '1:N';
@@ -1627,7 +1612,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Shelf';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly id: { readonly column: 'id' } };
             };
           };
@@ -1661,7 +1646,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly parent: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Task';
                 };
                 readonly cardinality: 'N:1';
@@ -1673,7 +1658,7 @@ type ContractBase = Omit<
               };
               readonly subtasks: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Task';
                 };
                 readonly cardinality: '1:N';
@@ -1685,7 +1670,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Task';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly parentId: { readonly column: 'parentId' };
@@ -1695,12 +1680,9 @@ type ContractBase = Omit<
             };
             readonly discriminator: { readonly field: 'type' };
             readonly variants: {
-              readonly bug: {
-                readonly namespace: '__unbound__' & NamespaceId;
-                readonly model: 'Bug';
-              };
+              readonly bug: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Bug' };
               readonly feature: {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'Feature';
               };
             };
@@ -1727,7 +1709,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'Tick';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly at: { readonly column: 'at' };
                 readonly label: { readonly column: 'label' };
@@ -1756,7 +1738,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly posts: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Post';
                 };
                 readonly cardinality: '1:N';
@@ -1768,7 +1750,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'User';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
@@ -1786,7 +1768,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly purses: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Purse';
                 };
                 readonly cardinality: '1:N';
@@ -1798,7 +1780,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'Wallet';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly id: { readonly column: 'id' } };
             };
           };

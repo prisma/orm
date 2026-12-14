@@ -27,7 +27,7 @@ describe('SqliteContractView', () => {
     expect(view.table.users).toBe(rawTables?.users);
   });
 
-  it('view.namespace.__unbound__ reaches the default namespace by id', () => {
+  it('view.namespace.unbound reaches the default namespace by id', () => {
     const view = SqliteContractView.from(contract);
     expect(view.namespace[UNBOUND_NAMESPACE_ID].table.users).toBe(view.table.users);
   });

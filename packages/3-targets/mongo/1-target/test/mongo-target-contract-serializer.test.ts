@@ -88,13 +88,13 @@ describe('MongoTargetContractSerializer', () => {
     expect(contract.storage).toBeInstanceOf(MongoStorage);
   });
 
-  it('default storage carries the __unbound__ singleton namespace', () => {
+  it('default storage carries the unbound singleton namespace', () => {
     const serializer = new MongoTargetContractSerializer();
     const contract = serializer.deserializeContract(
       storedContract(makeSingletonUnboundContractJson()),
     );
 
-    expect(contract.storage.namespaces['__unbound__']).toBe(MongoTargetUnboundDatabase.instance);
+    expect(contract.storage.namespaces['unbound']).toBe(MongoTargetUnboundDatabase.instance);
   });
 
   it('hydrates collections into MongoCollection IR-class instances', () => {

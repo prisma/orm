@@ -55,8 +55,8 @@ function createParamTypesTestContract(
     storage: new SqlStorage({
       storageHash: coreHash('test'),
       namespaces: {
-        __unbound__: createTestSqlNamespace({
-          id: '__unbound__',
+        unbound: createTestSqlNamespace({
+          id: 'unbound',
           entries: {
             table: {
               test: {

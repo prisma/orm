@@ -32,7 +32,7 @@ const testContract: MongoContract = withItsStorageHash({
   roots: { users: crossRef('User') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           User: {
             fields: {
@@ -59,8 +59,8 @@ const testContract: MongoContract = withItsStorageHash({
   },
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {

@@ -739,7 +739,7 @@ function planAddColumn(
   );
   const usesAddColumnCall = columnDef.nullable || columnDef.default !== undefined;
   const opId = usesAddColumnCall
-    ? `column.__unbound__.user.${columnName}`
+    ? `column.unbound.user.${columnName}`
     : `column.user.${columnName}`;
   return getRequiredOperation(operationsPromise, opId);
 }

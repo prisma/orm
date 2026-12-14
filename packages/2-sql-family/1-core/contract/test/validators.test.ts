@@ -648,7 +648,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "author" on model "__unbound__:Post" is nullable but every local FK column is NOT NULL.*"author_id"/,
+              /Relation "author" on model "unbound:Post" is nullable but every local FK column is NOT NULL.*"author_id"/,
             ),
           }),
         );
@@ -660,7 +660,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "author" on model "__unbound__:Post" is required but a local FK column is nullable.*"author_id"/,
+              /Relation "author" on model "unbound:Post" is required but a local FK column is nullable.*"author_id"/,
             ),
           }),
         );
@@ -715,7 +715,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "profile" on model "__unbound__:User" is required but does not own the foreign key/,
+              /Relation "profile" on model "unbound:User" is required but does not own the foreign key/,
             ),
           }),
         );
@@ -732,7 +732,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "profile" on model "__unbound__:User" is required but does not own the foreign key/,
+              /Relation "profile" on model "unbound:User" is required but does not own the foreign key/,
             ),
           }),
         );
@@ -787,7 +787,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "user" on model "__unbound__:Profile" is nullable but every local FK column is NOT NULL.*"user_id"/,
+              /Relation "user" on model "unbound:Profile" is nullable but every local FK column is NOT NULL.*"user_id"/,
             ),
           }),
         );
@@ -865,7 +865,7 @@ describe('SQL contract validators', () => {
           expect.objectContaining({
             phase: 'storage',
             message: expect.stringMatching(
-              /Relation "assetImage" on model "__unbound__:Asset" is required but does not own the foreign key/,
+              /Relation "assetImage" on model "unbound:Asset" is required but does not own the foreign key/,
             ),
           }),
         );
@@ -2541,7 +2541,7 @@ describe('validateSqlContractFully — pre-name-identity index shape', () => {
           },
         },
       },
-      domain: { namespaces: { __unbound__: { models: {} } } },
+      domain: { namespaces: { unbound: { models: {} } } },
       roots: {},
       requiredCapabilities: [],
       extensions: {},

@@ -32,10 +32,10 @@ describe('data contract JSON schema', () => {
     const contract = validSqlContractJson({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               User: {
-                storage: { namespaceId: '__unbound__', table: 'User', fields: {} },
+                storage: { namespaceId: 'unbound', table: 'User', fields: {} },
                 fields: { name: field },
               },
             },
@@ -45,8 +45,8 @@ describe('data contract JSON schema', () => {
       storage: {
         storageHash: 'test',
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: { User: userTable },
               valueObject: { Address: { fields: { city: field } } },
@@ -78,7 +78,7 @@ describe('data contract JSON schema', () => {
           ? {
               models: {
                 User: {
-                  storage: { namespaceId: '__unbound__', table: 'User', fields: {} },
+                  storage: { namespaceId: 'unbound', table: 'User', fields: {} },
                   fields: { tags: { type: text, nullable: false, many } },
                 },
               },
@@ -143,7 +143,7 @@ describe('data contract JSON schema', () => {
                 control: 'managed',
                 valueSet: {
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueSet',
                   entityName: 'user_status',
                 },
@@ -208,8 +208,8 @@ describe('data contract JSON schema', () => {
       storage: {
         storageHash: 'test',
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: { table: {}, valueObject: { Shape: { fields: { either: member } } } },
           },
         },
@@ -224,8 +224,8 @@ describe('data contract JSON schema', () => {
       storage: {
         storageHash: 'test',
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {},
               rls: { User: { kind: 'rls', tableName: 'User', enabled: true } },

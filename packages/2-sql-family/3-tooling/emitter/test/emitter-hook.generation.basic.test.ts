@@ -27,7 +27,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -66,7 +66,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: { id: { column: 'id' } },
             },
@@ -114,7 +114,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: { id: { column: 'id' } },
             },
@@ -148,7 +148,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -547,7 +547,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -594,7 +594,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -635,7 +635,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'nonexistent',
             fields: {
               id: { column: 'id' },
@@ -696,7 +696,7 @@ describe('sql-target-family-hook', () => {
       models: {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: {
               id: { column: 'id' },
@@ -741,7 +741,7 @@ describe('sql-target-family-hook', () => {
       models: {
         Embedding: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'embedding',
             fields: {
               vector: { column: 'vector' },
@@ -952,7 +952,7 @@ describe('sql-target-family-hook', () => {
       models: {
         Tag: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'tags',
             fields: { id: { column: 'id' }, name: { column: 'name' } },
           },
@@ -1022,7 +1022,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: { id: { column: 'id' } },
             },
@@ -1066,10 +1066,10 @@ describe('sql-target-family-hook', () => {
       expect(types).not.toMatch(/export type Address =/);
       // The shared field type generic types each value object from the descriptor it reads.
       expect(types).toContain(
-        'export type AddressOutput = ValueObjectOutputTypes["__unbound__"]["Address"];',
+        'export type AddressOutput = ValueObjectOutputTypes["unbound"]["Address"];',
       );
       expect(types).toContain(
-        'export type AddressInput = ValueObjectInputTypes["__unbound__"]["Address"];',
+        'export type AddressInput = ValueObjectInputTypes["unbound"]["Address"];',
       );
     });
 
@@ -1100,7 +1100,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: {
                 id: { column: 'id' },
@@ -1115,7 +1115,7 @@ describe('sql-target-family-hook', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'Address',
                 },
@@ -1152,7 +1152,7 @@ describe('sql-target-family-hook', () => {
       });
       const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain(
-        'readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "Address" } }',
+        'readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "Address" } }',
       );
     });
 
@@ -1161,7 +1161,7 @@ describe('sql-target-family-hook', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'user',
               fields: {
                 id: { column: 'id' },
@@ -1175,7 +1175,7 @@ describe('sql-target-family-hook', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'Address',
                 },
@@ -1213,7 +1213,7 @@ describe('sql-target-family-hook', () => {
       });
       const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain(
-        'readonly addresses: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "Address" }; readonly many: { readonly elementNullable: false } }',
+        'readonly addresses: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "Address" }; readonly many: { readonly elementNullable: false } }',
       );
     });
 
@@ -1232,7 +1232,7 @@ describe('sql-target-family-hook', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'NavItem',
                 },
@@ -1247,7 +1247,7 @@ describe('sql-target-family-hook', () => {
       expect(types).toContain('export type NavItemOutput =');
       expect(types).toContain('export type NavItemInput =');
       expect(types).toContain(
-        'readonly children: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "NavItem" }; readonly many: { readonly elementNullable: false } }',
+        'readonly children: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "NavItem" }; readonly many: { readonly elementNullable: false } }',
       );
     });
 
@@ -1271,7 +1271,7 @@ describe('sql-target-family-hook', () => {
                 valueSet: {
                   plane: 'storage',
                   entityKind: 'valueSet',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityName: 'Kind',
                 },
               },
@@ -1280,8 +1280,8 @@ describe('sql-target-family-hook', () => {
         },
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {},
                 valueSet: { Kind: { kind: 'valueSet', values: ['home', 'work'] } },
@@ -1300,7 +1300,7 @@ describe('sql-target-family-hook', () => {
         identityCodecLookup,
       );
       expect(types).toContain(
-        'type FieldTypeOverrides = { readonly __unbound__: { readonly valueObjects: { readonly Address: { readonly kind: { readonly output: "home" | "work"; readonly input: "home" | "work" } } } } };',
+        'type FieldTypeOverrides = { readonly unbound: { readonly valueObjects: { readonly Address: { readonly kind: { readonly output: "home" | "work"; readonly input: "home" | "work" } } } } };',
       );
     });
 
@@ -1320,7 +1320,7 @@ describe('sql-target-family-hook', () => {
         'readonly zip: { readonly nullable: true; readonly type: { readonly kind: "scalar"; readonly codecId: "pg/text@1" } }',
       );
       expect(types).toContain(
-        'export type AddressOutput = ValueObjectOutputTypes["__unbound__"]["Address"];',
+        'export type AddressOutput = ValueObjectOutputTypes["unbound"]["Address"];',
       );
     });
   });

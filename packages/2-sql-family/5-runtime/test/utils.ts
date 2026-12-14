@@ -537,13 +537,13 @@ export function createTestContract(
           ...rest['storage'],
           storageHash: storageHashValue,
           namespaces: rest['storage'].namespaces ?? {
-            __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+            unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
           },
         })
       : new SqlStorage({
           storageHash: storageHashValue,
           namespaces: {
-            __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+            unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
           },
         }),
     domain: rest['domain'] ?? applicationDomainOf({ models: rest['models'] ?? {} }),

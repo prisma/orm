@@ -33,7 +33,7 @@ describe('mongoRaw', () => {
     it('throws when root maps to a missing model', () => {
       const badContract = {
         ...ormContractJson,
-        roots: { ghost: { namespace: '__unbound__', model: 'NoSuchModel' } },
+        roots: { ghost: { namespace: 'unbound', model: 'NoSuchModel' } },
       } as unknown as MongoContract;
       const badRaw = mongoRaw({ context: contextOf(badContract) });
       expect(() => badRaw.collection('ghost')).toThrow(

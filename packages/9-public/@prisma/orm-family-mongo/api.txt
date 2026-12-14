@@ -801,7 +801,7 @@
 ./contract: class MongoTimeSeriesCollectionOptions, readonly required property timeField: string
 ./contract: class MongoUnboundNamespace extends NamespaceBase
 ./contract: class MongoUnboundNamespace, readonly required property entries: MongoNamespaceEntries
-./contract: class MongoUnboundNamespace, readonly required property id: "__unbound__"
+./contract: class MongoUnboundNamespace, readonly required property id: "unbound"
 ./contract: class MongoUnboundNamespace, readonly required property kind: string
 ./contract: class MongoUnboundNamespace, static readonly required property instance: MongoUnboundNamespace
 ./contract: class MongoValidator extends IRNodeBase
@@ -822,8 +822,8 @@
 ./contract: const MONGO_INDEX_OPTION_KEYS: readonly ["unique", "sparse", "expireAfterSeconds", "partialFilterExpression", "wildcardProjection", "collation", "weights", "default_language", "language_override"]
 ./contract: const MongoContractSchema: BaseType<unknown, {}>
 ./contract: const StorageValueSetSchema: ObjectType<{ kind: "valueSet"; values: readonly (Record<string, unknown> | boolean | null | number | string | unknown[])[]; }, {}>
-./contract: const defaultMongoDomainNamespaceId: "__unbound__"
-./contract: const defaultMongoStorageNamespaceId: "__unbound__"
+./contract: const defaultMongoDomainNamespaceId: "unbound"
+./contract: const defaultMongoStorageNamespaceId: "unbound"
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
 ./contract: export type RelationNamesOf from @prisma/orm-framework/components/runtime
 ./contract: export type Scalars from @prisma/orm-framework/components/runtime
@@ -1145,8 +1145,8 @@
 ./family/pack: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
 ./family/pack: export default = const mongoFamilyPack: MongoFamilyPack
 ./family/pack: interface MongoFamilyPack extends MongoFamilyPackValue
-./family/runtime: const defaultMongoDomainNamespaceId: "__unbound__"
-./family/runtime: const defaultMongoStorageNamespaceId: "__unbound__"
+./family/runtime: const defaultMongoDomainNamespaceId: "unbound"
+./family/runtime: const defaultMongoStorageNamespaceId: "unbound"
 ./family/runtime: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
 ./family/schema-verify: function collationsMatch(expected: CollationOptions | undefined, live: CollationOptions | undefined): boolean
 ./family/schema-verify: function isDisabledChangeStream(value: undefined | { readonly enabled: boolean; }): boolean
@@ -1187,8 +1187,8 @@
 ./family: class MongoSchemaVerifierBase, readonly required property storage: MongoStorage
 ./family: class MongoSchemaVerifierBase, required method verifySchema(options: SchemaVerifyOptions<TContract, TSchema>): SchemaVerifyResult
 ./family: const MongoContractView: { from<TContract extends MongoContract>(contract: TContract): MongoContractView<TContract>; fromJson<TContract extends MongoContract = MongoContract>(json: unknown): MongoContractView<TContract>; }
-./family: const defaultMongoDomainNamespaceId: "__unbound__"
-./family: const defaultMongoStorageNamespaceId: "__unbound__"
+./family: const defaultMongoDomainNamespaceId: "unbound"
+./family: const defaultMongoStorageNamespaceId: "unbound"
 ./family: const mongoFamilyDescriptor: ControlFamilyDescriptor<'mongo', MongoControlFamilyInstance>
 ./family: const mongoFamilyEntityTypes: AuthoringEntityTypeNamespace
 ./family: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }

@@ -158,7 +158,7 @@ describe('SqlContractSerializer structural validation', () => {
     const input = validSqlContractJson({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'User', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'User', fields: { id: { column: 'id' } } },
           fields: {
             id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false },
           },
@@ -172,11 +172,11 @@ describe('SqlContractSerializer structural validation', () => {
     const input = validSqlContractJson({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'user', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'user', fields: { id: { column: 'id' } } },
           fields: { id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false } },
         },
         Post: {
-          storage: { namespaceId: '__unbound__', table: 'post', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'post', fields: { id: { column: 'id' } } },
           fields: { id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false } },
         },
       },
@@ -207,7 +207,7 @@ describe('SqlContractSerializer structural validation', () => {
     const input = validSqlContractJson({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'User', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'User', fields: { id: { column: 'id' } } },
           fields: { id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false } },
           relations: {
             posts: {
@@ -219,7 +219,7 @@ describe('SqlContractSerializer structural validation', () => {
         },
         Post: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'Post',
             fields: { id: { column: 'id' }, userId: { column: 'userId' } },
           },
@@ -283,7 +283,7 @@ describe('SqlContractSerializer structural validation', () => {
     const input = validSqlContractJson({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'User', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'User', fields: { id: { column: 'id' } } },
           fields: { id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false } },
           relations: {
             posts: {
@@ -295,7 +295,7 @@ describe('SqlContractSerializer structural validation', () => {
         },
         Post: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'Post',
             fields: { id: { column: 'id' }, userId: { column: 'userId' } },
           },

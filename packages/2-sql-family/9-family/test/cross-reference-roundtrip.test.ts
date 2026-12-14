@@ -35,7 +35,7 @@ describe('cross-reference shape round-trip', () => {
             },
           },
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: { kind: { column: 'kind' } },
           },
@@ -43,7 +43,7 @@ describe('cross-reference shape round-trip', () => {
         Post: {
           fields: {},
           relations: {},
-          storage: { namespaceId: '__unbound__', table: 'user', fields: {} },
+          storage: { namespaceId: 'unbound', table: 'user', fields: {} },
           base: baseCrossRef,
         },
       },

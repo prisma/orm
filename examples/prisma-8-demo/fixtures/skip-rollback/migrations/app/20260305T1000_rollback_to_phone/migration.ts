@@ -1,11 +1,11 @@
 #!/usr/bin/env -S node
 import { Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
-import type { Contract as End } from '../../snapshots/11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c/contract';
-import endContract from '../../snapshots/11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c/contract.json' with {
+import type { Contract as Start } from '../../snapshots/0d97a36ea3b21553ca4a634d012821419a9c5cab1e9116203d07cbc14c82924b/contract';
+import startContract from '../../snapshots/0d97a36ea3b21553ca4a634d012821419a9c5cab1e9116203d07cbc14c82924b/contract.json' with {
   type: 'json',
 };
-import type { Contract as Start } from '../../snapshots/052efa1d64d65fcfc3d420eb4565151cdbc6cc00d9710e1471347020330b2e02/contract';
-import startContract from '../../snapshots/052efa1d64d65fcfc3d420eb4565151cdbc6cc00d9710e1471347020330b2e02/contract.json' with {
+import type { Contract as End } from '../../snapshots/d2b91f00c84626cec4d0cdbba224b6a9ed943af723ab1ddda1edf00309f1b80d/contract';
+import endContract from '../../snapshots/d2b91f00c84626cec4d0cdbba224b6a9ed943af723ab1ddda1edf00309f1b80d/contract.json' with {
   type: 'json',
 };
 
@@ -15,8 +15,8 @@ export default class M extends Migration<Start, End> {
 
   override get operations() {
     return [
-      this.dropColumn({ schema: '__unbound__', table: 'user', column: 'bio' }),
-      this.dropColumn({ schema: '__unbound__', table: 'user', column: 'posts' }),
+      this.dropColumn({ schema: 'unbound', table: 'user', column: 'bio' }),
+      this.dropColumn({ schema: 'unbound', table: 'user', column: 'posts' }),
     ];
   }
 }

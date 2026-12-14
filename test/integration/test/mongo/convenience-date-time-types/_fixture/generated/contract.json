@@ -6,12 +6,12 @@
   "roots": {
     "orders": {
       "model": "Order",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Order": {
             "fields": {
@@ -199,7 +199,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "orders": {
@@ -288,14 +288,14 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "bc2304e39804936101ce016a148affc6776779e61a650802243dcb9208c4eb8a"
+    "storageHash": "57609209acc317784c5460b8f8ec8b8f78079cdb4c22052338bcc4841742a36b"
   },
   "execution": {
-    "executionHash": "64f81d7406a2688d27c56fd878296962e3593795c16f4958fd081bf6a596780b",
+    "executionHash": "49b17a8997b247e62af7473a68657ce5afc00086da229149a6119a02b1a63c67",
     "mutations": {
       "defaults": [
         {
@@ -306,7 +306,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -317,7 +317,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtS",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -328,7 +328,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtT",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -339,7 +339,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtTime",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -350,7 +350,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdAtTimeT",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -361,7 +361,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdOn",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -372,7 +372,7 @@
           "ref": {
             "entry": "orders",
             "field": "createdOnT",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]

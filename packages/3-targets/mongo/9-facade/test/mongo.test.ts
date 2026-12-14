@@ -502,7 +502,7 @@ describe('mongo() facade', () => {
     const contractWithEnum = {
       domain: {
         namespaces: {
-          __unbound__: { models: {}, enum: { Role: roleEnum } },
+          unbound: { models: {}, enum: { Role: roleEnum } },
         },
       },
     } as unknown as AnyMongoContract;

@@ -6,12 +6,12 @@
   "roots": {
     "readings": {
       "model": "Reading",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "DoubleLevel": {
             "codecId": "mongo/double@1",
@@ -65,7 +65,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "DoubleLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -85,7 +85,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "Int32Level",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -98,7 +98,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "TextLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -128,7 +128,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "readings": {
@@ -200,11 +200,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "88348186b4ff0586ec4b26d2da4bcb62f6efb300c22b8886bfa5117cc474b21a"
+    "storageHash": "f956e68d8e2c340ab9a91633a3d3ae4484b3bfe41569078cb818e0936b23a7c2"
   },
   "requiredCapabilities": [],
   "extensions": {},

@@ -115,7 +115,7 @@ describe('builder accumulation + contract-schema acceptance', () => {
     models: { Account },
   });
 
-  it('accumulates the enum entity in domain.namespaces[__unbound__].enum', () => {
+  it('accumulates the enum entity in domain.namespaces[unbound].enum', () => {
     const ns = contract.domain.namespaces[UNBOUND_NAMESPACE_ID];
     expect(ns).toBeDefined();
     const enumSlot = (ns as Record<string, unknown>)['enum'] as Record<string, unknown> | undefined;

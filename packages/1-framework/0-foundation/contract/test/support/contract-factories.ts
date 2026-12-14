@@ -30,7 +30,7 @@ const DUMMY_HASH = coreHash('test');
 
 const DEFAULT_FRAMEWORK_STORAGE = { namespaces: {} } as const;
 
-const UNBOUND_NAMESPACE_ID = '__unbound__' as const;
+const UNBOUND_NAMESPACE_ID = 'unbound' as const;
 
 const DEFAULT_SQL_STORAGE = {
   namespaces: {

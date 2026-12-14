@@ -162,7 +162,7 @@ describe('Mongo TS generated field misuse', () => {
     }));
 
     expect({
-      field: contract.domain.namespaces.__unbound__.models.Post.fields.createdAt,
+      field: contract.domain.namespaces.unbound.models.Post.fields.createdAt,
       defaults: contract.execution?.mutations.defaults,
     }).toEqual({
       field: { type: { kind: 'scalar', codecId: 'mongo/date@1' }, nullable: true, many: false },

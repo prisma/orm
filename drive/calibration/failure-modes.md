@@ -1009,7 +1009,7 @@ Per-repo stop conditions beyond the canonical ones:
 
 **Root cause.** The message was written from inside the code that raises it, using the names in scope there. Reviews checked that the message was true and tested, not whether a user could act on it. Six review rounds and an automated reviewer passed the first example; the operator caught it after approving.
 
-**Detection signal.** In the diff's user-facing strings (`summary`, `why`, `fix`, diagnostics, and docs that quote them): a function name used as a noun the user owns ("this X", "its X", "the X of"), or an internal noun (lowering, adapter, component, provider, registry, descriptor, an internal id such as `__unbound__`).
+**Detection signal.** In the diff's user-facing strings (`summary`, `why`, `fix`, diagnostics, and docs that quote them): a function name used as a noun the user owns ("this X", "its X", "the X of"), or an internal noun (lowering, adapter, component, provider, registry, descriptor, an internal id such as `__unspecified__`).
 
 **Mitigation.** Every implementer and reviewer brief for a dispatch that adds or changes a user-facing message says: read each message as a user who has never seen our source; it must say what the user has, what is wrong with it, and what to change. Naming an API inside an instruction ("Import defineContract from X") is fine. If no user action reaches a message, it is an internal error and needs no rewording.
 

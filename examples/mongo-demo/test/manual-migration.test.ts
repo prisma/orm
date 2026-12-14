@@ -94,8 +94,8 @@ describe('planner-generated migration (20260626T1605_add_user_role_enum)', {
           storage: {
             storageHash: '250af57beb0580c2c9562789d5d05ae39bcfabd08b2eca8367f59a70fa724b7d',
             namespaces: {
-              __unbound__: {
-                id: '__unbound__',
+              unbound: {
+                id: 'unbound',
                 kind: 'mongo-namespace' as const,
                 entries: { collection: {} },
               },

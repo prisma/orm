@@ -30,8 +30,8 @@ describe('MongoTargetDatabase', () => {
 });
 
 describe('MongoTargetUnboundDatabase', () => {
-  it('carries id="__unbound__"', () => {
-    expect(MongoTargetUnboundDatabase.instance.id).toBe('__unbound__');
+  it('carries id="unbound"', () => {
+    expect(MongoTargetUnboundDatabase.instance.id).toBe('unbound');
   });
 
   it('carries an empty frozen collections map', () => {

@@ -120,7 +120,7 @@ describe('sqliteCallSubjects', () => {
         operationIndex: 0,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'email',
         },
@@ -131,7 +131,7 @@ describe('sqliteCallSubjects', () => {
         operationIndex: 1,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'bio',
         },

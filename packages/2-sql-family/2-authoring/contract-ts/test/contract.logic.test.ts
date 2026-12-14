@@ -164,7 +164,7 @@ describe('SqlContractSerializer logic validation', () => {
       }),
     };
     expect(() => validateSqlContractFully<Contract<SqlStorage>>(contract)).toThrow(
-      /foreignKey references non-existent table "__unbound__\.NonExistent"/,
+      /foreignKey references non-existent table "unbound\.NonExistent"/,
     );
   });
 
@@ -236,7 +236,7 @@ describe('SqlContractSerializer logic validation', () => {
         models: {
           User: {
             storage: {
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               table: 'User',
               fields: { id: { column: 'id' } },
             },
@@ -266,7 +266,7 @@ describe('SqlContractSerializer logic validation', () => {
     const addPostModel = (contract: Record<string, unknown>) => {
       domainModelsRecord(contract)['Post'] = {
         storage: {
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           table: 'Post',
           fields: { id: { column: 'id' }, userId: { column: 'userId' } },
         },
@@ -294,11 +294,11 @@ describe('SqlContractSerializer logic validation', () => {
       const userModel = domainModelsRecord(contract)['User'] as Record<string, unknown>;
       userModel['storage'] = {
         table: 'MissingTable',
-        namespaceId: '__unbound__',
+        namespaceId: 'unbound',
         fields: { id: { column: 'id' } },
       };
       expect(() => validateSqlContractFully<Contract<SqlStorage>>(contract)).toThrow(
-        /references non-existent table "__unbound__\.MissingTable"/,
+        /references non-existent table "unbound\.MissingTable"/,
       );
     });
 

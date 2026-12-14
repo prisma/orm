@@ -13,7 +13,7 @@ describe('createContract', () => {
     expect(contract.target).toBe('postgres');
     expect(contract.targetFamily).toBe('sql');
     expect(contract.roots).toEqual({});
-    expect(contract.domain.namespaces['__unbound__']?.models).toEqual({});
+    expect(contract.domain.namespaces['unbound']?.models).toEqual({});
     expect(contract.requiredCapabilities).toEqual([]);
     expect(contract.extensions).toEqual({});
     expect(contract.meta).toEqual({});
@@ -100,8 +100,8 @@ describe('createSqlContract', () => {
     const contract = createSqlContract({
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {
                 user: {
@@ -115,7 +115,7 @@ describe('createSqlContract', () => {
         },
       },
     });
-    const unbound = contract.storage.namespaces['__unbound__'];
+    const unbound = contract.storage.namespaces['unbound'];
     expect(unbound).toBeDefined();
     const tables = unbound!.entries['table'] as Record<string, unknown>;
     expect(tables).toHaveProperty('user');

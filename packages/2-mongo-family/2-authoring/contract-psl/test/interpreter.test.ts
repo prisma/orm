@@ -54,7 +54,7 @@ function buildSymbolTableInput(
 ): { documents: readonly DocumentAst[]; symbolTable: SymbolTable; sources: PslSources } {
   const { document, sources } = parse(schema, filename);
   const { symbolTable } = buildSymbolTable({
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     documents: [document],
     sources,
   });
@@ -239,7 +239,7 @@ model Item {
     };
     const context: ContractSourceContext = {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: {},
@@ -257,7 +257,7 @@ model Item {
       resolvedInputs: [],
     };
     const { symbolTable, diagnostics: symbolTableDiagnostics } = buildSymbolTable({
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       documents: input.documents,
       sources: input.sources,
     });
@@ -1345,7 +1345,7 @@ model Item {
             type: {
               kind: 'valueObject',
               plane: 'storage',
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               entityKind: 'valueObject',
               entityName: 'Address',
             },
@@ -1375,7 +1375,7 @@ model Item {
             type: {
               kind: 'valueObject',
               plane: 'storage',
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               entityKind: 'valueObject',
               entityName: 'Address',
             },
@@ -1441,7 +1441,7 @@ model Item {
               type: {
                 kind: 'valueObject',
                 plane: 'storage',
-                namespaceId: '__unbound__',
+                namespaceId: 'unbound',
                 entityKind: 'valueObject',
                 entityName: 'GeoPoint',
               },
@@ -2675,7 +2675,7 @@ model Item {
           type: {
             kind: 'valueObject',
             plane: 'storage',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'valueObject',
             entityName: 'Address',
           },
@@ -2686,7 +2686,7 @@ model Item {
           type: {
             kind: 'valueObject',
             plane: 'storage',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'valueObject',
             entityName: 'Address',
           },
@@ -2846,11 +2846,11 @@ model Item {
 
     it('names a rejected namespace block as it is written', () => {
       const result = interpret(
-        'namespace __unbound__ {\n  model Tenant {\n    id ObjectId @id @map("_id")\n  }\n}\n',
+        'namespace unbound {\n  model Tenant {\n    id ObjectId @id @map("_id")\n  }\n}\n',
       );
 
       expect(result.ok ? [] : result.failure.diagnostics.map(({ message }) => message)).toEqual([
-        'Mongo does not support `namespace __unbound__ { … }` blocks (the database is bound by the connection string; declare models at the document top level instead).',
+        'Mongo does not support `namespace unbound { … }` blocks (the database is bound by the connection string; declare models at the document top level instead).',
       ]);
     });
 

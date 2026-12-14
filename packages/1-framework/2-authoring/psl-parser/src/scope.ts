@@ -5,7 +5,6 @@ import type {
   ContributedTypeScope,
   ContributedTypeSymbol,
 } from './contributed-type-scope';
-import { namespaceIdOfPslName } from './namespace-names';
 import type {
   BlockSymbol,
   CompositeTypeSymbol,
@@ -112,7 +111,7 @@ class DocumentScope extends Scope {
     if (member !== undefined) return member;
     const namedType = namedTypes[name];
     if (namedType !== undefined) return { kind: 'namedType', symbol: namedType };
-    const namespace = namespaces[namespaceIdOfPslName(name)];
+    const namespace = namespaces[name];
     if (namespace !== undefined) return { kind: 'namespace', symbol: namespace };
     return this.parent?.lookup(name);
   }

@@ -99,7 +99,7 @@ describe('mongo emit typing routes through the codec seam (not a raw value print
     // Codec OUTPUT (decoded literals), proving the value flowed through
     // renderValueSetType -> renderValueLiteralFor, not a raw print of the encoded values.
     expect(overridesOf(dts)).toBe(
-      '{ readonly __unbound__: { readonly models: { readonly Item: { readonly level: { readonly output: "low" | "high" | "urgent"; readonly input: "low" | "high" | "urgent" } } } } }',
+      '{ readonly unbound: { readonly models: { readonly Item: { readonly level: { readonly output: "low" | "high" | "urgent"; readonly input: "low" | "high" | "urgent" } } } } }',
     );
   });
 

@@ -101,7 +101,7 @@ function pslToContract(schema: string): MongoContract {
     sourceId: 'mongo-migration-schema.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: scalarTypeConstructors,

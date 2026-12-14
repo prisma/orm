@@ -42,7 +42,7 @@ describe('buildSymbolTable() — the default namespace', () => {
 
   it.each([
     ['public', 'public', 'public'],
-    ['__unbound__', 'unbound', 'unbound'],
+    ['unbound', 'unbound', 'unbound'],
   ])(
     'with default %s, merges the members of "namespace %s" with top-level ones',
     (id, written, name) => {
@@ -83,8 +83,7 @@ describe('buildSymbolTable() — the default namespace', () => {
     ['public', 'type public { value Int }', duplicate('public')],
     ['public', 'policy public {}', duplicate('public')],
     ['public', 'types {\n  public = String\n}', duplicate('public')],
-    ['__unbound__', 'model unbound { id Int }', duplicate('unbound')],
-    ['__unbound__', 'model __unbound__ { id Int }', duplicate('__unbound__')],
+    ['unbound', 'model unbound { id Int }', duplicate('unbound')],
   ])(
     'with default %s, rejects a top-level declaration that takes its name: %j',
     (id, source, message) => {
@@ -130,31 +129,24 @@ describe('buildSymbolTable() — the default namespace', () => {
 });
 
 describe('buildSymbolTable() — the late-bound namespace under another default', () => {
-  it('reads "namespace unbound" and "namespace __unbound__" as one namespace', () => {
+  it('reads "namespace unbound" as the late-bound namespace and "namespace __unbound__" as another', () => {
     const { symbolTable, diagnostics } = build(
       'public',
       'namespace unbound {\n  model A { id Int }\n}\nnamespace __unbound__ {\n  model B { id Int }\n  model A { other Int }\n}',
     );
-    const unbound = symbolTable.namespaces['__unbound__'];
 
-    expect(messages({ symbolTable, diagnostics })).toEqual([
-      `PSL_DUPLICATE_DECLARATION: ${duplicate('A')}`,
-    ]);
-    expect(Object.keys(symbolTable.namespaces)).toEqual(['public', '__unbound__']);
-    expect(unbound).toMatchObject({ id: '__unbound__', name: 'unbound' });
-    expect(unbound?.declarations).toHaveLength(2);
-    expect(Object.keys(unbound?.models ?? {})).toEqual(['A', 'B']);
-    expect(Object.keys(unbound?.models['A']?.fields ?? {})).toEqual(['id']);
+    expect(diagnostics).toEqual([]);
+    expect(Object.keys(symbolTable.namespaces)).toEqual(['public', 'unbound', '__unbound__']);
+    expect(symbolTable.namespaces['unbound']).toMatchObject({ id: 'unbound', name: 'unbound' });
+    expect(Object.keys(symbolTable.namespaces['unbound']?.models ?? {})).toEqual(['A']);
+    expect(Object.keys(symbolTable.namespaces['__unbound__']?.models ?? {})).toEqual(['B', 'A']);
   });
 
   it.each([
-    ['namespace unbound {}\nmodel __unbound__ {}', [duplicate('__unbound__')]],
-    ['model unbound {}\nnamespace __unbound__ {}', [duplicate('__unbound__')]],
-    ['model unbound {}\nmodel __unbound__ {}', []],
-  ])(
-    'takes both spellings at document level only once a block is written: %j',
-    (source, expected) => {
-      expect(build('public', source).diagnostics.map(({ message }) => message)).toEqual(expected);
-    },
-  );
+    ['namespace unbound {}\nmodel unbound {}', [duplicate('unbound')]],
+    ['model unbound {}\nnamespace unbound {}', [duplicate('unbound')]],
+    ['namespace unbound {}\nmodel __unbound__ {}', []],
+  ])('takes the name unbound at document level once: %j', (source, expected) => {
+    expect(build('public', source).diagnostics.map(({ message }) => message)).toEqual(expected);
+  });
 });

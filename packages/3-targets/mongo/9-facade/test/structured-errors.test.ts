@@ -187,7 +187,7 @@ describe('facade lifecycle structured codes', () => {
     });
     mocks.createMongoExecutionContext.mockReturnValue({
       id: 'context',
-      contract: { domain: { namespaces: { __unbound__: {} } } },
+      contract: { domain: { namespaces: { unbound: {} } } },
       codecs: { get: () => undefined },
     });
     mocks.createDriver.mockReturnValue({

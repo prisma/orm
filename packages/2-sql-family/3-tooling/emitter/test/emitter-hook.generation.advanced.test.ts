@@ -85,7 +85,7 @@ describe('sql-target-family-hook', () => {
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).toContain('relations: {');
     expect(types).toContain(
-      'readonly posts: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
+      'readonly posts: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
     );
   });
 
@@ -307,10 +307,10 @@ describe('sql-target-family-hook', () => {
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).not.toContain('export type Relations');
     expect(types).toContain(
-      'readonly posts: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
+      'readonly posts: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["userId"] } }',
     );
     expect(types).toContain(
-      'readonly comments: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Comment" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["authorId"] } }',
+      'readonly comments: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Comment" }; readonly cardinality: "1:N"; readonly on: { readonly localFields: readonly ["id"]; readonly targetFields: readonly ["authorId"] } }',
     );
   });
 
@@ -537,7 +537,7 @@ describe('sql-target-family-hook', () => {
 
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).toContain(
-      'readonly partialRel: { readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" } }',
+      'readonly partialRel: { readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" } }',
     );
   });
 

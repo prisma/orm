@@ -75,21 +75,6 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
-        "entries": {
-          "role": {
-            "app_role": {
-              "control": "external",
-              "kind": "role",
-              "name": "app_role",
-              "namespaceId": "__unbound__"
-            }
-          },
-          "table": {}
-        },
-        "id": "__unbound__",
-        "kind": "postgres-unbound-schema"
-      },
       "public": {
         "entries": {
           "policy": {
@@ -236,9 +221,24 @@
         },
         "id": "public",
         "kind": "postgres-schema"
+      },
+      "unbound": {
+        "entries": {
+          "role": {
+            "app_role": {
+              "control": "external",
+              "kind": "role",
+              "name": "app_role",
+              "namespaceId": "unbound"
+            }
+          },
+          "table": {}
+        },
+        "id": "unbound",
+        "kind": "postgres-unbound-schema"
       }
     },
-    "storageHash": "543e10548ac52cbd142266d5643cf8e2e4f18c474dce555fbc83c31268583da2"
+    "storageHash": "8f9b67fc7a04a1e32923bc6c4881e3d72c2cb2694441cfa42c175bab6a6d16e1"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

@@ -21,8 +21,8 @@ const contract: Contract<SqlStorage> = createTestContract({
   storageHash: 'target-delegation',
   storage: {
     namespaces: {
-      __unbound__: createTestSqlNamespace({
-        id: '__unbound__',
+      unbound: createTestSqlNamespace({
+        id: 'unbound',
         entries: {
           table: {
             Thing: {
