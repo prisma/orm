@@ -155,7 +155,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
-   * Appends a ledger entry for `space`. Mirrors `MongoControlAdapter.writeLedgerEntry`.
+   * Appends a ledger entry for `space`.
    * The SQL ledger table keys rows by an autoincrement id and partitions reads
    * by `space`, so `entry.edgeId` carries no dedicated column; `from` / `to`
    * land in `origin_core_hash` / `destination_core_hash`.

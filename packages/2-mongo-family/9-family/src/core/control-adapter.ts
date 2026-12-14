@@ -148,7 +148,6 @@ export interface MongoControlAdapter<TTarget extends string = string>
     checkedPolicies: DatabasePolicies | undefined,
   ): Promise<boolean>;
 
-  /** Appends a ledger entry for the given space. */
   /**
    * Writes the ledger entries one run applied in `space`, in order. `startedFrom` is the storage hash the space's signature recorded when the run began, or `null` when it had none. Each entry is written once for its migration, `startedFrom`, and the latest entry that recorded reaching `startedFrom` when the run began, so a run retried after its signature write failed, or two runs at once, record each migration once. A starting point the ledger never recorded reaching, such as no signature or one `db sign` or a hand edit set, records a repeat application of the same migration only once; its operations still ran, and the signature says where the database is.
    */
