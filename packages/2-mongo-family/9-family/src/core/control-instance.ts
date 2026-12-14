@@ -49,7 +49,6 @@ import type { MongoControlExtensionDescriptor } from './control-types';
 import { MongoContractSerializer } from './ir/mongo-contract-serializer';
 import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
-import { errorPrismaCollectionsMissing } from './prisma-collections';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
 
@@ -426,14 +425,6 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
 
     async signSpaces(options): Promise<readonly SpaceSignOutcome[]> {
       const mongoDriver = asMongoDriver(options.driver);
-      const controlAdapter = getControlAdapter();
-      const missing = await controlAdapter.missingPrismaCollections(mongoDriver);
-      if (missing.length > 0) {
-        throw errorPrismaCollectionsMissing({
-          missing,
-          signatureLocation: controlAdapter.signatureLocation,
-        });
-      }
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);

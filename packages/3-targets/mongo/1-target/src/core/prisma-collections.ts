@@ -30,3 +30,9 @@ const RESERVED_COLLECTION_NAMES: ReadonlySet<string> = new Set([
 export function isReservedCollectionName(collection: string): boolean {
   return RESERVED_COLLECTION_NAMES.has(collection);
 }
+
+/** Where messages say the MongoDB target keeps Prisma's own collections, and where the release candidates of Prisma 8 kept them. */
+export const PRISMA_COLLECTIONS_LOCATIONS = {
+  releaseCandidateLocation: `the collection \`${RELEASE_CANDIDATE_COLLECTION_NAME}\``,
+  location: `\`${PRISMA_COLLECTION_NAMES.signatures}\`, \`${PRISMA_COLLECTION_NAMES.config}\` and \`${PRISMA_COLLECTION_NAMES.ledger}\``,
+} as const;

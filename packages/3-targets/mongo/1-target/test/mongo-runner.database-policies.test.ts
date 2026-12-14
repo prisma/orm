@@ -673,3 +673,50 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
     }).toEqual({ prisma: 'applied', app: 'MIGRATION.SCHEMA_VERIFY_FAILED' });
   });
 });
+
+describe("MongoMigrationRunner, an error thrown while the Prisma space's own migration runs", () => {
+  function failingWith(error: unknown, spaceId: string) {
+    const store = new PrismaCollectionsStore();
+    return new MongoMigrationRunner(
+      makeDependencies(store, undefined, async () => {
+        throw error;
+      }),
+    ).execute({
+      plan: { ...makePlan([createCollection('prisma_ledger')], null), spaceId },
+      migrationEdges: [edge(EMPTY_CONTRACT_HASH, DEST, '001_first')],
+      destinationContract: makeContract(),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+      strictVerification: false,
+      executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
+    });
+  }
+
+  it.each([
+    ['a collection another command created first', 48],
+    ['a document another command inserted first', 11000],
+    ['a collection another command dropped', 26],
+  ])('reports %s as a concurrent change', async (_name, code) => {
+    const result = await failingWith(Object.assign(new Error('raced'), { code }), '_prisma');
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      why: expect.stringContaining('Run the command again'),
+    });
+  });
+
+  it('says to run the command again after any other error, since every step skips what an earlier run did', async () => {
+    const result = await failingWith(new Error('connection reset'), '_prisma');
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      why: expect.stringContaining('running the command again finishes it'),
+    });
+  });
+
+  it("leaves an application space's thrown error to the runner's other handling", async () => {
+    await expect(
+      failingWith(Object.assign(new Error('raced'), { code: 48 }), 'app'),
+    ).rejects.toThrow('raced');
+  });
+});

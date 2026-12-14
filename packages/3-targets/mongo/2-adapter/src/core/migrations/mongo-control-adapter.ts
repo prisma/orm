@@ -3,6 +3,7 @@ import {
   errorDatabasePoliciesReadFailed,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
+import { errorPrismaCollectionsMissing } from '@internal/family-mongo/control';
 import type {
   MongoControlAdapter,
   MongoLedgerEntryWrite,
@@ -41,6 +42,7 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import type { MongoValue } from '@internal/mongo-value';
 import {
   PRISMA_COLLECTION_NAMES,
+  PRISMA_COLLECTIONS_LOCATIONS,
   PRISMA_CONFIG_DOCUMENT_ID,
 } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
@@ -156,8 +158,8 @@ function policiesHoldExpr(checkedPolicies: DatabasePolicies): MongoAggExpr {
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
-  readonly signatureLocation = MONGO_SIGNATURE_COLLECTION;
-  readonly databaseConfigLocation = MONGO_DATABASE_CONFIG_LOCATION;
+  readonly signatureLocation: string = MONGO_SIGNATURE_COLLECTION;
+  readonly databaseConfigLocation: string = MONGO_DATABASE_CONFIG_LOCATION;
   readonly #adapter: MongoAdapter;
   readonly #signatures = collection<SignatureDocShape>(PRISMA_COLLECTION_NAMES.signatures);
   readonly #config = collection<ConfigDocShape>(PRISMA_COLLECTION_NAMES.config);
@@ -319,6 +321,14 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       invariants: [...(destination.invariants ?? [])],
       updatedAt: new Date(),
     };
+    const missing = await this.missingPrismaCollections(driver);
+    if (missing.length > 0) {
+      throw errorPrismaCollectionsMissing({
+        missing,
+        locations: PRISMA_COLLECTIONS_LOCATIONS,
+        signatureLocation: this.signatureLocation,
+      });
+    }
     try {
       await this.#execute(driver, this.#signatures.insertOne(document));
       return true;

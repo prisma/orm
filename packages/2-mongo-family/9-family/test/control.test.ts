@@ -450,35 +450,6 @@ describe('createMongoFamilyInstance', () => {
     });
   });
 
-  it("signSpaces() refuses to write when Prisma's own collections are missing, which only the Prisma space's first migration creates", async () => {
-    const writes: string[] = [];
-    const adapter = {
-      missingPrismaCollections: async () => ['prisma_signatures', 'prisma_ledger'],
-      readSignature: async () => null,
-      initSignature: async (_driver: unknown, space: string) => {
-        writes.push(space);
-        return true;
-      },
-    } as unknown as MongoControlAdapter<'mongo'>;
-    const instance = createMongoFamilyInstance(
-      createControlStack({
-        family: mongoFamilyDescriptor,
-        target: stubMongoTargetDescriptor,
-        adapter: stubAdapterDescriptor(adapter),
-      }),
-    );
-    const contract = instance.deserializeContract(mongoContractJson({}));
-    const driver = { targetId: 'mongo' } as Parameters<typeof instance.signSpaces>[0]['driver'];
-
-    await expect(
-      instance.signSpaces({ driver, spaces: [{ space: 'app', contract, expected: null }] }),
-    ).rejects.toMatchObject({
-      code: 'MIGRATION.PRISMA_TABLES_MISSING',
-      message: expect.stringContaining('prisma_signatures and prisma_ledger'),
-    });
-    expect(writes).toEqual([]);
-  });
-
   it('createRunnerDependencies() returns the dependencies the adapter builds for the driver', () => {
     const runnerDeps = {} as MongoRunnerDependencies;
     const driversSeen: unknown[] = [];

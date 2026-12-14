@@ -219,6 +219,23 @@ describe("Prisma's own collections", { timeout: timeouts.databaseOperation }, ()
     expect(await controlAdapter.missingPrismaCollections(driver)).toEqual([]);
   });
 
+  it('refuses to write a first signature while they are missing, so that it creates none of them', async () => {
+    await db.dropCollection('prisma_signatures');
+    await db.dropCollection('prisma_ledger');
+
+    await expect(
+      controlAdapter.initSignature(driver, 'app', { storageHash: 'a', profileHash: 'p' }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.PRISMA_TABLES_MISSING',
+      message:
+        "Prisma's own collections are missing from this database: prisma_signatures and prisma_ledger do not exist.",
+      why: expect.stringContaining('the collection `_prisma_migrations`'),
+    });
+    expect(
+      (await db.listCollections({}, { nameOnly: true }).toArray()).map(({ name }) => name),
+    ).toEqual(['prisma_config']);
+  });
+
   it('names each one missing', async () => {
     await db.dropCollection('prisma_signatures');
     await db.dropCollection('prisma_ledger');
@@ -301,5 +318,44 @@ describe("a release candidate's _prisma_migrations", {
 
     expect(await controlAdapter.readSignature(driver, 'app')).toBeNull();
     expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: undefined });
+  });
+});
+
+describe('a read that the server refuses', () => {
+  const refused = new Error('not authorized on database_config_test to execute command');
+  function failingDriver(options: { readonly listing: boolean }): MongoControlDriver {
+    return {
+      familyId: 'mongo',
+      targetId: 'mongo',
+      execute: async function* () {
+        yield* [];
+        throw refused;
+      },
+      db: {
+        listCollections: () => ({
+          toArray: async () => {
+            if (!options.listing) throw refused;
+            return [];
+          },
+        }),
+      },
+    } as unknown as MongoControlDriver;
+  }
+
+  it.each([
+    ['listing the collections', false],
+    ['reading the documents', true],
+  ])('fails closed when %s is refused', async (_name, listing) => {
+    const driver = failingDriver({ listing });
+
+    await expect(controlAdapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+    });
+    await expect(controlAdapter.readSignature(driver, 'app')).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+    });
+    await expect(controlAdapter.readAllSignatures(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+    });
   });
 });
