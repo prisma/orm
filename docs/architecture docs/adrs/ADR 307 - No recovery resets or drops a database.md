@@ -19,7 +19,7 @@ The commonest case is a database whose signature names a contract that is not in
 → Reconcile the database: prisma db update --to 4b1c…e09a --db <url>
 ```
 
-The error gives the one recovery the database's change policy permits. This database's policy permits `db update`; on one that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
+Here the error gives `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
 
 ## Why
 
