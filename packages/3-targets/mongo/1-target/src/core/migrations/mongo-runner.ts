@@ -291,6 +291,37 @@ function thrownFailure(
 }
 
 /**
+ * The failure for an error thrown while the `_prisma` space's own migration ran. Each of its steps skips what an earlier run did and copies only what an earlier run did not, so running the command again finishes it; an error another command running the same migration at the same time causes is a concurrent change.
+ */
+function prismaSpaceThrownFailure(
+  operation: AnyMongoMigrationOperation,
+  error: unknown,
+): MongoMigrationRunnerFailure {
+  const reason = error instanceof Error ? error.message : String(error);
+  const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined;
+  if (CONCURRENT_PRISMA_SPACE_CODES.has(code)) {
+    return migrationRunnerFailure(
+      'MIGRATION.CONCURRENT_CHANGE',
+      `Operation ${operation.id} failed: ${reason}`,
+      {
+        why: 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice.',
+        meta: { reason: 'prismaSpace', operationId: operation.id },
+        cause: error,
+      },
+    );
+  }
+  return migrationRunnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${operation.id} failed: ${reason}`,
+    {
+      why: 'Fix what the error names, then run the command again. Each step of bringing the records Prisma keeps for itself up to date skips what an earlier run did, and copies only what an earlier run did not, so running the command again finishes it.',
+      meta: { operationId: operation.id },
+      cause: error,
+    },
+  );
+}
+
+/**
  * The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran,
  * when the runner does not recognise the copy: it may have finished, and a re-run copies again
  * unless `skips` and the operation's check shows it ran.
@@ -1485,6 +1516,21 @@ function fieldStoredAt(
 }
 
 const MONGO_DUPLICATE_KEY = 11000;
+const NAMESPACE_NOT_FOUND = 26;
+const NAMESPACE_EXISTS = 48;
+const QUERY_PLAN_KILLED = 175;
+const CURSOR_NOT_FOUND = 43;
+const CURSOR_KILLED = 237;
+
+/** The MongoDB server's codes for what another command bringing Prisma's own collections up to date at the same time causes: a document it inserted first, a collection it created first, and a collection it dropped while this command read it. */
+const CONCURRENT_PRISMA_SPACE_CODES: ReadonlySet<unknown> = new Set([
+  MONGO_DUPLICATE_KEY,
+  NAMESPACE_NOT_FOUND,
+  NAMESPACE_EXISTS,
+  QUERY_PLAN_KILLED,
+  CURSOR_NOT_FOUND,
+  CURSOR_KILLED,
+]);
 
 /** What a user can do about a MongoDB error that stopped a rewrite, when the error says. */
 function rewriteErrorFix(mongoCode: number, reason: string, before: Ran): string | undefined {
@@ -2017,7 +2063,9 @@ export class MongoMigrationRunner {
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw error;
-      if (text === undefined) {
+      if (isPrismaSpace(options.plan.spaceId ?? APP_SPACE_ID) && !isStructuredError(error)) {
+        result = notOk(prismaSpaceThrownFailure(stopped, error));
+      } else if (text === undefined) {
         const copy =
           inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
         if (copy === undefined) throw error;
@@ -2294,6 +2342,18 @@ export class MongoMigrationRunner {
         );
         if (policiesFailure !== undefined) return notOk(policiesFailure);
         wrote();
+        const signatureMoved = await this.signatureMovedAfterPolicies(
+          signatureOps,
+          space,
+          destination.storageHash,
+        );
+        if (signatureMoved !== undefined) return notOk(signatureMoved);
+      } else if (!isNoOp && options.policiesInForce !== undefined) {
+        const policiesMoved = await this.policiesMovedAfterSignature(
+          signatureOps,
+          options.policiesInForce,
+        );
+        if (policiesMoved !== undefined) return notOk(policiesMoved);
       }
     }
 
@@ -2351,6 +2411,52 @@ export class MongoMigrationRunner {
       return signatureChangedFailure(space, expectedFrom, destination);
     }
     return storageHashMovedFailure(space, expectedFrom, found, destination);
+  }
+
+  /**
+   * After a run writes the database's policies: whether the space's signature still records the contract the run left it at. Another command that moved it between this run's check and its write of the policies could not see them, and would have been refused under them, so the run reports a concurrent change; the records written stand.
+   */
+  private async signatureMovedAfterPolicies(
+    signatureOps: ContractSignatureOperations,
+    space: string,
+    expected: string,
+  ): Promise<MongoMigrationRunnerFailure | undefined> {
+    const found = await signatureOps.readSignature(space);
+    if (found?.storageHash === expected) return undefined;
+    return migrationRunnerFailure(
+      'MIGRATION.CONCURRENT_CHANGE',
+      "The contract signature was changed by another process while this run recorded the database's policies.",
+      {
+        why: `This run recorded the database's policies with the signature of space "${space}" at ${expected}, and another process has since moved it to ${found?.storageHash ?? 'nothing'}, under the policies it read before this run changed them. The policies and the signature stand as written. Check the database's state with db verify and migration status before you run anything else.`,
+        meta: {
+          reason: 'storageHash',
+          space,
+          expectedStorageHash: expected,
+          foundStorageHash: found?.storageHash ?? null,
+        },
+      },
+    );
+  }
+
+  /**
+   * After a run writes a signature under the policies it checked and writes no policies itself: whether the database still records those policies. Another command that changed them between this run's check and its write would have refused this run under them, so the run reports a concurrent change; the signature written stands, since the run's operations have already run.
+   */
+  private async policiesMovedAfterSignature(
+    signatureOps: ContractSignatureOperations,
+    checkedPolicies: DatabasePolicies,
+  ): Promise<MongoMigrationRunnerFailure | undefined> {
+    const comparison = compareDatabasePolicies(
+      await signatureOps.readDatabaseConfig(),
+      checkedPolicies,
+    );
+    switch (comparison.kind) {
+      case 'held':
+        return undefined;
+      case 'unreadable':
+        throw policiesCorrupt(signatureOps, comparison.why);
+      case 'moved':
+        return databasePoliciesMovedFailure(checkedPolicies, comparison.found);
+    }
   }
 
   /**

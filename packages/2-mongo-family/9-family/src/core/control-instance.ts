@@ -277,6 +277,29 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     };
   }
 
+  /**
+   * Puts back, while each still holds what this sign wrote, the signatures it moved from an earlier contract, when the policies changed between its check and its writes: under the changed policies it would have been refused. A signature it created has no earlier contract to go back to, and stays.
+   */
+  async function undoUpdatedSignatures(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    outcomes: readonly SpaceSignOutcome[],
+  ): Promise<readonly SpaceSignOutcome[]> {
+    const kept: SpaceSignOutcome[] = [];
+    for (const outcome of outcomes) {
+      if (outcome.status !== 'updated') {
+        kept.push(outcome);
+        continue;
+      }
+      await getControlAdapter().updateSignature(
+        driver,
+        outcome.space,
+        outcome.contract.storageHash,
+        outcome.previous,
+      );
+    }
+    return kept;
+  }
+
   async function databasePoliciesHeld(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     checked: DatabasePolicies,
@@ -420,7 +443,12 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       for (const space of options.spaces) {
         outcomes.push(await signSpace(mongoDriver, space));
       }
-      return outcomes;
+      if (checked === undefined || !outcomes.some(({ status }) => status !== 'conflict')) {
+        return outcomes;
+      }
+      const moved = await databasePoliciesHeld(mongoDriver, checked);
+      if (moved === undefined) return outcomes;
+      return [...(await undoUpdatedSignatures(mongoDriver, outcomes)), moved];
     },
 
     async readSignature(options): Promise<ContractSignatureRecord | null> {

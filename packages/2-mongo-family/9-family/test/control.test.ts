@@ -378,18 +378,35 @@ describe('createMongoFamilyInstance', () => {
       });
     });
 
-    it('signs when the policies change after its check, as if it had signed before the change', async () => {
-      const { instance, contract, driver } = policiesStore({
+    it('puts the application signature back and reports the change when the policies change between its check and its write', async () => {
+      const { instance, contract, driver, contractHashes, writes } = policiesStore({
         policiesAfterCheck: { change: ['reconcile'] },
       });
 
-      const [signature] = await instance.signSpaces({
+      const signatures = await instance.signSpaces({
         driver,
         spaces: [{ space: 'app', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
       });
 
-      expect(signature?.status).toBe('updated');
+      expect({ signatures, writes }).toEqual({
+        signatures: [
+          {
+            status: 'conflict',
+            reason: 'databasePolicies',
+            space: 'app',
+            checked: migrateOnly,
+            comparison: {
+              kind: 'moved',
+              found: { ...DEFAULT_DATABASE_POLICIES, change: ['reconcile'] },
+            },
+          },
+        ],
+        writes: [
+          ['update', 'app', 'old', contractHashes],
+          ['update', 'app', contractHashes.storageHash, expected],
+        ],
+      });
     });
 
     it('signs an extension space without the application space, checking the policies all the same', async () => {

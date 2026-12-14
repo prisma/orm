@@ -375,7 +375,7 @@ describe('MongoMigrationRunner database policies', () => {
     }).toEqual({ storageHash: DEST, config: MIGRATE_ONLY, ledger: ['002_items'] });
   });
 
-  it('writes the signature when the policies move during a run that records none, as if the run had finished first', async () => {
+  it('reports a concurrent change when the policies move between its check and its signature write, leaving the signature it wrote', async () => {
     const store = new PrismaCollectionsStore(signatureAt('start'));
 
     const result = await runSpaces(
@@ -392,10 +392,74 @@ describe('MongoMigrationRunner database policies', () => {
       DEFAULT_DATABASE_POLICIES,
     );
 
-    result.assertOk();
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
+    });
     expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
       storageHash: DEST,
       config: MIGRATE_ONLY,
+    });
+  });
+
+  it('reports a concurrent change when a run that records only the policies finds the signature moved after its write', async () => {
+    const store = new PrismaCollectionsStore(signatureAt(DEST));
+    const dependencies = makeDependencies(store);
+
+    const result = await runSpaces(
+      {
+        ...dependencies,
+        signatureOps: {
+          ...store.ops,
+          recordDatabasePolicies: async (policies, checked) => {
+            const recorded = await store.ops.recordDatabasePolicies(policies, checked);
+            store.signature = signatureAt('moved-by-another-run');
+            return recorded;
+          },
+        },
+      },
+      [
+        {
+          space: 'app',
+          plan: makePlan([], DEST),
+          migrationEdges: [],
+          databasePolicies: MIGRATE_ONLY,
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+    );
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      meta: {
+        reason: 'storageHash',
+        expectedStorageHash: DEST,
+        foundStorageHash: 'moved-by-another-run',
+      },
+    });
+    expect(store.config).toEqual(MIGRATE_ONLY);
+  });
+
+  it('reports no change when nothing moved between the policy write and the signature', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+          databasePolicies: RECONCILE_ONLY,
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+    );
+
+    result.assertOk();
+    expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
+      storageHash: DEST,
+      config: RECONCILE_ONLY,
     });
   });
 
