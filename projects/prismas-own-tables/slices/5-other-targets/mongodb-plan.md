@@ -227,3 +227,13 @@ One pull request from `origin/main`, built in this order, each step with its tes
 6. Removals, API break records, upgrade instructions.
 7. Docs, the plan row and the handover's gaps.
 8. `/drive-code-review`, fixes, manual QA.
+
+## What building changed
+
+Built on 2026-12-14. The plan held; these are the places the code differs from it, and why.
+
+- **Every check of the first migration is a DDL operation**, the document check included, with a query as its source. The runner reports a failed data operation's precheck without the check's description, so a data operation could not name the collection that stopped it; a DDL operation's precheck failure carries the description.
+- **The ledger write takes no `edgeId`**, not only the stored document: nothing read it. `initSignature` takes no policies and returns whether it wrote, so the runner and `db sign` can report a signature another process inserted first as a concurrent change.
+- **`PrismaCollectionName` is not exported.** Nothing outside the target needs the type, and an exported union of names would have to be declared as a value set.
+- **Code that runs the MongoDB runner or signs directly** now has to apply the Prisma space first, as on the SQL targets. The examples' tests do it through the published `applyInstalledContractSpace`; the integration tests create the three collections as the first migration does. The app and extension upgrade instructions say so.
+- **Introspection hides the four names exactly**, since MongoDB compares collection names by case.
