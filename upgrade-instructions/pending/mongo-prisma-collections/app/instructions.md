@@ -7,6 +7,13 @@ changes:
       glob: "**/package.json"
       matches:
         - '"@prisma/orm-mongo"'
+  - id: mongo-check-paths-cross-arrays
+    summary: |
+      On MongoDB, a migration check whose field path passes through an array now looks into the array's elements, as a MongoDB query does, where before it found nothing. Only checks written by hand in a project's `migration.ts` can be affected.
+    detection:
+      glob: "**/migrations/**/ops.json"
+      matches:
+        - '"kind": "field"'
 ---
 
 # Prisma's own collections on MongoDB have new names
@@ -56,15 +63,21 @@ The first command checks what it finds before it changes anything, and stops wit
 
 **Renaming a project's own collection of one of Prisma's names.** A collection no model maps to, one the application creates and uses itself, is renamed by hand: `db.<collection>.renameCollection('<other name>')`, then change the code that names it. The steps below are for a collection a model maps to. The first command stops on such a database before it changes anything there, so a database it stopped on is still as the release the project used before left it. Rename the collection with that release, through a migration, and not by hand: a collection renamed by hand leaves the application's contract signature at a contract whose collection no longer exists, and only `db update` or `db sign` could move it on, which a database whose change policy permits only migrations refuses. Two cases may rename by hand: a project that changes its databases with `db update` and has no migrations, as step 4 says, and a database that records no contract signature for the application, which no Prisma command has signed or migrated, so it has no signature to keep in step.
 
-Before step 1, find out which databases have already moved. A command of this release that reaches several databases, such as a deploy, may move some of them before it stops on another. A database has moved when its collection `prisma_signatures` holds a document whose `_id` is `_prisma`. A moved database holds no project documents under any of Prisma's names, because the move stops before it changes anything when it finds such a collection. Never run the earlier release against a moved database: see the warning about rolling back above. The rename migration of step 3 must not reach a moved database either, since the collection of that name there is Prisma's own and the migration would rename it. So run steps 1 to 4 only against the databases that have not moved. If any database has moved, stop and tell the user which ones, and that the rename migration, once on disk, would run on them at their next `db migrate`; the user decides how those databases skip it before anything is deployed to them.
+Before step 1, find out which databases this release has already moved. A command of this release that reaches several databases, such as a deploy, may move some of them before it stops on another. A database has not moved while its collection `_prisma_migrations` still exists: the earlier release still finds its records there. Once the move has dropped `_prisma_migrations`, the database has moved, even when the command stopped before it wrote the `_prisma` space's signature. To tell, run `prisma db verify --db <url> --json` with this release against each database. On one that has not moved it reports `CONTRACT.PRISMA_SPACE_BEHIND` with `meta.situation` `releaseCandidateSchema`; on one that moved but whose command stopped before the signature it reports the same code with `missingRow`, and on one that finished the move it reports neither. A moved database holds no project documents under any of Prisma's names, because the move stops before it changes anything when it finds such a collection. Never run the earlier release against a moved database: see the warning about rolling back above. If any database has moved, stop before step 3 and tell the user which ones. The rename migration of step 3 would reach them with the next deploy, and there the collection of that name is Prisma's own, which it would rename; the user decides how those databases skip it. If none has moved, run steps 1 to 6 against every database.
 
 1. Keep, or put back, the Prisma release the project used before, and run steps 2 to 4 with it.
 2. Map the model to another collection name in the contract, and emit the contract.
 3. Run `prisma migration plan`. Read the migration: it must rename the collection (`renameCollection`). If it drops the collection or creates a new one instead, stop and tell the user, since applying it would lose the collection's documents.
-4. Apply it to every database the project deploys to that has not moved, with `prisma db migrate`, which a database whose change policy permits only migrations accepts. A project that changes its databases with `db update` and has no migrations runs `prisma db update` instead, and reads its plan the same way.
+4. Apply it to every database the project deploys to with `prisma db migrate`, which a database whose change policy permits only migrations accepts. A project that changes its databases with `db update` and has no migrations runs `prisma db update` instead, and reads its plan the same way.
 5. Upgrade to this release. If the project has migrations and a database may ever be set up from empty, plan a baseline: `prisma migration plan --from @empty --name baseline`. This release creates `prisma_config`, `prisma_signatures` and `prisma_ledger` before the project's migrations run, so an older migration that creates a collection of one of those names would stop on a new database; `db migrate` takes the shortest path from the empty contract, which is the baseline.
 6. Run `prisma db migrate`, or `prisma db update`, as usual.
 
 The baseline provides no invariants. If the ref a new database is migrated to requires invariants, `db migrate` keeps to the older path, which stops on the migration that creates the collection; stop and tell the user, who decides how the project's history should provide those invariants without that migration.
 
 MongoDB commits each command as it runs, so a first command that is interrupted part way leaves part of the move done. Until it has finished, commands that only read report `CONTRACT.PRISMA_SPACE_BEHIND`. Run the command again: it finishes the move and copies no document twice.
+
+## `mongo-check-paths-cross-arrays`
+
+A migration check's filter now follows a field path that meets an array, before its last part, into the array's elements, as a MongoDB query does: `options.pipeline.$lookup.from` reaches the `from` of each `$lookup` stage in a view's pipeline. Before, such a path found nothing, so a comparison on it never held and `$ne` always did. The value at the end of the path is still compared whole: `{ bsonType: 'string' }` does not match `bsonType: ['string', 'null']`.
+
+Look in the project's migrations for checks written by hand: a `precheck` or `postcheck` filter in a `migration.ts`, as opposed to one the planner wrote. For each whose field path passes through an array in the documents it reads, work out whether it now gives another result. A migration's hash covers its operations, so do not edit one; if such a check belongs to a migration that will still run on a database that has not applied it, and its result changes, stop and tell the user, who decides how to replace it. A check in a migration every database has already applied needs nothing.

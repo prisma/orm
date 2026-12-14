@@ -9,7 +9,7 @@ changes:
         - '"@prisma/orm-(?:mongo|family-mongo|target-mongo|adapter-mongo)"'
   - id: mongo-prisma-collections-api-breaks
     summary: |
-      In `@prisma/orm-family-mongo`, `MongoControlAdapter` and `ContractSignatureOperations` gain `missingPrismaCollections` and `recordDatabasePolicies`; `updateSignature` no longer takes the checked policies; `initSignature` takes no policies and returns whether it wrote the signature; `writeLedgerEntry` takes no `edgeId`. `ContractSignatureSwapFailure` loses the kinds `policiesMoved` and `policiesUnreadable`, and `signatureSwapFailure` its third parameter. The MongoDB migration runner, and a direct sign of a MongoDB database, refuse with `MIGRATION.PRISMA_TABLES_MISSING` until Prisma's own collections exist.
+      In `@prisma/orm-family-mongo`, `MongoControlAdapter` and `ContractSignatureOperations` gain `missingPrismaCollections` and `recordDatabasePolicies`; `updateSignature` no longer takes the checked policies; `initSignature` takes no policies and returns whether it wrote the signature; `writeLedgerEntry` takes no `edgeId`. `ContractSignatureSwapFailure` loses the kinds `policiesMoved` and `policiesUnreadable`, and `signatureSwapFailure` its third parameter. `MongoControlAdapter.updateSignature` takes the hashes it compares as one object, and `FilterEvaluator` follows a path through an array into its elements, as MongoDB does. The MongoDB migration runner, and a direct sign of a MongoDB database, refuse with `MIGRATION.PRISMA_TABLES_MISSING` until Prisma's own collections exist.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       contains:
@@ -19,6 +19,8 @@ changes:
         - "ContractSignatureSwapFailure"
         - "policiesMoved"
         - "policiesUnreadable"
+        - "updateSignature"
+        - "FilterEvaluator"
 ---
 
 # Prisma's own collections on MongoDB have new names
@@ -66,5 +68,7 @@ The baseline provides no invariants. If the ref a new database is migrated to in
 ## `mongo-prisma-collections-api-breaks`
 
 - In a class that implements `MongoControlAdapter`, add `missingPrismaCollections(driver)`, which returns the names of Prisma's own collections the database lacks, and `recordDatabasePolicies(driver, policies, checkedPolicies)`, which writes the policies to the database's config and, given `checkedPolicies`, only while the config still holds them, returning whether it wrote. Make `initSignature` take a destination without policies and return `false` when another process wrote the space's signature first. Drop the `checkedPolicies` parameter of `updateSignature`, and the `edgeId` of `writeLedgerEntry`'s entry. Implement `ContractSignatureOperations` the same way, without the driver parameter.
+- `MongoControlAdapter.updateSignature(driver, space, expected, destination)` takes the hashes it compares as one object, `expected: { storageHash, profileHash? }`, where it took `expectedFrom`, the storage hash: pass `{ storageHash: expectedFrom }`. When `expected` gives a profile hash, the swap also requires it. A class that implements the adapter takes the object and compares the profile hash when it is given. `ContractSignatureOperations.updateSignature` is unchanged.
+- `FilterEvaluator`, from `@prisma/orm-target-mongo/target/control`: A migration check's filter now follows a field path that meets an array, before its last part, into the array's elements, as a MongoDB query does: `options.pipeline.$lookup.from` reaches the `from` of each `$lookup` stage in a view's pipeline. Before, such a path found nothing, so a comparison on it never held and `$ne` always did. The value at the end of the path is still compared whole: `{ bsonType: 'string' }` does not match `bsonType: ['string', 'null']`. Code that evaluates its own filters with it, or a test that relied on a path through an array finding nothing, changes accordingly.
 - Code that passed the checked policies to `updateSignature`, or `databasePolicies` on the destination of `initSignature` or `updateSignature`, calls `recordDatabasePolicies` after the signature instead.
 - Code that switched on `ContractSignatureSwapFailure`'s `policiesMoved` or `policiesUnreadable` removes those cases: a signature's swap no longer looks at the policies. Call `signatureSwapFailure(found, expectedStorageHash)` with two arguments.
