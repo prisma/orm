@@ -2212,36 +2212,6 @@
     "reason": "Follows from two changes in this release: a facade import path the file uses is removed, and `db.orm.fragment(...)` moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). It goes once the file imports from published paths and the upgrade instructions change the call."
   },
   {
-    "app": "mongo-demo",
-    "file": "test/crud-lifecycle.test.ts",
-    "line": 53,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"User\", NoIncludes, never>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "mongo-demo",
-    "file": "test/crud-lifecycle.test.ts",
-    "line": 62,
-    "code": "TS2339",
-    "message": "Property 'delete' does not exist on type 'MongoCollection<Contract, \"User\", NoIncludes, never>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "mongo-demo",
-    "file": "test/crud-lifecycle.test.ts",
-    "line": 254,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"User\", NoIncludes, never>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
     "app": "prisma-8-demo",
     "file": "src/orm-client/connect-post-tags.ts",
     "line": 16,
@@ -2382,76 +2352,6 @@
     "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
   },
   {
-    "app": "prisma-8-demo-mariadb",
-    "file": "src/orm-client/products.ts",
-    "line": 21,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"Product\", DefaultModelRow<Contract, \"Product\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "prisma-8-demo-mariadb",
-    "file": "src/orm-client/user-writes.ts",
-    "line": 10,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "prisma-8-demo-mariadb",
-    "file": "src/orm-client/user-writes.ts",
-    "line": 24,
-    "code": "TS2339",
-    "message": "Property 'delete' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "prisma-8-demo-mysql",
-    "file": "src/orm-client/products.ts",
-    "line": 21,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"Product\", DefaultModelRow<Contract, \"Product\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "prisma-8-demo-mysql",
-    "file": "src/orm-client/user-writes.ts",
-    "line": 10,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "prisma-8-demo-mysql",
-    "file": "src/orm-client/user-writes.ts",
-    "line": 24,
-    "code": "TS2339",
-    "message": "Property 'delete' does not exist on type 'Filtered<Collection<Contract, \"User\", DefaultModelRow<Contract, \"User\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "src/orm-client/connect-post-tags.ts",
-    "line": 11,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'Including<Filtered<Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>, { ...; }>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
     "app": "prisma-8-demo-sqlite",
     "file": "src/orm-client/connect-post-tags.ts",
     "line": 12,
@@ -2460,16 +2360,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "src/orm-client/disconnect-post-tags.ts",
-    "line": 10,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'Including<Filtered<Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"__unbound__\">, WithNsId<DefaultCollectionTypeState, \"__unbound__\">>>, { ...; }>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -2494,52 +2384,12 @@
   {
     "app": "retail-store",
     "file": "src/data/carts.ts",
-    "line": 20,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"Cart\", NoIncludes, never>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "retail-store",
-    "file": "src/data/carts.ts",
-    "line": 31,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"Cart\", NoIncludes, never>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "retail-store",
-    "file": "src/data/carts.ts",
     "line": 31,
     "code": "TS7006",
     "message": "Parameter 'u' implicitly has an 'any' type.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "Follows from an update() call on an ORM collection that is now updateFirst(): the parameter of the callback in its data is typed again once the call is renamed as the upgrade instructions say."
-  },
-  {
-    "app": "retail-store",
-    "file": "src/data/orders.ts",
-    "line": 36,
-    "code": "TS2339",
-    "message": "Property 'delete' does not exist on type 'MongoCollection<Contract, \"Order\", NoIncludes, never>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's delete() is now deleteFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
-  },
-  {
-    "app": "retail-store",
-    "file": "src/data/orders.ts",
-    "line": 40,
-    "code": "TS2339",
-    "message": "Property 'update' does not exist on type 'MongoCollection<Contract, \"Order\", NoIncludes, never>'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The ORM's update() is now updateFirst(), on a collection and in a relation callback; the upgrade instructions rename the call."
   },
   {
     "app": "retail-store",
@@ -4569,7 +4419,7 @@
     "message": "Property 'update' does not exist on type 'MongoCollection<Contract, never, NoIncludes, never>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
   },
   {
     "app": "mongo-demo",
@@ -4579,7 +4429,7 @@
     "message": "Property 'delete' does not exist on type 'MongoCollection<Contract, never, NoIncludes, never>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
   },
   {
     "app": "mongo-demo",
@@ -4979,7 +4829,7 @@
     "message": "Property 'update' does not exist on type 'MongoCollection<Contract, never, NoIncludes, never>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
   },
   {
     "app": "mongo-demo",
@@ -7439,7 +7289,7 @@
     "message": "Property 'update' does not exist on type 'MongoCollection<Contract, never, NoIncludes, never>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
   },
   {
     "app": "retail-store",
@@ -7469,7 +7319,7 @@
     "message": "Property 'update' does not exist on type 'MongoCollection<Contract, never, NoIncludes, never>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
   },
   {
     "app": "retail-store",
@@ -7759,7 +7609,7 @@
     "message": "Property 'delete' does not exist on type 'MongoCollection<Contract, never, NoIncludes, never>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
   },
   {
     "app": "retail-store",
@@ -7769,7 +7619,7 @@
     "message": "Property 'update' does not exist on type 'MongoCollection<Contract, never, NoIncludes, never>'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
   },
   {
     "app": "retail-store",
