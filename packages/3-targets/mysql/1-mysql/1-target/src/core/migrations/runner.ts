@@ -68,7 +68,7 @@ import {
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
-import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
+import { reservedTableSummary, reservedTableUses, reservedTableWhy } from './reserved-tables';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -112,7 +112,7 @@ function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Optio
     const [table] = reservedTableUses(space, spaceOptions.destinationContract.storage);
     if (table === undefined) continue;
     throw mysqlError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedTableSummary(table), {
-      why: RESERVED_TABLE_WHY,
+      why: reservedTableWhy(table, undefined),
       meta: { space, table },
     });
   }

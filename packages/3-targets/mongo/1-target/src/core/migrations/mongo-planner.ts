@@ -76,9 +76,10 @@ import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
-  RESERVED_COLLECTION_WHY,
+  reservedCollectionMappedBy,
   reservedCollectionSummary,
   reservedCollectionUses,
+  reservedCollectionWhy,
 } from './reserved-collections';
 
 export type PlanCallsResult =
@@ -287,17 +288,18 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
   }
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
-    const reserved = reservedCollectionUses(
-      options.spaceId ?? APP_SPACE_ID,
-      mongoContractOf(options.contract),
-    );
+    const spaceId = options.spaceId ?? APP_SPACE_ID;
+    const reserved = reservedCollectionUses(spaceId, mongoContractOf(options.contract));
     if (reserved.length > 0) {
       return {
         kind: 'failure',
         conflicts: reserved.map((collection) => ({
           kind: 'unsupportedOperation',
           summary: reservedCollectionSummary(collection),
-          why: RESERVED_COLLECTION_WHY,
+          why: reservedCollectionWhy(
+            collection,
+            reservedCollectionMappedBy(spaceId, collection, options.fromContract),
+          ),
         })),
       };
     }

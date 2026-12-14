@@ -104,7 +104,7 @@ describe("SqliteMigrationRunner and Prisma's own tables", {
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
         message: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
         why: expect.stringMatching(
-          /changed none of the project's \w+\. If a database already has .*the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model/,
+          /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model.*that the application created itself, rename it by hand first/,
         ),
       });
     },

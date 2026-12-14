@@ -40,13 +40,13 @@ function contractWith(collection: string): MongoContract {
   } as unknown as MongoContract;
 }
 
-function plan(collection: string, spaceId: string) {
+function plan(collection: string, spaceId: string, fromContract: MongoContract | null = null) {
   return new MongoMigrationPlanner().plan({
     spaceId,
     contract: contractWith(collection),
     schema: new MongoSchemaIR([], { fromDatabase: true }),
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
-    fromContract: null,
+    fromContract,
     origin: null,
     statements: [],
     frameworkComponents: [],
@@ -65,13 +65,33 @@ describe("collections of Prisma's names in a contract", () => {
             kind: 'unsupportedOperation',
             summary: `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`,
             why: expect.stringMatching(
-              /changed none of the project's \w+\. If a database already has .*the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model/,
+              /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model.*that the application created itself, rename it by hand first/,
             ),
           }),
         ],
       });
     },
   );
+
+  it('the planner sends a collection the starting contract already maps through a migration with the earlier release, and not by hand', () => {
+    const result = plan('prisma_config', 'app', contractWith('prisma_config'));
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toMatch(
+      /The contract the plan starts from already maps a model to collection "prisma_config".*rename it through a migration planned and applied with the Prisma release the project used before/,
+    );
+    expect(why).not.toContain('renameCollection(');
+  });
+
+  it('the planner lets a collection the starting contract does not map be renamed by hand', () => {
+    const result = plan('prisma_config', 'app', contractWith('orders'));
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toMatch(
+      /The contract the plan starts from maps no model to collection "prisma_config", so map the model to another collection name.*db\.prisma_config\.renameCollection\(<new name>\)/,
+    );
+    expect(why).not.toContain('Prisma release the project used before');
+  });
 
   it("the planner plans prisma_config in the Prisma space, whose contract declares Prisma's collections", () => {
     expect(plan('prisma_config', PRISMA_SPACE_ID).kind).toBe('success');

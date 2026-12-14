@@ -250,6 +250,28 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
+  it('sends a table the starting contract already maps, in any letter case, through a migration with the earlier release', () => {
+    const result = plan(
+      contractOf('from', { Prisma_Config: user }),
+      contractOf('to', { prisma_config: user }),
+    );
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toMatch(
+      /already maps a model to table "prisma_config".*rename it through a migration planned and applied with the Prisma release the project used before/,
+    );
+  });
+
+  it('lets a table the starting contract does not map be renamed by hand', () => {
+    const result = plan(
+      contractOf('from', { orders: user }),
+      contractOf('to', { prisma_config: user }),
+    );
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toMatch(/maps no model to table "prisma_config".*RENAME TABLE `prisma_config`/);
+  });
+
   it.each(['prisma_signatures', 'PRISMA_LEDGER', '_prisma_ledger'])(
     'refuses a contract whose model takes the name %s, reserved for Prisma',
     (table) => {
@@ -259,7 +281,7 @@ describe('MysqlMigrationPlanner', () => {
           kind: 'unsupportedOperation',
           summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
           why: expect.stringMatching(
-            /changed none of the project's \w+\. If a database already has .*the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model/,
+            /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model.*that the application created itself, rename it by hand first/,
           ),
           location: { entityKind: 'table', entityName: table },
         }),

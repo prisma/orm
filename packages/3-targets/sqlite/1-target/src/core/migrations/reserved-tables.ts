@@ -20,8 +20,36 @@ export function reservedTableUses(spaceId: string, storage: SqlStorage): readonl
     );
 }
 
+/** Whether `from`, the contract a plan starts from, maps a model of `spaceId` to `table`, as SQLite compares names; `undefined` when the plan has no such contract. */
+export function reservedTableMappedBy(
+  spaceId: string,
+  table: string,
+  from: { readonly storage: SqlStorage } | null,
+): boolean | undefined {
+  if (from === null) return undefined;
+  return reservedTableUses(spaceId, from.storage).some((mapped) =>
+    sqliteIdentifiersCollide(mapped, table),
+  );
+}
+
 export function reservedTableSummary(table: string): string {
   return `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`;
 }
 
-export const RESERVED_TABLE_WHY = `Prisma keeps its own records in the tables ${Object.values(PRISMA_TABLE_NAMES).join(', ')}, and the release candidates of Prisma 8 kept them in ${Object.values(RELEASE_CANDIDATE_TABLE_NAMES).join(' and ')}. A project's own table never takes one of these names, so that Prisma's tables are never mixed with it. This command has changed none of the project's tables. If a database already has a table of that name holding the project's rows, rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, and not by hand, which would leave the contract signature at a table that no longer exists. Otherwise, map the model to another table name in the contract, emit the contract, and run the command again.`;
+/**
+ * Why a contract may not map a model to the table `name`, and what to do instead. `mappedBefore` says whether the contract the plan starts from already maps a model to it, so a database may hold the project's rows there; `undefined` when that is not known.
+ */
+export function reservedTableWhy(name: string, mappedBefore: boolean | undefined): string {
+  const reserved = `Prisma keeps its own records in the tables ${Object.values(PRISMA_TABLE_NAMES).join(', ')}, and the release candidates of Prisma 8 kept them in ${Object.values(RELEASE_CANDIDATE_TABLE_NAMES).join(' and ')}. A project's own table never takes one of these names, so that Prisma's tables are never mixed with it. This command has changed none of the project's tables.`;
+  const throughMigration = `rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, and not by hand, which would leave the contract signature at a table that no longer exists; a database that records no contract signature for the application may have it renamed by hand`;
+  const byHand = `rename it by hand first, with ALTER TABLE "${name}" RENAME TO <new name>`;
+  const remap =
+    'map the model to another table name in the contract, emit the contract, and run the command again';
+  if (mappedBefore === true) {
+    return `${reserved} The contract the plan starts from already maps a model to table "${name}", so a database may hold the project's rows there: ${throughMigration}.`;
+  }
+  if (mappedBefore === false) {
+    return `${reserved} The contract the plan starts from maps no model to table "${name}", so ${remap}. If a database has a table "${name}" that the application created itself, ${byHand}.`;
+  }
+  return `${reserved} If the contract a database is at maps a model to table "${name}", ${throughMigration}. Otherwise, ${remap}; if a database has a table "${name}" that the application created itself, ${byHand}.`;
+}

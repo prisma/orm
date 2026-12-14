@@ -80,7 +80,7 @@ import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { readSqliteOperations } from './read-operations';
-import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
+import { reservedTableSummary, reservedTableUses, reservedTableWhy } from './reserved-tables';
 import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-value-calls';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
@@ -102,7 +102,7 @@ function ensureNoSpaceDeclaresReservedTable(
     const [table] = reservedTableUses(space, spaceOptions.destinationContract.storage);
     if (table === undefined) continue;
     throw sqliteError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedTableSummary(table), {
-      why: RESERVED_TABLE_WHY,
+      why: reservedTableWhy(table, undefined),
       meta: { space, table },
     });
   }

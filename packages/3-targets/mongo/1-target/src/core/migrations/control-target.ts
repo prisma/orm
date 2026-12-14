@@ -47,9 +47,9 @@ import {
 } from './mongo-runner';
 import { MongoTargetSchemaVerifier } from './mongo-target-schema-verifier';
 import {
-  RESERVED_COLLECTION_WHY,
   reservedCollectionSummary,
   reservedCollectionUses,
+  reservedCollectionWhy,
 } from './reserved-collections';
 import { entityNamesDeclaredBy, scopeVerifyResultToSpace } from './scope-verify-result';
 
@@ -116,7 +116,7 @@ function ensureNoSpaceDeclaresReservedCollection(
     throw mongoTargetError(
       'MIGRATION.CONTRACT_SPACE_VIOLATION',
       reservedCollectionSummary(collection),
-      { why: RESERVED_COLLECTION_WHY, meta: { space, collection } },
+      { why: reservedCollectionWhy(collection, undefined), meta: { space, collection } },
     );
   }
 }
