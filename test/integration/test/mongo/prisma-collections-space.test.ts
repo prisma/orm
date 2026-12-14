@@ -607,5 +607,41 @@ describe("applying the MongoDB target's _prisma contract space", {
 
       await expectStopsNaming(`"${RELEASE_CANDIDATE}"`);
     });
+
+    it('on a view that reads from _prisma_migrations in a $lookup nested in its pipeline', async () => {
+      await createReleaseCandidateCollection();
+      await db.collection('events').insertOne({ at: appliedAt });
+      await db.createCollection('event_history', {
+        viewOn: 'events',
+        pipeline: [
+          {
+            $unionWith: {
+              coll: 'events',
+              pipeline: [{ $lookup: { from: RELEASE_CANDIDATE, pipeline: [], as: 'runs' } }],
+            },
+          },
+        ],
+      });
+
+      await expectStopsNaming(`"${RELEASE_CANDIDATE}"`);
+    });
+
+    it('on a ledger entry in _prisma_migrations whose space is an array, which the query $type would take for a string', async () => {
+      await createReleaseCandidateCollection();
+      await db.collection(RELEASE_CANDIDATE).insertOne({
+        _id: new ObjectId(),
+        type: 'ledger',
+        space: ['app'],
+        edgeId: '->x',
+        from: '',
+        to: 'x',
+        migrationName: '002_x',
+        migrationHash: 'x',
+        operations: [],
+        appliedAt,
+      } as Document);
+
+      await expectStopsNaming(`"${RELEASE_CANDIDATE}"`);
+    });
   });
 });

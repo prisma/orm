@@ -44,10 +44,183 @@
               "value": "view"
             },
             {
-              "kind": "field",
-              "field": "options.viewOn",
-              "op": "$eq",
-              "value": "_prisma_migrations"
+              "kind": "or",
+              "exprs": [
+                {
+                  "kind": "field",
+                  "field": "options.viewOn",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                }
+              ]
             }
           ]
         },
@@ -68,13 +241,23 @@
                     {
                       "$and": [
                         {
-                          "type": {
-                            "$exists": false
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$type"
+                              },
+                              ["missing"]
+                            ]
                           }
                         },
                         {
-                          "_id": {
-                            "$type": "string"
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$_id"
+                              },
+                              ["string"]
+                            ]
                           }
                         },
                         {
@@ -83,13 +266,23 @@
                           }
                         },
                         {
-                          "storageHash": {
-                            "$type": "string"
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$storageHash"
+                              },
+                              ["string"]
+                            ]
                           }
                         },
                         {
-                          "profileHash": {
-                            "$type": "string"
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$profileHash"
+                              },
+                              ["string"]
+                            ]
                           }
                         },
                         {
@@ -127,47 +320,105 @@
                           }
                         },
                         {
-                          "$or": [
-                            {
-                              "updatedAt": {
-                                "$exists": false
-                              }
-                            },
-                            {
-                              "updatedAt": {
-                                "$type": "date"
-                              }
-                            }
-                          ]
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$updatedAt"
+                              },
+                              ["missing", "date"]
+                            ]
+                          }
                         }
                       ]
                     },
                     {
-                      "_id": {
-                        "$type": "objectId"
-                      },
-                      "type": "ledger",
-                      "space": {
-                        "$type": "string"
-                      },
-                      "from": {
-                        "$type": "string"
-                      },
-                      "to": {
-                        "$type": "string"
-                      },
-                      "migrationName": {
-                        "$type": "string"
-                      },
-                      "migrationHash": {
-                        "$type": "string"
-                      },
-                      "operations": {
-                        "$type": "array"
-                      },
-                      "appliedAt": {
-                        "$type": "date"
-                      }
+                      "$and": [
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$_id"
+                              },
+                              ["objectId"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$eq": ["$type", "ledger"]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$space"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$from"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$to"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$migrationName"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$migrationHash"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$operations"
+                              },
+                              ["array"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$appliedAt"
+                              },
+                              ["date"]
+                            ]
+                          }
+                        }
+                      ]
                     }
                   ]
                 }
@@ -275,7 +526,7 @@
         "object": "collection \"prisma_ledger\""
       },
       {
-        "description": "Collection \"prisma_signatures\", when it exists, must have a validator that declares \"_id\", \"storageHash\" and \"profileHash\" as strings and \"invariants\" as an array, because Prisma reads its records through those fields, so a collection \"prisma_signatures\" without them is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_signatures.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "description": "Collection \"prisma_signatures\", when it exists, must have a validator that declares \"_id\", \"storageHash\" and \"profileHash\" as strings and \"invariants\" as an array, because Prisma reads its records through those fields, so a collection \"prisma_signatures\" without them is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_signatures.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },
@@ -326,7 +577,7 @@
         "object": "collection \"prisma_signatures\""
       },
       {
-        "description": "Collection \"prisma_config\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_config\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_config.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "description": "Collection \"prisma_config\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_config\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_config.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },
@@ -384,7 +635,7 @@
         "object": "collection \"prisma_config\""
       },
       {
-        "description": "Collection \"prisma_ledger\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_ledger\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_ledger.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "description": "Collection \"prisma_ledger\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_ledger\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_ledger.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
         "source": {
           "kind": "listCollections"
         },

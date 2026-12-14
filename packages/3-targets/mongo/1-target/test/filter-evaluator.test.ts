@@ -279,6 +279,40 @@ describe('FilterEvaluator', () => {
     });
   });
 
+  describe('a path that meets an array', () => {
+    const view = {
+      options: {
+        pipeline: [
+          { $match: { a: 1 } },
+          { $lookup: { from: 'other', pipeline: [{ $unionWith: '_prisma_migrations' }] } },
+        ],
+      },
+    };
+
+    it('continues into each element, as a MongoDB query does', () => {
+      expect({
+        top: evaluate(MongoFieldFilter.eq('options.pipeline.$lookup.from', 'other'), view),
+        nested: evaluate(
+          MongoFieldFilter.eq('options.pipeline.$lookup.pipeline.$unionWith', '_prisma_migrations'),
+          view,
+        ),
+        absent: evaluate(MongoFieldFilter.eq('options.pipeline.$lookup.from', 'missing'), view),
+        exists: evaluate(MongoExistsExpr.exists('options.pipeline.$match'), view),
+      }).toEqual({ top: true, nested: true, absent: false, exists: true });
+    });
+
+    it('holds $ne only when no element equals the value', () => {
+      expect({
+        equal: evaluate(MongoFieldFilter.of('options.pipeline.$lookup.from', '$ne', 'other'), view),
+        unequal: evaluate(MongoFieldFilter.of('options.pipeline.$lookup.from', '$ne', 'x'), view),
+      }).toEqual({ equal: false, unequal: true });
+    });
+
+    it('still compares a whole array at the end of the path', () => {
+      expect(evaluate(MongoFieldFilter.eq('tags', ['a']), { tags: ['a'] })).toBe(true);
+    });
+  });
+
   describe('unsupported operations', () => {
     it('throws for MongoExprFilter', () => {
       const expr = MongoExprFilter.of(new MongoAggLiteral(1));

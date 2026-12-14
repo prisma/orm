@@ -10,9 +10,11 @@ import {
   type MongoMigrationCheck,
   type MongoMigrationPlanOperation,
   MongoNotExpr,
+  MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type { Document, MongoDocument } from '@internal/mongo-value';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 /**
  * The first migration of the `_prisma` contract space: Prisma's own collections `prisma_signatures`, `prisma_config` and `prisma_ledger`.
  *
@@ -24,7 +26,6 @@ import type { Document, MongoDocument } from '@internal/mongo-value';
  *
  * Re-emit `ops.json` and `migration.json` after editing, from `packages/3-targets/mongo/2-adapter`: `pnpm exec tsx ../1-target/migrations/20261214T1200_create_prisma_collections/migration.ts --config prisma-collections.config.ts`.
  */
-import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { Migration, MigrationCLI, rawAggregate } from '../../src/exports/migration';
 
 const RELEASE_CANDIDATE_COLLECTION = '_prisma_migrations';
@@ -104,7 +105,7 @@ const listCollections = new ListCollectionsCommand();
 const named = (name: string): MongoFilterExpr => MongoFieldFilter.eq('name', name);
 
 const projectCollectionRename = (name: string): string =>
-  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.${name}.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.${name}.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the application: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
 
 const noCollection = (
   description: string,
@@ -133,14 +134,19 @@ function checkOperation(
   return { id, label, operationClass: 'additive', precheck, execute: [], postcheck: [] };
 }
 
+/** Whether `field` holds a value of one of `types`, as the aggregation `$type` names them; unlike the query `$type`, an array is of type `array` only, never of the type of its elements. */
+const hasType = (field: string, ...types: readonly string[]): Document => ({
+  $expr: { $in: [{ $type: `$${field}` }, types] },
+});
+
 /** A signature document as every release candidate of Prisma 8 wrote it. */
 const releaseCandidateSignature: Document = {
   $and: [
-    { type: { $exists: false } },
-    { _id: { $type: 'string' } },
+    hasType('type', 'missing'),
+    hasType('_id', 'string'),
     { $expr: { $eq: ['$_id', '$space'] } },
-    { storageHash: { $type: 'string' } },
-    { profileHash: { $type: 'string' } },
+    hasType('storageHash', 'string'),
+    hasType('profileHash', 'string'),
     {
       $expr: {
         $cond: [
@@ -154,22 +160,38 @@ const releaseCandidateSignature: Document = {
         ],
       },
     },
-    { $or: [{ updatedAt: { $exists: false } }, { updatedAt: { $type: 'date' } }] },
+    hasType('updatedAt', 'missing', 'date'),
   ],
 };
 
 /** A ledger document as every release candidate of Prisma 8 wrote it. */
 const releaseCandidateLedgerEntry: Document = {
-  _id: { $type: 'objectId' },
-  type: 'ledger',
-  space: { $type: 'string' },
-  from: { $type: 'string' },
-  to: { $type: 'string' },
-  migrationName: { $type: 'string' },
-  migrationHash: { $type: 'string' },
-  operations: { $type: 'array' },
-  appliedAt: { $type: 'date' },
+  $and: [
+    hasType('_id', 'objectId'),
+    { $expr: { $eq: ['$type', 'ledger'] } },
+    ...['space', 'from', 'to', 'migrationName', 'migrationHash'].map((field) =>
+      hasType(field, 'string'),
+    ),
+    hasType('operations', 'array'),
+    hasType('appliedAt', 'date'),
+  ],
 };
+
+/** The paths of a view's listing at which a pipeline stage names a collection it reads, in its pipeline and in the pipelines of its `$lookup` and `$unionWith` stages, three levels deep. */
+function collectionReadPaths(pipeline: string, depth: number): readonly string[] {
+  const here = [
+    `${pipeline}.$lookup.from`,
+    `${pipeline}.$graphLookup.from`,
+    `${pipeline}.$unionWith`,
+    `${pipeline}.$unionWith.coll`,
+  ];
+  if (depth === 1) return here;
+  return [
+    ...here,
+    ...collectionReadPaths(`${pipeline}.$lookup.pipeline`, depth - 1),
+    ...collectionReadPaths(`${pipeline}.$unionWith.pipeline`, depth - 1),
+  ];
+}
 
 /** The documents of `_prisma_migrations` matching `match` that have no document of the same `_id` in `into`. */
 function notCopied(match: Document, into: CollectionName): MongoQueryPlan {
@@ -283,7 +305,11 @@ export default class M extends Migration {
             `collection "${RELEASE_CANDIDATE_COLLECTION}"`,
             MongoAndExpr.of([
               MongoFieldFilter.eq('type', 'view'),
-              MongoFieldFilter.eq('options.viewOn', RELEASE_CANDIDATE_COLLECTION),
+              MongoOrExpr.of(
+                ['options.viewOn', ...collectionReadPaths('options.pipeline', 3)].map((path) =>
+                  MongoFieldFilter.eq(path, RELEASE_CANDIDATE_COLLECTION),
+                ),
+              ),
             ]),
           ),
           noDocument(

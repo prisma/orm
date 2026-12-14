@@ -17,22 +17,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object';
 }
 
-function getNestedField(doc: Record<string, unknown>, path: string): MongoValue | undefined {
-  const parts = path.split('.');
-  let current: unknown = doc;
-  for (const part of parts) {
-    if (!isRecord(current)) {
-      return undefined;
+/**
+ * The values at `path` in `doc`. As in a MongoDB query, a path that meets an array before its last part continues into each element of the array that has the next part, so it can resolve to several values; `throughArray` says whether it did.
+ */
+function valuesAt(
+  doc: Record<string, unknown>,
+  path: string,
+): { readonly values: readonly MongoValue[]; readonly throughArray: boolean } {
+  let current: readonly unknown[] = [doc];
+  let throughArray = false;
+  for (const part of path.split('.')) {
+    const next: unknown[] = [];
+    for (const value of current) {
+      if (Array.isArray(value) && !Object.hasOwn(value, part)) {
+        throughArray = true;
+        for (const element of value) {
+          if (isRecord(element) && Object.hasOwn(element, part)) next.push(element[part]);
+        }
+      } else if (isRecord(value) && Object.hasOwn(value, part)) {
+        next.push(value[part]);
+      }
     }
-    const record = current;
-    if (!Object.hasOwn(record, part)) {
-      return undefined;
-    }
-    current = record[part];
+    current = next;
   }
-  return blindCast<MongoValue, 'inspection documents expose Mongo-compatible field values'>(
-    current,
-  );
+  return {
+    values: current.map((value) =>
+      blindCast<MongoValue, 'inspection documents expose Mongo-compatible field values'>(value),
+    ),
+    throughArray,
+  };
 }
 
 function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boolean {
@@ -109,8 +122,11 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   field(expr: MongoFieldFilter): boolean {
-    const value = getNestedField(this.doc, expr.field);
-    return evaluateFieldOp(expr.op, value, expr.value);
+    const { values, throughArray } = valuesAt(this.doc, expr.field);
+    if (!throughArray) return evaluateFieldOp(expr.op, values[0], expr.value);
+    return expr.op === '$ne'
+      ? values.every((value) => evaluateFieldOp(expr.op, value, expr.value))
+      : values.some((value) => evaluateFieldOp(expr.op, value, expr.value));
   }
 
   and(expr: MongoAndExpr): boolean {
@@ -126,7 +142,7 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   exists(expr: MongoExistsExpr): boolean {
-    const has = getNestedField(this.doc, expr.field) !== undefined;
+    const has = valuesAt(this.doc, expr.field).values.some((value) => value !== undefined);
     return expr.exists ? has : !has;
   }
 
