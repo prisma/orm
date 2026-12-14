@@ -1,4 +1,4 @@
-import { child, isLoose } from './reported-defaults';
+import { child, isLoose } from './loose-object';
 
 /** Tables another migration tool, not Prisma 8, keeps beside the application's tables: Prisma 7's ledger. */
 const OTHER_MIGRATION_TOOL_TABLES: ReadonlySet<string> = new Set(['_prisma_migrations']);
