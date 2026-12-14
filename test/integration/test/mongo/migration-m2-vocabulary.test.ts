@@ -14,11 +14,13 @@ import {
   MongoMigrationRunner,
   serializeMongoOps,
 } from '@internal/target-mongo/control';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { applicationDomainOf, timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'] as const,
@@ -147,6 +149,7 @@ describe('MongoDB migration M2 vocabulary E2E', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   afterAll(async () => {
@@ -681,7 +684,7 @@ describe('MongoDB migration M2 vocabulary E2E', {
 
       collNames = (await db.listCollections().toArray())
         .map((c) => c['name'] as string)
-        .filter((n) => !n.startsWith('_prisma') && !n.startsWith('system.'));
+        .filter((n) => !isReservedCollectionName(n) && !n.startsWith('system.'));
       expect(collNames).toContain('users');
       expect(collNames).not.toContain('posts');
     });

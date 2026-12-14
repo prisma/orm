@@ -1,6 +1,7 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { useStatementsDatabase } from './runner-statements-fixtures';
@@ -31,7 +32,7 @@ describe('a db update that stopped part way, run again', {
       ok: first.result.ok,
       collections: (await db().listCollections().toArray())
         .map(({ name }) => name)
-        .filter((name) => !name.startsWith('_prisma'))
+        .filter((name) => !isReservedCollectionName(name))
         .sort(),
     }).toEqual({
       labels: [

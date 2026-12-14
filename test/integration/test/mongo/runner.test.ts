@@ -25,6 +25,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -300,6 +301,7 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   it('runs both spaces in caller order under strict per-space verify', async () => {

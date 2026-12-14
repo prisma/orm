@@ -32,6 +32,7 @@ import {
 } from '../contract-space-fixture-mongo/constants';
 import mongoTestContractSpaceExtensionDescriptor from '../contract-space-fixture-mongo/control';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -195,6 +196,7 @@ describe('Mongo contract-space aggregate e2e', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   it('applies app + extension across spaces, advances both signatures, and strict per-space verify passes', async () => {

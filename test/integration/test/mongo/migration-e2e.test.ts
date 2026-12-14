@@ -15,10 +15,11 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
-const MIGRATIONS_COLLECTION = '_prisma_migrations';
+const LEDGER_COLLECTION = 'prisma_ledger';
 
 const emptyContract: MongoContract = {
   target: 'mongo',
@@ -146,6 +147,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   afterAll(async () => {
@@ -315,10 +317,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
           frameworkComponents: [],
         });
 
-        const ledgerEntries = await db
-          .collection(MIGRATIONS_COLLECTION)
-          .find({ type: 'ledger' })
-          .toArray();
+        const ledgerEntries = await db.collection(LEDGER_COLLECTION).find({}).toArray();
         expect(ledgerEntries).toHaveLength(1);
         expect(ledgerEntries[0]!['to']).toBe(indexedContract.storage.storageHash);
       } finally {
@@ -420,10 +419,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         expect(signature!.storageHash).toBe(emptyContract.storage.storageHash);
 
         // Verify second ledger entry with correct target hash
-        const ledgerEntries = await db
-          .collection(MIGRATIONS_COLLECTION)
-          .find({ type: 'ledger' })
-          .toArray();
+        const ledgerEntries = await db.collection(LEDGER_COLLECTION).find({}).toArray();
         expect(ledgerEntries).toHaveLength(2);
         const dropLedger = ledgerEntries.find((e) => e['to'] === emptyContract.storage.storageHash);
         expect(dropLedger).toBeDefined();

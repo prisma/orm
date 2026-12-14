@@ -1,6 +1,7 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { MongoContract } from '@internal/mongo-contract';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { useStatementsDatabase } from './runner-statements-fixtures';
@@ -39,7 +40,7 @@ describe('db update against a database that does not match the origin contract',
   async function collections() {
     return (await db().listCollections().toArray())
       .map(({ name }) => name)
-      .filter((name) => !name.startsWith('_prisma'))
+      .filter((name) => !isReservedCollectionName(name))
       .sort();
   }
 

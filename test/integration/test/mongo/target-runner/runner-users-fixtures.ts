@@ -13,6 +13,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -133,6 +134,7 @@ export function useUsersDatabase(dbName: string) {
     for (const collection of await live().listCollections().toArray()) {
       await live().dropCollection(collection.name);
     }
+    await createPrismaCollections(live());
     await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',

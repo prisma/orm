@@ -75,8 +75,8 @@ async function seedAuthUsers(db: Db): Promise<void> {
 
 async function signatureHash(db: Db): Promise<unknown> {
   const signature = await db
-    .collection('_prisma_migrations')
-    .findOne({ space: 'app', storageHash: { $exists: true } });
+    .collection<{ _id: string }>('prisma_signatures')
+    .findOne({ _id: 'app' });
   return signature?.['storageHash'];
 }
 

@@ -38,6 +38,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const mongoDataTypeLookup = createDataTypeLookup(mongoDataTypes);
 
@@ -84,6 +85,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 const mongoScalarTypeDescriptors: ReadonlyMap<string, string> = new Map([
