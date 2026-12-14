@@ -2,6 +2,7 @@ import { changeInContractSource } from '@internal/family-sql/control';
 import { isPrismaSpace } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { PRISMA_TABLES_SCHEMA, RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA } from '../prisma-tables';
 import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 
@@ -36,4 +37,4 @@ export function reservedSchemaSummary({ namespaceId, schema }: ReservedSchemaUse
   return `Namespace "${namespaceId}" of this contract is the schema "${schema}", which is reserved for Prisma's own tables.`;
 }
 
-export const RESERVED_SCHEMA_WHY = `Prisma keeps its own tables in the schema "${PRISMA_TABLES_SCHEMA}", and the release candidates of Prisma 8 kept them in "${RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA}". A project's own tables never go in either, so that Prisma's tables are never mixed with them. Pick a new name for the namespace. If the database already has a schema "<schema>" holding the project's tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then ${changeInContractSource('rename the namespace to the new name')}; then run the command again.`;
+export const RESERVED_SCHEMA_WHY = `Prisma keeps its own tables in the schema "${PRISMA_TABLES_SCHEMA}", and the release candidates of Prisma 8 kept them in "${RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA}". A project's own tables never go in either, so that Prisma's tables are never mixed with them. The database is unchanged. Pick a new name for the namespace. If the database already has a schema "<schema>" holding the project's tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then ${changeInContractSource('rename the namespace to the new name')}; then run the command again. A project that applies migrations needs more than this, since its planned migrations create the schema: the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say what to decide first.`;

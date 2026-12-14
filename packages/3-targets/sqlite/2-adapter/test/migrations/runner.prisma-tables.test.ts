@@ -103,6 +103,9 @@ describe("SqliteMigrationRunner and Prisma's own tables", {
       await expect(run(contractWithTable(table))).rejects.toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
         message: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
+        why: expect.stringMatching(
+          /The database is unchanged\..*do not rename it by hand.*upgrade instructions at https:/,
+        ),
       });
     },
   );

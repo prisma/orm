@@ -65,7 +65,7 @@ function plan(spaceId: string, contract: Contract<SqlStorage>) {
 }
 
 const why =
-  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. Pick a new name for the namespace. If the database already has a schema "<schema>" holding the project\'s tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then rename the namespace to the new name in the contract source; then run `prisma contract emit`; then run the command again.';
+  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. The database is unchanged. Pick a new name for the namespace. If the database already has a schema "<schema>" holding the project\'s tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then rename the namespace to the new name in the contract source; then run `prisma contract emit`; then run the command again. A project that applies migrations needs more than this, since its planned migrations create the schema: the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say what to decide first.';
 
 describe('a contract that declares a schema reserved for Prisma’s own tables', () => {
   it('is refused by the planner, which names each such namespace', () => {
