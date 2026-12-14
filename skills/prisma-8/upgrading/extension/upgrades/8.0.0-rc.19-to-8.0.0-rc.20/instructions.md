@@ -282,7 +282,7 @@ A discriminator and its variants' values are decided by `applyDiscriminatorRule`
 
 Prisma 8.0 no longer publishes `readWrittenValueIntoCodec`: the framework reads enum members into their codec with it inside `readEnumBlockMembers`, and each variant's `@@base` value inside `applyDiscriminatorRule`, both published on `@prisma/orm-framework/components/authoring`. Each read builds the value under the codec's type parameters, lets the codec check it and returns the stored form, with refusals worded as PSL diagnostics. A family reads enum blocks and discriminators with those two functions, as the SQL and MongoDB families do; replace any call of `readWrittenValueIntoCodec` the extension made itself: with those two functions for enum members and `@@base` values, otherwise with the code below.
 
-Code that reads another single written value into a codec does what `readWrittenValueIntoCodec` did, with published functions: read the value with `readWrittenValue`, cast it to the codec's data type with `castTypedValue`, build it under the codec's type parameters with the data type's `valueFrom`, let the codec check it with `fromDataTypeValue`, and store it with the data type's `toContract`. `valueFrom` and `fromDataTypeValue` throw when they refuse the value. Word a refusal for your own users; a written list is read element by element, then through the data type's `listCast`.
+Code that reads another single written value into a codec does what `readWrittenValueIntoCodec` did, with published functions: read the value with `readWrittenValue`, cast it to the codec's data type with `castTypedValue`, build it under the codec's type parameters with the data type's `valueFrom`, let the codec check it with `fromDataTypeValue`, and store it with the data type's `toContract`. `valueFrom` and `fromDataTypeValue` throw when they refuse the value; the code returns that refusal, as the removed helper did with `PSL_VALUE_REFUSED`, and lets an `InvariantError`, which means a bug rather than a refused value, go on throwing. `isInvariantError` from `@prisma/orm-framework/utils/invariant-error` tells the two apart. Word a refusal for your own users; a written list is read element by element, then through the data type's `listCast`.
 
 ```ts
 import {
@@ -300,10 +300,17 @@ import {
   dataTypeParams,
 } from '@prisma/orm-framework/components/codec';
 import type { JsonValue } from '@prisma/orm-framework/contract/types';
+import { isInvariantError } from '@prisma/orm-framework/utils/invariant-error';
 
 type StoredRead =
   | { readonly ok: true; readonly stored: JsonValue }
-  | { readonly ok: false; readonly refusal: ReadRefusal | CastRefusal };
+  | {
+      readonly ok: false;
+      readonly refusal:
+        | ReadRefusal
+        | CastRefusal
+        | { readonly kind: 'value-refused'; readonly message: string };
+    };
 
 function readIntoCodec(
   support: DataTypeSupport,
@@ -318,9 +325,15 @@ function readIntoCodec(
   if (!read.ok) return { ok: false, refusal: read.failure };
   const cast = castTypedValue(support, codec.dataType.id, params, read.value);
   if (!cast.ok) return { ok: false, refusal: cast.failure };
-  const value = codec.dataType.valueFrom(cast.value.value, params);
-  codec.fromDataTypeValue(value);
-  return { ok: true, stored: codec.dataType.toContract(value) };
+  try {
+    const value = codec.dataType.valueFrom(cast.value.value, params);
+    codec.fromDataTypeValue(value);
+    return { ok: true, stored: codec.dataType.toContract(value) };
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, refusal: { kind: 'value-refused', message } };
+  }
 }
 ```
 

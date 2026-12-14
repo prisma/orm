@@ -162,7 +162,7 @@ Some of these names have a published way to do the same thing:
 | `storedNumeralText` | Read a number's stored text with `createNumberClassifier` from `components/codec`, built to hold every number; see the code below. |
 | `isNumeralText` | Test whether `createNumberClassifier` from `components/codec`, built to hold every number, returns a value; see the code below. A classifier built from a target's number types is not a numeral test, because it refuses numbers none of its types holds. |
 | `interpretArgs`, `ArgBindingSpec` | Read the arguments with `interpretAttribute`, or as a `funcCall` argument type. |
-| `interpretExtensionBlock`, `interpretExtensionBlockAttributes` and their input types | Call `interpretExtensionBlocks`. It leaves out a block with any diagnostic, with all its attributes; to keep the valid attributes of such a block, read each declared attribute with `interpretAttribute`, building its spec with the factory in the extension's own `PslBlockSpecDescriptor`, `factory(blockSpecContext({ symbols, dataTypes }))`, and report undeclared and repeated attributes yourself. |
+| `interpretExtensionBlock`, `interpretExtensionBlockAttributes` and their input types | Call `interpretExtensionBlocks`. It leaves out a block with any diagnostic, with all its attributes; to keep the valid attributes of such a block, read each declared attribute with `interpretAttribute`, building its spec with the factory in the extension's own `PslBlockSpecDescriptor`, `factory(blockSpecContext({ symbols, dataTypes }))`, and report undeclared and repeated attributes yourself; the code below also keeps each attribute's `span` and `argSpans`. |
 | `readWrittenScalar`, `WrittenScalarResult` | In an attribute's arguments, read a literal with the `writtenScalar` argument type. `writtenScalar` wraps an argument type, so it cannot read an expression on its own; for that, read the literal with the syntax classes of `psl-parser/syntax`, as the code below shows. |
 | `InspectableArgType` | Write `ArgType<unknown, Ctx>`. |
 | `ArgTypeKind`, `PslDefaultValue`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue` | Switch on the value's `kind` without importing the type. |
@@ -199,34 +199,72 @@ const enums =
       ] ?? {});
 ```
 
-A literal expression read on its own, as `readWrittenScalar` did. It returns `undefined` for an expression that is not a literal, and for a tagged literal whose text cannot be read; `tagged.canonicalization()` gives that `reason`.
+A literal expression read on its own, as `readWrittenScalar` did. Like the removed function, it says why there is no value: `not-a-literal` with what it `found`, or the `reason` a tagged literal's text cannot be read (`nul` or `too-large`).
 
 ```ts
-import type { WrittenScalar } from '@prisma/orm-framework/components/authoring';
+import type {
+  TaggedLiteralCanonicalization,
+  WrittenScalar,
+} from '@prisma/orm-framework/components/authoring';
 import {
+  ArrayLiteralAst,
   BooleanLiteralExprAst,
   type ExpressionAst,
+  FunctionCallAst,
+  IdentifierAst,
   NumberLiteralExprAst,
+  ObjectLiteralExprAst,
   StringLiteralExprAst,
   TaggedLiteralExprAst,
 } from '@prisma/orm-framework/psl-parser/syntax';
 
-function readLiteral(expression: ExpressionAst): WrittenScalar | undefined {
+type LiteralRead =
+  | { readonly ok: true; readonly written: WrittenScalar }
+  | {
+      readonly ok: false;
+      readonly reason: Extract<TaggedLiteralCanonicalization, { readonly ok: false }>['reason'];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'not-a-literal';
+      readonly found: 'an identifier' | 'a function call' | 'a list' | 'an object' | 'an expression';
+    };
+
+function readLiteral(expression: ExpressionAst): LiteralRead {
   const syntax = expression.syntax;
   const text = StringLiteralExprAst.cast(syntax)?.value();
-  if (text !== undefined) return { kind: 'string', text };
-  const digits = NumberLiteralExprAst.cast(syntax)?.token()?.text;
-  if (digits !== undefined) return { kind: 'number', text: digits };
+  if (text !== undefined) return { ok: true, written: { kind: 'string', text } };
+  const number = NumberLiteralExprAst.cast(syntax);
+  if (number !== undefined) {
+    const digits = number.token()?.text;
+    return digits === undefined
+      ? { ok: false, reason: 'not-a-literal', found: 'an expression' }
+      : { ok: true, written: { kind: 'number', text: digits } };
+  }
   const value = BooleanLiteralExprAst.cast(syntax)?.value();
-  if (value !== undefined) return { kind: 'boolean', value };
+  if (value !== undefined) return { ok: true, written: { kind: 'boolean', value } };
   const tagged = TaggedLiteralExprAst.cast(syntax);
-  if (tagged === undefined) return undefined;
-  const canonical = tagged.canonicalization();
-  return canonical.ok ? { kind: 'tag', tag: tagged.tagName(), text: canonical.text } : undefined;
+  if (tagged !== undefined) {
+    const canonical = tagged.canonicalization();
+    return canonical.ok
+      ? { ok: true, written: { kind: 'tag', tag: tagged.tagName(), text: canonical.text } }
+      : { ok: false, reason: canonical.reason };
+  }
+  const found =
+    IdentifierAst.cast(syntax) !== undefined
+      ? 'an identifier'
+      : FunctionCallAst.cast(syntax) !== undefined
+        ? 'a function call'
+        : ArrayLiteralAst.cast(syntax) !== undefined
+          ? 'a list'
+          : ObjectLiteralExprAst.cast(syntax) !== undefined
+            ? 'an object'
+            : 'an expression';
+  return { ok: false, reason: 'not-a-literal', found };
 }
 ```
 
-A written value read into a codec, as `readWrittenValueIntoCodec` did for one value: read it, cast it to the codec's data type, build it under the codec's type parameters, let the codec check it, and store it. `valueFrom` and `fromDataTypeValue` throw when they refuse the value. A written list is read element by element, then through the data type's `listCast`.
+A written value read into a codec, as `readWrittenValueIntoCodec` did for one value: read it, cast it to the codec's data type, build it under the codec's type parameters, let the codec check it, and store it. `valueFrom` and `fromDataTypeValue` throw when they refuse the value; the code returns that refusal, as the removed helper did with `PSL_VALUE_REFUSED`, and lets an `InvariantError`, which means a bug rather than a refused value, go on throwing. `isInvariantError` from `@prisma/orm-framework/utils/invariant-error` tells the two apart. A written list is read element by element, then through the data type's `listCast`.
 
 ```ts
 import {
@@ -244,10 +282,17 @@ import {
   dataTypeParams,
 } from '@prisma/orm-framework/components/codec';
 import type { JsonValue } from '@prisma/orm-framework/contract/types';
+import { isInvariantError } from '@prisma/orm-framework/utils/invariant-error';
 
 type StoredRead =
   | { readonly ok: true; readonly stored: JsonValue }
-  | { readonly ok: false; readonly refusal: ReadRefusal | CastRefusal };
+  | {
+      readonly ok: false;
+      readonly refusal:
+        | ReadRefusal
+        | CastRefusal
+        | { readonly kind: 'value-refused'; readonly message: string };
+    };
 
 function readIntoCodec(
   support: DataTypeSupport,
@@ -262,9 +307,49 @@ function readIntoCodec(
   if (!read.ok) return { ok: false, refusal: read.failure };
   const cast = castTypedValue(support, codec.dataType.id, params, read.value);
   if (!cast.ok) return { ok: false, refusal: cast.failure };
-  const value = codec.dataType.valueFrom(cast.value.value, params);
-  codec.fromDataTypeValue(value);
-  return { ok: true, stored: codec.dataType.toContract(value) };
+  try {
+    const value = codec.dataType.valueFrom(cast.value.value, params);
+    codec.fromDataTypeValue(value);
+    return { ok: true, stored: codec.dataType.toContract(value) };
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, refusal: { kind: 'value-refused', message } };
+  }
+}
+```
+
+A block attribute read on its own, keeping the `span` and `argSpans` that `interpretExtensionBlockAttributes` returned for each valid attribute. `factory` comes from the extension's own `PslBlockSpecDescriptor`; report undeclared and repeated attributes yourself.
+
+```ts
+import type { PslExtensionBlockParsedAttribute } from '@prisma/orm-framework/components/authoring';
+import type { PslSpan } from '@prisma/orm-framework/components/psl-ast';
+import {
+  type BlockAttributeCtx,
+  type BlockAttributeSpecFactory,
+  type BlockSpecContext,
+  type BlockSymbol,
+  interpretAttribute,
+  type PslDiagnostic,
+} from '@prisma/orm-framework/psl-parser';
+import { ok, type Result } from '@prisma/orm-framework/utils/result';
+
+function readBlockAttribute(
+  attribute: BlockSymbol['attributes'][number],
+  factory: BlockAttributeSpecFactory,
+  specContext: BlockSpecContext,
+  ctx: BlockAttributeCtx,
+): Result<PslExtensionBlockParsedAttribute, readonly PslDiagnostic[]> {
+  const spec = factory(specContext);
+  const result = interpretAttribute(attribute.node, spec, ctx);
+  if (!result.ok) return result;
+  const argSpans: Record<string, PslSpan> = {};
+  let positionalSlot = 0;
+  for (const arg of attribute.args) {
+    const key = arg.name ?? spec.positional[positionalSlot++]?.key;
+    if (key !== undefined) argSpans[key] = arg.span;
+  }
+  return ok({ args: result.value, argSpans, span: attribute.span });
 }
 ```
 
