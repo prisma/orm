@@ -1,37 +1,10 @@
 export type {
   ParsedPslExtensionBlock,
-  PslAttribute,
-  PslAttributeArgument,
-  PslAttributeNamedArgument,
-  PslAttributePositionalArgument,
-  PslAttributeTarget,
-  PslCompositeType,
-  PslDefaultFunctionValue,
-  PslDefaultLiteralValue,
-  PslDefaultValue,
-  PslDiagnosticCode,
-  PslDocumentAst,
-  PslExtensionBlock,
-  PslExtensionBlockAttribute,
-  PslExtensionBlockAttributeArg,
   PslExtensionBlockParsedAttribute,
-  PslExtensionBlockPrintEntry,
-  PslField,
-  PslFieldAttribute,
-  PslModel,
-  PslModelAttribute,
-  PslNamedTypeDeclaration,
-  PslNamespace,
-  PslPosition,
-  PslSpan,
-  PslTypeConstructorCall,
-  PslTypesBlock,
-} from '@internal/framework-components/psl-ast';
-export {
-  flatPslModels,
-  namespacePslExtensionBlocks,
-} from '@internal/framework-components/psl-ast';
-export { getPositionalArgument, parseQuotedStringLiteral } from '../attribute-helpers';
+} from '@internal/framework-components/authoring';
+export type { PslPosition, PslSpan } from '@internal/framework-components/psl-ast';
+
+export { parseQuotedStringLiteral } from '../attribute-helpers';
 export type { AssembledAttributeSpecs } from '../attribute-spec/assemble';
 export { assembleAttributeSpecs } from '../attribute-spec/assemble';
 export { blockAttribute } from '../attribute-spec/block-attribute';
@@ -48,7 +21,7 @@ export { funcCall } from '../attribute-spec/combinators/func-call';
 export { identifier } from '../attribute-spec/combinators/identifier';
 export { int } from '../attribute-spec/combinators/int';
 export { json } from '../attribute-spec/combinators/json';
-export { jsonValue } from '../attribute-spec/combinators/json-value';
+
 export type { ListOptions } from '../attribute-spec/combinators/list';
 export { list } from '../attribute-spec/combinators/list';
 export { mapArg, refineArg } from '../attribute-spec/combinators/map-arg';
@@ -70,8 +43,7 @@ export {
   nodeSourceText,
   typeGeneratorAttributeSpec,
 } from '../attribute-spec/generator-attribute';
-export type { ArgBindingSpec } from '../attribute-spec/interpret';
-export { interpretArgs, interpretAttribute } from '../attribute-spec/interpret';
+export { interpretAttribute } from '../attribute-spec/interpret';
 export { modelAttribute } from '../attribute-spec/model-attribute';
 export { optional } from '../attribute-spec/optional';
 export type {
@@ -92,7 +64,6 @@ export {
 export { groupedTypeLabel } from '../attribute-spec/type-label';
 export type {
   ArgType,
-  ArgTypeKind,
   AttributeCtx,
   AttributeLevel,
   AttributeOut,
@@ -106,9 +77,7 @@ export type {
   FuncCallSig,
   IdentifierArgType,
   InferAttr,
-  InspectableArgType,
   IntArgType,
-  JsonValueArgType,
   ModelAttributeCtx,
   NamedOut,
   NullArgType,
@@ -147,22 +116,13 @@ export type {
 export {
   contributedTypeOf,
   createBinder,
-  PSL_UNRESOLVED_REFERENCE,
   typeReferenceNode,
 } from '../binder';
 export { mapBlock, structBlock } from '../block-spec/constructors';
 export type { PslBlockSpecDescriptor } from '../block-spec/descriptor';
 export { blockSpecFactoryOf } from '../block-spec/descriptor';
-export type {
-  InterpretExtensionBlockAttributesInput,
-  InterpretExtensionBlockInput,
-  InterpretExtensionBlocksResult,
-} from '../block-spec/interpret';
-export {
-  interpretExtensionBlock,
-  interpretExtensionBlockAttributes,
-  interpretExtensionBlocks,
-} from '../block-spec/interpret';
+export type { InterpretExtensionBlocksResult } from '../block-spec/interpret';
+export { interpretExtensionBlocks } from '../block-spec/interpret';
 export { blockSpecContext } from '../block-spec/spec-context';
 export type {
   BlockEntryValueSpec,
@@ -180,20 +140,17 @@ export type {
   ContributedTypeChoiceSymbol,
   ContributedTypeDescriptor,
   ContributedTypeNamespace,
-  ContributedTypeScope,
   ContributedTypeSymbol,
   ContributedTypeUse,
 } from '../contributed-type-scope';
 export {
   chosenTypeConstructor,
-  contributedTypeAt,
   contributedTypeCodecId,
   isContributedTypeChoice,
 } from '../contributed-type-scope';
 export type { DiagnosticSource, PslDiagnostic, PslDiagnosticCollector } from '../diagnostic';
 export {
   createPslDiagnosticCollector,
-  diagnosticFromSpan,
   diagnosticSource,
   mapPslDiagnostics,
 } from '../diagnostic';
@@ -206,13 +163,10 @@ export type {
 export { entityReference, matchesSelector } from '../entity-reference';
 export { findBlockDescriptor } from '../extension-block';
 export { NAME_THE_PSL_SOURCE_LOSES } from '../name-the-psl-source-loses';
-export type { DataTypeValueRefusal } from '../read-expression-as';
-export { readExpressionAs } from '../read-expression-as';
 export {
   keywordPslSpan,
   nodePslSpan,
   readResolvedAttribute,
-  readResolvedAttributes,
   readResolvedConstructorCall,
 } from '../resolve';
 export { isPrisma8Schema, renameLegacyDirective } from '../schema-directive';
@@ -241,10 +195,6 @@ export {
   contributedTypeAliasOf,
   refuseRepeatedTypeAliasAttributes,
   resolveTypeAliases,
-  TYPE_ALIAS_ATTRIBUTE_NAMES,
   typeAliasAttributeNames,
-  typeAliasOfField,
   typeAliasSpecContext,
 } from '../type-aliases';
-export type { WrittenScalarResult } from '../written-scalar';
-export { readWrittenScalar } from '../written-scalar';

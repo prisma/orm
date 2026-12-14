@@ -17,7 +17,8 @@ import {
 } from '@internal/framework-components/components';
 import type { ControlStack } from '@internal/framework-components/control';
 import * as control from '@internal/framework-components/control';
-import { jsonValue, mapBlock } from '@internal/psl-parser';
+import { mapBlock } from '@internal/psl-parser';
+import { jsonValue } from '@internal/psl-parser/test';
 import { notOk, ok } from '@internal/utils/result';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';

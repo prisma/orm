@@ -40,6 +40,7 @@
   ],
   "exports": {
     "./control": "./dist/control.mjs",
+    "./enum-codec-errors": "./dist/enum-codec-errors.mjs",
     "./execution": "./dist/execution.mjs",
     "./migration": "./dist/migration.mjs",
     "./package.json": "./package.json"

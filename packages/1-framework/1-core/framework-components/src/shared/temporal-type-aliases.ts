@@ -2,17 +2,11 @@ import type {
   AuthoringStorageTypeTemplate,
   AuthoringTypeAliasDescriptor,
 } from './framework-authoring';
-import type { MutationDefaultGeneratorDescriptor } from './mutation-default-types';
 
 /**
  * Canonical id for the wall-clock-now mutation default generator. It flows to the control-plane descriptor, to each family's runtime generator, and to the `now()` binding of the codecs that store it.
  */
 export const TIMESTAMP_NOW_GENERATOR_ID = 'timestampNow' as const;
-
-/** Builds the control-plane descriptor for the wall-clock-now mutation default generator. */
-export function timestampNowControlDescriptor(): MutationDefaultGeneratorDescriptor {
-  return { id: TIMESTAMP_NOW_GENERATOR_ID };
-}
 
 const NOW_CALL = { name: 'now', args: {} } as const;
 

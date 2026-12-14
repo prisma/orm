@@ -121,6 +121,8 @@ changes:
     summary: |
       `escapePslString`, `isNumeralText`, `isNonFiniteText` and `numeralText` moved from
       `@internal/framework-components/codec` to `@internal/sql-relational-core/ast`.
+
+      Prisma 8.0 no longer publishes `isNumeralText`: build `createNumberClassifier` from `@prisma/orm-framework/components/codec` with no integer steps, `largerWhole` and `fraction` of `form: 'text'` and no `words`, and test whether it returns a value. A classifier built from a target's number types is not a numeral test, because it refuses numbers no type of the target holds. The step's body has the code.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -579,16 +581,36 @@ Four helpers moved out of `@internal/framework-components/codec`, because they a
 | Helper | What it does | Now imported from |
 | --- | --- | --- |
 | `escapePslString` | Escapes a string for a PSL double-quoted literal | `@internal/sql-relational-core/ast` |
-| `isNumeralText` | Whether text is a number written out | `@internal/sql-relational-core/ast` |
+| `isNumeralText` | Whether text is a number written out | Not published in Prisma 8.0; see below |
 | `isNonFiniteText` | Whether text is `NaN`, `Infinity` or `-Infinity` | `@internal/sql-relational-core/ast` |
 | `numeralText` | A JS number as digit text, with no exponent | `@internal/sql-relational-core/ast` |
+
+Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, build a classifier with `createNumberClassifier` from `@prisma/orm-framework/components/codec` that holds every number, and test whether it returns a value:
+
+```ts
+import { createNumberClassifier, dataTypeId } from '@prisma/orm-framework/components/codec';
+
+const numeral = { type: dataTypeId('my-extension/numeral'), form: 'text' } as const;
+const classifyNumeral = createNumberClassifier({ integers: [], largerWhole: numeral, fraction: numeral });
+
+function isNumeralText(text: string): boolean {
+  return classifyNumeral(text) !== undefined;
+}
+
+function storedNumeralText(text: string): string {
+  const stored = classifyNumeral(text)?.value;
+  return typeof stored === 'string' ? stored : text;
+}
+```
+
+With no integer steps, every whole number goes to `largerWhole`; with no `words`, `NaN`, `Infinity` and `-Infinity` are not numbers. So this classifier returns a value for exactly the text the removed helper accepted: an optional sign, digits, and optionally a point and more digits. The id given to `dataTypeId` only labels the result; any lower-case `owner/name` id of letters, digits and hyphens will do. A classifier built from a target's number types is not a numeral test: it returns `undefined` for a number none of the target's types holds, such as `300` when the only integer type holds 0 to 255, and with `words` it accepts `NaN`, `Infinity` and `-Infinity`.
 
 ```diff
 -import { escapePslString, numeralText } from '@internal/framework-components/codec';
 +import { escapePslString, numeralText } from '@internal/sql-relational-core/ast';
 ```
 
-Use them rather than a local regex, so a printed value and the reader that parses it back cannot drift.
+Use `escapePslString`, `isNonFiniteText` and `numeralText` rather than local copies, so a printed value and the reader that parses it back cannot drift.
 
 ## `the-postgres-target-exposes-its-data-types`
 

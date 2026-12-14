@@ -6,11 +6,6 @@ export interface ParamSpec {
   readonly nullable: boolean;
 }
 
-export interface ReturnSpec {
-  readonly codecId: string;
-  readonly nullable: boolean;
-}
-
 /**
  * What an operation attaches to: a concrete codec identity, a set of codec
  * traits the field's codec must carry, or list-typed (`many`) fields.
