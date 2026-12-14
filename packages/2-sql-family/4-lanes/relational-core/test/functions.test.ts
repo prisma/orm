@@ -587,6 +587,39 @@ describe('an extension operation called with a value first, after the target add
     expect(similarity(afterTheTargetAddsIt)(column('t', 'a', float8)).by).toBe('postgres');
   });
 
+  it.each(['pgvector', 'postgis'])(
+    'keeps calling the extension operation after %s adds its name',
+    (packId) => {
+      const afterOurExtensionAddsIt = createFunctions(
+        settled({
+          [packId]: { similarity: { self: { codecId: 'pg/vector@1' }, impl: marker(packId) } },
+          acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+        }),
+        stubInferer,
+        booleanCodecId,
+      );
+
+      expect(similarity(afterOurExtensionAddsIt)([1, 2, 3]).by).toBe('acme');
+    },
+  );
+
+  it("is refused when an extension's operation has a name pgvector has in 8.0", () => {
+    const beside8Name = createFunctions(
+      settled({
+        pgvector: {
+          cosineDistance: { self: { codecId: 'pg/vector@1' }, impl: marker('pgvector') },
+        },
+        acme: { cosineDistance: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+      }),
+      stubInferer,
+      booleanCodecId,
+    );
+
+    expect(() =>
+      (Reflect.get(beside8Name, 'cosineDistance') as (...args: unknown[]) => unknown)([1, 2, 3]),
+    ).toThrow(expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }));
+  });
+
   it('is refused when two extensions provide the name, naming what each applies to', () => {
     const twoExtensions = createFunctions(
       settled({

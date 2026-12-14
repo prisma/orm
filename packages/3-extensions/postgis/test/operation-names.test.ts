@@ -19,8 +19,8 @@ function onTheListFor8(name: string): boolean {
 }
 
 const advice = rootVersion.startsWith('8.0.0-')
-  ? 'Until 8.0.0 is released, add each new query operation of PostGIS to ourExtensionOperationNames in packages/2-sql-family/1-core/operations/src/index.ts.'
-  : 'A query operation added after 8.0.0 must not go on ourExtensionOperationNames in packages/2-sql-family/1-core/operations/src/index.ts: it must give way to an extension that already has its name (ADR 342). Leave it off and change this test so the new name is not required on it.';
+  ? 'Until release 8.0, add each new query operation of PostGIS to ourExtensionOperationNames in packages/2-sql-family/1-core/operations/src/index.ts.'
+  : 'A query operation added after release 8.0 must not go on ourExtensionOperationNames in packages/2-sql-family/1-core/operations/src/index.ts: it must give way to an extension that already has its name (ADR 342). Leave it off and change this test so the new name is not required on it.';
 
 describe('the query operations PostGIS has in 8.0', () => {
   it('are all on the list of its 8.0 names', () => {
