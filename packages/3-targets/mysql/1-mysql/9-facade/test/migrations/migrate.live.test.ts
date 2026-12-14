@@ -1,10 +1,8 @@
 import type { Contract } from '@internal/contract/types';
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
-import sql, {
-  createMigrationPlan,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import type { MigrationPlan, MigrationRunnerResult } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';

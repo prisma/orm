@@ -12,12 +12,9 @@
  * field-proxy / functions / list-expression types are the real ones.
  */
 
-import type {
-  CodecExpression,
-  Expression,
-  ScalarListExpression,
-} from '@internal/sql-relational-core/expression';
+import type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
 import type { Functions } from '@internal/sql-relational-core/functions';
+import type { ScalarListExpression } from '@internal/sql-relational-core/test';
 import { expectTypeOf, test } from 'vitest';
 import type { FieldProxy } from '../../src/expression';
 import type { QueryContext, Scope } from '../../src/scope';

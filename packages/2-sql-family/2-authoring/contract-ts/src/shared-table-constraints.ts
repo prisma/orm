@@ -2,8 +2,8 @@ import {
   derivedBackingIndexNode,
   identicalIndexes,
   indexNodeOf,
-} from '@internal/sql-contract/foreign-key-materialization';
-import { lowerAuthoredIndex } from '@internal/sql-contract/index-naming';
+  lowerAuthoredIndex,
+} from '@internal/sql-contract/family-wiring';
 import type { IndexInput } from '@internal/sql-contract/types';
 import { isArrayEqual } from '@internal/utils/array-equal';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';

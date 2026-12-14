@@ -8,13 +8,13 @@ import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import {
   type CodecExpression,
   type Expression,
-  ExpressionImpl,
   isExpression,
   type RawCodecInferer,
   type RawSqlBuilder,
   type RawSqlInterpolation,
   type ScopeField,
 } from '@internal/sql-relational-core/expression';
+import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import {
   type BooleanCodecId,
   booleanCodecIdOf,

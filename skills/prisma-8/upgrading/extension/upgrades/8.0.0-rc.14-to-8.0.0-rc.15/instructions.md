@@ -24,7 +24,7 @@ changes:
     summary: |
       A SQL data type now declares how the database writes and reports it. Declare an extension's
       SQL data types with `sqlDataType(id, { params, texts, ... })` from
-      `@internal/sql-contract/data-type` instead of `dataType(id, ...)`. Migrations, schema
+      `@prisma/orm-family-sql/contract/data-type` instead of `dataType(id, ...)`. Migrations, schema
       verification and PostgreSQL parameter casts read the column type's name from this
       declaration only.
     detection:
@@ -36,7 +36,7 @@ changes:
       `targetTypes` is removed from codec descriptors and templates, with `CodecLookup.targetTypesFor`
       and `CodecDescriptorRegistry.byTargetType`. A SQL codec's type names move to its data type's
       `texts`; a Mongo codec's BSON types move to its data type, declared with
-      `mongoDataType(id, { bsonTypes })` from `@internal/mongo-contract/data-type`.
+      `mongoDataType(id, { bsonTypes })` from `@prisma/orm-family-mongo/contract/data-type`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -151,7 +151,7 @@ changes:
   - id: canonical-form-of-a-column
     summary: |
       A column's canonical form comes from one function, `canonicalFormOf(codec, dataTypes)` in
-      `@internal/framework-components/codec`: the codec's `toCanonicalForm` when it declares one,
+      `@prisma/orm-framework/components/codec`: the codec's `toCanonicalForm` when it declares one,
       else its data type's. `CanonicalDateTimeOptions.dataTypeId` is renamed `ownerId`.
       `SqlColumnDefaultIRInput` carries `toCanonicalForm` instead of `dataType`, and
       `SqlColumnIRInput` gains `toCanonicalForm`. `DefaultMappingOptions.columnDataType` is
@@ -224,16 +224,16 @@ changes:
         - '\bvalidateScalarTypeCodecIds\b'
   - id: assemble-data-types-moved-to-codec
     summary: |
-      `assembleDataTypes` moves from `@internal/framework-components/control` to
-      `@internal/framework-components/codec`, because the runtime plane assembles data types too.
+      `assembleDataTypes` moves from `@prisma/orm-framework/components/control` to
+      `@prisma/orm-framework/components/codec`, because the runtime plane assembles data types too.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
         - 'import\s*\{[^}]*\bassembleDataTypes\b[^}]*\}\s*from\s*[''"]@internal/framework-components/control[''"]'
   - id: number-text-helpers-moved
     summary: |
-      `numeralText` moves from `@internal/sql-relational-core/ast` to
-      `@internal/sql-contract/data-type`, beside the SQL data type declarations that use it.
+      `numeralText` moves from `@prisma/orm-family-sql/relational-core/ast` to
+      `@prisma/orm-family-sql/contract/data-type`, beside the SQL data type declarations that use it.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -241,7 +241,7 @@ changes:
   - id: data-type-support-moved
     summary: |
       The helpers SQL targets use to implement their data types and PSL entries move from
-      `@internal/sql-relational-core/ast` to `@internal/sql-contract/data-type-support`:
+      `@prisma/orm-family-sql/relational-core/ast` to `@prisma/orm-family-sql/contract/data-type-support`:
       `escapePslString`, `isNumeralText`, `canonicalNumeralText`, `integerTextCanonicalForm`,
       `signedRange`, `createNumberClassifier`, `parseJsonBody`, `printJsonBody`,
       `canonicalDateTime`, and the types `NumberClassification`, `IntegerStep`,
@@ -255,8 +255,8 @@ changes:
   - id: numeric-limits-removed
     summary: |
       `NUMERIC_PRECISION_RANGE` and `NUMERIC_SCALE_RANGE` are no longer exported from
-      `@internal/target-postgres/codecs`. The bounds of `numeric` are written in the `pg/numeric`
-      data type's parameter schema, `pgNumericParams` from `@internal/target-postgres/data-types`.
+      `@prisma/orm-target-postgres/target/codecs`. The bounds of `numeric` are written in the `pg/numeric`
+      data type's parameter schema, `pgNumericParams` from `@prisma/orm-target-postgres/target/data-types`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -284,7 +284,7 @@ changes:
         - '\bmongoCodec\s*\('
   - id: sql-float-json-helpers-removed
     summary: |
-      `sqlFloatEncodeJson`, `sqlFloatDecodeJson` and `isNonFiniteText` are no longer exported from `@internal/sql-relational-core/ast`. Use `encodeJsonFloat`, `decodeJsonFloat(codecId, json)` and `isNonFiniteText` from `@internal/framework-components/codec`.
+      `sqlFloatEncodeJson`, `sqlFloatDecodeJson` and `isNonFiniteText` are no longer exported from `@prisma/orm-family-sql/relational-core/ast`. Use `encodeJsonFloat`, `decodeJsonFloat(codecId, json)` and `isNonFiniteText` from `@prisma/orm-framework/components/codec`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -340,7 +340,7 @@ changes:
         - '"codecId"\s*:\s*"sql/int@1"'
   - id: contract-build-takes-lookups
     summary: |
-      `buildSqlContractFromDefinition` and the `defineContract` of `@internal/sql-contract-ts`
+      `buildSqlContractFromDefinition` and the `defineContract` of `@prisma/orm-family-sql`
       require `codecLookup` and `dataTypeLookup`. The Postgres and SQLite `defineContract` facades
       build both from the target and `extensions`, so a TypeScript contract that uses an extension's
       codec must list that extension, or pass lookups that hold its codecs and data types.
@@ -397,8 +397,8 @@ changes:
         - ':\s*AuthoringEntityContext\s*=\s*\{'
   - id: mongo-derive-json-schema-takes-lookups
     summary: |
-      `deriveJsonSchema` and `derivePolymorphicJsonSchema` (from `@internal/mongo-contract-psl`)
-      take a required `lookups: MongoTypeLookups` (from `@internal/mongo-contract/data-type`)
+      `deriveJsonSchema` and `derivePolymorphicJsonSchema` (from `@prisma/orm-family-mongo/contract-psl`)
+      take a required `lookups: MongoTypeLookups` (from `@prisma/orm-family-mongo/contract/data-type`)
       directly after their fields: `{ codecLookup, dataTypeLookup }`. The optional `codecLookup`
       argument is removed; the codec lookup moves into `lookups`, and the validator reads each
       field's BSON types from the data type its codec represents. Extensions that author Mongo
@@ -410,7 +410,7 @@ changes:
         - '\bderivePolymorphicJsonSchema\s*\('
   - id: field-type-params-come-from-the-domain-type
     summary: |
-      A field's type parameters now come from its domain type only. `EmissionSpi.resolveFieldTypeParams` is removed, `generateFieldOutputTypesMap` from `@internal/emitter` takes `(models, codecLookup)`, and `buildSqlContractFromDefinition` reads a field's type parameters from its descriptor. Drop the hook and the resolver argument, and give a value-object field its column's descriptor.
+      A field's type parameters now come from its domain type only. `EmissionSpi.resolveFieldTypeParams` is removed, `generateFieldOutputTypesMap` from `@prisma/orm-toolchain` takes `(models, codecLookup)`, and `buildSqlContractFromDefinition` reads a field's type parameters from its descriptor. Drop the hook and the resolver argument, and give a value-object field its column's descriptor.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -560,7 +560,7 @@ changes:
         - '\bfails verify and cannot repair it\b'
   - id: cli-error-from-caught
     summary: |
-      `mapCaughtMigrationError` is removed from `@prisma/orm-toolchain/cli/control-api` (`@internal/cli/control-api`). Use `errorFromCaught(error, why)`, which always returns an error: a CLI error as it is, any error with a structured code as itself, and anything else as `CLI.UNEXPECTED` with `why(message)`. It throws an `InternalError` again.
+      `mapCaughtMigrationError` is removed from `@prisma/orm-toolchain/cli/control-api`. Use `errorFromCaught(error, why)`, which always returns an error: a CLI error as it is, any error with a structured code as itself, and anything else as `CLI.UNEXPECTED` with `why(message)`. It throws an `InternalError` again.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -595,7 +595,7 @@ changes:
       contains:
         - "new SelectAst("
   - id: render-lowered-sql-takes-capabilities
-    summary: "renderLoweredSql from @internal/adapter-postgres/sql-renderer takes two new required arguments after the codec descriptor registry: the data type lookup, and the capability matrix to check locking clauses against; pass postgresAdapterCapabilities from @internal/adapter-postgres/adapter."
+    summary: "renderLoweredSql, the PostgreSQL adapter's renderer, takes two new required arguments after the codec descriptor registry: the data type lookup, and the capability matrix to check locking clauses against; pass postgresAdapterCapabilities from @prisma/orm-target-postgres/adapter/adapter."
     detection:
       glob: "**/*.ts"
       contains:
@@ -733,7 +733,7 @@ Release the extension with the rewritten contract space against the framework ve
 
 ## `reemit-extension-list-contracts`
 
-Regenerate bundled `contract.json` and `contract.d.ts` together from the extension's original authoring source and configuration, including each owned contract space. Use the existing contract-space emission command rather than hand-editing generated fields or hashes. For the Supabase extension in this repository, `pnpm --filter @internal/extension-supabase build:contract-space` regenerates `src/contract/contract.json` and `src/contract/contract.d.ts`; its separate `emit` script targets test fixtures, not this bundled contract.
+Regenerate bundled `contract.json` and `contract.d.ts` together from the extension's original authoring source and configuration, including each owned contract space. Use the existing contract-space emission command rather than hand-editing generated fields or hashes. For the Supabase extension in this repository, `pnpm --filter @prisma/orm-extension-supabase build:contract-space` regenerates `src/contract/contract.json` and `src/contract/contract.d.ts`; its separate `emit` script targets test fixtures, not this bundled contract.
 
 Preserve existing strict-element declarations and explicit `elementNotNull` waivers. In particular, a Supabase native-array column with `noCheck: ['elementNotNull']` remains `many: { elementNullable: false }`, not a nullable-element list. Scalar domain JSON continues to omit `many: false`; list descriptors change, and generated contract hashes may change. Retaining old hash literals is not a valid regeneration. Scalar domain JSON and declarations omit `many: false`; SQL storage-column declarations retain required cardinality.
 
@@ -755,11 +755,11 @@ If exposing list authoring, use `.many({ elementsNullable: true })` to request n
 
 ## `sql-data-type-declares-names`
 
-Declare each SQL data type the extension owns with `sqlDataType`, and list the texts the database writes and reports for it. `@internal/sql-contract/data-type` is a new dependency of the package.
+Declare each SQL data type the extension owns with `sqlDataType`, and list the texts the database writes and reports for it. `@prisma/orm-family-sql/contract/data-type` is a new dependency of the package.
 
 ```ts
 // before
-import { type DataType, dataType } from '@internal/framework-components/codec';
+import { type DataType, dataType } from '@prisma/orm-framework/components/codec';
 
 export const pgvectorVector: DataType = dataType('pgvector/vector', {
   listCast: {
@@ -769,8 +769,8 @@ export const pgvectorVector: DataType = dataType('pgvector/vector', {
 });
 
 // after
-import type { DataType } from '@internal/framework-components/codec';
-import { sqlDataType } from '@internal/sql-contract/data-type';
+import type { DataType } from '@prisma/orm-framework/components/codec';
+import { sqlDataType } from '@prisma/orm-family-sql/contract/data-type';
 import { type as arktype } from 'arktype';
 import { VECTOR_MAX_DIM } from './constants';
 
@@ -825,7 +825,7 @@ override readonly targetTypes = ['vector'] as const;
 // after: the line is gone; the names are the data type's texts
 ```
 
-Code that read `codecLookup.targetTypesFor(codecId)` or `registry.byTargetType(name)` reads the data type instead: `dataTypeLookup.get(codecLookup.descriptorFor(codecId).dataType)`. For a SQL type, call `sqlBaseName(type, dataTypeParams(type, typeParams))` or `renderSqlTypeName(...)` from `@internal/sql-contract/data-type`. For a Mongo codec, move the list to the data type the codec names and read it with `bsonTypesOfCodec(codecId, { codecLookup, dataTypeLookup })` from `@internal/mongo-contract/data-type`; the declared type keeps the list at `type.mongo.bsonTypes`:
+Code that read `codecLookup.targetTypesFor(codecId)` or `registry.byTargetType(name)` reads the data type instead: `dataTypeLookup.get(codecLookup.descriptorFor(codecId).dataType)`. For a SQL type, call `sqlBaseName(type, dataTypeParams(type, typeParams))` or `renderSqlTypeName(...)` from `@prisma/orm-family-sql/contract/data-type`. For a Mongo codec, move the list to the data type the codec names and read it with `bsonTypesOfCodec(codecId, { codecLookup, dataTypeLookup })` from `@prisma/orm-family-mongo/contract/data-type`; the declared type keeps the list at `type.mongo.bsonTypes`:
 
 ```ts
 export const myDecimal = mongoDataType('my/decimal', { bsonTypes: ['decimal'] });
@@ -1101,7 +1101,7 @@ column(pgVectorDescriptor.factory({ length }), pgVectorDescriptor.codecId, { len
 column(pgVectorDescriptor.factory({ length }), pgVectorDescriptor.codecId, { length });
 ```
 
-Delete the `storage` list from the pack metadata's `types`: nothing reads it, and `StorageTypeMetadata`, its type, is deleted from `@internal/sql-contract/pack-types`. Delete an import that only the list used, and the part of a doc comment that describes the list. Contracts no longer carry `extensions.<pack>.types.storage`; the script removes it from yours.
+Delete the `storage` list from the pack metadata's `types`: nothing reads it, and `StorageTypeMetadata`, its type, is deleted from `@prisma/orm-family-sql`. Delete an import that only the list used, and the part of a doc comment that describes the list. Contracts no longer carry `extensions.<pack>.types.storage`; the script removes it from yours.
 
 ```ts
 // before
@@ -1128,7 +1128,7 @@ Delete `nativeType` from each `storage.types` entry of the contract space's sour
 
 A codec descriptor's `columnFromEntity` returns `{ typeParams }` and no `nativeType`; code that read `nativeType` from its result stops reading it.
 
-A `defineContract` facade that constrains the contract's `types` to what `type.*` helpers return uses `AuthoredStorageTypeInstance` from `@internal/sql-contract/types`, which has no `dataType`; the contract build adds it:
+A `defineContract` facade that constrains the contract's `types` to what `type.*` helpers return uses `AuthoredStorageTypeInstance` from `@prisma/orm-family-sql/contract/types`, which has no `dataType`; the contract build adds it:
 
 ```ts
 // before
@@ -1144,7 +1144,7 @@ Update doc comments and examples that describe what a helper produces: `// Produ
 
 ## `sqlite-data-types-are-stored-types`
 
-A codec, cast or authoring entry that named one of the deleted types names the type SQLite stores instead: `sqlite/text` for JSON and date-time values, `sqlite/integer` for big integers. The data types are exported from `@internal/target-sqlite/data-types`.
+A codec, cast or authoring entry that named one of the deleted types names the type SQLite stores instead: `sqlite/text` for JSON and date-time values, `sqlite/integer` for big integers. The data types are exported from `@prisma/orm-target-sqlite/target/data-types`.
 
 ```ts
 // before
@@ -1159,7 +1159,7 @@ override readonly dataType = sqliteInteger.id;     // 'sqlite/integer'
 The canonical forms follow the stored type: `sqlite/integer` stores digit text and `sqlite/text` a string. A JSON codec on SQLite stores the JSON text of the document, and a date-time codec its text. `sqlite/text` declares no canonical form, so a codec whose values have several written forms declares one on its descriptor: `sqlite/datetime@1` does, with `toCanonicalForm` (the function that was `sqliteDatetime.toCanonicalForm`). A contract source, `db verify` and DDL use a codec's canonical form before its data type's.
 
 ```ts
-import type { ToCanonicalForm } from '@internal/framework-components/codec';
+import type { ToCanonicalForm } from '@prisma/orm-framework/components/codec';
 
 // your function: written text in, the one text the contract stores out; it throws
 // CONTRACT.CAST_REFUSED for text the codec does not hold
@@ -1193,7 +1193,7 @@ const toCanonical = canonicalFormOf(codec, dataTypes);
 An entry whose tag yields a type that another entry already holds under that type's id, as SQLite's `json` tag yields `sqlite/text`, moves under its tag's key and names the type it yields:
 
 ```ts
-import { tagEntryKey } from '@internal/framework-components/authoring';
+import { tagEntryKey } from '@prisma/orm-framework/components/authoring';
 
 // before
 [sqliteJson.id]: {
@@ -1225,18 +1225,18 @@ This supersedes the section about lowering entries in the `data-types-column-def
 
 | Removed | Replacement |
 | --- | --- |
-| `AuthoringDataTypeEntry` | `DataTypeAuthoringEntry`, from `@internal/framework-components/authoring` |
+| `AuthoringDataTypeEntry` | `DataTypeAuthoringEntry`, from `@prisma/orm-framework/components/authoring` |
 | `DataTypeLoweringAuthoringEntry`, `loweringEntryKey`, `isLoweringEntryKey`, `isDataTypeLoweringEntry` | None. Remove the branch that told the two kinds of entry apart |
-| `TaggedLiteralValue` from `@internal/framework-components/control` | None |
-| `sqlDefaultLiteralTagEntry` from `@internal/family-sql/control` | Nothing to register. The SQL family descriptor registers `sqlExpressionAuthoringEntry` from `@internal/sql-contract/sql-expression` under `SQL_EXPRESSION_DATA_TYPE_ID` |
-| `PSL_INVALID_DEFAULT_SQL` from `@internal/family-sql/control` | The string `'PSL_INVALID_DEFAULT_SQL'`. The code itself is unchanged |
-| `createPostgresDataTypeEntries`, `createSqliteDataTypeEntries` in the adapters | `postgresDataTypeEntries()` from `@internal/target-postgres/data-types`, `sqliteDataTypeEntries()` from `@internal/target-sqlite/data-types` |
+| `TaggedLiteralValue` from `@prisma/orm-framework/components/control` | None |
+| `sqlDefaultLiteralTagEntry` from `@prisma/orm-family-sql/family/control` | Nothing to register. The SQL family descriptor registers `sqlExpressionAuthoringEntry` from `@prisma/orm-family-sql/contract/sql-expression` under `SQL_EXPRESSION_DATA_TYPE_ID` |
+| `PSL_INVALID_DEFAULT_SQL` from `@prisma/orm-family-sql/family/control` | The string `'PSL_INVALID_DEFAULT_SQL'`. The code itself is unchanged |
+| `createPostgresDataTypeEntries`, `createSqliteDataTypeEntries` in the adapters | `postgresDataTypeEntries()` from `@prisma/orm-target-postgres/target/data-types`, `sqliteDataTypeEntries()` from `@prisma/orm-target-sqlite/target/data-types` |
 
 Every key of `authoring.dataTypes` must now be the id of a data type that a component in the stack registers, or the key `tagEntryKey(tag)` of an entry that names the type its tag yields (see `authoring-entry-key-checked`). A key such as `lowering:sql` fails assembly with `CONTRACT.DATA_TYPE_UNREGISTERED`.
 
 The SQL family registers `sql/expression` and its entry itself. A target or an extension does not register it, and a target that registered it too fails assembly with `CONTRACT.DATA_TYPE_ENTRY_DUPLICATE` (or `CONTRACT.DATA_TYPE_DUPLICATE` if it registers only the type). Remove both from the target. No component's data types may declare a cast or a list cast from `sql/expression`. The SQL family refuses a stack that has one with `CONTRACT.DATA_TYPE_CASTS_FROM_SQL_EXPRESSION` when it creates its control instance.
 
-Two types exported from `@internal/sql-contract-psl/resolution` changed:
+Two types exported from `@prisma/orm-family-sql` changed:
 
 - The `WrittenValue` tag arm names its text `text`, not `body`.
 - The `unreadable` arm of `DefaultRefusal` has no `json` field. A JSON text that is not a JSON document is an ordinary `unreadable` refusal.
@@ -1295,38 +1295,38 @@ Delete calls to `validateScalarTypeCodecIds`; the control stack checks the same 
 
 ## `assemble-data-types-moved-to-codec`
 
-Import `assembleDataTypes` from `@internal/framework-components/codec`. Remove it from the `@internal/framework-components/control` import, and delete that import if nothing is left in it:
+Import `assembleDataTypes` from `@prisma/orm-framework/components/codec`. Remove it from the `@prisma/orm-framework/components/control` import, and delete that import if nothing is left in it:
 
 ```ts
 // before
-import { assembleDataTypes } from '@internal/framework-components/control';
+import { assembleDataTypes } from '@prisma/orm-framework/components/control';
 
 // after
-import { assembleDataTypes } from '@internal/framework-components/codec';
+import { assembleDataTypes } from '@prisma/orm-framework/components/codec';
 ```
 
 ## `number-text-helpers-moved`
 
-Import `numeralText` from `@internal/sql-contract/data-type`, adding it to an existing import from that module. Remove it from the `@internal/sql-relational-core/ast` import, and delete that import if nothing is left in it:
+Import `numeralText` from `@prisma/orm-family-sql/contract/data-type`, adding it to an existing import from that module. Remove it from the `@prisma/orm-family-sql/relational-core/ast` import, and delete that import if nothing is left in it:
 
 ```ts
 // before
-import { numeralText } from '@internal/sql-relational-core/ast';
+import { numeralText } from '@prisma/orm-family-sql/relational-core/ast';
 
 // after
-import { numeralText } from '@internal/sql-contract/data-type';
+import { numeralText } from '@prisma/orm-family-sql/contract/data-type';
 ```
 
 ## `data-type-support-moved`
 
-Import each helper listed in the summary from `@internal/sql-contract/data-type-support`. `CanonicalDateTimeOptions.dataTypeId` is also renamed `ownerId`; see `canonical-form-of-a-column`. Remove it from the `@internal/sql-relational-core/ast` import, and delete that import if nothing is left in it. Add `@internal/sql-contract` to the package's dependencies if it is not there:
+Import each helper listed in the summary from `@prisma/orm-family-sql/contract/data-type-support`. `CanonicalDateTimeOptions.dataTypeId` is also renamed `ownerId`; see `canonical-form-of-a-column`. Remove it from the `@prisma/orm-family-sql/relational-core/ast` import, and delete that import if nothing is left in it. Add `@prisma/orm-family-sql/contract` to the package's dependencies if it is not there:
 
 ```ts
 // before
-import { escapePslString, createNumberClassifier } from '@internal/sql-relational-core/ast';
+import { escapePslString, createNumberClassifier } from '@prisma/orm-family-sql/relational-core/ast';
 
 // after
-import { createNumberClassifier, escapePslString } from '@internal/sql-contract/data-type-support';
+import { createNumberClassifier, escapePslString } from '@prisma/orm-family-sql/contract/data-type-support';
 ```
 
 Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, build a classifier with `createNumberClassifier` from `@prisma/orm-framework/components/codec` that holds every number, and test whether it returns a value:
@@ -1355,11 +1355,11 @@ Validate `numeric` parameters against `pgNumericParams` instead of reading the t
 
 ```ts
 // before
-import { NUMERIC_PRECISION_RANGE } from '@internal/target-postgres/codecs';
+import { NUMERIC_PRECISION_RANGE } from '@prisma/orm-target-postgres/target/codecs';
 const fits = precision >= NUMERIC_PRECISION_RANGE.min && precision <= NUMERIC_PRECISION_RANGE.max;
 
 // after
-import { pgNumericParams } from '@internal/target-postgres/data-types';
+import { pgNumericParams } from '@prisma/orm-target-postgres/target/data-types';
 import { type as arktype } from 'arktype';
 const fits = !(pgNumericParams({ precision }) instanceof arktype.errors);
 ```
@@ -1379,7 +1379,7 @@ Code that reads rows from the runtime driver's `query` without a codec now recei
 
 ## `codecs-decode-json-reads-stored-forms`
 
-Code that calls a built-in codec's `decodeJson` must pass the stored JSON form of its type; another kind throws `RUNTIME.DECODE_FAILED` with the codec id in `meta`. A codec an extension contributes should follow the same rule, stated on `Codec.decodeJson` in `@internal/framework-components/codec`: read a stored JSON form of its type, including every form the database writes for it, and throw on anything else.
+Code that calls a built-in codec's `decodeJson` must pass the stored JSON form of its type; another kind throws `RUNTIME.DECODE_FAILED` with the codec id in `meta`. A codec an extension contributes should follow the same rule, stated on `Codec.decodeJson` in `@prisma/orm-framework/components/codec`: read a stored JSON form of its type, including every form the database writes for it, and throw on anything else.
 
 A codec's `decodeJson` reads a value in the stored JSON form of its type: a column's literal default in `contract.json`, a member of a value-object default, and a value inside the JSON the database returns for an included relation. The text codecs (`pg/text@1`, `sql/text@1`, `sql/char@1`, `sql/varchar@1`, `sqlite/text@1`, `pg/enum@1`, `pg/uuid@1`, `pg/inet@1`, `pg/bit@1`, `pg/varbit@1`, `pg/tsquery@1`, `pg/timetz@1`, `pg/text-array@1` and the date and time codecs), the integer codecs `pg/int4@1`, `pg/int2@1` and `sql/int@1`, and `pg/bool@1` used to pass any JSON value through. Each now refuses a value of another kind with `RUNTIME.DECODE_FAILED`, naming the codec: a text codec takes a JSON string, `pg/int4@1` a JSON integer from -2147483648 to 2147483647, `pg/int2@1` one from -32768 to 32767, `sql/int@1` a safe integer, or on PostgreSQL, where its column is an int4, an integer from -2147483648 to 2147483647, `pg/bool@1` `true` or `false`, `pg/uuid@1` a UUID as PostgreSQL writes it, in lower case and hyphenated 8-4-4-4-12, and a bit string only `0` and `1`. `pg/vector@1` refuses JSON that is not an array of the column's number of finite numbers with the same shape, as in `pg/vector@1 JSON value must be an array of 3 finite numbers`, where it said `Vector length mismatch` or `Vector value must contain only numbers`. `pg/int8@1` and `sqlite/bigint@1` take decimal text in the signed 64-bit range. `pg/timestamptz-date@1` refused a bad string with a plain `RangeError`; it now raises `RUNTIME.DECODE_FAILED` like the others. Every form PostgreSQL and SQLite write for a value the application type holds is still read; see `text-array-elements-nullable` and `sqlite-int-include-refuses-inexact-values` for the two stored values that now throw instead of reading wrong.
 
@@ -1387,20 +1387,20 @@ The float codecs `pg/float8@1`, `pg/float4@1`, `pg/float@1`, `sql/float@1` and `
 
 Helpers for following the rule:
 
-- `@internal/framework-components/codec` exports the JSON readers every family's codecs share: `decodeJsonString`, `decodeJsonMatching`, `decodeJsonBoolean`, `decodeJsonInteger` (with an `IntegerRange`), `decodeJsonIntegerText` (decimal text, with an optional `BigIntRange`), `decodeJsonFloat` and `encodeJsonFloat`, and `refuseJsonValue`, which raises the refusal they all raise: `RUNTIME.DECODE_FAILED`, `<codecId> JSON value must be <what it takes>`, with `meta.codecId` and `meta.received`, the value it got as JSON text, cut to 100 characters. It also exports the ranges they take, `INT32_RANGE` and `SAFE_INTEGER_RANGE` (`IntegerRange`, which `isIntegerIn(value, range)` tests a value against) and `INT64_RANGE` and `SAFE_INTEGER_BIGINT_RANGE` (`BigIntRange`), and `isNonFiniteText`, which says whether text is `NaN`, `Infinity` or `-Infinity`. The built-in codecs' refusals no longer say `database JSON value`.
-- `@internal/utils/text` exports `counted`, which writes a count and its noun for a refusal, such as `3 characters`, and `withoutTrailing(text, character)`, which drops a trailing run of one character in time linear in the run's length.
+- `@prisma/orm-framework/components/codec` exports the JSON readers every family's codecs share: `decodeJsonString`, `decodeJsonMatching`, `decodeJsonBoolean`, `decodeJsonInteger` (with an `IntegerRange`), `decodeJsonIntegerText` (decimal text, with an optional `BigIntRange`), `decodeJsonFloat` and `encodeJsonFloat`, and `refuseJsonValue`, which raises the refusal they all raise: `RUNTIME.DECODE_FAILED`, `<codecId> JSON value must be <what it takes>`, with `meta.codecId` and `meta.received`, the value it got as JSON text, cut to 100 characters. It also exports the ranges they take, `INT32_RANGE` and `SAFE_INTEGER_RANGE` (`IntegerRange`, which `isIntegerIn(value, range)` tests a value against) and `INT64_RANGE` and `SAFE_INTEGER_BIGINT_RANGE` (`BigIntRange`), and `isNonFiniteText`, which says whether text is `NaN`, `Infinity` or `-Infinity`. The built-in codecs' refusals no longer say `database JSON value`.
+- `@prisma/orm-framework/utils/text` exports `counted`, which writes a count and its noun for a refusal, such as `3 characters`, and `withoutTrailing(text, character)`, which drops a trailing run of one character in time linear in the run's length.
 
 ## `mongo-codec-requires-decode-json`
 
-`mongoCodec` now requires `decodeJson` when the codec's application type is narrower than `JsonValue`, such as `string` or `number`; only a codec whose application type is exactly `JsonValue` may leave it out. A codec that leaves it out no longer compiles. Supply a `decodeJson` that refuses a JSON value of another kind with `RUNTIME.DECODE_FAILED`, such as `decodeJsonString` or another reader from `@internal/framework-components/codec`.
+`mongoCodec` now requires `decodeJson` when the codec's application type is narrower than `JsonValue`, such as `string` or `number`; only a codec whose application type is exactly `JsonValue` may leave it out. A codec that leaves it out no longer compiles. Supply a `decodeJson` that refuses a JSON value of another kind with `RUNTIME.DECODE_FAILED`, such as `decodeJsonString` or another reader from `@prisma/orm-framework/components/codec`.
 
 ## `sql-float-json-helpers-removed`
 
-Replace `sqlFloatEncodeJson(value)` with `encodeJsonFloat(value)` and `sqlFloatDecodeJson(json)` with `decodeJsonFloat(codecId, json)`, and import `isNonFiniteText` from `@internal/framework-components/codec` instead of `@internal/sql-relational-core/ast`. An import of `isNonFiniteText` that already names `@internal/framework-components/codec` needs no change.
+Replace `sqlFloatEncodeJson(value)` with `encodeJsonFloat(value)` and `sqlFloatDecodeJson(json)` with `decodeJsonFloat(codecId, json)`, and import `isNonFiniteText` from `@prisma/orm-framework/components/codec` instead of `@prisma/orm-family-sql/relational-core/ast`. An import of `isNonFiniteText` that already names `@prisma/orm-framework/components/codec` needs no change.
 
 ## `codec-lookup-has-no-descriptor-for`
 
-`codecForRef(lookup, ref)` from `@internal/framework-components/codec` builds a column's codec from its descriptor, with the column's type parameters, so everything that builds one takes a `CodecLookupWithDescriptors`. `CodecLookup` no longer declares `descriptorFor`, not even as optional. Each of these no longer compiles:
+`codecForRef(lookup, ref)` from `@prisma/orm-framework/components/codec` builds a column's codec from its descriptor, with the column's type parameters, so everything that builds one takes a `CodecLookupWithDescriptors`. `CodecLookup` no longer declares `descriptorFor`, not even as optional. Each of these no longer compiles:
 
 - a `codecLookup` for `defineContract` or a `ContractSourceContext` without `descriptorFor`. Add one, as the registry `assemblePostgresCodecRegistryWithBuiltins` returns does, or leave `codecLookup` out of `defineContract` so it assembles the target's registry;
 - a stub built as `{ ...emptyCodecLookup, get }` where a `CodecLookupWithDescriptors` is expected, because `emptyCodecLookup` no longer has a `descriptorFor` that answers `undefined`. Add a `descriptorFor` that answers for the same codecs as `get`, so the two never disagree;
@@ -1462,9 +1462,9 @@ export const contract = defineContract({}, () => ({
 }));
 
 // after
-import { assembleDataTypes } from '@internal/framework-components/codec';
-import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
-import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { assembleDataTypes } from '@prisma/orm-framework/components/codec';
+import { assemblePostgresCodecRegistryWithBuiltins } from '@prisma/orm-target-postgres/target/codecs';
+import { postgresDataTypes } from '@prisma/orm-target-postgres/target/data-types';
 import { pgvectorDataTypes } from './core/data-types';
 import { pgvectorCodecRegistry } from './core/registry';
 
@@ -1505,7 +1505,7 @@ A package that exposes its own `defineContract` over `buildBoundContract`, as th
      assembleDataTypes,
      type CodecLookupWithDescriptors,
      type DataTypeLookup,
-   } from '@internal/framework-components/codec';
+   } from '@prisma/orm-framework/components/codec';
    ```
 
 2. In the result type, the object passed to `ContractInput`'s build gains both lookups directly after `createNamespace`:
@@ -1563,7 +1563,7 @@ A package that exposes its own `defineContract` over `buildBoundContract`, as th
 
 ## `postgres-codec-registry-takes-data-type-lookup`
 
-The Postgres codec registry no longer carries the data types. Each function that builds one takes the data type lookup its codecs are checked against, and refuses a codec whose data type the lookup lacks with `CONTRACT.DATA_TYPE_UNREGISTERED`. Build the lookup first, from the same components, with `assembleDataTypes(components).lookup` from `@internal/framework-components/codec`, or take the target's own with `createPostgresBuiltinDataTypeLookup()` from `@internal/target-postgres/data-types`:
+The Postgres codec registry no longer carries the data types. Each function that builds one takes the data type lookup its codecs are checked against, and refuses a codec whose data type the lookup lacks with `CONTRACT.DATA_TYPE_UNREGISTERED`. Build the lookup first, from the same components, with `assembleDataTypes(components).lookup` from `@prisma/orm-framework/components/codec`, or take the target's own with `createPostgresBuiltinDataTypeLookup()` from `@prisma/orm-target-postgres/target/data-types`:
 
 ```ts
 // before
@@ -1600,7 +1600,7 @@ contractToSchemaIR(contract, { annotationNamespace: 'pg', expandNativeType });
 contractToSchemaIR(contract, { annotationNamespace: 'pg', dataTypeLookup, codecLookup });
 ```
 
-`dataTypeLookup` and `codecLookup` come from the assembled stack: `sqlTypeLookupsOf(frameworkComponents)` from `@internal/family-sql/control` returns both. Every field or parameter that holds a `DataTypeLookup` is now named `dataTypeLookup`; `dataTypes` names only a list of data types.
+`dataTypeLookup` and `codecLookup` come from the assembled stack: `sqlTypeLookupsOf(frameworkComponents)` from `@prisma/orm-family-sql/family/control` returns both. Every field or parameter that holds a `DataTypeLookup` is now named `dataTypeLookup`; `dataTypes` names only a list of data types.
 
 ## `authoring-entity-context-takes-data-type-lookup`
 
@@ -1617,7 +1617,7 @@ const ctx: AuthoringEntityContext = {
 };
 ```
 
-Pass the lookups of the stack the context serves; `createDataTypeLookup` from `@internal/framework-components/codec` builds a data type lookup from a list of data types, and `{ ...emptyCodecLookup, descriptorFor: () => undefined }`, with `emptyCodecLookup` from the same module, stands in where no codecs apply. A stub codec lookup that answers `descriptorFor` is typed `CodecLookupWithDescriptors`. A call of `interpretPslDocumentToMongoContract` passes `codecLookup` as well: the stack's codec lookup, or that stand-in.
+Pass the lookups of the stack the context serves; `createDataTypeLookup` from `@prisma/orm-framework/components/codec` builds a data type lookup from a list of data types, and `{ ...emptyCodecLookup, descriptorFor: () => undefined }`, with `emptyCodecLookup` from the same module, stands in where no codecs apply. A stub codec lookup that answers `descriptorFor` is typed `CodecLookupWithDescriptors`. A call of `interpretPslDocumentToMongoContract` passes `codecLookup` as well: the stack's codec lookup, or that stand-in.
 
 ## `mongo-derive-json-schema-takes-lookups`
 
@@ -1638,13 +1638,13 @@ derivePolymorphicJsonSchema(
 );
 ```
 
-`codecLookup` is a `CodecLookupWithDescriptors`, the stack's codec lookup. `dataTypeLookup` holds the stack's data types: `createDataTypeLookup(mongoDataTypes)`, with `createDataTypeLookup` from `@internal/framework-components/codec` and `mongoDataTypes` from `@internal/target-mongo/data-types`, plus any data types the extension registers. A call that passed no codec lookup passes the stack's now; without it the validator left out every scalar field's BSON type.
+`codecLookup` is a `CodecLookupWithDescriptors`, the stack's codec lookup. `dataTypeLookup` holds the stack's data types: `createDataTypeLookup(mongoDataTypes)`, with `createDataTypeLookup` from `@prisma/orm-framework/components/codec` and `mongoDataTypes` from `@prisma/orm-target-mongo/target/data-types`, plus any data types the extension registers. A call that passed no codec lookup passes the stack's now; without it the validator left out every scalar field's BSON type.
 
 ## `field-type-params-come-from-the-domain-type`
 
 - `buildSqlContractFromDefinition` takes a model field's domain type parameters from its `descriptor.typeParams`, or else from the named storage type its `descriptor.typeRef` names. A value-object model field carries its column's `descriptor` (the target's value-object storage type) instead of the builder assuming `jsonb`. A value-object member has no `columnName` and is typed by a codec and its type parameters only.
 - `EmissionSpi.resolveFieldTypeParams` is removed. A family whose domain fields do not carry their type parameters puts them there when it builds the contract.
-- `generateFieldOutputTypesMap` from `@internal/emitter` takes `(models, codecLookup)`: its third parameter, the type-parameter resolver, is removed with the hook.
+- `generateFieldOutputTypesMap` from `@prisma/orm-toolchain` takes `(models, codecLookup)`: its third parameter, the type-parameter resolver, is removed with the hook.
 
 ## `sql-infer-psl-contract-takes-build-context`
 
@@ -1664,7 +1664,7 @@ const ast = inferPslContract(rawSchemaNode);
 const ast = sqlFamilyDescriptor.create(controlStack).inferPslContract(rawSchemaNode);
 ```
 
-`sqlFamilyDescriptor` is the default export of `@internal/family-sql/control`, and `controlStack` is the stack `createControlStack` from `@internal/framework-components/control` builds for the family, target, adapter and driver the script already uses.
+`sqlFamilyDescriptor` is the default export of `@prisma/orm-family-sql/family/control`, and `controlStack` is the stack `createControlStack` from `@prisma/orm-framework/components/control` builds for the family, target, adapter and driver the script already uses.
 
 ## `imported-postgres-field-checks-defaults`
 
@@ -1783,7 +1783,7 @@ const sql = node.kind === 'literal' ? renderLiteral(node, 'jsonb') : node.expres
 
 ## `ddl-nodes-hold-opaque-sql`
 
-SQL that Prisma places inside a larger statement now travels as an `OpaqueSql` value, exported with `opaqueSql` and `renderOpaqueSql` from `@internal/sql-relational-core/ast`. These types changed:
+SQL that Prisma places inside a larger statement now travels as an `OpaqueSql` value, exported with `opaqueSql` and `renderOpaqueSql` from `@prisma/orm-family-sql/relational-core/ast`. These types changed:
 
 | Type | Field | Was | Is |
 | --- | --- | --- | --- |
@@ -1792,7 +1792,7 @@ SQL that Prisma places inside a larger statement now travels as an `OpaqueSql` v
 | `PostgresCreatePolicy` | `using`, `withCheck` | `string \| undefined` | `OpaqueSql \| undefined` |
 | `PostgresCreateIndex` | `where` | `string \| undefined` | `OpaqueSql \| undefined` |
 | `PostgresCreateIndex` | `elements.expression` | `string` | `OpaqueSql` |
-| `DdlIndexElements` (`@internal/target-postgres/ddl`) | `expression` | `string` | `OpaqueSql` |
+| `DdlIndexElements` (`@prisma/orm-target-postgres`) | `expression` | `string` | `OpaqueSql` |
 
 Code that constructs one of these nodes directly wraps the string:
 
@@ -1808,7 +1808,7 @@ The factories `fn` and `checkExpression` still take strings, as do `createPolicy
 + checkExpression('chk', 'price > 0')
 ```
 
-`createIndex` now takes its element list as `CreateIndexElements`, which holds strings and is exported from `@internal/target-postgres/ddl` next to `DdlIndexElements`. Code that typed the elements it passes to `createIndex` as `DdlIndexElements` uses `CreateIndexElements` instead.
+`createIndex` now takes its element list as `CreateIndexElements`, which holds strings and is exported from `@prisma/orm-target-postgres` next to `DdlIndexElements`. Code that typed the elements it passes to `createIndex` as `DdlIndexElements` uses `CreateIndexElements` instead.
 
 Code that reads `.expression`, `.using`, `.withCheck` or `.where` of these nodes now reads `.text`. The TypeScript compiler reports a read only where the value goes to a `string`, such as a comparison with a string or a `string` parameter. It does not report a read placed in a template string, which renders `[object Object]`, or passed to a function that accepts any value, such as `JSON.stringify` or a code generator. Search your code for these reads and check each one.
 
@@ -1885,7 +1885,7 @@ The `migration.ts` that `migration plan` writes for a new SQLite table now gives
 
 ## `rename-check-constraint-call-is-rename-constraint-call`
 
-Find references to the class `RenameCheckConstraintCall`, imported from `@prisma/orm-postgres/target/op-factory-call` or `@internal/target-postgres/op-factory-call`. The class is now `RenameConstraintCall`. It also renames primary keys, unique constraints and foreign keys, so it takes the constraint kind as a new third constructor argument: `'primaryKey'`, `'unique'`, `'foreignKey'` or `'checkConstraint'`.
+Find references to the class `RenameCheckConstraintCall`, imported from `@prisma/orm-postgres/target/op-factory-call` or `@prisma/orm-target-postgres`. The class is now `RenameConstraintCall`. It also renames primary keys, unique constraints and foreign keys, so it takes the constraint kind as a new third constructor argument: `'primaryKey'`, `'unique'`, `'foreignKey'` or `'checkConstraint'`.
 
 - Rename the import and every reference to `RenameConstraintCall`.
 - Change `new RenameCheckConstraintCall(schema, table, from, to)` to `new RenameConstraintCall(schema, table, 'checkConstraint', from, to)`.
@@ -1916,7 +1916,7 @@ signSpaces(options: {
 
 ## `cli-error-from-caught`
 
-`mapCaughtMigrationError(error)`, exported from `@prisma/orm-toolchain/cli/control-api` (`@internal/cli/control-api`), returned a CLI error unchanged and `null` for anything else, which the caller wrapped as `CLI.UNEXPECTED`. `errorFromCaught(error, why)`, exported from the same place, does the whole job: it returns a CLI error unchanged, reports any other error with a structured `NAMESPACE.SUBCODE` code as itself, reports anything else as `CLI.UNEXPECTED` with `why` given the error's message, and throws an `InternalError` again. Replace `mapCaughtMigrationError(error) ?? errorUnexpected(...)` with `errorFromCaught(error, (message) => ...)`. A caller that holds a database connection string passes it as `errorFromCaught(error, why, { connection })`, which removes it from every field of the reported error.
+`mapCaughtMigrationError(error)`, exported from `@prisma/orm-toolchain/cli/control-api`, returned a CLI error unchanged and `null` for anything else, which the caller wrapped as `CLI.UNEXPECTED`. `errorFromCaught(error, why)`, exported from the same place, does the whole job: it returns a CLI error unchanged, reports any other error with a structured `NAMESPACE.SUBCODE` code as itself, reports anything else as `CLI.UNEXPECTED` with `why` given the error's message, and throws an `InternalError` again. Replace `mapCaughtMigrationError(error) ?? errorUnexpected(...)` with `errorFromCaught(error, (message) => ...)`. A caller that holds a database connection string passes it as `errorFromCaught(error, why, { connection })`, which removes it from every field of the reported error.
 
 ## `adapter-control-loads-temporal-polyfill`
 
@@ -1950,14 +1950,13 @@ When a computed projection such as `fns.eq` or `fns.raw` names a codec id but no
 
 ## `render-lowered-sql-takes-capabilities`
 
-`renderLoweredSql(ast, contract, codecDescriptorRegistry)` is now `renderLoweredSql(ast, contract, codecDescriptorRegistry, dataTypeLookup, capabilities)`. The renderer writes PostgreSQL parameter casts from the data type lookup (see `parameter-casts-use-base-names`): pass the stack's, or the target's own from `createPostgresBuiltinDataTypeLookup()` in `@internal/target-postgres/data-types`. It refuses a locking clause whose strength or option the given capabilities do not report. To render as the Postgres adapter does, pass its capabilities:
+`renderLoweredSql(ast, contract, codecDescriptorRegistry)` is now `renderLoweredSql(ast, contract, codecDescriptorRegistry, dataTypeLookup, capabilities)`. The renderer writes PostgreSQL parameter casts from the data type lookup (see `parameter-casts-use-base-names`): pass the stack's, or the target's own from `createPostgresBuiltinDataTypeLookup()` in `@prisma/orm-target-postgres/target/data-types`. It refuses a locking clause whose strength or option the given capabilities do not report. To render as the Postgres adapter does, pass its capabilities:
 
 ```ts
-import { postgresAdapterCapabilities } from '@internal/adapter-postgres/adapter';
-import { renderLoweredSql } from '@internal/adapter-postgres/sql-renderer';
-
 renderLoweredSql(ast, contract, codecDescriptorRegistry, dataTypeLookup, postgresAdapterCapabilities);
 ```
+
+`postgresAdapterCapabilities` comes from `@prisma/orm-target-postgres/adapter/adapter`. Prisma does not publish the PostgreSQL adapter's `renderLoweredSql`, so this step applies only to code inside the Prisma repository; an extension outside it has nothing to change.
 
 ## `sql-runtime-close-refusal-option`
 
@@ -1972,7 +1971,7 @@ The key is optional, so existing code compiles unchanged. In each place that con
 
 `where`, `orderBy`, `limit`, `offset`, `distinct`, `distinctOn`, `cursor` and `include` now return the collection they were called on, with what they establish added to its type as a fact. A custom collection class keeps its methods through the chain, so `db.Post.where({ userId }).withTitle('orm')` and `db.Post.include('user').withTitle('orm')` compile.
 
-The facts have names. Write a filtered collection's type as `Filtered<C>` and an ordered one as `Ordered<C>`. `Filtered<C>` is `C & HasWhere`, and `HasWhere` is the name error messages print. Import the names from `@internal/sql-orm-client`, or from the `orm-client` entry of the facade your extension depends on.
+The facts have names. Write a filtered collection's type as `Filtered<C>` and an ordered one as `Ordered<C>`. `Filtered<C>` is `C & HasWhere`, and `HasWhere` is the name error messages print. Import the names from `@prisma/orm-family-sql/orm-client`, or from the `orm-client` entry of the facade your extension depends on.
 
 The collection changes from here to `custom-collection-methods-chain`, `scope` included, apply to the SQL ORM client only. The MongoDB ORM client did not change; skip matches in code that uses it. `variant-takes-discriminator-value` applies to both.
 
@@ -2033,7 +2032,7 @@ Add the order the query needs:
 Where the query is meant to run without an order, cast the collection instead of the argument:
 
 ```ts
-import type { Ordered } from '@internal/sql-orm-client';
+import type { Ordered } from '@prisma/orm-family-sql/orm-client';
 
 const unordered = db.Post as Ordered<typeof db.Post>;
 await unordered.cursor({ id }).all();
@@ -2100,14 +2099,14 @@ A type of your own that sets a flag to `false` should set it to `boolean`. The w
 ```diff
 - type RowOf<C> = C extends Collection<infer _C, infer _M, infer Row, infer _S> ? Row : never;
 - type UsersRow = RowOf<typeof users>;
-+ import type { CollectionRowOf } from '@internal/sql-orm-client';
++ import type { CollectionRowOf } from '@prisma/orm-family-sql/orm-client';
 + type UsersRow = CollectionRowOf<typeof users>;
 ```
 
 To keep a helper of your own, constrain its parameter, because both helpers require one:
 
 ```ts
-import type { CollectionRowOf, CollectionTypeStateOf, HasRow, HasTypeState } from '@internal/sql-orm-client';
+import type { CollectionRowOf, CollectionTypeStateOf, HasRow, HasTypeState } from '@prisma/orm-family-sql/orm-client';
 
 type RowOf<C extends HasRow> = CollectionRowOf<C>;
 type StateOf<C extends HasTypeState> = CollectionTypeStateOf<C>;
@@ -2119,7 +2118,7 @@ The chaining methods are generic in their receiver, and `ReturnType` of a generi
 
 ```diff
 - type MatchingPosts = ReturnType<PostCollection['where']>;
-+ import type { Filtered } from '@internal/sql-orm-client';
++ import type { Filtered } from '@prisma/orm-family-sql/orm-client';
 + type MatchingPosts = Filtered<PostCollection>;
 ```
 

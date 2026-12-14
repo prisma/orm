@@ -2,7 +2,8 @@ import { int4Column } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
@@ -22,7 +23,7 @@ import {
   sqlFloatColumn,
   sqlIntColumn,
   sqlVarcharColumn,
-} from '@internal/sql-relational-core/ast';
+} from '@internal/sql-relational-core/test';
 import {
   pgBitColumn,
   pgCharColumn,

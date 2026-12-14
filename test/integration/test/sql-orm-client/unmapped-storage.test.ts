@@ -9,11 +9,11 @@ import { assembleDataTypes } from '@internal/framework-components/codec';
 import { field, model, rel } from '@internal/postgres/contract-builder';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
-  buildContractDefinition,
   buildSqlContractFromDefinition,
   type ModelLike,
   type TableNode,
 } from '@internal/sql-contract-ts/contract-builder';
+import { buildContractDefinition } from '@internal/sql-contract-ts/test';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';

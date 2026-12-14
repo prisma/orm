@@ -198,15 +198,6 @@
     "reason": "A facade wires its own driver, so it no longer forwards the driver; import `@prisma/orm-target-mariadb/driver/runtime`."
   },
   {
-    "path": "./family-contract",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path. The platform path it forwarded, `@prisma/orm-family-sql/contract`, is still published but no longer exports 41 of its names: `checkSqlDefaultText` is published at `@prisma/orm-family-sql/family/control`, and the other 40 are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, lists them."
-  },
-  {
     "path": "./family-contract/authored-check-naming",
     "export": "*",
     "test": "path",
@@ -225,24 +216,6 @@
     "reason": "The facade no longer forwards this path, and the module is renamed `normal-form` (ADR 010); import `@prisma/orm-family-sql/contract/normal-form`, where `normalizeSqlStorage` replaces `sqlContractCanonicalizationHooks`."
   },
   {
-    "path": "./family-contract/check-expressions",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/check-expressions`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/codec-json-type",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/codec-json-type`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/contract-view",
     "export": "*",
     "test": "path",
@@ -250,15 +223,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/contract-view`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/data-type",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type`, which publishes the same module."
   },
   {
     "path": "./family-contract/data-type-support",
@@ -270,24 +234,6 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type-support`, which publishes the same module."
   },
   {
-    "path": "./family-contract/entity-handle-lowering-hook",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-handle-lowering-hook`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/entity-kinds",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-kinds`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/factories",
     "export": "*",
     "test": "path",
@@ -297,33 +243,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./family-contract/foreign-key-materialization",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/foreign-key-materialization`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/generated-id-column-aliases",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/generated-id-column-aliases`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/index-naming",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-naming`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/index-type-validation",
     "export": "*",
     "test": "path",
@@ -331,15 +250,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./family-contract/index-types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-types`, which publishes the same module."
   },
   {
     "path": "./family-contract/referential-action-sql",
@@ -360,15 +270,6 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/resolve-storage-table`, which publishes the same module."
   },
   {
-    "path": "./family-contract/sql-expression",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/sql-expression`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/validators",
     "export": "*",
     "test": "path",
@@ -378,15 +279,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./family-contract/value-set-derivation-hook",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/value-set-derivation-hook`, which publishes the same module."
-  },
-  {
     "path": "./family-runtime/internal/prepared-query",
     "export": "*",
     "test": "path",
@@ -394,33 +286,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./family-runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
-  },
-  {
-    "path": "./family/control-adapter",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/control-adapter`, which publishes the same module."
-  },
-  {
-    "path": "./family/diff",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/diff`, which publishes the same module."
-  },
-  {
-    "path": "./family/ir",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/ir`, which publishes the same module."
   },
   {
     "path": "./family/migration",
@@ -441,33 +306,6 @@
     "reason": "The facade no longer forwards this path; the same pack is the default export of `@prisma/orm-family-sql/family/pack`."
   },
   {
-    "path": "./family/psl-build",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-build`, which publishes the same module."
-  },
-  {
-    "path": "./family/psl-infer",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-infer`, which publishes the same module."
-  },
-  {
-    "path": "./family/runtime",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module."
-  },
-  {
     "path": "./family/verify",
     "export": "*",
     "test": "path",
@@ -484,33 +322,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./relational-core",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerReadResult` is `ContractSignatureReadResult`. It also no longer exports `CapabilityRequirement` or `missingCapability`: each locking requirement is a capability key, such as `db.forUpdate`, which a contract's list either holds or does not."
-  },
-  {
-    "path": "./relational-core/aggregate-descriptor-registry",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`, which publishes the same module."
-  },
-  {
-    "path": "./relational-core/codec-descriptor-registry",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/codec-descriptor-registry`, which publishes the same module."
   },
   {
     "path": "./relational-core/collection-methods",
@@ -549,24 +360,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./relational-core/index-reference",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/index-reference`, which publishes the same module."
-  },
-  {
-    "path": "./relational-core/middleware",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either; import `@prisma/orm-family-sql/relational-core`, which exports the same declarations, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`."
-  },
-  {
     "path": "./relational-core/plan",
     "export": "*",
     "test": "path",
@@ -583,15 +376,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/query-lane-context`, which publishes the same module."
-  },
-  {
-    "path": "./relational-core/types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/types`, which publishes the same module."
   },
   {
     "path": "./runtime",
@@ -646,15 +430,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "545f7eae17e9115a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DataLossLevel, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./schema-ir/types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/schema-ir/types`, which publishes the same module."
   },
   {
     "path": "./static",
@@ -1636,5 +1411,842 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "5d85431e6c166f9d",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "ExpressionImpl",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/builder/runtime forwards `@prisma/orm-family-sql/builder/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createFieldProxy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/builder/runtime forwards `@prisma/orm-family-sql/builder/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "IndexReference",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "TableInAnyNamespace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "TableNamesAcrossNamespaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "UnboundTables",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "COLUMN_RENAME_UNMATCHED_CODE",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "ColumnOnOneSide",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "CreateSqlMigrationPlanOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "FieldStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "INIT_ADDITIVE_POLICY",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlanner",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlannerResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "ModelStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "NoTable",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "StoredRewrite",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "TABLE_NAME_CASE_CHANGED_CODE",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "UnnamedFieldFill",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "acceptedByDataType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "assembleAuthoringContributions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "createMigrationPlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "detectDestructiveChanges",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "fieldRenameStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "jsonPathText",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "modelRenameStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planEnumValueRewrites",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planFieldEventOperations",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planValueObjectFieldFills",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planValueObjectFieldRewrites",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planVariantRowRewrites",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "plannerSuccess",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "rowsWithoutValueSummary",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "storedValueOperationIndexes",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "storedValueSubjects",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "unnamedFieldFillOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ContractSignatureReadResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ContractSignatureReader",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "RuntimeFamilyAdapter",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "RuntimeParameterizedCodecDescriptor",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "TransactionActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "TransactionEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "extractCodecIds",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "lazyActivitySource",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "listParameterElementsMayBeNull",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "lowerSqlPlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "validateCodecRegistryCompleteness",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "validateContractCodecMappings",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "NumericFieldNames",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createCollectionTables",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createModelAccessor",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createPreparedRowQuery",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "emptyState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "AnyInsertValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "AnyOperationArg",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "LockConflict",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "LockWaitRequest",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "PreparedExecuteRequest",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlCodecInstanceContext",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "TableRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "aggregateFnNames",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "checkLimitOffset",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "collectTableSources",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "compact",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "frozenCodecRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isAggregateFn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isAggregateProjection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isOrderByDirection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isOrderByNulls",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isQueryAst",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isWhereExpr",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "lockIncompatible",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "lockWaitPolicyOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "queryAstKinds",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "refuseReservedResultColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlRawColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "whereExprKinds",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   }
 ]

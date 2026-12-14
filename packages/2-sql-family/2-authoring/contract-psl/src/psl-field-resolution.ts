@@ -24,12 +24,12 @@ import {
 } from '@internal/psl-parser';
 import type { PslSources } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
-import { DATABASE } from '@internal/sql-contract/capability-providers';
-import {
-  type AuthoredColumnDefault,
-  type EnumTypeHandle,
-  storedAsListColumn,
+import { DATABASE } from '@internal/sql-contract/family-wiring';
+import type {
+  AuthoredColumnDefault,
+  EnumTypeHandle,
 } from '@internal/sql-contract-ts/contract-builder';
+import { storedAsListColumn } from '@internal/sql-contract-ts/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';

@@ -27,6 +27,8 @@ This package provides SQL-specific operation types that extend the generic `Oper
   - `objectMemberNames`: Every `Object.prototype` name and `then`, which no query operation and no aggregate operation may take
   - `reservedQueryOperationNames`: The names of the built-in `fns` functions, ORM field members, and SQL target aggregates and query operations in 8.0. No package's operation may take a built-in function, field-member or aggregate name; the targets' 8.0 query operation names are refused only to extensions, so a target keeps its own. A name of these kinds added after 8.0.0 does not join it; an operation with its name wins over it (ADR 342)
 
+The package root exports the types `SqlLoweringSpec`, `SqlOperationEntry`, `SqlOperationDescriptors` and `SqlQueryOperations`. `objectMemberNames` is on `@internal/sql-operations/family-wiring`, for the SQL family's own packages, and `createSqlOperationRegistry` on `@internal/sql-operations/test`, for tests; the other names live in the package's modules and are not exported.
+
 ## Architecture
 
 ```mermaid
@@ -59,14 +61,12 @@ flowchart TD
 ### Creating and Using SQL Operation Registries
 
 ```typescript
-import {
-  createSqlOperationRegistry,
-  type SqlOperationDescriptor,
-} from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
+import type { SqlOperationDescriptors } from '@internal/sql-operations';
 
 const registry = createSqlOperationRegistry();
 
-const descriptor: SqlOperationDescriptor = {
+const descriptor: SqlOperationDescriptors[string] = {
   self: { codecId: 'pg/vector@1' },
   impl: () => ({ returnType: { codecId: 'pg/float8@1', nullable: false } }),
 };

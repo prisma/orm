@@ -7,11 +7,8 @@ import supabasePack from '@internal/extension-supabase/pack';
 import sql from '@internal/family-sql/control';
 import type { DataType } from '@internal/framework-components/codec';
 import { type ControlStack, createControlStack } from '@internal/framework-components/control';
-import {
-  SQL_EXPRESSION_DATA_TYPE_ID,
-  sqlExpressionAuthoringEntry,
-  sqlExpressionDataType,
-} from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_DATA_TYPE_ID } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionAuthoringEntry, sqlExpressionDataType } from '@internal/sql-contract/test';
 import postgres from '@internal/target-postgres/control';
 import sqlite from '@internal/target-sqlite/control';
 import { describe, expect, it } from 'vitest';

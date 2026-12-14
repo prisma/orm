@@ -31,7 +31,6 @@ import type {
   ContractCodecRegistry,
   ContractSignatureReadResult,
   LoweredStatement,
-  PreparedExecuteRequest,
   SqlCodecCallContext,
   SqlConnection,
   SqlDriver,
@@ -42,6 +41,7 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
+import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
 import {
   createSqlParamRefMutator,
   type SqlParamRefMutator,

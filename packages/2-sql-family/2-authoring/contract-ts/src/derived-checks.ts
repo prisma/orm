@@ -11,7 +11,7 @@ import {
   SqlStorage,
   StorageTable,
 } from '@internal/sql-contract/types';
-import { derivedCheckPrefixes } from '@internal/sql-schema-ir/naming';
+import { derivedCheckPrefixes } from '@internal/sql-schema-ir/family-wiring';
 import { invariant } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
 import { namespaceNameSite, writeNamedEntry } from './named-entries';

@@ -549,6 +549,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'types',
             'value-set-derivation-hook',
           ],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/1-core/errors',
@@ -560,12 +563,18 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-operations',
           entry: 'operations',
           subpaths: ['.'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/1-core/schema-ir',
           name: '@internal/sql-schema-ir',
           entry: 'schema-ir',
           subpaths: ['naming', 'types'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-prisma7',
@@ -584,6 +593,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-contract-ts',
           entry: 'contract-ts',
           subpaths: ['config-types', 'contract-builder'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         // Bundled, not published: the family's control descriptor is the one
         // importer, and it lives in this shell.
@@ -611,6 +623,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'query-operations',
             'types',
           ],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/4-lanes/sql-builder',
@@ -618,7 +633,15 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'builder',
           subpaths: ['runtime', 'types'],
         },
-        { dir: 'packages/2-sql-family/5-runtime', name: '@internal/sql-runtime', entry: 'runtime' },
+        {
+          dir: 'packages/2-sql-family/5-runtime',
+          name: '@internal/sql-runtime',
+          entry: 'runtime',
+          subpaths: ['.'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
+        },
         {
           dir: 'packages/2-sql-family/9-family',
           name: '@internal/family-sql',

@@ -14,7 +14,8 @@ import {
   TableSource,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import { buildOperation, createRawSql, param } from '@internal/sql-relational-core/expression';
+import { buildOperation, param } from '@internal/sql-relational-core/expression';
+import { createRawSql } from '@internal/sql-relational-core/family-wiring';
 import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { applicationDomainOf } from '@repo/test-utils';

@@ -1,6 +1,6 @@
 // Lists who imports each exported name of each published path of the four GA platform packages.
-// Run from the repository root: node projects/reduce-exported-apis/audit/name-census.mjs
-// Reads each package's committed api.txt for the names, this repository's tracked files, and the outside products and the documentation site (prisma/web) from shallow clones under wip/repos/. Writes wip/ga5/name-census.json.
+// Run from the repository root: node projects/reduce-exported-apis/audit/name-census.mjs [--package @prisma/orm-framework]
+// Reads each package's committed api.txt for the names, this repository's tracked files, and the outside products and the documentation site (prisma/web) from shallow clones under wip/repos/. Writes wip/ga5/name-census-<package>.json.
 //
 // It also reads each GA package's built declaration files (`dist/*.d.mts`) to learn which path another package's declarations import a type from, so run `pnpm build` first. The shell build remains the final check that no published declaration names an unpublished path.
 //
@@ -34,10 +34,24 @@ const declarationHead =
 const reexportLine = /^export (?:type )?([A-Za-z_$][\w$]*)(?: = ([A-Za-z_$][\w$]*))? from (\S+)$/;
 const everythingLine = /^everything from ([^,\s]+)/;
 
+const args = process.argv.slice(2);
+const target = args.includes('--package')
+  ? args[args.indexOf('--package') + 1]
+  : '@prisma/orm-framework';
 /**
- * The main commit this slice last merged. A target package's names are those its api.txt listed there or lists now, so a name the slice stops publishing keeps its row; `published` says whether api.txt still lists it.
+ * The main commit each package's slice started from, or last merged. A target package's names are those its api.txt listed there or lists now, so a name the slice stops publishing keeps its row; `published` says whether api.txt still lists it.
  */
-export const baseline = 'b157b8791eaa4e47522a6b47451fbdd5284cfe61';
+const baselines = {
+  '@prisma/orm-framework': 'b157b8791eaa4e47522a6b47451fbdd5284cfe61',
+  '@prisma/orm-family-sql': '69e67441471532cb8abd300aa8e1f83eaaa0a1d0',
+};
+const baseline = baselines[target];
+if (baseline === undefined) {
+  console.error(
+    `No baseline for ${target}: add the commit its slice started from to \`baselines\`.`,
+  );
+  process.exit(1);
+}
 
 const apiFileOf = (shell) => `${publicDir}/${shell.replace('@prisma/', '')}/api.txt`;
 
@@ -178,8 +192,23 @@ for (const [name, owner] of workspaces) {
   const exported = Object.keys(manifest.exports ?? {}).filter(
     (subpath) => subpath !== './package.json' && !/^\.\/test(\/|$)/.test(subpath),
   );
-  if (exported.includes('.')) continue;
   const listed = owner.mapping.subpaths;
+  if (exported.includes('.')) {
+    // A root module that re-exports whole subpath modules is a package-level path for their names.
+    const rootModule = join(root, owner.dir, 'src/index.ts');
+    if (!existsSync(rootModule)) continue;
+    const wholeModules = [
+      ...readFileSync(rootModule, 'utf8').matchAll(/^export \* from '\.\/exports\/([\w-]+)';$/gm),
+    ].map((match) => match[1]);
+    if (wholeModules.length === 0) continue;
+    if (listed !== undefined && !listed.includes('.')) continue;
+    const members = wholeModules
+      .filter((subpath) => exported.includes(`./${subpath}`))
+      .filter((subpath) => listed === undefined || listed.includes(subpath))
+      .map((subpath) => `${owner.shell}/${owner.entry}/${subpath}`);
+    aggregates.set(`${owner.shell}/${owner.entry}`, { workspace: name, members });
+    continue;
+  }
   if (listed !== undefined && !listed.includes('.')) continue;
   const members = exported
     .map((subpath) => subpath.slice(2))
@@ -214,7 +243,9 @@ for (const shell of targetShells) {
 for (const [path, aggregate] of aggregates) {
   for (const row of rows.values()) {
     if (row.path !== path) continue;
-    row.aggregateOf = aggregate.members.filter((member) => rows.has(keyOf(member, row.name)));
+    const members = aggregate.members.filter((member) => rows.has(keyOf(member, row.name)));
+    // A name of the root module that no published member has comes from a module the package does not publish, and is judged on its own.
+    row.aggregateOf = members.length ? members : undefined;
   }
 }
 
@@ -819,7 +850,10 @@ const out = {
   unresolved: Object.fromEntries(unresolved),
   rows: [...rows.values()],
 };
-writeFileSync(join(root, 'wip/ga5/name-census.json'), JSON.stringify(out, null, 1));
+writeFileSync(
+  join(root, `wip/ga5/name-census-${target.replace('@prisma/orm-', '')}.json`),
+  JSON.stringify(out, null, 1),
+);
 const targetFallbacks = [...namespaceFallbacks.keys()].filter((path) =>
   targetShells.includes(shellOfSpecifier(path)),
 );

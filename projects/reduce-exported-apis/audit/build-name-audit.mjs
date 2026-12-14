@@ -1,5 +1,5 @@
 // Decides each name of a GA platform package from the name census and writes ../audit-names/<package>.md.
-// Run from the repository root, after name-census.mjs: node projects/reduce-exported-apis/audit/build-name-audit.mjs [--package @prisma/orm-framework] [--check]
+// Run from the repository root, after name-census.mjs with the same --package: node projects/reduce-exported-apis/audit/build-name-audit.mjs [--package @prisma/orm-framework] [--check]
 // With --check it writes nothing and fails when the committed table differs from what it would write, when the census is older than api.txt, or when api.txt publishes a name the table removes or drops one it keeps.
 
 import { createHash } from 'node:crypto';
@@ -14,7 +14,7 @@ const packageName = args.includes('--package')
   : '@prisma/orm-framework';
 const short = (shell) => shell.replace('@prisma/orm-', '');
 const tableFile = `projects/reduce-exported-apis/audit-names/${short(packageName)}.md`;
-const census = JSON.parse(readFileSync('wip/ga5/name-census.json', 'utf8'));
+const census = JSON.parse(readFileSync(`wip/ga5/name-census-${short(packageName)}.json`, 'utf8'));
 const failures = [];
 
 const apiFile = `packages/9-public/${packageName}/api.txt`;
@@ -194,7 +194,11 @@ const seenHidden = new Set();
 function referencesFrom(names, path, because) {
   const reached = [];
   for (const name of names) {
-    if (Object.hasOwn(notExported, name) && !(byName.get(name) ?? []).length) {
+    // In the current api.txt a word names the declaration it prints: a declaration that is not exported, unless a published name has that word.
+    if (
+      Object.hasOwn(notExported, name) &&
+      !(byName.get(name) ?? []).some((row) => row.published)
+    ) {
       if (seenHidden.has(`${path}|${name}`)) continue;
       seenHidden.add(`${path}|${name}`);
       reached.push(...referencesFrom(notExported[name], path, because));
@@ -214,7 +218,11 @@ function namesReachedFrom(seeds) {
   const pending = seeds.flatMap((row) => row.references ?? []);
   while (pending.length) {
     const name = pending.pop();
-    if ((byName.get(name) ?? []).length) {
+    if (
+      (byName.get(name) ?? []).some((row) => row.published) ||
+      !Object.hasOwn(notExported, name)
+    ) {
+      if (!(byName.get(name) ?? []).length) continue;
       if (reached.has(name)) continue;
       reached.add(name);
       for (const row of byName.get(name))
@@ -336,25 +344,33 @@ for (const path of paths) {
   const count = (decision) =>
     pathRows.filter((row) => decisions.get(keyOf(row)).decision === decision).length;
   const summary = `keep ${count('keep')}, ea ${count('ea')}, remove ${count('remove')}`;
-  if (pathRows[0].aggregateOf) {
-    const members = [...new Set(pathRows.flatMap((row) => row.aggregateOf))].map(pathLabel);
-    const removed = pathRows.filter((row) => decisions.get(keyOf(row)).decision === 'remove');
-    sections.push(
-      `### \`${pathLabel(path)}\` (${summary})\n\nThe build makes this path by re-exporting ${list(
+  const aggregated = pathRows.filter((row) => row.aggregateOf);
+  const own = pathRows.filter((row) => !row.aggregateOf);
+  const parts = [];
+  if (aggregated.length) {
+    const members = [...new Set(aggregated.flatMap((row) => row.aggregateOf))].map(pathLabel);
+    const removed = aggregated.filter((row) => decisions.get(keyOf(row)).decision === 'remove');
+    parts.push(
+      `This path re-exports ${list(
         members.map((member) => `\`${member}\``),
         30,
-      )}, so each name follows its module's row. ${removed.length ? `Removed: ${removed.map((row) => `\`${row.name}\``).join(', ')}.` : 'No name is removed.'}`,
+      )} whole, so each of those names follows its module's row. ${removed.length ? `Removed: ${removed.map((row) => `\`${row.name}\``).join(', ')}.` : 'No name is removed.'}`,
     );
-    continue;
   }
-  for (const decision of Object.keys(totals)) totals[decision] += count(decision);
-  const lines = pathRows.map((row) => {
-    const decided = decisions.get(keyOf(row));
-    return `| \`${row.name}\` | ${decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
-  });
-  sections.push(
-    `### \`${pathLabel(path)}\` (${summary})\n\n| Name | Decision | Test | Who uses it |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
-  );
+  if (own.length) {
+    for (const decision of Object.keys(totals))
+      totals[decision] += own.filter(
+        (row) => decisions.get(keyOf(row)).decision === decision,
+      ).length;
+    const lines = own.map((row) => {
+      const decided = decisions.get(keyOf(row));
+      return `| \`${row.name}\` | ${decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
+    });
+    parts.push(
+      `${aggregated.length ? 'Its other names come from a module the package does not publish:\n\n' : ''}| Name | Decision | Test | Who uses it |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
+    );
+  }
+  sections.push(`### \`${pathLabel(path)}\` (${summary})\n\n${parts.join('\n\n')}`);
 }
 
 const table = `# The names of \`${packageName}\`
@@ -369,7 +385,7 @@ The census read this repository at \`${census.baseline}\` and the outside reposi
   .map(([repo, commit]) => `${repo} \`${commit}\``)
   .join(', ')}.
 
-Names on paths the build makes by re-exporting a package's subpaths are summarised per path; their rows are the modules'.
+Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
 Totals, without those paths: keep ${totals.keep}, ea ${totals.ea}, remove ${totals.remove}.
 
@@ -396,6 +412,23 @@ if (check) {
 } else {
   mkdirSync('projects/reduce-exported-apis/audit-names', { recursive: true });
   writeFileSync(tableFile, table);
+  // The work list for whoever stops publishing the removed names.
+  const removals = rows
+    .filter((row) => !row.aggregateOf && decisions.get(keyOf(row)).decision === 'remove')
+    .map((row) => {
+      const decided = decisions.get(keyOf(row));
+      return {
+        path: row.path,
+        name: row.name,
+        workspace: row.workspace,
+        published: row.published,
+        mechanism: shownMechanism(row, decided),
+        siblings: Object.fromEntries(decided.found.siblings),
+        otherTests: decided.found.otherTests,
+        sameDeclarationOn: sameDeclarationOn(row),
+      };
+    });
+  writeFileSync(`wip/ga5/removals-${short(packageName)}.json`, JSON.stringify(removals, null, 1));
 }
 
 // ---------------------------------------------------------------- report

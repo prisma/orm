@@ -1,1 +1,1 @@
-export { capabilityKeysText, capabilityUnavailableMessage } from '../capability-messages';
+export { capabilityUnavailableMessage } from '../capability-messages';

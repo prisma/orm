@@ -4,8 +4,8 @@
  * the runner leaves no row holding the old value.
  */
 import { asNamespaceId, type Contract } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import sqlFamilyPack from '@internal/family-sql/pack';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,

@@ -25,13 +25,8 @@
  */
 import type { FamilyPackRef, TargetPackRef } from '@internal/framework-components/components';
 import type { TargetFieldRef } from '@internal/sql-contract-ts/contract-builder';
-import {
-  defineContract,
-  extensionModel,
-  field,
-  model,
-  rel,
-} from '@internal/sql-contract-ts/contract-builder';
+import { extensionModel, field, model, rel } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../2-sql-family/1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../2-sql-family/1-core/contract/test/test-type-lookups';

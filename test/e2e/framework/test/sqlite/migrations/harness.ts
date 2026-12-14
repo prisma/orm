@@ -15,7 +15,7 @@ import {
 import { integerNumberColumn, textColumn } from '@prisma/orm-sqlite/adapter/column-types';
 import type { Contract } from '@prisma/orm-sqlite/contract/types';
 import { field } from '@prisma/orm-sqlite/contract-builder';
-import sqlFamilyDescriptor, { INIT_ADDITIVE_POLICY } from '@prisma/orm-sqlite/family/control';
+import sqlFamilyDescriptor from '@prisma/orm-sqlite/family/control';
 import type { SqlStorage } from '@prisma/orm-sqlite/family-contract/types';
 import { buildFabricatedMigrationEdge } from '@prisma/orm-sqlite/migration-tools/aggregate';
 import { applyInstalledContractSpace } from '@prisma/orm-sqlite/migration-tools/spaces';
@@ -94,6 +94,9 @@ async function createPrismaTables(driver: Driver): Promise<void> {
   });
   if (!result.ok) throw new Error(`Prisma's own tables: ${formatFailure(result.failure)}`);
 }
+
+/** The policy `db init` plans under: additive operations only. */
+const INIT_ADDITIVE_POLICY = { allowedOperationClasses: ['additive'] } as const;
 
 const CONTROL_TABLES = new Set(['prisma_signatures', 'prisma_config', 'prisma_ledger']);
 const emptySchema = new SqlSchemaIR({ tables: {} });

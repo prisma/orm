@@ -1,4 +1,4 @@
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { LiteralExpr, OperationExpr, ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import { POSTGRES_TEXT_SEARCH_LANGUAGES } from '../src/core/text-search-languages';

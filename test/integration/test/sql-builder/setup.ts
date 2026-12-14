@@ -11,9 +11,9 @@ import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-
 import {
   createExecutionContext,
   createSqlExecutionStack,
-  lowerSqlPlan,
   type Runtime,
 } from '@internal/sql-runtime';
+import { lowerSqlPlan } from '@internal/sql-runtime/test';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { createDevDatabase, timeouts } from '@repo/test-utils';

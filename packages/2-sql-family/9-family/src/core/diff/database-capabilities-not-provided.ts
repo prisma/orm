@@ -5,12 +5,11 @@ import type {
   DatabaseVersion,
   DiffableNode,
 } from '@internal/framework-components/control';
-import {
-  type CapabilitiesByVersion,
-  capabilityKeysProvidedBy,
-  DATABASE,
-  type DatabaseCapabilities,
+import type {
+  CapabilitiesByVersion,
+  DatabaseCapabilities,
 } from '@internal/sql-contract/capability-providers';
+import { capabilityKeysProvidedBy, DATABASE } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { InvariantError } from '@internal/utils/invariant-error';

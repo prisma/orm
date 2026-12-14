@@ -28,9 +28,9 @@ import {
   activitySource,
   createExecutionContext,
   createSqlExecutionStack,
-  type RuntimeParameterizedCodecDescriptor,
   type SqlRuntimeExtensionDescriptor,
 } from '@internal/sql-runtime';
+import type { RuntimeParameterizedCodecDescriptor } from '@internal/sql-runtime/test';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { expect } from 'vitest';

@@ -57,6 +57,8 @@
   "exports": {
     "./config-types": "./dist/config-types.mjs",
     "./contract-builder": "./dist/contract-builder.mjs",
+    "./family-wiring": "./dist/family-wiring.mjs",
+    "./test": "./dist/test.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

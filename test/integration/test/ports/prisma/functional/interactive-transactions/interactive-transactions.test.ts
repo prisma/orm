@@ -1,4 +1,5 @@
-import { SqlQueryError, UNIQUE_VIOLATION_SQLSTATE } from '@internal/sql-errors';
+import { SqlQueryError } from '@internal/sql-errors';
+import { UNIQUE_VIOLATION_SQLSTATE } from '@internal/sql-errors/test';
 import { describe, expect, it } from 'vitest';
 import { timeouts, withPostgresPort } from '../../../../_harness/postgres';
 import type { Contract } from './_fixture/generated/contract';

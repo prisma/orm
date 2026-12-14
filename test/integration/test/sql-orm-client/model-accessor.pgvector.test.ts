@@ -1,4 +1,4 @@
-import { createCollectionTables, createModelAccessor } from '@internal/sql-orm-client';
+import { createCollectionTables, createModelAccessor } from '@internal/sql-orm-client/test';
 import {
   BinaryExpr,
   ColumnRef,

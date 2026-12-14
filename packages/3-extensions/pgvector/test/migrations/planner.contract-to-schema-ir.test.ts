@@ -9,9 +9,9 @@ import type {
 } from '@internal/family-sql/control';
 import {
   contractToSchemaIR as contractToSchemaIRImpl,
-  detectDestructiveChanges,
   sqlTypeLookupsOf,
 } from '@internal/family-sql/control';
+import { detectDestructiveChanges } from '@internal/family-sql/test';
 import type { AnyCodecDescriptor } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, type SchemaOwnership } from '@internal/framework-components/control';

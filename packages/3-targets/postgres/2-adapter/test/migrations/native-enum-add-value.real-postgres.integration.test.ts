@@ -13,7 +13,7 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
  */
 
 import type { Contract, ControlPolicy } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,

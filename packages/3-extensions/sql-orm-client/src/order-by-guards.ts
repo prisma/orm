@@ -1,4 +1,5 @@
-import { type AnyExpression, isOrderByNulls, OrderByItem } from '@internal/sql-relational-core/ast';
+import { type AnyExpression, OrderByItem } from '@internal/sql-relational-core/ast';
+import { isOrderByNulls } from '@internal/sql-relational-core/family-wiring';
 import { ormError } from './orm-errors';
 
 /**

@@ -18,7 +18,7 @@ import {
   isNonFiniteText,
 } from '@internal/framework-components/codec';
 import { sqlDataType } from '@internal/sql-contract/data-type';
-import { sqlExpressionRegistration } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
 import { structuredError } from '@internal/utils/structured-error';
 import { type } from 'arktype';
 
