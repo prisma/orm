@@ -18,7 +18,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The values at `path` in `doc`. As in a MongoDB query, a path that meets an array before its last part continues into each element of the array that has the next part, so it can resolve to several values; `throughArray` says whether it did.
+ * The values at `path` in `doc`. A part of the path that meets an array, and is not an index of it, continues into each element of the array that has that part, as in a MongoDB query, so the path can resolve to several values; `throughArray` says whether it did.
  */
 function valuesAt(
   doc: Record<string, unknown>,
@@ -113,6 +113,13 @@ function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boo
   }
 }
 
+/**
+ * Evaluates a migration check's filter against one document the check's source returned, such as a collection's listing. It follows MongoDB's query rules for paths with one difference.
+ *
+ * - A path that meets an array before its end continues into the array's elements, as MongoDB does. A comparison then holds when any value the path reaches satisfies it, and `$ne` when every value does; `$exists` holds when the path reaches any value.
+ * - The value at the end of the path is compared whole, even when it is an array: `{ tags: 'a' }` does not match `tags: ['a', 'b']`, where MongoDB would match. Checks compare validator types such as `bsonType: ['string', 'null']`, and matching an element there would take a nullable field for a field that cannot be null.
+ * - `$expr` is not supported.
+ */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   private doc: Record<string, unknown> = {};
 

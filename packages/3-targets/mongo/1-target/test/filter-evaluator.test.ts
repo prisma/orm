@@ -308,8 +308,14 @@ describe('FilterEvaluator', () => {
       }).toEqual({ equal: false, unequal: true });
     });
 
-    it('still compares a whole array at the end of the path', () => {
-      expect(evaluate(MongoFieldFilter.eq('tags', ['a']), { tags: ['a'] })).toBe(true);
+    it('compares an array at the end of the path whole, unlike MongoDB, so a nullable type is not taken for one that cannot be null', () => {
+      const nullable = { bsonType: ['string', 'null'] };
+      expect({
+        whole: evaluate(MongoFieldFilter.eq('bsonType', ['string', 'null']), nullable),
+        element: evaluate(MongoFieldFilter.eq('bsonType', 'string'), nullable),
+        elementIn: evaluate(MongoFieldFilter.of('bsonType', '$in', ['string']), nullable),
+        notElement: evaluate(MongoFieldFilter.of('bsonType', '$ne', 'string'), nullable),
+      }).toEqual({ whole: true, element: false, elementIn: false, notElement: true });
     });
   });
 
