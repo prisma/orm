@@ -339,8 +339,8 @@
         ]
       },
       {
-        "description": "No table but \"prisma_config\" may have a check constraint named \"prisma_config_single_row\", because Prisma gives \"prisma_config\" a check constraint of this name, and MySQL keeps check constraint names for the whole database, so creating the table would fail. Drop the constraint with ALTER TABLE <table> DROP CHECK prisma_config_single_row, add it again under another name, then run the command again.",
-        "sql": "SELECT VERSION() LIKE '%MariaDB%' OR NOT EXISTS (\n  SELECT 1 FROM information_schema.TABLE_CONSTRAINTS\n  WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ? AND TABLE_NAME <> 'prisma_config'\n) AS result",
+        "description": "No table but \"prisma_config\" may have a check constraint named \"prisma_config_single_row\", because Prisma gives \"prisma_config\" a check constraint of this name, and MySQL keeps check constraint names for the whole database, so creating the table would fail there; the name is refused on MariaDB too, which keeps them per table. Drop the constraint with ALTER TABLE <table> DROP CHECK prisma_config_single_row, add it again under another name, then run the command again.",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.TABLE_CONSTRAINTS\n  WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND CONSTRAINT_NAME = ? AND TABLE_NAME <> 'prisma_config'\n) AS result",
         "params": ["prisma_config_single_row"],
         "meta": {
           "constraintNameTaken": {
