@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import {
@@ -200,7 +201,7 @@ withTempDir(({ createTempDir }) => {
                 {
                   kind: 'run-command',
                   label:
-                    'Move the database with db update, which keeps its data. Preview the changes',
+                    'Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes',
                   command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
                 {
@@ -225,6 +226,25 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
+      'prints that db update moves the database without a reset and asks before losing data',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            const { targetHash } = await incidentDatabase(ctx);
+
+            const drift = await runMigrate(ctx, []);
+
+            expect(drift.exitCode).toBe(2);
+            expect(stripAnsi(`${drift.stdout}\n${drift.stderr}`).split('\n')).toContain(
+              `→ Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
+            );
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
       'brings the incident database to the target with the db update the error prints',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
@@ -236,7 +256,7 @@ withTempDir(({ createTempDir }) => {
             const preview = await runDbUpdate(ctx, [
               ...printedDbUpdateArgs(
                 refused,
-                'Move the database with db update, which keeps its data. Preview the changes',
+                'Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes',
               ),
               '--json',
             ]);

@@ -52,8 +52,9 @@ const MOVED_BY_DB_UPDATE = '`db update` or `db init` moved it outside the migrat
 const CAUSE_UNKNOWN =
   'A migration it applied was planned again or deleted, or `db update` moved it to a contract no migration ends at.';
 const MOVE_WITH_DB_UPDATE =
-  'Move the database with db update, which keeps its data. Preview the changes, then reconcile it:';
-const PREVIEW = 'Move the database with db update, which keeps its data. Preview the changes';
+  'Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes, then reconcile it:';
+const PREVIEW =
+  'Move the database with db update, which moves it without a reset and asks before losing data. Preview the changes';
 const DRY_RUN = `{bin} db update --to ${HASH_B} --dry-run --db <url>`;
 const RECONCILE = `{bin} db update --to ${HASH_B} --db <url>`;
 
