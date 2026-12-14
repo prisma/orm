@@ -12,15 +12,25 @@ import {
   type MigrationRunner,
   type MigrationRunnerPerSpaceSuccessValue,
   type MigrationRunnerResult,
+  PRISMA_SPACE_ID,
   type VerifyDatabaseSchemaResult,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
 import type { MongoContract } from '@internal/mongo-contract';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok } from '@internal/utils/result';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
+import createCollectionsMetadata from '../../../migrations/20261214T1200_create_prisma_collections/migration.json' with {
+  type: 'json',
+};
+import createCollectionsOps from '../../../migrations/20261214T1200_create_prisma_collections/ops.json' with {
+  type: 'json',
+};
+import headRef from '../../../migrations/refs/head.json' with { type: 'json' };
+import contractJson from '../../contract.json' with { type: 'json' };
 import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
@@ -37,6 +47,20 @@ export type { MongoControlTargetDescriptor };
 
 setFallbackTemporal(fallbackTemporal);
 
+/** The contract space of Prisma's own collections. */
+const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
+  spaceId: PRISMA_SPACE_ID,
+  contractJson,
+  migrations: [
+    {
+      dirName: '20261214T1200_create_prisma_collections',
+      metadata: createCollectionsMetadata,
+      ops: createCollectionsOps,
+    },
+  ],
+  headRef,
+});
+
 /**
  * `migration.ts` default-exports a `Migration` subclass whose `operations`
  * getter returns the ordered list of operations and whose `describe()`
@@ -50,6 +74,7 @@ setFallbackTemporal(fallbackTemporal);
 export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetContract> = {
   ...mongoTargetDescriptorMeta,
   contractSerializer: new MongoTargetContractSerializer(),
+  contractSpace: prismaCollectionsSpace,
   schemaVerifier: new MongoTargetSchemaVerifier(),
   migrations: {
     createPlanner(_adapter: MongoControlAdapter<'mongo'>) {

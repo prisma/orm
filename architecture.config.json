@@ -631,6 +631,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/mongo/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/sqlite/1-target/src/contract-types.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -1952,6 +1958,12 @@
     },
     {
       "glob": "packages/3-targets/mongo/1-target/src/exports/pack.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mongo/1-target/src/exports/prisma-collections.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
