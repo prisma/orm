@@ -5045,7 +5045,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7fcd15b2a08c5abe",
+    "fingerprint": "df1cddc96df0f064",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5054,7 +5054,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8a62910fdd92e282",
+    "fingerprint": "b4f2c3b4a8209fda",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5117,7 +5117,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "74d45be00c24acf3",
+    "fingerprint": "fc4e3c65d88cc81f",
     "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fnsFallback`, the operations under each name that no later release of ours added (ADR 342)."
   },
   {
@@ -5126,7 +5126,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0a9a84bd7ec990b1",
+    "fingerprint": "7c9161319a4f788b",
     "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fnsFallback`, the operations under each name that no later release of ours added (ADR 342)."
   },
   {
@@ -5153,7 +5153,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1246a6455dcb7047",
+    "fingerprint": "de2c0095bfff4b5f",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5162,7 +5162,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "186fb3b0d94c7bbd",
+    "fingerprint": "0ccf7e62737f2d1a",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5171,7 +5171,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "186fb3b0d94c7bbd",
+    "fingerprint": "0ccf7e62737f2d1a",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5198,7 +5198,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3ae6f76487fc149c",
+    "fingerprint": "cce808744929fa80",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5207,7 +5207,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ccd5a4ca5b95e6d8",
+    "fingerprint": "643a51a0e36bdc69",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5216,7 +5216,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6a255da5bcd8253c",
+    "fingerprint": "037e886e281eae3a",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5225,7 +5225,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ccd5a4ca5b95e6d8",
+    "fingerprint": "643a51a0e36bdc69",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5234,7 +5234,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6a255da5bcd8253c",
+    "fingerprint": "037e886e281eae3a",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5243,7 +5243,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ccd5a4ca5b95e6d8",
+    "fingerprint": "643a51a0e36bdc69",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5252,7 +5252,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e2c7683f6d63d3f0",
+    "fingerprint": "8577685e1c3fb780",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5261,7 +5261,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d3d19e4343b1f5bf",
+    "fingerprint": "a2caf775cc8c62ca",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5270,7 +5270,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d3d19e4343b1f5bf",
+    "fingerprint": "a2caf775cc8c62ca",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -5279,7 +5279,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4d8849f9fd76f2d5",
+    "fingerprint": "531c5c9c3544bedb",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9707,7 +9707,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d3d19e4343b1f5bf",
+    "fingerprint": "a2caf775cc8c62ca",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
