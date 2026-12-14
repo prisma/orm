@@ -4,9 +4,9 @@ changes:
     summary: |
       On MongoDB, Prisma's own collection `_prisma_migrations` is replaced by `prisma_signatures`, `prisma_config` and `prisma_ledger`. Extension code and tests that read `_prisma_migrations` read the new collections: `prisma_signatures` for which contract a space is at (`_id` is the space), `prisma_config` for the policies (one document, `_id: 1`, field `policies`), `prisma_ledger` for the ledger (no `type` or `edgeId`).
     detection:
-      glob: "**/*"
+      glob: "**/package.json"
       matches:
-        - '\b_prisma_migrations\b'
+        - '"@prisma/orm-(?:mongo|family-mongo|target-mongo|adapter-mongo)"'
   - id: mongo-prisma-collections-api-breaks
     summary: |
       In `@prisma/orm-family-mongo`, `MongoControlAdapter` and `ContractSignatureOperations` gain `missingPrismaCollections` and `recordDatabasePolicies`; `updateSignature` no longer takes the checked policies; `initSignature` takes no policies and returns whether it wrote the signature; `writeLedgerEntry` takes no `edgeId`. `ContractSignatureSwapFailure` loses the kinds `policiesMoved` and `policiesUnreadable`, and `signatureSwapFailure` its third parameter. The MongoDB migration runner, and a direct sign of a MongoDB database, refuse with `MIGRATION.PRISMA_TABLES_MISSING` until Prisma's own collections exist.
@@ -38,18 +38,21 @@ import { mongoTargetDescriptor } from '@prisma/orm-target-mongo/target/control';
 import { applyInstalledContractSpace } from '@prisma/orm-toolchain/migration-tools/spaces';
 
 const driver = await mongoControlDriver.create(url);
-const applied = await applyInstalledContractSpace({
-  spaceId: PRISMA_SPACE_ID,
-  contractSpace: mongoTargetDescriptor.contractSpace!,
-  driver,
-  familyInstance: createMongoFamilyInstance(
-    createControlStack({ family: mongoFamilyDescriptor, target: mongoTargetDescriptor, adapter: mongoAdapterDescriptor }),
-  ),
-  migrations: mongoTargetDescriptor.migrations,
-  frameworkComponents: [],
-});
-if (!applied.ok) throw applied.failure;
-await driver.close();
+try {
+  const applied = await applyInstalledContractSpace({
+    spaceId: PRISMA_SPACE_ID,
+    contractSpace: mongoTargetDescriptor.contractSpace!,
+    driver,
+    familyInstance: createMongoFamilyInstance(
+      createControlStack({ family: mongoFamilyDescriptor, target: mongoTargetDescriptor, adapter: mongoAdapterDescriptor }),
+    ),
+    migrations: mongoTargetDescriptor.migrations,
+    frameworkComponents: [],
+  });
+  if (!applied.ok) throw applied.failure;
+} finally {
+  await driver.close();
+}
 ```
 
 An extension's own contract space may not declare a collection named `prisma_signatures`, `prisma_config`, `prisma_ledger` or `_prisma_migrations`: the planner refuses such a contract, and the runner refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`. To rename such a collection in an extension that ships migrations in its package:

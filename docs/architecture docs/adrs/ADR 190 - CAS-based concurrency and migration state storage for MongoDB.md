@@ -90,7 +90,7 @@ await db.collection('prisma_ledger').insertOne({
 });
 ```
 
-The ledger is for audit and history — which migrations were applied, in what order, and when. Its documents' `ObjectId` keys give the apply order. It is not used for correctness decisions, apart from the Prisma space's ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The contract signature alone is authoritative for "where is the database now?"
+The ledger is for audit and history — which migrations were applied, in what order, and when. Its documents' `ObjectId` keys roughly follow the order they were written in, but two processes writing at once can produce keys that sort out of order, so neither they nor `appliedAt` are a reliable apply order. It is not used for correctness decisions, apart from the Prisma space's ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The contract signature alone is authoritative for "where is the database now?"
 
 ### A database a release candidate set up
 

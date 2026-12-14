@@ -137,7 +137,7 @@ export class FilteredBuilder<Shape extends DocShape> {
  * signatures.aggregate().match(f => f._id.eq(space)).limit(1).build();
  *
  * // insertOne
- * signatures.insertOne({ _id: space, storageHash });
+ * signatures.insertOne({ _id: space, storageHash, profileHash, invariants: [], updatedAt: new Date() });
  *
  * // findOneAndUpdate (CAS)
  * signatures.match(f => f._id.eq(space)).match(f => f.storageHash.eq(expectedFrom))
