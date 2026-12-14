@@ -132,6 +132,23 @@ describe('the advice for rows a required field has no value for', () => {
     );
   });
 
+  it('on db init with --advance-ref, repeats the flag on both db init and db update', () => {
+    expect(
+      dbInitError(
+        {
+          ...runnerFailed,
+          conflicts: undefined,
+          rowsWithoutValue: [
+            { field: 'Item.code', reason: 'newField', rows: 3, discriminator: false },
+          ],
+        },
+        { ...FROM_PROJECT, rerunArgs: ['--advance-ref', 'staging'] },
+      ).fix,
+    ).toBe(
+      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value.',
+    );
+  });
+
   it('when --to named a migration and not a ref, says the re-run goes to the emitted contract and not to that --to, on db update and db migrate', () => {
     const toMigration = {
       ...FROM_PROJECT,

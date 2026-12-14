@@ -17,7 +17,6 @@ import {
   errorEnumCodecNotInPackStack,
   errorFileNotFound,
   errorInvalidOutputFormat,
-  errorJsonFormatNotSupported,
   errorMigrationCliConfigNotFound,
   errorMigrationCliInvalidConfigArg,
   errorMigrationCliUnknownFlag,
@@ -398,22 +397,6 @@ describe('Config Errors', () => {
   it('errorTargetMigrationNotSupported with custom why', () => {
     const error = errorTargetMigrationNotSupported({ why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
-  });
-
-  it('errorJsonFormatNotSupported creates correct error', () => {
-    const error = errorJsonFormatNotSupported({
-      command: 'db verify',
-      format: 'unknown',
-      supportedFormats: ['compact', 'detailed'],
-    });
-    expect(error.code).toBe('CLI.JSON_FORMAT_UNSUPPORTED');
-    expect(error.message).toBe('Unsupported JSON format');
-    expect(error.why).toContain('db verify');
-    expect(error.why).toContain('unknown');
-    expect(error.fix).toContain('compact or detailed');
-    expect(error.meta?.['command']).toBe('db verify');
-    expect(error.meta?.['format']).toBe('unknown');
-    expect(error.meta?.['supportedFormats']).toEqual(['compact', 'detailed']);
   });
 
   it('errorContractMissingExtensions with single pack', () => {

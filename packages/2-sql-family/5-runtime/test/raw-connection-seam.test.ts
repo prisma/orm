@@ -1,12 +1,14 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
+import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-components/runtime';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
-import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-components/runtime';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,

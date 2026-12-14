@@ -10,11 +10,6 @@ const WRITTEN_INTEGER_TEXT = /^[+-]?\d+$/;
 const WRITTEN_DECIMAL_TEXT = /^[+-]?\d+\.\d+$/;
 const DECIMAL_NUMERAL = /^([+-]?)0*(\d+)(\.\d+)?$/;
 
-/** Whether `text` is a whole number or a decimal as a contract source writes one. */
-export function isNumeralText(text: string): boolean {
-  return WRITTEN_INTEGER_TEXT.test(text) || WRITTEN_DECIMAL_TEXT.test(text);
-}
-
 /**
  * A written numeral as the contract stores it. Leading zeros and the sign of zero never change a
  * number, so they go; trailing zeros stay, because a type without a scale keeps them.

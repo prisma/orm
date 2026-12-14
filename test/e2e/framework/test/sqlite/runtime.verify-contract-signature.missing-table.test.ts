@@ -3,20 +3,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { instantiateExecutionStack } from '@prisma/orm-framework/components/execution';
 import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
 import { sql as sqlBuilder } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
-import {
-  createExecutionContext,
-  createSqlExecutionStack,
-  type Log,
-  type Runtime,
-} from '@prisma/orm-sqlite/family-runtime';
-import { SqliteRuntimeImpl } from '@prisma/orm-sqlite/runtime';
-import sqliteTarget, { SqliteContractSerializer } from '@prisma/orm-sqlite/target/runtime';
-import sqliteAdapter from '@prisma/orm-target-sqlite/adapter/runtime';
-import sqliteDriver from '@prisma/orm-target-sqlite/driver/runtime';
+import type { Log, Runtime } from '@prisma/orm-sqlite/family-runtime';
+import sqlite from '@prisma/orm-sqlite/runtime';
+import { SqliteContractSerializer } from '@prisma/orm-sqlite/target/runtime';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Contract } from './fixtures/generated/contract.d';
@@ -54,36 +46,18 @@ async function buildHarness(log: Log): Promise<Harness> {
   `);
   rawDb.close();
 
-  const stack = createSqlExecutionStack({
-    target: sqliteTarget,
-    adapter: sqliteAdapter,
-    driver: sqliteDriver,
-    extensions: [],
-  });
-
-  const stackInstance = instantiateExecutionStack(stack);
-  const context = createExecutionContext({ contract, stack });
-  const driver = stackInstance.driver;
-  if (!driver) throw new Error('SQLite driver missing from execution stack');
-  await driver.connect({ kind: 'path', path: dbPath });
-
-  const runtime = new SqliteRuntimeImpl({
-    context,
-    adapter: stackInstance.adapter,
-    driver,
-    log,
-    closeRefusal: undefined,
-  });
+  const client = sqlite({ contract, path: dbPath, log });
+  const runtime = await client.connect();
   const db = sqlBuilder<Contract>({
-    context,
-    rawCodecInferer: stack.adapter.rawCodecInferer,
+    context: client.context,
+    rawCodecInferer: client.stack.adapter.rawCodecInferer,
   });
 
   return {
     db,
     runtime,
     async cleanup() {
-      await runtime.close();
+      await client.close();
       try {
         rmSync(testDir, { recursive: true, force: true });
       } catch {

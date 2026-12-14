@@ -1,6 +1,6 @@
 /**
  * Database policies on MongoDB: a database whose change policy permits only migrations refuses
- * `db update`, its dry run and `db sign`; a database with no signature is still signed; ref writers
+ * `db init`, `db update`, their dry runs and `db sign`; a database with no signature is still signed; ref writers
  * keep what a ref declares; a database with no policies behaves as before; and a run that fails on
  * its second migration leaves the recorded policies as they were.
  */

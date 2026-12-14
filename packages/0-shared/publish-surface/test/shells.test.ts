@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { publicShells } from '../src/shells';
+import { excludedSubpaths, publicShells } from '../src/shells';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
@@ -90,6 +90,40 @@ describe('publicShells', () => {
       });
 
     expect(dangling).toEqual([]);
+  });
+
+  it('decides for every subpath a framework package exports whether it is published', () => {
+    const framework = publicShells.get('@prisma/orm-framework');
+    const undecided = (framework?.packages ?? []).flatMap((pkg) => {
+      const manifest: unknown = JSON.parse(
+        readFileSync(join(repoRoot, pkg.dir, 'package.json'), 'utf8'),
+      );
+      const exported = Object.keys(
+        (manifest as { exports?: Record<string, unknown> }).exports ?? {},
+      ).filter(
+        (subpath) =>
+          subpath !== './package.json' &&
+          !excludedSubpaths.some((pattern) => pattern.test(subpath)),
+      );
+      const decidable = exported.map((subpath) => (subpath === '.' ? '.' : subpath.slice(2)));
+      if (pkg.subpaths === undefined) return [`${pkg.name}: lists no subpaths`];
+      const unpublished = Object.keys(pkg.unpublished ?? {});
+      return [
+        ...decidable
+          .filter((subpath) => !pkg.subpaths?.includes(subpath) && !unpublished.includes(subpath))
+          .map(
+            (subpath) => `${pkg.name}: ${subpath} is neither published nor recorded as unpublished`,
+          ),
+        ...unpublished
+          .filter((subpath) => pkg.subpaths?.includes(subpath) || !decidable.includes(subpath))
+          .map(
+            (subpath) =>
+              `${pkg.name}: ${subpath} is recorded as unpublished but is published or not exported`,
+          ),
+      ];
+    });
+
+    expect(undecided).toEqual([]);
   });
 
   it('publishes each contrib module only through its per-plane entrypoints', () => {

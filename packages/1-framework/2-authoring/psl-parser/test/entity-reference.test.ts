@@ -1,13 +1,13 @@
 import { ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_DATA_TYPES } from '../src/attribute-spec/spec-context';
+import { interpretExtensionBlockAttributes } from '../src/block-spec/interpret';
 import type { EntitySelector, PslBlockSpecDescriptor } from '../src/exports';
 import {
   blockAttribute,
   createBinder,
   entityRef,
   identifier,
-  interpretExtensionBlockAttributes,
   list,
   modelAttribute,
   oneOf,

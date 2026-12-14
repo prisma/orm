@@ -1,8 +1,8 @@
 import {
   assembleDataTypeSupport,
-  readWrittenValueIntoCodec,
   type WrittenValue,
 } from '@internal/framework-components/authoring';
+import { readWrittenValueIntoCodec } from '@internal/framework-components/test/control';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import { mongoCodecDescriptors } from '../src/core/codecs';

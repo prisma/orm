@@ -2,7 +2,7 @@ import {
   canonicalizeTaggedLiteralBody,
   type TaggedLiteralCanonicalization,
 } from '@internal/framework-components/authoring';
-import { resolvePslBacktickEscapes } from '@internal/framework-components/control';
+import { resolvePslBacktickEscapes } from '@internal/framework-components/tagged-literal';
 import type { NonExhaustive } from '@internal/utils/types';
 import { isTerminatedStringLiteral } from '../../tokenizer';
 import type { AstNode } from '../ast-helpers';

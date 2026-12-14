@@ -87,7 +87,7 @@ Every command below reads the database's policies from its marker, never from th
 | `migration plan --to <ref>` | Not applicable | Checks the plan against the ref's declared `dataLoss`: `forbidden` refuses to write a plan that loses data | Same, against `accessWidening` |
 | `migration status --to <ref>` (with a database) | Reports when the ref's declared policies differ from the database's | | |
 
-`db init` runs against a database with no marker, so no policy applies to it.
+`db init` is a reconcile limited to additive operations, so it needs `reconcile`, as `db update` and `db sign` do. A database that records no policies takes the defaults, so creating one with `db init` is not refused (slice 7).
 
 ### Refs and databases must agree
 
@@ -186,7 +186,7 @@ Will Madden settled the design above in the session recorded in [`design.md`](de
 | `data-loss-permitted`, not `loss-permitted` | The other two levels carry the `data-loss-` prefix. |
 | Under `permitted`, `db update` applies an unanswered loss as a delete and still honours `--rename` | "Permitted" means nobody is asked. A rename is a statement of intent, not a consent, so it still applies. |
 | Under `with-consent`, `db migrate` runs a lossy migration | `migration plan` refuses to write a destructive operation without consent, so the migration's existence is the consent. The limit is recorded under Known limits in `design.md`. |
-| `db init` has no policy | It runs against a database with no marker; there is nothing to read. |
+| `db init` needs `reconcile` | It plans from the live schema and signs the database, whatever its signature names, so it moves a database without a migration. A database with no policies takes the defaults, so creating one still works. Changed in slice 7: the earlier reason, that `db init` runs only on a database with no marker, was false. |
 | Policies are written when the run succeeds | Writing them first would leave a failed MongoDB deploy with a loosened policy and none of the change that needed it. |
 | Composer's "already at target" check compares policies | Otherwise a ref whose only change is a policy is skipped forever. |
 
