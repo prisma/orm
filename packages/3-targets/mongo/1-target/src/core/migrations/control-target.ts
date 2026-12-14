@@ -9,6 +9,7 @@ import type {
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
+  isPrismaSpace,
   type MigrationRunner,
   type MigrationRunnerFailure,
   type MigrationRunnerPerSpaceSuccessValue,
@@ -71,16 +72,16 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
 });
 
 /**
- * After a run that wrote the database's policies: a space this run did not apply whose signature moved since the run began. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand.
+ * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma space is left out: the user's policies do not govern its migrations.
  */
 function signatureMovedByAnotherRun(
   before: ReadonlyMap<string, ContractSignatureRecord>,
   after: ReadonlyMap<string, ContractSignatureRecord>,
-  applied: ReadonlySet<string>,
+  leftAt: ReadonlyMap<string, string>,
 ): MigrationRunnerFailure | undefined {
   for (const space of new Set([...before.keys(), ...after.keys()])) {
-    if (applied.has(space)) continue;
-    const expected = before.get(space)?.storageHash ?? null;
+    if (isPrismaSpace(space)) continue;
+    const expected = leftAt.get(space) ?? before.get(space)?.storageHash ?? null;
     const found = after.get(space)?.storageHash ?? null;
     if (expected === found) continue;
     return migrationRunnerFailure(
@@ -247,7 +248,9 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             const moved = signatureMovedByAnotherRun(
               signaturesBefore,
               await family.readAllSignatures({ driver }),
-              new Set(perSpaceOptions.map(({ space }) => space)),
+              new Map(
+                perSpaceOptions.map(({ space, plan }) => [space, plan.destination.storageHash]),
+              ),
             );
             if (moved !== undefined) return notOk(withDatabaseUnchanged(moved, false));
           }
