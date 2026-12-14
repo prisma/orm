@@ -86,7 +86,7 @@ const targetOperationNames: ReadonlySet<string> = new Set([
   'websearchToTsquery',
 ]);
 
-/** The query operations each extension this repository releases has in 8.0, by package id; every such extension has an entry, with no names when it has no operations. An operation one of them adds later is left out of `fnsFallback`, as the target's are, so it gives way in `fns` to an extension that already has its name (ADR 342). Unlike the targets' names, these are not refused for other extensions. */
+/** The query operations each extension this repository releases for SQL stacks has in 8.0, by package id; every such extension has an entry, with no names when it has no operations. An operation one of them adds later is left out of `fnsFallback`, as the target's are, so it gives way in `fns` to an extension that already has its name (ADR 342). Unlike the targets' names, these are not refused for other extensions. */
 const ourExtensionOperationNames: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['arktype-json', new Set()],
   ['citext', new Set()],
