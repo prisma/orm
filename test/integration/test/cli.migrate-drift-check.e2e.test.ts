@@ -201,7 +201,7 @@ withTempDir(({ createTempDir }) => {
                 {
                   kind: 'run-command',
                   label:
-                    'db update moves the database without a reset and asks before losing data. Preview the changes',
+                    'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
                   command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
                 {
@@ -226,7 +226,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints that db update moves the database without a reset and asks before losing data',
+      'prints that db update moves the database without a reset, and asks before losing data unless the database permits it',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -236,7 +236,7 @@ withTempDir(({ createTempDir }) => {
 
             expect(drift.exitCode).toBe(2);
             expect(stripAnsi(`${drift.stdout}\n${drift.stderr}`).split('\n')).toContain(
-              `→ db update moves the database without a reset and asks before losing data. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
+              `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
             );
           });
         });
@@ -256,7 +256,7 @@ withTempDir(({ createTempDir }) => {
             const preview = await runDbUpdate(ctx, [
               ...printedDbUpdateArgs(
                 refused,
-                'db update moves the database without a reset and asks before losing data. Preview the changes',
+                'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
               ),
               '--json',
             ]);

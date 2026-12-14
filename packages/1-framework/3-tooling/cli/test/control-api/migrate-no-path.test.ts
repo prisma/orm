@@ -168,7 +168,7 @@ describe('executeMigrate with no path to the target', () => {
       summary: 'The database is at a contract that is not in the migration graph',
       why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
       fix: [
-        'db update moves the database without a reset and asks before losing data. Preview the changes, then reconcile it:',
+        'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:',
         `  {bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
         `  {bin} db update --to ${APP_HEAD} --db <url>`,
       ].join('\n'),
@@ -176,7 +176,7 @@ describe('executeMigrate with no path to the target', () => {
         {
           kind: 'run-command',
           label:
-            'db update moves the database without a reset and asks before losing data. Preview the changes',
+            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
           command: `{bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
         },
         {
@@ -201,7 +201,7 @@ describe('executeMigrate with no path to the target', () => {
     projectDirs.push(projectDir);
     await mkdir(join(projectDir, 'migrations', 'app'), { recursive: true });
     const choice =
-      'db update moves the database without a reset and asks before losing data. Preview the changes, then reconcile it:';
+      'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:';
 
     const result = await migrate({
       projectDir,
@@ -222,7 +222,7 @@ describe('executeMigrate with no path to the target', () => {
         {
           kind: 'run-command',
           label:
-            'db update moves the database without a reset and asks before losing data. Preview the changes',
+            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
           command: '{bin} db update --dry-run --db <url>',
         },
         {
