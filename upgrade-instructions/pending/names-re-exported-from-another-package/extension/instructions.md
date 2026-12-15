@@ -2,7 +2,7 @@
 changes:
   - id: names-re-exported-from-another-package
     summary: |
-      A published package that is not a database's facade no longer passes on names another published package owns. 104 re-exports leave `@prisma/orm-family-mongo`, `@prisma/orm-family-sql`, `@prisma/orm-target-mongo`, `@prisma/orm-target-mysql`, `@prisma/orm-target-postgres`, `@prisma/orm-target-sqlite`, `@prisma/orm-toolchain`; each name stays published by the package that declares it, with the same declaration, so change the import's path. `unknownTypeChoiceArgumentMessage` is no longer published. The facades forward some of these paths whole, so their paths lose the same names. No path is removed.
+      A published package that is not a database's facade no longer passes on names another published package owns. 102 re-exports leave `@prisma/orm-family-mongo`, `@prisma/orm-family-sql`, `@prisma/orm-target-mongo`, `@prisma/orm-target-mysql`, `@prisma/orm-target-postgres`, `@prisma/orm-target-sqlite`, `@prisma/orm-toolchain`; each name stays published by the package that declares it, with the same declaration, so change the import's path. `unknownTypeChoiceArgumentMessage` is no longer published. The facades forward some of these paths whole, so their paths lose the same names. One path is removed: `@prisma/orm-toolchain/cli/config-types`, which held only re-exports of the framework's `config/config-types`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
@@ -32,7 +32,6 @@ changes:
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:SQL_VARCHAR_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-postgres/target/codec-ids['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-sqlite/target['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-sqlite/target/codec-ids['\"`]"
-        - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:ContractConfig|defineConfig)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-toolchain/cli/config-types['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:ResolvedMigrationStatement|VerifyDatabaseSchemaResult|MigrationOperationSubject|MigrationPlanSubjects|VerifyDatabaseResult|MigrationSubject|ControlStack)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-toolchain/cli/control-api['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:PrismaConfig)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-toolchain/config-loader['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:ContractSpaceHeadRef|MigrationPackage)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-toolchain/migration-tools['\"`]"
@@ -64,12 +63,12 @@ changes:
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-postgres/target/codec-ids['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:SQL_VARCHAR_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:SQL_VARCHAR_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_RAW_CODEC_ID)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:SQL_VARCHAR_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-sqlite/target['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-sqlite/target/codec-ids['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:SQL_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_INT_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
-        - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/cli/config-types['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:ContractConfig|defineConfig)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:ContractConfig|defineConfig)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:ContractConfig|defineConfig)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/cli/control-api['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:ResolvedMigrationStatement|VerifyDatabaseSchemaResult|MigrationOperationSubject|MigrationPlanSubjects|VerifyDatabaseResult|MigrationSubject|ControlStack)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:ResolvedMigrationStatement|VerifyDatabaseSchemaResult|MigrationOperationSubject|MigrationPlanSubjects|VerifyDatabaseResult|MigrationSubject|ControlStack)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:ResolvedMigrationStatement|VerifyDatabaseSchemaResult|MigrationOperationSubject|MigrationPlanSubjects|VerifyDatabaseResult|MigrationSubject|ControlStack)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/config-loader['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:PrismaConfig)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:PrismaConfig)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:PrismaConfig)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/migration-tools['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:ContractSpaceHeadRef|MigrationPackage)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:ContractSpaceHeadRef|MigrationPackage)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:ContractSpaceHeadRef|MigrationPackage)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/migration-tools/package['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:MigrationPackage)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:MigrationPackage)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:MigrationPackage)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/migration-tools/spaces['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:ContractSpaceHeadRef)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:ContractSpaceHeadRef)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:ContractSpaceHeadRef)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
+        - "(?:import|export)\\s[^;]*?from\\s*['\"`]@prisma/orm-toolchain/cli/config-types['\"`]"
 ---
 
 # Only a database's facade passes on another package's names
@@ -174,8 +173,6 @@ Each of these names is still published, with the same declaration, by the packag
 | `SQL_INT_CODEC_ID` | `@prisma/orm-target-sqlite/target/codec-ids` | `@prisma/orm-family-sql/relational-core/ast` |
 | `SQL_RAW_CODEC_ID` | `@prisma/orm-target-sqlite/target/codec-ids` | `@prisma/orm-family-sql/relational-core/ast` |
 | `SQL_VARCHAR_CODEC_ID` | `@prisma/orm-target-sqlite/target/codec-ids` | `@prisma/orm-family-sql/relational-core/ast` |
-| `ContractConfig` | `@prisma/orm-toolchain/cli/config-types` | `@prisma/orm-framework/config/config-types` |
-| `defineConfig` | `@prisma/orm-toolchain/cli/config-types` | `@prisma/orm-framework/config/config-types` |
 | `ControlStack` | `@prisma/orm-toolchain/cli/control-api` | `@prisma/orm-framework/components/control` |
 | `MigrationOperationSubject` | `@prisma/orm-toolchain/cli/control-api` | `@prisma/orm-framework/components/control` |
 | `MigrationPlanSubjects` | `@prisma/orm-toolchain/cli/control-api` | `@prisma/orm-framework/components/control` |
@@ -190,6 +187,8 @@ Each of these names is still published, with the same declaration, by the packag
 | `ContractSpaceHeadRef` | `@prisma/orm-toolchain/migration-tools/spaces` | `@prisma/orm-framework/components/control` |
 
 A package-level path that combines a path's names, such as `@prisma/orm-family-sql/contract`, loses the same names.
+
+`@prisma/orm-toolchain/cli/config-types` is no longer published at all: it only re-exported the framework's `@prisma/orm-framework/config/config-types`, which publishes `defineConfig`, `ContractConfig`, `PrismaConfig` and `ContractSourceContext`. Import them from there.
 
 ### A name that is no longer published
 

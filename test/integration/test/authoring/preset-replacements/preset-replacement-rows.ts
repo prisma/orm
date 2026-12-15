@@ -1,11 +1,8 @@
 import type { ContractFieldType, ExecutionMutationDefaultPhases } from '@internal/contract/types';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import type mongoFamilyPack from '@internal/family-mongo/pack';
 import type sqlFamilyPack from '@internal/family-sql/pack';
-import type {
-  ContractFactory,
-  EnumTypeHandle,
-  FieldBuilder,
-} from '@internal/mongo-contract-ts/contract-builder';
+import type { ContractFactory, FieldBuilder } from '@internal/mongo-contract-ts/contract-builder';
 import { now } from '@internal/postgres/contract-builder';
 import type {
   ComposedAuthoringHelpers,

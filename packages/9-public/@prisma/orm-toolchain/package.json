@@ -60,7 +60,6 @@
   },
   "exports": {
     "./cli": "./dist/cli.mjs",
-    "./cli/config-types": "./dist/cli__config-types.mjs",
     "./cli/control-api": "./dist/cli__control-api.mjs",
     "./cli/init-contribution": "./dist/cli__init-contribution.mjs",
     "./cli/migration-cli": "./dist/cli__migration-cli.mjs",

@@ -18,7 +18,7 @@ export const factoryExport = pathToFileURL(join(packageRoot, 'src/exports/migrat
 
 const configSource = [
   `import mongoAdapter from '${exportUrl('packages/3-targets/mongo/2-adapter/src/exports/control.ts')}';`,
-  `import { defineConfig } from '${exportUrl('packages/1-framework/3-tooling/cli/src/exports/config-types.ts')}';`,
+  `import { defineConfig } from '${exportUrl('packages/1-framework/1-core/config/src/exports/config-types.ts')}';`,
   `import { mongoFamilyDescriptor } from '${exportUrl('packages/2-mongo-family/9-family/src/exports/control.ts')}';`,
   `import { mongoTargetDescriptor } from '${exportUrl('packages/3-targets/mongo/1-target/src/exports/control.ts')}';`,
   '',

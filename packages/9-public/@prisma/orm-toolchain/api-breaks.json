@@ -3205,21 +3205,12 @@
   },
   {
     "path": "./cli/config-types",
-    "export": "ContractSourceContext",
-    "test": "exists",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-toolchain/cli/config-types no longer publishes it: nothing outside the toolchain imported it from here. Import it from @prisma/orm-framework/config/config-types, which exports the same declaration."
-  },
-  {
-    "path": "./cli/config-types",
-    "export": "PrismaConfig",
-    "test": "exists",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-toolchain/cli/config-types no longer publishes it: nothing outside the toolchain imported it from here. Import it from @prisma/orm-framework/config/config-types, which exports the same declaration."
+    "reason": "This path only re-exported names the framework owns, and only a database's facade passes on another package's names, so it is no longer published. `ContractConfig`, `ContractSourceContext`, `PrismaConfig`, `defineConfig` are published at `@prisma/orm-framework/config/config-types`. An application imports `defineConfig` from its facade's `config` path instead, such as `@prisma/orm-postgres/config`. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   },
   {
     "path": "./cli",
@@ -5884,24 +5875,6 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "a6802889fe007289",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
-  },
-  {
-    "path": "./cli/config-types",
-    "export": "ContractConfig",
-    "test": "exists",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-toolchain/cli/config-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
-  },
-  {
-    "path": "./cli/config-types",
-    "export": "defineConfig",
-    "test": "exists",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-toolchain/cli/config-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   },
   {
     "path": "./cli/control-api",
