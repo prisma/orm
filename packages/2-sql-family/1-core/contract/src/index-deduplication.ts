@@ -2,11 +2,18 @@ import type {
   AuthoringWarning,
   AuthoringWarningSink,
 } from '@internal/framework-components/authoring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import type { SqlIndexIR } from '@internal/sql-schema-ir/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { contractError } from './contract-errors';
-import { identicalIndexes, indexNodeOf, type ServingKey, servingKey } from './index-equivalence';
+import {
+  identicalIndexes,
+  indexNodeOf,
+  plainIndexOnColumns,
+  type ServingKey,
+  servingKey,
+} from './index-equivalence';
 import type { PrimaryKeyInput } from './ir/primary-key';
 import type { IndexInput } from './ir/sql-index';
 import type { UniqueConstraintInput } from './ir/unique-constraint';
@@ -16,6 +23,8 @@ export interface IndexCandidate {
   readonly index: IndexInput;
   /** The source gave the index a `name` or `map`. A derived backing index, and an index without either, are not named by the user. */
   readonly namedByUser: boolean;
+  /** The index is the backing index the build derives for a foreign key. A declared index on exactly its columns replaces it whatever the ordering of those columns. */
+  readonly derived?: boolean;
 }
 
 /** What backs a foreign key, or serves the lookups of an index the pass removed. */
@@ -93,6 +102,19 @@ export function deduplicateIndexes(input: {
     } else {
       replacements.set(candidate, servedBy);
     }
+  }
+
+  for (const candidate of input.indexes) {
+    if (candidate.derived !== true || replacements.has(candidate)) continue;
+    const columns = nodeOf(candidate).columns?.map(indexColumnName);
+    const declared = input.indexes.find(
+      (other) =>
+        other.derived !== true &&
+        !replacements.has(other) &&
+        columns !== undefined &&
+        plainIndexOnColumns(nodeOf(other), columns),
+    );
+    if (declared !== undefined) replacements.set(candidate, { kind: 'index', index: declared });
   }
 
   return {

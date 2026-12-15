@@ -176,6 +176,7 @@ function derivedBackingIndex(tableName: string, columns: readonly string[]): Ind
       options: undefined,
     }),
     namedByUser: false,
+    derived: true,
   };
 }
 

@@ -32,6 +32,16 @@ export function derivedBackingIndexNode(columns: readonly string[]): SqlIndexIR 
   });
 }
 
+/** Whether `index` is a plain non-unique index on exactly `columns` by name, in any ordering: it serves the lookups of a foreign key on `columns` as the derived backing index does. */
+export function plainIndexOnColumns(index: SqlIndexIR, columns: readonly string[]): boolean {
+  return (
+    !index.unique &&
+    index.columns !== undefined &&
+    isPlainIndexNode(index) &&
+    sameColumns(index.columns.map(indexColumnName), columns)
+  );
+}
+
 /** What already serves a plain index's lookups: the primary key, a unique constraint or a unique index on exactly its columns. */
 export type ServingKey<TIndex, TUnique, TPrimaryKey> =
   | { readonly kind: 'primaryKey'; readonly primaryKey: TPrimaryKey }
@@ -98,7 +108,7 @@ export function derivedBackingIndexIsRedundant<
 >(columns: readonly string[], table: KeyedTable<TIndex, TUnique, TPrimaryKey>): boolean {
   const derived = derivedBackingIndexNode(columns);
   return (
-    table.indexes.some((index) => identicalIndexes(table.nodeOf(index), derived)) ||
+    table.indexes.some((index) => plainIndexOnColumns(table.nodeOf(index), columns)) ||
     servingKey(derived, table) !== undefined
   );
 }
