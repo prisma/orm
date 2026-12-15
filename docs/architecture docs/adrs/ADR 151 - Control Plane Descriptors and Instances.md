@@ -135,9 +135,10 @@ Note: All control-plane descriptors extend `ComponentDescriptor<Kind>` which pro
 - `id`: Unique identifier
 - `version`: Component version (semver)
 - `targets?`: Target compatibility metadata
-- `capabilities?`: what the component provides (targets, adapters, drivers; never extensions)
 - `types?`: Type import specifications for contract.d.ts
 - `operations?`: Operation manifests for building registries
+
+No control-plane descriptor declares capabilities ([ADR 335](./ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 Notes:
 

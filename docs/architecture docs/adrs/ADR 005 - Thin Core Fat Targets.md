@@ -14,7 +14,7 @@ Adopt a thin core, fat targets architecture:
 
 - **Core** provides stable types, lifecycle, and verification primitives, but no database-specific behavior
 - **Targets** implement dialect or engine specifics behind well-defined adapter interfaces
-- **Capabilities** say what a database or a connection can do. A target, adapter or driver declares the capabilities it provides, a contract lists the capabilities it requires, and query code checks the contract's list instead of branching on which database it runs on
+- **Capabilities** say what a database or a connection can do. A target declares the capabilities each database version provides and a driver those of its connection, a contract lists the capabilities it requires, and query code checks the contract's list instead of branching on which database it runs on
 - **Extensions** are namespaced to the target to avoid polluting the core schema
 
 ## Details
@@ -68,7 +68,7 @@ Adopt a thin core, fat targets architecture:
 - Contract conformance suite per target
 - Golden tests for AST → SQL lowering and plan hashing
 - Migration executor suite for transactional, phased, and failure scenarios
-- Capability lists published by targets, adapters and drivers, unchanged within a major version
+- Capability lists published by targets and drivers, unchanged within a major version
 
 ## Alternatives considered
 

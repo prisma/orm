@@ -33,7 +33,7 @@ export interface Adapter<Ast, TContract, TBody> {
 export interface AdapterProfile<TTarget extends string = string> {
   readonly id: string;
   readonly target: TTarget;
-  readonly capabilities: Record<string, unknown>;
+  readonly capabilities: readonly string[];
   readSignature(queryable: SqlQueryable): Promise<ContractSignatureReadResult>;
 }
 

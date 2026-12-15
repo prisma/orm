@@ -12,9 +12,9 @@ Delivers [spec.md](spec.md). Each slice is one pull request. The order is the re
 | The author writes one list; release candidate projects keep working | Merged in prisma/orm#31218 |
 | The stored field is `requiredCapabilities`, keyed `db.` and `conn.` | Merged in prisma/orm#31263 |
 | 4a. The contract stores its required capabilities as a list of keys | Merged in prisma/orm#31316 |
-| 4b. Keep provided capabilities apart from required ones | Not started; next |
+| 4b. Keep provided capabilities apart from required ones | Merged in prisma/orm#31360, which also gave MySQL, MariaDB and SQLite their tables of capabilities by version |
 | 8. Decision records and docs describe the current design | Merged in prisma/orm#31269 ([slice-docs-cleanup.md](slice-docs-cleanup.md)) |
-| 4. The other targets | Not started; GA does not wait for it |
+| 4. The other targets | MySQL, MariaDB and SQLite check the database's version since prisma/orm#31360; MongoDB, and settings such as `sql_mode`, not started; GA does not wait for it |
 | 5. Syntax in the Prisma schema language | Not started; the design is needed before the project closes |
 | 6. Tell a user whose contract leaves out their connection's capabilities | Not started |
 | 7. A way to keep those warnings quiet | Not started; follows slice 6 |

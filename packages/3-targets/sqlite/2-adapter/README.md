@@ -14,14 +14,14 @@ The SQLite adapter implements the adapter SPI for SQLite databases. It provides 
 
 ## Purpose
 
-Provide SQLite-specific adapter implementation, codecs, and capabilities. Enable SQLite dialect support in Prisma 8 through the adapter SPI.
+Provide the SQLite-specific adapter implementation and codecs. Enable SQLite dialect support in Prisma 8 through the adapter SPI.
 
 ## Responsibilities
 
 - **Adapter Implementation**: Implement `Adapter` SPI for SQLite
   - Lower SQL ASTs to SQLite dialect SQL
   - Render JSON aggregation (`json_group_array`, `json_object`) and scalar subqueries
-  - Declare SQLite's fixed capability list (`db.jsonAgg`, `db.returning`; no `db.lateral`, no `db.enums`), which emit writes into each contract (see [Capabilities](#capabilities))
+  - Declare no capabilities: the target declares what each SQLite version provides (see [Capabilities](#capabilities))
   - Read the contract signature via `readSignature(queryable)` on `AdapterProfile`
   - Map SQLite errors to `RuntimeError` envelope
 - **Codec Definitions**: Define SQLite codecs for type conversion
@@ -30,7 +30,7 @@ Provide SQLite-specific adapter implementation, codecs, and capabilities. Enable
   - JavaScript type to wire format encoding
 - **Codec Types**: Export TypeScript types for SQLite codecs
 - **Column Types**: Export column type descriptors with `as const` literal `codecId` types for contract authoring
-- **Descriptors**: Provide adapter descriptors declaring capabilities and codec type imports
+- **Descriptors**: Provide adapter descriptors declaring codec type imports (and an empty capability list)
 
 **Non-goals:**
 - Transport/pooling management (drivers)
@@ -95,7 +95,7 @@ flowchart TD
 - Renders DML operations (INSERT, UPDATE, DELETE) with RETURNING clauses
 - Renders ON CONFLICT (DO NOTHING / DO UPDATE SET) for upserts
 - Uses `CAST(expr AS type)` instead of Postgres `::type` syntax
-- Declares SQLite's capabilities (`db.returning`, `db.jsonAgg`)
+- Reads the capabilities the contract requires; declares none of its own
 
 **Codecs (`codecs.ts`)**
 - SQLite codec definitions

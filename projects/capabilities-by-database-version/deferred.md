@@ -86,7 +86,7 @@ An audit of the docs this project touched found records that describe something 
 - ADR 178 (Value objects in the contract): value objects are real; the contract shape it shows is gone, and nothing else says what a value object is.
 - ADR 182 (Unified contract representation): one canonical `Contract` type is real; every type shape it shows is wrong.
 - `docs/architecture docs/subsystems/3. Query Lanes.md`: the subject is real; most APIs it names (`makeT`, `from(t.user)`, `includeMany`, the ORM lane, TypedSQL) never existed, and nothing else explains the three SQL query surfaces. Its operations paragraph also describes manifests binding a `typeId`, and says only a pack registers an operation; the execution context registers the target's, the adapter's and every extension's `queryOperations`.
-- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, registration API, decorations and bundles were never built. Its "Maturity and governance" section says `profileHash` changes when the capability list changes; only a change to the capabilities that are on changes it (ADR 332).
+- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, registration API, decorations and bundles were never built.
 - `docs/design/10-domains/migration/README.md`: the reasoning behind the CLI vocabulary is current; most command names it uses are wrong (`migrate --to`, `ref <verb>`, `migration compile`, `contract show`).
 
 Done is each rewritten to the code, keeping what is true.

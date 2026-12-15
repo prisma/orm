@@ -38,7 +38,7 @@ Introduce Target Extension Packs as versioned, installable modules that declare 
 Each pack exports ESM descriptors (target, adapter, driver, extensions) that include:
 
 - `id`, `familyId`, `targetId`, `version`
-- Declarative metadata (`types`, `operations`; targets, adapters and drivers also declare `capabilities`, extensions none)
+- Declarative metadata (`types`, `operations`; a driver also declares the `capabilities` its connection provides, and adapters and extensions declare none)
 - Plane-specific factories (`create()`, `migrations`, runtime hooks)
 
 These descriptors are the single source of truth for pack metadata. The CLI and emitter import descriptor modules directly rather than parsing JSON manifests. Contract authoring surfaces use pack refs (JSON-safe snapshots) derived from these descriptors when wiring targets, adapters, and extensions.
