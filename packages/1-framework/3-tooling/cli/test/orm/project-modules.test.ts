@@ -35,8 +35,15 @@ describe('importFromProject', () => {
   });
 
   it('passes a specifier that starts with a dash to the child as a name, not an option', async () => {
-    await expect(importFromProject(projectDir, '--version')).resolves.toEqual({
-      kind: 'not-installed',
+    writeFile(
+      'node_modules/-dash-db/package.json',
+      JSON.stringify({ name: '-dash-db', type: 'module', exports: { './init': './init.mjs' } }),
+    );
+    writeFile('node_modules/-dash-db/init.mjs', 'export default 7;\n');
+
+    await expect(importFromProject(projectDir, '-dash-db/init')).resolves.toMatchObject({
+      kind: 'loaded',
+      module: { default: 7 },
     });
   });
 

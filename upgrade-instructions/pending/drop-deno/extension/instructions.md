@@ -13,7 +13,7 @@ changes:
 
 ## `drop-deno-shebang`
 
-`shebangLineFor` writes a shebang for `'node'` and `'bun'` only. A call with `'deno'` now throws `MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN`. `ScaffoldRuntime` no longer lists `'deno'`.
+`ScaffoldRuntime`, from `@prisma/orm-toolchain/migration-tools`, is the type of the runtime a new migration file's shebang line names; it now lists `'node'` and `'bun'`. `shebangLineFor` writes a shebang for those two only, and a call with `'deno'` now throws `MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN`.
 
 ```ts
 // Before
