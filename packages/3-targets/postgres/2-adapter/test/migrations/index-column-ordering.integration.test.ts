@@ -297,6 +297,21 @@ describe('index column ordering against Postgres', { concurrent: false }, () => 
     });
   });
 
+  describe('a raw-SQL index with an INCLUDE column', () => {
+    it('reads the INCLUDE column as a key column today, bare and without ordering', {
+      timeout: testTimeout,
+    }, async () => {
+      await createRawTable();
+      await driver!.query(`CREATE INDEX "${EXACT_NAME}" ON item (a DESC) INCLUDE (b)`);
+
+      expect(await indexDefinition(EXACT_NAME)).toEqual(
+        'CREATE INDEX item_ordered_idx ON public.item USING btree (a DESC) INCLUDE (b)',
+      );
+      const live = await liveColumns(buildContract(exactIndex(['a'])), EXACT_NAME);
+      expect(live.columns).toEqual([{ name: 'a', direction: 'desc' }, 'b']);
+    });
+  });
+
   describe.each(CASES.filter((ordering) => ordering.label !== 'ASC'))(
     'a live index with $label against a contract that states bare columns',
     (ordering) => {
