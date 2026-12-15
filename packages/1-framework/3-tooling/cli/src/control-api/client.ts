@@ -99,6 +99,11 @@ function sourceWarningsOf(warnings: readonly ContractSourceDiagnostic[]): {
   return ifDefined('sourceWarnings', warnings.length > 0 ? warnings : undefined);
 }
 
+/** Whether bringing the Prisma contract space up to date applied a migration in this command. */
+function appliedNow(prismaContractSpace: InstalledContractSpaceApplied | undefined): boolean {
+  return prismaContractSpace?.outcome === 'applied';
+}
+
 export function createControlClient(options: ControlClientOptions): ControlClient {
   return new ControlClientImpl(options);
 }
@@ -419,14 +424,17 @@ class ControlClientImpl implements ControlClient {
 
     const storing = this.contractStoring(options.storeContracts, familyInstance);
     if (!storing.ok) return storing;
+    let prismaContractSpaceApplied = false;
     if (options.mode === 'apply') {
       const prismaContractSpace = await this.applyPrismaContractSpace(
         options.onPrismaContractSpaceApplied,
       );
       if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
+      prismaContractSpaceApplied = appliedNow(prismaContractSpace.value);
     }
     return executeDbInit({
       driver,
+      prismaContractSpaceApplied,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
@@ -473,14 +481,17 @@ class ControlClientImpl implements ControlClient {
 
     const storing = this.contractStoring(options.storeContracts, familyInstance);
     if (!storing.ok) return storing;
+    let prismaContractSpaceApplied = false;
     if (options.mode === 'apply') {
       const prismaContractSpace = await this.applyPrismaContractSpace(
         options.onPrismaContractSpaceApplied,
       );
       if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
+      prismaContractSpaceApplied = appliedNow(prismaContractSpace.value);
     }
     return executeDbUpdate({
       driver,
+      prismaContractSpaceApplied,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
@@ -672,6 +683,8 @@ class ControlClientImpl implements ControlClient {
     if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
     return executeMigrate({
       driver,
+      prismaContractSpaceApplied:
+        options.prismaContractSpaceApplied === true || appliedNow(prismaContractSpace.value),
       invocation: options.invocation,
       familyInstance,
       contract,

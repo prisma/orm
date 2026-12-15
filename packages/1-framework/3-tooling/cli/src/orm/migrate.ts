@@ -492,8 +492,8 @@ export function createMigrateCommand(
         const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate(
           ifDefined('storeContracts', ctx.config.db?.storeContracts),
         );
-        if (prismaContractSpace?.outcome === 'applied')
-          reportPrismaContractSpaceApplied(ctx.report);
+        const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
+        if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
         const signatures = await client.readAllSignatures();
         const appSignature = signatures.get(aggregate.app.spaceId) ?? null;
@@ -633,6 +633,7 @@ export function createMigrateCommand(
           onProgress: controlProgressReporter(ctx.report),
           ...ifDefined('target', migrateTargetOf(target)),
           ...(permitPolicyChange ? { permitPolicyChange } : {}),
+          prismaContractSpaceApplied,
         });
         if (!applied.ok) {
           return notOk(normalizeError(applied.failure));

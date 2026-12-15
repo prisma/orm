@@ -2867,7 +2867,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6d08dfe69a569fc0",
+    "fingerprint": "2e49792200336e83",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -2885,7 +2885,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ceacd8058d651016",
+    "fingerprint": "e4bf5c8287a60c40",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -2912,7 +2912,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8db1cfca218a4556",
+    "fingerprint": "77ddcb0160330cff",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -2930,7 +2930,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "86a8bf7cc6c76089",
+    "fingerprint": "13be21bdaa5c0083",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -2939,7 +2939,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3e75fd5e8d02b48c",
+    "fingerprint": "502c962bc8fe8d93",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -2948,7 +2948,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c2a0d49a214a3967",
+    "fingerprint": "8f3e552789a0e216",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -3263,7 +3263,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c9f81f6f3f790b2f",
+    "fingerprint": "ef08835b764b17d2",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -3281,7 +3281,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "30fff2de49487bdd",
+    "fingerprint": "d4742a88733aa706",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -3353,7 +3353,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0ac0c95894eec309",
+    "fingerprint": "7fd975e986d14a20",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -3371,7 +3371,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e1aa74e5a4eba773",
+    "fingerprint": "9b61d3f9b7571efb",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. `ControlClient` gains a required `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes `{ storeContracts }`; the options of `dbInit`, `dbUpdate`, `migrate`, `executeDbInit`, `executeDbUpdate` and `executeMigrate` take `storeContracts`, and `executeMigrateShowPlan` reads it from the config. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {

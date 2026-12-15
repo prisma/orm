@@ -133,6 +133,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
   readonly target?: MigrateTarget;
   /** See {@link MigrateOptions.permitPolicyChange}. */
   readonly permitPolicyChange?: boolean;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
   readonly onProgress?: OnControlProgress;
@@ -427,7 +429,11 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
 
   if (!applied.ok) {
     const facts = await withEditsAsWritten(
-      runnerFailureFacts(applied.failure, collectOrdered(applyOrder, perSpacePlans)),
+      runnerFailureFacts(
+        applied.failure,
+        collectOrdered(applyOrder, perSpacePlans),
+        options.prismaContractSpaceApplied,
+      ),
     );
     return notOk(
       migrateRunnerFailureError(
@@ -593,7 +599,11 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     ...ifDefined('onProgress', args.onProgress),
   });
   if (!applied.ok) {
-    const facts = runnerFailureFacts(applied.failure, collectOrdered([appSpaceId], perSpacePlans));
+    const facts = runnerFailureFacts(
+      applied.failure,
+      collectOrdered([appSpaceId], perSpacePlans),
+      args.prismaContractSpaceApplied,
+    );
     return notOk(
       migrateRunnerFailureError(
         applied.failure,
