@@ -1,9 +1,5 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import type {
-  PreparedExecuteRequest,
-  SqlDriver,
-  SqlExecuteRequest,
-} from '@internal/sql-relational-core/ast';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
+import type { SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import {
   BinaryExpr,
   ColumnRef,
@@ -14,6 +10,7 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it, vi } from 'vitest';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
@@ -64,6 +61,7 @@ function createMockDriver(rows: ReadonlyArray<Record<string, unknown>>): SqlDriv
 function createSetup(options?: {
   rows?: ReadonlyArray<Record<string, unknown>>;
   middleware?: readonly SqlMiddleware[];
+  contract?: typeof testContract;
 }) {
   const adapter = createStubAdapter();
   const lowerSpy = vi.spyOn(adapter, 'lower');
@@ -76,7 +74,7 @@ function createSetup(options?: {
     extensions: [],
   });
   const stackInstance = instantiateExecutionStack(stack);
-  const context = createTestContext(testContract, adapter);
+  const context = createTestContext(options?.contract ?? testContract, adapter);
   const runtime = createRuntime({
     stackInstance,
     context,
@@ -187,6 +185,49 @@ describe('runtime.prepare', () => {
     expect(preparedRef.codec).toEqual({
       codecId: 'pg/int4@1',
       typeParams: { item: 'pg/int4@1' },
+    });
+  });
+
+  describe('a list parameter', () => {
+    const ids = { ids: { codecId: 'pg/int4@1' as const, many: { elementNullable: true } } };
+    const buildInIdsPlan = (params: unknown) => {
+      const ast = SelectAst.from(TableSource.named('users'))
+        .withProjection([
+          ProjectionItem.of('id', ColumnRef.of('id', 'users'), { codecId: 'pg/int4@1' }),
+        ])
+        .withWhere(
+          BinaryExpr.in(
+            ColumnRef.of('id', 'users'),
+            (params as Params<{ ids: unknown }>).ids.buildAst(),
+          ),
+        );
+      return Object.freeze({ ast, params: [], meta });
+    };
+
+    it('is one slot whose reference carries the element codec as a list', async () => {
+      const { runtime } = createSetup({
+        contract: createTestContract({ requiredCapabilities: ['db.scalarList'] }),
+      });
+      const ps = await runtime.prepare(ids, buildInIdsPlan);
+      expect(ps.slots).toEqual([{ kind: 'bind', name: 'ids' }]);
+      expect(ps.ast.collectParamRefs()).toMatchObject([
+        {
+          kind: 'prepared-param-ref',
+          codec: { codecId: 'pg/int4@1', many: true },
+          nullable: false,
+        },
+      ]);
+    });
+
+    it('is refused before the callback runs when the contract does not require db.scalarList', async () => {
+      const { runtime, adapter } = createSetup();
+      const callback = vi.fn(buildInIdsPlan);
+      await expect(runtime.prepare(ids, callback)).rejects.toMatchObject({
+        code: 'ORM.CAPABILITY_MISSING',
+        meta: { capability: 'db.scalarList' },
+      });
+      expect(callback).not.toHaveBeenCalled();
+      expect(adapter.lower).not.toHaveBeenCalled();
     });
   });
 

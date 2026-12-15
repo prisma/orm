@@ -6,11 +6,11 @@ import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import type { EmitStackInput } from '@internal/emitter';
 import { createTestContract, emit } from '@internal/emitter/test/utils';
+import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   extractCodecTypeImports,
   extractComponentIds,
-} from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+} from '@internal/framework-components/test/control';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

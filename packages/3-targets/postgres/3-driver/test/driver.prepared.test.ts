@@ -1,5 +1,5 @@
 import { SqlQueryError } from '@internal/sql-errors';
-import type { PreparedExecuteRequest } from '@internal/sql-relational-core/ast';
+import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
 import { timeouts } from '@repo/test-utils';
 import type { Client, Pool } from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';

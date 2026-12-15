@@ -18,7 +18,6 @@ const postgresTargetPack: TargetPackRef<'sql', 'postgres'> = {
   targetId: 'postgres',
   version: '0.0.1',
   defaultNamespaceId: 'public',
-  capabilities: [...postgres18, ...postgresDriver],
 };
 
 // Same bare table name `users` in BOTH namespaces with DIFFERENT columns:
@@ -117,6 +116,7 @@ export const contract = buildSqlContractFromDefinition(
   {
     warnings: undefined,
     target: postgresTargetPack,
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     namespaces: ['public', 'auth'],
     models: [publicUser, profile, authUser, note('public'), note('auth')],
     createNamespace: postgresCreateNamespace,

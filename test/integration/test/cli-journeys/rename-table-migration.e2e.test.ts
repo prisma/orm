@@ -141,7 +141,7 @@ async function expectRenameApplied(
     `SELECT
        to_regclass('"public"."userProfile"') AS old,
        (SELECT array_agg(conname::text ORDER BY conname) FROM pg_constraint
-         WHERE conrelid = '"public"."UserProfile"'::regclass) AS constraints,
+         WHERE conrelid = '"public"."UserProfile"'::regclass AND contype <> 'n') AS constraints,
        (SELECT array_agg(indexname::text ORDER BY indexname) FROM pg_indexes
          WHERE schemaname = 'public' AND tablename = 'UserProfile') AS indexes,
        (SELECT array_agg(policyname::text) FROM pg_policies
@@ -195,7 +195,7 @@ async function expectLaterChangesApply(
     connectionString,
     `SELECT
        (SELECT array_agg(conname::text ORDER BY conname) FROM pg_constraint
-         WHERE conrelid = '"public"."UserProfile"'::regclass) AS constraints,
+         WHERE conrelid = '"public"."UserProfile"'::regclass AND contype <> 'n') AS constraints,
        (SELECT array_agg(indexname::text) FROM pg_indexes
          WHERE schemaname = 'public' AND tablename = 'UserProfile') AS indexes`,
   );

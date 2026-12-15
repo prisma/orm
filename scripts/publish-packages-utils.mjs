@@ -5,6 +5,7 @@
  */
 
 import { parseVersion } from '../packages/0-shared/publish-surface/src/release-plan.ts';
+import { RELEASE_TAG } from './determine-version-utils.ts';
 import { levelOf, planWorkspace, releaseOfRootVersion } from './release-plan-workspace.ts';
 
 /**
@@ -62,19 +63,24 @@ export function classifyPublishResult({ code, output }) {
 }
 
 /**
- * The dist-tag one package is published under. A `latest` publish is a
- * release, and each package goes under the tag the release plan gives it:
- * on the release candidates that is `latest` for every package, and on the
- * levels line a package below GA that has ever been GA goes under its
- * level's name. Any other tag the workflow passes (`dev`, `beta`, a pull
- * request's tag) applies to every package as before.
+ * The dist-tag one package is published under. A `RELEASE_TAG` publish is a
+ * release, and each package goes under the tag the release plan gives it,
+ * except that `latest` becomes `RELEASE_TAG`: a publish never moves `latest`,
+ * the promotion workflow does. On the levels line a package below GA that has
+ * ever been GA goes under its level's name. Any other tag the workflow passes
+ * (`dev`, `beta`, a pull request's tag) applies to every package.
  */
 export function publishTagFor(passedTag, plannedTag) {
-  if (passedTag !== 'latest') return passedTag;
-  if (plannedTag === undefined) {
-    throw new Error('a latest publish needs the release plan to give the package a tag');
+  if (passedTag === 'latest') {
+    throw new Error(
+      `a publish never moves latest; publish a release under ${RELEASE_TAG} and promote it`,
+    );
   }
-  return plannedTag;
+  if (passedTag !== RELEASE_TAG) return passedTag;
+  if (plannedTag === undefined) {
+    throw new Error('a release publish needs the release plan to give the package a tag');
+  }
+  return plannedTag === 'latest' ? RELEASE_TAG : plannedTag;
 }
 
 /**
@@ -96,19 +102,24 @@ export function wasEverGa(publishedVersions) {
 }
 
 /**
- * Each published package's tag in the release plan for the root version.
- * On the levels line a package below GA that has ever had a GA release goes
- * under its level's name, which its published versions tell; the release
- * candidates read nothing from the registry. `publishedVersions` reads one
- * package's versions from the registry.
+ * The release plan for the root version. On the levels line a package below
+ * GA that has ever had a GA release goes under its level's name, which its
+ * published versions tell; the release candidates read nothing from the
+ * registry. `publishedVersions` reads one package's versions from the registry.
  */
-export function releaseTagsFor({ rootDir, rootVersion, names, publishedVersions }) {
+export function releasePlanFor({ rootDir, rootVersion, names, publishedVersions }) {
   const { line } = releaseOfRootVersion(rootVersion);
   const everGa = new Set(
     line === 'levels'
       ? names.filter((name) => levelOf(name) !== 'ga' && wasEverGa(publishedVersions(name)))
       : [],
   );
-  const plan = planWorkspace(rootDir, rootVersion, everGa);
-  return new Map(Object.entries(plan).map(([name, planned]) => [name, planned.tag]));
+  return planWorkspace(rootDir, rootVersion, everGa);
+}
+
+/** Each published package's tag in the release plan for the root version; see `releasePlanFor`. */
+export function releaseTagsFor(options) {
+  return new Map(
+    Object.entries(releasePlanFor(options)).map(([name, planned]) => [name, planned.tag]),
+  );
 }

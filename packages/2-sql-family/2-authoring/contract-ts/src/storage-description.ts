@@ -1,7 +1,7 @@
 import type { ControlPolicy, EntityCoordinate } from '@internal/contract/types';
 import type { EnumTypeHandle } from '@internal/contract-authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import type {
   AuthoredColumnDefault,
   CheckNode,

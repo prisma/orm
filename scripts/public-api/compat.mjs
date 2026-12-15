@@ -39,6 +39,7 @@ const UNRELATABLE =
 const STRUCTURAL_ONLY = `not decided: ${UNRELATABLE}, and only the structural comparison, which instantiates generic signatures with their constraints, passes`;
 const STRUCTURAL_DEEP = `not decided: ${UNRELATABLE}, and the structural comparison is too deep`;
 const STRUCTURAL_LATE = `not decided: ${UNRELATABLE}, and the time for the structural comparison ran out`;
+const STRUCTURAL_UNRELATABLE = `not decided: ${UNRELATABLE}, and so does the structural comparison`;
 const PARTIAL =
   'not decided: its members pass one by one, but its call, construct or index signatures, or its symbol keys, could not be compared that way';
 
@@ -985,6 +986,14 @@ export function checkPackage({
 
   const asEntries = (list) => list.map(({ entry, segment }) => ({ ...entry, segments: [segment] }));
   const outOfTime = () => performance.now() > deadline;
+  // The outcomes of the same comparisons between the release and its twin.
+  const againstTwin = (stage, list) => {
+    const twin = run(stage, asEntries(list), 'twin');
+    for (const { entry } of twin.importFailures) {
+      problems.add(`${entry.path}: the copy of the last release cannot be imported.`);
+    }
+    return (each) => twin.outcomes.get(each.segment.id);
+  };
   // A failure stands when the same comparison passes between the release and its twin. One with no
   // time left for that is reported as a break too, so that a slow run never passes one.
   const confirm = (list) => {
@@ -993,12 +1002,9 @@ export function checkPackage({
       for (const each of list) broke(each.entry, each.segment, each.outcome, UNCONFIRMED);
       return [];
     }
-    const twin = run('native', asEntries(list), 'twin');
-    for (const { entry } of twin.importFailures) {
-      problems.add(`${entry.path}: the copy of the last release cannot be imported.`);
-    }
+    const twinOutcome = againstTwin('native', list);
     return list.filter((each) => {
-      const outcome = twin.outcomes.get(each.segment.id);
+      const outcome = twinOutcome(each);
       if (outcome === undefined) broke(each.entry, each.segment, each.outcome);
       else if (outcome.message === OUT_OF_TIME) {
         broke(each.entry, each.segment, each.outcome, UNCONFIRMED);
@@ -1008,13 +1014,14 @@ export function checkPackage({
   };
   failed = confirm(failed);
 
-  // What TypeScript cannot compare between two copies goes to the structural mapping, whose failure
-  // is a break and whose pass decides nothing; then it is compared member by member, each member
-  // with the same twin rule, and a member that still cannot be compared goes to the structural
-  // mapping in its turn.
+  // What TypeScript cannot compare between two copies goes to the structural mapping, whose pass
+  // decides nothing and whose failure is a break under the same twin rule: the structural mapping
+  // can hit TypeScript's limits too, and then it fails between the release and its twin as well.
+  // Then it is compared member by member, each member with the same twin rule, and a member that
+  // still cannot be compared goes to the structural mapping in its turn.
   const structuralVerdicts = (list) => {
     const result = outOfTime() ? undefined : run('structural', asEntries(list));
-    return list.map((each) => {
+    const judged = list.map((each) => {
       const outcome = result?.outcomes.get(each.segment.id);
       const verdict =
         result === undefined || outcome?.message === OUT_OF_TIME
@@ -1024,12 +1031,26 @@ export function checkPackage({
             : deepOnly(outcome)
               ? STRUCTURAL_DEEP
               : undefined;
-      return { ...each, verdict, structural: outcome };
+      return { ...each, verdict, structural: outcome, note: '' };
     });
+    const failing = judged.filter((each) => each.verdict === undefined);
+    if (failing.length === 0) return judged;
+    if (outOfTime()) {
+      for (const each of failing) each.note = UNCONFIRMED;
+      return judged;
+    }
+    const twinOutcome = againstTwin('structural', failing);
+    for (const each of failing) {
+      const outcome = twinOutcome(each);
+      if (outcome === undefined) continue;
+      if (outcome.message === OUT_OF_TIME) each.note = UNCONFIRMED;
+      else each.verdict = deepOnly(outcome) ? STRUCTURAL_DEEP : STRUCTURAL_UNRELATABLE;
+    }
+    return judged;
   };
   const unrelated = [];
   for (const each of failed.length > 0 ? structuralVerdicts(failed) : []) {
-    if (each.verdict === undefined) broke(each.entry, each.segment, each.structural);
+    if (each.verdict === undefined) broke(each.entry, each.segment, each.structural, each.note);
     else unrelated.push(each);
   }
   let nextId = generated.nextId;
@@ -1082,7 +1103,7 @@ export function checkPackage({
   }
 
   for (const each of structural.length > 0 ? structuralVerdicts(structural) : []) {
-    if (each.verdict === undefined) broke(each.entry, each.segment, each.structural);
+    if (each.verdict === undefined) broke(each.entry, each.segment, each.structural, each.note);
     else memberFailures.push({ ...each, stage: 'structural', message: each.verdict });
   }
   for (const each of split) {

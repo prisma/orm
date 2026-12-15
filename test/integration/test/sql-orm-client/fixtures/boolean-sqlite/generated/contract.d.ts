@@ -10,6 +10,7 @@ import type {
   FieldTypesFromDomain,
   NamespaceId,
   ProfileHashBase,
+  QueryOperationTypes as SqliteTargetQueryOps,
   RelationKeys,
   StorageHashBase,
   TypeMaps as TypeMapsType,
@@ -19,11 +20,11 @@ export type StorageHash =
   StorageHashBase<'c1219865ff4a58020a07d442ced1f19e42a39f828924406c44350214f5766493'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'357fbac0a0cecb0c2788ca86b5b7cbba92d4ecb7ea5d11531a4492675188cd2b'>;
+  ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = Record<string, never>;
+export type QueryOperationTypes = SqliteTargetQueryOps<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
@@ -434,14 +435,11 @@ type ContractBase = Omit<
   };
   readonly requiredCapabilities: readonly (
     | 'conn.interactiveTransactions'
-    | 'db.foreignKeys'
     | 'db.insertOnConflictSkip'
     | 'db.insertOnConflictTarget'
     | 'db.insertOnConflictWithoutTarget'
     | 'db.jsonAgg'
     | 'db.jsonAggWithoutTruncation'
-    | 'db.limit'
-    | 'db.orderBy'
     | 'db.outerReferencesInDerivedTables'
     | 'db.returning'
   )[];

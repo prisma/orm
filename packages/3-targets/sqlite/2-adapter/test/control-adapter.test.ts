@@ -37,6 +37,16 @@ describe('SqliteControlAdapter.introspect', () => {
     await driver.close();
   });
 
+  it('records the version of the SQLite library that opened the database', async () => {
+    const driver = createMemoryDriver();
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const schema = await adapter.introspect(driver);
+    const library = driver.db.prepare('SELECT sqlite_version() AS version').get();
+    expect(schema.databaseVersionText).toBe(library?.['version']);
+    expect(schema.databaseVersionText).toMatch(/^3\.\d+\.\d+$/);
+    await driver.close();
+  });
+
   it('introspects table with columns', async () => {
     const driver = createMemoryDriver();
     driver.db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, bio TEXT)');
@@ -370,7 +380,7 @@ describe('SqliteControlAdapter on a database whose tables a release candidate of
     }
   }
 
-  const behind = { code: 'CONTRACT.PRISMA_SPACE_BEHIND' };
+  const behind = { code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND' };
 
   it('reports the records behind from every read of the signatures, the ledger and the config', async () => {
     await withReleaseCandidateTables(async (driver) => {
@@ -384,7 +394,7 @@ describe('SqliteControlAdapter on a database whose tables a release candidate of
   it("tells the runtime client's read apart from a database with no signature", async () => {
     await withReleaseCandidateTables(async (driver) => {
       await expect(adapter.readSignatureDiscriminated(driver, 'app')).resolves.toEqual({
-        kind: 'earlier-release',
+        kind: 'earlier-contract',
       });
     });
   });
@@ -425,6 +435,42 @@ describe("SqliteControlAdapter.introspect and Prisma's own tables", () => {
 
     expect(Object.keys((await adapter.introspect(driver)).tables)).toEqual(['user_data']);
     await driver.close();
+  });
+});
+
+describe('SqliteControlAdapter.introspect and migration tool tables', () => {
+  function contractDeclaringTables(tables: readonly string[]): unknown {
+    return {
+      storage: {
+        namespaces: {
+          main: { entries: { table: Object.fromEntries(tables.map((name) => [name, {}])) } },
+        },
+      },
+    };
+  }
+
+  async function introspectedTables(contract?: unknown): Promise<readonly string[]> {
+    const driver = createMemoryDriver();
+    driver.db.exec('CREATE TABLE "_prisma_migrations" ("id" TEXT PRIMARY KEY)');
+    driver.db.exec('CREATE TABLE "user" ("id" INTEGER PRIMARY KEY)');
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const tables = Object.keys((await adapter.introspect(driver, contract)).tables);
+    await driver.close();
+    return tables;
+  }
+
+  it('leaves out _prisma_migrations when no contract is given', async () => {
+    expect(await introspectedTables()).toEqual(['user']);
+  });
+
+  it('leaves out _prisma_migrations when the contract does not declare it', async () => {
+    expect(await introspectedTables(contractDeclaringTables(['user']))).toEqual(['user']);
+  });
+
+  it('keeps _prisma_migrations when the contract declares a table of that name', async () => {
+    expect(
+      await introspectedTables(contractDeclaringTables(['_prisma_migrations', 'user'])),
+    ).toEqual(['_prisma_migrations', 'user']);
   });
 });
 

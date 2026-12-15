@@ -188,12 +188,12 @@ A client has a pool. A connection has one database connection. Three rules follo
 | a `db.orm` create of a single row | runs inside the open transaction |
 | a `db.orm` `updateAll(...)` or `deleteAll()` | runs inside the open transaction |
 | `db.query(...)` | runs inside the open transaction |
-| a `db.orm` `update(...)` or `delete()` of one row | waits forever, and the request hangs |
+| a `db.orm` `updateFirst(...)` or `deleteFirst()` of one row | waits forever, and the request hangs |
 | `db.runtime().connection()` | waits forever, and the request hangs |
 | a `db.orm` create that also writes related rows | waits forever, and the request hangs |
 | a nested `db.transaction(...)` | waits forever, and the request hangs |
 
-The calls that hang are the ones that ask for a database connection of their own. The transaction holds the only one, so they wait for it, and the transaction waits for them. `update(...)` and `delete()` of one row are among them: they reserve a database connection to find the row and then change it.
+The calls that hang are the ones that ask for a database connection of their own. The transaction holds the only one, so they wait for it, and the transaction waits for them. `updateFirst(...)` and `deleteFirst()` of one row are among them: they reserve a database connection to find the row and then change it.
 
 On a client, the same calls take another database connection from the pool and run outside the transaction. That is also a mistake, because their writes are not rolled back with the transaction. A client whose pool is limited to one connection (`poolOptions: { max: 1 }`) has no other connection to give: there the calls wait for the transaction's connection and fail when the pool's connection timeout ends. Sending every query through `tx` is correct on both:
 

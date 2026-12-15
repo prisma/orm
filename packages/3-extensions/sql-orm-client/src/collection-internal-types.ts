@@ -59,10 +59,10 @@ export type IncludeRefinementTerminals =
   | 'create'
   | 'createAll'
   | 'createAndCount'
-  | 'update'
+  | 'updateFirst'
   | 'updateAll'
   | 'updateAndCount'
-  | 'delete'
+  | 'deleteFirst'
   | 'deleteAll'
   | 'deleteAndCount'
   | 'upsert';
@@ -158,7 +158,7 @@ export type WhereInput<
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => WhereCallbackResult)
+    ) => WhereCallbackResult<TContract>)
   | ShorthandWhereFilter<TContract, NsId, ModelName>;
 
 export interface IncludeRefinementEvaluation {

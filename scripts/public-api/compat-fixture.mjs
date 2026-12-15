@@ -31,6 +31,7 @@ export function fixtureCheck(work) {
       own = [],
       mustFail,
       budgetMs,
+      twinDeclarations,
     } = {},
   ) => {
     const workDir = join(work, `${current}-${Math.random().toString(36).slice(2)}`);
@@ -59,6 +60,10 @@ export function fixtureCheck(work) {
       twinRoot: join(modules, '.twins'),
       ownNames: new Set(ownNames),
     });
+    // A twin that differs from the release stands in for a comparison TypeScript cannot make even
+    // between the release and an exact copy of it.
+    if (twinDeclarations)
+      cpSync(join(fixtures, twinDeclarations, 'lib'), join(twin, 'lib'), { recursive: true });
     symlinkSync(twin, join(modules, 'twin-fixture'));
     return checkPackage({
       name: 'fixture-compat',

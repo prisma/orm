@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import {
@@ -17,7 +17,7 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import {
   PostgresDatabaseSchemaNode,
@@ -90,7 +90,6 @@ function contractFromPsl(psl: string): Contract<SqlStorage> {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   const result = withSeedDiagnostics(
@@ -99,14 +98,13 @@ function contractFromPsl(psl: string): Contract<SqlStorage> {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: {
         kind: 'target' as const,
         familyId: 'sql' as const,
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: [],
         defaultNamespaceId: 'public',
         ...ifDefined('authoring', postgresTargetDescriptor.authoring),
       },

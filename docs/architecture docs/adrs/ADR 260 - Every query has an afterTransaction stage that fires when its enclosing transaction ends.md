@@ -45,7 +45,7 @@ The stage is part of the query's lifecycle, not an event about transactions. A m
 
 A write that runs inside a transaction has not happened, as far as other connections can see, until the transaction commits. A middleware that reacts to the write at `afterExecute` reacts too early. The concrete case is a cache: it must remove entries for the rows a write changed, but if it removes them before the commit, another request can read the old rows from the database in between and put them back. Removing them after the commit closes that window.
 
-This matters on the default path, not only for applications that open transactions themselves. The ORM wraps several of its own mutations in a transaction: single-row `update()` and `delete()`, nested creates and updates, `create()` on a multi-table-inheritance variant, and `delete()` with includes.
+This matters on the default path, not only for applications that open transactions themselves. The ORM wraps several of its own mutations in a transaction: single-row `updateFirst()` and `deleteFirst()`, nested creates and updates, `create()` on a multi-table-inheritance variant, and `deleteFirst()` with includes.
 
 Giving the middleware a stage per query, rather than a hook per transaction, keeps the mental model it already has. Every hook a middleware implements is about the query in its hands. The runtime, which already knows which queries ran on a transaction, does the bookkeeping and delivers the stage to each of them.
 

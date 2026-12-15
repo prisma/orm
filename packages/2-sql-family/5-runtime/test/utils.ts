@@ -9,13 +9,11 @@ import {
 import type { CodecDescriptor, CodecTrait } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import {
-  instantiateExecutionStack,
-  type RuntimeDriverDescriptor,
-} from '@internal/framework-components/execution';
+import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { ResultType } from '@internal/framework-components/runtime';
 import { runtimeError } from '@internal/framework-components/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { builtinGeneratorIds } from '@internal/ids';
 import { generateId } from '@internal/ids/runtime';
@@ -433,9 +431,13 @@ export function createStubAdapter(): StubAdapter {
       toWire: (value: string | number | boolean | null) => value,
       fromWire: (wire: string | number | boolean | null) => wire,
     });
+  const booleanCodec: Codec<string> & { readonly traits: readonly CodecTrait[] } = {
+    ...passthroughCodec('pg/bool@1'),
+    traits: ['equality', 'boolean'],
+  };
   const codecs: ReadonlyArray<Codec<string>> = [
     passthroughCodec('pg/bit@1'),
-    passthroughCodec('pg/bool@1'),
+    booleanCodec,
     passthroughCodec('pg/bytea@1'),
     passthroughCodec('pg/float4@1'),
     passthroughCodec('pg/float8@1'),

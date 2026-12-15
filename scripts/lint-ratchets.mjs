@@ -45,10 +45,12 @@ const VOCABULARY_CONFIG_PATH = join(GIT_ROOT, 'scripts', 'framework-vocabulary-t
 // pre-build, or via `pnpm exec tsx` from a consumer project with no
 // `@internal/*` resolvable), so the ban would prescribe an impossible fix
 // there. An upgrade step's script sits under `upgrade-instructions/pending/`
-// until a release copies it into the skills, and runs the same way from both.
+// until a release copies it into the skills, and runs the same way from both;
+// the release archive keeps the original unchanged under
+// `upgrade-instructions/releases/<transition>/sources/`.
 // The plugin still reports them; only the CI count ignores them.
 const UNCOUNTED_THROW_PATH_RE =
-  /biome-plugins\/fixtures\/|(^|\/)scripts\/[^/]+\.(mjs|ts)$|(^|\/)skills\/.+\/upgrades\/|(^|\/)upgrade-instructions\/pending\/[^/]+\/[^/]+\/scripts\//;
+  /biome-plugins\/fixtures\/|(^|\/)scripts\/[^/]+\.(mjs|ts)$|(^|\/)skills\/.+\/upgrades\/|(^|\/)upgrade-instructions\/pending\/[^/]+\/[^/]+\/scripts\/|(^|\/)upgrade-instructions\/releases\/[^/]+\/sources\/[^/]+\/[^/]+\/scripts\//;
 
 function isPluginDiag(d, plugin) {
   return (

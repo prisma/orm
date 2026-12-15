@@ -1,11 +1,7 @@
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
-import {
-  computeCheckContentHash,
-  nameOf,
-  parseNaming,
-  truncateToWireNamePrefixBytes,
-  WIRE_NAME_PREFIX_MAX_BYTES,
-} from '@internal/sql-schema-ir/naming';
+import { truncateToWireNamePrefixBytes } from '@internal/sql-schema-ir/family-wiring';
+import { computeCheckContentHash, nameOf, parseNaming } from '@internal/sql-schema-ir/naming';
+import { WIRE_NAME_PREFIX_MAX_BYTES } from '@internal/sql-schema-ir/test';
 import { describe, expect, it, vi } from 'vitest';
 import { lowerAuthoredCheck } from '../src/authored-check-naming';
 

@@ -200,7 +200,7 @@ type UserWithTasks = ResultType<ReturnType<typeof usersWithTasks>>; // Shape<Mod
 
 The ORM clients export the types that describe what you pass in. They take the contract type and the model name, so they need the `Contract` from `./prisma/contract` in scope.
 
-- SQL, from `@prisma/orm-postgres/orm-client`: `CreateInput<Contract, 'User'>` for `create`, `MutationUpdateInput<Contract, 'User'>` for `update`, `ShorthandWhereFilter<Contract, 'public', 'User'>` for `where`, and `UniqueConstraintCriterion<Contract, 'User'>` for the unique lookup in `findUnique`-style calls.
+- SQL, from `@prisma/orm-postgres/orm-client`: `CreateInput<Contract, 'User'>` for `create`, `MutationUpdateInput<Contract, 'User'>` for `updateFirst`, `ShorthandWhereFilter<Contract, 'public', 'User'>` for `where`, and `UniqueConstraintCriterion<Contract, 'User'>` for the unique lookup in `findUnique`-style calls.
 - Mongo, from `@prisma/orm-mongo/orm`: `CreateInput<Contract, 'User'>` and `VariantCreateInput` for `create`, and `MongoWhereFilter<Contract, 'User'>` for `where`.
 
 ## Coming from Prisma 7

@@ -265,7 +265,7 @@ function leaveOutShared(moving: string): string {
 }
 
 const HAND_WRITTEN_WITH_MIGRATION_PLAN =
-  'To keep the data with migration plan, write this change as a hand-written migration instead: ';
+  'To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: ';
 
 function tableKey(table: ModelTable): string {
   return JSON.stringify([table.namespaceId, table.table]);

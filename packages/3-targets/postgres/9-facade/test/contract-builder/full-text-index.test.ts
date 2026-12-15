@@ -16,7 +16,7 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import type { ColumnRef, IndexConstraint } from '@internal/sql-contract-ts/contract-builder';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import postgresTargetControl from '@internal/target-postgres/control';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import postgresPack from '@internal/target-postgres/pack';
@@ -106,7 +106,6 @@ function pslIndexes() {
       controlMutationDefaults: { defaultFunctionRegistry: new Map(), generatorDescriptors: [] },
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   const result = withSeedDiagnostics(
@@ -115,7 +114,7 @@ function pslIndexes() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),

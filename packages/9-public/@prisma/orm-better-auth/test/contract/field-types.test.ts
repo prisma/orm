@@ -67,7 +67,7 @@ const codecs: Readonly<Record<TargetName, Readonly<Record<string, string>>>> = {
     Int: 'pg/int4@1',
     String: 'pg/text@1',
     BigInt: 'pg/int8@1',
-    Decimal: 'pg/numeric@1',
+    Decimal: 'pg/numeric-bignumber@1',
     Json: 'pg/json@1',
     'DateTime(as: temporal)': 'pg/timestamptz-temporal@1',
     'DateTime(as: string)': 'pg/timestamptz-string@1',

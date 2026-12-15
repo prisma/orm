@@ -82,8 +82,8 @@ describe('an Int in a Prisma 6 MongoDB schema', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await db.Counter.create({ name: 'written by Prisma 8', hits: 6, small: 4, large: 7 });
         const counter = db.Counter.where({ name: 'written by Prisma 8' });
-        await counter.update((u) => [u.hits.inc(2), u.small.inc(1), u.large.mul(3)]);
-        await expect(counter.update((u) => [u.hits.inc(0.5)])).rejects.toMatchObject({
+        await counter.updateFirst((u) => [u.hits.inc(2), u.small.inc(1), u.large.mul(3)]);
+        await expect(counter.updateFirst((u) => [u.hits.inc(0.5)])).rejects.toMatchObject({
           code: 'RUNTIME.ENCODE_FAILED',
           message: expect.stringContaining('received 0.5'),
         });

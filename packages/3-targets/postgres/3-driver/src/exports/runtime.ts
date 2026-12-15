@@ -179,6 +179,7 @@ const postgresRuntimeDriverDescriptor: Omit<
   'capabilities'
 > & { readonly capabilities: typeof postgresDriverCapabilities } = {
   ...postgresDriverDescriptorMeta,
+  capabilities: postgresDriverCapabilities,
   create(
     options?: PostgresDriverCreateOptions,
     sessionSettings?: SessionSettings,
@@ -195,6 +196,5 @@ export { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-conn
 export type {
   PostgresBinding,
   PostgresDriverCreateOptions,
-  QueryResult,
 } from '../postgres-driver';
 export { createPgClient, createPgPool } from '../session-settings';

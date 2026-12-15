@@ -47,6 +47,8 @@ changes:
   - id: activity-includes-client-activities
     summary: |
       `Activity` is `StatementActivity | TransactionActivity | ClientActivity`, and `ActivityEndedResult` includes `ClientActivityEnded`, in every program. A client activity's kind contains a hyphen, such as `orm-call`. A hook that narrows by ruling out `'transaction'` and then reads statement fields no longer compiles. Narrow by the kind you handle, such as `if (result.kind !== 'statement') return;`, and ignore kinds you do not know.
+
+      Prisma 8.0 publishes `ClientActivityEnded`, `TransactionActivity` and `TransactionEnded` on `@prisma/orm-framework/components/runtime` only; `@prisma/orm-family-sql/runtime` no longer re-exports them.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -93,7 +95,7 @@ changes:
         - '(?<![\s\S])(?![\s\S]*(?:familyId:\s*[''"]mongo[''"]|\bMongoMiddleware\b))(?=[\s\S]*\b(?:beforeEncode|beforeCompile|onQuery|onExecute|onRow|activityStarted)\b)[\s\S]*\bmeta\.annotations\b'
   - id: cache-store-holds-cached-values
     summary: |
-      A cache store for `@internal/middleware-cache` holds `CachedValue`, `{ kind: 'statement-rows', rows } | { kind: 'call-result', result }`, not `CachedRows`; `CacheStore` and `CacheEntry` default their value type to `CachedValue`, and `createCacheMiddleware` accepts only a `CacheStore<TMeta, CachedValue>`. Type a custom store with `CachedValue`, and make `get` give back a value equivalent to the one `set` was given, `kind` included. An ORM call's result holds decoded values such as `Date`, `bigint`, Temporal values and extension class instances, so a store that serializes needs a serializer that rebuilds them; JSON does not. `createInMemoryCacheStore` takes only the meta type now and always holds `CachedValue`: drop its second type argument. The detection matches a file that names `CachedRows`, or imports from the cache package and names `CacheStore` or `CacheEntry` but not `CachedValue`, or passes `createInMemoryCacheStore` a second type argument.
+      A cache store for `@prisma/orm-extension-middleware-cache` holds `CachedValue`, `{ kind: 'statement-rows', rows } | { kind: 'call-result', result }`, not `CachedRows`; `CacheStore` and `CacheEntry` default their value type to `CachedValue`, and `createCacheMiddleware` accepts only a `CacheStore<TMeta, CachedValue>`. Type a custom store with `CachedValue`, and make `get` give back a value equivalent to the one `set` was given, `kind` included. An ORM call's result holds decoded values such as `Date`, `bigint`, Temporal values and extension class instances, so a store that serializes needs a serializer that rebuilds them; JSON does not. `createInMemoryCacheStore` takes only the meta type now and always holds `CachedValue`: drop its second type argument. The detection matches a file that names `CachedRows`, or imports from the cache package and names `CacheStore` or `CacheEntry` but not `CachedValue`, or passes `createInMemoryCacheStore` a second type argument.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -143,6 +145,8 @@ changes:
   - id: stored-form-helpers-renamed
     summary: |
       The SQL helpers that read or write a value's stored text say "stored" instead of "canonical": `canonicalDateTime` is `dateTimeStoredText`, `CanonicalDateTimeOptions` is `DateTimeStoredTextOptions`, `canonicalNumeralText` is `storedNumeralText`, `sqlTextFromCanonical` is `sqlTextFromStored`, and `canonicalSqlText` is `storedSqlText`.
+
+      Prisma 8.0 no longer publishes `storedNumeralText`: build `createNumberClassifier` from `@prisma/orm-framework/components/codec` with no integer steps, `largerWhole` and `fraction` of `form: 'text'` and no `words`; its `value` is the stored text when it is a string, and other text stays as it was. The step's body has the code.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -172,7 +176,7 @@ changes:
         - '\brenderTypes\s*:\s*false\b'
   - id: family-codec-templates-render-no-literals
     summary: |
-      `postgresCodec` and `sqliteCodec` now throw an `InternalError` when the family codec template they adapt declares `renderValueLiteral`. Earlier versions copied the template's renderer. A family template renders no literal, because only the target knows the form its data type stores a value in. Remove `renderValueLiteral` from the template and pass it in the adapter's options instead; the framework exports `renderTsLiteral`, `floatNumberLiteral`, `decimalTextNumberLiteral` and `decimalTextBigintLiteral` from `@internal/framework-components/codec` for the common stored forms.
+      `postgresCodec` and `sqliteCodec` now throw an `InternalError` when the family codec template they adapt declares `renderValueLiteral`. Earlier versions copied the template's renderer. A family template renders no literal, because only the target knows the form its data type stores a value in. Remove `renderValueLiteral` from the template and pass it in the adapter's options instead; the framework exports `renderTsLiteral`, `floatNumberLiteral`, `decimalTextNumberLiteral` and `decimalTextBigintLiteral` from `@prisma/orm-framework/components/codec` for the common stored forms.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -257,6 +261,8 @@ changes:
   - id: psl-and-print-helpers-take-data-types
     summary: |
       `mapPslHelperArgs` and `instantiatePslFieldPreset` take the stack's `dataTypes`, and `parsePslPositionalArgs` is removed. The new `writtenTypeArguments` writes a call's arguments as literals of their data types. `sql.String` is no longer in the SQL family pack: a SQL target contributes it with `sqlTargetTypeConstructors({ sizeType })` from `family/pack`, and `temporalCodecPresetWithPrecision` takes `sizeType` too. `temporalCodecPresetWithPrecision` and `temporalStringAuthoringPresets` move from `family/control` to `family/pack`, so a target pack does not load the family's control entry point. `assembleAuthoringDataTypes` moves from `components/control` to `components/authoring`, beside `assembleDataTypeSupport`, which builds a `DataTypeSupport` from a list of components and checks their value arguments.
+
+      Prisma 8.0 no longer publishes `assembleAuthoringDataTypes`: call `assembleDataTypeSupport(components, dataTypeOfCodec)` from `components/authoring` and read its `support.entries`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -272,6 +278,8 @@ changes:
   - id: helper-codec-invariants
     summary: |
       `enforceDataTypeInvariants` is renamed `enforceHelperCodecInvariants`, and `DataTypeInvariantInput` is renamed `HelperCodecInvariantInput`. It now checks only type constructors and field presets against the stack's codecs, and takes `lookup`, `helpers` (formerly `constructors`) and `codecDescriptorFor`. `declaredTypes`, `codecs` and `authoringEntries` are removed: `assembleDataTypeSupport` checks data types, their entries, casts and written forms, through `enforceDataTypeAssemblyInvariants`.
+
+      Prisma 8.0 no longer publishes `enforceHelperCodecInvariants` or `HelperCodecInvariantInput`: `createControlStack` runs the same checks, so delete the call.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -326,6 +334,8 @@ changes:
   - id: arg-binding-spec-label
     summary: |
       `ArgBindingSpec` (`@prisma/orm-framework/psl-parser`), the second argument of `interpretArgs`, names its callee with `label`, the whole phrase such as `Attribute "rel"`, instead of `name`. `funcCall(name, signature, { label })` takes the phrase its binding diagnostics use; without it they say `Attribute "<name>"` as before.
+
+      Prisma 8.0 no longer publishes `interpretArgs` or `ArgBindingSpec`: describe the arguments as an attribute spec and read them with `interpretAttribute`, or as a `funcCall` argument type.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -385,7 +395,7 @@ changes:
         - '(?<![\s\S])(?=[\s\S]*@prisma/orm-(mongo|family-mongo|target-mongo)\b)[\s\S]*renderOutputType'
   - id: mongo-model-storage-fields
     summary: |
-      A MongoDB model's `fields` are keyed by field name, and `model.storage.fields` records the key each field is stored under: `MongoModelStorage` gains a required `fields: Record<string, { field: string }>`, with an entry for every field. `on.localFields`, `on.targetFields` and `discriminator.field` name fields; indexes, validators and execution default refs name stored names. Code that read `model.fields` keys as document keys reads stored names through the helpers `@internal/mongo-contract` exports: `ownStoredNamesOf`, `ownStoredNameOf`, `ownFieldStoredAs`, `hasOwnFieldStoredAs`, `ownEmbedStoredNamesOf`, `ownDocumentIdFieldOf`, `storedNamesOf`, `modelAndBasesOf`, `valueObjectStoredNamesOf` and `mongoModelsOf`, and at the type level `OwnStoredNameOf` and `OwnFieldStoredAs`. An embed relation is stored under its `storage.relations` entry, or its own name. A hand-built MongoDB contract or model storage type adds `fields`.
+      A MongoDB model's `fields` are keyed by field name, and `model.storage.fields` records the key each field is stored under: `MongoModelStorage` gains a required `fields: Record<string, { field: string }>`, with an entry for every field. `on.localFields`, `on.targetFields` and `discriminator.field` name fields; indexes, validators and execution default refs name stored names. Code that read `model.fields` keys as document keys reads stored names through the helpers `@prisma/orm-family-mongo/contract` exports: `ownStoredNamesOf`, `ownStoredNameOf`, `ownFieldStoredAs`, `hasOwnFieldStoredAs`, `ownEmbedStoredNamesOf`, `ownDocumentIdFieldOf`, `storedNamesOf`, `modelAndBasesOf`, `valueObjectStoredNamesOf` and `mongoModelsOf`, and at the type level `OwnStoredNameOf` and `OwnFieldStoredAs`. An embed relation is stored under its `storage.relations` entry, or its own name. A hand-built MongoDB contract or model storage type adds `fields`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,json}"
       matches:
@@ -394,14 +404,14 @@ changes:
         - '(?<![\w$])storage\s*:\s*\{\s*(?:readonly\s+)?collection\s*:\s*[''"][^''"]*[''"]\s*;?\s*\}'
   - id: mongo-validator-derivation-moves-to-mongo-contract
     summary: |
-      The `FieldValueSets` type moves from `@internal/mongo-contract-psl` (`@prisma/orm-family-mongo/contract-psl`) to `@internal/mongo-contract` (`@prisma/orm-family-mongo/contract`). Extensions that author Mongo contracts through `defineContract(...)` or PSL need no change.
+      The `FieldValueSets` type moves from `@prisma/orm-family-mongo/contract-psl` to `@prisma/orm-family-mongo/contract`. Extensions that author Mongo contracts through `defineContract(...)` or PSL need no change.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
         - 'import[^;]*\bFieldValueSets\b[^;]*from\s*[''"](?:@internal/mongo-contract-psl|@prisma/orm-family-mongo/contract-psl)[''"]'
   - id: mongo-derive-json-schema-replaced-by-derive-collection-validators
     summary: |
-      `deriveJsonSchema` and `derivePolymorphicJsonSchema` are removed. Call `deriveCollectionValidators` from `@internal/mongo-contract` (`@prisma/orm-family-mongo/contract`) instead. It returns the validator of each collection, keyed by collection name, and it is the validator a contract emits, including embedded models and variants.
+      `deriveJsonSchema` and `derivePolymorphicJsonSchema` are removed. Call `deriveCollectionValidators` from `@prisma/orm-family-mongo/contract` instead. It returns the validator of each collection, keyed by collection name, and it is the validator a contract emits, including embedded models and variants.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -878,10 +888,10 @@ A middleware can answer the call through `intercept.onActivity`. The value must 
 
 ### `cache-store-holds-cached-values`
 
-A cache store for `@internal/middleware-cache` holds `CachedValue`, which is `{ kind: 'statement-rows', rows }` or `{ kind: 'call-result', result }`, instead of `CachedRows`. `CacheStore` and `CacheEntry` default their value type to `CachedValue`, and `createCacheMiddleware` accepts only a `CacheStore<TMeta, CachedValue>`:
+A cache store for `@prisma/orm-extension-middleware-cache` holds `CachedValue`, which is `{ kind: 'statement-rows', rows }` or `{ kind: 'call-result', result }`, instead of `CachedRows`. `CacheStore` and `CacheEntry` default their value type to `CachedValue`, and `createCacheMiddleware` accepts only a `CacheStore<TMeta, CachedValue>`:
 
 ```ts
-import type { CachedValue, CacheStore } from '@internal/middleware-cache';
+import type { CachedValue, CacheStore } from '@prisma/orm-extension-middleware-cache';
 
 const store: CacheStore<unknown, CachedValue> = {
   // get, set and unset as before; value is now { kind: 'statement-rows', rows } or { kind: 'call-result', result }
@@ -1170,7 +1180,25 @@ The text a contract stores for a value is its stored form, and the helpers that 
 | `sqlTextFromCanonical` | `sqlTextFromStored` |
 | `canonicalSqlText` | `storedSqlText` |
 
-They take the same arguments and return the same values.
+They take the same arguments and return the same values. Prisma 8.0 no longer publishes `storedNumeralText`. Read a number's stored text with `createNumberClassifier` from `@prisma/orm-framework/components/codec`, the classifier each target's plain-number entry is built with, so the text cannot drift from what the targets store. Its `value` is a `JsonValue`, so check that it is a string; like the removed helper, return text that is not a number as it was:
+
+```ts
+import { createNumberClassifier, dataTypeId } from '@prisma/orm-framework/components/codec';
+
+const numeral = { type: dataTypeId('my-extension/numeral'), form: 'text' } as const;
+const classifyNumeral = createNumberClassifier({ integers: [], largerWhole: numeral, fraction: numeral });
+
+function isNumeralText(text: string): boolean {
+  return classifyNumeral(text) !== undefined;
+}
+
+function storedNumeralText(text: string): string {
+  const stored = classifyNumeral(text)?.value;
+  return typeof stored === 'string' ? stored : text;
+}
+```
+
+So `storedNumeralText('+007.50')` is `'7.50'`, `storedNumeralText('-0')` is `'0'` and `storedNumeralText('abc')` is `'abc'`. With no integer steps, every whole number goes to `largerWhole`; with no `words`, `NaN`, `Infinity` and `-Infinity` are not numbers.
 
 ### `projections-read-by-from-wire`
 
@@ -1399,6 +1427,8 @@ const adapter = new PostgresControlAdapter(
 );
 ```
 
+Prisma 8.0 no longer publishes `PostgresControlAdapter`, `assemblePostgresCodecRegistry`, `createPostgresCodecRegistryWithBuiltins`, `createPostgresBuiltinCodecLookup` or `createPostgresBuiltinDataTypeLookup`: only the PostgreSQL target's own packages and tests use them. Build a control adapter from a stack instead: `createControlStack` from `@prisma/orm-framework/components/control` assembles the stack's codecs and data types, and the default export of `@prisma/orm-target-postgres/adapter/control` creates the adapter from it with `create(stack)`. If your extension needs one of these names, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ```ts
 // Before
 import { SqliteControlAdapter } from '@prisma/orm-sqlite/adapter/control';
@@ -1488,7 +1518,7 @@ To type a descriptor of a value argument on its own, use `AuthoringValueArgument
 
 Pass the stack's `DataTypeSupport` to `mapPslHelperArgs({ ..., dataTypes })` and `instantiatePslFieldPreset({ ..., dataTypes })`. Replace `parsePslPositionalArgs` with the values of the call you built; to write a call's arguments back as PSL text, use `writtenTypeArguments(descriptor, args, dataTypes)`. A SQL target spreads `sqlTargetTypeConstructors({ sizeType: '<its size data type>' })` from `@prisma/orm-family-sql/family/pack` into its type namespace, and passes the same `sizeType` to `temporalCodecPresetWithPrecision`. Import `temporalCodecPresetWithPrecision` and `temporalStringAuthoringPresets` from `family/pack` too; `family/control` no longer exports them. The size type is the data type of a length or a precision: `pg/int4` on Postgres.
 
-Import `assembleAuthoringDataTypes` from `components/authoring` instead of `components/control`. To build the data types a set of components reads values with, call `assembleDataTypeSupport(components, dataTypeOfCodec)`; it refuses a duplicate data type or entry, and a value argument whose data type is unregistered or that nothing writes.
+Prisma 8.0 no longer publishes `assembleAuthoringDataTypes`. To build the data types a set of components reads values with, call `assembleDataTypeSupport(components, dataTypeOfCodec)` from `components/authoring`; its `support.entries` are the merged authoring entries `assembleAuthoringDataTypes` returned. It refuses a duplicate data type or entry, and a value argument whose data type is unregistered or that nothing writes.
 
 ### `composed-helpers-take-no-data-type-lookup`
 
@@ -1517,6 +1547,8 @@ enforceHelperCodecInvariants({ lookup, helpers, codecDescriptorFor });
 ```
 
 The checks on data types, entries, casts and written forms now run when you build data types with `assembleDataTypeSupport(components, dataTypeOfCodec)` from `components/authoring`; call it with the same components instead of passing `declaredTypes`, `codecs` and `authoringEntries`.
+
+Prisma 8.0 no longer publishes `enforceHelperCodecInvariants` or `HelperCodecInvariantInput`. `createControlStack` runs the same checks on the type constructors and field presets of the stack it builds, so delete the call.
 
 ## Client generators are generator functions
 
@@ -1672,6 +1704,8 @@ interpretArgs(args, { name: 'rel', positional, named }, ctx, span, node);
 interpretArgs(args, { label: 'Attribute "rel"', positional, named }, ctx, span, node);
 ```
 
+Prisma 8.0 no longer publishes `interpretArgs` or `ArgBindingSpec`. Describe the arguments as an attribute spec and read them with `interpretAttribute`, which binds them the same way, or, for a function call, as a `funcCall` argument type.
+
 ### `one-of-refuses-data-type-value`
 
 ```ts
@@ -1691,6 +1725,8 @@ authoring: {
 ```
 
 ## Contract types: one field type generic, and packs typed for `defineContract`
+
+In Prisma 8.0, build such a contract with your facade's `defineContract`, such as `@prisma/orm-postgres/contract-builder`. The SQL family's own `defineContract` on `@prisma/orm-family-sql/contract-ts/contract-builder` is no longer published.
 
 The emitted `contract.d.ts` of every family, and a contract built with `defineContract` in either family, now type their fields with one generic, `FieldTypesFromDomain` from `@prisma/orm-framework/contract/types`. A contract built with `defineContract` now has the same types as the `contract.d.ts` that `prisma contract emit` writes for it. The emitter reads a pack's codecs and descriptors at run time. A contract written in TypeScript has only the pack's types, so a pack states as types what the emitter derives. `QueryOperationTypesFunction` is exported from `@prisma/orm-family-sql/contract/types`, and `ParameterizedOutputTypesFunction` from `@prisma/orm-framework/contract/types`.
 
@@ -1821,7 +1857,7 @@ const keys = Object.keys(model.fields);
 const hasId = Object.hasOwn(model.fields, '_id');
 
 // after
-import { ownDocumentIdFieldOf, ownStoredNamesOf } from '@internal/mongo-contract';
+import { ownDocumentIdFieldOf, ownStoredNamesOf } from '@prisma/orm-family-mongo/contract';
 
 const keys = Object.values(ownStoredNamesOf(model));
 const hasId = ownDocumentIdFieldOf(model) !== undefined;
@@ -1847,10 +1883,10 @@ const hasId = ownDocumentIdFieldOf(model) !== undefined;
 
 ```ts
 // before
-import type { FieldValueSets } from '@internal/mongo-contract-psl';
+import type { FieldValueSets } from '@prisma/orm-family-mongo/contract-psl';
 
 // after
-import type { FieldValueSets } from '@internal/mongo-contract';
+import type { FieldValueSets } from '@prisma/orm-family-mongo/contract';
 ```
 
 Through the public package, import from `@prisma/orm-family-mongo/contract` instead of `@prisma/orm-family-mongo/contract-psl`.
@@ -1861,7 +1897,7 @@ Through the public package, import from `@prisma/orm-family-mongo/contract` inst
 
 ```ts
 // before
-import { deriveJsonSchema } from '@internal/mongo-contract-psl';
+import { deriveJsonSchema } from '@prisma/orm-family-mongo/contract-psl';
 
 const validator = deriveJsonSchema(
   ns.models['Account'].fields,
@@ -1871,7 +1907,7 @@ const validator = deriveJsonSchema(
 );
 
 // after
-import { collectionControlPoliciesOf, deriveCollectionValidators } from '@internal/mongo-contract';
+import { collectionControlPoliciesOf, deriveCollectionValidators } from '@prisma/orm-family-mongo/contract';
 
 const validator = deriveCollectionValidators({
   models: ns.models,

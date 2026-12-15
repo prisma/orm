@@ -42,9 +42,7 @@ const REPRESENTATIVE_SCHEMA = `model sample {
 function emit() {
   const bound = bindPslSchema(REPRESENTATIVE_SCHEMA, {
     sourceId: 'scalar-type-parity.test.psl',
-    context: contractSourceContextFromControlStack(stack, {
-      capabilities: [...postgres18, ...postgresDriver],
-    }),
+    context: contractSourceContextFromControlStack(stack),
   });
   return withSeedDiagnostics(
     interpretPslDocumentToSqlContract({
@@ -52,7 +50,7 @@ function emit() {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }),
@@ -69,6 +67,7 @@ describe('postgres scalar types derived from the unified namespace', () => {
       Int4: { codecId: 'pg/int4@1' },
       Int8BigInt: { codecId: 'pg/int8@1' },
       Int8Number: { codecId: 'pg/int8number@1' },
+      NumericBigNumber: { codecId: 'pg/numeric-bignumber@1' },
       NumericString: { codecId: 'pg/numeric@1' },
       NumericBigInt: { codecId: 'pg/unboundedint@1' },
       Float4: { codecId: 'pg/float4@1' },
@@ -108,7 +107,7 @@ describe('postgres scalar types derived from the unified namespace', () => {
       Int: { codecId: 'pg/int4@1' },
       BigInt: { codecId: 'pg/int8@1' },
       Float: { codecId: 'pg/float8@1' },
-      Decimal: { codecId: 'pg/numeric@1' },
+      Decimal: { codecId: 'pg/numeric-bignumber@1' },
       String: { codecId: 'pg/text@1' },
       Boolean: { codecId: 'pg/bool@1' },
       Bytes: { codecId: 'pg/bytea@1' },
@@ -155,6 +154,7 @@ describe('postgres scalar types derived from the unified namespace', () => {
       'Money',
       'Numeric',
       'NumericBigInt',
+      'NumericBigNumber',
       'NumericString',
       'Oid',
       'PlainJson',
@@ -203,7 +203,7 @@ describe('postgres scalar types derived from the unified namespace', () => {
                     bounded: { codecId: 'pg/int8number@1' },
                     unbounded: { codecId: 'pg/unboundedint@1' },
                     ratio: { codecId: 'pg/float8@1' },
-                    price: { codecId: 'pg/numeric@1' },
+                    price: { codecId: 'pg/numeric-bignumber@1' },
                     createdAt: { codecId: 'pg/timestamptz-temporal@1' },
                     payload: { codecId: 'pg/json@1' },
                     stored: { codecId: 'pg/json@1' },

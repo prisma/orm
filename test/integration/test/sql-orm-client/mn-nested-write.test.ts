@@ -118,11 +118,11 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   // ===========================================================================
-  // connect — update() parent flow
+  // connect — updateFirst() parent flow
   // ===========================================================================
 
   it(
-    'update(): connect links an existing tag to an existing user; include("tags") readback reflects the link (explicit select)',
+    'updateFirst(): connect links an existing tag to an existing user; include("tags") readback reflects the link (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -135,7 +135,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.connect({ id: TAG_RUST }),
           });
         expectPerRelationStatements(runtime, strategy, 5);
@@ -156,7 +156,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): connect to an already-linked tag keeps the one junction link',
+    'updateFirst(): connect to an already-linked tag keeps the one junction link',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -170,7 +170,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.connect({ id: TAG_RUST }),
           });
         expectPerRelationStatements(runtime, strategy, 5);
@@ -282,11 +282,11 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   // ===========================================================================
-  // disconnect — update() parent flow (only supported path)
+  // disconnect — updateFirst() parent flow (only supported path)
   // ===========================================================================
 
   it(
-    'update(): disconnect removes the junction link; include("tags") readback no longer contains the tag (explicit select)',
+    'updateFirst(): disconnect removes the junction link; include("tags") readback no longer contains the tag (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -306,7 +306,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.disconnect([{ id: TAG_RUST }]),
           });
         expectPerRelationStatements(runtime, strategy, 5);
@@ -327,7 +327,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): disconnect all tags leaves an empty junction; include("tags") returns [] (implicit selection)',
+    'updateFirst(): disconnect all tags leaves an empty junction; include("tags") returns [] (implicit selection)',
     async () => {
       // Standard requirement: at least one test without .select() on the
       // parent so the full default row shape is asserted.
@@ -342,7 +342,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
         const updated = await users
           .where({ id: 1 })
           .include('tags', (tags) => tags.orderBy((t) => t.name.asc()))
-          .update({
+          .updateFirst({
             tags: (t) => t.disconnect([{ id: TAG_RUST }]),
           });
         expectPerRelationStatements(runtime, strategy, 5);
@@ -367,7 +367,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): disconnect from a missing tag rejects and preserves existing junction links',
+    'updateFirst(): disconnect from a missing tag rejects and preserves existing junction links',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -381,7 +381,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
             .where({ id: 1 })
             .select('id', 'name')
             .include('tags', (tags) => tags.select('id', 'name'))
-            .update({
+            .updateFirst({
               tags: (t) => t.disconnect([{ id: TAG_RUST }]),
             }),
         ).rejects.toThrow(/did not find a matching row/);
@@ -438,7 +438,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): nested create inserts Tag rows and junction links; include("tags") readback reflects all (explicit select)',
+    'updateFirst(): nested create inserts Tag rows and junction links; include("tags") readback reflects all (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -450,7 +450,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name').orderBy((t) => t.name.asc()))
-          .update({
+          .updateFirst({
             tags: (t) =>
               t.create([
                 { id: TAG_RUST, name: 'Rust' },
@@ -513,7 +513,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): connect on User.roles rejects before the scalar update persists',
+    'updateFirst(): connect on User.roles rejects before the scalar update persists',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -522,7 +522,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
         await seedRoles(runtime, [{ id: ROLE_ADMIN, name: 'Admin' }]);
 
         await expect(
-          users.where({ id: 1 }).update({
+          users.where({ id: 1 }).updateFirst({
             name: 'Alice Updated',
             // The type gate forbids `connect` on a required-payload junction at
             // compile time; cast the arg to bypass it and exercise the runtime
@@ -651,7 +651,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): disconnect on User.roles deletes the junction link; include("roles") readback is empty (explicit select)',
+    'updateFirst(): disconnect on User.roles deletes the junction link; include("roles") readback is empty (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -671,7 +671,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 1 })
           .select('id', 'name')
           .include('roles', (roles) => roles.select('id', 'name'))
-          .update({
+          .updateFirst({
             roles: (r) => r.disconnect([{ id: ROLE_ADMIN }]),
           });
         expectPerRelationStatements(runtime, strategy, 5);
@@ -765,7 +765,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   ];
 
   it(
-    'update(): where().updateAll() changes a matching linked tag and leaves a matching tag linked only to another user unchanged',
+    'updateFirst(): where().updateAll() changes a matching linked tag and leaves a matching tag linked only to another user unchanged',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -776,7 +776,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name').orderBy((t) => t.id.asc()))
-          .update({
+          .updateFirst({
             tags: (t) =>
               t
                 .where((tag) => or(tag.name.eq('Rust'), tag.name.eq('Go')))
@@ -804,7 +804,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): where().deleteAll() with cascading junction keys deletes a matching linked tag and its junction rows, leaving a matching tag linked only to another user',
+    'updateFirst(): where().deleteAll() with cascading junction keys deletes a matching linked tag and its junction rows, leaving a matching tag linked only to another user',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -816,7 +816,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.where((tag) => or(tag.name.eq('Rust'), tag.name.eq('Go'))).deleteAll(),
           });
         expectPerRelationStatements(runtime, strategy, 4);
@@ -840,7 +840,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): deleteAll() with junction keys that do not cascade surfaces the database error and rolls back the whole update',
+    'updateFirst(): deleteAll() with junction keys that do not cascade surfaces the database error and rolls back the whole update',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -848,7 +848,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
         await addTagForeignKey(runtime, 'restrict');
 
         await expect(
-          users.where({ id: 1 }).update({
+          users.where({ id: 1 }).updateFirst({
             name: 'Renamed',
             tags: (t) => [
               t.where({ name: 'TypeScript' }).updateAll({ name: 'Changed' }),
@@ -872,7 +872,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
   );
 
   it(
-    'update(): connect() then updateAll() in one array changes the tag the connect linked',
+    'updateFirst(): connect() then updateAll() in one array changes the tag the connect linked',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -883,7 +883,7 @@ describe.each(includeStrategies)('integration/mn-nested-write (%s)', (strategy) 
           .where({ id: 2 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name').orderBy((t) => t.id.asc()))
-          .update({
+          .updateFirst({
             tags: (t) => [
               t.connect({ id: TAG_RUST }),
               t.where({ name: 'Rust' }).updateAll({ name: 'Rust 2' }),

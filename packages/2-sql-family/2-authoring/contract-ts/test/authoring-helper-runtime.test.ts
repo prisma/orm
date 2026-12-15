@@ -6,11 +6,9 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import { sqlDataType } from '@internal/sql-contract/data-type';
-import {
-  sql,
-  sqlExpressionAuthoringEntry,
-  sqlExpressionRegistration,
-} from '@internal/sql-contract/sql-expression';
+import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
+import { sql } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionAuthoringEntry } from '@internal/sql-contract/test';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import {

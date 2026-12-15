@@ -23,7 +23,8 @@ import { int4Column, textColumn } from '@internal/adapter-postgres/column-types'
 import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
-import sqlFamilyDescriptor, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyDescriptor from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
@@ -46,7 +47,8 @@ import {
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import postgresTargetDescriptor from '@internal/target-postgres/control';
-import { isPostgresSchema, PostgresDatabaseSchemaNode } from '@internal/target-postgres/types';
+import { isPostgresSchema } from '@internal/target-postgres/test';
+import { PostgresDatabaseSchemaNode } from '@internal/target-postgres/types';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPrismaTables } from './postgres-bootstrap';

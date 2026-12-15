@@ -12,6 +12,7 @@ import type {
   ScalarFieldDeclarationBuilder,
 } from '@internal/framework-components/codec';
 import type {
+  ComponentMetadata,
   ExtensionPackRef,
   FamilyPackRef,
   GeneratorFunctionCall,
@@ -19,7 +20,8 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { readSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
+import { readSqlExpression } from '@internal/sql-contract/family-wiring';
+import type { SqlExpression } from '@internal/sql-contract/sql-expression';
 import type {
   AuthoredStorageTypeInstance,
   ReferentialAction,
@@ -32,7 +34,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import type { NamedConstraintSpec } from './authoring-type-utils';
-import type { AuthoredColumnDefault, CapabilityContributor } from './contract-definition';
+import type { AuthoredColumnDefault } from './contract-definition';
 import { contractError } from './contract-errors';
 import type { EnumTypeHandle } from './enum-type';
 import { assertPlainNamedEntries, type NameSite, writeNamedEntry } from './named-entries';
@@ -2199,6 +2201,9 @@ function normalizeRelationModelSource(
   };
 }
 
+/** The adapter's contract contributions: the aggregate overloads it lists. */
+export type AdapterContractContributions = { readonly types?: ComponentMetadata['types'] };
+
 export type ContractInput<
   Family extends FamilyPackRef<string> = FamilyPackRef<string>,
   Target extends TargetPackRef<'sql', string> = TargetPackRef<'sql', string>,
@@ -2218,9 +2223,8 @@ export type ContractInput<
   readonly family: Family;
   readonly target: Target;
   readonly extensions?: Extensions;
-  /** The adapter's contract contributions. The capabilities it declares, as the SQLite adapter does, join the contract's required capabilities as `prisma contract emit` joins them. */
-  readonly adapter?: Partial<CapabilityContributor>;
-  /** Capabilities the contract requires beside its target's, its adapter's and its extensions', such as the author's list the PostgreSQL `defineContract` takes. */
+  readonly adapter?: AdapterContractContributions;
+  /** The capabilities the contract requires: the author's list alone, such as `[...postgres17, ...postgresDriver]`. No component adds to it. */
   readonly requiredCapabilities?: RequiredCapabilities;
   readonly naming?: NamingConfig;
   readonly storageHash?: string;

@@ -872,7 +872,7 @@ export function errorStatementNeedsMigrationFile(
     `db update cannot carry out ${listed}`,
     {
       why,
-      fix: `Plan the change with ${quotedPlan(plan)}, fill in the migration.ts it writes, ${plan.afterPlan}. Or leave out these statements: db update then asks before it loses any data.`,
+      fix: `Plan the change with ${quotedPlan(plan)}; then fill in the migration.ts that plan writes; then ${plan.afterPlan}. Or leave out these statements: db update then asks before it loses any data.`,
       nextActions: [
         planAction('Plan the change into a migration file to fill in', plan),
         chooseAction('Or run db update without these statements'),
@@ -995,9 +995,9 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   const emit = cliCommand(invocation, 'contract emit');
   const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
   return [
-    `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
+    `1. Put the contract source back to the version the database is at; then run \`${emit}\`.`,
     `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
-    `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
   ];
 }
 
@@ -1073,7 +1073,7 @@ export function errorStatementOriginUnknown(
           cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
         ),
         chooseAction(
-          'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
+          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
         ),
       ],
       meta,
@@ -1175,7 +1175,7 @@ export function planThenApply(
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
         : chooseAction(
-            `${emptyOnly ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${applyCommand}\``,
+            `${emptyOnly ? 'Then, on an empty database, run' : 'Then run'} \`${applyCommand}\``,
           ),
       chooseAction(ROLLBACK_IS_DESTRUCTIVE),
       chooseAction(RENAMES_AND_DATA_NEED_MORE),

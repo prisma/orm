@@ -1,9 +1,7 @@
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
-import sql, {
-  createMigrationPlan,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
@@ -21,7 +19,12 @@ import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
 import { frameworkComponents, loadExampleContract } from '../example-contract';
-import { controlStack, createAdapter, EVERY_CLASS } from './planner-harness';
+import {
+  applyPrismaContractSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+} from './planner-harness';
 
 const MIGRATE_ONLY: DatabasePolicies = {
   change: ['migrate'],
@@ -54,7 +57,9 @@ async function withDriver<T>(
 ): Promise<T> {
   const driver = await mysqlDriver.create(url);
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaContractSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }
@@ -144,7 +149,7 @@ function selfEdgePlan(
 }
 
 async function recordedPolicies(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
-  return (await family.readSignature({ driver, space: 'app' }))?.meta['policies'];
+  return (await family.readDatabaseConfig({ driver })).policies;
 }
 
 async function ledgerLength(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
@@ -168,7 +173,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           recorded,
           later: later.ok,
           invariants: signature?.invariants,
-          kept: signature?.meta['policies'],
+          kept: await recordedPolicies(family, driver),
         }).toEqual({
           recorded: MIGRATE_ONLY,
           later: true,
@@ -319,7 +324,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
       withDriver(url, async (driver, family) => {
         await applyContract(family, driver);
         await driver.query(
-          `UPDATE \`_prisma_marker\` SET meta = '{"policies": "strict"}' WHERE space = 'app'`,
+          `INSERT INTO \`prisma_config\` (id, policies) VALUES (1, '"strict"') ON DUPLICATE KEY UPDATE policies = '"strict"'`,
         );
 
         await expect(

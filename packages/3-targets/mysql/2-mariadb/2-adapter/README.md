@@ -24,10 +24,10 @@ Builds MySQL's control adapter ([`@internal/adapter-mysql`](../../1-mysql/2-adap
   - a bytes default, `X'00ff'`, is MySQL's generated `0x00ff`;
   - any other default, such as `current_timestamp(3)` or `curdate()`, is a function, marked `DEFAULT_GENERATED` as MySQL marks it, with each byte of its UTF-8 shown as one Latin-1 character, as MySQL reports an expression default;
   - a `longtext` column with a column-level check `json_valid(col)` named after the column, which is what MariaDB makes of a `json` column, reads as `json`, the type MySQL reports for it. The reader finds those checks in `information_schema.CHECK_CONSTRAINTS`.
-- **Capabilities** (`src/core/capabilities.ts`): MySQL's list without `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`: MariaDB does not resolve an outer reference inside a derived table, and it cuts an oversized `JSON_ARRAYAGG` with only a warning. Like MySQL's, it has no `db.returning`: MariaDB 10.11 has `INSERT … RETURNING` and `DELETE … RETURNING` but no `UPDATE … RETURNING`, and the capability covers every statement kind.
+- **Capabilities**: the adapter declares none. MariaDB's target says what each MariaDB version provides, and the MySQL driver, which MariaDB uses, what its connection provides. MariaDB 10.11's list has no `db.outerReferencesInDerivedTables` or `db.jsonAggWithoutTruncation`: MariaDB does not resolve an outer reference inside a derived table, and it cuts an oversized `JSON_ARRAYAGG` with only a warning. It has no `db.returning` either: MariaDB 10.11 has `INSERT … RETURNING` and `DELETE … RETURNING` but no `UPDATE … RETURNING`, and the capability covers every statement kind.
 - **SQL renderer** (`src/core/sql-renderer.ts`): `MariadbSqlRenderer` subclasses MySQL's `MysqlSqlRenderer` and overrides its three protected methods. MariaDB takes no row alias on an insert, so `proposedRow()` writes none and reads the proposed row's column as `VALUES(column)` where MySQL writes `` `new`.`column` ``. MariaDB has `INSERT … RETURNING` and `DELETE … RETURNING`, so `returningRefusal()` says the adapter does not use them, not that MariaDB lacks them. MySQL builds an ordered array with a `SET_VAR` hint and `CAST(… AS JSON)`, and MariaDB 10.11 has neither, so `orderedJsonArrayRefusal()` refuses an ordered to-many include with a message saying the ORM loads includes on MariaDB with one query per relation.
 - **Runtime adapter** (`src/core/runtime/runtime-adapter.ts`, `./runtime`): MySQL's `createMysqlRuntimeAdapterDescriptor` applied to MariaDB's runtime metadata and `MariadbSqlRenderer`. The target id comes from the target's metadata, and the profile id `mariadb/default@1` is derived from it.
-- **Contract contributions** (`src/core/contract-contributions.ts`, `./adapter`): MySQL's aggregate overloads with MariaDB's capabilities, which MariaDB's `defineContract` adds to a contract written in TypeScript, as `prisma contract emit` adds them through the adapter's descriptor.
+- **Contract contributions** (`src/core/contract-contributions.ts`, `./adapter`): MySQL's aggregate overloads, which MariaDB's `defineContract` adds to a contract written in TypeScript, as `prisma contract emit` adds them through the adapter's descriptor.
 - **Codec types**: `contract.d.ts` imports `CodecTypes` from `@internal/adapter-mariadb/codec-types`, which is MySQL's.
 
 The contract signature upsert binds its values twice instead of naming a row alias, which MariaDB does not accept, so it is MySQL's statement unchanged.
@@ -38,7 +38,7 @@ The live tests need a MariaDB server and fail when `MARIADB_URL` is not set. `do
 
 ## Exports
 
-- `./adapter`: the capabilities, the contract contributions and the adapter descriptor metadata
+- `./adapter`: the contract contributions and the adapter descriptor metadata
 - `./runtime`: the runtime adapter descriptor
 - `./control`: the control adapter descriptor
 - `./codec-types`: `CodecTypes`

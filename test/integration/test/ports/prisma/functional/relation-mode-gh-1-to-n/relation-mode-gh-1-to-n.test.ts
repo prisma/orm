@@ -190,7 +190,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.UserOneToMany.where({ id: '1' }).update({ enabled: true });
+              await ctx.db.public.UserOneToMany.where({ id: '1' }).updateFirst({ enabled: true });
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '1', enabled: true },
@@ -213,7 +213,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
               await createXUsersWith2Posts(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToMany.where({ id: '1' }).update({ id: '2' }),
+                ctx.db.public.UserOneToMany.where({ id: '1' }).updateFirst({ id: '2' }),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -230,7 +230,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).update({
+              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).updateFirst({
                 id: '1-post-c',
               });
 
@@ -257,7 +257,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.UserOneToMany.where({ id: '1' }).update({ id: '3' });
+              await ctx.db.public.UserOneToMany.where({ id: '1' }).updateFirst({ id: '3' });
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '2', enabled: null },
@@ -284,7 +284,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).delete();
+              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).deleteFirst();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '1', enabled: null },
@@ -305,9 +305,9 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).delete();
-              await ctx.db.public.PostOneToMany.where({ id: '1-post-b' }).delete();
-              await ctx.db.public.UserOneToMany.where({ id: '1' }).delete();
+              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).deleteFirst();
+              await ctx.db.public.PostOneToMany.where({ id: '1-post-b' }).deleteFirst();
+              await ctx.db.public.UserOneToMany.where({ id: '1' }).deleteFirst();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '2', enabled: null },
@@ -331,7 +331,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
               await createXUsersWith2Posts(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToMany.where({ id: '1' }).delete(),
+                ctx.db.public.UserOneToMany.where({ id: '1' }).deleteFirst(),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -348,7 +348,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).delete();
+              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).deleteFirst();
 
               expect(await ctx.db.public.PostOneToMany.orderBy((p) => p.id.asc()).all()).toEqual([
                 { id: '1-post-b', authorId: '1' },
@@ -357,7 +357,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
               ]);
 
               await expect(
-                ctx.db.public.UserOneToMany.where({ id: '1' }).delete(),
+                ctx.db.public.UserOneToMany.where({ id: '1' }).deleteFirst(),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -378,7 +378,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
               await createXUsersWith2Posts(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToMany.where({ id: '1' }).delete(),
+                ctx.db.public.UserOneToMany.where({ id: '1' }).deleteFirst(),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -395,7 +395,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).delete();
+              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).deleteFirst();
 
               expect(await ctx.db.public.PostOneToMany.orderBy((p) => p.id.asc()).all()).toEqual([
                 { id: '1-post-b', authorId: '1' },
@@ -404,7 +404,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
               ]);
 
               await expect(
-                ctx.db.public.UserOneToMany.where({ id: '1' }).delete(),
+                ctx.db.public.UserOneToMany.where({ id: '1' }).deleteFirst(),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -424,7 +424,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.UserOneToMany.where({ id: '1' }).delete();
+              await ctx.db.public.UserOneToMany.where({ id: '1' }).deleteFirst();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '2', enabled: null },
@@ -443,7 +443,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWith2Posts(ctx, 2);
 
-              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).delete();
+              await ctx.db.public.PostOneToMany.where({ id: '1-post-a' }).deleteFirst();
 
               expect(await ctx.db.public.PostOneToMany.orderBy((p) => p.id.asc()).all()).toEqual([
                 { id: '1-post-b', authorId: '1' },
@@ -451,7 +451,7 @@ describe('ports/prisma/functional/relationMode-1-to-n (foreignKeys)', () => {
                 { id: '2-post-b', authorId: '2' },
               ]);
 
-              await ctx.db.public.UserOneToMany.where({ id: '1' }).delete();
+              await ctx.db.public.UserOneToMany.where({ id: '1' }).deleteFirst();
 
               expect(await ctx.db.public.UserOneToMany.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '2', enabled: null },

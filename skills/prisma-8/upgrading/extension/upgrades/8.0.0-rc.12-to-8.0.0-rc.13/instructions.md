@@ -41,6 +41,8 @@ changes:
       the SQL family's `family/control` subpath to the framework's `components/authoring`, and
       `timestampNowControlDescriptor` moved to `components/control`. `temporalCodecPresetWithPrecision`
       and `temporalStringAuthoringPresets` stay in `family/control`.
+
+      Prisma 8.0 no longer publishes `timestampNowControlDescriptor`: write `{ id: TIMESTAMP_NOW_GENERATOR_ID }` where the extension called it, importing `TIMESTAMP_NOW_GENERATOR_ID` from `@prisma/orm-framework/components/authoring`, not `components/control`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -67,9 +69,9 @@ changes:
   - id: prisma7-schema-source-declares-psl
     summary: The prisma7Schema() contract source declares format 'psl' instead of 'prisma7'.
   - id: print-psl-description-option
-    summary: printPsl() from @internal/psl-printer (@prisma/orm-framework/psl-printer) opens every file with only the // use prisma-8 marker unless the caller passes description.
+    summary: printPsl() from @prisma/orm-framework/psl-printer opens every file with only the // use prisma-8 marker unless the caller passes description.
   - id: family-sql-psl-build-export
-    summary: mapDefault, its option types, the PslTypeMap types and toEnumMemberName moved from @internal/family-sql/psl-infer to @internal/family-sql/psl-build (published as family/psl-infer and family/psl-build of @prisma/orm-family-sql).
+    summary: mapDefault, its option types, the PslTypeMap types and toEnumMemberName moved from @prisma/orm-family-sql/family/psl-infer to @prisma/orm-family-sql/family/psl-build (published as family/psl-infer and family/psl-build of @prisma/orm-family-sql).
   - id: cursor-rejects-expression-orders
     summary: "cursor() now throws ORM.ARGUMENT_INVALID when an active orderBy item is not a plain column (extension-operation orders such as vector distance were previously dropped from the keyset silently)"
     detection:
@@ -77,7 +79,7 @@ changes:
       matches:
         - '\.cursor\('
   - id: order-by-item-nulls
-    summary: "OrderByItem from @internal/sql-relational-core/ast (@prisma/orm-family-sql/relational-core/ast) carries a nulls placement: its constructor takes a required third argument, withExpr rebuilds an item around a new expression, and every renderer must emit nulls wherever it emits dir"
+    summary: "OrderByItem from @prisma/orm-family-sql/relational-core/ast carries a nulls placement: its constructor takes a required third argument, withExpr rebuilds an item around a new expression, and every renderer must emit nulls wherever it emits dir"
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -94,7 +96,7 @@ changes:
         - '\.(?:localColumn|targetColumn)\b'
   - id: mongo-codec-subpaths-move-to-target
     summary: |
-      The Mongo codecs moved from `@internal/adapter-mongo` to `@internal/target-mongo`: the
+      The Mongo codecs moved from `@prisma/orm-target-mongo/adapter` to `@prisma/orm-target-mongo/target`: the
       `codec-types`, `codecs`, `codec-ids` and `data-types` subpaths of the adapter are gone and
       live under the target. The same move applies to the published `adapter/*` subpaths of
       `@prisma/orm-mongo` and `@prisma/orm-target-mongo`, which are now `target/*`.
@@ -105,7 +107,7 @@ changes:
         - '@prisma/orm-(?:target-)?mongo/adapter/(?:codec-types|codecs|codec-ids|data-types)(?![\w-])'
   - id: create-mongo-runner-deps-removed
     summary: |
-      `createMongoRunnerDeps(...)` is removed from `@internal/adapter-mongo/control`
+      `createMongoRunnerDeps(...)` is removed from `@prisma/orm-target-mongo/adapter/control`
       (`@prisma/orm-mongo/adapter/control`). Build the
       runner dependencies with `new MongoControlAdapterImpl().createRunnerDependencies(controlDriver)`.
     detection:
@@ -115,8 +117,8 @@ changes:
   - id: mongo-runner-dependency-types-move-to-family
     summary: |
       `MongoRunnerDependencies` and `MarkerOperations` are exported from
-      `@internal/family-mongo/control-adapter` (`@prisma/orm-mongo/family/control-adapter`), no
-      longer from `@internal/adapter-mongo/control` or `@internal/target-mongo/control` (the
+      `@prisma/orm-family-mongo/family/control-adapter`, no
+      longer from `@prisma/orm-target-mongo/adapter/control` or `@prisma/orm-target-mongo/target/control` (the
       `adapter/control` and `target/control` subpaths of `@prisma/orm-mongo`).
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -207,7 +209,7 @@ A contract with generated defaults (`temporal.createdAt()`, `temporal.updatedAt(
 
 ### For extension authors
 
-- The framework type `ExecutionMutationDefault['ref']` from `@internal/contract/types` (`@prisma/orm-framework/contract/types`) is `{ namespace: string; entry: string; field: string }`. A type that matches refs by shape (for example a create-input type that checks whether a column has a generated default) matches `entry` and `field`.
+- The framework type `ExecutionMutationDefault['ref']` from `@prisma/orm-framework/contract/types` is `{ namespace: string; entry: string; field: string }`. A type that matches refs by shape (for example a create-input type that checks whether a column has a generated default) matches `entry` and `field`.
 - A pack that ships a contract with generated defaults re-emits it with `prisma contract emit`, and updates its pinned contract-space snapshots as in step 2.
 - The options passed to `applyMutationDefaults` change separately: see `mutation-defaults-options-entry-field` below for the rename of `table` to `entry`.
 
@@ -264,10 +266,11 @@ import {
   temporalAuthoringPresets,
   temporalCodecPreset,
 } from '@prisma/orm-framework/components/authoring';
-import { timestampNowControlDescriptor } from '@prisma/orm-framework/components/control';
 ```
 
-The same applies to the `family/control` subpaths of `@prisma/orm-postgres` and `@prisma/orm-sqlite` (move to their `components/authoring` and `components/control` subpaths), and to `@internal/family-sql/control` (move to `@internal/framework-components/authoring` and `@internal/framework-components/control`, published as the `components/authoring` and `components/control` subpaths of `@prisma/orm-framework`). Keep importing `temporalCodecPresetWithPrecision` and `temporalStringAuthoringPresets` from `family/control`.
+Prisma 8.0 no longer publishes `timestampNowControlDescriptor`. It returned `{ id: TIMESTAMP_NOW_GENERATOR_ID }`; write that object where the extension called it, with `TIMESTAMP_NOW_GENERATOR_ID` imported from `@prisma/orm-framework/components/authoring` as above, not from `components/control`.
+
+The same applies to the `family/control` subpaths of `@prisma/orm-postgres` and `@prisma/orm-sqlite` (move to their `components/authoring` and `components/control` subpaths), and to `@prisma/orm-family-sql/family/control` (move to `@prisma/orm-framework/components/authoring` and `@prisma/orm-framework/components/control`, published as the `components/authoring` and `components/control` subpaths of `@prisma/orm-framework`). Keep importing `temporalCodecPresetWithPrecision` and `temporalStringAuthoringPresets` from `family/control`.
 
 ## `temporal-preset-builders-take-storage-template`
 
@@ -337,7 +340,7 @@ A literal default on a column whose codec no pack in the contract declares now f
 
 ## `contract-source-format-is-psl-or-typescript`
 
-`ContractSourceProvider` from `@internal/config/config-types` (`@prisma/orm-framework/config/config-types`) is now the union of `PslContractSourceProvider` (`format: 'psl'`) and `TypeScriptContractSourceProvider` (`format: 'typescript'`). `format` is required on both. `OpaqueContractSourceProvider` and every other `format` value are gone, and config validation reports a source with no `format`, or any other value, as an issue on `contract.source.format`.
+`ContractSourceProvider` from `@prisma/orm-framework/config/config-types` is now the union of `PslContractSourceProvider` (`format: 'psl'`) and `TypeScriptContractSourceProvider` (`format: 'typescript'`). `format` is required on both. `OpaqueContractSourceProvider` and every other `format` value are gone, and config validation reports a source with no `format`, or any other value, as an issue on `contract.source.format`.
 
 Give every contract source an extension defines a `format`: `'psl'` when its inputs are PSL text, and `'typescript'` when it builds the contract in TypeScript. Replace imports of `OpaqueContractSourceProvider` with `ContractSourceProvider`.
 
@@ -347,7 +350,7 @@ The source returned by `prisma7Schema()` now declares `format: 'psl'`, because a
 
 ## `print-psl-description-option`
 
-`printPsl()` from `@internal/psl-printer` (`@prisma/orm-framework/psl-printer`) used to open every file with the `// use prisma-8` marker and a line saying the contract was inferred from the live database. It now writes only the marker, and a second comment line only when the caller passes `description`. Code that prints an inferred contract and wants the old second line passes it:
+`printPsl()` from `@prisma/orm-framework/psl-printer` used to open every file with the `// use prisma-8` marker and a line saying the contract was inferred from the live database. It now writes only the marker, and a second comment line only when the caller passes `description`. Code that prints an inferred contract and wants the old second line passes it:
 
 ```ts
 printPsl(ast, {
@@ -359,7 +362,7 @@ printPsl(ast, {
 
 ## `family-sql-psl-build-export`
 
-`contract print` uses some of what `@internal/family-sql/psl-infer` exported, so those exports moved to the new subpath `@internal/family-sql/psl-build`: `mapDefault`, `DefaultMappingOptions`, `DefaultMappingResult`, `PslTypeMap`, `PslTypeReference`, `PslTypeResolution` and `toEnumMemberName`. Import them from `@internal/family-sql/psl-build` (`@prisma/orm-family-sql/family/psl-build`, or the same subpath of `@prisma/orm-postgres` and `@prisma/orm-sqlite`). Everything else stays in `@internal/family-sql/psl-infer` (`family/psl-infer`).
+`contract print` uses some of what `@prisma/orm-family-sql/family/psl-infer` exported, so those exports moved to the new subpath `@prisma/orm-family-sql/family/psl-build`: `mapDefault`, `DefaultMappingOptions`, `DefaultMappingResult`, `PslTypeMap`, `PslTypeReference`, `PslTypeResolution` and `toEnumMemberName`. Import them from `@prisma/orm-family-sql/family/psl-build` (`@prisma/orm-family-sql/family/psl-build`, or the same subpath of `@prisma/orm-postgres` and `@prisma/orm-sqlite`). Everything else stays in `@prisma/orm-family-sql/family/psl-infer` (`family/psl-infer`).
 
 ## `cursor-rejects-expression-orders`
 
@@ -407,16 +410,12 @@ Rewrite each specifier. The exported names are unchanged.
 
 | Before | After |
 | --- | --- |
-| `@internal/adapter-mongo/codec-types` | `@internal/target-mongo/codec-types` |
-| `@internal/adapter-mongo/codecs` | `@internal/target-mongo/codecs` |
-| `@internal/adapter-mongo/codec-ids` | `@internal/target-mongo/codec-ids` |
-| `@internal/adapter-mongo/data-types` | `@internal/target-mongo/data-types` |
-| `@prisma/orm-mongo/adapter/<same four>` | `@prisma/orm-mongo/target/<same four>` |
+| `@prisma/orm-mongo/adapter/codec-ids` and `@prisma/orm-mongo/adapter/codec-types` | `@prisma/orm-mongo/target/codec-ids` and `@prisma/orm-mongo/target/codec-types` |
 | `@prisma/orm-target-mongo/adapter/<same four>` | `@prisma/orm-target-mongo/target/<same four>` |
 
-An extension outside this repository imports the published forms in the last two rows. Then re-sort the import block with the package's formatter (the new specifier sorts after `@internal/mongo-*`). A package that imports from `@internal/target-mongo` for the first time needs it in `dependencies`. A pack that emits a Mongo `contract.d.ts` re-emits it with `prisma contract emit`, or applies the same rewrite to the committed file; the contract JSON and hashes do not change.
+An extension outside this repository imports the published forms these rows give. Then re-sort the import block with the package's formatter. A package that imports from `@prisma/orm-target-mongo/target` for the first time needs it in `dependencies`. A pack that emits a Mongo `contract.d.ts` re-emits it with `prisma contract emit`, or applies the same rewrite to the committed file; the contract JSON and hashes do not change.
 
-`@internal/target-mongo/codecs` (`@prisma/orm-mongo/target/codecs`) also exports `mongoStandardCodecs` and `buildStandardCodecRegistry`, which the adapter used internally before.
+`@prisma/orm-target-mongo/target/codecs` (`@prisma/orm-mongo/target/codecs`) also exports `mongoStandardCodecs` and `buildStandardCodecRegistry`, which the adapter used internally before.
 
 ## `create-mongo-runner-deps-removed`
 
@@ -431,13 +430,13 @@ import { MongoControlAdapterImpl } from '@prisma/orm-mongo/adapter/control';
 const deps = new MongoControlAdapterImpl().createRunnerDependencies(controlDriver);
 ```
 
-Inside this repository the same imports are `@internal/adapter-mongo/control` and `@internal/driver-mongo`.
+Inside this repository the same imports are `@prisma/orm-target-mongo/adapter/control` and `@prisma/orm-target-mongo/driver`.
 
 Drop imports that are now unused and any family instance built only to pass as the third argument.
 
 ## `mongo-runner-dependency-types-move-to-family`
 
-Change the import of `MongoRunnerDependencies` or `MarkerOperations` to `@prisma/orm-mongo/family/control-adapter` (`@internal/family-mongo/control-adapter` inside this repository). The shapes are unchanged.
+Change the import of `MongoRunnerDependencies` or `MarkerOperations` to `@prisma/orm-family-mongo/family/control-adapter`. The shapes are unchanged. A later release renames `MarkerOperations` to `ContractSignatureOperations`.
 
 ## `mongo-control-adapter-creates-runner-dependencies`
 
@@ -493,7 +492,7 @@ type AnyField = FieldBuilder<
 
 ## `mongo-bson-codec-added`
 
-The Mongo target adds five codecs, none of which existed in 8.0.0-rc.12: `mongo/int64@1` (PSL `Int64`, `bigint`), `mongo/decimal128@1` (PSL `Decimal128`, a decimal string), `mongo/binary@1` (PSL `Binary`, `Uint8Array`), `mongo/json@1` (PSL `Json`, JSON values only, refused on encode and decode otherwise) and `mongo/bson@1` (PSL `Bson`, `field.bson()`, any BSON value). The `mongo/bson@1` entry of `CodecTypes` reads `BsonValue` and writes `BsonInputValue` (a `BsonValue`, or a `Uint8Array` at any depth), both exported from `@prisma/orm-mongo/target/codec-types` (`@internal/target-mongo/codec-types` inside this repository) and declared in `@prisma/orm-mongo/value` (`@internal/mongo-value`), where the Mongo TypeScript builder reads them. `BsonValue` covers every value the driver returns with its default settings, `Code`, `MinKey`, `MaxKey`, `BSONSymbol` and a native `RegExp` (what a stored regex reads back as) included; `BSONRegExp` appears only with a driver configured with `bsonRegExp: true`. A `DBRef` is never returned, because decode turns it back into its `{ $ref, $id[, $db], ...fields }` document. It declares an empty `targetTypes`, so the validator does not constrain its value: a single field gets `{}`, and a list field still must be an array, `{ bsonType: 'array', items: {} }`. An extension that lists every Mongo codec id, or keys a map by `CodecTypes`, adds the five new ones. An extension that stores arbitrary BSON in a field of its own contract types it `mongo/bson@1`, not `mongo/json@1`, which refuses non-JSON values.
+The Mongo target adds five codecs, none of which existed in 8.0.0-rc.12: `mongo/int64@1` (PSL `Int64`, `bigint`), `mongo/decimal128@1` (PSL `Decimal128`, a decimal string), `mongo/binary@1` (PSL `Binary`, `Uint8Array`), `mongo/json@1` (PSL `Json`, JSON values only, refused on encode and decode otherwise) and `mongo/bson@1` (PSL `Bson`, `field.bson()`, any BSON value). The `mongo/bson@1` entry of `CodecTypes` reads `BsonValue` and writes `BsonInputValue` (a `BsonValue`, or a `Uint8Array` at any depth), both exported from `@prisma/orm-mongo/target/codec-types` (`@prisma/orm-target-mongo/target/codec-types` inside this repository) and declared in `@prisma/orm-mongo/value` (`@prisma/orm-family-mongo/value`), where the Mongo TypeScript builder reads them. `BsonValue` covers every value the driver returns with its default settings, `Code`, `MinKey`, `MaxKey`, `BSONSymbol` and a native `RegExp` (what a stored regex reads back as) included; `BSONRegExp` appears only with a driver configured with `bsonRegExp: true`. A `DBRef` is never returned, because decode turns it back into its `{ $ref, $id[, $db], ...fields }` document. It declares an empty `targetTypes`, so the validator does not constrain its value: a single field gets `{}`, and a list field still must be an array, `{ bsonType: 'array', items: {} }`. An extension that lists every Mongo codec id, or keys a map by `CodecTypes`, adds the five new ones. An extension that stores arbitrary BSON in a field of its own contract types it `mongo/bson@1`, not `mongo/json@1`, which refuses non-JSON values.
 
 The detection pattern finds a descriptor whose `targetTypes` lists two or more entries, quoted strings or named constants, on one line or several. It does not see a list built elsewhere and referenced by name (`targetTypes: TYPES`); check those descriptors by hand.
 

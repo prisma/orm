@@ -108,7 +108,7 @@ describe('interpretPslDocumentToSqlContract', () => {
     expect(result.value.roots).toEqual({ User: crossRef('User', 'public') });
   });
 
-  it('carries the capabilities of the stack it is interpreted against', () => {
+  it('carries the capabilities its author lists, sorted', () => {
     const result = interpretSqlContract(
       `model User {
   id Int @id
@@ -129,7 +129,7 @@ describe('interpretPslDocumentToSqlContract', () => {
     expect(result.value.requiredCapabilities).toEqual(['db.distinctOn', 'db.scalarList']);
   });
 
-  it('flows capabilities declared on the target pack through to the contract', () => {
+  it('adds no capability the target pack declares to the contract', () => {
     const targetWithCapabilities = {
       ...postgresTarget,
       capabilities: ['db.lateral', 'db.returning'],
@@ -153,11 +153,7 @@ describe('interpretPslDocumentToSqlContract', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.requiredCapabilities).toEqual([
-      'db.lateral',
-      'db.returning',
-      'db.scalarList',
-    ]);
+    expect(result.value.requiredCapabilities).toEqual(['db.scalarList']);
   });
 
   it('does not derive generated column type without descriptor resolver', () => {

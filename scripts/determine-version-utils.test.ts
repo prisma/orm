@@ -221,21 +221,21 @@ describe('planPushPublish', () => {
   it('plans a dev-only publish when the root version is unchanged', () => {
     assert.deepEqual(
       planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.7' }, '8.0.1-dev.3'),
-      { version: '8.0.1-dev.4', tag: 'dev' },
+      { version: '8.0.1-dev.4', tag: 'dev', release: false },
     );
   });
 
-  it('plans a release plus a dev follow-up when the root version changed', () => {
+  it('plans a release under next, never latest, plus a dev follow-up when the root version changed', () => {
     assert.deepEqual(
       planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.6' }, '8.0.0-rc.6-dev.1'),
-      { version: '8.0.0-rc.7', tag: 'latest', devVersion: '8.0.1-dev.1' },
+      { version: '8.0.0-rc.7', tag: 'next', release: true, devVersion: '8.0.1-dev.1' },
     );
   });
 
   it('continues the dev counter in the follow-up across a new release candidate', () => {
     assert.deepEqual(
       planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.6' }, '8.0.1-dev.2'),
-      { version: '8.0.0-rc.7', tag: 'latest', devVersion: '8.0.1-dev.3' },
+      { version: '8.0.0-rc.7', tag: 'next', release: true, devVersion: '8.0.1-dev.3' },
     );
   });
 
@@ -243,53 +243,67 @@ describe('planPushPublish', () => {
     assert.deepEqual(planPushPublish('8.0.0-rc.7', { available: false }, undefined), {
       version: '8.0.1-dev.1',
       tag: 'dev',
+      release: false,
     });
   });
 
   it('plans a stable release with its dev follow-up, numbered as the release after it', () => {
     assert.deepEqual(
       planPushPublish('8.1.0', { available: true, version: '8.0.1' }, '8.1.0-dev.5'),
-      { version: '8.1.0', tag: 'latest', devVersion: '8.2.0-dev.1' },
+      { version: '8.1.0', tag: 'next', release: true, devVersion: '8.2.0-dev.1' },
     );
   });
 
   it('plans release 8.0 as 8.0.1 after the release candidates, its dev follow-up numbered as release 8.1', () => {
     assert.deepEqual(
       planPushPublish('8.0.1', { available: true, version: '8.0.0-rc.35' }, '8.0.1-dev.4'),
-      { version: '8.0.1', tag: 'latest', devVersion: '8.1.0-dev.1' },
+      { version: '8.0.1', tag: 'next', release: true, devVersion: '8.1.0-dev.1' },
     );
   });
 });
 
 describe('planDispatchPublish', () => {
-  it('plans a dev follow-up for a real latest dispatch', () => {
-    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'latest', false, '8.0.0-rc.6-dev.1'), {
+  it('plans a release with a dev follow-up for a real next dispatch, the recovery path', () => {
+    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'next', false, '8.0.0-rc.6-dev.1'), {
       version: '8.0.0-rc.7',
-      tag: 'latest',
+      tag: 'next',
+      release: true,
       devVersion: '8.0.1-dev.1',
     });
   });
 
   it('continues the dev counter when dev is already on the upcoming release', () => {
-    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'latest', false, '8.0.1-dev.2'), {
+    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'next', false, '8.0.1-dev.2'), {
       version: '8.0.0-rc.7',
-      tag: 'latest',
+      tag: 'next',
+      release: true,
       devVersion: '8.0.1-dev.3',
     });
   });
 
-  it('plans no dev follow-up for a dry run', () => {
-    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'latest', true, '8.0.0-rc.6-dev.1'), {
+  it('plans a release with no dev follow-up for a dry run', () => {
+    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'next', true, '8.0.0-rc.6-dev.1'), {
       version: '8.0.0-rc.7',
-      tag: 'latest',
+      tag: 'next',
+      release: true,
     });
   });
 
-  it('plans no dev follow-up for a non-latest dispatch', () => {
+  it('plans no release and no dev follow-up for another tag', () => {
     assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'beta', false, '8.0.0-rc.6-dev.1'), {
       version: '8.0.0-rc.7',
       tag: 'beta',
+      release: false,
     });
+  });
+
+  it('refuses latest, which only the promotion workflow moves', () => {
+    for (const isDryRun of [false, true]) {
+      assert.throws(
+        () => planDispatchPublish('8.0.0-rc.7', 'latest', isDryRun, undefined),
+        /never moves the latest dist-tag.*dist-tag=next.*Promote a release to latest/,
+      );
+    }
   });
 });
 

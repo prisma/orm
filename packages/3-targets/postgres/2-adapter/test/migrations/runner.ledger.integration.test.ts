@@ -1,14 +1,14 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import {
   type AggregateMigrationEdgeRef,
   buildFabricatedMigrationEdge,
 } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 import {

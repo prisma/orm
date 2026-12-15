@@ -2,8 +2,10 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/test.ts',
     'src/exports/control.ts',
     'src/exports/control-adapter.ts',
+    'src/exports/contract-entry.ts',
     'src/exports/ir.ts',
     'src/exports/migration.ts',
     'src/exports/pack.ts',

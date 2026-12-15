@@ -2,7 +2,7 @@ import type { Contract as FrameworkContract } from '@internal/contract/types';
 import type { FamilyPackRef, TargetPackRef } from '@internal/framework-components/components';
 import { type SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import { defineContract } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import {
   DeleteAst,
   InsertAst,
@@ -22,6 +22,7 @@ import { sql } from '../../src/runtime/sql';
 import { TableProxyImpl } from '../../src/runtime/table-proxy-impl';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 const pgText = { codecId: 'pg/text@1' } as const;
 
@@ -30,7 +31,8 @@ const sqlContract = validateSqlContractFully<Contract>(contractJson);
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
   types: {},
   applyMutationDefaults: () => [],

@@ -9,6 +9,7 @@ import type { SqlDefaultValue } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
+import { child, isLoose, type Loose } from './loose-object';
 
 /**
  * A reported literal default with the target's quoting, casts and escapes taken off: one body, or a list's element bodies with `null` for SQL NULL. A body is what the target's driver hands `fromWire` for a row of the column: text, a number where the driver returns one, or bytes.
@@ -105,18 +106,6 @@ export interface ContractColumns {
     table: string,
     column: string,
   ): ContractColumn | undefined;
-}
-
-type Loose = Readonly<Record<string, unknown>>;
-
-function isLoose(value: unknown): value is Loose {
-  return typeof value === 'object' && value !== null;
-}
-
-function child(value: unknown, key: string): Loose | undefined {
-  if (!isLoose(value)) return undefined;
-  const found = value[key];
-  return isLoose(found) ? found : undefined;
 }
 
 /**

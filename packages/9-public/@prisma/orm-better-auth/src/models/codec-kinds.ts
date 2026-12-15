@@ -21,6 +21,7 @@ const codecIdsByKind: Readonly<Record<CodecKind, readonly string[]>> = {
     'pg/int8@1',
     'pg/unboundedint@1',
     'pg/numeric@1',
+    'pg/numeric-bignumber@1',
     'pg/timestamptz-temporal@1',
     'pg/timestamptz-string@1',
     'pg/timestamp-temporal@1',

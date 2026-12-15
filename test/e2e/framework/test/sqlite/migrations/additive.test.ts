@@ -1,4 +1,11 @@
-import { defineContract, field, model, now } from '@prisma/orm-sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  now,
+  sqlite3_38,
+  sqliteDriver,
+} from '@prisma/orm-sqlite/contract-builder';
 import { describe, expect, it } from 'vitest';
 import { applyMigration, int, integerNumberColumn, text } from './harness';
 
@@ -11,6 +18,7 @@ describe('SQLite Migration E2E - From empty schema', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text } }) },
         }),
       },
@@ -24,6 +32,7 @@ describe('SQLite Migration E2E - From empty schema', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { Item: model('Item', { fields: { id: int.id(), value: text.optional() } }) },
         }),
       },
@@ -42,6 +51,7 @@ describe('SQLite Migration E2E - From empty schema', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             Setting: model('Setting', {
               fields: {
@@ -75,6 +85,7 @@ describe('SQLite Migration E2E - From empty schema', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             Account: model('Account', {
               fields: { id: int.id(), email: text.unique(), username: text.unique() },
@@ -104,7 +115,12 @@ describe('SQLite Migration E2E - From empty schema', () => {
     }));
 
     await applyMigration(
-      { destination: defineContract({ models: { Author, Post } }) },
+      {
+        destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+          models: { Author, Post },
+        }),
+      },
       async ({ driver }) => {
         await driver.query('INSERT INTO "Author" (id, name) VALUES (?, ?)', [1, 'Alice']);
         await driver.query('INSERT INTO "Post" (id, title, author_id) VALUES (?, ?, ?)', [
@@ -132,7 +148,12 @@ describe('SQLite Migration E2E - From empty schema', () => {
     }));
 
     await applyMigration(
-      { destination: defineContract({ models: { Category, Post } }) },
+      {
+        destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+          models: { Category, Post },
+        }),
+      },
       async ({ driver }) => {
         await driver.query('INSERT INTO "Category" (id, name) VALUES (?, ?)', [1, 'Tech']);
         await driver.query('INSERT INTO "Post" (id, title, category_id) VALUES (?, ?, ?)', [
@@ -154,6 +175,7 @@ describe('SQLite Migration E2E - From empty schema', () => {
     await applyMigration(
       {
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             Event: model('Event', {
               fields: { id: int.id(), name: text, date: text, location: text.optional() },
@@ -186,9 +208,11 @@ describe('SQLite Migration E2E - Schema evolution', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', { fields: { id: int.id(), name: text, bio: text.optional() } }),
           },
@@ -204,9 +228,11 @@ describe('SQLite Migration E2E - Schema evolution', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), name: text } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', {
               fields: { id: int.id(), name: text, status: text.default('active') },
@@ -234,8 +260,14 @@ describe('SQLite Migration E2E - Schema evolution', () => {
 
     await applyMigration(
       {
-        origin: defineContract({ models: { User: UserModel } }),
-        destination: defineContract({ models: { User: UserModel, Post: PostModel } }),
+        origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+          models: { User: UserModel },
+        }),
+        destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+          models: { User: UserModel, Post: PostModel },
+        }),
       },
       async ({ schema }) => {
         expect(schema.tables['User']).toBeDefined();
@@ -248,9 +280,11 @@ describe('SQLite Migration E2E - Schema evolution', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), email: text } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', { fields: { id: int.id(), email: text } }).sql((ctx) => ({
               indexes: [ctx.constraints.index([ctx.cols.email], { name: 'idx_users_email' })],
@@ -270,9 +304,11 @@ describe('SQLite Migration E2E - Schema evolution', () => {
     await applyMigration(
       {
         origin: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: { User: model('User', { fields: { id: int.id(), email: text } }) },
         }),
         destination: defineContract({
+          requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
           models: {
             User: model('User', {
               fields: {

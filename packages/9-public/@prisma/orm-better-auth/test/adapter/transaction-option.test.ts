@@ -1,6 +1,10 @@
 import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
 import postgres from '@prisma/orm-postgres/runtime';
-import { defineContract as defineSqliteContract } from '@prisma/orm-sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@prisma/orm-sqlite/contract-builder';
 import sqlite from '@prisma/orm-sqlite/runtime';
 import { describe, expect, it } from 'vitest';
 import { prismaAdapter } from '../../src/exports/index';
@@ -36,8 +40,11 @@ describe('the transaction option', () => {
     );
   });
 
-  it('accepts a SQLite client when it is on: its adapter lists interactive transactions', () => {
-    const client = sqlite({ contract: defineSqliteContract({}), path: ':memory:' });
+  it('accepts a SQLite client whose contract lists them when it is on', () => {
+    const client = sqlite({
+      contract: defineSqliteContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }),
+      path: ':memory:',
+    });
     expect(() => prismaAdapter(client, { transaction: true })).not.toThrow();
   });
 });

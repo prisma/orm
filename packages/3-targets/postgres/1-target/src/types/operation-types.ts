@@ -4,9 +4,11 @@ import type {
 } from '@internal/sql-contract/types';
 import type {
   CodecExpression,
+  CodecIdsWithTrait,
   Expression,
   TraitExpression,
 } from '@internal/sql-relational-core/expression';
+import type { NumericOperationEntry } from '@internal/sql-relational-core/query-operations';
 import type { FullTextDocument } from '../core/full-text-document';
 import type { FULL_TEXT_INDEX_TYPE } from '../core/full-text-index-definition';
 import type {
@@ -58,6 +60,12 @@ type WithoutLanguage<Options> = Omit<Options, 'language'> & { readonly language?
 export type TsqueryArgument<CT extends CodecTypesBase> = CodecExpression<'pg/tsquery@1', false, CT>;
 
 type TsqueryParserOperation = { readonly impl: TsqueryParser };
+
+type QuotientCodecIds<CT extends CodecTypesBase> = {
+  readonly [K in CodecIdsWithTrait<CT, ['numeric']>]: K extends 'pg/unboundedint@1'
+    ? 'pg/numeric@1'
+    : K;
+};
 
 export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
   CT,
@@ -117,6 +125,10 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
         options?: FullTextHeadlineOptions,
       ) => Expression<{ codecId: 'pg/text@1'; nullable: false }>;
     };
+    readonly add: NumericOperationEntry<CT>;
+    readonly subtract: NumericOperationEntry<CT>;
+    readonly multiply: NumericOperationEntry<CT>;
+    readonly divide: NumericOperationEntry<CT, QuotientCodecIds<CT>>;
     readonly websearchToTsquery: TsqueryParserOperation;
     readonly toTsquery: TsqueryParserOperation;
     readonly plaintoTsquery: TsqueryParserOperation;

@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
@@ -203,7 +204,7 @@ export async function documents(db: Db, collection: string) {
 export async function collections(db: Db): Promise<readonly string[]> {
   return (await db.listCollections().toArray())
     .map(({ name }) => name)
-    .filter((name) => !name.startsWith('_prisma'))
+    .filter((name) => !isReservedCollectionName(name))
     .sort();
 }
 

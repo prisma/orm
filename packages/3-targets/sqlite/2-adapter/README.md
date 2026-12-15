@@ -141,23 +141,21 @@ flowchart TD
 
 ## Capabilities
 
-The adapter declares one fixed list of capability keys, `sqliteAdapterCapabilities` in `src/core/capabilities.ts`, and `prisma contract emit` writes them into the contract's `requiredCapabilities`. The database's keys start with `db.`, and the connection's with `conn.`:
+The adapter declares no capabilities (`src/core/capabilities.ts` is `[]`). The SQLite target says what each SQLite version provides, and the SQLite driver what its connection provides. SQLite 3.38 provides:
 
-- **`db.orderBy`**: `ORDER BY` clauses.
-- **`db.limit`**: `LIMIT` clauses.
 - **`db.jsonAgg`**: JSON aggregation, through `json_group_array()`.
 - **`db.outerReferencesInDerivedTables`**: a derived table can refer to a column of the outer query.
 - **`db.jsonAggWithoutTruncation`**: JSON aggregation never cuts its result short.
-- **`db.returning`**: `RETURNING` clauses on insert, update and delete (SQLite 3.35 and later).
-- **`db.foreignKeys`**: foreign keys.
+- **`db.returning`**: `RETURNING` clauses on insert, update and delete.
 - **`db.insertOnConflictSkip`**: `createAll(rows, { onConflict: 'skip' })`.
 - **`db.insertOnConflictWithoutTarget`**: the same option without `conflictOn`.
 - **`db.insertOnConflictTarget`**: a conflict clause that names its columns.
-- **`conn.interactiveTransactions`**: `transaction()`.
 
-It does not list `db.lateral`, since SQLite has no `LATERAL` join, or `db.enums`, since SQLite has no native enum type.
+The driver provides `conn.interactiveTransactions`, for `transaction()`. SQLite has no `db.lateral`, since it has no `LATERAL` join. No row has `db.enums`: it is not a capability key on any target, because nothing reads it, and SQLite has no native enum type anyway.
 
-With `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation` all listed, the ORM client loads includes with one query. The list does not change within a major version: emit writes it into every contract, so a change would change each contract's profile hash. A test pins it.
+With `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation` all required, the ORM client loads includes with one query.
+
+A row of the table does not change within a major version, and a test pins each row: a contract spreads the row, so a change would change every such contract's profile hash and every signed database would have to be signed again.
 
 ## JSON Aggregation
 

@@ -214,7 +214,7 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
         const id = String((await db.users.create(ada as never)).id);
         const updated = await db.users
           .where({ id })
-          .update((u) => [
+          .updateFirst((u) => [
             u.visits.inc(2),
             (u as never as (path: string) => typeof u.displayName)('addresses.0.street').set(
               'Side',

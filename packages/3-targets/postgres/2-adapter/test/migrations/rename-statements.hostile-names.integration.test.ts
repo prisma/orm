@@ -215,7 +215,7 @@ describe('rename statements with hostile identifiers on Postgres', { concurrent:
     );
     expect(columns.rows).toEqual([{ name: 'id' }, { name: input.to.column }]);
     const constraints = await driver!.query<{ name: string }>(
-      'select conname as name from pg_constraint where conrelid = $1::regclass',
+      "select conname as name from pg_constraint where conrelid = $1::regclass and contype <> 'n'",
       [`"public".${quoted(input.to.table)}`],
     );
     expect(constraints.rows).toEqual([{ name: `${input.to.table}_pkey` }]);

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "357fbac0a0cecb0c2788ca86b5b7cbba92d4ecb7ea5d11531a4492675188cd2b",
+  "profileHash": "9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20",
   "roots": {
     "event": {
       "model": "Event",
@@ -747,14 +747,11 @@
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
-    "db.foreignKeys",
     "db.insertOnConflictSkip",
     "db.insertOnConflictTarget",
     "db.insertOnConflictWithoutTarget",
     "db.jsonAgg",
     "db.jsonAggWithoutTruncation",
-    "db.limit",
-    "db.orderBy",
     "db.outerReferencesInDerivedTables",
     "db.returning"
   ],

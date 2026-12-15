@@ -50,7 +50,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
 
     const updated = await orm.users
       .where(MongoFieldFilter.eq('name', 'Alice'))
-      .update({ name: 'Alice Updated', bio: 'Editor' });
+      .updateFirst({ name: 'Alice Updated', bio: 'Editor' });
 
     expect(updated).not.toBeNull();
     expect(updated!.name).toBe('Alice Updated');
@@ -59,7 +59,9 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
     expect(afterUpdate).toHaveLength(1);
     expect(afterUpdate[0]).toMatchObject({ name: 'Alice Updated', bio: 'Editor' });
 
-    const deleted = await orm.users.where(MongoFieldFilter.eq('name', 'Alice Updated')).delete();
+    const deleted = await orm.users
+      .where(MongoFieldFilter.eq('name', 'Alice Updated'))
+      .deleteFirst();
 
     expect(deleted).not.toBeNull();
     expect(deleted!.name).toBe('Alice Updated');
@@ -251,7 +253,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
     const newAddress = { street: '200 Second St', city: 'Denver', zip: '80201', country: 'US' };
     const updated = await orm.users
       .where(MongoFieldFilter.eq('email', 'carol@example.com'))
-      .update({ address: newAddress });
+      .updateFirst({ address: newAddress });
 
     expect(updated).not.toBeNull();
     expect(updated!.address).toEqual(newAddress);

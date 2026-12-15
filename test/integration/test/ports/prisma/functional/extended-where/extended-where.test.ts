@@ -380,7 +380,7 @@ describe('ports/prisma/functional/extended-where', () => {
         const { userId } = await createTestData(db);
         // Faithful port: upstream update({ where: { id }, data: {} }) — empty
         // no-op update still returns the addressed row (update.ts:15-22).
-        const data = await db.public.User.where({ id: userId }).update({});
+        const data = await db.public.User.where({ id: userId }).updateFirst({});
         expect(data?.id).toBe(userId);
       }),
     timeouts.spinUpPpgDev,
@@ -393,7 +393,7 @@ describe('ports/prisma/functional/extended-where', () => {
         const { postId1 } = await createTestData(db);
         const data = await db.public.Post.where({ id: postId1 })
           .where({ title: 'Hello World 1' })
-          .update({ title: 'Hello World 4' });
+          .updateFirst({ title: 'Hello World 4' });
         expect(data?.title).toBe('Hello World 4');
       }),
     timeouts.spinUpPpgDev,
@@ -404,7 +404,7 @@ describe('ports/prisma/functional/extended-where', () => {
     () =>
       withExtendedWhere(async ({ db }) => {
         await createTestData(db);
-        const data = await db.public.Post.where({ title: 'Hello World 2' }).update({
+        const data = await db.public.Post.where({ title: 'Hello World 2' }).updateFirst({
           title: 'Hello World 5',
         });
         expect(data?.title).toBe('Hello World 5');
@@ -475,7 +475,7 @@ describe('ports/prisma/functional/extended-where', () => {
         const { postId1 } = await createTestData(db);
         const deleted = await db.public.Post.where({ id: postId1 })
           .where({ title: 'Hello World 1' })
-          .delete();
+          .deleteFirst();
         expect(deleted).not.toBeNull();
         const row = await db.public.Post.first({ id: postId1 });
         expect(row).toBeNull();
@@ -488,7 +488,7 @@ describe('ports/prisma/functional/extended-where', () => {
     () =>
       withExtendedWhere(async ({ db }) => {
         await createTestData(db);
-        const deleted = await db.public.Post.where({ title: 'Hello World 2' }).delete();
+        const deleted = await db.public.Post.where({ title: 'Hello World 2' }).deleteFirst();
         expect(deleted).not.toBeNull();
         const row = await db.public.Post.first({ title: 'Hello World 2' });
         expect(row).toBeNull();
@@ -504,7 +504,7 @@ describe('ports/prisma/functional/extended-where', () => {
         // Faithful port: single PK delete. onDelete: Cascade on Post.author and
         // Profile.user (restored in the fixture) removes the child rows, matching
         // upstream prisma.user.delete({ where: { id } }) (delete.ts:31-37).
-        const deleted = await db.public.User.where({ id: userId }).delete();
+        const deleted = await db.public.User.where({ id: userId }).deleteFirst();
         expect(deleted).not.toBeNull();
         const row = await db.public.User.first({ id: userId });
         expect(row).toBeNull();

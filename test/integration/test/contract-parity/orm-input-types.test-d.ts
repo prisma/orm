@@ -51,7 +51,7 @@ describe('Postgres: filters and writes on a column with type parameters take its
     await Scalar.where((s) => s.varcharLength.eq('x')).first();
     await Scalar.where((s) => s.numericPrecisionScale.gt('1.5')).first();
     await Scalar.where((s) => s.charLength.in(['abcde'])).first();
-    await Scalar.where({ id: 1 }).update({ varcharLength: 'y', numericPrecision: '10' });
+    await Scalar.where({ id: 1 }).updateFirst({ varcharLength: 'y', numericPrecision: '10' });
     await Scalar.where({ id: 1 }).updateAll({ bitLength: '10101010' });
   });
 
@@ -61,7 +61,7 @@ describe('Postgres: filters and writes on a column with type parameters take its
     await Scalar.where((s) => s.varcharLength.eq('x')).first();
     await Scalar.where((s) => s.numericPrecisionScale.gt('1.5')).first();
     await Scalar.where((s) => s.charLength.in(['abcde'])).first();
-    await Scalar.where({ id: 1 }).update({ varcharLength: 'y', numericPrecision: '10' });
+    await Scalar.where({ id: 1 }).updateFirst({ varcharLength: 'y', numericPrecision: '10' });
     await Scalar.where({ id: 1 }).updateAll({ bitLength: '10101010' });
   });
 
@@ -98,7 +98,7 @@ describe('Postgres: a generated id is filtered, created and connected with a pla
       create: { authorId: idFromRequest, title: 'Hello' },
       update: { authorId: idFromRequest },
     });
-    await orm.User.where({ id: idFromRequest }).update({ externalId: idFromRequest });
+    await orm.User.where({ id: idFromRequest }).updateFirst({ externalId: idFromRequest });
   });
 
   test('defineContract contract', async () => {
@@ -112,7 +112,7 @@ describe('Postgres: a generated id is filtered, created and connected with a pla
       create: { authorId: idFromRequest, title: 'Hello' },
       update: { authorId: idFromRequest },
     });
-    await orm.User.where({ id: idFromRequest }).update({ externalId: idFromRequest });
+    await orm.User.where({ id: idFromRequest }).updateFirst({ externalId: idFromRequest });
   });
 
   test('reads keep the output type with its type parameters', async () => {
@@ -127,7 +127,7 @@ describe('SQLite: filters and writes take each field input type', () => {
   test('emitted contract', async () => {
     await sqliteScalar.emitted.orm.Scalar.where({ varcharLength: 'x' }).first();
     await sqliteScalar.emitted.orm.Scalar.where((s) => s.charLength.eq('x')).first();
-    await sqliteScalar.emitted.orm.Scalar.where({ id: 1 }).update({ varcharLength: 'y' });
+    await sqliteScalar.emitted.orm.Scalar.where({ id: 1 }).updateFirst({ varcharLength: 'y' });
     await sqliteParity.emitted.orm.Generated.where({ id: idFromRequest }).first();
     await sqliteParity.emitted.orm.Post.create({ authorId: idFromRequest, title: 'Hello' });
   });
@@ -135,7 +135,7 @@ describe('SQLite: filters and writes take each field input type', () => {
   test('defineContract contract', async () => {
     await sqliteScalar.built.orm.Scalar.where({ varcharLength: 'x' }).first();
     await sqliteScalar.built.orm.Scalar.where((s) => s.charLength.eq('x')).first();
-    await sqliteScalar.built.orm.Scalar.where({ id: 1 }).update({ varcharLength: 'y' });
+    await sqliteScalar.built.orm.Scalar.where({ id: 1 }).updateFirst({ varcharLength: 'y' });
     await sqliteParity.built.orm.Generated.where({ id: idFromRequest }).first();
     await sqliteParity.built.orm.Post.create({ authorId: idFromRequest, title: 'Hello' });
   });

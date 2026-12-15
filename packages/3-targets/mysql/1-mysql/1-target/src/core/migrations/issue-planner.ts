@@ -1,7 +1,8 @@
-import type {
-  MigrationOperationPolicy,
-  SqlPlannerConflict,
-  SqlPlannerConflictLocation,
+import {
+  changeInContractSource,
+  type MigrationOperationPolicy,
+  type SqlPlannerConflict,
+  type SqlPlannerConflictLocation,
 } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
@@ -19,7 +20,7 @@ import {
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { CONTROL_TABLE_NAMES } from '../control-tables';
+import { isReservedTableName } from '../prisma-tables';
 import {
   columnDefaultOf,
   ddlColumnFromNode,
@@ -151,7 +152,7 @@ function mapTableIssue(issue: SchemaDiffIssue): Mapped {
     }
     case 'not-expected': {
       const table = actualNode<SqlTableIR>(issue);
-      return ok(CONTROL_TABLE_NAMES.has(table.name) ? [] : [new DropTableCall(table.name)]);
+      return ok(isReservedTableName(table.name) ? [] : [new DropTableCall(table.name)]);
     }
     default:
       return notOk(notYetSupported('unsupportedOperation', 'Changing a table', issue));
@@ -399,7 +400,7 @@ function longNameConflicts(call: MysqlOpFactoryCall): readonly SqlPlannerConflic
     .map(({ name, at }) => ({
       kind: 'unsupportedOperation',
       summary: `The name ${name} is longer than the ${MAX_IDENTIFIER_CHARACTERS} characters the database allows (${placeText(at)})`,
-      why: `The database refuses a table, column, index or constraint name longer than ${MAX_IDENTIFIER_CHARACTERS} characters. Give it a shorter name in the contract.`,
+      why: `The database refuses a table, column, index or constraint name longer than ${MAX_IDENTIFIER_CHARACTERS} characters. ${changeInContractSource(`Replace the name ${name} with a shorter one`)}; then run the command again.`,
       location: at,
     }));
 }

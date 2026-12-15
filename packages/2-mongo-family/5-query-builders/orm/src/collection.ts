@@ -184,11 +184,11 @@ export interface MongoCollection<
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
   ): Promise<number>;
   /** Updates one matching document via `findOneAndUpdate`. Returns the updated document or `null`. Requires `.where()`. */
-  update(
+  updateFirst(
     data: UpdateInput<TContract, ModelName>,
   ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
   /** Updates one matching document using field operations from a callback. Requires `.where()`. */
-  update(
+  updateFirst(
     callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
   ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
   /** Non-atomic: captures matching `_id`s, updates, then re-reads by `_id`. Requires `.where()`. */
@@ -206,7 +206,7 @@ export interface MongoCollection<
     callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
   ): Promise<number>;
   /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document or `null`. Requires `.where()`. */
-  delete(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
+  deleteFirst(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
   /** Non-atomic: reads matching docs then deletes them. Concurrent writes may cause stale results. Requires `.where()`. */
   deleteAll(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>;
   /** Deletes all matching documents and returns the number deleted. Requires `.where()`. */
@@ -671,15 +671,15 @@ export class MongoCollectionImpl<
     >(results[0]).insertedCount;
   }
 
-  async update(
+  async updateFirst(
     dataOrCallback:
       | UpdateInput<TContract, ModelName>
       | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
   ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null> {
-    this.#requireFilters('update');
-    this.#rejectFilterPlaceholders('update');
-    this.#rejectWindowing('update');
-    this.#rejectIncludes('update');
+    this.#requireFilters('updateFirst');
+    this.#rejectFilterPlaceholders('updateFirst');
+    this.#rejectWindowing('updateFirst');
+    this.#rejectIncludes('updateFirst');
     const filter = this.#mergeFilters();
     const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
     const command = new FindOneAndUpdateCommand(this.#collectionName, filter, updateDoc, false);
@@ -736,11 +736,11 @@ export class MongoCollectionImpl<
     return stats.affectedRows;
   }
 
-  async delete(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null> {
-    this.#requireFilters('delete');
-    this.#rejectFilterPlaceholders('delete');
-    this.#rejectWindowing('delete');
-    this.#rejectIncludes('delete');
+  async deleteFirst(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null> {
+    this.#requireFilters('deleteFirst');
+    this.#rejectFilterPlaceholders('deleteFirst');
+    this.#rejectWindowing('deleteFirst');
+    this.#rejectIncludes('deleteFirst');
     const filter = this.#mergeFilters();
     const command = new FindOneAndDeleteCommand(this.#collectionName, filter);
     const results = await this.#drainPlan(command, this.#modelResultShape());

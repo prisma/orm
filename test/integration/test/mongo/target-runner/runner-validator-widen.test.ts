@@ -21,6 +21,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -58,6 +59,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 function makeContractWithValidator(
@@ -159,6 +161,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -234,6 +237,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -285,6 +289,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: staleOriginIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

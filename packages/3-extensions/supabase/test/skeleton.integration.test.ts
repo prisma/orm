@@ -53,6 +53,7 @@ import { PostgresRole, PostgresSchema } from '@internal/target-postgres/types';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
+import { grantDevDatabaseSchema } from './fixtures/dev-database-grants';
 import type { Contract } from './fixtures/example-app/contract';
 import contractJson from './fixtures/example-app/contract.json' with { type: 'json' };
 import { createDb } from './fixtures/example-app/db';
@@ -322,21 +323,8 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
         await client.close();
       }
 
-      // Grant roles access to the WAL schema created by dbInit (PGlite single-connection
-      // accommodation: role-bound sessions share the connection with the WAL drain query).
       await withClient(connectionString, async (pg) => {
-        await pg.query(
-          'GRANT USAGE ON SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL TABLES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL SEQUENCES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT EXECUTE ON FUNCTION _prisma_dev_wal.capture_event() TO anon, authenticated, service_role',
-        );
+        await grantDevDatabaseSchema(pg);
       });
 
       // Exercise the cascade.
@@ -778,18 +766,9 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
     timeouts.spinUpPpgDev * 4,
   );
 
-  // Grants a role write access to the dev-harness WAL-capture schema. Under
-  // `SET ROLE`, an INSERT/UPDATE fires `_prisma_dev_wal.capture_event()`, which
-  // writes to `_prisma_dev_wal.events`; without these grants the role-scoped
-  // write fails with `permission denied for schema _prisma_dev_wal` before RLS
-  // is ever evaluated. This is the accommodation that lets us prove WITH CHECK
-  // enforcement under a role (not just reads).
   async function grantWalAccess(connectionString: string, role: string): Promise<void> {
     await withClient(connectionString, async (pg) => {
-      await pg.query(`GRANT USAGE ON SCHEMA _prisma_dev_wal TO ${role}`);
-      await pg.query(`GRANT ALL ON ALL TABLES IN SCHEMA _prisma_dev_wal TO ${role}`);
-      await pg.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA _prisma_dev_wal TO ${role}`);
-      await pg.query(`GRANT EXECUTE ON FUNCTION _prisma_dev_wal.capture_event() TO ${role}`);
+      await grantDevDatabaseSchema(pg, role);
     });
   }
 

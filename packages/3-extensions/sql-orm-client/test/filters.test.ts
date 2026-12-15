@@ -36,7 +36,7 @@ describe('filters', () => {
     );
 
     const andExpr = and(user['name']!.eq('Alice'), user['email']!.neq('bob@example.com'));
-    expect(andExpr).toEqual(
+    expect(andExpr.buildAst()).toEqual(
       AndExpr.of([
         BinaryExpr.eq(ColumnRef.of('users', 'name'), paramRef('users', 'name', 'Alice')),
         BinaryExpr.neq(
@@ -47,22 +47,24 @@ describe('filters', () => {
     );
 
     const orExpr = or(user['name']!.eq('Alice'), user['name']!.eq('Bob'));
-    expect(orExpr).toEqual(
+    expect(orExpr.buildAst()).toEqual(
       OrExpr.of([
         BinaryExpr.eq(ColumnRef.of('users', 'name'), paramRef('users', 'name', 'Alice')),
         BinaryExpr.eq(ColumnRef.of('users', 'name'), paramRef('users', 'name', 'Bob')),
       ]),
     );
 
-    expect(not(user['name']!.eq('Alice'))).toEqual(
+    expect(not(user['name']!.eq('Alice')).buildAst()).toEqual(
       new NotExpr(BinaryExpr.eq(ColumnRef.of('users', 'name'), paramRef('users', 'name', 'Alice'))),
     );
     expect(not(user['posts']!.some()).kind).toBe('not');
-    expect(not(user['email']!.isNull())).toEqual(
+    expect(not(user['email']!.isNull()).buildAst()).toEqual(
       new NotExpr(NullCheckExpr.isNull(ColumnRef.of('users', 'email'))),
     );
     expect(
-      not(and(user['name']!.eq('Alice'), or(user['email']!.eq('a'), user['email']!.eq('b')))),
+      not(
+        and(user['name']!.eq('Alice'), or(user['email']!.eq('a'), user['email']!.eq('b'))),
+      ).buildAst(),
     ).toEqual(
       new NotExpr(
         AndExpr.of([
@@ -77,6 +79,50 @@ describe('filters', () => {
     expect(all()).toEqual(AndExpr.true());
   });
 
+  describe('and, or and not of typed conditions', () => {
+    const user = createModelAccessor(
+      context,
+      'public',
+      'User',
+      createCollectionTables(context.contract, 'public', 'User'),
+    );
+    const notNull = user.id.eq(1);
+    const nullable = user.invitedById.eq(1);
+
+    it('return a condition of the operands codec, nullable when an operand is', () => {
+      expect(and(notNull, user.name.eq('a')).returnType).toEqual({
+        codecId: 'pg/bool@1',
+        nullable: false,
+      });
+      expect(and(notNull, nullable).returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
+      expect(or(notNull, user.name.eq('a')).returnType).toEqual({
+        codecId: 'pg/bool@1',
+        nullable: false,
+      });
+      expect(or(nullable, notNull).returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
+      expect(not(notNull).returnType).toEqual({ codecId: 'pg/bool@1', nullable: false });
+      expect(not(nullable).returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
+    });
+
+    it('build the node of the combination', () => {
+      expect(and(notNull, nullable).buildAst()).toEqual(
+        AndExpr.of([notNull.buildAst(), nullable.buildAst()]),
+      );
+      expect(or(notNull, nullable).buildAst()).toEqual(
+        OrExpr.of([notNull.buildAst(), nullable.buildAst()]),
+      );
+      expect(not(notNull).buildAst()).toEqual(new NotExpr(notNull.buildAst()));
+    });
+
+    it('return a node with a node operand or no operand', () => {
+      expect(and(notNull, user.posts.some())).toBeInstanceOf(AndExpr);
+      expect(or(user.posts.some(), notNull)).toBeInstanceOf(OrExpr);
+      expect(not(user.posts.some())).toBeInstanceOf(NotExpr);
+      expect(and()).toEqual(AndExpr.of([]));
+      expect(or()).toEqual(OrExpr.of([]));
+    });
+  });
+
   it('wraps scalar binary operators in NotExpr', () => {
     const user = createModelAccessor(
       context,
@@ -85,19 +131,19 @@ describe('filters', () => {
       createCollectionTables(context.contract, 'public', 'User'),
     );
 
-    expect(not(user['id']!.neq(1))).toEqual(
+    expect(not(user['id']!.neq(1)).buildAst()).toEqual(
       new NotExpr(BinaryExpr.neq(ColumnRef.of('users', 'id'), paramRef('users', 'id', 1))),
     );
-    expect(not(user['id']!.lt(1))).toEqual(
+    expect(not(user['id']!.lt(1)).buildAst()).toEqual(
       new NotExpr(BinaryExpr.lt(ColumnRef.of('users', 'id'), paramRef('users', 'id', 1))),
     );
-    expect(not(user['id']!.gte(1))).toEqual(
+    expect(not(user['id']!.gte(1)).buildAst()).toEqual(
       new NotExpr(BinaryExpr.gte(ColumnRef.of('users', 'id'), paramRef('users', 'id', 1))),
     );
-    expect(not(user['id']!.lte(1))).toEqual(
+    expect(not(user['id']!.lte(1)).buildAst()).toEqual(
       new NotExpr(BinaryExpr.lte(ColumnRef.of('users', 'id'), paramRef('users', 'id', 1))),
     );
-    expect(not(user['id']!.in([1, 2]))).toEqual(
+    expect(not(user['id']!.in([1, 2])).buildAst()).toEqual(
       new NotExpr(
         BinaryExpr.in(
           ColumnRef.of('users', 'id'),
@@ -105,7 +151,7 @@ describe('filters', () => {
         ),
       ),
     );
-    expect(not(user['id']!.notIn([1, 2]))).toEqual(
+    expect(not(user['id']!.notIn([1, 2])).buildAst()).toEqual(
       new NotExpr(
         BinaryExpr.notIn(
           ColumnRef.of('users', 'id'),
@@ -122,10 +168,17 @@ describe('filters', () => {
       'Post',
       createCollectionTables(context.contract, 'public', 'Post'),
     );
-    const userId = post['userId']! as { eq: (v: unknown) => unknown; neq: (v: unknown) => unknown };
+    const userId = post['userId']! as {
+      eq: (v: unknown) => { buildAst(): unknown };
+      neq: (v: unknown) => { buildAst(): unknown };
+    };
 
-    expect(userId.eq(null)).toEqual(NullCheckExpr.isNull(ColumnRef.of('posts', 'user_id')));
-    expect(userId.neq(null)).toEqual(NullCheckExpr.isNotNull(ColumnRef.of('posts', 'user_id')));
+    expect(userId.eq(null).buildAst()).toEqual(
+      NullCheckExpr.isNull(ColumnRef.of('posts', 'user_id')),
+    );
+    expect(userId.neq(null).buildAst()).toEqual(
+      NullCheckExpr.isNotNull(ColumnRef.of('posts', 'user_id')),
+    );
   });
 
   it('wraps like in NotExpr', () => {
@@ -136,7 +189,7 @@ describe('filters', () => {
       createCollectionTables(context.contract, 'public', 'User'),
     );
 
-    expect(not(user['name']!.like('%a%'))).toEqual(
+    expect(not(user['name']!.like('%a%')).buildAst()).toEqual(
       new NotExpr(BinaryExpr.like(ColumnRef.of('users', 'name'), paramRef('users', 'name', '%a%'))),
     );
   });

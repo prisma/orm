@@ -1,4 +1,4 @@
-import { isUniqueConstraintViolation } from '@internal/sql-errors';
+import { isUniqueConstraintViolation } from '@internal/sql-errors/test';
 import { describe, expect, it } from 'vitest';
 import {
   MYSQL_CHECK_VIOLATION_ERRORS,

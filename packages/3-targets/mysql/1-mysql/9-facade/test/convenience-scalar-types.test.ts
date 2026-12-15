@@ -10,7 +10,11 @@ import mysql from '@internal/target-mysql/control';
 import mysqlPackRef from '@internal/target-mysql/pack';
 import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  mysql8_4,
+  mysqlDriver as mysqlDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -30,7 +34,7 @@ function emit(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...mysql8_4, ...mysqlDriverCapabilities]),
       target: mysqlPackRef,
       createNamespace: mysqlCreateNamespace,
     }),
@@ -73,29 +77,46 @@ const rows: readonly (readonly [
   ['BigInt(as: number, storage: bigint)', 'Int8Number', 'mysql/bigintnumber@1', undefined],
   ['Float', 'Float8', 'mysql/double@1', undefined],
   ['Float(storage: double)', 'Float8', 'mysql/double@1', undefined],
-  ['Decimal', 'NumericString(65, 30)', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal',
+    'NumericBigNumber(65, 30)',
+    'mysql/decimal-bignumber@1',
+    { precision: 65, scale: 30 },
+  ],
   [
     'Decimal(precision: 10, scale: 2)',
-    'NumericString(10, 2)',
-    'mysql/decimal@1',
+    'NumericBigNumber(10, 2)',
+    'mysql/decimal-bignumber@1',
     { precision: 10, scale: 2 },
   ],
   [
     'Decimal(precision: 40)',
-    'NumericString(40, 30)',
-    'mysql/decimal@1',
+    'NumericBigNumber(40, 30)',
+    'mysql/decimal-bignumber@1',
     { precision: 40, scale: 30 },
   ],
   [
     'Decimal(precision: 10, scale: 0)',
-    'NumericString(10, 0)',
-    'mysql/decimal@1',
+    'NumericBigNumber(10, 0)',
+    'mysql/decimal-bignumber@1',
     { precision: 10, scale: 0 },
+  ],
+  ['Decimal(as: string)', 'NumericString(65, 30)', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal(as: string, precision: 10, scale: 2)',
+    'NumericString(10, 2)',
+    'mysql/decimal@1',
+    { precision: 10, scale: 2 },
   ],
   ['String', 'Varchar(191)', 'sql/varchar@1', { length: 191 }],
   ['String(length: 40)', 'Varchar(40)', 'sql/varchar@1', { length: 40 }],
   ['String(storage: text)', 'Text', 'mysql/text@1', undefined],
-  ['Decimal?', 'NumericString(65, 30)?', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal?',
+    'NumericBigNumber(65, 30)?',
+    'mysql/decimal-bignumber@1',
+    { precision: 65, scale: 30 },
+  ],
   ['Boolean', 'Bool', 'mysql/boolean@1', undefined],
   ['Boolean(storage: tinyint)', 'Bool', 'mysql/boolean@1', undefined],
   ['Bytes', 'Longblob', 'mysql/longblob@1', undefined],
@@ -141,7 +162,7 @@ describe('a MySQL scalar convenience type', () => {
     expect([
       storageOf('NumericString'),
       storageOf('NumericString(10)'),
-      storageOf('Decimal(precision: 10, scale: 0)'),
+      storageOf('Decimal(as: string, precision: 10, scale: 0)'),
     ]).toEqual([tenZero, tenZero, tenZero]);
   });
 
@@ -261,7 +282,10 @@ describe('a MySQL scalar convenience type', () => {
         table: {
           event: {
             columns: {
-              v: { codecId: 'mysql/decimal@1', typeParams: { precision: 40, scale: 30 } },
+              v: {
+                codecId: 'mysql/decimal-bignumber@1',
+                typeParams: { precision: 40, scale: 30 },
+              },
               w: { codecId: 'mysql/decimal@1', typeParams: { precision: 40, scale: 0 } },
             },
           },
@@ -315,27 +339,30 @@ describe('a MySQL scalar convenience type', () => {
 
 describe('a MySQL scalar convenience type in the TypeScript builder', () => {
   it('chooses the codec and type parameters of the explicit type it becomes', () => {
-    const contract = defineContract({}, ({ type, field, model }) => ({
-      models: {
-        Event: model('Event', {
-          fields: {
-            id: field.column(type.Int()).id(),
-            count: field.column(type.BigInt({ as: 'number' })),
-            ratio: field.column(type.Float()),
-            price: field.column(type.Decimal()),
-            cents: field.column(type.Decimal({ precision: 10, scale: 2 })),
-            name: field.column(type.String()),
-            note: field.column(type.String({ storage: 'text' })),
-            on: field.column(type.Boolean()),
-            data: field.column(type.Bytes()),
-            doc: field.column(type.Json()),
-            explicitOn: field.column(type.Bool()),
-            explicitData: field.column(type.Longblob()),
-            explicitDoc: field.column(type.PlainJson()),
-          },
-        }).sql({ table: 'event' }),
-      },
-    }));
+    const contract = defineContract(
+      { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+      ({ type, field, model }) => ({
+        models: {
+          Event: model('Event', {
+            fields: {
+              id: field.column(type.Int()).id(),
+              count: field.column(type.BigInt({ as: 'number' })),
+              ratio: field.column(type.Float()),
+              price: field.column(type.Decimal()),
+              cents: field.column(type.Decimal({ precision: 10, scale: 2 })),
+              name: field.column(type.String()),
+              note: field.column(type.String({ storage: 'text' })),
+              on: field.column(type.Boolean()),
+              data: field.column(type.Bytes()),
+              doc: field.column(type.Json()),
+              explicitOn: field.column(type.Bool()),
+              explicitData: field.column(type.Longblob()),
+              explicitDoc: field.column(type.PlainJson()),
+            },
+          }).sql({ table: 'event' }),
+        },
+      }),
+    );
     const columns: Readonly<
       Record<string, { readonly codecId: string; readonly typeParams?: unknown }>
     > = contract.storage.namespaces['__unbound__']?.entries.table?.['event']?.columns ?? {};
@@ -358,8 +385,8 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
       id: ['mysql/int@1', undefined],
       count: ['mysql/bigintnumber@1', undefined],
       ratio: ['mysql/double@1', undefined],
-      price: ['mysql/decimal@1', { precision: 65, scale: 30 }],
-      cents: ['mysql/decimal@1', { precision: 10, scale: 2 }],
+      price: ['mysql/decimal-bignumber@1', { precision: 65, scale: 30 }],
+      cents: ['mysql/decimal-bignumber@1', { precision: 10, scale: 2 }],
       name: ['sql/varchar@1', { length: 191 }],
       note: ['mysql/text@1', undefined],
       on: ['mysql/boolean@1', undefined],
@@ -373,16 +400,19 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
 
   it('refuses a default with a fraction on a NumericString without a precision, as in PSL', () => {
     const withDefault = (value: string) =>
-      defineContract({}, ({ type, field, model }) => ({
-        models: {
-          Event: model('Event', {
-            fields: {
-              id: field.column(type.Int()).id(),
-              v: field.column(type.NumericString()).default(value),
-            },
-          }),
-        },
-      }));
+      defineContract(
+        { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+        ({ type, field, model }) => ({
+          models: {
+            Event: model('Event', {
+              fields: {
+                id: field.column(type.Int()).id(),
+                v: field.column(type.NumericString()).default(value),
+              },
+            }),
+          },
+        }),
+      );
     expect(() => withDefault('12.5')).toThrow(
       'a number a decimal(10,0) column holds without rounding: a whole number of at most 10 digits. 12.5 has 1 digit after the point: round it to a whole number.',
     );
@@ -393,16 +423,19 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
     const storageOf = (args: readonly [] | readonly [number] | readonly [number, number]) =>
       JSON.parse(
         JSON.stringify(
-          defineContract({}, ({ type, field, model }) => ({
-            models: {
-              Event: model('Event', {
-                fields: {
-                  id: field.column(type.Int()).id(),
-                  v: field.column(type.NumericString(...args)).default('12.0'),
-                },
-              }),
-            },
-          })).storage,
+          defineContract(
+            { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+            ({ type, field, model }) => ({
+              models: {
+                Event: model('Event', {
+                  fields: {
+                    id: field.column(type.Int()).id(),
+                    v: field.column(type.NumericString(...args)).default('12.0'),
+                  },
+                }),
+              },
+            }),
+          ).storage,
         ),
       );
     const tenZero = storageOf([10, 0]);

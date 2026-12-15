@@ -379,7 +379,7 @@ describe('executeMigrate runner schedule', () => {
             message: result.failure.message,
             why: result.failure.why,
             meta: result.failure.meta,
-            replans: result.failure.fix?.includes('plan it again with'),
+            replans: result.failure.fix?.includes('plan the migration again with'),
           },
     ).toEqual({
       code: 'MIGRATION.SCHEMA_VERIFY_FAILED',

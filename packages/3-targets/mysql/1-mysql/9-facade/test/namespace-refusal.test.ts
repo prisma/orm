@@ -9,7 +9,11 @@ import mysql from '@internal/target-mysql/control';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineConfig } from '../src/config/define-config';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  mysql8_4,
+  mysqlDriver as mysqlDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -30,7 +34,6 @@ function contextFor(file: string): ContractSourceContext {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [file],
-    capabilities: stack.capabilities,
   };
 }
 
@@ -51,7 +54,9 @@ describe('namespace blocks on the MySQL target', () => {
       'utf-8',
     );
 
-    const result = await defineConfig({ contract: file }).contract?.source.load(contextFor(file));
+    const result = await defineConfig({
+      contract: { path: file, requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+    }).contract?.source.load(contextFor(file));
 
     expect(
       result?.ok === false
@@ -67,7 +72,12 @@ describe('namespace blocks on the MySQL target', () => {
   });
 
   it('refuses a namespaces list in defineContract', () => {
-    expect(() => defineContract({ namespaces: ['auth'] } as never)).toThrow(
+    expect(() =>
+      defineContract({
+        requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities],
+        namespaces: ['auth'],
+      } as never),
+    ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.NAMESPACE_UNSUPPORTED',
         message:

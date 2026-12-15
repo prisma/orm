@@ -212,6 +212,13 @@ export function blankExtensionVersionStamps(text) {
 }
 function isTranslationIrrelevant(repoRoot, prev, head, path) {
   if (isTestInfrastructurePath(path)) return true;
+  const name = basename(path);
+  if (
+    name !== 'package.json' &&
+    !BIOME_CONFIG_NAMES.has(name) &&
+    !CONTRACT_ARTEFACT_NAMES.has(name)
+  )
+    return false;
   const before = readFile(repoRoot, prev, path);
   const after = readFile(repoRoot, head, path);
   if (before === null || after === null) return false;

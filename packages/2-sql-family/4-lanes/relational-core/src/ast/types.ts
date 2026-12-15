@@ -4,6 +4,7 @@ import type { SqlLoweringSpec } from '@internal/sql-operations';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type CodecRef, frozenCodecRef } from './codec-types';
 import type { AnyJsonValueProjection } from './json-value-projection';
 
@@ -18,7 +19,7 @@ export function isOrderByNulls(value: unknown): value is OrderByNulls {
   return value === 'first' || value === 'last';
 }
 
-export type BinaryOp =
+export type BinaryOp = NonExhaustive<
   | 'eq'
   | 'neq'
   | 'isNotDistinctFrom'
@@ -29,7 +30,13 @@ export type BinaryOp =
   | 'lte'
   | 'like'
   | 'in'
-  | 'notIn';
+  | 'notIn'
+  | 'add'
+  | 'subtract'
+  | 'multiply'
+  | 'divide'
+  | 'integerDivide'
+>;
 
 export type AggregateCountFn = 'count';
 export type AggregateOpFn = 'sum' | 'avg' | 'min' | 'max';
@@ -1360,6 +1367,15 @@ export class BinaryExpr extends Expression {
       () => foldComparable(this.right, folder),
     ]);
   }
+}
+
+/** Whether `expr` is `in` or `notIn` whose right operand is one expression holding an array value, such as a list parameter or a list column, rather than a fixed list or a subquery. */
+export function isMembershipInArray(expr: BinaryExpr): boolean {
+  return (
+    (expr.op === 'in' || expr.op === 'notIn') &&
+    expr.right.kind !== 'list' &&
+    expr.right.kind !== 'subquery'
+  );
 }
 
 export class AndExpr extends Expression {

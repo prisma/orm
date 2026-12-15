@@ -10,6 +10,7 @@ import { applicationDomainOf, timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -104,6 +105,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   }, timeouts.databaseOperation);
 
   function makeDriver() {
@@ -362,7 +364,7 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       expect(signature).toMatchObject({ status: 'updated' });
 
       const signatureDoc = await db
-        .collection<{ _id: string; invariants?: readonly string[] }>('_prisma_migrations')
+        .collection<{ _id: string; invariants?: readonly string[] }>('prisma_signatures')
         .findOne({ _id: 'app' });
       expect(signatureDoc?.invariants).toEqual(['email-verified', 'phone-backfill']);
     });

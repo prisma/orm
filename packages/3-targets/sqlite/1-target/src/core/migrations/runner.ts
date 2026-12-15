@@ -16,6 +16,8 @@ import {
   convertedColumnOf,
   fieldOfColumn,
   keepRowsEdit,
+  prismaTablesMissingSummary,
+  prismaTablesMissingWhy,
   removalsOfMigration,
   requiredColumnsOfMigration,
   rowsHoldingValueFailure,
@@ -35,11 +37,12 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
-  isPrismaSpace,
+  isPrismaContractSpace,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import { ifDefined } from '@internal/utils/defined';
@@ -49,10 +52,10 @@ import { notOk, ok, okVoid } from '@internal/utils/result';
 import { sqliteError } from '../errors';
 import {
   PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_MISSING_WHY,
+  PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
-  prismaTablesMissingSummary,
 } from '../prisma-tables';
+import { sqliteCapabilitiesByVersion } from '../server-version';
 import { quoteIdentifier } from '../sql-utils';
 import {
   dependentObjects,
@@ -68,12 +71,16 @@ import {
   unexpectedColumnObjects,
   unexpectedColumnsSummary,
 } from './blocking-objects';
+import {
+  ensureSqliteDatabaseProvidesCapabilities,
+  sqliteDatabaseCapabilitiesNotProvidedHook,
+} from './database-capabilities';
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { readSqliteOperations } from './read-operations';
-import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
+import { reservedTableSummary, reservedTableUses, reservedTableWhy } from './reserved-tables';
 import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-value-calls';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
@@ -95,20 +102,27 @@ function ensureNoSpaceDeclaresReservedTable(
     const [table] = reservedTableUses(space, spaceOptions.destinationContract.storage);
     if (table === undefined) continue;
     throw sqliteError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedTableSummary(table), {
-      why: RESERVED_TABLE_WHY,
+      why: reservedTableWhy(table, undefined),
       meta: { space, table },
     });
   }
 }
 
+/**
+ * @param capabilitiesByVersion The table the runner checks the database against; tests pass one whose rows differ.
+ */
 export function createSqliteMigrationRunner(
   family: SqlControlFamilyInstance,
+  capabilitiesByVersion: CapabilitiesByVersion = sqliteCapabilitiesByVersion,
 ): SqlMigrationRunner<SqlitePlanTargetDetails> {
-  return new SqliteMigrationRunner(family);
+  return new SqliteMigrationRunner(family, capabilitiesByVersion);
 }
 
 class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetails> {
-  constructor(private readonly family: SqlControlFamilyInstance) {}
+  constructor(
+    private readonly family: SqlControlFamilyInstance,
+    private readonly capabilitiesByVersion: CapabilitiesByVersion,
+  ) {}
 
   /**
    * Apply the plan against an already-open connection without managing
@@ -144,11 +158,11 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const policyCheck = this.enforcePolicyCompatibility(options.policy, planOps);
     if (!policyCheck.ok) return policyCheck;
 
-    if (!isPrismaSpace(space)) {
+    const existingSignature = await this.family.readSignature({ driver, space });
+    if (!isPrismaContractSpace(space)) {
       const tablesCheck = await this.ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
-    const existingSignature = await this.family.readSignature({ driver, space });
 
     const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
     if (!signatureCheck.ok) return signatureCheck;
@@ -183,6 +197,9 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         actualSchema: schemaNode,
         strict: options.strictVerification ?? true,
         frameworkComponents: options.frameworkComponents,
+        databaseCapabilitiesNotProvided: sqliteDatabaseCapabilitiesNotProvidedHook(
+          this.capabilitiesByVersion,
+        ),
       });
       if (!schemaVerifyResult.ok) {
         return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', schemaVerifyResult.summary, {
@@ -233,6 +250,12 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       return ok({ perSpaceResults: [] });
     }
     ensureNoSpaceDeclaresReservedTable(perSpaceOptions);
+    const capabilitiesCheck = await ensureSqliteDatabaseProvidesCapabilities(
+      driver,
+      perSpaceOptions,
+      this.capabilitiesByVersion,
+    );
+    if (!capabilitiesCheck.ok) return capabilitiesCheck;
 
     // FK pragma toggle and the FK integrity check both span the outer
     // transaction: PRAGMA foreign_keys is a no-op inside a transaction, so the
@@ -463,7 +486,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const missing = found.rows.map((row) => row.name);
     if (missing.length === 0) return okVoid();
     return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
-      why: PRISMA_TABLES_MISSING_WHY,
+      why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
       meta: { signatureLocation: this.family.signatureLocation },
     });
   }

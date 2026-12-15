@@ -192,7 +192,7 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
   }
 
   updateRow() {
-    return this.filtered().update({ title: 'y' });
+    return this.filtered().updateFirst({ title: 'y' });
   }
 
   updateRows() {
@@ -204,7 +204,7 @@ export class PostLibrary extends Collection<Contract, 'Post'> {
   }
 
   deleteRow() {
-    return this.filtered().delete();
+    return this.filtered().deleteFirst();
   }
 
   deleteRows() {

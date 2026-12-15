@@ -20,7 +20,7 @@ import {
   unsetField,
 } from '../src/core/migrations/migration-factories';
 import {
-  execute,
+  executeFromMigrationDirectory,
   failureFields,
   type Harness,
   makeHarness,
@@ -28,6 +28,14 @@ import {
   type Row,
   RUN_COLLECTION,
 } from './mongo-runner-harness';
+
+/** Runs `ops` as an application migration on disk, whose migration.ts the advice can name. */
+const execute = (
+  harness: Parameters<typeof executeFromMigrationDirectory>[0],
+  ops: Parameters<typeof executeFromMigrationDirectory>[1],
+  executionChecks?: Parameters<typeof executeFromMigrationDirectory>[3],
+) =>
+  executeFromMigrationDirectory(harness, ops, { dirName: '20261201T0000_change' }, executionChecks);
 
 describe('MongoMigrationRunner, a stop after a copy, which has no check', () => {
   const copy = dataTransform('move User to posts', {
@@ -57,7 +65,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. If an earlier operation',
+      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
     );
   });
 
@@ -182,7 +190,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
         check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
         run: () => makeRunPlan(),
       }),
-      says: "Change the update in the migration's migration.ts so it changes them too, run the file with node, then run the command again.",
+      says: "Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again.",
     },
     {
       stop: 'a user who may not skip document validation',
@@ -203,7 +211,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       stop: "a data transform's update that meets a value it cannot convert",
       setUp: (harness) => harness.driver.failUpdateManyWith(mongoError(241, 'ConversionFailure')),
       operation: dataTransform('backfill-status', { run: () => makeRunPlan() }),
-      says: "Fix the update in the migration's migration.ts, run the file with node, then run the command again.",
+      says: "Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
     },
     {
       stop: "any other failure of a data transform's update",
@@ -223,6 +231,52 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       expect(failureFields(result.assertNotOk()).why).toContain(`${says} ${runsAgain}`);
     },
   );
+});
+
+describe("MongoMigrationRunner, a data transform's failure in an extension's migration", () => {
+  const mongoError = (code: number, codeName: string) =>
+    new MongoServerError({ ok: 0, code, codeName, errmsg: `${codeName} error` });
+  const fromExtension = (harness: Harness, ops: Parameters<typeof execute>[1]) =>
+    executeFromMigrationDirectory(harness, ops, {
+      dirName: '20261201T0000_audit',
+      spaceId: 'audit',
+    });
+
+  it('names no migration.ts, and says to fix the documents in the database', async () => {
+    const converting = makeHarness();
+    converting.driver.failUpdateManyWith(mongoError(241, 'ConversionFailure'));
+    const failing = makeHarness();
+    failing.driver.failUpdateManyWith(mongoError(2, 'BadValue'));
+    const stillMatching = makeHarness();
+    for (const rows of [
+      [],
+      [{ _id: 1 }],
+      [{ _id: 1 }],
+      [],
+      [{ _id: 1 }],
+      [{ documents: 1, documentId: 3 }],
+    ])
+      stillMatching.driver.queueResponse(rows);
+    const update = dataTransform('backfill-status', { run: () => makeRunPlan() });
+    const copy = dataTransform('move User to posts', {
+      run: () =>
+        rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'posts' } }]),
+    });
+    const checked = dataTransform('fix status', {
+      check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
+      run: () => makeRunPlan(),
+    });
+
+    expect([
+      failureFields((await fromExtension(converting, [update])).assertNotOk()).why,
+      failureFields((await fromExtension(failing, [update])).assertNotOk()).why,
+      failureFields((await fromExtension(stillMatching, [copy, checked])).assertNotOk()).why,
+    ]).toEqual([
+      "MongoDB stopped the data transform's update: ConversionFailure error. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the value MongoDB names in the database; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      'It has _id 3. Find them all with db.getCollection("users").find({"status":"old"}) in mongosh. This migration belongs to an extension, so only a new version of the extension can change its operations. Change them in mongosh so the check no longer finds them; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
+    ]);
+  });
 });
 
 describe("MongoMigrationRunner, a data transform's update that stops part way", () => {
@@ -253,9 +307,9 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
     errmsg: 'bad value',
   });
   const conversionWhy = (rerun: string, after: string) =>
-    `MongoDB stopped the data transform's update: Failed to parse number 'G1' in $convert. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${rerun} Fix the update in the migration's migration.ts, run the file with node, then run the command again${after} The operations that ran before the failure stay applied.`;
+    `MongoDB stopped the data transform's update: Failed to parse number 'G1' in $convert. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${rerun} Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again${after} The operations that ran before the failure stay applied.`;
   const otherWhy = (rerun: string, after: string) =>
-    `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${rerun} Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts and run the file with node. Then run the command again${after} The operations that ran before the failure stay applied.`;
+    `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${rerun} Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again${after} The operations that ran before the failure stay applied.`;
 
   it.each([
     {

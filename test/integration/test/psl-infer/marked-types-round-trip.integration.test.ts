@@ -6,7 +6,8 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   type AuthoringTypeNamespace,
   isAuthoringTypeAliasDescriptor,
@@ -55,9 +56,9 @@ const AUTHORED_TYPES = [
   'Int',
   'BigInt',
   'Float',
-  'NumericString',
-  'NumericString(10)',
-  'NumericString(10, 2)',
+  'NumericBigNumber',
+  'NumericBigNumber(10)',
+  'NumericBigNumber(10, 2)',
   'Json',
   'Jsonb',
   'Bytes',

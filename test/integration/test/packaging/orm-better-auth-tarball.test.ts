@@ -23,6 +23,7 @@ import {
   projectFiles,
   repoRoot,
   runAuth,
+  sqliteContractEntry,
   twoFactorAdded,
   twoFactorMissing,
   twoFactorModel,
@@ -138,12 +139,12 @@ describe('the Better Auth adapter installed next to the SQLite facade', () => {
       import { mkdirSync } from 'node:fs';
       import { betterAuth } from 'better-auth';
       import { prismaAdapter } from '${adapter}';
-      import { defineConfig } from '${facade}/config';
+      import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
       import { createSqliteControlClient } from '${facade}/control';
       import sqlite from '${facade}/runtime';
       import { contractFromJson } from '${facade}/static';
 
-      const { contract: contractConfig } = defineConfig({ contract: './contract.prisma' });
+      const { contract: contractConfig } = defineConfig({ contract: ${sqliteContractEntry('./contract.prisma')} });
       const emitted = await createSqliteControlClient().emit({ contractConfig });
       if (!emitted.ok) throw new Error(JSON.stringify(emitted.failure));
       const json = JSON.parse(emitted.value.contractJson);
@@ -180,12 +181,12 @@ describe('the Better Auth adapter installed next to the SQLite facade', () => {
       import { betterAuth } from 'better-auth';
       import { twoFactor } from 'better-auth/plugins';
       import { prismaAdapter } from '${adapter}';
-      import { defineConfig } from '${facade}/config';
+      import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
       import { createSqliteControlClient } from '${facade}/control';
       import sqlite from '${facade}/runtime';
       import { contractFromJson } from '${facade}/static';
 
-      const { contract: contractConfig } = defineConfig({ contract: './contract.prisma' });
+      const { contract: contractConfig } = defineConfig({ contract: ${sqliteContractEntry('./contract.prisma')} });
       const emitted = await createSqliteControlClient().emit({ contractConfig });
       if (!emitted.ok) throw new Error(JSON.stringify(emitted.failure));
       const db = sqlite({ contract: contractFromJson(JSON.parse(emitted.value.contractJson)), path: './startup.db' });

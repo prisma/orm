@@ -54,7 +54,7 @@ const second = await db.orm.public.User.first({ id: 1 }, (meta) =>
 );
 
 // The write removes the entry once it has committed, so the next read sees it.
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 
@@ -265,7 +265,7 @@ await db.orm.public.User.first({ id: 1 }, (meta) =>
   meta.annotate(cacheAnnotation({ meta: { tags: ['users'] } })),
 );
 
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' });
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' });
 await cache.invalidate({ meta: { tags: ['users'] } });
 ```
 
@@ -314,12 +314,12 @@ Rules:
 A write can carry its invalidation. `invalidateAnnotation({ keys?, meta? })` takes the same `InvalidationTarget<TMeta>` as `invalidate`, and the middleware makes the same `invalidate` call once the write's effects are final:
 
 ```typescript
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 
 await db.transaction(async (tx) => {
-  await tx.orm.public.User.where({ id: 2 }).delete((meta) =>
+  await tx.orm.public.User.where({ id: 2 }).deleteFirst((meta) =>
     meta.annotate(invalidateAnnotation({ meta: { tags: ['users'] } })), // needs a store that indexes meta
   );
 }); // invalidates here, once the transaction has committed

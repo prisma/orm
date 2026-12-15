@@ -1,6 +1,6 @@
 import type {
-  ContractSignatureOperations,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import type {
@@ -39,6 +39,7 @@ import type {
   AnyMongoDmlWireCommand,
   AnyMongoWireCommand,
 } from '@internal/mongo-wire';
+import { ifDefined } from '@internal/utils/defined';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import {
   MongoMigrationRunner,
@@ -52,14 +53,16 @@ export const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NOOP_SIGNATURE_OPS: ContractSignatureOperations = {
-  signatureLocation: '_prisma_migrations',
-  databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
+  signatureLocation: 'prisma_signatures',
+  databaseConfigLocation: 'the collection prisma_config',
+  missingPrismaCollections: async () => [],
   readSignature: async () => null,
   readDatabaseConfig: async () => ({ policies: undefined }),
-  initSignature: async () => {},
+  initSignature: async () => true,
   updateSignature: async () => true,
-  writeLedgerEntry: async () => {},
+  recordDatabasePolicies: async () => true,
+  writeLedgerEntries: async () => {},
 };
 
 export class EventLog {
@@ -263,6 +266,22 @@ export function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdge
   ];
 }
 
+/** A migration directory the operations come from, in the application's space unless `spaceId` names an extension's. */
+export interface MigrationDirectory {
+  readonly dirName: string;
+  readonly spaceId?: string;
+}
+
+/** Runs `ops` as the operations of a migration on disk, as `db migrate` applies one; with no directory, `execute` runs them as `db update` does. */
+export function executeFromMigrationDirectory(
+  harness: Harness,
+  ops: readonly AnyMongoMigrationOperation[],
+  directory: MigrationDirectory,
+  executionChecks?: MigrationRunnerExecutionChecks,
+) {
+  return execute(harness, ops, executionChecks, undefined, directory);
+}
+
 export interface Harness {
   readonly runner: MongoMigrationRunner;
   readonly driver: StubMongoDriver;
@@ -275,7 +294,7 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
-    readonly signatureOps?: ContractSignatureOperations;
+    readonly prismaCollectionOps?: PrismaCollectionOperations;
   } = {},
 ): Harness {
   const log = new EventLog();
@@ -292,7 +311,7 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    signatureOps: options.signatureOps ?? NOOP_SIGNATURE_OPS,
+    prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {
@@ -339,11 +358,17 @@ export async function execute(
   ops: readonly AnyMongoMigrationOperation[],
   executionChecks?: MigrationRunnerExecutionChecks,
   callbacks?: MongoMigrationRunnerExecuteOptions['callbacks'],
+  directory?: MigrationDirectory,
 ) {
-  const plan = makePlan(ops);
+  const plan = {
+    ...makePlan(ops),
+    ...ifDefined('spaceId', directory?.spaceId),
+  };
   return harness.runner.execute({
     plan,
-    migrationEdges: synthEdges(plan),
+    migrationEdges: synthEdges(plan).map((edge) =>
+      directory === undefined ? edge : { ...edge, dirName: directory.dirName },
+    ),
     destinationContract: makeContract('dest'),
     policy: ALL_POLICY,
     frameworkComponents: [],

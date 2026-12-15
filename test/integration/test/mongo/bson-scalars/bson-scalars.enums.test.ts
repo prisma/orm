@@ -29,10 +29,10 @@ describe('Mongo enum fields', () => {
 
         await db.authors.create({ karma: 2n, balance: '2', role: 'admin' });
         await expect(
-          db.authors.where({ karma: 2n }).update({ role: untypedRole('ADMIN') }),
+          db.authors.where({ karma: 2n }).updateFirst({ role: untypedRole('ADMIN') }),
         ).rejects.toMatchObject(refusal);
         await expect(
-          db.authors.where({ karma: 2n }).update((u) => [u.role.set(untypedRole('ADMIN'))]),
+          db.authors.where({ karma: 2n }).updateFirst((u) => [u.role.set(untypedRole('ADMIN'))]),
         ).rejects.toMatchObject(refusal);
 
         expect(await mongoDb.collection('authors').distinct('role')).toEqual(['admin']);

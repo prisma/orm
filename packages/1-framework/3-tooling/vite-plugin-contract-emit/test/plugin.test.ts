@@ -246,6 +246,21 @@ describe('prismaVitePlugin', () => {
   });
 
   describe('configureServer', () => {
+    it('emits without updating the snapshot of the contract, which is outside its output folder', async () => {
+      const plugin = prismaVitePlugin('prisma.config.ts', { logLevel: 'silent' });
+      const configResolved = plugin.configResolved as unknown as (config: { root: string }) => void;
+      configResolved({ root: '/project' });
+      const configureServer = plugin.configureServer as unknown as (
+        server: ReturnType<typeof createMockServer>,
+      ) => Promise<void>;
+
+      await configureServer(createMockServer());
+
+      expect(mockedExecuteContractEmit).toHaveBeenCalledWith(
+        expect.objectContaining({ updateSnapshotProfile: false }),
+      );
+    });
+
     it('registers file watchers from the config module graph when provider omits inputs', async () => {
       mockedLoadConfig.mockResolvedValue(
         createLoadedConfig({

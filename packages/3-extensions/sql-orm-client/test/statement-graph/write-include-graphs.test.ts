@@ -64,7 +64,7 @@ describe('writes that return rows with includes, one query per relation', () => 
       `);
     });
 
-    it('update() reads the posts of the row the Update returns', () => {
+    it('updateFirst() reads the posts of the row the Update returns', () => {
       expect(
         asRun(updateFirstGraph(usersWithPosts(context), { email: 'a@b.c' })),
       ).toMatchInlineSnapshot(`
@@ -96,7 +96,7 @@ describe('writes that return rows with includes, one query per relation', () => 
       `);
     });
 
-    it('delete() reads the posts before the Delete', () => {
+    it('deleteFirst() reads the posts before the Delete', () => {
       expect(asRun(deleteFirstGraph(usersWithPosts(context)))).toMatchInlineSnapshot(`
         "n1 Find users where name = 'Ada' limit 1
         n2 FindRelated posts by (id) <- Rows n1
@@ -134,7 +134,7 @@ describe('writes that return rows with includes, one query per relation', () => 
       `);
     });
 
-    it('update() reads its row back after the Update, then its posts', () => {
+    it('updateFirst() reads its row back after the Update, then its posts', () => {
       expect(
         asRun(updateFirstGraph(usersWithPosts(context), { email: 'a@b.c' })),
       ).toMatchInlineSnapshot(`

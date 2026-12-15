@@ -81,7 +81,7 @@ import {
 import { displayPath, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { promptPlanQuestions } from '../plan-question-prompt';
-import { reportPrismaSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
@@ -513,10 +513,13 @@ export function createDbUpdateCommand(
             ...cliInvocation(ctx, args.flags.db),
             rerunArgs: rerunFlags(args.flags),
             statementArgs,
+            ...ifDefined('targetArgument', args.flags.to),
+            ...ifDefined('targetRef', destination?.ref?.name),
+            ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
-          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
           onUnreadableOrigin: ({ path, reason }) =>
             ctx.report({
               kind: 'message',

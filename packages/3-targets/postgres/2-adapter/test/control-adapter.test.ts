@@ -7,8 +7,8 @@ import {
   SqlIndexIR,
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import type {
   PostgresDatabaseSchemaNode,
   PostgresTableSchemaNode,
@@ -2403,7 +2403,7 @@ describe('PostgresControlAdapter', () => {
       const { driver } = configDriver({ policiesColumn: false, earlierRelease: true });
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
-        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       });
     });
 
@@ -2456,7 +2456,7 @@ describe('PostgresControlAdapter', () => {
     });
   });
 
-  describe("the Prisma space's own row", () => {
+  describe("the Prisma contract space's own row", () => {
     const signatureColumns = ['space', 'core_hash', 'profile_hash', 'invariants'];
 
     it('is read through the columns every release of Prisma 8 reads it through, and no others', async () => {

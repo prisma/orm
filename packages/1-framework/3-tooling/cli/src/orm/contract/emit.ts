@@ -2,10 +2,12 @@ import { ormConfigSection } from '@internal/config-loader';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
-import { ok } from '@prisma/cli-engine/protocol';
+import { type Diagnostic, ok } from '@prisma/cli-engine/protocol';
 import { dirname, relative, resolve } from 'pathe';
 import { executeContractEmit as executeContractEmitOperation } from '../../control-api/operations/contract-emit';
 import { sourceWarningDiagnostic } from '../../control-api/operations/load-contract-source';
+import type { RewrittenSnapshot, SnapshotLeftAlone } from '../../control-api/types';
+import { chooseAction } from '../../utils/next-actions';
 import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { controlProgressReporter } from '../progress';
@@ -18,6 +20,7 @@ interface EmitDocument {
   readonly outDir: string;
   readonly files: { readonly json: string; readonly dts: string };
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
+  readonly rewrittenSnapshot?: RewrittenSnapshot;
   readonly timings: { readonly total: number };
 }
 
@@ -36,6 +39,55 @@ function hashRows(document: EmitDocument): Block {
           ]),
       { label: 'profileHash', value: [{ text: document.profileHash, tone: 'identifier' }] },
     ],
+  };
+}
+
+function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Block[] {
+  return [
+    {
+      kind: 'summary',
+      status: 'ok',
+      text: 'Updated the required capabilities and profile hash in the snapshot of this contract. Commit it: db migrate --to <ref> signs databases with it.',
+    },
+    {
+      kind: 'fields',
+      rows: [
+        { label: 'snapshot', value: relative(cwd, snapshot.dir) },
+        {
+          label: 'old profileHash',
+          value: [{ text: snapshot.previousProfileHash, tone: 'identifier' }],
+        },
+      ],
+    },
+  ];
+}
+
+const BRING_SNAPSHOT_UP_TO_DATE =
+  "Bring the snapshot to this release's form, with the upgrade guide's steps for the release it was written by, or restore it from version control, then run contract emit again.";
+const RESTORE_SNAPSHOT = 'Restore the snapshot from version control, then run contract emit again.';
+
+function snapshotRepair(kind: SnapshotLeftAlone['kind']): string {
+  switch (kind) {
+    case 'no-profile':
+    case 'fails-validation':
+      return BRING_SNAPSHOT_UP_TO_DATE;
+    default:
+      return RESTORE_SNAPSHOT;
+  }
+}
+
+function snapshotLeftAloneWarning(left: SnapshotLeftAlone, cwd: string): Diagnostic {
+  const snapshot = relative(cwd, left.dir);
+  const readers = left.refusedByReaders
+    ? 'Commands that read the snapshot, such as db migrate --to <ref>, refuse it.'
+    : 'Commands that read the snapshot, such as db migrate --to <ref>, read it as it is and sign new databases with its profile, not the emitted one.';
+  return {
+    code: 'MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED',
+    severity: 'warn',
+    summary: `contract emit did not give the snapshot ${snapshot} the emitted required capabilities and profile hash`,
+    why: `${left.reason} ${readers}`,
+    nextActions: [chooseAction(snapshotRepair(left.kind))],
+    meta: { snapshot, kind: left.kind, reason: left.reason },
   };
 }
 
@@ -68,12 +120,18 @@ function emitPresentations(inputs: {
               })),
             },
           ]),
+      ...(document.rewrittenSnapshot === undefined
+        ? []
+        : rewrittenSnapshotBlocks(document.rewrittenSnapshot, cwd)),
     ],
     stdout: () =>
       valueLines([
         relative(cwd, document.files.json),
         relative(cwd, document.files.dts),
         ...document.pinnedFiles.map(({ path }) => relative(cwd, path)),
+        ...(document.rewrittenSnapshot === undefined
+          ? []
+          : [relative(cwd, document.rewrittenSnapshot.dir)]),
       ]),
     json: () => document,
   };
@@ -92,7 +150,9 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         'contract.json and contract.d.ts. The contract.json contains the canonical\n' +
         'contract structure, and contract.d.ts provides TypeScript types for\n' +
         'type-safe query building. Without --output-path, it also writes each\n' +
-        "composed extension pack's pinned files under migrations/<space-id>/.\n" +
+        "composed extension pack's pinned files under migrations/<space-id>/,\n" +
+        "and gives the snapshot of this contract this contract's required\n" +
+        'capabilities and profile hash when it holds others.\n' +
         'Offline — does not consult the database.',
       examples: [
         'contract emit',
@@ -119,12 +179,18 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         cwd: ctx.cwd,
         onProgress: controlProgressReporter(ctx.report),
         signal: ctx.signal,
+        updateSnapshotProfile: true,
         ...ifDefined('outputPath', outputPath),
       });
 
-      const diagnostics = (result.sourceWarnings ?? []).flatMap(
-        (warning) => sourceWarningDiagnostic(warning, ctx.cwd) ?? [],
-      );
+      const diagnostics = [
+        ...(result.sourceWarnings ?? []).flatMap(
+          (warning) => sourceWarningDiagnostic(warning, ctx.cwd) ?? [],
+        ),
+        ...(result.snapshotLeftAlone === undefined
+          ? []
+          : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
+      ];
       if (result.validationWarning !== undefined) {
         ctx.report({ kind: 'message', severity: 'warn', text: result.validationWarning });
       }
@@ -137,6 +203,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         outDir: dirname(result.files.json),
         files: result.files,
         pinnedFiles: result.pinnedFiles,
+        ...ifDefined('rewrittenSnapshot', result.rewrittenSnapshot),
         timings: { total: Date.now() - startedAt },
       };
       ctx.report({

@@ -7,9 +7,15 @@ import sql from '@internal/family-sql/control';
 import {
   APP_SPACE_ID,
   createControlStack,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import sqliteTarget from '@internal/target-sqlite/control';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -28,6 +34,7 @@ const familyInstance = sql.create(
 const firstContract = familyInstance.deserializeContract(
   sqliteTarget.contractSerializer.serializeContract(
     defineContract({
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       models: {
         User: model('User', { fields: { id: field.column(integerNumberColumn).id() } }).sql({
           table: 'user',
@@ -40,6 +47,7 @@ const firstContract = familyInstance.deserializeContract(
 const secondContract = familyInstance.deserializeContract(
   sqliteTarget.contractSerializer.serializeContract(
     defineContract({
+      requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       models: {
         User: model('User', {
           fields: {
@@ -97,7 +105,7 @@ describe('family instance signSpaces on SQLite', () => {
       const signatures = await familyInstance.readAllSignatures({ driver });
       expect(
         [...signatures]
-          .filter(([space]) => space !== PRISMA_SPACE_ID)
+          .filter(([space]) => space !== PRISMA_CONTRACT_SPACE_ID)
           .map(([space, signature]) => [space, signature.storageHash]),
       ).toEqual([[APP_SPACE_ID, firstContract.storage.storageHash]]);
       expect(secondContract.storage.storageHash).not.toBe(firstContract.storage.storageHash);

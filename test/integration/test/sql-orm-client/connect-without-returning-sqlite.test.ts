@@ -1,13 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { sqliteAdapterCapabilities } from '@internal/adapter-sqlite/adapter';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { orm } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
+import {
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import sqliteTarget from '@internal/target-sqlite/runtime';
@@ -35,7 +38,9 @@ const schema = `
 
 const adapterWithoutReturning = {
   ...sqliteAdapter,
-  capabilities: sqliteAdapterCapabilities.filter((capability) => capability !== 'db.returning'),
+  capabilities: [...sqlite3_38, ...sqliteDriverCapabilities].filter(
+    (capability) => capability !== 'db.returning',
+  ),
 };
 
 type Db = ReturnType<typeof orm<Contract>>[typeof UNBOUND_NAMESPACE_ID];
@@ -79,13 +84,13 @@ describe('integration/nested create with onConflict connect through variant() wi
   it('refuses a colliding row of another variant and leaves it unlinked, and links a colliding row of the variant', async () => {
     await withDatabase(async (db, tasks) => {
       const wrong = await rejectionShape(
-        db.User.where({ id: 1 }).update({
+        db.User.where({ id: 1 }).updateFirst({
           tasks: (task) =>
             task.variant('bug').create({ id: 1, title: 'Clash' }, { onConflict: 'connect' }),
         }),
       );
       const unchanged = tasks();
-      const linked = await db.User.where({ id: 1 }).update({
+      const linked = await db.User.where({ id: 1 }).updateFirst({
         tasks: (task) =>
           task.variant('bug').create({ id: 2, title: 'Clash' }, { onConflict: 'connect' }),
       });

@@ -109,5 +109,5 @@ test('a filtered collection stays filtered after each method', () => {
   expectTypeOf(filtered.forNoKeyUpdate()).toEqualTypeOf<Filtered<PostCollection>>();
   expectTypeOf(filtered.forShare()).toEqualTypeOf<Filtered<PostCollection>>();
   expectTypeOf(filtered.forKeyShare()).toEqualTypeOf<Filtered<PostCollection>>();
-  filtered.forUpdate().update({ title: 'x' });
+  filtered.forUpdate().updateFirst({ title: 'x' });
 });

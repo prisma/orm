@@ -16,21 +16,19 @@ import {
   assembleGeneratorFunctions,
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
-  unionCapabilityKeys,
 } from '@internal/framework-components/components';
-import { sqlColumnLength } from '@internal/sql-contract/data-type';
-import {
-  providesEntityHandleLowering,
-  type ResolvedEntityHandleRef,
-  type ResolvedPackEntityHandle,
+import type {
+  ResolvedEntityHandleRef,
+  ResolvedPackEntityHandle,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
-import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
 import {
   isSqlExpression,
+  providesEntityHandleLowering,
   readSqlExpression,
-  requireSqlExpression,
-  SqlExpression,
-} from '@internal/sql-contract/sql-expression';
+  sqlColumnLength,
+} from '@internal/sql-contract/family-wiring';
+import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
+import { requireSqlExpression, SqlExpression } from '@internal/sql-contract/sql-expression';
 import type { AuthoredStorageTypeInstance } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -1424,15 +1422,6 @@ function lowerPackEntityHandles(
   return pack;
 }
 
-function requiredCapabilitiesOf(
-  definition: LoweringInput,
-): ContractDefinition['requiredCapabilities'] {
-  const { adapter, requiredCapabilities } = definition;
-  if (adapter?.capabilities === undefined) return requiredCapabilities;
-  if (requiredCapabilities === undefined) return adapter.capabilities;
-  return unionCapabilityKeys(requiredCapabilities, adapter.capabilities);
-}
-
 export function buildContractDefinition(definition: LoweringInput): ContractDefinition {
   refuseTypesKey(definition, 'buildContractDefinition');
   const collection = collectRuntimeModelSpecs(definition);
@@ -1455,7 +1444,7 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
     target: definition.target,
     ...ifDefined('defaultControlPolicy', definition.defaultControlPolicy),
     ...(definition.extensions ? { extensions: definition.extensions } : {}),
-    ...ifDefined('requiredCapabilities', requiredCapabilitiesOf(definition)),
+    ...ifDefined('requiredCapabilities', definition.requiredCapabilities),
     ...(definition.storageHash ? { storageHash: definition.storageHash } : {}),
     ...(definition.foreignKeyDefaults ? { foreignKeyDefaults: definition.foreignKeyDefaults } : {}),
     ...(Object.keys(collection.databaseTypes).length > 0

@@ -2,6 +2,8 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/test.ts',
+    'src/exports/family-wiring.ts',
     'src/exports/authored-check-naming.ts',
     'src/exports/check-expressions.ts',
     'src/exports/codec-json-type.ts',
@@ -12,6 +14,8 @@ export default defineConfig({
     'src/exports/foreign-key-materialization.ts',
     'src/exports/index-naming.ts',
     'src/exports/referential-action-sql.ts',
+    'src/exports/required-capabilities.ts',
+    'src/exports/refused-value.ts',
     'src/exports/resolve-storage-table.ts',
     'src/exports/types.ts',
     'src/exports/validators.ts',

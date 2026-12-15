@@ -120,10 +120,10 @@ describe('client.fragment', () => {
     expectTypeOf(plain.Post.with(liveNewestFirst)).toEqualTypeOf<
       Ordered<Filtered<typeof plain.Post>>
     >();
-    plain.Post.with(notDeleted).update({ title: 'x' });
+    plain.Post.with(notDeleted).updateFirst({ title: 'x' });
     plain.Post.with(deletedLast).cursor({ id: 1 });
     // @ts-expect-error the body applied no filter, so update is refused
-    plain.Post.with(deletedLast).update({ title: 'x' });
+    plain.Post.with(deletedLast).updateFirst({ title: 'x' });
     // @ts-expect-error the body applied no order, so cursor is refused
     plain.Post.with(notDeleted).cursor({ id: 1 });
   });

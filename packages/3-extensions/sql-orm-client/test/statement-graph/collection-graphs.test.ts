@@ -217,7 +217,7 @@ describe('updateFirstGraph', () => {
       expect.objectContaining({
         code: 'ORM.ROW_IDENTITY_MISSING',
         message:
-          'update() on model "User" requires the table to have a primary key or unique constraint',
+          'updateFirst() on model "User" requires the table to have a primary key or unique constraint',
         meta: { model: 'User', table: 'no_such_table' },
       }),
     );
@@ -360,20 +360,20 @@ describe('updateFirstGraph and deleteFirstGraph by key', () => {
   });
 
   describe.each(notByKey)('with $name', ({ target: unkeyed }) => {
-    it('keeps the Find of the first row for update()', () => {
+    it('keeps the Find of the first row for updateFirst()', () => {
       expect(printAsRun(updateFirstGraph(unkeyed, { name: 'Grace' }))).toMatch(
         /^n1 Find .* limit 1( offset 1)?\nn2 Update \S+ set name = 'Grace' <- FilterData n1/,
       );
     });
 
-    it('keeps the Find of the first row for delete()', () => {
+    it('keeps the Find of the first row for deleteFirst()', () => {
       expect(printAsRun(deleteFirstGraph(unkeyed))).toMatch(
         /^n1 Find .* limit 1( offset 1)?\nn2 Delete \S+ <- FilterData n1/,
       );
     });
   });
 
-  it('keeps a Find without a limit and a Delete by key for delete() with includes, and returns the found row the Delete removed', () => {
+  it('keeps a Find without a limit and a Delete by key for deleteFirst() with includes, and returns the found row the Delete removed', () => {
     const graph = deleteFirstGraph(targetOf(allUsers.where({ id: 1 }).include('posts').state));
 
     expect(printAsRun(graph)).toBe(

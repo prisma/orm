@@ -31,7 +31,7 @@ const alice = await db.orm.public.User.first({ id: 1 }, (m) =>
 );
 
 // The write carries its invalidation, which runs once the write has committed.
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (m) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (m) =>
   m.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 

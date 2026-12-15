@@ -1,11 +1,13 @@
 import type { Contract } from '@internal/contract/types';
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
-import sql, {
-  createMigrationPlan,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
-import type { MigrationPlan, MigrationRunnerResult } from '@internal/framework-components/control';
+import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
+import {
+  isPrismaContractSpace,
+  type MigrationPlan,
+  type MigrationRunnerResult,
+} from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import mysql, { type MysqlPlanTargetDetails } from '@internal/target-mysql/control';
@@ -13,7 +15,11 @@ import { acquireSignatureLock, releaseSignatureLock } from '@internal/target-mys
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  mysql8_4,
+  mysqlDriver as mysqlDriverCapabilities,
+} from '../../src/exports/contract-builder';
 import { emitFixture } from '../emit';
 import { exampleTablesDdl, frameworkComponents, loadExampleContract } from '../example-contract';
 import {
@@ -25,7 +31,13 @@ import {
   contractWithScalarTypes,
   contractWithUnindexedForeignKey,
 } from './contracts';
-import { controlStack, createAdapter, EVERY_CLASS, operationSql } from './planner-harness';
+import {
+  applyPrismaContractSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+  operationSql,
+} from './planner-harness';
 
 /** A plan for `contract` whose one operation fails when it runs, before it changes anything. */
 function failingPlan(contract: Contract<SqlStorage>): MigrationPlan {
@@ -52,13 +64,16 @@ function failingPlan(contract: Contract<SqlStorage>): MigrationPlan {
 }
 
 function auditContract() {
-  return defineContract({}, ({ field, model, type }) => ({
-    models: {
-      AuditLog: model('AuditLog', {
-        fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
-      }),
-    },
-  }));
+  return defineContract(
+    { requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities] },
+    ({ field, model, type }) => ({
+      models: {
+        AuditLog: model('AuditLog', {
+          fields: { id: field.column(type.Int()).id(), action: field.column(type.String()) },
+        }),
+      },
+    }),
+  );
 }
 
 async function withDriver<T>(
@@ -67,7 +82,9 @@ async function withDriver<T>(
 ): Promise<T> {
   const driver = await mysqlDriver.create(url);
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaContractSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }
@@ -148,10 +165,13 @@ function apply(
   });
 }
 
+/** The signature of each space but the `_prisma` space, which every test brings up to date first. */
 async function signatureHashes(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
   const signatures = await family.readAllSignatures({ driver });
   return Object.fromEntries(
-    [...signatures].map(([space, signature]) => [space, signature.storageHash]),
+    [...signatures]
+      .filter(([space]) => !isPrismaContractSpace(space))
+      .map(([space, signature]) => [space, signature.storageHash]),
   );
 }
 
@@ -367,7 +387,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
     },
   );
 
-  it('signs a database made by hand, creating the signature table first', async () => {
+  it("signs a database made by hand, once the _prisma space has created Prisma's own tables", async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         for (const statement of exampleTablesDdl) await driver.query(statement);

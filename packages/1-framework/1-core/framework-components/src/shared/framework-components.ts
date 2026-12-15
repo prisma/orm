@@ -13,13 +13,6 @@ export interface ComponentMetadata {
   /** Component version (semver) */
   readonly version: string;
 
-  /**
-   * The keys of the capabilities this component provides, such as `conn.interactiveTransactions`.
-   *
-   * Emit merges the target's and the adapter's keys into the contract's `requiredCapabilities`; extensions declare none. An adapter that declares keys here exposes the same keys at run time as `profile.capabilities`.
-   */
-  readonly capabilities?: readonly string[];
-
   /** Type imports for contract.d.ts generation */
   readonly types?: {
     readonly codecTypes?: {
@@ -256,25 +249,10 @@ export type TargetPackRef<
   readonly displayName?: string;
 };
 
-export type AdapterPackRef<
-  TFamilyId extends string = string,
-  TTargetId extends string = string,
-> = PackRefBase<'adapter', TFamilyId> & {
-  readonly targetId: TTargetId;
-};
-
 export type ExtensionPackRef<
   TFamilyId extends string = string,
   TTargetId extends string = string,
 > = PackRefBase<'extension', TFamilyId> & {
-  readonly targetId: TTargetId;
-  readonly capabilities?: never;
-};
-
-export type DriverPackRef<
-  TFamilyId extends string = string,
-  TTargetId extends string = string,
-> = PackRefBase<'driver', TFamilyId> & {
   readonly targetId: TTargetId;
 };
 
@@ -382,8 +360,6 @@ export interface ExtensionDescriptor<TFamilyId extends string, TTargetId extends
 
   /** The target this extension is designed for */
   readonly targetId: TTargetId;
-
-  readonly capabilities?: never;
 }
 
 /** Components bound to a specific family+target combination. */

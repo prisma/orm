@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import type { Adapter, LoweredStatement, SelectAst } from '../src/exports/ast';
 import type { ExecutionContext } from '../src/exports/query-lane-context';
 
@@ -48,7 +48,7 @@ export function createTestContext<TContract extends Contract<SqlStorage>>(
       resolve: () => undefined,
       values: function* () {},
     },
-    queryOperations: createSqlOperationRegistry(),
+    queryOperations: createSqlOperationRegistry().settle([], 'postgres'),
     applyMutationDefaults: () => [],
   };
 }

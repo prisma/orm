@@ -87,7 +87,7 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
   );
 
   it(
-    'update() affects only one row even when where() matches several',
+    'updateFirst() affects only one row even when where() matches several',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -98,7 +98,7 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
           { id: 3, name: 'Fresh', email: 'c@example.com' },
         ]);
 
-        const returned = await users.where({ name: 'Stale' }).update({ name: 'Updated' });
+        const returned = await users.where({ name: 'Stale' }).updateFirst({ name: 'Updated' });
 
         expect(returned).not.toBeNull();
         expect(returned?.name).toBe('Updated');
@@ -202,7 +202,7 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
   );
 
   it(
-    'update() with include() and select() keeps selected scalars and relation rows',
+    'updateFirst() with include() and select() keeps selected scalars and relation rows',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -218,7 +218,7 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
           .where({ id: 1 })
           .select('name')
           .include('posts', (posts) => posts.orderBy((post) => post.id.asc()))
-          .update({ name: 'Alice Updated' });
+          .updateFirst({ name: 'Alice Updated' });
         expectPerRelationStatements(runtime, strategy, 2);
 
         expect(updated).toEqual({
@@ -234,7 +234,7 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
   );
 
   it(
-    'update() finalizes its UPDATE committed once, after its transaction commits',
+    'updateFirst() finalizes its UPDATE committed once, after its transaction commits',
     async () => {
       const events: Array<{ readonly hook: string; readonly sql: string; readonly scope: string }> =
         [];
@@ -264,7 +264,7 @@ describe.each(includeStrategies)('integration/update (%s)', (strategy) => {
           await seedUsers(runtime, [{ id: 1, name: 'Stale', email: 'a@example.com' }]);
           events.length = 0;
 
-          await users.where({ name: 'Stale' }).update({ name: 'Updated' });
+          await users.where({ name: 'Stale' }).updateFirst({ name: 'Updated' });
 
           const updateEvents = events.filter((event) =>
             event.sql.toLowerCase().startsWith('update'),

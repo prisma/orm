@@ -219,7 +219,7 @@ describe('init scaffold', () => {
     );
 
     it(
-      'leaves a deno project without a package.json',
+      'writes a package.json beside a deno.json, since Prisma does not support Deno',
       async () => {
         writeFileSync(join(projectDir, 'deno.json'), '{}\n', 'utf-8');
 
@@ -227,7 +227,7 @@ describe('init scaffold', () => {
 
         expect(run.exitCode).toBe(0);
         expect(run.presented?.data).toMatchObject({
-          filesWritten: expect.not.arrayContaining(['package.json']),
+          filesWritten: expect.arrayContaining(['package.json']),
         });
       },
       timeouts.coldTransformImport,

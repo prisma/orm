@@ -13,14 +13,15 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
 
 export const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/stored-files-format-version/app/scripts/stored-files-format-version/stored-files-format-version.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/stored-files-format-version/stored-files-format-version.ts',
   extension:
-    'upgrade-instructions/pending/stored-files-format-version/extension/scripts/stored-files-format-version/stored-files-format-version.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/stored-files-format-version/stored-files-format-version.ts',
 } as const;
 
 export const GUIDE_PATHS = {
-  app: 'upgrade-instructions/pending/stored-files-format-version/app/instructions.md',
-  extension: 'upgrade-instructions/pending/stored-files-format-version/extension/instructions.md',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
+  extension:
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
 } as const;
 
 export type Audience = keyof typeof SCRIPT_PATHS;

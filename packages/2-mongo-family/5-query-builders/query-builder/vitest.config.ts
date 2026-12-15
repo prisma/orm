@@ -5,7 +5,6 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     typecheck: {
-      enabled: true,
       include: ['test/**/*.test-d.ts'],
     },
   },

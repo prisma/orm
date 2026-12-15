@@ -1,16 +1,16 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import type { CodecControlHooks, SqlMigrationPlanOperation } from '@internal/family-sql/control';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, type OpFactoryCall } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageColumn, type StorageTable } from '@internal/sql-contract/types';
-import {
-  createPostgresBuiltinCodecLookup,
-  postgresCodecDescriptorRegistry,
-} from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
+import {
+  createPostgresBuiltinDataTypeLookup,
+  postgresCodecDescriptorRegistry,
+} from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,

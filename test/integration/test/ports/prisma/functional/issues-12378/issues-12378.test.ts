@@ -39,7 +39,7 @@ describe('ports/prisma/functional/issues-12378', () => {
 
         const userAsBob = await db.public.User.select('id', 'email', 'name')
           .where({ id: user.id })
-          .update({ name: 'Bob' });
+          .updateFirst({ name: 'Bob' });
         expect(userAsBob).not.toBeNull();
         expect(userAsBob!.email).toBe('user@example.com');
         expect(userAsBob!.name).toBe('Bob');

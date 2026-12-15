@@ -10,7 +10,7 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 //
 // Prisma 8 has no read-side count(), so the "row is gone" post-condition is
 // verified faithfully by re-reading the row: `.where({ id }).first()` returns null.
-// The subject under test is delete(), not count().
+// The subject under test is deleteFirst(), not count().
 //
 // This suite is not matrix-parameterised upstream (content is always set), so this
 // port uses the required-content root.
@@ -34,7 +34,7 @@ describe('ports/prisma/functional/composites/object/delete', () => {
           },
         });
 
-        await db.comments_required.where({ id }).delete();
+        await db.comments_required.where({ id }).deleteFirst();
 
         const stillThere = await db.comments_required.where({ id }).first();
         expect(stillThere).toBeNull();

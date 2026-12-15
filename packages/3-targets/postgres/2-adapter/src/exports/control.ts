@@ -1,15 +1,12 @@
 import type { SqlControlAdapterDescriptor } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
-import { assemblePostgresCodecRegistry } from '@internal/target-postgres/codecs';
-import { escapeLiteral, qualifyName, quoteIdentifier } from '@internal/target-postgres/sql-utils';
+import { assemblePostgresCodecRegistry } from '@internal/target-postgres/codec-registry';
 import { PostgresControlAdapter } from '../core/control-adapter';
 import { postgresAdapterDescriptorMeta } from '../core/descriptor-meta';
 import { createPostgresDefaultFunctionRegistry } from '../core/migrations/control-mutation-defaults';
 
 const postgresAdapterDescriptor: SqlControlAdapterDescriptor<'postgres'> = {
   ...postgresAdapterDescriptorMeta,
-  // The control adapter migrates the database, so it declares none; a contract requires capabilities only through the author's `requiredCapabilities` list.
-  capabilities: [],
   authoring: {
     valueObjectStorageType: 'Jsonb',
   },
@@ -33,10 +30,3 @@ const postgresAdapterDescriptor: SqlControlAdapterDescriptor<'postgres'> = {
 };
 
 export default postgresAdapterDescriptor;
-
-export {
-  createPostgresBuiltinCodecLookup,
-  createPostgresCodecRegistryWithBuiltins,
-} from '@internal/target-postgres/codecs';
-export { PostgresControlAdapter } from '../core/control-adapter';
-export { escapeLiteral, qualifyName, quoteIdentifier };

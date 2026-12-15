@@ -61,8 +61,8 @@ SQLITE_PATH=./demo.db pnpm start -- aggregate-precision
 | `post-tags` | ORM | `db.Post.include('tags', …)` — N:M include through the junction |
 | `tag-posts` | ORM | `db.Tag.include('posts', …)` — the same junction, reverse direction |
 | `posts-with-tag-some/none/every` | ORM | `db.Post.where((p) => p.tags.some/none/every(…))` — EXISTS through the junction |
-| `connect-post-tags` | ORM | `db.Post.update({ tags: (t) => t.connect([…]) })` — junction INSERT |
-| `disconnect-post-tags` | ORM | `db.Post.update({ tags: (t) => t.disconnect([…]) })` — junction DELETE |
+| `connect-post-tags` | ORM | `db.Post.updateFirst({ tags: (t) => t.connect([…]) })` — junction INSERT |
+| `disconnect-post-tags` | ORM | `db.Post.updateFirst({ tags: (t) => t.disconnect([…]) })` — junction DELETE |
 | `create-post-with-tags` | ORM | `db.Post.create({ …, tags: (t) => t.create([…]) })` — insert targets + links |
 | `create-post-connect-tags` | ORM | `db.Post.create({ …, tags: (t) => t.connect([…]) })` — connect in the create flow |
 | `integer-representations` | ORM | `db.Post.select('viewCount', 'impressionCount')` — `BigInt(as: number)` beside `BigInt` |

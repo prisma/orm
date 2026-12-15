@@ -429,7 +429,7 @@ withTempDir(({ createTempDir }) => {
                     )
                   : expect.stringMatching(
                       new RegExp(
-                        `cannot keep this data\\. Plan the change with \`[^\`]+ migration plan --from db\`, add an operation that updates those rows to fit check "user_address_shape_[0-9a-f]{8}" to the migration\\.ts it writes, after the operation that drops check "${oldCheck}"`,
+                        `cannot keep this data\\. Plan the change with \`[^\`]+ migration plan --from db\`; then add an operation that updates those rows to fit check "user_address_shape_[0-9a-f]{8}" to the migration\\.ts that plan writes, after the operation that drops check "${oldCheck}"`,
                       ),
                     ),
             },

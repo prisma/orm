@@ -120,7 +120,7 @@ describe('SQL storage validators accept control', () => {
   });
 
   it('rejects a column carrying a non-ControlPolicy string', () => {
-    expect(() => validateStorage(storageWithColumn('bogus'))).toThrow();
+    expect(() => validateStorage(storageWithColumn('bogus'))).toThrow(/bogus/);
   });
 
   it('accepts a table carrying control', () => {
@@ -128,7 +128,7 @@ describe('SQL storage validators accept control', () => {
   });
 
   it('rejects a table carrying a non-ControlPolicy string', () => {
-    expect(() => validateStorage(storageWithTable('bogus'))).toThrow();
+    expect(() => validateStorage(storageWithTable('bogus'))).toThrow(/bogus/);
   });
 });
 
@@ -140,6 +140,7 @@ describe('SQL contract schema defaultControlPolicy', () => {
   });
 
   it('rejects a contract carrying a non-ControlPolicy defaultControlPolicy', () => {
-    expect(schema(minimalContract('bogus')) instanceof type.errors).toBe(true);
+    const result = schema(minimalContract('bogus'));
+    expect(result instanceof type.errors ? result.summary : 'accepted').toMatch(/bogus/);
   });
 });

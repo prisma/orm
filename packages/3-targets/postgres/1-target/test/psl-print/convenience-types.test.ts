@@ -75,10 +75,15 @@ describe('contract print writes a scalar column as the convenience type it becom
     [scalar('pg/numeric', 'pg/unboundedint@1'), 'BigInt(storage: numeric)'],
     [scalar('pg/float8', 'pg/float8@1'), 'Float'],
     [scalar('pg/float4', 'pg/float4@1'), 'Float(storage: float4)'],
-    [scalar('pg/numeric', 'pg/numeric@1'), 'Decimal'],
+    [scalar('pg/numeric', 'pg/numeric-bignumber@1'), 'Decimal'],
+    [
+      scalar('pg/numeric', 'pg/numeric-bignumber@1', { precision: 10, scale: 2 }),
+      'Decimal(precision: 10, scale: 2)',
+    ],
+    [scalar('pg/numeric', 'pg/numeric@1'), 'Decimal(as: string)'],
     [
       scalar('pg/numeric', 'pg/numeric@1', { precision: 10, scale: 2 }),
-      'Decimal(precision: 10, scale: 2)',
+      'Decimal(as: string, precision: 10, scale: 2)',
     ],
     [scalar('pg/text', 'pg/text@1'), 'String'],
     [scalar('pg/varchar', 'sql/varchar@1'), 'String(storage: varchar)'],

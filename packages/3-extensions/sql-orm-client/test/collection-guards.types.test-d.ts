@@ -11,13 +11,13 @@ const Post = db.Post;
 describe('writes need a filter', () => {
   test('refused on the class root', () => {
     // @ts-expect-error update needs a where
-    Post.update({ title: 'x' });
+    Post.updateFirst({ title: 'x' });
     // @ts-expect-error updateAll needs a where
     Post.updateAll({ title: 'x' });
     // @ts-expect-error updateAndCount needs a where
     Post.updateAndCount({ title: 'x' });
     // @ts-expect-error delete needs a where
-    Post.delete();
+    Post.deleteFirst();
     // @ts-expect-error deleteAll needs a where
     Post.deleteAll();
     // @ts-expect-error deleteAndCount needs a where
@@ -26,34 +26,34 @@ describe('writes need a filter', () => {
 
   test('refused after a class method that only orders', () => {
     // @ts-expect-error update needs a where
-    Post.recent().update({ title: 'x' });
+    Post.recent().updateFirst({ title: 'x' });
     // @ts-expect-error deleteAll needs a where
     Post.recent().limit(1).deleteAll();
   });
 
   test('allowed after a class method that filters', () => {
     const posts = Post.published();
-    expectTypeOf(posts.update({ title: 'x' })).not.toBeAny();
+    expectTypeOf(posts.updateFirst({ title: 'x' })).not.toBeAny();
     expectTypeOf(posts.updateAll({ title: 'x' })).not.toBeAny();
     expectTypeOf(posts.updateAndCount({ title: 'x' })).not.toBeAny();
-    expectTypeOf(posts.delete()).not.toBeAny();
+    expectTypeOf(posts.deleteFirst()).not.toBeAny();
     expectTypeOf(posts.deleteAll()).not.toBeAny();
     expectTypeOf(posts.deleteAndCount()).not.toBeAny();
   });
 
   test('allowed after a filter followed by limit, include or select', () => {
-    expectTypeOf(Post.published().limit(1).delete()).not.toBeAny();
+    expectTypeOf(Post.published().limit(1).deleteFirst()).not.toBeAny();
     expectTypeOf(Post.published().include('author').deleteAll()).not.toBeAny();
-    expectTypeOf(Post.published().select('id').update({ title: 'x' })).not.toBeAny();
+    expectTypeOf(Post.published().select('id').updateFirst({ title: 'x' })).not.toBeAny();
   });
 
   test('the plain collection keeps its guards', () => {
     // @ts-expect-error update needs a where
-    plain.Post.update({ title: 'x' });
+    plain.Post.updateFirst({ title: 'x' });
     // @ts-expect-error delete needs a where
-    plain.Post.delete();
-    expectTypeOf(plain.Post.where((p) => p.id.eq(1)).update({ title: 'x' })).not.toBeAny();
-    expectTypeOf(plain.Post.where((p) => p.id.eq(1)).delete()).not.toBeAny();
+    plain.Post.deleteFirst();
+    expectTypeOf(plain.Post.where((p) => p.id.eq(1)).updateFirst({ title: 'x' })).not.toBeAny();
+    expectTypeOf(plain.Post.where((p) => p.id.eq(1)).deleteFirst()).not.toBeAny();
     expectTypeOf(plain.Post.where((p) => p.id.eq(1)).prepared).not.toBeAny();
   });
 });
@@ -70,8 +70,8 @@ describe('the row a write returns', () => {
 
   test('ReturnType of a write that needs a filter is the row', () => {
     expectTypeOf<Row>().toEqualTypeOf<PostRow>();
-    expectTypeOf<Awaited<ReturnType<PostCollection['update']>>>().toEqualTypeOf<Row | null>();
-    expectTypeOf<Awaited<ReturnType<PostCollection['delete']>>>().toEqualTypeOf<Row | null>();
+    expectTypeOf<Awaited<ReturnType<PostCollection['updateFirst']>>>().toEqualTypeOf<Row | null>();
+    expectTypeOf<Awaited<ReturnType<PostCollection['deleteFirst']>>>().toEqualTypeOf<Row | null>();
     expectTypeOf<ReturnType<PostCollection['updateAll']>>().toEqualTypeOf<
       AsyncIterableResult<Row>
     >();
@@ -82,8 +82,8 @@ describe('the row a write returns', () => {
 
   test('ReturnType of a write on a filtered collection is the row', () => {
     const posts = Post.published();
-    expectTypeOf<Awaited<ReturnType<typeof posts.update>>>().toEqualTypeOf<Row | null>();
-    expectTypeOf<Awaited<ReturnType<typeof posts.delete>>>().toEqualTypeOf<Row | null>();
+    expectTypeOf<Awaited<ReturnType<typeof posts.updateFirst>>>().toEqualTypeOf<Row | null>();
+    expectTypeOf<Awaited<ReturnType<typeof posts.deleteFirst>>>().toEqualTypeOf<Row | null>();
     expectTypeOf<ReturnType<typeof posts.updateAll>>().toEqualTypeOf<AsyncIterableResult<Row>>();
     expectTypeOf<ReturnType<typeof posts.deleteAll>>().toEqualTypeOf<AsyncIterableResult<Row>>();
   });
@@ -105,8 +105,8 @@ describe('the row a write returns', () => {
     const posts = Post.published().include('author');
     type AuthorRow = CollectionRowOf<typeof posts>;
     expectTypeOf<keyof AuthorRow>().toEqualTypeOf<keyof PostRow | 'author'>();
-    expectTypeOf(await posts.update({ title: 'x' })).toEqualTypeOf<AuthorRow | null>();
-    expectTypeOf(await posts.delete()).toEqualTypeOf<AuthorRow | null>();
+    expectTypeOf(await posts.updateFirst({ title: 'x' })).toEqualTypeOf<AuthorRow | null>();
+    expectTypeOf(await posts.deleteFirst()).toEqualTypeOf<AuthorRow | null>();
     expectTypeOf(await posts.updateAll({ title: 'x' }).toArray()).toEqualTypeOf<AuthorRow[]>();
     expectTypeOf(await posts.deleteAll().toArray()).toEqualTypeOf<AuthorRow[]>();
     expectTypeOf(
@@ -123,8 +123,8 @@ describe('the row a write returns', () => {
   test('after include, ReturnType of a write includes the relation', () => {
     const posts = Post.published().include('author');
     type AuthorRow = CollectionRowOf<typeof posts>;
-    expectTypeOf<Awaited<ReturnType<typeof posts.update>>>().toEqualTypeOf<AuthorRow | null>();
-    expectTypeOf<Awaited<ReturnType<typeof posts.delete>>>().toEqualTypeOf<AuthorRow | null>();
+    expectTypeOf<Awaited<ReturnType<typeof posts.updateFirst>>>().toEqualTypeOf<AuthorRow | null>();
+    expectTypeOf<Awaited<ReturnType<typeof posts.deleteFirst>>>().toEqualTypeOf<AuthorRow | null>();
     expectTypeOf<ReturnType<typeof posts.updateAll>>().toEqualTypeOf<
       AsyncIterableResult<AuthorRow>
     >();
@@ -135,7 +135,7 @@ describe('the row a write returns', () => {
 
   test('after select, a write returns the selected fields', async () => {
     const posts = Post.published().select('id');
-    expectTypeOf(await posts.update({ title: 'x' })).toEqualTypeOf<{ id: number } | null>();
+    expectTypeOf(await posts.updateFirst({ title: 'x' })).toEqualTypeOf<{ id: number } | null>();
     expectTypeOf(await posts.deleteAll().toArray()).toEqualTypeOf<{ id: number }[]>();
   });
 
@@ -143,7 +143,7 @@ describe('the row a write returns', () => {
     const posts = Post.published().include('author').select('id');
     type Selected = CollectionRowOf<typeof posts>;
     expectTypeOf<keyof Selected>().toEqualTypeOf<'id' | 'author'>();
-    expectTypeOf(await posts.update({ title: 'x' })).toEqualTypeOf<Selected | null>();
+    expectTypeOf(await posts.updateFirst({ title: 'x' })).toEqualTypeOf<Selected | null>();
     expectTypeOf(await posts.deleteAll().toArray()).toEqualTypeOf<Selected[]>();
   });
 });
@@ -152,7 +152,7 @@ describe('the select fallback overload', () => {
   test('on a union of differently flagged collections, refuses writes', () => {
     const posts = search ? Post.published() : Post.recent();
     // @ts-expect-error the fallback overload returns the root state, which has no filter
-    posts.select('id').update({ title: 'x' });
+    posts.select('id').updateFirst({ title: 'x' });
   });
 
   test('on a union, drops included relations from the row type', async () => {
@@ -213,8 +213,10 @@ describe('an Omit of a collection type keeps its methods', () => {
     expectTypeOf(await posts.where({ id: 1 }).updateAll({ title: 'x' }).toArray()).toEqualTypeOf<
       Row[]
     >();
-    expectTypeOf(await posts.where({ id: 1 }).update({ title: 'x' })).toEqualTypeOf<Row | null>();
-    expectTypeOf(await posts.where({ id: 1 }).delete()).toEqualTypeOf<Row | null>();
+    expectTypeOf(
+      await posts.where({ id: 1 }).updateFirst({ title: 'x' }),
+    ).toEqualTypeOf<Row | null>();
+    expectTypeOf(await posts.where({ id: 1 }).deleteFirst()).toEqualTypeOf<Row | null>();
   });
 
   test('writes on an Omit of a filtered collection', async () => {

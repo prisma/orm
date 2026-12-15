@@ -1,7 +1,7 @@
 import {
   EXPORTS,
   MEMBERS,
-} from '../../../../../upgrade-instructions/pending/contract-signature-names/app/scripts/contract-signature-names/contract-signature-names';
+} from '../../../../../skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names';
 
 const longestFirst = (names: readonly string[]): string =>
   [...names].sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0)).join('|');

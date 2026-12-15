@@ -30,6 +30,7 @@ import {
   PG_INTERVAL_CODEC_ID,
   PG_INTERVAL_STRING_CODEC_ID,
   PG_MONEY_CODEC_ID,
+  PG_NUMERIC_BIGNUMBER_CODEC_ID,
   PG_NUMERIC_CODEC_ID,
   PG_OID_CODEC_ID,
   PG_TEXT_ARRAY_CODEC_ID,
@@ -226,6 +227,11 @@ export const postgresAggregateDescriptors = [
     produces('sum', { kind: 'codec', codecId }, PG_FLOAT8_CODEC_ID),
   ),
   produces('sum', { kind: 'codec', codecId: PG_NUMERIC_CODEC_ID }, PG_NUMERIC_CODEC_ID),
+  produces(
+    'sum',
+    { kind: 'codec', codecId: PG_NUMERIC_BIGNUMBER_CODEC_ID },
+    PG_NUMERIC_BIGNUMBER_CODEC_ID,
+  ),
   // `sum` over the unbounded integer keeps its codec: the expression's SQL type is `numeric`, and a sum of integral values is integral, so the codec's integrality-checked `bigint` decode is the right reader for the total.
   produces('sum', { kind: 'codec', codecId: PG_UNBOUNDED_INT_CODEC_ID }, PG_UNBOUNDED_INT_CODEC_ID),
   produces('sum', { kind: 'codec', codecId: PG_MONEY_CODEC_ID }, PG_MONEY_CODEC_ID),
@@ -242,13 +248,18 @@ export const postgresAggregateDescriptors = [
   ...INTEGER_CODECS.map((codecId) =>
     producesVia('avg', { kind: 'codec', codecId }, PG_FLOAT8_CODEC_ID, avgCastToFloat8),
   ),
-  ...[...INTEGER_CODECS, PG_NUMERIC_CODEC_ID].map((codecId) =>
+  ...[...INTEGER_CODECS, PG_NUMERIC_CODEC_ID, PG_NUMERIC_BIGNUMBER_CODEC_ID].map((codecId) =>
     producesVia('avgDecimal', { kind: 'codec', codecId }, PG_NUMERIC_CODEC_ID, computedWith('avg')),
   ),
   ...[PG_FLOAT4_CODEC_ID, ...DOUBLE_PRECISION_CODECS].map((codecId) =>
     produces('avg', { kind: 'codec', codecId }, PG_FLOAT8_CODEC_ID),
   ),
   produces('avg', { kind: 'codec', codecId: PG_NUMERIC_CODEC_ID }, PG_NUMERIC_CODEC_ID),
+  produces(
+    'avg',
+    { kind: 'codec', codecId: PG_NUMERIC_BIGNUMBER_CODEC_ID },
+    PG_NUMERIC_BIGNUMBER_CODEC_ID,
+  ),
   produces('avg', { kind: 'codec', codecId: PG_INTERVAL_CODEC_ID }, PG_INTERVAL_CODEC_ID),
   produces(
     'avg',

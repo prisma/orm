@@ -1,5 +1,6 @@
 import { expectTypeOf, test } from 'vitest';
-import type { ArgType, InspectableArgType, Param, PositionalParam } from '../src/exports';
+import type { InspectableArgType } from '../src/attribute-spec/types';
+import type { ArgType, Param, PositionalParam } from '../src/exports';
 
 test('parameter rules retain discriminated metadata through nested containers', () => {
   function inspect(parameter: Param<unknown, never> | PositionalParam<unknown, never>) {

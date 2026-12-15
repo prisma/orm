@@ -15,7 +15,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { fieldOfColumn } from './field-of-column';
 import { handWrittenMigrationSteps } from './hand-written-migration';
 import { exactName, isSqlModelStorage, type ModelTable, modelsStoring } from './model-storage';
-import { modelsText } from './plan-text';
+import { joinedList, modelsText } from './plan-text';
 import type { TableRenameByHand, WorkingSchemaOrigins } from './statement-planning';
 import type { StorageRenames } from './storage-renames';
 
@@ -176,7 +176,7 @@ function keepTableAdvice(
   });
   if (sharing !== undefined) return sharing;
   const rename = { namespaceId, from, to: storage.table };
-  return `To keep its rows, rename table "${from}" to "${storage.table}" instead. The plan does not rename it: a plan renames the table of a model that keeps its name only on a target that plans table renames, when the control policy of the table is "managed" in both contracts, every model stored in it moves to the new table, and no model moves there from another table. With db update, rename the table in the database yourself with ${context.byHand.tableRenameByHand(rename).join('; ')}, then run prisma db update. With migration plan, write the rename as a migration of its own instead. That migration leads to the contract as it is when you write it, so first undo every other change to the contract, keep only the new table name, and run prisma contract emit. Then run prisma migration new --name <name> --from <hash of the migration the database is at>, add ${context.byHand.renderTableRename(rename)} to the operations of its migration.ts, run node on that migration.ts so it writes ops.json, and run prisma db migrate. Then make the rest of the change again and plan it with prisma migration plan.`;
+  return `To keep its rows, rename table "${from}" to "${storage.table}" instead. The plan does not rename it: a plan renames the table of a model that keeps its name only on a target that plans table renames, when the control policy of the table is "managed" in both contracts, every model stored in it moves to the new table, and no model moves there from another table. With \`prisma db update\`, rename the table in the database yourself with ${joinedList(context.byHand.tableRenameByHand(rename))}; then run \`prisma db update\`. With \`prisma migration plan\`, write the rename as a migration of its own instead. That migration leads to the contract as it is when you write it, so first undo every other change to the contract source, leaving only the new table name; then run \`prisma contract emit\`. Then run \`prisma migration new --name <name> --from <hash of the migration the database is at>\`; then add ${context.byHand.renderTableRename(rename)} to the operations of its migration.ts; then run node on that migration.ts, which writes ops.json; then run \`prisma db migrate\`. Then make the rest of the change again; then run \`prisma contract emit\`; then plan it with \`prisma migration plan\`.`;
 }
 
 function byName(left: ModelCoordinate, right: ModelCoordinate): number {
@@ -212,7 +212,7 @@ function sharedStorageAdvice(
   const stated = split
     ? `The origin stores ${modelsText(models)} in table "${tables.origin.table}", and the destination stores them in different tables, so their storage is being split.`
     : `The destination stores ${modelsText(models)} in table "${tables.destination.table}", and the origin stores them in different tables, so their storage is being merged.`;
-  return `${stated} Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(moves)}`;
+  return `${stated} Keeping their rows is a data migration, which a plan does not write. With \`prisma migration plan\`, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(moves)}`;
 }
 
 /**

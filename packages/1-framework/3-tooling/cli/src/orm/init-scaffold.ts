@@ -78,13 +78,7 @@ export function generatedFilesPrisma7PathReplaces(): readonly string[] {
   return [CONFIG_FILE, join(DEFAULT_CONTRACT_SOURCE_DIR, 'db.ts'), QUICK_REFERENCE_FILE];
 }
 
-const MANAGERS: ReadonlySet<string> = new Set<PackageManager>([
-  'pnpm',
-  'npm',
-  'yarn',
-  'bun',
-  'deno',
-]);
+const MANAGERS: ReadonlySet<string> = new Set<PackageManager>(['pnpm', 'npm', 'yarn', 'bun']);
 
 function isPackageManager(name: string): name is PackageManager {
   return MANAGERS.has(name);
@@ -182,11 +176,7 @@ export function defaultPackageJsonContent(rawName: string): string {
 }
 
 function hasProjectManifest(cwd: string): boolean {
-  return (
-    existsSync(join(cwd, 'package.json')) ||
-    existsSync(join(cwd, 'deno.json')) ||
-    existsSync(join(cwd, 'deno.jsonc'))
-  );
+  return existsSync(join(cwd, 'package.json'));
 }
 
 interface ScaffoldPlan {

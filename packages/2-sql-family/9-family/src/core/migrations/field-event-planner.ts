@@ -26,7 +26,7 @@ import type { Contract } from '@internal/contract/types';
 import type { DataTypeLookup } from '@internal/framework-components/codec';
 import type { OpFactoryCall } from '@internal/framework-components/control';
 import { canonicalizeJson } from '@internal/framework-components/utils';
-import { sameSqlColumnType } from '@internal/sql-contract/data-type';
+import { sameSqlColumnType } from '@internal/sql-contract/family-wiring';
 import { type SqlStorage, type StorageColumn, StorageTable } from '@internal/sql-contract/types';
 import type { ColumnRename } from './resolve-column-rename';
 import type { TableRename } from './resolve-table-rename';

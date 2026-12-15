@@ -1,3 +1,4 @@
+export type { FunctionCondition } from '@internal/sql-relational-core/functions';
 export { Collection } from '../collection';
 export type {
   CollectionMethodNameClash,
@@ -7,7 +8,6 @@ export type {
   ModelContributedMethodTable,
 } from '../collection-methods';
 export type { CollectionTables } from '../collection-tables';
-export { createCollectionTables } from '../collection-tables';
 export type {
   CollectionRowOf,
   CollectionTypeStateOf,
@@ -36,7 +36,6 @@ export {
   orderByField,
 } from '../fragments';
 export { GroupedCollection } from '../grouped-collection';
-export { createModelAccessor } from '../model-accessor';
 export type {
   CollectionClasses,
   NoCollectionClasses,
@@ -45,7 +44,6 @@ export type {
 export { checkCollectionClasses, orm } from '../orm';
 export type { PreparedCollection } from '../prepared-collection';
 export {
-  createPreparedRowQuery,
   type PreparedFrom,
   type PreparedRowQuery,
   type PrepareMember,
@@ -69,14 +67,12 @@ export type {
   CreateInput,
   DefaultCollectionTypeState,
   DefaultModelRow,
-  FunctionCondition,
   IncludeExpr,
   IncludeScalar,
   ModelAccessor,
   ModelCallbackTools,
   ModelIndexReferences,
   MutationUpdateInput,
-  NumericFieldNames,
   Orderable,
   OrderableFieldNames,
   OrderOptions,
@@ -101,4 +97,3 @@ export type {
   VariantRelationMutator,
   WhereCallbackResult,
 } from '../types';
-export { emptyState } from '../types';

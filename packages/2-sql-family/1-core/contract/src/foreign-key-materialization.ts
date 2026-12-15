@@ -3,9 +3,9 @@ import type { AuthoringWarningSink } from '@internal/framework-components/author
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   defaultIndexName,
-  nameOf,
   truncateToWireNamePrefixBytes,
-} from '@internal/sql-schema-ir/naming';
+} from '@internal/sql-schema-ir/family-wiring';
+import { nameOf } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import {
   type BackingObject,

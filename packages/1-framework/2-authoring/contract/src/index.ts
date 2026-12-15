@@ -15,7 +15,7 @@ export type {
   UnionToIntersection,
 } from './composed-helpers-scaffolding';
 export { createEntityHelpersFromNamespace } from './composed-helpers-scaffolding';
-export type { ForeignKeyDefaultsState, IndexDef } from './descriptors';
+export type { ForeignKeyDefaultsState } from './descriptors';
 export { encodeEnumTypeMembers, enumMemberError } from './enum-members';
 export type {
   BoundEnumType,

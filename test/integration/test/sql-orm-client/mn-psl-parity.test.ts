@@ -280,7 +280,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
   // ===========================================================================
 
   it(
-    'update(): connect links an existing tag via the junction; include("tags") readback reflects the link (explicit select)',
+    'updateFirst(): connect links an existing tag via the junction; include("tags") readback reflects the link (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createUsersCollection(runtime, strategy);
@@ -292,7 +292,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.connect({ id: TAG_RUST }),
           });
 
@@ -312,7 +312,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
   );
 
   it(
-    'update(): disconnect removes the junction link; include("tags") readback no longer contains the tag (explicit select)',
+    'updateFirst(): disconnect removes the junction link; include("tags") readback no longer contains the tag (explicit select)',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createUsersCollection(runtime, strategy);
@@ -331,7 +331,7 @@ describe.each(includeStrategies)('integration/mn-psl-parity (%s)', (strategy) =>
           .where({ id: 1 })
           .select('id', 'name')
           .include('tags', (tags) => tags.select('id', 'name'))
-          .update({
+          .updateFirst({
             tags: (t) => t.disconnect([{ id: TAG_RUST }]),
           });
 

@@ -174,7 +174,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
       {
         kind: 'user-choice',
         label:
-          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --to production --delete Profile.nickname`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --to production`',
+          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --to production --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production`',
       },
     ]);
   });
@@ -186,7 +186,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
       {
         kind: 'user-choice',
         label:
-          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --delete Profile.nickname`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
+          'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
       },
     ]);
   });

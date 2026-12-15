@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "357fbac0a0cecb0c2788ca86b5b7cbba92d4ecb7ea5d11531a4492675188cd2b",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "prisma_config": {
       "model": "Config",
@@ -385,19 +385,7 @@
     },
     "storageHash": "9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507"
   },
-  "requiredCapabilities": [
-    "conn.interactiveTransactions",
-    "db.foreignKeys",
-    "db.insertOnConflictSkip",
-    "db.insertOnConflictTarget",
-    "db.insertOnConflictWithoutTarget",
-    "db.jsonAgg",
-    "db.jsonAggWithoutTruncation",
-    "db.limit",
-    "db.orderBy",
-    "db.outerReferencesInDerivedTables",
-    "db.returning"
-  ],
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

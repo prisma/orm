@@ -7,8 +7,10 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import {
+  createPostgresBuiltinDataTypeLookup,
+  postgresCodecDescriptorRegistry,
+} from '@internal/target-postgres/test';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer as SqlContractSerializer } from '../../../../2-sql-family/9-family/test/test-sql-contract-serializer';
@@ -80,10 +82,10 @@ describe('Postgres adapter row locking', () => {
   }
 
   it('declares no locking flags, which are facts about the database the target declares by version', () => {
-    expect([adapter.profile.capabilities, postgresAdapterDescriptorMeta.capabilities]).toEqual([
-      [],
-      [],
-    ]);
+    expect({
+      profile: adapter.profile.capabilities,
+      declared: Object.hasOwn(postgresAdapterDescriptorMeta, 'capabilities'),
+    }).toEqual({ profile: [], declared: false });
   });
 
   it("refuses a clause the contract's capabilities do not list", () => {

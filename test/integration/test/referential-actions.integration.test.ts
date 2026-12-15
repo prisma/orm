@@ -2,7 +2,8 @@ import { int4Column, textColumn } from '@internal/adapter-postgres/column-types'
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import {
@@ -740,7 +741,9 @@ describe('referential actions integration', () => {
           const { deleteError, childRows } = await setupAndDeleteParent(client, 'RESTRICT');
 
           expect(deleteError).not.toBeNull();
-          expect(deleteError!.message).toContain('violates foreign key constraint');
+          expect(deleteError!.message).toMatch(
+            /violates (?:RESTRICT setting of )?foreign key constraint/,
+          );
           expect(childRows).toHaveLength(2);
           expect(childRows[0]!.parent_id).toBe(1);
         });
@@ -821,7 +824,7 @@ describe('referential actions integration', () => {
           const { deleteError, childRows } = await setupAndDeleteParent(client, 'NO ACTION');
 
           expect(deleteError).not.toBeNull();
-          expect(deleteError!.message).toContain('violates foreign key constraint');
+          expect(deleteError!.message).toMatch(/violates foreign key constraint/);
           expect(childRows).toHaveLength(2);
           expect(childRows[0]!.parent_id).toBe(1);
         });

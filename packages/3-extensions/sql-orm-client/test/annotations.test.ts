@@ -401,14 +401,16 @@ describe('Collection.upsert annotations', () => {
   });
 });
 
-describe('Collection.update annotations', () => {
+describe('Collection.updateFirst annotations', () => {
   it('writes the applied annotation on the call, not on its read or update statement', async () => {
     const { collection, runtime, calls } = createReturningCollectionFor('User');
     runtime.setNextResults([[{ id: 1 }], [{ id: 1, name: 'Alice', email: 'a@b.com' }]]);
 
     await collection
       .where({ id: 1 })
-      .update({ name: 'Alice' }, (meta) => meta.annotate(auditAnnotation({ actor: 'system' })));
+      .updateFirst({ name: 'Alice' }, (meta) =>
+        meta.annotate(auditAnnotation({ actor: 'system' })),
+      );
 
     expect(auditAnnotation.read(onlyCall(calls))).toEqual({ actor: 'system' });
   });
@@ -417,7 +419,7 @@ describe('Collection.update annotations', () => {
     const { collection } = createReturningCollectionFor('User');
     const filtered = collection.where({ id: 1 });
     await expect(
-      filtered.update({ name: 'Alice' }, (meta) => {
+      filtered.updateFirst({ name: 'Alice' }, (meta) => {
         const annotateAny = meta.annotate as (annotation: unknown) => unknown;
         annotateAny.call(meta, cacheAnnotation({ ttl: 60 }));
       }),
@@ -463,14 +465,14 @@ describe('Collection.updateAndCount annotations', () => {
   });
 });
 
-describe('Collection.delete annotations', () => {
+describe('Collection.deleteFirst annotations', () => {
   it('writes the applied annotation on the call, not on its read or delete statement', async () => {
     const { collection, runtime, calls } = createReturningCollectionFor('User');
     runtime.setNextResults([[{ id: 1 }], [{ id: 1, name: 'Alice', email: 'a@b.com' }]]);
 
     await collection
       .where({ id: 1 })
-      .delete((meta) => meta.annotate(auditAnnotation({ actor: 'system' })));
+      .deleteFirst((meta) => meta.annotate(auditAnnotation({ actor: 'system' })));
 
     expect(auditAnnotation.read(onlyCall(calls))).toEqual({ actor: 'system' });
   });
@@ -479,7 +481,7 @@ describe('Collection.delete annotations', () => {
     const { collection } = createReturningCollectionFor('User');
     const filtered = collection.where({ id: 1 });
     await expect(
-      filtered.delete((meta) => {
+      filtered.deleteFirst((meta) => {
         const annotateAny = meta.annotate as (annotation: unknown) => unknown;
         annotateAny.call(meta, cacheAnnotation({ ttl: 60 }));
       }),

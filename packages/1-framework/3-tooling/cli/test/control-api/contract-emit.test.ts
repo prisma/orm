@@ -53,7 +53,7 @@ function createMockContract(): Contract {
 
 function createEmitResult(generation: string): EmitResult {
   return {
-    storageHash: `storage-${generation}`,
+    storageHash: 'd'.repeat(64),
     profileHash: `profile-${generation}`,
     contractJson: JSON.stringify({ generation }),
     contractDts: `export type Generation = '${generation}';\n`,

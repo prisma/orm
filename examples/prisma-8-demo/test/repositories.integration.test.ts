@@ -385,7 +385,7 @@ describe('ORM client integration examples', () => {
   );
 
   it(
-    'ormClientCreateUser and ormClientUpdateUserEmail run create()/update() terminal methods',
+    'ormClientCreateUser and ormClientUpdateUserEmail run create()/updateFirst() terminal methods',
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
@@ -1318,7 +1318,7 @@ describe('ORM client integration examples', () => {
 
         try {
           await seedOrmClientData(runtime);
-          await orm.Post.where({ id: seededPostIds.memberNote }).update({
+          await orm.Post.where({ id: seededPostIds.memberNote }).updateFirst({
             body: 'A zebra crossed the road',
           });
 

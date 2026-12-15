@@ -35,13 +35,13 @@ await db.query(db.sql.User.select('id', 'email').where((f, fns) => fns.eq(f.role
 
 ```ts
 const user = await db.orm.User.create({ email: 'a@example.com', role: 'USER' });
-await db.orm.User.where({ id: user.id }).update({ role: 'ADMIN' });
+await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' });
 await db.orm.User.upsert({
   create: { email: 'a@example.com', role: 'USER' },
   update: { role: 'ADMIN' },
   conflictOn: { email: 'a@example.com' },
 });
-await db.orm.User.where({ id: user.id }).delete();
+await db.orm.User.where({ id: user.id }).deleteFirst();
 const n = await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' });
 ```
 
@@ -77,7 +77,7 @@ reads the events on a day through the ORM.
 model Product {
   id        Int                              @id @default(autoincrement())
   name      String                           // varchar(191)
-  price     Decimal(precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
+  price     Decimal(as: string, precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
   rating    Float                            // double
   sold      BigInt(as: number)               @default(0) // bigint, read as a number
   inStock   Boolean                          @default(true) // tinyint(1), 0 or 1
@@ -87,7 +87,7 @@ model Product {
 }
 ```
 
-`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
+`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal(as: string)` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it; a bare `Decimal` reads a `BigNumber` instead. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
 
 ## Setup
 

@@ -55,7 +55,7 @@ This replaces the recorded position that capabilities are reported by the adapte
 ### 4.3 Signing
 
 - The verification shared by `db verify`, `db sign` and the signing in `db migrate` checks that the connected database's version provides every database capability (`db.`) the contract requires. It signs only if it does. A capability no known version provides is not provided, and is refused like any other. The connection capabilities (`conn.`) are the client's to check.
-- The adapter reads what it needs from the database: the server version, and settings that change behaviour, such as MySQL's `sql_mode`.
+- The adapter reads the database's version. Settings that change behaviour are not capabilities: MySQL's driver sets the `sql_mode` it needs on every connection it opens, and refuses a statement while the server reports a mode it does not support.
 - A failure states the cause in the user's terms, with both remedies. The failure reaches the CLI as data, and the CLI gives no drift advice for it, nor for other differences in the same run while it stands, because `db update`, `db init` and `db migrate` are refused too:
 
   > Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.

@@ -1,6 +1,12 @@
 # ADR 222 — Version support policy for Prisma Next
 
-**Status:** Accepted — PostgreSQL floor amended by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md); the CLI's copy of the server floors removed by [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md); when a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30
+**Status:** Accepted. Amended since:
+
+- PostgreSQL floor lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md).
+- The CLI's copy of the server floors removed by [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md).
+- When a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30.
+- MySQL, MariaDB and SQLite floors added, and enforced by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), 2026-12-04.
+- Deno dropped: Prisma 8 does not support it, 2026-12-15.
 **Date:** 2026-05-31
 **Linear:** TML-1810, TML-1809
 
@@ -8,11 +14,24 @@
 
 ## Decision
 
-Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is a version our tests run against: the latest GA release when the floor is set.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of Node.js, Bun, Deno, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users for Node.js, TypeScript and databases; we hold Bun and Deno to the same rule. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises, so from release 8.0 the tests keep running against each floor version until that floor rises.
+Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is a version our tests run against: the latest GA release when the floor is set.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of Node.js, Bun, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users for Node.js, TypeScript and databases; we hold Bun to the same rule. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises, so from release 8.0 the tests keep running against each floor version until that floor rises.
 
 For example, the PostgreSQL floor does not rise above 15 in 8.x releases, however many newer PostgreSQL versions come out, for as long as the PostgreSQL project supports PostgreSQL 15, and CI runs PostgreSQL 15 beside any newer version it adds. An 8.x release may raise the Node.js floor above 24 only once the Node.js project no longer supports Node.js 24.
 
-The tests run the floor version today for Node.js, TypeScript and PostgreSQL. They do not for MongoDB, where they run 8.2 and the floor is 8.0, or for Bun and Deno, which CI does not run. The MongoDB packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on that gap yet. It must be closed before those packages become Generally Available.
+Some floors depart from this principle:
+
+- **MongoDB:** the floor is 8.0, and the tests run 8.2.
+- **Bun:** CI does not run it.
+- **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Node 24.0 and 24.1 bundle a SQLite older than 3.50.0, which Node 24.2.0 brought in ([Node 24 changelog](https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md), the `deps: update sqlite` entries). A floor at the tested version would refuse the SQLite those earlier Node 24 releases bundle, and Prisma supports them.
+- **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
+
+The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these departures yet. Each of those four must be settled before its package becomes Generally Available. Bun is a separate gap: CI does not run it, and closing it means adding it to CI.
+
+Deno is not supported. Cloudflare acquired Deno in October 2026, and the Deno team ends its development of the runtime: it gets bug and security fixes for one more year, and Deno Deploy shuts down within six months ([The New Stack](https://thenewstack.io/cloudflare-acquires-deno-ryan-dahl/)). The runtime stays open source, but no maintainer has committed to it after that year. The rule above would let us drop a Deno floor once Deno stops getting fixes, but keeping it until then would mean adding Deno to CI and keeping code paths for it for one year, for a runtime with no committed future. So for Deno:
+
+- Prisma 8 declares no floor, and CI does not run it.
+- The code has no paths of its own for it, with one exception: CLI telemetry still reports `deno` as the runtime, so we can see whether anyone runs Prisma there.
+- Prisma does not check for Deno or refuse to run on it, but some commands fail there. `prisma orm init` finds where a package's exported path points by starting a child process of the running runtime with Node's command-line options; Node and Bun accept them, and the `deno` binary rejects them.
 
 The ratified floor table:
 
@@ -20,10 +39,12 @@ The ratified floor table:
 |---|---|---|
 | Node.js | `>=24` | `engines.node` on every publishable package |
 | TypeScript | `>=5.9` | optional `peerDependencies.typescript` on every publishable package + source-of-truth constant + drift test |
-| PostgreSQL (server) | `15` (lowered from `17` by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)) | `POSTGRES_MIN_SERVER_VERSION` exported by `@internal/target-postgres/server-version-range` + `postgres:15` CI service containers + `docker-compose.yaml` |
+| PostgreSQL (server) | `15` (lowered from `17` by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)) | `POSTGRES_MIN_SERVER_VERSION` exported by `@internal/target-postgres/server-version-range`; signing and the migration commands refuse an older database; `postgres:15` CI service containers + `docker-compose.yaml` |
+| MySQL (server) | `8.4` | `MYSQL_MIN_SERVER_VERSION` exported by `@internal/target-mysql/server-version-range`; signing and the migration commands refuse an older database; `mysql:8.4` CI service container + `docker-compose.yaml` |
+| MariaDB (server) | `10.11` | `MARIADB_MIN_SERVER_VERSION` exported by `@internal/target-mariadb/server-version-range`; signing and the migration commands refuse an older database; `mariadb:10.11` CI service container + `docker-compose.yaml` |
+| SQLite (library) | `3.38` | `SQLITE_MIN_VERSION` exported by `@internal/target-sqlite/server-version-range`; signing and the migration commands refuse an older SQLite library; the tests run the SQLite bundled with CI's Node |
 | MongoDB (server) | `8.0` | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; MMS 11.x downloads 8.2.x by default |
 | Bun | `>=1.2` | documented; runtime detection already exists |
-| Deno | `>=2.0` | documented; runtime detection already exists |
 
 Additional constraints (documented, no enforcement overhead needed):
 
@@ -50,7 +71,11 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 **MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server` 11.x (catalog-pinned at 11.1.0), which downloads MongoDB 8.2.x by default. The floor is therefore the major version our integration tests run against, though not the same release: 8.0 itself is not run. The `mongodb` npm driver v7 supports server 8.0; no driver upgrade is required.
 
-**Bun ≥1.2 / Deno ≥2.0**: These are the first releases of each runtime that we have successfully tested against. Runtime detection already exists in the codebase; no enforcement beyond documentation is needed for now.
+**MySQL 8.4 and MariaDB 10.11**: The long-term support lines that CI's service containers run, not the latest GA releases (see the departures above). Every feature in the capability tables is in them. A server that reports a MySQL 8.0 version is below the MySQL floor and is refused; [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists which MySQL-compatible servers that covers.
+
+**SQLite 3.38**: SQLite has no server; the version is that of the library in the process that opens the file, for Node usually the SQLite it bundles. 3.38 added the `->` operator that Prisma's own tables use. It is below the version CI runs, as described above.
+
+**Bun ≥1.2**: The first release of Bun that we have successfully tested against. Runtime detection already exists in the codebase; no enforcement beyond documentation is needed for now.
 
 ---
 
@@ -76,16 +101,30 @@ The workspace-level source of truth is `MIN_TYPESCRIPT_PEER` in `scripts/validat
 3. Update each package's `peerDependencies.typescript` accordingly.
 4. Run `pnpm install` to reconcile the lockfile.
 
+`typescript` is the only optional peer a published package may declare, and every required peer of a dependency a published package bundles must be one of its own dependencies or peers. Optional peers of a dependency, such as the compression libraries `mongodb` can use, are left to the application. pnpm installs one copy of a package for each way its peers resolve, so an optional peer that resolves differently in two packages of one workspace gives each its own copy of the package, and the `prisma` CLI refuses to run beside a second copy of `@prisma/orm-toolchain` (`CLI.SECOND_PACKAGE_COPY`). `packages/0-shared/publish-surface/test/peer-resolution.test.ts` checks both rules. The `typescript` peer can still split copies: a workspace whose packages resolve different TypeScript versions, such as TypeScript 7 in one package and 5.9 in another, gets one copy of every published package per version. Such a workspace must resolve one TypeScript version for the packages that use Prisma.
+
 ### DB server versions
 
-Each target package is the authoritative source of truth for its database server floor: a constant it exports (`MONGO_MIN_SERVER_VERSION` from MongoDB's `server-version` entry point; `POSTGRES_MIN_SERVER_VERSION` from PostgreSQL's `server-version-range` entry point, `src/core/server-version-range.ts`). PostgreSQL's floor is the oldest entry in the target's list of supported versions, and the target's table of the capabilities each version provides has one row for each of those versions, and signing and the migration commands refuse a server older than it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). A target's `package.json` carries no Prisma configuration or metadata; Prisma 8 reads configuration only from `prisma.config.ts`.
+Each target package is the authoritative source of truth for its database server floor: a constant it exports (`MONGO_MIN_SERVER_VERSION` from MongoDB's `server-version` entry point; `POSTGRES_MIN_SERVER_VERSION`, `MYSQL_MIN_SERVER_VERSION`, `MARIADB_MIN_SERVER_VERSION` and `SQLITE_MIN_VERSION` from each SQL target's `server-version-range` entry point, `src/core/server-version-range.ts`). On PostgreSQL the constant is the first entry of the list of supported versions; on MySQL, MariaDB and SQLite it is written directly. On every SQL target a test checks that the first row of its table of the capabilities each version provides is the constant, and signing and the migration commands refuse a database older than it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). A target's `package.json` carries no Prisma configuration or metadata; Prisma 8 reads configuration only from `prisma.config.ts`.
 
-`prisma orm init` takes the floor from the facade too. Since [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md), the package's init contribution reads the constant for its `serverRequirement`, and the CLI keeps no copy. There is nothing to drift, so there is no drift test.
+`prisma orm init` takes the floor from the facade too. Since [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md), the PostgreSQL and MongoDB init contributions read the constant for their `serverRequirement`, and the CLI keeps no copy. There is nothing to drift, so there is no drift test. The MySQL, MariaDB and SQLite init contributions set no `serverRequirement` yet, so `init --probe-db` does not check their floor.
 
 The correct sequence for raising a DB floor:
 
-1. Update the constant in the target package's `src/core/server-version.ts`.
-2. Update the test infrastructure to match the new floor. For PostgreSQL, that is the service-container image tags in `.github/workflows/ci.yml` and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so set the version it downloads to the new floor.
+Where each SQL target keeps its floor and its table, in its target package:
+
+| Target | Floor constant (`src/core/server-version-range.ts`) | Capability table (`src/core/server-version.ts`) |
+| --- | --- | --- |
+| PostgreSQL | `POSTGRES_MIN_SERVER_VERSION`, the first entry of `postgresVersions` | `postgresCapabilitiesByVersion` |
+| MySQL | `MYSQL_MIN_SERVER_VERSION` | `mysqlCapabilitiesByVersion` |
+| MariaDB | `MARIADB_MIN_SERVER_VERSION` | `mariadbCapabilitiesByVersion` |
+| SQLite | `SQLITE_MIN_VERSION` | `sqliteCapabilitiesByVersion` |
+
+MongoDB's constant, `MONGO_MIN_SERVER_VERSION`, is in its target's `src/core/server-version.ts`.
+
+1. Update the floor. On PostgreSQL, remove the versions below the new floor from `postgresVersions`, whose first entry is the constant. On MySQL, MariaDB and SQLite, change the constant. On MongoDB, change its constant.
+2. On a SQL target, make the capability table's first row the new floor. The test that pins the table then fails until its expected rows are updated too. A raised floor removes the rows below it and their exported lists, such as `postgres15`, which is a breaking change. When no row exists at the new floor, add one: raising MySQL from 8.4 to 9.4 replaces the row `'8.4'` with `'9.4'`, holding at least what `'8.4'` held, and the facade's `mysql8_4` with `mysql9_4`.
+3. Update the test infrastructure to match the new floor. For PostgreSQL, MySQL and MariaDB, that is the service-container image tags in `.github/workflows/ci.yml` and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so set the version it downloads to the new floor. SQLite has no container: its tests use the SQLite of the Node CI runs, which must be at least the new floor.
 
 ---
 
@@ -93,5 +132,6 @@ The correct sequence for raising a DB floor:
 
 - The `prisma-next init` scaffold's `.env.example` and the "Requirements" section of `prisma-next.md` reflect accurate, tested server floors (PostgreSQL 15 per [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), MongoDB 8.0) rather than the out-of-date values that preceded this ADR.
 - Consumers running PostgreSQL 14 or older, or MongoDB 6.x–7.x, are outside our supported range; PostgreSQL 15 and 16 are supported. Given that PostgreSQL 14 reaches end of life in November 2026 and MongoDB 6.x is well behind the current release, this is an acceptable trade-off.
+- Consumers running MySQL 8.0 to 8.3, MariaDB before 10.11, or a MySQL-compatible server that reports a MySQL 8.0 version, such as Aurora MySQL 3 or TiDB, are refused by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists the cases and their remedies). These packages are Early Access, and the capability tables are built on what MySQL 8.4 and MariaDB 10.11 provide, so a server below them would have been checked against features it may lack.
 - The TypeScript optional peer declaration allows downstream tooling (IDEs, LSPs, type-checking pipelines) to surface correct minimum version requirements without forcing a hard install dependency.
 - Raising any floor in the future requires updating the corresponding source-of-truth field (see the sequences above). The TypeScript drift check makes silent drift impossible in CI; the server floors have one source each.

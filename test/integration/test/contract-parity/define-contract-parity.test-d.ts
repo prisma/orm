@@ -1,4 +1,5 @@
 import type { ExtractTypeMapsFromContract, TypeMaps } from '@internal/sql-contract/types';
+import type { UnionToIntersection } from '@internal/utils/types';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { DifferingKeys, DifferingPaths, Fixtures, UnclassifiedKeys } from './parity-types';
 
@@ -30,12 +31,14 @@ type FixtureDifferences<Key extends keyof TypeMaps, Compare extends 'keys' | 'na
     string}`;
 }[keyof Fixtures];
 
-// The emitted codec types carry a `json` slot that only the emitted `contract.d.ts` helper types read. The emitter writes an empty map of query operations as `Record<string, never>`, and the built contract gives `{}`.
+// The emitted codec types carry a `json` slot that only the emitted `contract.d.ts` helper types read. The query operations are a union with one record for each package, compared here as one record. The emitter writes an empty map of query operations as `Record<string, never>`, and the built contract gives `{}`.
 type Normalize<Key extends keyof TypeMaps, Map> = Key extends 'codecTypes'
   ? PublicCodecTypes<Map>
-  : string extends keyof Map
-    ? Record<never, never>
-    : Map;
+  : Key extends 'queryOperationTypes'
+    ? WithoutIndex<UnionToIntersection<Map>>
+    : WithoutIndex<Map>;
+
+type WithoutIndex<Map> = string extends keyof Map ? Record<never, never> : Map;
 
 /**
  * Type map entries that differ for a reason, with the reason. `fullTextMatches` and `fullTextRank` take a `FullTextIndexReference<CodecTypes>`, an interface; the built codec types leave out the `json` slot, so its type argument differs from the emitted one, though no operation reads `json`.

@@ -190,11 +190,10 @@ export async function executeMigrateShowPlan(
 
   // Resolve the from-state.
   // - Explicit --from other than @db: parse it offline (no connection).
-  // - Omitted or @db: read the live DB signature via readAllSignatures() — the same source migrate uses.
+  // - Omitted or @db: read the live DB signatures via the client's readAllSignatures().
   //
   // Full signature records (storageHash + invariants) are preserved so planSpacePath
-  // can feed resolveRecordedPath the complete currentSignature — exactly as executeMigrate
-  // does via familyInstance.readAllSignatures(). A stripped { storageHash, invariants: [] }
+  // can feed resolveRecordedPath the complete currentSignature. A stripped { storageHash, invariants: [] }
   // signature would produce a different `required` set and a different (incorrect) path.
   type LiveSignature = { readonly storageHash: string; readonly invariants: readonly string[] };
   const signatureBySpace = new Map<string, LiveSignature | null>();
@@ -240,7 +239,6 @@ export async function executeMigrateShowPlan(
       databaseSignatures = allSignatures;
       const appSignature = allSignatures.get(aggregate.app.spaceId);
       // Store the full signature record (storageHash + invariants) per space.
-      // This is the same data executeMigrate uses via familyInstance.readAllSignatures().
       if (liveOrigin) {
         for (const space of allSpaces) {
           const signature = allSignatures.get(space.spaceId);

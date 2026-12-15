@@ -260,9 +260,9 @@ withTempDir(({ createTempDir }) => {
           summary:
             '1 row of "task" holds "archived" in column "status", which takes no NULL, so the value cannot be removed.',
           actions: [
-            'To keep that data under a new enum value, add a member to enum "Status" in the contract source, run `prisma-test contract emit`, then run `prisma-test db update --rename \'Status.ARCHIVED:Status.<new member>\'`',
+            'To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run `prisma-test contract emit`; then run `prisma-test db update --rename \'Status.ARCHIVED:Status.<new member>\'`',
             expect.stringMatching(
-              /^To keep that data by hand, plan the change with `prisma-test migration plan --from db --delete Status\.ARCHIVED`, make the edits below/,
+              /^To keep that data by hand, plan the change with `prisma-test migration plan --from db --delete Status\.ARCHIVED`; then make the edits below/,
             ),
           ],
         });
@@ -465,7 +465,7 @@ model Job {
         const refused = await runDbUpdate(ctx, [...renames, '--no-interactive', '--json']);
         expect(engineError(refused)?.code, 'S11.04').toBe('MIGRATION.PLANNING_FAILED');
         expect(nextActionLabels(refused), 'S11.04: the two plans').toEqual([
-          'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans: first give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active", and plan and apply that with the same statements; then give "Status.X" the stored value "archived", and plan again without them.',
+          'The plan rewrites a changed stored value in every row that holds it, one value after another, and no order of the rewrites moves values in a cycle. Make the change in two plans. First, in the contract source, give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active"; then run `prisma contract emit`; then plan and apply that with the same statements. Second, give "Status.X" the stored value "archived"; then run `prisma contract emit`; then plan again without them.',
         ]);
 
         await emit(ctx, cycle('prisma_swap'), 'S11.05');

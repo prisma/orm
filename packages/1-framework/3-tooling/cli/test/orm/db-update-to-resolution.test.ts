@@ -494,7 +494,7 @@ describe('db update --to bundle resolution', () => {
     expect(options.emittedContractHash).toBe(HASH_A);
   });
 
-  it('hands the client the whole ref --to names, and no ref for a migration name', async () => {
+  it('hands the client the whole ref --to names, and no ref for a migration name, and names the ref in the advice it builds', async () => {
     const { cwd, dirNext } = await setupFixture();
     const policies = { change: ['migrate'] } as const;
     await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'production', {
@@ -527,20 +527,71 @@ describe('db update --to bundle resolution', () => {
         options.ref,
         options.permitPolicyChange,
         options.invocation.rerunArgs,
+        options.invocation.targetRef,
+        options.invocation.targetArgument,
       ]),
     ).toEqual([
       [
         { name: 'production', hash: HASH_B, invariants: [], policies },
         undefined,
         ['--to', 'production'],
+        'production',
+        'production',
       ],
-      [undefined, undefined, ['--to', dirNext]],
+      [undefined, undefined, ['--to', dirNext], undefined, dirNext],
       [
         { name: 'production', hash: HASH_B, invariants: [], policies },
         true,
         ['--to', 'production', '--permit-policy-change'],
+        'production',
+        'production',
       ],
     ]);
+    expect(mocks.dbUpdate.mock.calls.map(([options]) => options.invocation.refToAdvance)).toEqual([
+      'db',
+      'db',
+      'db',
+    ]);
+  });
+});
+
+describe('db update, the ref it tells its advice it advances', () => {
+  const planned = () =>
+    mocks.dbUpdate.mockResolvedValue(
+      ok({
+        ok: true,
+        mode: 'plan',
+        plan: { operations: [], preview: undefined },
+        destination: { storageHash: HASH_B },
+        appliedStatements: [],
+        dataLoss: [],
+        accessChanges: [],
+        summary: 'Plan ready',
+      }),
+    );
+
+  it.each([
+    [['--advance-ref', 'staging'], 'staging'],
+    [[], 'db'],
+    [['--no-advance-ref'], undefined],
+    [['--db', 'postgres://other/db'], undefined],
+  ] as const)('with %j, tells the client the run advances %s', async (flags, refToAdvance) => {
+    const { cwd } = await setupFixture();
+    planned();
+
+    await harness(cwd).run(['db', 'update', ...flags, '--dry-run', '--json'], { cwd });
+
+    expect(mocks.dbUpdate.mock.calls[0]?.[0].mode).toBe('plan');
+    expect(mocks.dbUpdate.mock.calls[0]?.[0].invocation.refToAdvance).toBe(refToAdvance);
+  });
+
+  it('tells the client the run advances no ref when the CI variable is set', async () => {
+    const { cwd } = await setupFixture();
+    planned();
+
+    await harness(cwd).run(['db', 'update', '--dry-run', '--json'], { cwd, env: { CI: 'true' } });
+
+    expect(mocks.dbUpdate.mock.calls[0]?.[0].invocation).not.toHaveProperty('refToAdvance');
   });
 });
 

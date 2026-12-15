@@ -5,8 +5,8 @@ import type {
   ControlExtensionDescriptor,
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
-import { extractCodecTypeImports } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { extractCodecTypeImports } from '@internal/framework-components/test/control';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
 import { createEmitterTestContract as createContract } from './create-emitter-test-contract';
@@ -811,6 +811,20 @@ describe('sql-target-family-hook', () => {
     });
     expect(types).toContain('export type QueryOperationTypes = TestQueryOps');
     expect(types).not.toContain('export type QueryOperationTypes = TestQueryOps & Other');
+  });
+
+  it('joins the query operations of several packages as a union, one record for each package', () => {
+    const ir = createContract({ storage: { tables: {} } });
+
+    const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE, {
+      queryOperationTypeImports: [
+        { package: '@test/target', named: 'QueryOperationTypes', alias: 'TargetOps' },
+        { package: '@test/extension', named: 'QueryOperationTypes', alias: 'ExtensionOps' },
+      ],
+    });
+    expect(types).toContain(
+      'export type QueryOperationTypes = TargetOps<CodecTypes> | ExtensionOps<CodecTypes>;',
+    );
   });
 
   it('generates contract types with extension-owned index config in storage', () => {

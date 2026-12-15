@@ -40,26 +40,6 @@ export interface FieldAttributeCtx extends ModelAttributeCtx {
   readonly field: FieldSymbol;
 }
 
-export type ArgTypeKind = NonExhaustive<
-  | 'bool'
-  | 'dataTypeValue'
-  | 'entityRef'
-  | 'fieldRef'
-  | 'funcCall'
-  | 'identifier'
-  | 'int'
-  | 'json'
-  | 'null'
-  | 'list'
-  | 'num'
-  | 'oneOf'
-  | 'record'
-  | 'referencedFieldRef'
-  | 'rejecting'
-  | 'str'
-  | 'taggedLiteral'
->;
-
 export type ArgTypeContext = 'attribute' | 'field' | 'model';
 
 export interface ArgTypeOutput<T, Ctx extends AttributeCtx> extends SignatureArgumentOutput<T> {

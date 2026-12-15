@@ -19,6 +19,7 @@
 (not exported) type MongoScaffoldInput<Extensions extends ExtensionsConstraint> = Omit<ContractScaffold<MongoFamilyPack, MongoTargetPack, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
 (not exported) type UnboundEnums<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = MongoStaticContext<TContract>['enums']
 (not exported) type UnboundEnums_2<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
+./bson: export BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./bson: export Binary from mongodb
 ./bson: export Decimal128 from mongodb
 ./bson: export Long from mongodb
@@ -49,6 +50,7 @@
 ./contract-builder: export member from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export model from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-mongo/contract-ts/contract-builder
+./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type ContractFactory from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ContractInput from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ContractScaffold from @prisma/orm-family-mongo/contract-ts/contract-builder
@@ -70,6 +72,7 @@
 ./contract-types: everything from @prisma/orm-family-mongo/contract, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-mongo/target/codec-types, as types
+./contract-types: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types

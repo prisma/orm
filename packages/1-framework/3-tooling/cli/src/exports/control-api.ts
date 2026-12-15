@@ -186,7 +186,9 @@ export type {
   EmitSuccess,
   IntrospectOptions,
   OnControlProgress,
+  RewrittenSnapshot,
   SchemaVerifyOptions,
+  SnapshotLeftAlone,
   VerifyOptions,
 } from '../control-api/types';
 // Lifecycle helpers for hosts that publish to many output paths

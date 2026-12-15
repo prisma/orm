@@ -28,7 +28,7 @@ import type {
   QueryOperationTypesFunction,
   ReferentialAction,
 } from '@internal/sql-contract/types';
-import type { UnionToIntersection } from './authoring-type-utils';
+import type { UnionToIntersection } from '@internal/utils/types';
 import type {
   AttributeStageIdFieldNames,
   FieldStateOf,
@@ -96,12 +96,6 @@ type DefinitionExtensions<Definition> = Definition extends {
   ? Packs
   : Record<never, never>;
 
-type ExtractPackCapabilities<P> = P extends {
-  readonly capabilities?: infer Caps extends readonly string[];
-}
-  ? Caps[number]
-  : never;
-
 type DefinitionAdapter<Definition> = Definition extends { readonly adapter?: infer Adapter }
   ? Present<Adapter>
   : never;
@@ -112,12 +106,8 @@ type DefinitionRequiredCapabilities<Definition> = Definition extends {
   ? Caps[number]
   : never;
 
-// The keys of the target's capabilities, its adapter's and the definition's required capabilities, joined as `prisma contract emit` and the build join them. Extensions declare none.
-type DerivedCapabilities<Definition> = readonly (
-  | ExtractPackCapabilities<DefinitionTarget<Definition>>
-  | ExtractPackCapabilities<DefinitionAdapter<Definition>>
-  | DefinitionRequiredCapabilities<Definition>
-)[];
+// The keys the definition's author lists: no component adds to a contract's required capabilities.
+type DerivedCapabilities<Definition> = readonly DefinitionRequiredCapabilities<Definition>[];
 
 type ExtractQueryOperationTypesFromPack<
   P,
@@ -128,14 +118,13 @@ type ExtractQueryOperationTypesFromPack<
     : Record<never, never>
   : Record<never, never>;
 
-type PackQueryOperationTypes<Definition> = UnionToIntersection<
-  {
-    [K in keyof AllPacks<Definition>]: ExtractQueryOperationTypesFromPack<
-      AllPacks<Definition>[K],
-      CodecTypesFromDefinition<Definition>
-    >;
-  }[keyof AllPacks<Definition>]
->;
+// One record for each pack that contributes query operations, joined as a union as the emitter writes them, so two packs' operations with one name stay apart.
+type PackQueryOperationTypes<Definition> = {
+  [K in keyof AllPacks<Definition>]: ExtractQueryOperationTypesFromPack<
+    AllPacks<Definition>[K],
+    CodecTypesFromDefinition<Definition>
+  >;
+}[keyof AllPacks<Definition>];
 
 type QueryOperationTypesFromDefinition<Definition> =
   PackQueryOperationTypes<Definition> extends infer Operations extends Record<string, unknown>

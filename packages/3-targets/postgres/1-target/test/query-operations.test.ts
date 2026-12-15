@@ -1,4 +1,4 @@
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { LiteralExpr, OperationExpr, ParamRef } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import { POSTGRES_TEXT_SEARCH_LANGUAGES } from '../src/core/text-search-languages';
@@ -373,10 +373,10 @@ describe('postgres target query operations', () => {
   it('registers every operation in a SQL operation registry', () => {
     const registry = createSqlOperationRegistry();
     for (const [name, op] of Object.entries(operations())) {
-      registry.register(name, op);
+      registry.register(name, op, 'postgres');
     }
 
-    const entries = registry.entries();
+    const byName = registry.settle([], 'postgres').byName;
     for (const method of [
       'ilike',
       'fullTextMatches',
@@ -384,18 +384,24 @@ describe('postgres target query operations', () => {
       'fullTextHeadline',
       ...PARSERS,
     ]) {
-      expect(entries[method]).toBeDefined();
+      expect(byName.get(method)).toHaveLength(1);
     }
   });
 
-  it('the runtime target descriptor contributes exactly these eight operations', () => {
-    expect(Object.keys(operations()).sort()).toEqual([
-      'fullTextHeadline',
-      'fullTextMatches',
-      'fullTextRank',
-      'ilike',
-      ...PARSERS,
-    ]);
+  it('the runtime target descriptor contributes exactly these twelve operations', () => {
+    expect(Object.keys(operations()).sort()).toEqual(
+      [
+        'add',
+        'divide',
+        'fullTextHeadline',
+        'fullTextMatches',
+        'fullTextRank',
+        'ilike',
+        'multiply',
+        'subtract',
+        ...PARSERS,
+      ].sort(),
+    );
   });
 
   describe.each(PARSERS)('%s as a query operation', (method) => {

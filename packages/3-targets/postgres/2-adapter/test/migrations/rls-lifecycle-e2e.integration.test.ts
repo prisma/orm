@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
@@ -17,8 +17,9 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { isPostgresSchema, postgresCreateNamespace } from '@internal/target-postgres/types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { isPostgresSchema } from '@internal/target-postgres/test';
+import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postgresDataTypeSupport } from '../helpers/postgres-data-type-support';
 import {
@@ -156,7 +157,6 @@ function buildContractFromPsl(psl: string): Contract<SqlStorage> {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: ['db.scalarList'],
     },
   });
   const result = withSeedDiagnostics(
@@ -165,14 +165,13 @@ function buildContractFromPsl(psl: string): Contract<SqlStorage> {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       target: {
         kind: 'target' as const,
         familyId: 'sql' as const,
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: [],
         defaultNamespaceId: 'public',
       },
       createNamespace: postgresCreateNamespace,

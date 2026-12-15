@@ -370,25 +370,6 @@ export function errorQueryRunnerFactoryRequired(options?: {
 }
 
 /**
- * JSON output format not supported.
- */
-export function errorJsonFormatNotSupported(options: {
-  readonly command: string;
-  readonly format: string;
-  readonly supportedFormats: readonly string[];
-}): CliStructuredError {
-  return new CliStructuredError('CLI.JSON_FORMAT_UNSUPPORTED', 'Unsupported JSON format', {
-    why: `The ${options.command} command does not support --json ${options.format}`,
-    fix: `Use --json ${options.supportedFormats.join(' or ')}, or omit --json for human output`,
-    meta: {
-      command: options.command,
-      format: options.format,
-      supportedFormats: options.supportedFormats,
-    },
-  });
-}
-
-/**
  * Driver is required for DB-connected commands but not provided.
  */
 export function errorDriverRequired(options?: { readonly why?: string }): CliStructuredError {
@@ -662,14 +643,11 @@ export function errorUnexpected(
 }
 
 /**
- * The Prisma space in the database is behind the installed release, which every command that changes the database brings up to date first. One code whatever the cause, since the user runs the same command; `why` says what was found and `meta.situation` names it: `releaseCandidateSchema` when the records are where a release candidate kept them, `missingRow` when the space has no row, `olderContract` when its row records an earlier contract of the space.
+ * The Prisma contract space in the database is behind the installed release, which every command that changes the database brings up to date first. `why` says what was found.
  */
-export function errorPrismaSpaceBehind(options: {
+export function errorPrismaContractSpaceBehind(options: {
   readonly why: string;
-  readonly meta: {
-    readonly spaceId: string;
-    readonly situation: 'releaseCandidateSchema' | 'missingRow' | 'olderContract';
-  };
+  readonly meta: { readonly spaceId: string };
 }): CliStructuredError {
   const action = (project: string, command: string): NextAction => ({
     kind: 'run-command',
@@ -677,7 +655,7 @@ export function errorPrismaSpaceBehind(options: {
     command,
   });
   return new CliStructuredError(
-    'CONTRACT.PRISMA_SPACE_BEHIND',
+    'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
     'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
     {
       why: options.why,

@@ -40,7 +40,7 @@ changes:
       No action is needed. A pack may now contribute a type alias in its `type` namespace, a descriptor of `kind: 'typeAlias'` whose output names a column type and optional `onCreate` and `onUpdate` generator calls. Assembly refuses, with `CONTRACT.PACK_CONTRIBUTION_INVALID`, fixed type parameters the codec's parameter schema refuses and a generator call that does not resolve for the codec.
   - id: entity-context-data-types
     summary: |
-      `AuthoringEntityContext` has a required `dataTypes: DataTypeSupport`, the stack's data types with their authoring entries, in place of `dataTypeLookup`; its `readWrittenValueForCodec` hook and the `WrittenValueReading` type are removed. Where an extension builds an `AuthoringEntityContext`, replace `dataTypeLookup` with `dataTypes` from the contract source context or the assembled stack (`assembleDataTypeSupport`), and read the data type lookup as `ctx.dataTypes.lookup`. To read a written value into a codec, call `readWrittenValueIntoCodec({ support, codecLookup, ref, written, subject })` from `@internal/framework-components/authoring`, which returns the stored value or a refusal with its code and message. The detection matches code that uses the removed hook or type, builds the context by hand, or reads `dataTypeLookup` from a context.
+      `AuthoringEntityContext` has a required `dataTypes: DataTypeSupport`, the stack's data types with their authoring entries, in place of `dataTypeLookup`; its `readWrittenValueForCodec` hook and the `WrittenValueReading` type are removed. Where an extension builds an `AuthoringEntityContext`, replace `dataTypeLookup` with `dataTypes` from the contract source context or the assembled stack (`assembleDataTypeSupport`), and read the data type lookup as `ctx.dataTypes.lookup`. Enum members and `@@base` values are read into their codec by `readEnumBlockMembers` and `applyDiscriminatorRule` from `@prisma/orm-framework/components/authoring`; Prisma 8.0 does not publish `readWrittenValueIntoCodec`, which they call, so do not call it yourself. To read another written value into a codec, follow the steps under "Written values are read into a codec by one framework function" below. The detection matches code that uses the removed hook or type, builds the context by hand, or reads `dataTypeLookup` from a context.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -51,6 +51,8 @@ changes:
   - id: enum-block-members-written-values
     summary: |
       `readEnumBlockMembers` reads every member through `readWrittenValueIntoCodec` and no longer reads a member's value as JSON. A block member with a value must have an entry in the block's `writtenValues`, which the PSL block interpreter records for every literal and for a list of literals; a member without one throws an `InternalError`, and a bare member is read from its name. `writtenValues` now holds a `WrittenValue`, which may be a list. An extension that builds an enum block itself sets `writtenValues` for each member with a value, as `{ kind: 'string', text }` for text. The detection matches code that calls `readEnumBlockMembers` or reads `writtenValues`.
+
+      Prisma 8.0 no longer publishes `readWrittenValueIntoCodec`: `readEnumBlockMembers` and `applyDiscriminatorRule` (`components/authoring`) read enum members and `@@base` values into the codec with it, with the codec's checks, so read enum blocks and discriminators with those two. Code that reads another written value into a codec does the same steps itself, as the body shows.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -122,6 +124,8 @@ changes:
   - id: raw-connection-obeys-close
     summary: |
       `SqlRuntimeBase.acquireRawConnection()` now follows the close rule of `connection()`: once the runtime starts refusing new work it rejects with `DRIVER.NOT_CONNECTED` "Runtime is closed" (at once with `closeRefusal: 'at-once'`, after the runtime has been idle for a turn of the event loop with `'when-idle'`), unless you pass `{ activityParent }` of an activity that is still open; the statements and transactions run on the connection are work `close()` waits for, and a connection held between statements is not. A transaction now counts as work from its start until its commit or rollback settles, its commit fails, or its connection is released or destroyed, so `close()` waits for an open transaction on any connection and, while it waits only for transactions still open, logs `runtime.close.waiting-for-activities` with `openTransactions`, their count; it waits for each until it commits or rolls back. A subclass that shares its driver with another runtime builds each runtime with the new `ownsDriver: false` option, closes them all, then closes the driver once. The detection matches files that call `acquireRawConnection`.
+
+      Prisma 8.0 publishes this protected member as `ea_acquireRawConnection`: it is Early Access, since only the Supabase extension's runtime calls it. Call it by that name.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -175,11 +179,11 @@ It changes no file and exits 1, naming the file, when a `contract.json`, `migrat
 
 Then re-emit the bundled contract with the extension's own emit script, and ship the new `contract.json` and `contract.d.ts` together. A bundled contract written in PSL may keep its `types {}` aliases.
 
-If the re-emitted `storage.storageHash` differs from the hash in `migrations/refs/head.json`, the re-emit dropped an alias that no field uses. An application would then refuse to load the extension with `MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`, because the head ref must name the bundled contract's hash. Write a migration with no operations from the head ref's hash to the re-emitted hash, in a new directory under `migrations/`. Import `Migration` and `MigrationCLI` from your target's migration module, as your existing `migration.ts` files do. The example uses Postgres's, `@internal/postgres/migration`:
+If the re-emitted `storage.storageHash` differs from the hash in `migrations/refs/head.json`, the re-emit dropped an alias that no field uses. An application would then refuse to load the extension with `MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`, because the head ref must name the bundled contract's hash. Write a migration with no operations from the head ref's hash to the re-emitted hash, in a new directory under `migrations/`. Import `Migration` and `MigrationCLI` from your target's migration module, as your existing `migration.ts` files do. The example uses Postgres's, `@prisma/orm-postgres/migration`:
 
 ```ts
 #!/usr/bin/env -S node
-import { Migration, MigrationCLI } from '@internal/postgres/migration';
+import { Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
 
 export default class M extends Migration {
   override describe() {
@@ -265,7 +269,7 @@ It takes no arguments. PSL writes it bare as a field type (`temporal.CreatedAt`)
 
 ## Written values are read into a codec by one framework function
 
-Enum members and `@@base` values are read by `readWrittenValueIntoCodec` in `@internal/framework-components/authoring`, in every family. It replaces the `readWrittenValueForCodec` hook on `AuthoringEntityContext`, which now carries the stack's `dataTypes` in place of the hook and of `dataTypeLookup`:
+Enum members and `@@base` values are read by `readWrittenValueIntoCodec` in `@prisma/orm-framework/components/authoring`, in every family. It replaces the `readWrittenValueForCodec` hook on `AuthoringEntityContext`, which now carries the stack's `dataTypes` in place of the hook and of `dataTypeLookup`:
 
 ```typescript
 const context: AuthoringEntityContext = {
@@ -277,6 +281,63 @@ const context: AuthoringEntityContext = {
 ```
 
 A discriminator and its variants' values are decided by `applyDiscriminatorRule`, and its refusals worded for PSL by `describeDiscriminatorRefusal`, both in the same entry point; a target names its text data types in `authoring.textDataTypes`.
+
+Prisma 8.0 no longer publishes `readWrittenValueIntoCodec`: the framework reads enum members into their codec with it inside `readEnumBlockMembers`, and each variant's `@@base` value inside `applyDiscriminatorRule`, both published on `@prisma/orm-framework/components/authoring`. Each read builds the value under the codec's type parameters, lets the codec check it and returns the stored form, with refusals worded as PSL diagnostics. A family reads enum blocks and discriminators with those two functions, as the SQL and MongoDB families do; replace any call of `readWrittenValueIntoCodec` the extension made itself: with those two functions for enum members and `@@base` values, otherwise with the code below.
+
+Code that reads another single written value into a codec does what `readWrittenValueIntoCodec` did, with published functions: read the value with `readWrittenValue`, cast it to the codec's data type with `castTypedValue`, build it under the codec's type parameters with the data type's `valueFrom`, let the codec check it with `fromDataTypeValue`, and store it with the data type's `toContract`. `valueFrom` and `fromDataTypeValue` throw when they refuse the value; the code returns that refusal, as the removed helper did with `PSL_VALUE_REFUSED`, and lets an `InvariantError`, which means a bug rather than a refused value, go on throwing. `isInvariantError` from `@prisma/orm-framework/utils/invariant-error` tells the two apart. A value the type parameters refuse is refused by `castTypedValue` instead, as a `CastRefusal` of kind `refused-by-type`; the removed helper reported that as `PSL_VALUE_REFUSED` too. `describeRefusal` from `@prisma/orm-framework/components/authoring` words a `ReadRefusal` or `CastRefusal` as a code and a message, as the removed helper did. Word a refusal for your own users; a written list is read element by element, then through the data type's `listCast`.
+
+```ts
+import {
+  type CastRefusal,
+  castTypedValue,
+  type DataTypeSupport,
+  type ReadRefusal,
+  readWrittenValue,
+  type WrittenScalar,
+} from '@prisma/orm-framework/components/authoring';
+import {
+  type CodecLookupWithDescriptors,
+  type CodecRef,
+  codecForRef,
+  dataTypeParams,
+} from '@prisma/orm-framework/components/codec';
+import type { JsonValue } from '@prisma/orm-framework/contract/types';
+import { InvariantError, isInvariantError } from '@prisma/orm-framework/utils/invariant-error';
+
+type StoredRead =
+  | { readonly ok: true; readonly stored: JsonValue }
+  | {
+      readonly ok: false;
+      readonly refusal:
+        | ReadRefusal
+        | CastRefusal
+        | { readonly kind: 'value-refused'; readonly message: string };
+    };
+
+function readIntoCodec(
+  support: DataTypeSupport,
+  codecLookup: CodecLookupWithDescriptors,
+  ref: CodecRef,
+  written: WrittenScalar,
+): StoredRead {
+  const codec = codecForRef(codecLookup, ref);
+  if (codec === undefined) throw new InvariantError(`No codec is registered for "${ref.codecId}".`);
+  const params = dataTypeParams(codec.dataType, ref.typeParams);
+  const read = readWrittenValue(support, written);
+  if (!read.ok) return { ok: false, refusal: read.failure };
+  const cast = castTypedValue(support, codec.dataType.id, params, read.value);
+  if (!cast.ok) return { ok: false, refusal: cast.failure };
+  try {
+    const value = codec.dataType.valueFrom(cast.value.value, params);
+    codec.fromDataTypeValue(value);
+    return { ok: true, stored: codec.dataType.toContract(value) };
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, refusal: { kind: 'value-refused', message } };
+  }
+}
+```
 
 ## `accessWidening` is renamed `accessChanges`
 
@@ -371,8 +432,10 @@ const rows = await runtime.forRole({ role: 'anon' }).query(plan).toArray();
 
 The statements and the open transactions on a raw connection keep `close()` waiting; a connection held between statements does not, so release it when you are done:
 
+In Prisma 8.0 the member is `ea_acquireRawConnection`, an Early Access name: only the Supabase extension's runtime calls it.
+
 ```ts
-const connection = await this.acquireRawConnection({ activityParent });
+const connection = await this.ea_acquireRawConnection({ activityParent });
 try {
   await connection.execute({ sql: 'SELECT 1' });
 } finally {

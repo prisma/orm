@@ -7,7 +7,7 @@ export type AdapterTarget = string;
 /**
  * Outcome of an adapter's signature read. `no-table` means the signature storage itself is absent
  * (e.g. attaching to a database that was never `db init`'d); `absent` means the storage exists
- * but holds no row for the requested space; `present` carries the parsed record; `earlier-release`
+ * but holds no row for the requested space; `present` carries the parsed record; `earlier-contract`
  * means the storage is absent but an earlier release's form of it is there, which a command that
  * changes the database brings up to date. Callers distinguish these to produce appropriate log
  * diagnostics for each case.
@@ -16,7 +16,7 @@ export type ContractSignatureReadResult =
   | { readonly kind: 'present'; readonly record: ContractSignatureRecord }
   | { readonly kind: 'absent' }
   | { readonly kind: 'no-table' }
-  | { readonly kind: 'earlier-release' };
+  | { readonly kind: 'earlier-contract' };
 
 export interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget> {
   readonly id: string;

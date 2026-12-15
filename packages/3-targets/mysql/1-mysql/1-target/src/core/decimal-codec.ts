@@ -36,7 +36,7 @@ import { errorColumnUnreadable, errorColumnUnwritable, mysqlError } from './erro
 type DecimalParams = typeof mysqlDecimalParams.infer;
 
 /** The digits before and after the point of the `DECIMAL(65, fraction)` a parameter of a column with `params` is cast to: 30 after the point, the most MySQL allows, unless the column needs more than 35 before it. Parameters without a precision are of no column, and are cast to the widest decimal, `DECIMAL(65,30)`. */
-function decimalParameterDigits(params: DataTypeParams): {
+export function decimalParameterDigits(params: DataTypeParams): {
   readonly integer: number;
   readonly fraction: number;
 } {
@@ -47,7 +47,7 @@ function decimalParameterDigits(params: DataTypeParams): {
 }
 
 /** The type a parameter of a column with `params` is cast to. */
-function decimalParameterType(params: DataTypeParams): string {
+export function decimalParameterType(params: DataTypeParams): string {
   return `DECIMAL(${MYSQL_WIDEST_DECIMAL.precision},${decimalParameterDigits(params).fraction})`;
 }
 
@@ -62,7 +62,8 @@ function digits(count: number): string {
 }
 
 /** The refusal of decimal text the parameter's cast would round or clamp: it says what the column holds and, separately, what can be sent for it. A value declared without a precision has no column, so it says what can be sent and how to send more: a prepared parameter declares its column's precision and scale, and raw SQL casts text itself. */
-function errorDecimalUnsendable(
+export function errorDecimalUnsendable(
+  codecId: string,
   received: string,
   params: DataTypeParams,
   ctx: SqlCodecCallContext,
@@ -71,14 +72,14 @@ function errorDecimalUnsendable(
   const sendable = `at most ${integer} digits before the point and ${fraction === 0 ? 'none' : fraction} after it`;
   const target =
     ctx.column === undefined
-      ? `a ${MYSQL_DECIMAL_CODEC_ID} value`
+      ? `a ${codecId} value`
       : `column "${ctx.column.table}"."${ctx.column.name}"`;
   const round =
     fraction === 0
       ? `Round the value to a whole number of at most ${digits(integer)}`
       : `Round the value to at most ${digits(fraction)} after the point and keep at most ${digits(integer)} before it`;
   const meta = {
-    codecId: MYSQL_DECIMAL_CODEC_ID,
+    codecId,
     ...(ctx.column === undefined ? {} : { table: ctx.column.table, column: ctx.column.name }),
     received: received.slice(0, 100),
   };
@@ -88,7 +89,7 @@ function errorDecimalUnsendable(
       'RUNTIME.ENCODE_FAILED',
       `Cannot write ${received} to ${target} declared without a precision: a value sent for it can have ${sendable}.`,
       {
-        fix: `${round}. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: '${MYSQL_DECIMAL_CODEC_ID}', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`,
+        fix: `${round}. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: '${codecId}', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`,
         meta,
       },
     );
@@ -115,7 +116,7 @@ function parameterText(value: unknown, params: DataTypeParams, ctx: SqlCodecCall
   const digits = decimalTextDigits(printed);
   const { integer, fraction } = decimalParameterDigits(params);
   if (digits.integer > integer || digits.fraction > fraction) {
-    throw errorDecimalUnsendable(describeReceived(value), params, ctx);
+    throw errorDecimalUnsendable(MYSQL_DECIMAL_CODEC_ID, describeReceived(value), params, ctx);
   }
   return printed;
 }

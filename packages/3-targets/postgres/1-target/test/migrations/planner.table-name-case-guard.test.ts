@@ -188,11 +188,14 @@ describe('Postgres planner table-name case guard', () => {
     ]);
     expect(result.conflicts[0]?.summary).toContain('MIGRATION.TABLE_NAME_CASE_CHANGED');
     expect(result.conflicts[0]?.why).toContain(
-      'in a project with migration history, make the rename its own schema change, create its migration with prisma migration new --from <hash of the migration the database is at>, and add ...this.renameTable({ table: "userProfile", to: "UserProfile" }) to the migration\'s operations, which renames the table and the objects named after it;',
+      'in a project with migration history: make the rename its own change of the contract source; then run `prisma contract emit`; then create its migration with `prisma migration new --from <hash of the migration the database is at>`; then add ...this.renameTable({ table: "userProfile", to: "UserProfile" }) to the migration\'s operations, which renames the table and the objects named after it.',
     );
     expect(result.conflicts[0]?.why).not.toContain('--rename');
+    expect(result.conflicts[0]?.why).toMatch(
+      /^To keep table "userProfile" and its rows, add @@map\("userProfile"\) to model UserProfile in the contract source, or run the add-model-map codemod over the contract source; then run `prisma contract emit`; then plan again\. /,
+    );
     expect(result.conflicts[0]?.why).toContain(
-      'in a project that uses db update, rename it by hand with ALTER TABLE "userProfile" RENAME TO "UserProfile", then run db update again.',
+      'In a project that uses db update, rename the table by hand with ALTER TABLE "userProfile" RENAME TO "UserProfile"; then run `prisma db update`.',
     );
   });
 
@@ -218,7 +221,7 @@ describe('Postgres planner table-name case guard', () => {
       entityName: 'UserProfile',
     });
     expect(result.conflicts[0]?.why).toContain(
-      'rename it by hand with ALTER TABLE "auth"."userProfile" RENAME TO "UserProfile", then run db update again.',
+      'rename the table by hand with ALTER TABLE "auth"."userProfile" RENAME TO "UserProfile"; then run `prisma db update`.',
     );
   });
 

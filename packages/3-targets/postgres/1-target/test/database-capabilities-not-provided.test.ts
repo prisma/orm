@@ -1,9 +1,7 @@
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { describe, expect, it } from 'vitest';
 import { postgresDatabaseCapabilitiesNotProvided } from '../src/core/database-capabilities-not-provided';
-import {
-  type CapabilitiesByVersion,
-  postgresCapabilitiesByVersion,
-} from '../src/core/server-version';
+import { postgresCapabilitiesByVersion } from '../src/core/server-version';
 
 // Every row of the shipped table is the same, since no PostgreSQL feature Prisma supports needs a version above 15. This table has rows that differ.
 const table = {
@@ -21,9 +19,9 @@ const forVersion17 = [
 
 function notProvidedOn(
   serverVersionNumber: number | undefined,
-  capabilities: readonly string[] = forVersion17,
+  required: readonly string[] = forVersion17,
 ) {
-  return postgresDatabaseCapabilitiesNotProvided({ capabilities, table, serverVersionNumber });
+  return postgresDatabaseCapabilitiesNotProvided({ required, table, serverVersionNumber });
 }
 
 describe('what a PostgreSQL database does not provide of what a contract requires', () => {
@@ -141,7 +139,7 @@ describe('what a PostgreSQL database does not provide of what a contract require
 
     expect(
       postgresDatabaseCapabilitiesNotProvided({
-        capabilities: ['db.returning', 'db.mergeReturning'],
+        required: ['db.returning', 'db.mergeReturning'],
         table: tableWithAGap,
         serverVersionNumber: 160004,
       }),
@@ -167,7 +165,7 @@ describe('what a PostgreSQL database does not provide of what a contract require
   it('does not check the connection’s capabilities, which the client checks', () => {
     expect(
       postgresDatabaseCapabilitiesNotProvided({
-        capabilities: [...postgresCapabilitiesByVersion[15], 'conn.interactiveTransactions'],
+        required: [...postgresCapabilitiesByVersion[15], 'conn.interactiveTransactions'],
         table: postgresCapabilitiesByVersion,
         serverVersionNumber: 150000,
       }),

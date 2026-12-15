@@ -39,7 +39,7 @@ import postgresPack from '@internal/target-postgres/pack';
 import type { PostgresSchema } from '@internal/target-postgres/types';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
-import { postgresPslContext } from '../../utils/postgres-psl-context';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const stack = createControlStack({
   family: sqlFamilyControl,
@@ -59,7 +59,7 @@ function interpretWithRealPacks(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),

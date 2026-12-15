@@ -38,6 +38,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const mongoDataTypeLookup = createDataTypeLookup(mongoDataTypes);
 
@@ -117,7 +118,6 @@ function pslToContract(schema: string): MongoContract {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: [],
     },
   });
   const result = withSeedDiagnostics(
@@ -144,6 +144,7 @@ async function planAndApply(
   const planner = new MongoMigrationPlanner();
   const schema = contractToMongoSchemaIR(origin);
   const result = planner.plan({
+    spaceId: 'app',
     contract: destination,
     schema,
     policy: ALL_POLICY,
@@ -208,6 +209,7 @@ describe('PSL authoring → migration E2E', { timeout: timeouts.spinUpMongoMemor
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   afterAll(async () => {

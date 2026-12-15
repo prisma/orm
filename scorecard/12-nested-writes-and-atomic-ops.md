@@ -17,7 +17,7 @@ Legend:
 | Nested `disconnect` (with criteria) | ✅ | 🟡 | — | `test/integration/test/sql-orm-client/nested-mutations.test.ts` (`disconnect() with criteria`) |
 | Deep nested writes (3+ levels) | ✅ | 🟡 | — | `test/integration/test/sql-orm-client/nested-mutations.test.ts` (`deep nested create() across three levels`) |
 | Many-to-many `connect` | ✅ | 🟡 | — | `test/integration/test/sql-orm-client/mn-nested-write.test.ts` (`create(): connect links an existing tag via junction`) |
-| Many-to-many `disconnect` | ✅ | 🟡 | — | `test/integration/test/sql-orm-client/mn-nested-write.test.ts` (`update(): disconnect removes the junction link`) |
+| Many-to-many `disconnect` | ✅ | 🟡 | — | `test/integration/test/sql-orm-client/mn-nested-write.test.ts` (`updateFirst(): disconnect removes the junction link`) |
 | Many-to-many nested `create` | ✅ | 🟡 | — | `test/integration/test/sql-orm-client/mn-nested-write.test.ts` (`create(): nested create inserts the Tag row and the junction link`) |
 | Mongo atomic op `inc` | — | — | 🟡 | |
 | Mongo atomic op `mul` | — | — | 🟡 | |

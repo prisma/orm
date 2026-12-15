@@ -12,22 +12,23 @@ name: Publish to npm
 #     version plus `-dev.N` (`8.0.1-dev.N` while the root is
 #     `8.0.0-rc.N`; see `composeDevVersion` in
 #     scripts/determine-version-utils.ts).
-#   - push to `main` with the root `version` changed   → publish `<base>`
-#     under dist-tag `latest` and create a GitHub Release (marked
-#     pre-release for RC-line versions like `8.0.0-rc.N`). `latest`
-#     tracks the newest release, RC or stable — the package names this
-#     repo publishes have no pre-v8 stable audience to protect. This is
-#     how a merged `chore(release): ...` PR auto-ships. The same run then
+#   - push to `main` with the root `version` changed   → a release:
+#     publish `<base>` under dist-tag `next` and create a GitHub Release
+#     (marked pre-release for RC-line versions like `8.0.0-rc.N`). This is
+#     how a merged `chore(release): ...` PR auto-ships. A release never
+#     moves `latest`: the "Promote a release to latest" workflow
+#     (promote.yml) moves it once Prisma ORM, Composer and the prisma CLI
+#     are all released (docs/oss/releasing.md). The same run then
 #     publishes a development build under `dev`, so every push to `main` —
 #     release or not — leaves the `dev` dist-tag on a build of that
 #     commit (adopted from prisma/composer#241). When releases skipped
 #     the dev publish, `dev` sat on the previous base until the next
 #     routine push — which broke prisma-cli's dev channel on 2026-08-25.
 #   - workflow_dispatch                                 → publish `<base>`
-#     under the chosen dist-tag (default `latest`); also the dry-run path.
-#     A real `latest` dispatch (the recovery path for a failed release
-#     publish) runs the dev follow-up too, so recovering the release also
-#     recovers the `dev` dist-tag.
+#     under the chosen dist-tag (default `next`); also the dry-run path.
+#     A `next` dispatch is a release run: the recovery path for a failed
+#     release publish, with the same checks, GitHub Release, dev follow-up
+#     and prisma-cli notification as a release push. `latest` is refused.
 
 on:
   push:
@@ -36,9 +37,9 @@ on:
   workflow_dispatch:
     inputs:
       dist-tag:
-        description: "npm dist-tag (e.g., latest, dev, beta)"
+        description: "npm dist-tag: next publishes the release; latest is refused (promote.yml moves it); another tag such as beta publishes a build that is not a release"
         required: true
-        default: "latest"
+        default: "next"
         type: string
       dry-run:
         description: "Dry-run only (build + pack + lint, no npm publish, no GitHub Release)."
@@ -70,7 +71,7 @@ jobs:
         with:
           # Need history reaching `github.event.before` so `determine-version.ts`
           # can compare the root `package.json` version at that ref to HEAD and
-          # decide whether this push is a release bump (publish `latest`) or a
+          # decide whether this push is a release bump (publish `next`) or a
           # routine commit (publish `dev`). A multi-commit push can place
           # `before` arbitrarily far back, so fetch the full history.
           fetch-depth: 0
@@ -110,7 +111,7 @@ jobs:
       # A release publishes the versions its commit holds, because the API compatibility job reads
       # each package's released version from its package.json at the release's tag. Dry runs too.
       - name: Check the release publishes the committed versions
-        if: ${{ steps.version.outputs.tag == 'latest' }}
+        if: ${{ steps.version.outputs.release == 'true' }}
         run: node scripts/check-release-versions.mjs "${{ steps.version.outputs.version }}"
 
       - name: Build packages
@@ -135,27 +136,27 @@ jobs:
       - name: Run conformance checks
         run: pnpm check:conformance
 
-      # Releases must consume all pending fragments; dev/beta builds may retain them.
+      # Releases must consume all pending fragments; other builds may retain them.
       - name: Check upgrade-instruction coverage
         env:
-          DIST_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE: ${{ steps.version.outputs.release }}
         run: |
-          case "$DIST_TAG" in
-            dev|beta) MODE=dev ;;
-            '') echo 'Missing publish classification' >&2; exit 1 ;;
-            *) MODE=publish ;;
+          case "$RELEASE" in
+            true) MODE=publish ;;
+            false) MODE=dev ;;
+            *) echo 'Missing publish classification' >&2; exit 1 ;;
           esac
           pnpm check:upgrade-coverage --mode "$MODE" --head "$GITHUB_SHA"
 
-      # Publish-time check (releases only): a `latest` Release publishes
-      # the committed notes file as its body, so that file must exist
-      # before anything reaches the registry — a release with missing or
-      # flat notes must fail here, not after the packages are already
+      # Publish-time check (releases only): a release's GitHub Release
+      # publishes the committed notes file as its body, so that file must
+      # exist before anything reaches the registry — a release with missing
+      # or flat notes must fail here, not after the packages are already
       # public. There is no auto-generated fallback. Dev/beta builds
-      # create no Release, so the check is scoped to `latest`, matching
+      # create no Release, so the check is scoped to releases, matching
       # the Release step's own condition.
       - name: Check release notes
-        if: ${{ steps.version.outputs.tag == 'latest' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
+        if: ${{ steps.version.outputs.release == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: pnpm check:release-notes --mode publish --version "$VERSION"
@@ -189,8 +190,8 @@ jobs:
           NPM_CONFIG_PROVENANCE: "true"
         run: node scripts/publish-packages.mjs --tag "${{ steps.version.outputs.tag }}"
 
-      # Lightweight git tag for non-latest publishes (dev / beta / …).
-      # `latest` publishes get a tag implicitly via `gh release create`
+      # Lightweight git tag for publishes that are not releases (dev / beta / …).
+      # Releases get a tag implicitly via `gh release create`
       # below; dev-channel builds need one too because `prisma init` resolves
       # its skill-cluster URL via `#v<cliVersion>` (see packages/1-framework/
       # 3-tooling/cli/src/commands/init/skill-install.ts), which 404s without a
@@ -198,8 +199,8 @@ jobs:
       # would drown out the changelog signal. (TML-2696)
       #
       # Idempotent on workflow rerun: if `v$VERSION` already exists, skip.
-      - name: Create lightweight git tag for non-latest publishes
-        if: ${{ steps.version.outputs.tag != 'latest' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
+      - name: Create lightweight git tag for publishes that are not releases
+        if: ${{ steps.version.outputs.release != 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -213,14 +214,15 @@ jobs:
               -f "sha=$GITHUB_SHA"
           fi
 
-      # Emit a GitHub Release for `latest` publishes only (marked
+      # Emit a GitHub Release for releases only (marked
       # pre-release when the version is on the RC line). Dev / PR / beta
       # builds publish to npm but do not produce a Release — those would
       # drown out the changelog signal. The Release is created at
       # $GITHUB_SHA so the tag points at the same commit the publish ran from.
       # The body is the committed `docs/releases/v$VERSION.md` (its presence is
       # enforced by the "Check release notes" step above); there is no
-      # auto-generated fallback.
+      # auto-generated fallback. It is not marked as GitHub's "Latest release":
+      # promote.yml marks it when it moves npm's `latest`.
       #
       # Idempotent on workflow rerun: if a Release for `v$VERSION` already exists
       # (e.g. a previous run published to npm but failed before this step), edit
@@ -228,8 +230,8 @@ jobs:
       # and preserves the already-published body rather than re-pushing the
       # file — the right trade-off versus clobbering a hand-edited body or
       # failing the rerun outright.
-      - name: Create GitHub Release for latest publishes
-        if: ${{ steps.version.outputs.tag == 'latest' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
+      - name: Create GitHub Release for releases
+        if: ${{ steps.version.outputs.release == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -247,11 +249,12 @@ jobs:
               --target "$GITHUB_SHA" \
               --title "v$VERSION" \
               --notes-file "docs/releases/v$VERSION.md" \
+              --latest=false \
               $PRERELEASE_FLAG
           fi
 
       # --- Dev follow-up, release publishes only: release-bump pushes and
-      # real `latest` recovery dispatches (devVersion is empty otherwise).
+      # real `next` recovery dispatches (devVersion is empty otherwise).
       # Keeps the `dev` dist-tag on a build of the released base instead of the
       # previous one (adopted from prisma/composer#241). Runs before the
       # prisma-cli notification below: the repin that notification triggers
@@ -297,9 +300,12 @@ jobs:
           fi
 
       # Starts prisma-cli's version-follow workflow, which releases a CLI on this
-      # toolchain (prisma-cli docs/oss/release-automation.md).
+      # toolchain (prisma-cli docs/oss/release-automation.md). The CLI's own
+      # publish-then-promote change (prisma/prisma-cli#421) has that workflow read
+      # each product's `next` dist-tag before `latest`, so it is told at
+      # publish, before the promotion to `latest`.
       - name: Notify prisma-cli
-        if: ${{ steps.version.outputs.tag == 'latest' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
+        if: ${{ steps.version.outputs.release == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry-run != 'true') }}
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ secrets.DEPLOY_GITHUB_TOKEN }}

@@ -61,7 +61,7 @@ changes:
         - 'import[ \t]+(?:type[ \t]+)?\{[^}]*(?<![\w$])(?:int8Column|numericColumn)(?![\w$])[^}]*\}[ \t]*from[ \t]*[''"](?:@prisma/orm-postgres/adapter/column-types|@internal/adapter-postgres/column-types)[''"]'
   - id: ts-renamed-postgres-type-groupings
     summary: |
-      `@internal/target-postgres/control` exports `postgresExplicitTypes`, every explicit PostgreSQL type, and `postgresScalarTypes`, which holds the explicit types, the convenience types such as `Int` and `String`, and the deprecated aliases. They replace `postgresScalarAuthoringTypes`, `postgresNativeAuthoringTypes` and `postgresScalarAndNativeTypeConstructors`, which are removed.
+      `@prisma/orm-target-postgres/target/control` exports `postgresExplicitTypes`, every explicit PostgreSQL type, and `postgresScalarTypes`, which holds the explicit types, the convenience types such as `Int` and `String`, and the deprecated aliases. They replace `postgresScalarAuthoringTypes`, `postgresNativeAuthoringTypes` and `postgresScalarAndNativeTypeConstructors`, which are removed.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -240,7 +240,7 @@ The old helpers still compile, and nothing warns where they are called. They are
 
 ### `ts-renamed-postgres-column-helpers`
 
-The detection matches a file that imports `int8Column` or `numericColumn` from `@prisma/orm-postgres/adapter/column-types` or `@internal/adapter-postgres/column-types`. In that file, rename the import and every use of the imported name. Each column helper is named after the explicit type it gives:
+The detection matches a file that imports `int8Column` or `numericColumn` from `@prisma/orm-postgres/adapter/column-types` or `@prisma/orm-target-postgres/adapter/column-types`. In that file, rename the import and every use of the imported name. Each column helper is named after the explicit type it gives:
 
 ```ts
 import { int8BigIntColumn, numericStringColumn } from '@prisma/orm-postgres/adapter/column-types';
@@ -251,7 +251,7 @@ field.column(numericStringColumn(10, 2)); // was numericColumn(10, 2)
 
 ### `ts-renamed-postgres-type-groupings`
 
-Replace the removed exports of `@internal/target-postgres/control`:
+Replace the removed exports of `@prisma/orm-target-postgres/target/control`:
 
 | Before | After |
 | --- | --- |
@@ -262,6 +262,8 @@ Replace the removed exports of `@internal/target-postgres/control`:
 `postgresScalarTypes` holds every name `postgresScalarAuthoringTypes` held, including `Int`, `String`, `Decimal` and the other convenience types. It is not the target's whole `type` namespace: the namespaced `sql.*`, `temporal.*` and `pg.enum`, and the generated-ID aliases such as `UuidString`, are not in it. A test that needs them uses `assembleAuthoringContributions([...]).type`, which already holds every PostgreSQL type; a test that spread a removed export under that namespace can drop the spread.
 
 `postgresExplicitTypes` holds only explicit types. Code that looked up `VarChar`, `Numeric`, `SmallInt` or `Real` in `postgresNativeAuthoringTypes` uses `Varchar`, `NumericString`, `Int2` or `Float4` in it.
+
+Prisma 8.0 no longer publishes `postgresExplicitTypes` or `postgresScalarTypes`: only the PostgreSQL target uses them, to build the `type` namespace of `defineContract` and PSL. Read a type's codec id from `@prisma/orm-target-postgres/target/codec-ids`, or write the type in a contract as `type.Varchar(…)` or the PSL type.
 
 After the rewrite, check that a schema that uses `Int` and `String` still reads with the namespace the code builds.
 

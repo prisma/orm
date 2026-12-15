@@ -182,6 +182,21 @@ export function peerDependencies(packageDirs, ownNames, versions) {
   return sortedObject(peers);
 }
 
+// The third-party peers the installed last release declares that `peers` lacks. A release whose
+// declarations import a peer the current build no longer declares needs it installed too, or the
+// types from it compare as any.
+export function releasePeerDependencies(installDir, packages, ownNames, peers) {
+  const missing = {};
+  for (const { name } of packages) {
+    const dir = join(installDir, 'node_modules', aliasOf('release', name));
+    if (!existsSync(join(dir, 'package.json'))) continue;
+    for (const [peer, range] of Object.entries(readManifest(dir).peerDependencies ?? {})) {
+      if (!ownNames.has(peer) && peers[peer] === undefined) missing[peer] = range;
+    }
+  }
+  return sortedObject(missing);
+}
+
 export const aliasOf = (side, name) => `${side}-${name.replace(/^@prisma\//, '')}`;
 
 const isDeclarationOrManifest = (path) => !/\.([cm]?js|map)$/.test(path);

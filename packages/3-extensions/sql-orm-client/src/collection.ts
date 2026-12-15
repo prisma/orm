@@ -7,25 +7,28 @@ import type {
 import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
 import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
+import { objectMemberNames } from '@internal/sql-operations/family-wiring';
 import {
   BinaryExpr,
-  isWhereExpr,
   LockingClause,
   type LockOptionCapabilities,
   type LockStrength,
   type LockStrengthCapabilities,
   type LockWaitOptions,
-  type LockWaitRequest,
-  lockIncompatible,
   lockOptionCapabilities,
   lockStrengthCapabilities,
-  lockWaitPolicyOf,
   type OrderByItem,
   type ToWhereExpr,
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodReceiver } from '@internal/sql-relational-core/collection-methods';
 import { type TraitExpression, toExpr } from '@internal/sql-relational-core/expression';
+import {
+  isWhereExpr,
+  type LockWaitRequest,
+  lockIncompatible,
+  lockWaitPolicyOf,
+} from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -173,7 +176,7 @@ import {
   type DefaultCollectionTypeState,
   type DefaultModelRow,
   type DiscriminatorValues,
-  type ExactUpdateValues,
+  type ExactKeys,
   emptyGroupPagingState,
   emptyState,
   type IncludeCombine,
@@ -193,6 +196,7 @@ import {
   type ResolvedCreateInput,
   type ResolvedScalarCreateInput,
   type ScalarUpdateInput,
+  type ScalarUpdateValues,
   type ShorthandWhereFilter,
   type UniqueConstraintCriterion,
   type VariantAwareIncludeRelationNames,
@@ -265,8 +269,9 @@ type UpdateCallback<
  *
  * `conflictOn` names the scalar fields of the constraint to watch; omit
  * it to skip on any unique constraint of the table. Requires the
- * contract capability `insertOnConflictSkip`, and
- * `insertOnConflictWithoutTarget` as well when `conflictOn` is omitted.
+ * contract capability `db.insertOnConflictSkip`, and also
+ * `db.insertOnConflictTarget` when `conflictOn` is given or
+ * `db.insertOnConflictWithoutTarget` when it is omitted.
  */
 export interface CreateConflictOptions<
   TContract extends Contract<SqlStorage>,
@@ -477,7 +482,7 @@ export class CollectionBase<
     fn: (
       model: VariantAwareModelAccessor<TContract, ModelName, State['variantValue'], State['nsId']>,
       tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-    ) => WhereCallbackResult,
+    ) => WhereCallbackResult<TContract>,
   ): Filtered<Self>;
   where<Self>(this: Self, input: WhereDirectInput): Filtered<Self>;
   where<Self>(
@@ -495,7 +500,7 @@ export class CollectionBase<
             State['nsId']
           >,
           tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-        ) => WhereCallbackResult)
+        ) => WhereCallbackResult<TContract>)
       | ShorthandWhereFilter<TContract, State['nsId'], ModelName>,
   ): Filtered<this> {
     const tables = withScopeCopy(this.state.tables);
@@ -1922,7 +1927,7 @@ export class CollectionBase<
    * Related rows can be created or linked through relation callbacks on any relation: to-one
    * (1:1, N:1), to-many (1:N), and many-to-many (N:M, written through the junction table). The
    * callback receives a mutator exposing `create(...)` and `connect(...)`; `disconnect(...)` is
-   * only supported in nested `update(...)` mutations. To-one relations take a single row or
+   * only supported in nested `updateFirst(...)` mutations. To-one relations take a single row or
    * criterion.
    * N:M `create`/`connect` are unavailable when the junction has required columns the relation API
    * cannot populate.
@@ -2382,7 +2387,7 @@ export class CollectionBase<
   /**
    * Write terminal: update a single matching row — the first one the
    * filter matches — and return it (or `null` when no row matched).
-   * Requires a prior `.where(...)` — calling `update(...)` on an
+   * Requires a prior `.where(...)` — calling `updateFirst(...)` on an
    * unfiltered collection is a type error.
    *
    * The row is the one `first()` returns, so an order, an offset, a cursor, `distinct` and `distinctOn` choose it; after `limit(0)` no row changes and the result is `null`. An update with a relation callback finds its row by the filter alone, so it throws `ORM.ARGUMENT_INVALID` on a collection with an order, a limit, an offset, a cursor, `distinct` or `distinctOn`.
@@ -2399,12 +2404,12 @@ export class CollectionBase<
    * // Update one row by id:
    * const updated = await db.orm.User
    *   .where({ id: 1 })
-   *   .update({ name: 'Alice Renamed' });
+   *   .updateFirst({ name: 'Alice Renamed' });
    *
    * // Update + relink — runs as a graph of internal mutations:
    * await db.orm.User
    *   .where({ id: 1 })
-   *   .update({
+   *   .updateFirst({
    *     name: 'Alice',
    *     posts: (posts) => posts.connect([{ id: 5 }]),
    *   });
@@ -2413,32 +2418,46 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
-  async update<Self extends HasWhere>(
+  async updateFirst<Self extends HasWhere, Values>(
     this: Self,
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | MutationUpdateInput<TContract, ModelName, State['nsId']>
+      | ((
+          model: VariantAwareModelAccessor<
+            TContract,
+            ModelName,
+            State['variantValue'],
+            State['nsId']
+          >,
+          tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
+        ) => ExactKeys<Values, MutationUpdateInput<TContract, ModelName, State['nsId']>>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
-  async update(
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+  async updateFirst(
+    data:
+      | MutationUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
-    const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'update');
+    const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateFirst');
     return runOrmCall(
       this.ctx.runtime,
-      this.#writeCall('update', annotations, ormResults.rowOrNull<Row>),
-      (queryable) => this.#update(queryable, data),
+      this.#writeCall('updateFirst', annotations, ormResults.rowOrNull<Row>),
+      (queryable) => this.#updateFirst(queryable, data),
     );
   }
 
-  async #update(
+  async #updateFirst(
     queryable: CollectionQueryable,
-    data: MutationUpdateInput<TContract, ModelName, State['nsId']>,
+    data:
+      | MutationUpdateInput<TContract, ModelName, State['nsId']>
+      | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
   ): Promise<Row | null> {
     const input = blindCast<
       MutationUpdateInput<Contract<SqlStorage>, string>,
       'update input is a model-field record whose relation fields are callbacks'
-    >(data);
+    >(this.#updateData(data));
     const parsed = parseMutationInput(
       this.contract,
       this.namespaceId,
@@ -2486,7 +2505,7 @@ export class CollectionBase<
   updateAll<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | ((
           model: VariantAwareModelAccessor<
             TContract,
@@ -2495,12 +2514,12 @@ export class CollectionBase<
             State['nsId']
           >,
           tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
+        ) => ExactKeys<Values, ScalarUpdateValues<TContract, ModelName, State['nsId']>>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
   updateAll(
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<unknown> {
@@ -2517,7 +2536,7 @@ export class CollectionBase<
 
   #updateData(
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
   ): Readonly<Record<string, unknown>> {
     if (typeof data !== 'function') {
@@ -2570,7 +2589,7 @@ export class CollectionBase<
   async updateAndCount<Self extends HasWhere, Values>(
     this: Self & HasNoUniqueFilter,
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | ((
           model: VariantAwareModelAccessor<
             TContract,
@@ -2579,12 +2598,12 @@ export class CollectionBase<
             State['nsId']
           >,
           tools: ModelCallbackTools<TContract, ModelName, State['nsId']>,
-        ) => ExactUpdateValues<Values, TContract, ModelName, State['nsId']>),
+        ) => ExactKeys<Values, ScalarUpdateValues<TContract, ModelName, State['nsId']>>),
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number>;
   async updateAndCount(
     data:
-      | ScalarUpdateInput<TContract, ModelName, State['nsId']>
+      | ScalarUpdateValues<TContract, ModelName, State['nsId']>
       | UpdateCallback<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<number> {
@@ -2602,26 +2621,26 @@ export class CollectionBase<
   /**
    * Write terminal: delete a single matching row — the first one the
    * filter matches — and return it (or `null` when no row matched).
-   * Requires a prior `.where(...)` — calling `delete()` on an
+   * Requires a prior `.where(...)` — calling `deleteFirst()` on an
    * unfiltered collection is a type error. The row is the one `first()` returns, so an order, an offset, a cursor, `distinct` and `distinctOn` choose it; after `limit(0)` no row is deleted and the result is `null`.
    *
    * ```typescript
-   * const deleted = await db.orm.User.where({ id: 1 }).delete();
+   * const deleted = await db.orm.User.where({ id: 1 }).deleteFirst();
    * if (deleted) console.log('deleted', deleted.email);
    * ```
    *
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  async delete<Self extends HasWhere>(
+  async deleteFirst<Self extends HasWhere>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
-  async delete(configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
+  async deleteFirst(configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
-    const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'delete');
+    const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteFirst');
     const graph = deleteFirstGraph(this.#descriptionOptions());
-    return this.#firstRowCall('delete', annotations, graph);
+    return this.#firstRowCall('deleteFirst', annotations, graph);
   }
 
   /**
@@ -2815,9 +2834,9 @@ const reservedCollectionMembers = [
   'createAll',
   'createAndCount',
   'cursor',
-  'delete',
   'deleteAll',
   'deleteAndCount',
+  'deleteFirst',
   'distinct',
   'distinctOn',
   'first',
@@ -2834,9 +2853,9 @@ const reservedCollectionMembers = [
   'orderBy',
   'prepared',
   'select',
-  'update',
   'updateAll',
   'updateAndCount',
+  'updateFirst',
   'upsert',
   'using',
   'variant',
@@ -2861,13 +2880,6 @@ export type ReservedCollectionMemberName = (typeof reservedCollectionMembers)[nu
  */
 export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
   reservedCollectionMembers,
-);
-
-/**
- * The members every object inherits from `Object.prototype`, such as `valueOf` and `toString`. A contributed aggregate operation may not take one of these names either: a reducer of that name would replace the member for any code that reads it from the collection.
- */
-export const objectMemberNames: ReadonlySet<string> = new Set(
-  Object.getOwnPropertyNames(Object.prototype),
 );
 
 /**

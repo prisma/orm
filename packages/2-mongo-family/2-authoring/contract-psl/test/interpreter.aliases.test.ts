@@ -10,7 +10,8 @@ import {
 } from '@internal/framework-components/components';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
-import { jsonValue, mapBlock } from '@internal/psl-parser';
+import { mapBlock } from '@internal/psl-parser';
+import { jsonValue } from '@internal/psl-parser/test';
 import { describe, expect, it } from 'vitest';
 import { interpretMongoContract } from './interpreter-test-helpers';
 import { mongoDataTypeSupport } from './mongo-type-lookups';

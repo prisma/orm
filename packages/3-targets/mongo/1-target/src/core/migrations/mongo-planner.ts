@@ -74,6 +74,12 @@ import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
+import {
+  reservedCollectionMappedBy,
+  reservedCollectionSummary,
+  reservedCollectionUses,
+  reservedCollectionWhy,
+} from './reserved-collections';
 
 export type PlanCallsResult =
   | {
@@ -148,6 +154,8 @@ function modelStoredInDestination(
 
 export interface MongoPlanOptions {
   readonly contract: unknown;
+  /** The contract space the plan is for. */
+  readonly spaceId: string;
   readonly schema: unknown;
   readonly policy: MigrationOperationPolicy;
   /** The contract the planner reads as the starting state, or `null` when it has none. */
@@ -279,6 +287,21 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
   }
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
+    const { spaceId } = options;
+    const reserved = reservedCollectionUses(spaceId, mongoContractOf(options.contract));
+    if (reserved.length > 0) {
+      return {
+        kind: 'failure',
+        conflicts: reserved.map((collection) => ({
+          kind: 'unsupportedOperation',
+          summary: reservedCollectionSummary(collection),
+          why: reservedCollectionWhy(
+            collection,
+            reservedCollectionMappedBy(spaceId, collection, options.fromContract),
+          ),
+        })),
+      };
+    }
     const statementPlan = this.#statementPlanOf(options);
     if (!statementPlan.ok) return { kind: 'failure', conflicts: statementPlan.failure };
     return this.#planFrom(options, statementPlan.value);
@@ -477,7 +500,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           variant,
           model: destination,
           storedKey: undefined,
-          keepAdvice: 'keep the field in the contract',
+          keepAdvice: 'put the field back',
           renameStatement: undefined,
         }),
       ),
@@ -489,7 +512,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           variant: change.variant,
           model: change.destination,
           storedKey: undefined,
-          keepAdvice: "keep the field's type in the contract",
+          keepAdvice: "put back the field's old type",
           renameStatement: undefined,
         }),
       ),
@@ -504,7 +527,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           variant,
           model: subject.kind === 'field' ? subject : undefined,
           storedKey: undefined,
-          keepAdvice: 'make the field optional in the contract',
+          keepAdvice: 'make the field optional',
           renameStatement: undefined,
         }),
       ),

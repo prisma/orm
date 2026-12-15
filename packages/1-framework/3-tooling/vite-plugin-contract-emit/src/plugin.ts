@@ -3,8 +3,7 @@ import { disposeEmitQueue, executeContractEmit } from '@internal/cli/control-api
 import { expandContractInputs, loadConfigForSections } from '@internal/config-loader';
 import { getEmittedArtifactPaths } from '@internal/emitter';
 import { extname, resolve } from 'pathe';
-import type { Plugin, ViteDevServer } from 'vite';
-import type { PrismaVitePluginOptions } from './types';
+import type { PrismaViteDevServer, PrismaVitePlugin, PrismaVitePluginOptions } from './types';
 
 const PLUGIN_NAME = 'prisma-vite-plugin-contract-emit';
 const DEFAULT_DEBOUNCE_MS = 150;
@@ -50,7 +49,7 @@ const MODULE_GRAPH_EXTENSIONS = new Set([
 export function prismaVitePlugin(
   configPath: string = DEFAULT_CONFIG_PATH,
   options?: PrismaVitePluginOptions,
-): Plugin {
+): PrismaVitePlugin {
   const debounceMs = options?.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const logLevel = options?.logLevel ?? 'info';
 
@@ -64,7 +63,7 @@ export function prismaVitePlugin(
   const ownedOutputJsonPaths = new Set<string>();
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let lifecycleAbortController = new AbortController();
-  let server: ViteDevServer | null = null;
+  let server: PrismaViteDevServer | null = null;
   let isEmitInFlight = false;
   let hasQueuedEmit = false;
   let queuedEmitNeedsWatchedFileRefresh = false;
@@ -129,6 +128,7 @@ export function prismaVitePlugin(
       const result = await executeContractEmit({
         config: configResult.value,
         cwd: process.cwd(),
+        updateSnapshotProfile: false,
         signal,
       });
 
@@ -242,7 +242,7 @@ export function prismaVitePlugin(
   }
 
   async function collectModuleGraphFiles(
-    viteServer: ViteDevServer,
+    viteServer: PrismaViteDevServer,
     roots: readonly string[],
   ): Promise<Set<string>> {
     const files = new Set<string>();
@@ -291,7 +291,7 @@ export function prismaVitePlugin(
     return files;
   }
 
-  async function resolveWatchedFiles(viteServer: ViteDevServer): Promise<Set<string>> {
+  async function resolveWatchedFiles(viteServer: PrismaViteDevServer): Promise<Set<string>> {
     const previousWatchedFiles = new Set(watchedFiles);
     const previousIgnoredOutputFiles = new Set(ignoredOutputFiles);
     ignoredOutputFiles.clear();
@@ -357,7 +357,7 @@ export function prismaVitePlugin(
     }
   }
 
-  async function updateWatchedFiles(viteServer: ViteDevServer): Promise<void> {
+  async function updateWatchedFiles(viteServer: PrismaViteDevServer): Promise<void> {
     const newWatchedFiles = await resolveWatchedFiles(viteServer);
 
     // Find files to add and remove

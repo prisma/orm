@@ -42,7 +42,12 @@ export {
   sql,
   unbound,
 } from '@internal/sql-contract-ts/contract-builder';
-export type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
+export type {
+  CodecExpression,
+  CodecIdsWithTrait,
+  Expression,
+} from '@internal/sql-relational-core/expression';
+export type { NumericOperationEntry } from '@internal/sql-relational-core/query-operations';
 export type {
   Bit,
   Char,
@@ -63,6 +68,7 @@ export type {
   FullTextRankOptions,
   TsqueryArgument,
 } from '@internal/target-postgres/operation-types';
+export type { BigNumber } from '@internal/type-implementations/big-number';
 export type { Temporal } from 'temporal-spec';
 export {
   postgres15,

@@ -1,6 +1,6 @@
 /**
  * Database policies on MongoDB: a database whose change policy permits only migrations refuses
- * `db update`, its dry run and `db sign`; a database with no signature is still signed; ref writers
+ * `db init`, `db update`, their dry runs and `db sign`; a database with no signature is still signed; ref writers
  * keep what a ref declares; a database with no policies behaves as before; and a run that fails on
  * its second migration leaves the recorded policies as they were.
  */
@@ -19,6 +19,7 @@ import {
   errorOf,
   MIGRATE_ONLY_DECLARED,
   planTo,
+  recordedPolicies,
   setupPolicyProject,
   writePolicyRef,
 } from './utils/database-policies-journey';
@@ -83,13 +84,14 @@ withTempDir(({ createTempDir }) => {
         meta: { failingSpace: 'app' },
       });
       const afterFailure = await appSignature(project);
+      const policiesAfterFailure = await recordedPolicies(project);
       const [usersCollection] = await client.db(name).listCollections({ name: 'users' }).toArray();
       await users.deleteOne({ email: 'a@x.io' });
       const retried = await runMigrate(project.ctx, deploy);
 
       expect({
         storageHash: afterFailure?.storageHash,
-        policies: afterFailure?.meta['policies'],
+        policies: policiesAfterFailure,
         nameInValidator: JSON.stringify(
           usersCollection !== undefined && 'options' in usersCollection
             ? usersCollection.options
@@ -103,14 +105,12 @@ withTempDir(({ createTempDir }) => {
         retried: 0,
       });
       const signature = await appSignature(project);
-      expect({ storageHash: signature?.storageHash, meta: signature?.meta }).toEqual({
+      expect({
+        storageHash: signature?.storageHash,
+        policies: await recordedPolicies(project),
+      }).toEqual({
         storageHash: unique,
-        meta: {
-          policies: {
-            ...DATA_LOSS_PERMITTED_RECORDED,
-            change: ['migrate'],
-          },
-        },
+        policies: { ...DATA_LOSS_PERMITTED_RECORDED, change: ['migrate'] },
       });
     });
   });

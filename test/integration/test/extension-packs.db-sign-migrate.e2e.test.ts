@@ -293,9 +293,9 @@ withTempDir(({ createTempDir }) => {
   });
   describe('an application beside the pgvector pack that declares vector itself', () => {
     const PLANNER_REFUSAL = (namespace: string) =>
-      `Extension "vector" is declared in namespace "${namespace}" by this contract, and an extension pack declares it in namespace "unbound".`;
+      `Database extension "vector" is declared in namespace "${namespace}" by this contract, and an extension declares it in namespace "unbound".`;
     const PLANNER_FIX =
-      'Remove this declaration from the contract; the pack installs the extension.';
+      'Remove this declaration from the contract source; then run `prisma contract emit`; then run the command again. The extension that declares database extension "vector" installs it.';
 
     function declareVector(project: { readonly contractPath: string }, declaration: string) {
       const fixture = readFileSync(project.contractPath, 'utf8');

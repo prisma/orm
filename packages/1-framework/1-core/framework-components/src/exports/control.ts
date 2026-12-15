@@ -90,8 +90,6 @@ export type {
 } from '../control/control-operation-preview';
 export type {
   ContractSignatureHashes,
-  EmitContractResult,
-  IntrospectSchemaResult,
   OperationContext,
   SpaceDatabasePoliciesConflict,
   SpaceSignatureHashConflict,
@@ -123,25 +121,21 @@ export type {
   ContractSpaceHeadRef,
   MigrationPackage,
 } from '../control/control-spaces';
-export { APP_SPACE_ID, isPrismaSpace, PRISMA_SPACE_ID } from '../control/control-spaces';
+export {
+  APP_SPACE_ID,
+  isPrismaContractSpace,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '../control/control-spaces';
 export type {
   AssembledAuthoringContributions,
   ControlStack,
   CreateControlStackInput,
-  HelperCodecInvariantInput,
 } from '../control/control-stack';
 export {
   assembleAuthoringContributions,
-  assembleControlMutationDefaults,
   assertUniqueCodecOwner,
-  buildExtensionLoadOrder,
   createControlStack,
-  enforceHelperCodecInvariants,
   extractCodecLookup,
-  extractCodecTypeImports,
-  extractComponentIds,
-  extractParameterizedOutputTypeImports,
-  extractQueryOperationTypeImports,
 } from '../control/control-stack';
 export type {
   CapabilityFirstAvailable,
@@ -239,13 +233,12 @@ export type {
   DatabaseCapabilitiesNotProvidedExplanation,
   DiffableNode,
   ExpectationFailureReason,
-  MismatchCause,
   MismatchExplanation,
   NodeMismatchExplanation,
   SchemaDiffIssue,
   SchemaNodeRef,
 } from '../control/schema-diff';
-export { diffSchemas, issueOutcome, SchemaDiff } from '../control/schema-diff';
+export { diffSchemas, issueOutcome } from '../control/schema-diff';
 export type {
   SchemaVerifier,
   SchemaVerifyOptions,
@@ -274,10 +267,4 @@ export type {
   SourceSpan,
   TypedDefaultFunctionCall,
 } from '../shared/mutation-default-types';
-export {
-  describeTaggedLiteralFailure,
-  resolvePslBacktickEscapes,
-  resolveTemplateTagEscapes,
-  TAGGED_LITERAL_MAX_BYTES,
-} from '../shared/tagged-literal';
-export { timestampNowControlDescriptor } from '../shared/temporal-type-aliases';
+export { describeTaggedLiteralFailure } from '../shared/tagged-literal';

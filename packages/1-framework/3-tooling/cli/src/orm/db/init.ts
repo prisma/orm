@@ -27,7 +27,7 @@ import {
 import { defineOrmCommand } from '../define-command';
 import { advanceRefFlag, dbFlag, noAdvanceRefFlag, REF_ADVANCEMENT_HELP } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { reportPrismaSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
@@ -189,6 +189,10 @@ export function createDbInitCommand(
           permitPolicyChange: undefined,
           ...refFlags,
         });
+      const refFlags = rerunWith({
+        ...ifDefined('advanceRef', args.flags.advanceRef),
+        ...ifDefined('noAdvanceRef', args.flags.noAdvanceRef),
+      });
       const refusal = refAdvancementRefusal(decision, () =>
         cliCommand(cliInvocation(ctx, args.flags.db), 'db init', rerunWith({ noAdvanceRef: true })),
       );
@@ -224,9 +228,9 @@ export function createDbInitCommand(
           contract: contractJson,
           mode,
           migrationsDir,
-          invocation: cliInvocation(ctx, args.flags.db),
+          invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
-          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
@@ -304,10 +308,7 @@ export function createDbInitCommand(
             contractPath: prepared.value.contractDisplayPath,
             database: prepared.value.database,
             dryRun: args.flags.dryRun,
-            refFlags: rerunWith({
-              ...ifDefined('advanceRef', args.flags.advanceRef),
-              ...ifDefined('noAdvanceRef', args.flags.noAdvanceRef),
-            }),
+            refFlags,
           }),
         ),
       );

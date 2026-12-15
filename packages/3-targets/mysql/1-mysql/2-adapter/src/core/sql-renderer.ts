@@ -38,7 +38,7 @@ import type {
   UpdateAst,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
+import { collectOrderedParamRefs, isMembershipInArray } from '@internal/sql-relational-core/ast';
 import type { MysqlCodecDescriptorRegistry } from '@internal/target-mysql/codec-descriptor';
 import { mysqlError } from '@internal/target-mysql/errors';
 import type { MysqlRuntimeTargetMeta } from '@internal/target-mysql/runtime';
@@ -91,7 +91,15 @@ const GROUP_CONCAT_HINT = '/*+ SET_VAR(group_concat_max_len = 4294967295) */';
 /** MySQL's documented way to write an `OFFSET` with no `LIMIT`: the largest row count it takes. */
 const NO_LIMIT = '18446744073709551615';
 
-const BINARY_OPERATORS: Readonly<Record<Exclude<BinaryExpr['op'], 'isDistinctFrom'>, string>> = {
+const ARITHMETIC_OPERATORS: Readonly<Record<string, string>> = {
+  add: '+',
+  subtract: '-',
+  multiply: '*',
+  divide: '/',
+  integerDivide: 'DIV',
+};
+
+const BINARY_OPERATORS: Readonly<Record<string, string>> = {
   eq: '=',
   neq: '<>',
   isNotDistinctFrom: '<=>',
@@ -446,7 +454,7 @@ export class MysqlSqlRenderer {
         if (refusal !== undefined) {
           throw this.unsupported('write-reads-written-table', refusal, {
             why: `${this.target.displayName} refuses such a statement with its error 1093.`,
-            fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with update or delete. The filter is not checked again when the rows are written.',
+            fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with updateFirst or deleteFirst. The filter is not checked again when the rows are written.',
           });
         }
         return this.renderTableSource(source, ctx);
@@ -631,13 +639,38 @@ export class MysqlSqlRenderer {
       if (expr.op === 'in') return 'FALSE';
       if (expr.op === 'notIn') return 'TRUE';
     }
+    if (isMembershipInArray(expr)) {
+      throw this.unsupported(
+        'membership-in-array',
+        `${this.target.displayName} has no arrays, so \`in\` and \`notIn\` take a fixed list of values or a subquery, not a list expression such as a list parameter`,
+      );
+    }
+    const { op } = expr;
+    const arithmeticToken = Object.hasOwn(ARITHMETIC_OPERATORS, op)
+      ? ARITHMETIC_OPERATORS[op]
+      : undefined;
+    if (arithmeticToken !== undefined) {
+      return `(${this.arithmeticOperand(expr.left, ctx)} ${arithmeticToken} ${this.arithmeticOperand(expr.right, ctx)})`;
+    }
+    const token = Object.hasOwn(BINARY_OPERATORS, op) ? BINARY_OPERATORS[op] : undefined;
+    if (op !== 'isDistinctFrom' && token === undefined) {
+      throw this.unsupported(
+        'binary-operator',
+        `${this.target.displayName} has no SQL operator for the binary operator "${op}", so the expression cannot be rendered`,
+      );
+    }
     const left = this.grouped(expr.left, ctx);
     const right =
       expr.right.kind === 'subquery' && expr.left.kind === 'list'
         ? this.renderSubquery(expr.right, ctx, expr.left.values.length)
         : this.renderExpr(expr.right, ctx);
-    if (expr.op === 'isDistinctFrom') return `NOT (${left} <=> ${right})`;
-    return `${left} ${BINARY_OPERATORS[expr.op]} ${right}`;
+    if (op === 'isDistinctFrom') return `NOT (${left} <=> ${right})`;
+    return `${left} ${token} ${right}`;
+  }
+
+  private arithmeticOperand(expr: AnyExpression, ctx: RenderContext): string {
+    const rendered = this.renderExpr(expr, ctx);
+    return expr.kind === 'operation' || expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
   }
 
   private renderList(expr: ListExpression, ctx: RenderContext): string {

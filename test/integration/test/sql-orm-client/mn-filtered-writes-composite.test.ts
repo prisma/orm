@@ -108,7 +108,7 @@ describe('integration/nested updateAll() and deleteAll() on a many-to-many relat
         await seedCompositeTables(runtime);
         const members = new Collection({ runtime, context }, 'Member', { namespaceId: 'public' });
 
-        await members.where({ id: 1 }).update({
+        await members.where({ id: 1 }).updateFirst({
           courses: (courses) => courses.where({ name: 'Math' }).updateAll({ name: 'Changed' }),
         });
 

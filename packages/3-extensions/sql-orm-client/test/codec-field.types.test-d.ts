@@ -1,4 +1,5 @@
-import type { AnyExpression, OrderByItem } from '@internal/sql-relational-core/ast';
+import type { OrderByItem } from '@internal/sql-relational-core/ast';
+import type { Expression } from '@internal/sql-relational-core/expression';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
@@ -30,7 +31,9 @@ class LivePostCollection extends Collection<Contract, 'Post'> {
 describe('CodecField is the field type of the model accessor', () => {
   test('it resolves to a typed expression, not any', () => {
     expectTypeOf<DeletedAt>().not.toBeAny();
-    expectTypeOf<DeletedAt['isNull']>().returns.toEqualTypeOf<AnyExpression>();
+    expectTypeOf<DeletedAt['isNull']>().returns.toEqualTypeOf<
+      Expression<{ codecId: 'pg/bool@1'; nullable: false }>
+    >();
     expectTypeOf<Parameters<Title['eq']>[0]>().not.toBeAny();
   });
 

@@ -34,10 +34,10 @@ Legend:
 | ORM `create` | — | — | 🟡 | |
 | ORM `createAll` | — | — | 🟡 | |
 | ORM `createAndCount` | — | — | 🟡 | |
-| ORM `update` | — | — | 🟡 | |
+| ORM `updateFirst` | — | — | 🟡 | |
 | ORM `updateAll` | — | — | 🟡 | |
 | ORM `updateAndCount` | — | — | 🟡 | Shipped count terminal; Mongo runtime maps `modifiedCount` to `affectedRows`; integration evidence pending |
-| ORM `delete` | — | — | 🟡 | |
+| ORM `deleteFirst` | — | — | 🟡 | |
 | ORM `deleteAll` | — | — | 🟡 | |
 | ORM `deleteAndCount` | — | — | 🟡 | Shipped count terminal; Mongo runtime maps `deletedCount` to `affectedRows`; integration evidence pending |
 | ORM `upsert` | — | — | 🟡 | |

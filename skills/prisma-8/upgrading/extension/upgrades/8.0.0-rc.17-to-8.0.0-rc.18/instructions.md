@@ -4,7 +4,7 @@ to: "8.0.0-rc.18"
 changes:
   - id: build-symbol-table-takes-default-namespace-id
     summary: |
-      `buildSymbolTable` from `@internal/psl-parser` requires `defaultNamespaceId`. `ContractSourceContext` (`@internal/config/config-types`) and `ControlTargetDescriptor` (`@internal/framework-components/control`) each have a required `defaultNamespaceId`.
+      `buildSymbolTable` from `@prisma/orm-framework/psl-parser` requires `defaultNamespaceId`. `ContractSourceContext` (`@prisma/orm-framework/config/config-types`) and `ControlTargetDescriptor` (`@prisma/orm-framework/components/control`) each have a required `defaultNamespaceId`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -41,6 +41,8 @@ changes:
   - id: block-spec-context-carries-data-types
     summary: |
       `BlockSpecContext` gains `dataTypes`, and `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. `ControlDefaultRegistries` is deleted: an attribute spec context, `createBinder` and the Mongo PSL interpreter take `defaultFunctionRegistry` directly. Every factory in `sqlAttributeSpecs` takes the spec context.
+
+      Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims with its attributes; call it in place of `interpretExtensionBlock` and `interpretExtensionBlockAttributes`. It leaves out a block that has any diagnostic, with all its attributes; to keep a block's valid attributes, read each with `interpretAttribute`, as "Spec contexts carry the stack's data types" below shows.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -49,7 +51,7 @@ changes:
         - 'sqlAttributeSpecs\.(model|field)\.\w+\(\)'
   - id: tagged-literal-text-helpers
     summary: |
-      `canonicalizeTaggedLiteralBody` and `TaggedLiteralCanonicalization` are exported from `@internal/framework-components/authoring` only, beside the new `printedTaggedLiteralReadsBack`. `printSqlExpressionLiteral` throws for a text that would read back as different text; check with `sqlTextsReadBack` first.
+      `canonicalizeTaggedLiteralBody` and `TaggedLiteralCanonicalization` are exported from `@prisma/orm-framework/components/authoring` only, beside the new `printedTaggedLiteralReadsBack`. `printSqlExpressionLiteral` throws for a text that would read back as different text; check with `sqlTextsReadBack` first.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -94,7 +96,7 @@ changes:
         - '\b(RlsPolicyHandle|RlsUsingPolicyDescriptor|RlsWithCheckPolicyDescriptor|RlsUsingWithCheckPolicyDescriptor|IndexConstraint|IndexExpressionInput|AuthoredCheckConstraint)\b'
   - id: sql-tag-lives-in-sql-contract
     summary: |
-      The `sql` tag and the `SqlExpression` type live in `@internal/sql-contract/sql-expression`; `@internal/sql-contract-ts/contract-builder` re-exports both. The tag returns a `SqlExpression`, not a `ColumnDefault`. `sql-default-literal.ts` is deleted.
+      The `sql` tag and the `SqlExpression` type live in `@prisma/orm-family-sql/contract/sql-expression`; `@prisma/orm-family-sql/contract-ts/contract-builder` re-exports both. The tag returns a `SqlExpression`, not a `ColumnDefault`. `sql-default-literal.ts` is deleted.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -104,14 +106,14 @@ changes:
         - 'import\s*(type\s*)?\{[^}]*\bsql\b[^}]*\}\s*from\s*[''"]@internal/sql-contract-ts/contract-builder[''"]'
   - id: render-full-text-index-document-takes-a-definition
     summary: |
-      `renderFullTextIndexExpression` from `@internal/target-postgres/sql-utils` is now `renderFullTextIndexDocument`, and it takes the index definition `{ weightGroups, language }` instead of a language and one column name.
+      `renderFullTextIndexExpression` from `@prisma/orm-target-postgres/target/sql-utils` is now `renderFullTextIndexDocument`, and it takes the index definition `{ weightGroups, language }` instead of a language and one column name.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
         - '\brenderFullTextIndexExpression\b'
   - id: full-text-indexable-codec-check-replaced
     summary: |
-      `isFullTextIndexableCodec` is no longer exported from `@internal/target-postgres/sql-utils`. Check a full-text index with `fullTextIndexProblems`, or read a codec's traits with `postgresCodecTraitsOf`, both from `@internal/target-postgres/full-text-index-authoring`.
+      `isFullTextIndexableCodec` is no longer exported from `@prisma/orm-target-postgres/target/sql-utils`. Check a full-text index with `fullTextIndexProblems`, or read a codec's traits with `postgresCodecTraitsOf`, both from `@prisma/orm-target-postgres/target/full-text-index-authoring`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -126,6 +128,8 @@ changes:
   - id: collection-state-carries-tables
     summary: |
       A SQL ORM `CollectionState` has a required `tables` property holding the table scope and the aliased root table and variant tables of the collection, and `emptyState()` takes it as its argument. Build it with `createCollectionTables(contract, namespaceId, modelName)`. This applies to every hand-built state, including `IncludeExpr.nested`, a `combine()` branch state and the state of an include scalar selector.
+
+      Prisma 8.0 no longer publishes `createModelAccessor`, `createCollectionTables` or `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use them. An extension reads and writes through the client's collections, whose `state` already holds its tables; if your extension builds collection state by hand, tell us what for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -141,6 +145,8 @@ changes:
   - id: create-model-accessor-takes-tables
     summary: |
       `createModelAccessor` takes the collection's tables as its fourth argument, before the optional variant's discriminator value: `createModelAccessor(context, namespaceId, modelName, tables, variantValue?)`.
+
+      Prisma 8.0 no longer publishes `createModelAccessor`, `createCollectionTables` or `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use them. An extension reads and writes through the client's collections, whose `state` already holds its tables; if your extension builds collection state by hand, tell us what for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -195,7 +201,7 @@ changes:
         - '\bthis\s*\.fragment\('
   - id: fragment-types-are-renamed
     summary: |
-      The SQL ORM client's types `Fragment` and `FieldFragment`, which 8.0.0-rc.17 exports, are renamed to `QueryFragment` and `DeclaredFieldsFragment`. Code still on the 8.0.0-rc.16 names renames `Scope` to `QueryFragment`, `FieldScope` to `DeclaredFieldsFragment` and `ScopeFacts` to `FragmentFacts` directly. `FragmentFacts`, `DeclaredField`, `db.orm.fragment` and `collection.fragment` keep their names. The detection matches `Fragment` and `Scope` only in an import or re-export from the ORM client (an `orm-client` entry or `@internal/sql-orm-client`), after a namespace import of it, or in an inline `import(...)` type of it, so React's `Fragment` and the SQL builder's `Scope` do not match.
+      The SQL ORM client's types `Fragment` and `FieldFragment`, which 8.0.0-rc.17 exports, are renamed to `QueryFragment` and `DeclaredFieldsFragment`. Code still on the 8.0.0-rc.16 names renames `Scope` to `QueryFragment`, `FieldScope` to `DeclaredFieldsFragment` and `ScopeFacts` to `FragmentFacts` directly. `FragmentFacts`, `DeclaredField`, `db.orm.fragment` and `collection.fragment` keep their names. The detection matches `Fragment` and `Scope` only in an import or re-export from the ORM client (an `orm-client` entry or `@prisma/orm-family-sql/orm-client`), after a namespace import of it, or in an inline `import(...)` type of it, so React's `Fragment` and the SQL builder's `Scope` do not match.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -205,7 +211,7 @@ changes:
         - 'import\(\s*[''"]@(?:prisma/[\w-]+/orm-client|internal/sql-orm-client)[''"]\s*\)\.(?:Fragment|FieldFragment|Scope|FieldScope)\b'
   - id: unique-criterion-rejects-null
     summary: |
-      `UniqueConstraintCriterion` in the SQL ORM client (`@prisma/orm-postgres/orm-client`, the other facades' `orm-client` entries and `@internal/sql-orm-client`) no longer accepts `null` for a nullable unique column, so the `conflictOn` of `upsert` and the criteria of a relation `connect` or `disconnect` stop compiling when a value is `null` or may be `null`. Pass a non-null value, or handle the null case before the call. The detection matches every `conflictOn`, `.connect(` and `.disconnect(`; leave as they are the calls on other objects, such as `postgres.connect(...)`, and the `conflictOn` of `createAll` and `createAndCount`, which is an array of field names.
+      `UniqueConstraintCriterion` in the SQL ORM client (`@prisma/orm-postgres/orm-client`, the other facades' `orm-client` entries and `@prisma/orm-family-sql/orm-client`) no longer accepts `null` for a nullable unique column, so the `conflictOn` of `upsert` and the criteria of a relation `connect` or `disconnect` stop compiling when a value is `null` or may be `null`. Pass a non-null value, or handle the null case before the call. The detection matches every `conflictOn`, `.connect(` and `.disconnect(`; leave as they are the calls on other objects, such as `postgres.connect(...)`, and the `conflictOn` of `createAll` and `createAndCount`, which is an array of field names.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -391,8 +397,41 @@ function policyUsingParam(ctx: BlockSpecContext) {
 }
 ```
 
-- `BlockSpecContext` is `{ symbols, dataTypes }`. It carries no block: a block attribute reads the block it belongs to from `BlockAttributeCtx.selfBlock` (ADR 262). Code that builds one passes the stack's `DataTypeSupport`, or `EMPTY_DATA_TYPES` from `@internal/psl-parser` when the stack registers none.
-- `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. Pass the stack's data types, the same value the attribute spec context carries.
+- `BlockSpecContext` is `{ symbols, dataTypes }`. It carries no block: a block attribute reads the block it belongs to from `BlockAttributeCtx.selfBlock` (ADR 262). Code that builds one passes the stack's `DataTypeSupport`, or `EMPTY_DATA_TYPES` from `@prisma/orm-framework/psl-parser` when the stack registers none.
+- `interpretExtensionBlocks`, `interpretExtensionBlock` and `interpretExtensionBlockAttributes` take a required `dataTypes`. Pass the stack's data types, the same value the attribute spec context carries. Prisma 8.0 publishes only `interpretExtensionBlocks`, which interprets every block a descriptor claims, with its attributes; call it in place of the other two. `interpretExtensionBlocks` leaves out a block that has any diagnostic, from an entry or from an attribute, so it returns none of that block's attributes; `interpretExtensionBlockAttributes` returned the valid attributes beside the diagnostics. To keep the valid attributes of such a block, read each attribute with `interpretAttribute` from `@prisma/orm-framework/psl-parser`: for each attribute of the block that the extension's own `PslBlockSpecDescriptor` declares in `attributes`, build its spec with that factory, `factory(blockSpecContext({ symbols, dataTypes }))`, and call `interpretAttribute(attribute.node, spec, { sources, symbols, binder, selfBlock: block })`. Report the rest yourself, as `interpretExtensionBlockAttributes` did: an attribute the descriptor does not declare, and every repeat of an attribute after its first. To keep each attribute's `span` and `argSpans` as well, build them from the attribute and its arguments:
+
+  ```ts
+  import type { PslExtensionBlockParsedAttribute } from '@prisma/orm-framework/components/authoring';
+  import type { PslSpan } from '@prisma/orm-framework/components/psl-ast';
+  import {
+    type BlockAttributeCtx,
+    type BlockAttributeSpecFactory,
+    type BlockSpecContext,
+    type BlockSymbol,
+    interpretAttribute,
+    type PslDiagnostic,
+  } from '@prisma/orm-framework/psl-parser';
+  import { ok, type Result } from '@prisma/orm-framework/utils/result';
+
+  function readBlockAttribute(
+    attribute: BlockSymbol['attributes'][number],
+    factory: BlockAttributeSpecFactory,
+    specContext: BlockSpecContext,
+    ctx: BlockAttributeCtx,
+  ): Result<PslExtensionBlockParsedAttribute, readonly PslDiagnostic[]> {
+    const spec = factory(specContext);
+    const result = interpretAttribute(attribute.node, spec, ctx);
+    if (!result.ok) return result;
+    const argSpans: Record<string, PslSpan> = {};
+    let positionalSlot = 0;
+    for (const arg of attribute.args) {
+      const key = arg.name ?? spec.positional[positionalSlot++]?.key;
+      if (key !== undefined) argSpans[key] = arg.span;
+    }
+    return ok({ args: result.value, argSpans, span: attribute.span });
+  }
+  ```
+
 - `ControlDefaultRegistries` is deleted. `AttributeSpecContext`, `CreateBinderOptions` and `InterpretPslDocumentToMongoContractInput` take `defaultFunctionRegistry: ControlMutationDefaultRegistry` in place of `controlMutationDefaults`:
 
 ```diff
@@ -402,24 +441,24 @@ function policyUsingParam(ctx: BlockSpecContext) {
 
 A spec factory that read `ctx.controlMutationDefaults.defaultFunctionRegistry` reads `ctx.defaultFunctionRegistry`.
 
-`blockSpecContext({ symbols, dataTypes })` from `@internal/psl-parser` builds a `BlockSpecContext`. Every factory in `sqlAttributeSpecs` (from `@internal/sql-contract-psl/attribute-specs`) takes the spec context, including those whose spec does not read it: call `sqlAttributeSpecs.model.map(ctx)`, not `sqlAttributeSpecs.model.map()`.
+`blockSpecContext({ symbols, dataTypes })` from `@prisma/orm-framework/psl-parser` builds a `BlockSpecContext`. Every factory in the SQL family's `sqlAttributeSpecs`, which Prisma does not publish, takes the spec context, including those whose spec does not read it: call `sqlAttributeSpecs.model.map(ctx)`, not `sqlAttributeSpecs.model.map()`.
 
-A spec that takes raw SQL can do what the SQL family and Postgres now do: declare `dataTypeValue(SQL_EXPRESSION_DATA_TYPE_ID, ctx.dataTypes)`, with `SQL_EXPRESSION_DATA_TYPE_ID` from `@internal/sql-contract/sql-expression`. The value it returns holds the canonical text; `sqlTextFromCanonical(value.value)` reads it.
+A spec that takes raw SQL can do what the SQL family and Postgres now do: declare `dataTypeValue(SQL_EXPRESSION_DATA_TYPE_ID, ctx.dataTypes)`, with `SQL_EXPRESSION_DATA_TYPE_ID` from `@prisma/orm-family-sql/contract/sql-expression`. The value it returns holds the canonical text; `sqlTextFromCanonical(value.value)` reads it.
 
 ### Tagged literal text helpers
 
-`canonicalizeTaggedLiteralBody` and its result type `TaggedLiteralCanonicalization` are no longer exported from `@internal/framework-components/control`. Import them from `@internal/framework-components/authoring`:
+`canonicalizeTaggedLiteralBody` and its result type `TaggedLiteralCanonicalization` are no longer exported from `@prisma/orm-framework/components/control`. Import them from `@prisma/orm-framework/components/authoring`:
 
 ```diff
-- import { canonicalizeTaggedLiteralBody } from '@internal/framework-components/control';
-- import type { TaggedLiteralCanonicalization } from '@internal/framework-components/control';
-+ import { canonicalizeTaggedLiteralBody } from '@internal/framework-components/authoring';
-+ import type { TaggedLiteralCanonicalization } from '@internal/framework-components/authoring';
+- import { canonicalizeTaggedLiteralBody } from '@prisma/orm-framework/components/control';
+- import type { TaggedLiteralCanonicalization } from '@prisma/orm-framework/components/control';
++ import { canonicalizeTaggedLiteralBody } from '@prisma/orm-framework/components/authoring';
++ import type { TaggedLiteralCanonicalization } from '@prisma/orm-framework/components/authoring';
 ```
 
 `canonicalizeTaggedLiteralBody` now drops every blank line at the start and end of the body, not only the first and the last, so its result is always its own canonical text.
 
-The same entry exports `printedTaggedLiteralReadsBack(text)`, which says whether a tagged literal printed with `text` reads back as the same text. `printSqlExpressionLiteral` from `@internal/sql-contract/sql-expression` now throws an internal error for a text that would read back as different text. Check the texts first with `sqlTextsReadBack(texts)` from the same module. When it returns `false`, `contract infer` skips an object named with `map:`, prints a wire-named index with `canonicalSqlText(text)` (whose result always reads back), and `contract print` refuses the object. Default expressions are not checked: they print with `printTaggedLiteral`, because defaults are compared with case and whitespace ignored.
+The same entry exports `printedTaggedLiteralReadsBack(text)`, which says whether a tagged literal printed with `text` reads back as the same text. `printSqlExpressionLiteral` from `@prisma/orm-family-sql/contract/sql-expression` now throws an internal error for a text that would read back as different text. Check the texts first with `sqlTextsReadBack(texts)` from the same module. When it returns `false`, `contract infer` skips an object named with `map:`, prints a wire-named index with `canonicalSqlText(text)` (whose result always reads back), and `contract print` refuses the object. Default expressions are not checked: they print with `printTaggedLiteral`, because defaults are compared with case and whitespace ignored.
 
 ## Raw SQL in a TypeScript contract is a `sql` value
 
@@ -436,7 +475,7 @@ Every field of the TypeScript contract builder that holds raw SQL takes a `sql` 
 | a policy's `using` and `withCheck` | `policySelect(Profile, { name: 'profile_owner_read', roles: [authenticated], using: '"userId"::uuid = auth.uid()' })` | ``policySelect(Profile, { name: 'profile_owner_read', roles: [authenticated], using: sql`"userId"::uuid = auth.uid()` })`` |
 
 ```ts
-import { check, policySelect, sql } from '@internal/postgres/contract-builder';
+import { check, policySelect, sql } from '@prisma/orm-postgres/contract-builder';
 ```
 
 Copy the string's value, not its source: undo the TypeScript string's own escaping first, so `'"userId"'` and `"\"userId\""` both become `` sql`"userId"` ``. Inside the template, write each backtick as `` \` ``, each `${` as `\${`, and a backslash that precedes a backtick, a dollar sign or another backslash as `\\`; every other backslash is kept as written, so `E'\n'` stays `E'\n'`. An index or check object written by hand in `.sql({ indexes, checks })` takes a `sql` value in the same fields. A shared predicate held in a `const` becomes a `sql` value too: `` const owner = sql`"userId"::uuid = auth.uid()`; ``.
@@ -479,16 +518,16 @@ The types behind the builder fields changed with them. In code that builds, read
 - `RlsPolicyHandle.using` and `.withCheck` are `SqlExpression | undefined`. Every `using` and `withCheck` of `RlsUsingPolicyDescriptor`, `RlsWithCheckPolicyDescriptor` and both arms of `RlsUsingWithCheckPolicyDescriptor` is `SqlExpression`, required or optional as before. A function that takes a descriptor and passes its predicates on types them as `SqlExpression` too.
 - `fullTextIndex`'s option `where` is `SqlExpression` and is passed to `IndexConstraint.where` unchanged.
 - `IndexConstraint.where` is `SqlExpression`, `IndexExpressionInput` is `SqlExpression | DeferredIndexExpression`, and `AuthoredCheckConstraint.expression` is `SqlExpression`. `DeferredIndexExpression.render` still returns a string; lowering canonicalizes the text it returns, so a `render` that returns text that is not canonical stores different text once, as `ts-storage-hash-may-change-once` describes.
-- Import the type with `import type { SqlExpression } from '@internal/sql-contract/sql-expression';`, or from `@internal/sql-contract-ts/contract-builder`, which re-exports it.
-- Read the text of a value with `.text`. Code that lowers such a value from JavaScript that is not type-checked reads it with `requireSqlExpression(value, 'Policy "p" using').text` from `@internal/sql-contract/sql-expression`, which throws `CONTRACT.ARGUMENT_INVALID` for anything else. The Postgres target lowers a policy handle's predicates this way.
+- Import the type with `import type { SqlExpression } from '@prisma/orm-family-sql/contract/sql-expression';`, or from `@prisma/orm-family-sql/contract-ts/contract-builder`, which re-exports it.
+- Read the text of a value with `.text`. Code that lowers such a value from JavaScript that is not type-checked reads it with `requireSqlExpression(value, 'Policy "p" using').text` from `@prisma/orm-family-sql/contract/sql-expression`, which throws `CONTRACT.ARGUMENT_INVALID` for anything else. The Postgres target lowers a policy handle's predicates this way.
 
 The definition tree (`IndexNode`, `CheckNode`), `buildSqlContractFromDefinition`, `PostgresRlsPolicy` and the emitted contract keep strings.
 
 ### `sql-tag-lives-in-sql-contract`
 
-`sql` is defined in `@internal/sql-contract/sql-expression`, with `SqlExpression`, `isSqlExpression`, `readSqlExpression` and `requireSqlExpression`. Read a value through `readSqlExpression` or `requireSqlExpression`, not by checking `isSqlExpression` and reading `.text`: a value made by another installed copy of the package passes `isSqlExpression`, and only those two functions canonicalize its text. `@internal/sql-contract-ts/contract-builder` re-exports `sql` and `type SqlExpression`; `packages/2-sql/2-authoring/contract-ts/src/sql-default-literal.ts` is deleted, so import from one of those modules. A contract-builder facade that re-exports `sql` also re-exports `type SqlExpression` beside it, and never the class as a value.
+`sql` is defined in `@prisma/orm-family-sql/contract/sql-expression`, with `SqlExpression` and `requireSqlExpression`. Read a value through `requireSqlExpression(value, what)`, not by checking a marker and reading `.text`: a value made by another installed copy of the package carries the marker too, and `requireSqlExpression` canonicalizes its text. It throws `CONTRACT.ARGUMENT_INVALID`, naming `what`, when the value is not a `sql` value. Prisma 8.0 no longer publishes `isSqlExpression` or `readSqlExpression`, which the family's own packages use. `@prisma/orm-family-sql/contract-ts/contract-builder` re-exports `sql` and `type SqlExpression`; `packages/2-sql/2-authoring/contract-ts/src/sql-default-literal.ts` is deleted, so import from one of those modules. A contract-builder facade that re-exports `sql` also re-exports `type SqlExpression` beside it, and never the class as a value.
 
-The tag returns a `SqlExpression`, whose `text` is the canonical text. Code that read `` sql`...`.expression `` or typed the result as `ColumnDefault` reads `.text`, or passes the value to `.default()`, which stores `{ kind: 'function', expression: value.text }`. `describeTaggedLiteralFailure` and `resolveTemplateTagEscapes` are also exported from `@internal/framework-components/authoring`.
+The tag returns a `SqlExpression`, whose `text` is the canonical text. Code that read `` sql`...`.expression `` or typed the result as `ColumnDefault` reads `.text`, or passes the value to `.default()`, which stores `{ kind: 'function', expression: value.text }`. `describeTaggedLiteralFailure` and `resolveTemplateTagEscapes` are also exported from `@prisma/orm-framework/components/authoring`.
 
 This supersedes the sentence of the `sql-default-literal` extension instructions in the upgrade from 8.0.0-rc.11 to 8.0.0-rc.12 that says `` sql`now()` `` and `` sql`autoincrement()` `` are refused by the TypeScript `sql` tag: `.default()` refuses them now.
 
@@ -499,27 +538,29 @@ This supersedes the sentence of the `sql-default-literal` extension instructions
 The renderer now draws the whole search document of a full-text index, which may cover several columns in weight groups, and is named for it. Import `renderFullTextIndexDocument` instead and pass the definition the contract stores in the index's `options`:
 
 ```diff
--import { renderFullTextIndexExpression } from '@internal/target-postgres/sql-utils';
-+import { renderFullTextIndexDocument } from '@internal/target-postgres/sql-utils';
+-import { renderFullTextIndexExpression } from '@prisma/orm-target-postgres/target/sql-utils';
++import { renderFullTextIndexDocument } from '@prisma/orm-target-postgres/target/sql-utils';
 
 -renderFullTextIndexExpression('english', 'body')
 +renderFullTextIndexDocument({ weightGroups: [['body']], language: 'english' })
 ```
 
+Prisma 8.0 no longer publishes `renderFullTextIndexDocument`: only the PostgreSQL target uses it, when it plans and verifies a full-text index from the definition the contract stores. Declare the index with `fullTextIndex` from `@prisma/orm-postgres/contract-builder`, or `@@fullTextIndex` in PSL, and let the target render it. If your extension renders the document itself, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 One field renders exactly what it rendered before, `to_tsvector('english', "body")`. A document of several columns wraps every column in `coalesce(column, '')`. A definition that breaks a rule of a full-text index (no group, more than four groups, an empty group, or a column named twice) is refused with `CONTRACT.INDEX_INVALID`.
 
-A Postgres full-text index in a contract is now an index of type `fullText`, registered in the Postgres index type registry, with `columns` and `options: { weightGroups, language }`, not an expression. `columns` is exactly `weightGroups.flat()`; a contract where they differ is refused with `CONTRACT.INDEX_INVALID` when it is loaded, as is a full-text index over a column whose codec Postgres does not know to be `textual`. Code that reads indexes from a contract recognises a full-text index by `type === 'fullText'` (exported as `FULL_TEXT_INDEX_TYPE` from `@internal/target-postgres/full-text-index-authoring`), and must not treat its `columns` as a plain index over those columns. In the database it is a `gin` index over the rendered document: the `fullText` entry of the Postgres index type registry declares `accessMethod: 'gin'`.
+A Postgres full-text index in a contract is now an index of type `fullText`, registered in the Postgres index type registry, with `columns` and `options: { weightGroups, language }`, not an expression. `columns` is exactly `weightGroups.flat()`; a contract where they differ is refused with `CONTRACT.INDEX_INVALID` when it is loaded, as is a full-text index over a column whose codec Postgres does not know to be `textual`. Code that reads indexes from a contract recognises a full-text index by `type === 'fullText'` (exported as `FULL_TEXT_INDEX_TYPE` from `@prisma/orm-target-postgres/target/full-text-index-authoring`), and must not treat its `columns` as a plain index over those columns. In the database it is a `gin` index over the rendered document: the `fullText` entry of the Postgres index type registry declares `accessMethod: 'gin'`.
 
 ### `full-text-indexable-codec-check-replaced`
 
 The rules of a full-text index, including that it covers text columns only, are now one function. Call it instead of testing each codec:
 
 ```diff
--import { isFullTextIndexableCodec } from '@internal/target-postgres/sql-utils';
+-import { isFullTextIndexableCodec } from '@prisma/orm-target-postgres/target/sql-utils';
 +import {
 +  fullTextIndexProblems,
 +  postgresCodecTraitsOf,
-+} from '@internal/target-postgres/full-text-index-authoring';
++} from '@prisma/orm-target-postgres/target/full-text-index-authoring';
 
 -if (!isFullTextIndexableCodec(codecId)) refuse();
 +const problems = fullTextIndexProblems({
@@ -533,7 +574,9 @@ To test one codec alone, `postgresCodecTraitsOf(codecId)?.includes('textual') ==
 
 ### `structured-index-option-values-hash-as-json`
 
-`normalizeIndexOptionValue` from `@internal/sql-schema-ir/naming` writes an array or object value as JSON, with object keys sorted at every depth, so `[['a', 'b']]` and `[['a'], ['b']]` no longer hash to the same index name and the order in which an object's keys were written does not change it. Scalar values hash as before. If an extension's contract declares a wire-named index whose options hold an array or an object, rebuild its contract space so the emitted index name and storage hash move together.
+`normalizeIndexOptionValue` from `@prisma/orm-family-sql/schema-ir/naming` writes an array or object value as JSON, with object keys sorted at every depth, so `[['a', 'b']]` and `[['a'], ['b']]` no longer hash to the same index name and the order in which an object's keys were written does not change it. Scalar values hash as before. If an extension's contract declares a wire-named index whose options hold an array or an object, rebuild its contract space so the emitted index name and storage hash move together.
+
+Prisma 8.0 no longer publishes `normalizeIndexOptionValue` on `@prisma/orm-family-sql/schema-ir/naming`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 ## SQL ORM collection state carries its tables
 
@@ -542,6 +585,8 @@ These changes concern code that imports from `@prisma/orm-family-sql/orm-client`
 ### `collection-state-carries-tables`
 
 `CollectionState.tables` is a `CollectionTables` value: the table scope plus the aliased root table and each aliased multi-table-inheritance variant table. `emptyState` takes it as a required argument. Build it from the contract with `createCollectionTables`:
+
+Prisma 8.0 no longer publishes `createModelAccessor`, `createCollectionTables` or `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use them. An extension reads and writes through the client's collections, whose `state` already holds its tables; if your extension builds collection state by hand, tell us what for in an issue at https://github.com/prisma/prisma.
 
 ```ts
 // before
@@ -756,11 +801,11 @@ Code that still uses the 8.0.0-rc.16 names renames them to the new names directl
 
 Rename every use of these types in the extension's code and in the declarations it exports, including a re-export such as `export type { Fragment } from '@prisma/orm-postgres/orm-client'`, a qualified name such as `Orm.Fragment` after `import * as Orm from '@prisma/orm-postgres/orm-client'`, and an inline type such as `import('@prisma/orm-postgres/orm-client').Fragment`. After renaming, sort the named imports again, since `QueryFragment` sorts in a different place than `Fragment` or `Scope`, and wrap any line the longer names make too long for the formatter.
 
-Do not rename React's `Fragment`, the SQL builder's `Scope` and `ScopeField` (imported from a `builder` entry or `@internal/sql-builder`), or any `Fragment` or `Scope` that is not imported from the ORM client. Do not rename `FragmentFacts` or `DeclaredField`, which keep their names.
+Do not rename React's `Fragment`, the SQL builder's `Scope` and `ScopeField` (imported from a `builder` entry), or any `Fragment` or `Scope` that is not imported from the ORM client. Do not rename `FragmentFacts` or `DeclaredField`, which keep their names.
 
 ## `unique-criterion-rejects-null`
 
-`UniqueConstraintCriterion<TContract, ModelName>`, exported by the SQL ORM client (`@prisma/orm-postgres/orm-client`, the other facades' `orm-client` entries and `@internal/sql-orm-client`), is the object that names one row by its primary key or by one of its unique constraints. Each of its values is now the field's type without `null`. A `null` value cannot identify one row: a unique constraint allows any number of rows whose column is `NULL`.
+`UniqueConstraintCriterion<TContract, ModelName>`, exported by the SQL ORM client (`@prisma/orm-postgres/orm-client`, the other facades' `orm-client` entries and `@prisma/orm-family-sql/orm-client`), is the object that names one row by its primary key or by one of its unique constraints. Each of its values is now the field's type without `null`. A `null` value cannot identify one row: a unique constraint allows any number of rows whose column is `NULL`.
 
 The type is the argument of three calls, and each of them now refuses `null` and a value whose type includes `null`:
 

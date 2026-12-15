@@ -125,7 +125,7 @@ Besides breaks, the report lists these entries. Only `problem` fails the job.
 | | Why it is undecided |
 | --- | --- |
 | `undecided (native)` | The type is too deep for TypeScript to compare, or it came after such a type and there was no time to compile it again |
-| `undecided (structural)` | TypeScript cannot relate two copies of this type, and the check's fallback, called the structural comparison, could not settle it either. The type cannot be compared member by member (it is a function, a union or a generic type alias), or one of its members cannot be related |
+| `undecided (structural)` | TypeScript cannot relate two copies of this type, and the check's fallback, called the structural comparison, could not settle it either: it passed, which proves nothing, or it was too deep, or the time for it ran out, or it failed between the last release and a copy of it too. The type cannot be compared member by member (it is a function, a union or a generic type alias), or one of its members cannot be related |
 | `undecided (member)` | Its members passed one by one, but it also has call, construct or index signatures or symbol keys, which that comparison leaves out. Or a member was too deep, or the package's ten minutes ran out |
 | `undecided (shared marker)` | The export uses one of two classes or unique symbols that have the same name in one package, which the check cannot tell apart. Renaming one of the two restores the comparison |
 
@@ -183,9 +183,9 @@ A set users receive is closed, not open, when one of these holds:
 
 - It is complete by its nature: no value can be added without changing what the set describes, such as the two answers to a yes-or-no question or the ways a to-one relation's nullability can contradict itself.
 - Another tool's protocol fixes it, such as an error's severity, which `@prisma/cli-engine`'s protocol types as a closed union.
-- A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214) and `ControlPolicy` (ADR 224).
+- A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214).
 - Its values are fixed by something outside the release, such as SQL's sort directions.
-- Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application.
+- Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application. The binary operators (`BinaryOp`) are the exception: this repository builds an operator only for a target whose renderer writes it, and an operator the SQL family adds must be added together with the renderers of this repository, so the set is open; a renderer refuses an operator it has no token for ([ADR 341](architecture%20docs/adrs/ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)).
 
 A set is not closed only because adding a value would be our own change: a release may add a feature at any time. A set read from a stored format, such as a migration's change strategy or a column default, is open: a release may add a value as long as a later release still reads what an earlier one stored.
 

@@ -110,7 +110,7 @@ export type InvalidateAnnotationHandle = (<TMeta = unknown>(
  *
  * @example
  * ```typescript
- * await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+ * await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
  *   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
  * );
  * ```

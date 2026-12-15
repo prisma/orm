@@ -19,7 +19,7 @@ export function migrationPlanKeepDataEditAdvice(invocation: CliInvocation): Keep
       edits.length === 0
         ? []
         : [
-            `To keep that data, answer with ${statementFlag({ verb: 'delete', text })}, then in the migration.ts this command writes ${editsText(edits)}, ${runWrittenFile(invocation)}.`,
+            `To keep that data, answer with ${statementFlag({ verb: 'delete', text })}; then, in the migration.ts this command writes, ${editsText(edits)}; then ${runWrittenFile(invocation, 'that migration.ts')}.`,
           ],
   });
 }
@@ -76,7 +76,7 @@ export function dbUpdateKeepDataEditAdvice(
     return {
       lead,
       ways: [
-        `To keep it, plan the change with ${quotedPlan(plan)}, in the migration.ts it writes ${editsText(edited.flatMap(({ edits }) => edits))}, ${plan.afterPlan}.`,
+        `To keep it, plan the change with ${quotedPlan(plan)}; then, in the migration.ts that plan writes, ${editsText(edited.flatMap(({ edits }) => edits))}; then ${plan.afterPlan}.`,
       ],
     };
   };

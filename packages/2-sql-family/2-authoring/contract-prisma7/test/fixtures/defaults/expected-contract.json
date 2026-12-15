@@ -140,7 +140,7 @@
               "decimalLiteral": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -275,7 +275,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "218878e3d0226bbf2564c062fbc94c8aff4a5f605b62d8e5ab4893e31e50ea37",
+    "storageHash": "cf78acf6cbe27124824a2589b1bca01f2e1404e5ee6e4a855bc8746e36b4057b",
     "namespaces": {
       "public": {
         "id": "public",
@@ -382,7 +382,7 @@
                 },
                 "decimalLiteral": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {

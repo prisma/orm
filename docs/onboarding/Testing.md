@@ -26,8 +26,10 @@ Every suite must pass before a PR merges, but agents run only their own packages
 
 CI runs on pull requests via GitHub Actions (`.github/workflows/ci.yml`):
 
-- **typecheck** + **lint**: Run in parallel, no dependencies
 - **build**: Compiles all packages
+- **typecheck**: Type checks packages and examples after build
+- **lint-packages**, **lint-script-tests**, **lint-repository**: Run the lint checks in three parallel jobs after build
+- **lint** (`Lint`): Preserves the required check name; fails unless all three lint jobs succeeded
 - **test-packages**: Runs package tests and coverage across four Vitest shards, uploading one blob per shard; requires Postgres
 - **test-examples**: Tests examples concurrently with the package shards; requires Postgres
 - **coverage**: Downloads and verifies every shard blob, merges coverage, and applies package thresholds

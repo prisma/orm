@@ -155,17 +155,17 @@ const user = await db.orm.users.create({
 });
 
 // Plain-object update: replaces the named top-level fields with $set.
-await db.orm.users.where({ id: user.id }).update({ name: 'Bob' });
+await db.orm.users.where({ id: user.id }).updateFirst({ name: 'Bob' });
 
 // Field operations: atomic, server-side, checked against the field's type.
 await db.orm.posts
   .where({ id: postId })
-  .update((p) => [p.views.inc(1), p.tags.push('mongodb')]);
+  .updateFirst((p) => [p.views.inc(1), p.tags.push('mongodb')]);
 
 // One update takes one operation per field, so a second change to `tags` is its own update.
-await db.orm.posts.where({ id: postId }).update((p) => [p.tags.addToSet('unique-tag')]);
+await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tags.addToSet('unique-tag')]);
 
-await db.orm.users.where({ id: user.id }).delete();
+await db.orm.users.where({ id: user.id }).deleteFirst();
 ```
 
 Writes other than `create` and `createAll` require a `where`. Updating an embedded document is part of the parent's update, so it is atomic without a transaction.

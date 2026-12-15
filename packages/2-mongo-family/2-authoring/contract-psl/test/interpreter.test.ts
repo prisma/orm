@@ -24,7 +24,6 @@ import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import {
   buildSymbolTable,
   createBinder,
-  jsonValue,
   mapBlock,
   mapPslDiagnostics,
   type SymbolTable,
@@ -32,6 +31,7 @@ import {
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import type { DocumentAst, PslSources, SyntaxNode } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
+import { jsonValue } from '@internal/psl-parser/test';
 import type { JsonObject } from '@internal/utils/json';
 import { describe, expect, it, vi } from 'vitest';
 import type { InterpretPslDocumentToMongoContractInput } from '../src/interpreter';
@@ -255,7 +255,6 @@ model Item {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: [],
     };
     const { symbolTable, diagnostics: symbolTableDiagnostics } = buildSymbolTable({
       defaultNamespaceId: '__unbound__',

@@ -107,7 +107,7 @@ await db.orm.public.User.first({ id: 1 }, (meta) =>
   meta.annotate(cacheAnnotation({ key: 'user-1' })),
 );
 
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' });
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' });
 await cache.invalidate({ keys: ['user-1'] });
 ```
 
@@ -116,7 +116,7 @@ A read that missed before an `invalidate` and finishes after it does not store i
 A write can carry its invalidation instead. `invalidateAnnotation({ keys?, meta? })` takes the same `InvalidationTarget<TMeta>` as `invalidate`, and the middleware makes the same call from the runtime's `activityFinalized` event, once the write's effects are final:
 
 ```ts
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 ```

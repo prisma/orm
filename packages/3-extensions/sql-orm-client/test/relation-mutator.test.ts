@@ -32,19 +32,19 @@ interface PolymorphicMutator {
     where(filter: object): {
       updateAll(data: object): unknown;
       deleteAll(): unknown;
-      update(data: object): unknown;
-      delete(): unknown;
+      updateFirst(data: object): unknown;
+      deleteFirst(): unknown;
     };
     updateAll(data: object): unknown;
     deleteAll(): unknown;
-    update(data: object): unknown;
-    delete(): unknown;
+    updateFirst(data: object): unknown;
+    deleteFirst(): unknown;
   };
 }
 
 interface SingleRowMutator {
-  update(data: object): unknown;
-  delete(): unknown;
+  updateFirst(data: object): unknown;
+  deleteFirst(): unknown;
   where(filter: object): SingleRowMutator;
 }
 
@@ -81,34 +81,34 @@ describe('relation-mutator', () => {
     });
   });
 
-  it('where() returns a mutator narrowed to where, update, delete, updateAll and deleteAll', () => {
+  it('where() returns a mutator narrowed to where, updateFirst, deleteFirst, updateAll and deleteAll', () => {
     const narrowed = createRelationMutator(posts).where({ id: 1 });
 
     expect(Object.keys(narrowed).sort()).toEqual([
-      'delete',
       'deleteAll',
-      'update',
+      'deleteFirst',
       'updateAll',
+      'updateFirst',
       'where',
     ]);
   });
 
-  it('update() and delete() carry the state of the related collection every preceding where() filtered', () => {
+  it('updateFirst() and deleteFirst() carry the state of the related collection every preceding where() filtered', () => {
     const mutator = createRelationMutator(posts) as unknown as SingleRowMutator;
 
-    expect(mutator.update({ title: 'A' })).toEqual({
-      kind: 'update',
+    expect(mutator.updateFirst({ title: 'A' })).toEqual({
+      kind: 'updateFirst',
       state: posts.state,
       data: { title: 'A' },
     });
-    expect(mutator.delete()).toEqual({ kind: 'delete', state: posts.state });
-    expect(mutator.where({ id: 1 }).update({ title: 'A' })).toEqual({
-      kind: 'update',
+    expect(mutator.deleteFirst()).toEqual({ kind: 'deleteFirst', state: posts.state });
+    expect(mutator.where({ id: 1 }).updateFirst({ title: 'A' })).toEqual({
+      kind: 'updateFirst',
       state: posts.where({ id: 1 }).state,
       data: { title: 'A' },
     });
-    expect(mutator.where({ id: 1 }).where({ title: 'B' }).delete()).toEqual({
-      kind: 'delete',
+    expect(mutator.where({ id: 1 }).where({ title: 'B' }).deleteFirst()).toEqual({
+      kind: 'deleteFirst',
       state: posts.where({ id: 1 }).where({ title: 'B' }).state,
     });
   });
@@ -151,11 +151,11 @@ describe('relation-mutator', () => {
     expect(Object.keys(bugs).sort()).toEqual([
       'connect',
       'create',
-      'delete',
       'deleteAll',
+      'deleteFirst',
       'disconnect',
-      'update',
       'updateAll',
+      'updateFirst',
       'where',
     ]);
     expect(bugs.create({ title: 'Crash' })).toEqual({
@@ -202,12 +202,12 @@ describe('relation-mutator', () => {
       kind: 'deleteAll',
       state: variantTasks.where({ title: 'Crash' }).state,
     });
-    expect(bugs.where({ title: 'Crash' }).update({ title: 'Seen' })).toEqual({
-      kind: 'update',
+    expect(bugs.where({ title: 'Crash' }).updateFirst({ title: 'Seen' })).toEqual({
+      kind: 'updateFirst',
       state: variantTasks.where({ title: 'Crash' }).state,
       data: { title: 'Seen' },
     });
-    expect(bugs.delete()).toEqual({ kind: 'delete', state: variantTasks.state });
+    expect(bugs.deleteFirst()).toEqual({ kind: 'deleteFirst', state: variantTasks.state });
   });
 
   it('descriptor and callback guards validate mutation values', () => {
@@ -215,14 +215,14 @@ describe('relation-mutator', () => {
       true,
     );
     expect(isRelationMutationDescriptor({ kind: 'deleteAll', state: posts.state })).toBe(true);
-    expect(isRelationMutationDescriptor({ kind: 'update', state: posts.state, data: {} })).toBe(
-      true,
-    );
-    expect(isRelationMutationDescriptor({ kind: 'delete', state: posts.state })).toBe(true);
-    expect(isRelationMutationDescriptor({ kind: 'delete' })).toBe(false);
-    expect(isRelationMutationDescriptor({ kind: 'delete', state: {} })).toBe(false);
-    expect(isRelationMutationDescriptor({ kind: 'update', state: posts.state })).toBe(false);
-    expect(isRelationMutationDescriptor({ kind: 'update', data: {} })).toBe(false);
+    expect(
+      isRelationMutationDescriptor({ kind: 'updateFirst', state: posts.state, data: {} }),
+    ).toBe(true);
+    expect(isRelationMutationDescriptor({ kind: 'deleteFirst', state: posts.state })).toBe(true);
+    expect(isRelationMutationDescriptor({ kind: 'deleteFirst' })).toBe(false);
+    expect(isRelationMutationDescriptor({ kind: 'deleteFirst', state: {} })).toBe(false);
+    expect(isRelationMutationDescriptor({ kind: 'updateFirst', state: posts.state })).toBe(false);
+    expect(isRelationMutationDescriptor({ kind: 'updateFirst', data: {} })).toBe(false);
     expect(isRelationMutationDescriptor(createRelationMutator(posts).where({ id: 1 }))).toBe(false);
     expect(isRelationMutationDescriptor(null)).toBe(false);
     expect(isRelationMutationDescriptor({ kind: 'unknown' })).toBe(false);

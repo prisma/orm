@@ -13,6 +13,7 @@ import type {
   CodecTypesBase,
   CodecValue,
   Expression,
+  ListScopeField,
 } from '@internal/sql-relational-core/expression';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -23,6 +24,7 @@ export type ParamSpec<CT extends CodecTypesBase = CodecTypesBase> =
       readonly codecId: keyof CT & string;
       readonly typeParams?: JsonValue;
       readonly nullable?: boolean;
+      readonly many?: { readonly elementNullable: boolean };
     };
 
 export type Declaration<CT extends CodecTypesBase = CodecTypesBase> = Readonly<
@@ -35,17 +37,35 @@ export type DeclaredCodecId<S> = S extends string
     ? C
     : never;
 
-export type DeclaredNullable<S> = S extends { readonly nullable: true } ? true : false;
+export type DeclaredNullable<S> = S extends { readonly nullable: boolean }
+  ? [S['nullable']] extends [false]
+    ? false
+    : true
+  : false;
+
+type DeclaredElementNullable<M> = M extends { readonly elementNullable: boolean }
+  ? [M['elementNullable']] extends [false]
+    ? false
+    : true
+  : false;
 
 export type BindSiteParams<D> = {
-  readonly [K in keyof D]: Expression<{
-    codecId: DeclaredCodecId<D[K]>;
-    nullable: DeclaredNullable<D[K]>;
-  }>;
+  readonly [K in keyof D]: D[K] extends { readonly many: infer M }
+    ? Expression<
+        ListScopeField<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, DeclaredElementNullable<M>>
+      >
+    : Expression<{
+        codecId: DeclaredCodecId<D[K]>;
+        nullable: DeclaredNullable<D[K]>;
+      }>;
 };
 
 export type ParamsFromDeclaration<D, CT extends CodecTypesBase> = {
-  readonly [K in keyof D]: CodecValue<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, CT>;
+  readonly [K in keyof D]: D[K] extends { readonly many: infer M }
+    ?
+        | ReadonlyArray<CodecValue<DeclaredCodecId<D[K]>, DeclaredElementNullable<M>, CT>>
+        | (DeclaredNullable<D[K]> extends true ? null : never)
+    : CodecValue<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, CT>;
 };
 
 export type PrepareCallback<D, Row> = (params: BindSiteParams<D>) => SqlQueryPlan<Row>;

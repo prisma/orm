@@ -1,11 +1,14 @@
-import { defineContract } from '@prisma/orm-mysql/contract-builder';
+import { defineContract, mysql8_4, mysqlDriver } from '@prisma/orm-mysql/contract-builder';
 import {
   mysql as fixture,
   mysqlRegistration as fixtureRegistration,
 } from 'declaration-emit-index-type-extension/pack';
 
 export const indexTypeMysql = defineContract(
-  { extensions: { fixture, fixtureRegistration } },
+  {
+    extensions: { fixture, fixtureRegistration },
+    requiredCapabilities: [...mysql8_4, ...mysqlDriver],
+  },
   ({ field, model, type }) => ({
     models: {
       Note: model('Note', {

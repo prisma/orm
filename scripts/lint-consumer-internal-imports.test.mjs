@@ -443,7 +443,7 @@ describe('findProseNames', () => {
 describe('prose scopes', () => {
   const guide = 'Import it from `@internal/postgres/runtime`.\n';
 
-  it('reads the skill, pending fragments and newer guides, and skips older guides and codemods', () => {
+  it('reads the skill, pending fragments, newer guides and every extension guide, and skips older application guides and codemods', () => {
     writeRepoFile('skills/prisma-8/references/runtime.md', guide);
     writeRepoFile('upgrade-instructions/pending/renamed/app/instructions.md', guide);
     writeRepoFile(
@@ -458,6 +458,10 @@ describe('prose scopes', () => {
       'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.23-to-8.0.0-rc.24/instructions.md',
       guide,
     );
+    writeRepoFile(
+      'skills/prisma-8/upgrading/extension/upgrades/0.9-to-0.10/instructions.md',
+      guide,
+    );
     commitAll('fixture');
 
     const result = runScript('--list');
@@ -468,6 +472,7 @@ describe('prose scopes', () => {
       .map((line) => line.trim().split(':')[0]);
     assert.deepEqual(listed.sort(), [
       'skills/prisma-8/references/runtime.md',
+      'skills/prisma-8/upgrading/extension/upgrades/0.9-to-0.10/instructions.md',
       'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.24-to-8.0.0-rc.25/instructions.md',
       'upgrade-instructions/pending/renamed/app/instructions.md',
     ]);

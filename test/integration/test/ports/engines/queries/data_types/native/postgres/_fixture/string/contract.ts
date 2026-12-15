@@ -15,7 +15,7 @@ import {
   pgUuidColumn,
   pgVarbitColumn,
   pgVarcharColumn,
-} from '@internal/target-postgres/codecs';
+} from '@internal/target-postgres/test';
 
 const ChildBase = model('Child', {
   fields: {

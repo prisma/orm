@@ -74,6 +74,7 @@ function planOf(
   fromContract: MongoContract | null = null,
 ): { readonly commands: readonly string[]; readonly warnings: readonly unknown[] } {
   const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema,
     policy: ALL_CLASSES_POLICY,
@@ -122,7 +123,7 @@ describe('MongoMigrationPlanner under a collection control policy', () => {
     },
   );
 
-  it.each(['external', 'observed'] as const)(
+  it.each(['external', 'observed', 'archived'] as const)(
     'does not create an absent %s collection',
     (control) => {
       const contract = contractOf({ users: { ...declared, control } });

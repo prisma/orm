@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expect, it } from 'vitest';
@@ -150,6 +150,19 @@ describe('the callback tools', () => {
       rankOrders: tools !== undefined && 'asc' in tools.rank && 'desc' in tools.rank,
       matchesOrders: tools !== undefined && ('asc' in tools.matches || 'desc' in tools.matches),
     }).toEqual({ rankOrders: true, matchesOrders: false });
+  });
+
+  it('make fns.and with a filter operand a nullable condition of the stack boolean codec', () => {
+    const { collection } = createCollectionFor('User');
+    let returnType: unknown;
+
+    collection.where((u, { fns }) => {
+      const condition = fns.and(u.name.ilike('a%'), fns.eq(u.id, 1));
+      returnType = condition.returnType;
+      return condition;
+    });
+
+    expect(returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
   });
 
   it('read the indexes once', () => {

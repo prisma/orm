@@ -39,8 +39,8 @@ changes:
       client build instead.
 
       Build it with `createRawLane({ context, rawCodecInferer })` from
-      `@internal/sql-builder/runtime`, typed `RawLane<TContract>` from
-      `@internal/sql-builder/types`, and expose it as your client's `raw`. Callers then write
+      `@prisma/orm-family-sql/builder/runtime`, typed `RawLane<TContract>` from
+      `@prisma/orm-family-sql/builder/types`, and expose it as your client's `raw`. Callers then write
       ``client.raw.sql`SELECT ...` ``. A client that binds per role or per scope builds one lane
       per bound context, the way it already builds one `sql` per context. A static context —
       the no-runtime shape that returns `context`, `contract` and `sql` — builds one too and
@@ -89,8 +89,8 @@ changes:
 and exposes it as the raw lane:
 
 ```ts
-import { createRawLane, sql } from '@internal/sql-builder/runtime';
-import type { Db, RawLane } from '@internal/sql-builder/types';
+import { createRawLane, sql } from '@prisma/orm-family-sql/builder/runtime';
+import type { Db, RawLane } from '@prisma/orm-family-sql/builder/types';
 
 const sqlDb: Db<TContract> = sql<TContract>({ context, rawCodecInferer });
 const raw: RawLane<TContract> = createRawLane<TContract>({ context, rawCodecInferer });

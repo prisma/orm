@@ -1,19 +1,28 @@
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   cpSync,
-  existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import { guideChange, patternsOf } from '../guide-detections';
+import {
+  apiLines,
+  memberNames,
+  publishedPackageNames,
+  signatureRenames,
+} from '../published-surface';
 import {
   importedNamesPattern,
   jsonReadersSearch,
@@ -22,14 +31,15 @@ import {
 } from './guide-searches';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/contract-signature-names/app/scripts/contract-signature-names/contract-signature-names.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
   extension:
-    'upgrade-instructions/pending/contract-signature-names/extension/scripts/contract-signature-names/contract-signature-names.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-signature-names/contract-signature-names.ts',
 } as const;
 
 const GUIDE_PATHS = {
-  app: 'upgrade-instructions/pending/contract-signature-names/app/instructions.md',
-  extension: 'upgrade-instructions/pending/contract-signature-names/extension/instructions.md',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
+  extension:
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md',
 } as const;
 
 type Audience = keyof typeof SCRIPT_PATHS;
@@ -91,7 +101,6 @@ function runScript(script: string, root: string): string {
 
 const changed = [
   '.github/workflows/deploy.yml',
-  'docs/deploy.md',
   'package.json',
   'scripts/check.sh',
   'src/db.ts',
@@ -101,15 +110,50 @@ const changed = [
   'src/overlay.ts',
 ];
 
+const MARKDOWN_LIST =
+  'Not changed: these lines of Markdown name an old flag, error code or JSON field. Markdown can quote what an earlier release printed, so change by hand only the ones that describe this release, with the words around them, such as "marker":\n';
+const DEPLOY_MD_LINE = '  docs/deploy.md:3: --marker-only -> --signature-only\n';
+
 describe.each(AUDIENCES)('the %s script', (audience) => {
   it('renames the flag, the codes, the JSON fields and the published names, and a second run changes nothing', () => {
     const root = copyOfBefore();
 
-    expect(run(audience, root).split('\n').filter(Boolean).sort()).toEqual(changed);
+    const [written = '', listed] = run(audience, root).split(MARKDOWN_LIST);
+    expect(written.split('\n').filter(Boolean).sort()).toEqual(changed);
+    expect(listed).toBe(DEPLOY_MD_LINE);
     expect(tree(root)).toEqual(tree(after));
 
-    expect(run(audience, root)).toBe('');
+    expect(run(audience, root)).toBe(`${MARKDOWN_LIST}${DEPLOY_MD_LINE}`);
     expect(tree(root)).toEqual(tree(after));
+  });
+
+  it('lists each line of Markdown that names an old flag, code or field, and changes no Markdown file', () => {
+    const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+    workDirs.push(root);
+    const log = [
+      '# Upgrade log',
+      '',
+      '2026-05-02: `db verify --marker-only` failed with `CONTRACT.MARKER_MISSING` ("Database marker is missing").',
+      'Nothing to rename here.',
+      '```sh',
+      'prisma db verify --json | jq -r .markerHash',
+      '```',
+      '',
+    ].join('\n');
+    writeFileSync(join(root, 'log.md'), log);
+    writeFileSync(join(root, 'page.mdx'), 'See `MIGRATION.MARKER_MISMATCH`.\n');
+
+    expect(run(audience, root)).toBe(
+      [
+        MARKDOWN_LIST.trimEnd(),
+        '  log.md:3: --marker-only -> --signature-only, CONTRACT.MARKER_MISSING -> CONTRACT.SIGNATURE_MISSING',
+        '  log.md:6: .markerHash -> .signatureHash',
+        '  page.mdx:1: MIGRATION.MARKER_MISMATCH -> MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+        '',
+      ].join('\n'),
+    );
+    expect(readFileSync(join(root, 'log.md'), 'utf8')).toBe(log);
+    expect(readFileSync(join(root, 'page.mdx'), 'utf8')).toBe('See `MIGRATION.MARKER_MISMATCH`.\n');
   });
 
   it('leaves a project’s own marker, a removed code and an unrelated flag as they were', () => {
@@ -152,7 +196,7 @@ it('leaves every name a file imports from another file of the project exported b
 
 describe('beside platform-paths-an-extension-uses', () => {
   const PLATFORM_PATHS =
-    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';
 
   function project(): string {
     const root = mkdtempSync(join(tmpdir(), 'contract-signature-order-'));
@@ -182,29 +226,7 @@ it('ships the same script to applications and extension authors', () => {
 
 describe('the renamed names', () => {
   it('are every rename of the contract signature the break records name, and no other', async () => {
-    const publicDir = join(repoRoot, 'packages/9-public/@prisma');
-    const records = readdirSync(publicDir)
-      .filter((name) => existsSync(join(publicDir, name, 'api-breaks.json')))
-      .flatMap(
-        (name) =>
-          JSON.parse(readFileSync(join(publicDir, name, 'api-breaks.json'), 'utf8')) as {
-            export: string;
-            reason: string;
-          }[],
-      )
-      .filter(({ reason }) =>
-        /contract signature|signing a space|CONTRACT\.SIGNATURE_MISMATCH/.test(reason),
-      );
-    const NAME = '[A-Za-z_$][\\w$]*';
-    const expected: Record<string, string> = {};
-    for (const record of records) {
-      for (const [, old = '', now = ''] of record.reason.matchAll(
-        new RegExp(`\`(${NAME})\` is (?:renamed )?\`(${NAME})\``, 'g'),
-      ))
-        expected[old] = now;
-      const itself = new RegExp(`It is now renamed \`(${NAME})\``).exec(record.reason);
-      if (itself?.[1] !== undefined) expected[record.export] = itself[1];
-    }
+    const expected: Record<string, string> = { ...signatureRenames };
     const { EXPORTS, MEMBERS, VALUES } = await import(join(repoRoot, SCRIPT_PATHS.app));
     for (const value of [...Object.keys(VALUES), 'marker']) delete expected[value];
     const sorted = (record: Record<string, string>) =>
@@ -218,10 +240,7 @@ describe('the renamed names', () => {
   });
 
   it('are exports where a package declares them, and members where an interface or options object holds them', async () => {
-    const publicDir = join(repoRoot, 'packages/9-public/@prisma');
-    const lines = readdirSync(publicDir).flatMap((name) =>
-      readFileSync(join(publicDir, name, 'api.txt'), 'utf8').split('\n'),
-    );
+    const lines = publishedPackageNames.flatMap(apiLines);
     const declared = new Set(
       lines.flatMap(
         (line) =>
@@ -237,9 +256,7 @@ describe('the renamed names', () => {
     expect(exported.filter(([, now]) => !declared.has(now))).toEqual([]);
     expect(
       Object.values(MEMBERS as Record<string, string>).filter(
-        (now) =>
-          declared.has(now) ||
-          !lines.some((line) => new RegExp(`(?:property|method|readonly) ${now}\\b`).test(line)),
+        (now) => declared.has(now) || !memberNames.has(now),
       ),
     ).toEqual([]);
   });
@@ -285,6 +302,221 @@ describe('the guides’ detection', () => {
       for (const path of changed) expect(matches(path), path).toBe(true);
       expect(matches('src/map.ts')).toBe(false);
       expect(matches('docs/map.md')).toBe(false);
+    },
+  );
+});
+
+describe.each(AUDIENCES)('the %s script on a name an import renames', (audience) => {
+  function rewritten(source: string): string {
+    const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+    workDirs.push(root);
+    writeFileSync(join(root, 'module.ts'), source);
+    run(audience, root);
+    return readFileSync(join(root, 'module.ts'), 'utf8');
+  }
+
+  const nameForm = (name: string) => readFileSync(join(here, 'fixtures/name-forms', name), 'utf8');
+
+  it('renames it inside a template interpolation, and leaves the template text alone', () => {
+    expect(rewritten(nameForm('template.input.ts.txt'))).toBe(nameForm('template.output.ts.txt'));
+  });
+
+  it('keeps the name a local export gives other files, and the name it exports another local under', () => {
+    expect(rewritten(nameForm('local-export.input.ts.txt'))).toBe(
+      nameForm('local-export.output.ts.txt'),
+    );
+  });
+
+  it('leaves a local binding of the same name, and its uses, alone', () => {
+    expect(rewritten(nameForm('shadow.input.ts.txt'))).toBe(nameForm('shadow.output.ts.txt'));
+  });
+
+  it('leaves a local binding that shadows a namespace import, and the members read through it, alone', () => {
+    expect(rewritten(nameForm('namespace-shadow.input.ts.txt'))).toBe(
+      nameForm('namespace-shadow.output.ts.txt'),
+    );
+  });
+});
+
+describe.each(AUDIENCES)(
+  'the %s script, when it cannot read a file with TypeScript',
+  (audience) => {
+    const projectFiles = {
+      'package.json': '{"scripts":{"verify":"prisma db verify --marker-only"}}\n',
+      'scripts/a.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+      'src/db.ts': readFileSync(join(here, 'fixtures/stops/db.ts.txt'), 'utf8'),
+      'src/zz.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+    };
+
+    function project(): string {
+      const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+      workDirs.push(root);
+      for (const [path, content] of Object.entries(projectFiles)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), content);
+      }
+      return root;
+    }
+
+    function runFailing(script: string, root: string): string {
+      const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+      expect(result.stdout).toBe('');
+      expect(result.status).toBe(1);
+      return result.stderr;
+    }
+
+    it('changes no file when it finds no `typescript` package', () => {
+      const scriptDir = mkdtempSync(join(tmpdir(), 'contract-signature-names-script-'));
+      workDirs.push(scriptDir);
+      const script = join(scriptDir, 'contract-signature-names.ts');
+      cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+      const root = project();
+
+      const stderr = runFailing(script, root);
+
+      expect(stderr).toContain('found no `typescript` package');
+      expect(stderr).toContain('The script changed no file.');
+      expect(tree(root)).toEqual(projectFiles);
+    });
+
+    function writeTypeScript(dir: string, main: string): void {
+      mkdirSync(join(dir, 'node_modules/typescript'), { recursive: true });
+      writeFileSync(
+        join(dir, 'node_modules/typescript/package.json'),
+        '{"name":"typescript","main":"index.cjs"}',
+      );
+      writeFileSync(join(dir, 'node_modules/typescript/index.cjs'), main);
+    }
+
+    const TYPESCRIPT_7 = "module.exports = { version: '7.0.2' };\n";
+    const realTypeScript = createRequire(import.meta.url).resolve('typescript');
+    const withoutModules = (root: string) =>
+      Object.fromEntries(Object.entries(tree(root)).filter(([path]) => !path.startsWith('node_')));
+
+    function scriptCopy(): string {
+      const scriptDir = mkdtempSync(join(tmpdir(), 'contract-signature-names-script-'));
+      workDirs.push(scriptDir);
+      const script = join(scriptDir, 'contract-signature-names.ts');
+      cpSync(join(repoRoot, SCRIPT_PATHS[audience]), script);
+      return script;
+    }
+
+    it('changes no file, and says it needs TypeScript 5 or 6, when the `typescript` it finds has no compiler, as in TypeScript 7', () => {
+      const script = scriptCopy();
+      const root = project();
+      writeTypeScript(root, TYPESCRIPT_7);
+
+      const stderr = runFailing(script, root);
+
+      expect(stderr).toContain(
+        'This script reads code with the TypeScript compiler, and the `typescript` package it found, version 7.0.2, has no compiler: the `typescript` package of TypeScript 7 exports only its version. The script needs TypeScript 5 or 6. There are two ways to give it one. The first changes nothing in the project: make an empty folder outside the project, write a `package.json` in it that holds `{"type": "module"}`, run `pnpm add typescript@5` in that folder, copy this script into it, and run the copy with the project folder as its argument: `node <folder>/contract-signature-names.ts <project folder>`. Without that `package.json`, Node prints a `MODULE_TYPELESS_PACKAGE_JSON` warning, which is harmless. The second installs TypeScript 5 in the project for the run: `pnpm add -D typescript@5`, with `-w` added at the root of a pnpm workspace. It changes `package.json` and the lockfile, so after the run put back the `typescript` version you had, with `pnpm add -D typescript@<your version>` (with `-w` again where you used it), or `pnpm remove typescript` if the project had none; do not use `git checkout` on those files, which would also undo the other uncommitted changes the upgrade made to them.',
+      );
+      expect(stderr).toContain('The script changed no file.');
+      expect(withoutModules(root)).toEqual(projectFiles);
+    });
+
+    it('uses the TypeScript beside the script when the project’s has no compiler', () => {
+      const script = scriptCopy();
+      writeTypeScript(
+        dirname(script),
+        `module.exports = require(${JSON.stringify(realTypeScript)});\n`,
+      );
+      const root = project();
+      writeTypeScript(root, TYPESCRIPT_7);
+
+      const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+
+      expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
+      expect(withoutModules(root)).not.toEqual(projectFiles);
+    });
+
+    it('reports an unexpected error as a fault in the script, and changes no file', () => {
+      const root = project();
+      writeTypeScript(
+        root,
+        `module.exports = { ...require(${JSON.stringify(realTypeScript)}), createProgram: () => { throw new TypeError('boom'); } };\n`,
+      );
+
+      const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+      expect(stderr).toMatch(
+        /^The script failed on an unexpected error, before it changed any file\. This is a fault in the script; report it to Prisma with this output:\nTypeError: boom\n/,
+      );
+      expect(withoutModules(root)).toEqual(projectFiles);
+    });
+
+    it('changes no file when TypeScript does not take in a file', () => {
+      const root = project();
+      const realTypeScript = createRequire(import.meta.url).resolve('typescript');
+      mkdirSync(join(root, 'node_modules/typescript'), { recursive: true });
+      writeFileSync(
+        join(root, 'node_modules/typescript/package.json'),
+        '{"name":"typescript","main":"index.cjs"}',
+      );
+      writeFileSync(
+        join(root, 'node_modules/typescript/index.cjs'),
+        `module.exports = { ...require(${JSON.stringify(realTypeScript)}), createProgram: () => ({ getSourceFile: () => undefined }) };\n`,
+      );
+
+      const stderr = runFailing(join(repoRoot, SCRIPT_PATHS[audience]), root);
+
+      expect(stderr).toContain('TypeScript did not take in');
+      expect(stderr).toContain('The script changed no file.');
+      expect(
+        Object.fromEntries(
+          Object.entries(tree(root)).filter(([path]) => !path.startsWith('node_')),
+        ),
+      ).toEqual(projectFiles);
+    });
+  },
+);
+
+describe.each(AUDIENCES)('the %s script, when a write fails', (audience) => {
+  it.skipIf(process.getuid?.() === 0)(
+    'names the files it changed and the files it did not, and exits 1',
+    () => {
+      const files: Record<string, string> = {
+        'a/x.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+        'b/y.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+        'c.ts': "if (e.code === 'CONTRACT.MARKER_MISSING') {}\n",
+      };
+      const root = mkdtempSync(join(tmpdir(), 'contract-signature-names-'));
+      workDirs.push(root);
+      for (const [path, content] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), content);
+      }
+      const readOnly = join(root, 'b/y.ts');
+      chmodSync(readOnly, 0o444);
+      try {
+        const result = spawnSync(process.execPath, [join(repoRoot, SCRIPT_PATHS[audience]), root], {
+          encoding: 'utf8',
+        });
+        const [, list = ''] = result.stderr.split(
+          'The script changed the files listed above, and none of these:\n',
+        );
+        const notWritten = list
+          .split('\n')
+          .filter((line) => line.startsWith('  '))
+          .map((line) => line.trim());
+        const written = result.stdout.split('\n').filter(Boolean);
+        const failed = /The write to (.+) failed, so that file may be partly written\./.exec(
+          result.stderr,
+        )?.[1];
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(
+          'Fix the cause and run the script again, or restore the changed files from version control.',
+        );
+        expect(failed).toBe('b/y.ts');
+        expect([...written, failed, ...notWritten].sort()).toEqual(Object.keys(files).sort());
+        for (const path of [...written, ...notWritten])
+          expect(readFileSync(join(root, path), 'utf8') === files[path], path).toBe(
+            notWritten.includes(path),
+          );
+      } finally {
+        chmodSync(readOnly, 0o644);
+      }
     },
   );
 });

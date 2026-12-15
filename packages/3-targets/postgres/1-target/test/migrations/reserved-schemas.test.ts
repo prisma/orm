@@ -1,11 +1,8 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import { type SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -65,7 +62,7 @@ function plan(spaceId: string, contract: Contract<SqlStorage>) {
 }
 
 const why =
-  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. Rename the namespace in the contract, emit the contract, and run the command again. If the database already has a schema of that name holding the project\'s tables, rename it to the new name first, with ALTER SCHEMA "<schema>" RENAME TO <new name>.';
+  'Prisma keeps its own tables in the schema "prisma", and the release candidates of Prisma 8 kept them in "prisma_contract". A project\'s own tables never go in either, so that Prisma\'s tables are never mixed with them. This command has changed none of the project\'s tables. A project that applies migrations decides first, since its planned migrations create the schema: the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say what to decide. Otherwise, pick a new name for the namespace. If the database already has a schema "<schema>" holding the project\'s tables, first rename that schema to the new name with ALTER SCHEMA "<schema>" RENAME TO <new name>. Then rename the namespace to the new name in the contract source; then run `prisma contract emit`; then run the command again.';
 
 describe('a contract that declares a schema reserved for Prisma’s own tables', () => {
   it('is refused by the planner, which names each such namespace', () => {
@@ -93,7 +90,7 @@ describe('a contract that declares a schema reserved for Prisma’s own tables',
   });
 
   it('is planned for the _prisma space, whose contract it is', () => {
-    const result = plan(PRISMA_SPACE_ID, contractDeclaring(['prisma']));
+    const result = plan(PRISMA_CONTRACT_SPACE_ID, contractDeclaring(['prisma']));
 
     expect(result.kind).toBe('success');
   });

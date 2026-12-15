@@ -122,7 +122,6 @@ const stubContext: ContractSourceContext = {
   },
   generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
   resolvedInputs: [],
-  capabilities: [],
 };
 
 describe('applySqlSpecifierControlPolicy', () => {

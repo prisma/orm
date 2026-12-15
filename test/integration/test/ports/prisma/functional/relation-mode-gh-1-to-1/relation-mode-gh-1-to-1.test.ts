@@ -50,9 +50,9 @@ import setnullPlainJson from './_fixture/setnull-plain/generated/contract.json' 
 //   prisma[model].findMany({orderBy})                   → db.public.Model.orderBy(...).all()
 //   prisma[model].findUniqueOrThrow({where})            → db.public.Model.where(where).all().firstOrThrow()
 //   prisma[model].findUnique({where})                   → db.public.Model.first(where)
-//   prisma[model].update({where:{id}, data})            → db.public.Model.where({id}).update(data)
+//   prisma[model].update({where:{id}, data})            → db.public.Model.where({id}).updateFirst(data)
 //   prisma[model].updateMany({where, data})             → db.public.Model.where(where).updateAll(data)
-//   prisma[model].delete({where})                       → db.public.Model.where(where).delete()
+//   prisma[model].delete({where})                       → db.public.Model.where(where).deleteFirst()
 //   prisma[model].deleteMany()  (all rows)              → db.public.Model.where(id.like('%')).deleteAll()
 //   prisma[model].upsert({where, create, update})       → db.public.Model.where(where).upsert({create, update})
 //   nested { profile: { create } / { connect } }        → profile: (p) => p.create(...) / p.connect(...)
@@ -219,7 +219,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.UserOneToOne.where({ id: '1' }).update({ enabled: true });
+              await ctx.db.public.UserOneToOne.where({ id: '1' }).updateFirst({ enabled: true });
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '1', enabled: true },
@@ -239,7 +239,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).update({ enabled: true });
+              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).updateFirst({ enabled: true });
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '1', enabled: null },
@@ -288,7 +288,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).update({ id: '3' });
+              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).updateFirst({ id: '3' });
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '1', enabled: null },
@@ -310,7 +310,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
 
               await ctx.db.public.UserOneToOne.create({ id: '3' });
 
-              await ctx.db.public.UserOneToOne.where({ id: '3' }).update({
+              await ctx.db.public.UserOneToOne.where({ id: '3' }).updateFirst({
                 profile: (p) => p.connect({ id: '2' }),
               });
 
@@ -333,7 +333,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.UserOneToOne.where({ id: '1' }).update({
+              await ctx.db.public.UserOneToOne.where({ id: '1' }).updateFirst({
                 profile: (p) => p.connect({ id: '1' }),
               });
 
@@ -358,7 +358,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.UserOneToOne.where({ id: '1' }).update({ id: '3' });
+              await ctx.db.public.UserOneToOne.where({ id: '1' }).updateFirst({ id: '3' });
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '2', enabled: null },
@@ -402,7 +402,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
               await createXUsersWithAProfile(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToOne.where({ id: '1' }).update({ id: '3' }),
+                ctx.db.public.UserOneToOne.where({ id: '1' }).updateFirst({ id: '3' }),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -441,7 +441,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
               await createXUsersWithAProfile(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToOne.where({ id: '1' }).update({ id: '2' }),
+                ctx.db.public.UserOneToOne.where({ id: '1' }).updateFirst({ id: '2' }),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -477,7 +477,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
               await createXUsersWithAProfile(ctx, 2);
 
               await expect(
-                ctx.db.public.ProfileOneToOne.where({ id: '1' }).update({ id: '2' }),
+                ctx.db.public.ProfileOneToOne.where({ id: '1' }).updateFirst({ id: '2' }),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.ProfileOneToOne.orderBy((p) => p.id.asc()).all()).toEqual([
@@ -495,7 +495,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
               await createXUsersWithAProfile(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToOne.where({ id: '1' }).update({
+                ctx.db.public.UserOneToOne.where({ id: '1' }).updateFirst({
                   // @ts-expect-error
                   profile: (p) => p.disconnect([{ id: '1' }]),
                 }),
@@ -525,7 +525,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).delete();
+              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).deleteFirst();
 
               expect(
                 await ctx.db.public.UserOneToOne.include('profile')
@@ -548,8 +548,8 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).delete();
-              await ctx.db.public.UserOneToOne.where({ id: '1' }).delete();
+              await ctx.db.public.ProfileOneToOne.where({ id: '1' }).deleteFirst();
+              await ctx.db.public.UserOneToOne.where({ id: '1' }).deleteFirst();
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '2', enabled: null },
@@ -571,7 +571,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
               await createXUsersWithAProfile(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToOne.where({ id: '1' }).delete(),
+                ctx.db.public.UserOneToOne.where({ id: '1' }).deleteFirst(),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -611,7 +611,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
               await createXUsersWithAProfile(ctx, 2);
 
               await expect(
-                ctx.db.public.UserOneToOne.where({ id: '1' }).delete(),
+                ctx.db.public.UserOneToOne.where({ id: '1' }).deleteFirst(),
               ).rejects.toThrow();
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
@@ -649,7 +649,7 @@ describe('ports/prisma/functional/relationMode-1-to-1 (foreignKeys)', () => {
             run(v, async (ctx) => {
               await createXUsersWithAProfile(ctx, 2);
 
-              await ctx.db.public.UserOneToOne.where({ id: '1' }).delete();
+              await ctx.db.public.UserOneToOne.where({ id: '1' }).deleteFirst();
 
               expect(await ctx.db.public.UserOneToOne.orderBy((u) => u.id.asc()).all()).toEqual([
                 { id: '2', enabled: null },

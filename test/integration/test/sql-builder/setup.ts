@@ -1,8 +1,8 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import type { Adapter, AnyQueryAst, LoweredStatement } from '@internal/sql-relational-core/ast';
@@ -11,9 +11,9 @@ import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-
 import {
   createExecutionContext,
   createSqlExecutionStack,
-  lowerSqlPlan,
   type Runtime,
 } from '@internal/sql-runtime';
+import { lowerSqlPlan } from '@internal/sql-runtime/test';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { createDevDatabase, timeouts } from '@repo/test-utils';

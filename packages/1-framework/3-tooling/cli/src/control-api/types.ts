@@ -200,10 +200,10 @@ export interface PlannerWarningsListener {
   readonly onPlannerWarnings?: (warnings: readonly MigrationPlannerConflict[]) => void;
 }
 
-/** Learns when a command brought the Prisma space up to date before doing anything else. */
-export interface PrismaSpaceListener {
-  /** Called when the command applied the Prisma space's migrations; not called when the space was already up to date. */
-  readonly onPrismaSpaceApplied?: (applied: InstalledContractSpaceApplied) => void;
+/** Learns when a command brought the Prisma contract space up to date before doing anything else. */
+export interface PrismaContractSpaceListener {
+  /** Called when the command applied the Prisma contract space's migrations; not called when the space was already up to date. */
+  readonly onPrismaContractSpaceApplied?: (applied: InstalledContractSpaceApplied) => void;
 }
 
 /** A migration a run applies whose contract snapshot is present but cannot be read, and why. */
@@ -225,7 +225,7 @@ export interface UnrecordedSnapshotListener {
  */
 export interface DbInitOptions
   extends PlannerWarningsListener,
-    PrismaSpaceListener,
+    PrismaContractSpaceListener,
     UnrecordedSnapshotListener {
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
@@ -265,7 +265,7 @@ export interface UnreadableStoredFile {
  */
 export interface DbUpdateOptions
   extends PlannerWarningsListener,
-    PrismaSpaceListener,
+    PrismaContractSpaceListener,
     UnrecordedSnapshotListener {
   /** Called when the contract snapshot the database's signature names cannot be read: the run plans on without the contract the database is at. */
   readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
@@ -363,7 +363,7 @@ export interface DbVerifyOptions {
 /**
  * Options for the dbSign operation.
  */
-export interface DbSignOptions extends PrismaSpaceListener {
+export interface DbSignOptions extends PrismaContractSpaceListener {
   /** The app space's contract, already deserialized through the family seam. */
   readonly contract: Contract;
   /** The command line the advice of a refusal repeats: its directory, `--config` and whether `--db` was given. */
@@ -603,7 +603,7 @@ export interface FailedPrecheckReport {
   /** The check, as the operation describes it. */
   readonly description: string;
   /**
-   * Whether the failing space's plan starts from the contract its signature names. True only for `db migrate` on a database with a signature; `db init` and `db update` plan from no origin, so it is false for them whatever the database holds.
+   * Whether the failing space's plan starts from the contract its signature names. True only for `db migrate` on a database with a signature; the plans of `db init` and `db update` assert no origin, so it is false for them whatever the database holds.
    */
   readonly planStartsFromSignature: boolean;
 }
@@ -729,7 +729,7 @@ export type MigrateTarget =
  * just resolves the descriptor surface (config, refs, contract
  * envelope, app-space migration packages) and hands the inputs in.
  */
-export interface MigrateOptions extends PrismaSpaceListener, UnrecordedSnapshotListener {
+export interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener {
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
@@ -882,10 +882,30 @@ export interface ContractEmitOptions {
    * resolution against cwd is the caller's responsibility.
    */
   readonly outputPath?: string;
+  /** Give the snapshot of the emitted contract, under its storage hash in the migrations directory, the emitted required capabilities and profile hash when it holds others. Off by default; ignored with `outputPath`. */
+  readonly updateSnapshotProfile?: boolean;
   /** Optional AbortSignal for cancelling the in-flight emit */
   readonly signal?: AbortSignal;
   /** Optional progress callback for observing source-resolution and emit spans */
   readonly onProgress?: OnControlProgress;
+}
+
+/** The snapshot of the emitted contract that `contract emit` gave the emitted profile. */
+export interface RewrittenSnapshot {
+  readonly dir: string;
+  readonly previousProfileHash: string;
+  readonly profileHash: string;
+}
+
+/** The snapshot of the emitted contract that `contract emit` could not give the emitted profile, and why. */
+export interface SnapshotLeftAlone {
+  readonly dir: string;
+  readonly kind: NonExhaustive<
+    'unreadable' | 'content-mismatch' | 'other-target' | 'no-profile' | 'fails-validation'
+  >;
+  readonly reason: string;
+  /** Whether commands that read the snapshot as it is stored, such as `db migrate --to <ref>`, refuse it. Those that do not refuse it sign new databases with its profile. */
+  readonly refusedByReaders: boolean;
 }
 
 /**
@@ -911,6 +931,10 @@ export interface ContractEmitResult {
   };
   /** Each file or directory written under the migrations directory for a composed extension pack's space, with that space's id. Empty when nothing there changed or the contract went to an output path of its own. */
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
+  /** The snapshot of this contract, when `updateSnapshotProfile` gave it the emitted profile in place of another. */
+  readonly rewrittenSnapshot?: RewrittenSnapshot;
+  /** The snapshot of this contract, when `updateSnapshotProfile` could not tell its profile or could not give it the emitted one. */
+  readonly snapshotLeftAlone?: SnapshotLeftAlone;
   /**
    * Warning surfaced by `validateContractDeps` after a successful publication.
    * Callers (CLI, Vite plugin) decide how to render this; the operation does
@@ -984,7 +1008,7 @@ export interface ControlClient {
   schemaVerify(options: SchemaVerifyOptions): Promise<VerifyDatabaseSchemaResult>;
 
   /**
-   * Initializes database schema from contract. In apply mode it first brings the Prisma space up to date, as {@link ControlClient.bringPrismaSpaceUpToDate} does, and returns a failure of that as its failure.
+   * Initializes database schema from contract. In apply mode it first brings the Prisma contract space up to date, as {@link ControlClient.bringPrismaContractSpaceUpToDate} does, and returns a failure of that as its failure.
    * Uses additive-only policy (no destructive changes).
    *
    * @param options.mode - 'plan' to preview, 'apply' to execute
@@ -994,7 +1018,7 @@ export interface ControlClient {
   dbInit(options: DbInitOptions): Promise<DbInitResult>;
 
   /**
-   * Updates a database schema to match the current contract. In apply mode it first brings the Prisma space up to date, as {@link ControlClient.bringPrismaSpaceUpToDate} does, and returns a failure of that as its failure.
+   * Updates a database schema to match the current contract. In apply mode it first brings the Prisma contract space up to date, as {@link ControlClient.bringPrismaContractSpaceUpToDate} does, and returns a failure of that as its failure.
    * Creates the signature table if it does not exist. No preconditions required.
    * Allows additive, widening, and destructive operation classes.
    *
@@ -1020,7 +1044,7 @@ export interface ControlClient {
   dbVerify(options: DbVerifyOptions): Promise<ExecuteDbVerifyResult>;
 
   /**
-   * First brings the Prisma space up to date, as {@link ControlClient.bringPrismaSpaceUpToDate} does, and returns a failure of that as its failure. Then verifies every contract space (app and extensions) against the live schema without strict mode, and signs every space that verified, in one transaction where the family supports one.
+   * First brings the Prisma contract space up to date, as {@link ControlClient.bringPrismaContractSpaceUpToDate} does, and returns a failure of that as its failure. Then verifies every contract space (app and extensions) against the live schema without strict mode, and signs every space that verified, in one transaction where the family supports one.
    *
    * @returns Result pattern: each space's outcome on success; structured CLI error on loader failure.
    * @throws If not connected or infrastructure failure
@@ -1028,11 +1052,11 @@ export interface ControlClient {
   dbSign(options: DbSignOptions): Promise<ExecuteDbSignResult>;
 
   /**
-   * Brings the Prisma space up to date with the installed target package, by applying the contract space its control descriptor carries, before anything else reads the database. `dbInit` and `dbUpdate` in apply mode, `dbSign` and `migrate` do it themselves; a caller that reads the database's rows before calling one of them calls this first. Resolves `undefined` when the target carries no such space.
+   * Brings the Prisma contract space up to date with the installed target package, by applying the contract space its control descriptor carries, before anything else reads the database. `dbInit` and `dbUpdate` in apply mode, `dbSign` and `migrate` do it themselves; a caller that reads the database's rows before calling one of them calls this first. Resolves `undefined` when the target carries no such space.
    *
    * @throws A structured CLI error when the space's migrations fail, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use the database's row of the space
    */
-  bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>;
+  bringPrismaContractSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>;
 
   /**
    * Reads the contract signature from the database.
@@ -1043,9 +1067,7 @@ export interface ControlClient {
   readSignature(): Promise<ContractSignatureRecord | null>;
 
   /**
-   * Reads every signature row (one per contract space). Used by the
-   * per-space verifier to detect orphan signature rows and signature-vs-on-disk
-   * drift after a database connection has been established.
+   * Reads the signature row of every contract space recorded in the database, except the Prisma contract space, which holds Prisma's own tables. A space the project no longer declares, such as a removed extension's or another application's, is included.
    */
   readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
@@ -1055,15 +1077,13 @@ export interface ControlClient {
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
 
   /**
-   * Reads the per-migration ledger journal for `space` in apply order.
-   * Returns an empty array when the ledger store does not yet exist or
-   * has no rows for that space.
+   * Reads the per-migration ledger journal for `space` in apply order, or, without `space`, for every contract space recorded in the database except the Prisma contract space, which holds Prisma's own tables. Returns an empty array when the ledger store does not yet exist or has no rows for that space.
    */
   readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>;
 
   /**
-   * First brings the Prisma space up to date, as {@link ControlClient.bringPrismaSpaceUpToDate} does, and returns a failure of that as its failure. Then advances the database along the migration graph to the target contract, with full execution checks.
-   * The Prisma space's phase commits first and stays applied when a later space fails. On a target whose DDL is transactional a failure rolls back every application and extension space; otherwise the operations that already ran stay applied.
+   * First brings the Prisma contract space up to date, as {@link ControlClient.bringPrismaContractSpaceUpToDate} does, and returns a failure of that as its failure. Then advances the database along the migration graph to the target contract, with full execution checks.
+   * The Prisma contract space's phase commits first and stays applied when a later space fails. On a target whose DDL is transactional a failure rolls back every application and extension space; otherwise the operations that already ran stay applied.
    * Resume-safe: re-running after failure picks up from the signature of each space.
    *
    * @param options.contract - The target contract to migrate to

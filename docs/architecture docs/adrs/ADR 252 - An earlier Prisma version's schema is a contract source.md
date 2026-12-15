@@ -169,4 +169,9 @@ For as long as the Prisma version it reads is supported. The repository's [READM
 
 ## Amendment (October 9, 2026) — the earlier version's migration ledger is not described
 
-The earlier version records its applied migrations in `_prisma_migrations`, a table in the application's own schema. That table is the earlier tool's bookkeeping, not part of the schema, and the reader does not describe it. The Postgres adapter's introspection leaves it out of an application schema unless a contract declares a table of that name. So `db verify` never compares it and `contract infer` never prints it, just as the earlier version's own `db pull` never introspects it.
+The earlier version records its applied migrations in `_prisma_migrations`, a table in the application's own schema. That table is the earlier tool's bookkeeping, not part of the schema, and the reader does not describe it. The introspection of the PostgreSQL, SQLite, MySQL and MariaDB adapters leaves it out of the application's tables unless the contract it is given declares a table of that name. So `db verify` never compares it and `contract infer` never prints it, just as the earlier version's own `db pull` never introspects it. Which declaration counts depends on the target:
+
+- **PostgreSQL:** a contract may declare tables in several schemas, so only a declaration in the schema being read counts. A database with `_prisma_migrations` in schemas `a` and `b`, read with a contract that declares `a._prisma_migrations`, shows the table in `a` and leaves it out of `b`.
+- **SQLite, MySQL and MariaDB:** a contract has one namespace, the database being read, with unqualified table names, so a contract that declares a table named `_prisma_migrations` shows it, and one that does not leaves it out.
+
+`db schema` reads the database without a contract, so it always leaves the table out.

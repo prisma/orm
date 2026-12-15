@@ -1,6 +1,6 @@
 import type { AuthoringContributions } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
-import type { CheckExpressionRenderer } from '@internal/sql-contract/check-expressions';
+import type { CheckExpressionRenderer } from '@internal/sql-contract/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import type { ContractDefinition } from './contract-definition';
 

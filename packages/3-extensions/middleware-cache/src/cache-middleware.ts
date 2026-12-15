@@ -151,7 +151,7 @@ function valueToStore(miss: PendingMiss, result: ActivityEndedResult): CachedVal
  *   { id: 1 },
  *   (meta) => meta.annotate(cacheAnnotation({ key: 'user-1' })),
  * );
- * await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+ * await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
  *   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
  * );
  * ```

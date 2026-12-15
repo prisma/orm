@@ -212,20 +212,20 @@ describe('write terminals run as one orm-call', () => {
 
     const updated = await recorded.collection
       .where({ name: 'Ada' })
-      .update({ name: 'Alice' }, audited);
+      .updateFirst({ name: 'Alice' }, audited);
 
     expect(summary(recorded)).toEqual(
       oneCall(['audit'], 2, { outcome: 'succeeded', result: updated }, ['committed']),
     );
   });
 
-  it('update() with several statements runs them in a transaction of the call', async () => {
+  it('updateFirst() with several statements runs them in a transaction of the call', async () => {
     const recorded = createActivityCollectionFor('User', { returning: true });
     recorded.runtime.setNextResults([[{ id: 1 }], [aliceRow]]);
 
     const updated = await recorded.collection
       .where({ name: 'Ada' })
-      .update({ name: 'Alice' }, audited);
+      .updateFirst({ name: 'Alice' }, audited);
 
     expect(summary(recorded)).toEqual(
       oneCall(['audit'], 2, { outcome: 'succeeded', result: updated }, ['committed']),
@@ -282,12 +282,14 @@ describe('write terminals run as one orm-call', () => {
     expect(summary(recorded)).toEqual(oneCall(['audit'], 0, { outcome: 'succeeded', result: 0 }));
   });
 
-  it('update() and delete() by the primary key each run one statement and no transaction of the call', async () => {
+  it('updateFirst() and deleteFirst() by the primary key each run one statement and no transaction of the call', async () => {
     const recorded = createActivityCollectionFor('User', { returning: true });
     recorded.runtime.setNextResults([[aliceRow], [aliceRow]]);
 
-    const updated = await recorded.collection.where({ id: 1 }).update({ name: 'Alice' }, audited);
-    const deleted = await recorded.collection.where({ id: 1 }).delete(audited);
+    const updated = await recorded.collection
+      .where({ id: 1 })
+      .updateFirst({ name: 'Alice' }, audited);
+    const deleted = await recorded.collection.where({ id: 1 }).deleteFirst(audited);
 
     expect(summary(recorded)).toEqual({
       calls: [
@@ -312,7 +314,7 @@ describe('write terminals run as one orm-call', () => {
     expect([updated, deleted]).toEqual([aliceModel, aliceModel]);
   });
 
-  it('upsert() and delete() end with the row', async () => {
+  it('upsert() and deleteFirst() end with the row', async () => {
     const recorded = createActivityCollectionFor('User', { returning: true });
     recorded.runtime.setNextResults([[aliceRow], [aliceRow], []]);
 
@@ -320,7 +322,7 @@ describe('write terminals run as one orm-call', () => {
       { create: alice, update: { name: 'Alice' }, conflictOn: { id: 1 } },
       audited,
     );
-    await recorded.collection.where({ id: 1 }).delete(audited);
+    await recorded.collection.where({ id: 1 }).deleteFirst(audited);
 
     expect(recorded.calls.map(({ ended }) => ended)).toEqual([
       { outcome: 'succeeded', result: aliceModel },

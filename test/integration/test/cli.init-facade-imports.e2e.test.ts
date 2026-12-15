@@ -257,7 +257,7 @@ function isFrameworkFile(file: string): boolean {
 }
 
 /**
- * The framework modules an init entrypoint may load. A facade builds the config's contract entry as a `TsExpression` node, as migration files are written, so its init entrypoint loads `ts-render`, the stateless helpers of `@internal/utils` and `@internal/contract` that `ts-render` imports, and `InvariantError` for a config module that lacks an export the entry imports. The CLI calls the node's methods and recognises errors by their shape, never by class, so it does not matter that these come from another installed copy of the framework.
+ * The framework modules an init entrypoint may load. A facade builds the config's contract entry as a `TsExpression` node, as migration files are written, so its init entrypoint loads `ts-render`, the stateless helpers of `@internal/utils` and `@internal/contract` that `ts-render` imports, `InvariantError` for a config module that lacks an export the entry imports, and the structured errors of the family's refusals of a contract entry. The CLI calls the node's methods and recognises errors by their shape, never by class, so it does not matter that these come from another installed copy of the framework.
  */
 const RENDERING_MODULES = [
   '@internal/contract/hashing-utils',
@@ -268,6 +268,7 @@ const RENDERING_MODULES = [
 const PUBLIC_RENDERING_MODULES = [
   '@prisma/orm-framework/ts-render',
   '@prisma/orm-framework/utils/invariant-error',
+  '@prisma/orm-framework/utils/structured-error',
 ];
 
 describe('the init entrypoints import no framework code that runs, but what renders TypeScript', () => {
@@ -287,14 +288,14 @@ describe('the init entrypoints import no framework code that runs, but what rend
     {
       name: '@internal/sqlite/init',
       dir: 'packages/3-targets/sqlite/9-facade',
-      statesServerVersion: false,
-      frameworkModules: [],
+      statesServerVersion: true,
+      frameworkModules: RENDERING_MODULES,
     },
     {
       name: '@internal/mysql/init',
       dir: 'packages/3-targets/mysql/1-mysql/9-facade',
-      statesServerVersion: false,
-      frameworkModules: [],
+      statesServerVersion: true,
+      frameworkModules: RENDERING_MODULES,
     },
     {
       name: '@prisma/orm-postgres/init',
@@ -311,14 +312,14 @@ describe('the init entrypoints import no framework code that runs, but what rend
     {
       name: '@prisma/orm-sqlite/init',
       dir: 'packages/9-public/@prisma/orm-sqlite',
-      statesServerVersion: false,
-      frameworkModules: [],
+      statesServerVersion: true,
+      frameworkModules: PUBLIC_RENDERING_MODULES,
     },
     {
       name: '@prisma/orm-mysql/init',
       dir: 'packages/9-public/@prisma/orm-mysql',
-      statesServerVersion: false,
-      frameworkModules: [],
+      statesServerVersion: true,
+      frameworkModules: PUBLIC_RENDERING_MODULES,
     },
   ];
 

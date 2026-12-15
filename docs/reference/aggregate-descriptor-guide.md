@@ -34,6 +34,8 @@ A descriptor claims one `(operation, input)` pair, and exactly one component may
 
 Resolution consults them in that order of specificity: an exact codec match, then a trait match, then the input-agnostic entry. That is what lets a target state a general rule and one exception — PostgreSQL's `min`/`max` preserve every `textual` codec's own type *except* `varchar`, whose extremum the database returns as `text`, so `varchar` claims itself exactly and shadows the trait.
 
+Across packages no overload shadows another: when overloads of one operation from two packages reach one codec, whether by an exact codec, a trait or any input, composition fails with `CONTRACT.PACK_CONTRIBUTION_INVALID` naming both packages and the codec. A later release adding an exact overload would otherwise silently change what an extension's overload returns ([ADR 342](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)). Within one package, the order of specificity above decides.
+
 Two codecs may not both claim one input by trait: a codec carrying two claimed traits leaves the result undetermined, and composition fails with `RUNTIME.AMBIGUOUS_AGGREGATE_DESCRIPTOR` rather than picking one. Contribute an exact descriptor for the contested codec, or narrow the traits.
 
 ## Declaring the result
@@ -124,16 +126,16 @@ Here is what PostgreSQL declares, by input class:
 | `count` | none or any | `pg/int8number@1` | `number`, throwing outside ±(2^53 − 1) |
 | `countBigInt` | none or any | `pg/int8@1` | `bigint` |
 | `sum` | `int2`, `int4`, `int`, `int8`, `int8number` | `pg/int8number@1` | `number`, throwing outside ±(2^53 − 1) |
-| `sum` | `float4` / `numeric` / `unboundedint` / `interval` | the input's own codec | unchanged |
+| `sum` | `float4` / `numeric` / `numeric-bignumber` / `unboundedint` / `interval` | the input's own codec | unchanged |
 | `sum` | `float8` / `float` | `pg/float8@1` | a `number` |
 | `sum` | `time` | `pg/interval@1` | a duration |
 | `sumBigInt` | `int2`, `int4`, `int` | `pg/int8@1` | `bigint`, raising `bigint out of range` past 2^63 |
 | `sumBigInt` | `int8`, `int8number`, `unboundedint` | `pg/unboundedint@1` | `bigint`, exact at any magnitude |
 | `avg` | every integer, `unboundedint` included | `pg/float8@1` | `number` |
 | `avg` | `float4` / `float8` / `float` | `pg/float8@1` — `float4` widens, as PostgreSQL's own `avg` does | `number` |
-| `avg` | `numeric` / `interval` | the input's own codec | unchanged |
+| `avg` | `numeric` / `numeric-bignumber` / `interval` | the input's own codec | unchanged |
 | `avg` | `time` | `pg/interval@1` | a duration |
-| `avgDecimal` | every integer, plus `numeric` | `pg/numeric@1` | decimal string |
+| `avgDecimal` | every integer, plus `numeric` and `numeric-bignumber` | `pg/numeric@1` | decimal string |
 
 The input column names each codec by its suffix, and two of those names cover a pair of ids: `int` is `pg/int@1` and `sql/int@1`, the portable integer over an `int4` column, and `float` is `pg/float@1` and `sql/float@1`, the portable double precision. Each row claims both ids of the pair.
 

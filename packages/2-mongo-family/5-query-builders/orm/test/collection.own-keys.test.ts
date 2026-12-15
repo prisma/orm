@@ -81,7 +81,7 @@ describe('value object data keyed by names every object has', () => {
           () =>
             users
               .where(MongoFieldFilter.eq('_id', 'id-1'))
-              .update((u) => [u(`homeAddress.${field}` as never).set('NYC' as never)]),
+              .updateFirst((u) => [u(`homeAddress.${field}` as never).set('NYC' as never)]),
           field,
         ),
         filtered: await settled(

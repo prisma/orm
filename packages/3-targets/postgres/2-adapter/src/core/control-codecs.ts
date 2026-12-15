@@ -8,7 +8,7 @@ import {
   deriveParamMetadata,
   encodeParamsWithMetadata,
 } from '@internal/sql-runtime';
-import { postgresCodecRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
 import { InvariantError } from '@internal/utils/invariant-error';
 
 export const CONTROL_CODECS = createAstCodecRegistry(postgresCodecRegistry);

@@ -1,12 +1,14 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
+import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-components/runtime';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
-import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-components/runtime';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
@@ -156,7 +158,7 @@ function createTestAdapterDescriptor(
  */
 class TestRuntime extends SqlRuntimeBase {
   acquireRawConn(activityParent?: ActivityParent): Promise<SqlConnection> {
-    return this.acquireRawConnection({ activityParent });
+    return this.ea_acquireRawConnection({ activityParent });
   }
 
   beginOn(connection: SqlConnection): Promise<RuntimeTransaction> {
@@ -168,11 +170,11 @@ class TestRuntime extends SqlRuntimeBase {
   }
 
   runQueryAgainstQueryable<Row>(
-    plan: Parameters<SqlRuntimeBase['queryAgainstQueryable']>[0],
-    queryable: Parameters<SqlRuntimeBase['queryAgainstQueryable']>[1],
+    plan: Parameters<SqlRuntimeBase['ea_queryAgainstQueryable']>[0],
+    queryable: Parameters<SqlRuntimeBase['ea_queryAgainstQueryable']>[1],
     options?: RuntimeExecuteOptions,
   ) {
-    return this.queryAgainstQueryable<Row>(plan, queryable, options);
+    return this.ea_queryAgainstQueryable<Row>(plan, queryable, options);
   }
 }
 
@@ -264,7 +266,7 @@ function rawPlan<Row = Record<string, unknown>>(
   };
 }
 
-describe('acquireRawConnection', () => {
+describe('ea_acquireRawConnection', () => {
   it('releases and destroys the driver connection', async () => {
     const { runtime, connection } = createTestSetup();
     const released = await runtime.acquireRawConn();
@@ -655,7 +657,7 @@ describe('a runtime that does not own its driver', () => {
   });
 });
 
-describe('queryAgainstQueryable', () => {
+describe('ea_queryAgainstQueryable', () => {
   it('runs a typed plan through middleware against the supplied queryable', async () => {
     const observedSqls: string[] = [];
     const observer: SqlMiddleware = {

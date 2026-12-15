@@ -5,9 +5,9 @@
 
 ## At a glance
 
-Eleven slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
+Thirteen slices in three threads: typed conditions, the callback form of update, and operations. Three slices wait on nothing and can start at once (1, 4 and 9); the rest follow the "builds on" column.
 
-The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are eleven slices and not the two to four a project usually has.
+The operator set the slice size: about 500 changed lines, 1000 at most. That is why there are thirteen slices and not the two to four a project usually has.
 
 | # | Slice | Thread | Builds on | Estimate (changed lines) |
 |---|---|---|---|---|
@@ -20,10 +20,12 @@ The operator set the slice size: about 500 changed lines, 1000 at most. That is 
 | 7 | `variant-field-reads` | update | 4 | 450 |
 | 8 | `relation-conditions` | conditions | 2, 4 | 450 |
 | 9 | `numeric-fns` | operations | none | 600 |
-| 10 | `numeric-field-methods` | operations | 3, 4, 9 | 600 |
+| 10 | `numeric-field-methods` | operations | 3, 4, 9 | 800 |
 | 11 | `relation-count-value` | update | 4 | 400 |
+| 12 | `having-conditions` | conditions | 2, 3 | 400 |
+| 13 | `conditions-without-nodes` | conditions | 3, 8, 12 | 450 |
 
-The total is about 5,950 lines, before the close-out pull request with its two ADRs.
+The total is about 7,000 lines, before the close-out pull request with its two ADRs.
 
 ### How the estimates were made
 
@@ -41,7 +43,7 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 
 ## Composition
 
-### Thread A — typed conditions (slices 1, 2 and 8, in that order)
+### Thread A — typed conditions (slices 1, 2, 8, 12 and 13, in that order)
 
 - **Slice 1, `fns-conditions`** — `projects/orm-update-expressions/slices/fns-conditions/`
    - **Outcome:** In the SQL query builder and in the ORM's `fns`, a condition is an expression of the contract's boolean codec, and its nullability follows its operands. On a MySQL or SQLite contract, `where`, join `on` and `having` accept a boolean column, and `fns.and` accepts one as an operand.
@@ -53,16 +55,40 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 - **Slice 2, `field-conditions`** — `projects/orm-update-expressions/slices/field-conditions/`
    - **Outcome:** A comparison on an ORM field (`eq` … `isNotNull`) returns a typed condition, and the exported `and`, `or` and `not` return one when their operands are typed.
    - **Builds on:** Slice 1's condition type.
+   - **Carried over from slice 1:** Slice 1 left the ORM's `Condition`, `WhereCallbackResult` and the operands of the exported `and`, `or` and `not` accepting an expression of any codec, so `where((p) => p.title)` compiles in the ORM. This slice narrows `Condition` and `WhereCallbackResult` to an expression of the contract's boolean codec. Both take the contract (`Condition<Contract>`), because a `Condition` without a contract has to accept the boolean codec of every target, which is any codec; a bare `Condition` is a recorded break (operator, 2026-12-02). The exported `and`, `or` and `not` have no contract and take the codec from their operands; `where` rejects a result of another codec. Node operands stay accepted (decision 17). A callback annotated as returning `Condition<Contract>` must be accepted by `where`, `some`, `every` and `none`.
+   - **Left to slice 12:** the comparisons of `groupBy().having(...)` return a node and `having` accepts only a node. The operator decided on 2026-12-02 that slice 2 leaves them, and on 2026-12-03 that slice 12 types them. Until then `ComparisonMethods` has two forms: without a condition codec id its methods return nodes (`UntypedComparisonMethodFns`), with one they return typed conditions.
+   - **Field comparisons as update values (operator, 2026-12-03):** slice 4 merged before this slice, so this slice tests `updateAll((p) => ({ popular: p.views.gt(100) }))`: type tests on a SQLite and a MySQL contract, including the rejection of a nullable comparison by a column that is not nullable, and the stored value on SQLite and on Postgres. MySQL has no run-time test of it, because its live tests need a server.
    - **Hands to:** Field conditions that carry a codec and a nullability, which a value position can accept.
    - **Focus:** `ComparisonMethodFns` and `COMPARISON_METHODS_META` in the ORM client, `filters.ts`, the existing tests that compare a comparison with a node (`model-accessor.test.ts` uses the accessor 59 times), and upgrade instructions for the changed return types. Operations on fields are slice 3; relation conditions are slice 8. Spec decisions 16 and 17.
    - **Estimate:** 750 — source 230, new tests 200, rewritten tests 200, upgrade instructions, README and public API record 120.
 
 - **Slice 8, `relation-conditions`** — `projects/orm-update-expressions/slices/relation-conditions/`
-   - **Outcome:** A relation's `some`, `every` and `none` return a typed condition that is never nullable, and an update sets a boolean column from a field condition or a relation condition on Postgres, MySQL and SQLite.
+   - **Outcome:** A relation's `some`, `every` and `none` return a typed condition that is never nullable, and an update sets a boolean column from a relation condition on Postgres, MySQL and SQLite. Slice 2 already tests a field condition as an update value.
    - **Builds on:** Slice 2's field conditions; slice 4's callback form.
+   - **Carried over from slice 1:** The ORM's `fns.and` and `fns.or` are its own functions, which wrap a filter node in an expression before they call the query builder's (`logical` and `asFunctionArgument` in `callback-tools.ts`, `OrmLogicalFunction` and `OrmLogicalOperandNullable` in `types.ts`). Once no callback can produce a filter node, which is after this slice and slice 3, remove the wrapper and those types, so that the ORM's `fns.and` and `fns.or` are the query builder's.
    - **Hands to:** Every condition a callback can produce is typed, and conditions are tested as update values.
-   - **Focus:** `RelationFilterAccessor` types and `createRelationFilterAccessor`, the rejection test for a nullable condition in a non-null column, integration tests of `popular: p.views.gt(100)` and `hasPosts: u.posts.some()`. Spec decisions 3 and 17.
+   - **Focus:** `RelationFilterAccessor` types and `createRelationFilterAccessor`, integration tests of `hasPosts: u.posts.some()`. The rejection test for a nullable condition in a non-null column and the tests of `popular: p.views.gt(100)` are in slice 2; a run-time test of a field condition as an update value on MySQL is not. Spec decisions 3 and 17.
    - **Estimate:** 450 — source 80, tests 300, README and upgrade instructions 70.
+
+- **Slice 12, `having-conditions`** — `projects/orm-update-expressions/slices/having-conditions/`
+   - **Added:** by the operator on 2026-12-03, during the review of slice 2, so that the node form of the comparison methods has a slice that removes it.
+   - **Outcome:** A comparison in `groupBy().having(...)` returns a typed condition, `having` accepts a node or a condition of the contract's boolean codec, and `ComparisonMethods` has one form: `UntypedComparisonMethodFns`, the conditional in `ComparisonMethodFns` and the `never` default of its condition codec id are removed.
+   - **Builds on:** Slice 2's condition methods; slice 3, after which the result of an operation no longer uses the node form.
+   - **Hands to:** Every comparison method in the ORM returns a typed condition.
+   - **Needs a decision first:** the project spec's decision 17 does not name `having`, and decision 16 does not say when a comparison on an aggregate is nullable (`count` is never `NULL`; `sum`, `avg`, `min` and `max` are `NULL` for an empty group). The operator decides both before the slice is specified.
+   - **Focus:** `HavingComparisonMethods` and the code that builds the `having` comparisons, the check of a `having` expression in `query-plan-aggregate.ts`, which takes a node, the tests of grouped collections, and upgrade instructions for the changed return types.
+   - **Estimate:** 400 — source 100, tests 250, README, upgrade instructions and public API record 50. Made from a search for the `having` code and its tests, not from reading them.
+
+- **Slice 13, `conditions-without-nodes`** — `projects/orm-update-expressions/slices/conditions-without-nodes/`
+   - **Added:** by the operator on 2026-12-03, during the review of slice 2, so that the exported `and`, `or` and `not` end with one signature each.
+   - **Outcome:** The exported `and`, `or` and `not` take typed conditions only and return a typed condition. `and` and `or` require at least one operand: a call with none is a compile error, and throws when it comes from an empty array. `where` and the relation filters accept a typed condition or a JavaScript boolean. `all()` is removed; `true` is written in its place. `Condition<Contract>` is a typed condition or a boolean, without a syntax-tree node.
+   - **Builds on:** Slices 3, 8 and 12, after which no ORM callback produces a syntax-tree node.
+   - **Hands to:** One kind of condition in the ORM's public API: an expression of the contract's boolean codec, or a boolean.
+   - **Changes a decision:** decision 17 of the project spec says that the exported functions return a node for a node operand and that `all()` and a call with no operands keep returning a node. The operator stated the design above on 2026-12-03; the text of decision 17 is amended with the operator before the slice is specified.
+   - **Not supported, by the operator's statement:** a syntax-tree node that user code builds by hand.
+   - **To decide in the slice spec:** how the exported `and`, `or` and `not` refuse operands that are not boolean. Since slice 2 they take the codec from their operands, because they have no contract, so `updateAll((p) => ({ views: and(p.views, p.likes) }))` compiles and Postgres refuses the statement when it runs. Before slice 2 it did not compile. Noted by the operator on 2026-12-04, from a review comment on pull request 31353.
+   - **Focus:** `filters.ts` (the overloads, `NodeOrCondition` and the run-time choice between a node and an expression are removed), a private function for the ORM client's own calls with nodes in `model-accessor.ts` and `filters.ts`, `Condition` and `WhereCallbackResult`, what `where` does with a boolean, `@prisma/orm-better-auth` (`all()`, `and()`, `or()` with no operand, and its spreads of arrays that may be empty), the tests and examples that call `all()`, and upgrade instructions.
+   - **Estimate:** 450 — source 110, tests 230, `@prisma/orm-better-auth` and examples 30, README, upgrade instructions and public API record 80. Not made from a reading of the call sites.
 
 ### Thread B — the callback form of update (slice 4, then 5, 6, 7 and 11 in parallel)
 
@@ -104,11 +130,11 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
 ### Thread C — operations (slices 9 and 3 in parallel, then 10)
 
 - **Slice 9, `numeric-fns`** — `projects/orm-update-expressions/slices/numeric-fns/`
-   - **Outcome:** `fns.add`, `fns.subtract`, `fns.multiply` and `fns.divide` exist in the SQL query builder on every SQL target, typed to return the codec of their first argument, with nullability from both arguments.
+   - **Outcome:** `fns.add`, `fns.subtract` and `fns.multiply` exist in the SQL query builder on Postgres, SQLite, MySQL and MariaDB, typed to return the codec of their first argument, with nullability from both arguments. `fns.divide` exists on Postgres, SQLite, MySQL and MariaDB with the result codec spec decision 13 names for each, and `fns.integerDivide` on SQLite, MySQL and MariaDB. The operator added division per target to this slice on 2026-11-30.
    - **Builds on:** None.
-   - **Hands to:** The operations in the registry of every SQL execution context, their declarations as type functions of the receiving field, and the family's operation type in the `QueryOperationTypes` of every SQL contract.
-   - **Focus:** The operations and their declarations in `relational-core`, the optional member on `QueryOperationTypeEntry`, registration in `createExecutionContext`, the SQL emitter, the types of a contract authored in TypeScript, the re-export in each SQL target package, and the regenerated `contract.d.ts` files. The ORM's field methods and the ORM's `fns` are slice 10. Spec decisions 9, 11, 12, 13 and 14.
-   - **Estimate:** 600 — source 300, tests 260, README 40. About 350 regenerated `contract.d.ts` files come on top and are not counted.
+   - **Hands to:** The numeric operations of the Postgres, SQLite and MySQL targets in each target's `queryOperations` and operation types, their `impl` types as generic functions written directly, the entry type and the entry factory in `relational-core`, and the arithmetic members of `BinaryOp` with their rendering in the three adapters. The SQL family contributes no operation; the operator decided that on 2026-12-03 (spec decision 11).
+   - **Focus:** The entry type and the factory in `relational-core`, the arithmetic members of `BinaryOp`, the declarations in the three targets, `BinaryOp` as an open set, the rendering of the arithmetic operators in the three adapters, and the regenerated SQLite, MySQL and MariaDB `contract.d.ts` files. The ORM's field methods and the ORM's `fns` are slice 10. Spec decisions 9, 11, 12, 13 and 14.
+   - **Estimate:** 600 — source 300, tests 260, README 40. About 350 regenerated `contract.d.ts` files come on top and are not counted. Delivered at about 1,940 hand-written changed lines and 18 regenerated `contract.d.ts` files, plus the API break records: division per target joined the slice on 2026-11-30 (the operator accepted about 1,350 lines then), and on 2026-12-03 the family-level route was removed and the operations became binary nodes rendered by the three adapters. A change that rendered every expression in parentheses was made on 2026-12-04 and reverted by the operator on 2026-12-07. The field-method declarations the estimate counted are not delivered: the operator moved them to slice 10 on 2026-12-03 (spec decision 12).
 
 - **Slice 3, `operation-results`** — `projects/orm-update-expressions/slices/operation-results/`
    - **Outcome:** The result of an operation called as a method on an ORM field is an expression. A predicate operation returns a typed condition; any other operation returns what a field of its return codec has. The result is nullable when the field is.
@@ -118,11 +144,11 @@ In #31014 and #31096, counted file by file, tests are two thirds of the diff (65
    - **Estimate:** 500 — source 160, tests 280, README and upgrade instructions 60.
 
 - **Slice 10, `numeric-field-methods`** — `projects/orm-update-expressions/slices/numeric-field-methods/`
-    - **Outcome:** In the ORM, `p.views.add(1)` is typed with the field's codec and nullability, chains with other operations, and works in `where`, `orderBy` and as an update value on Postgres, MySQL and SQLite. `fns.add` in an ORM callback has the same types.
-    - **Builds on:** Slice 9's operations and declarations; slice 3's operation results; slice 4's callback form.
+    - **Outcome:** In the ORM, `p.views.add(1)` is typed with the field's codec and nullability, chains with other operations, and works in `where`, `orderBy` and as an update value on Postgres, MySQL and SQLite. `fns.add` in an ORM callback has the same types. `divide` and `integerDivide` are methods of the fields whose codec the target's operation accepts, with the result codec of spec decision 13: `p.views.divide(3)` on an integer field is a real on SQLite and a decimal on MySQL and MariaDB, so it is not a value for `views` in an update there, and `p.views.integerDivide(3)` is.
+    - **Builds on:** Slice 9's operations and their `impl` types, of the Postgres, SQLite and MySQL targets; slice 3's operation results; slice 4's callback form.
     - **Hands to:** The numeric operations in every place the spec names.
-    - **Focus:** Applying the type function in the ORM's field-method type and in the ORM's `fns` type (`OrmOperation` reads a generic signature at its constraints today), integration tests, the README section including `divide`, and the scorecard rows for atomic number operations. Spec decisions 12, 13 and 14.
-    - **Estimate:** 600 — source 160, tests 340, README and scorecard 100.
+    - **Focus:** The optional `method` member on `QueryOperationTypeEntry` and the method signatures of the numeric operations, in the entry type of `relational-core` and in the Postgres, SQLite and MySQL targets that use it, with `self` on their entries; putting `method` on an ORM field unchanged and using `impl` unchanged in the ORM's `fns` (`OrmOperation` reads a generic signature at its constraints today); the question spec decision 12 leaves open, which the operator answers before the first dispatch; integration tests, the README section including division on each database, and the scorecard rows for atomic number operations. Spec decisions 12, 13 and 14.
+    - **Estimate:** 800 — source 320, tests 380, README and scorecard 100. Raised from 600 on 2026-12-03: the method signatures of the three targets, which slice 9 was to hand over, are written in this slice (spec decision 12).
 
 ### The first "At a glance" call
 
@@ -141,7 +167,7 @@ The first call in the spec combines a column copy, a numeric operation and a con
 - **Slice 4 after the open `update()` pull requests are merged or closed.** Slices 4 to 7 change code that #31152, #31153 and #31119 change and that the draft design #31232 would rebuild. Slice 4 can run in parallel with threads A and C once that is settled.
 - **Slices 5, 6, 7 and 11 in parallel after 4.** They change different files: `collection.ts` and the read-back, `relation-mutator.ts` and `nested-mutations.ts`, the variant subquery, and the relation accessor's `count()`.
 - **Slices 2 and 3 in parallel after 1.** Both change `types.ts` and `model-accessor.ts` in the ORM client, in different declarations: comparison methods in slice 2, operation methods in slice 3.
-- **Eleven slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
+- **Thirteen slices in one project.** The three threads could be three projects with the same slices. They are planned as one because the spec is one, slices 8 and 10 join the threads, and the project's definition of done is checked across all three.
 
 ## Close-out
 

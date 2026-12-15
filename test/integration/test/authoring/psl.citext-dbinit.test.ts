@@ -99,7 +99,6 @@ describe('a citext column applied with db init', () => {
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs: [schemaPath],
-      capabilities: stack.capabilities,
     });
     if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure, null, 2));
     const enriched = enrichContract(loaded.value, [postgres, postgresAdapter, citext]);

@@ -5,13 +5,10 @@ export type {
   MigrationOperationClass,
   MigrationOperationPolicy,
   MigrationPlan,
-  MigrationPlanner,
   MigrationPlannerConflict,
-  MigrationPlannerResult,
   MigrationPlanOperation,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-export { assembleAuthoringContributions } from '@internal/framework-components/control';
 export { checkSqlDefaultText } from '@internal/sql-contract/validators';
 export { extractCodecControlHooks } from '../core/assembly';
 export type { SqlControlFamilyInstance } from '../core/control-instance';
@@ -23,10 +20,11 @@ export type {
 export type { SqlDefaultFunctionName } from '../core/default-functions';
 export { sqlDefaultFunctions } from '../core/default-functions';
 export {
+  databaseCapabilitiesNotProvidedByVersion,
+  type ParsedDatabaseVersion,
+  parseDatabaseVersion,
   type SqlDatabaseCapabilitiesNotProvidedFn,
-  VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
 } from '../core/diff/database-capabilities-not-provided';
-export { acceptedByDataType } from '../core/migrations/accepted-by-data-type';
 export type {
   ContractToSchemaIROptions,
   DefaultResolver,
@@ -36,13 +34,13 @@ export type {
 export {
   contractNamespaceToSchemaIR,
   contractToSchemaIR,
-  detectDestructiveChanges,
 } from '../core/migrations/contract-to-schema-ir';
 export type { ControlPolicySubject, SuppressionRecord } from '../core/migrations/control-policy';
 export {
   partitionCallsByControlPolicy,
   partitionIssuesByControlPolicy,
 } from '../core/migrations/control-policy';
+export { checkSpacesDatabaseCapabilities } from '../core/migrations/database-capabilities-check';
 export { checkDatabasePoliciesHeld } from '../core/migrations/database-policies-check';
 export type {
   StoredEnumValue,
@@ -50,15 +48,12 @@ export type {
   StoredValueReplacement,
   StoredValueRewrite,
 } from '../core/migrations/enum-value-planning';
-export { encodeStoredValue, planEnumValueRewrites } from '../core/migrations/enum-value-planning';
+export { encodeStoredValue } from '../core/migrations/enum-value-planning';
 export type {
   FieldEventCall,
   PlanFieldEventOperationsOptions,
 } from '../core/migrations/field-event-planner';
-export {
-  planFieldEventCalls,
-  planFieldEventOperations,
-} from '../core/migrations/field-event-planner';
+export { planFieldEventCalls } from '../core/migrations/field-event-planner';
 export { fieldOfColumn } from '../core/migrations/field-of-column';
 export {
   type FillValueCheck,
@@ -69,7 +64,10 @@ export {
   scalarTypeNamesOf,
 } from '../core/migrations/fill-value-check';
 export type { JsonKeyPath, JsonPath, JsonPathStep } from '../core/migrations/json-path';
-export { jsonPathText, keyPathOf, parseJsonPath } from '../core/migrations/json-path';
+export {
+  keyPathOf,
+  parseJsonPath,
+} from '../core/migrations/json-path';
 export { exactName, type ModelTable, type SameName } from '../core/migrations/model-storage';
 export { storageNameOfOperation } from '../core/migrations/operation-storage-name';
 export type {
@@ -91,27 +89,34 @@ export {
   SQL_OPERATIONS_OPEN_PLACES,
 } from '../core/migrations/operations-reader';
 export {
-  createMigrationPlan,
   plannerFailure,
-  plannerSuccess,
   runnerFailure,
   runnerSuccess,
 } from '../core/migrations/plan-helpers';
-export { INIT_ADDITIVE_POLICY } from '../core/migrations/policies';
+export {
+  changeInContractSource,
+  thenEmit,
+} from '../core/migrations/plan-text';
+export {
+  errorPrismaTablesAtEarlierContract,
+  errorPrismaTablesMissing,
+  type PrismaTablesLocations,
+  prismaTablesMissingSummary,
+  prismaTablesMissingWhy,
+  unlessPrismaContractSpace,
+} from '../core/migrations/prisma-tables';
 export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
 export {
   requiredColumnMeta,
   requiredColumnOf,
   requiredColumnsOfMigration,
   rowsWithoutValueFailure,
-  rowsWithoutValueSummary,
 } from '../core/migrations/required-column';
 export type {
   ColumnRename,
   ColumnRenameRequest,
 } from '../core/migrations/resolve-column-rename';
 export {
-  COLUMN_RENAME_UNMATCHED_CODE,
   resolveColumnRenameAgainst,
   unmatchedColumnRename,
 } from '../core/migrations/resolve-column-rename';
@@ -147,13 +152,9 @@ export {
 export { sqlTypeLookupsOf } from '../core/migrations/sql-type-lookups';
 export type {
   CallWithCompanions,
-  ColumnOnOneSide,
   FieldStatementColumns,
-  FieldStorageEffect,
-  ModelStorageEffect,
   NamespaceRename,
   NamespaceStatementTarget,
-  NoTable,
   PlannedStatement,
   PlannedStatements,
   SingleOperationCall,
@@ -169,9 +170,7 @@ export type {
 export {
   appliedStatementsInOrder,
   backfillOfDefaultedField,
-  fieldRenameStorageEffect,
   fieldStatementColumns,
-  modelRenameStorageEffect,
   NO_RENAMED_ORIGINS,
   otherSpaceDeclaring,
   planStatements,
@@ -180,27 +179,18 @@ export { StorageRenames } from '../core/migrations/storage-renames';
 export {
   type PlannedStoredRewrites,
   planStoredRewrites,
-  type StoredRewrite,
   type StoredRewriteCalls,
 } from '../core/migrations/stored-rewrites';
 export type {
   StoredValueCallClasses,
   StoredValueSubject,
 } from '../core/migrations/stored-value-calls';
-export {
-  keepRowsEdit,
-  storedValueOperationIndexes,
-  storedValueSubjects,
-} from '../core/migrations/stored-value-calls';
+export { keepRowsEdit } from '../core/migrations/stored-value-calls';
 export type { TableNameCaseGuardTable } from '../core/migrations/table-name-case-guard';
-export {
-  detectTableNameCaseChanges,
-  TABLE_NAME_CASE_CHANGED_CODE,
-} from '../core/migrations/table-name-case-guard';
+export { detectTableNameCaseChanges } from '../core/migrations/table-name-case-guard';
 export { columnTakesTemporaryValue } from '../core/migrations/temporary-value';
 export type {
   CodecControlHooks,
-  CreateSqlMigrationPlanOptions,
   FieldEvent,
   FieldEventContext,
   ResolveIdentityValueInput,
@@ -238,20 +228,14 @@ export {
 export { UnfilledValue } from '../core/migrations/unfilled-value';
 export type { DocumentPlace, UnknownKeyProbe } from '../core/migrations/unknown-key-probe';
 export { probeUnknownKeys } from '../core/migrations/unknown-key-probe';
+export type { StoredKeyFill } from '../core/migrations/value-object-field-fills';
+export type { StoredKeyRewrite } from '../core/migrations/value-object-field-planning';
+export type { VariantRowRewrite } from '../core/migrations/variant-planning';
 export {
-  planValueObjectFieldFills,
-  type StoredKeyFill,
-  type UnnamedFieldFill,
-  unnamedFieldFillOf,
-} from '../core/migrations/value-object-field-fills';
-export {
-  planValueObjectFieldRewrites,
-  type StoredKeyRewrite,
-} from '../core/migrations/value-object-field-planning';
-export {
-  planVariantRowRewrites,
-  type VariantRowRewrite,
-} from '../core/migrations/variant-planning';
+  contractTableNames,
+  contractTableNamesByNamespace,
+  isUndeclaredOtherMigrationToolTable,
+} from '../core/other-migration-tool-tables';
 export type {
   ContractColumn,
   ContractColumns,

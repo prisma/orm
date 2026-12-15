@@ -191,10 +191,10 @@ function withUndefinedField<Payload extends object>(payload: Payload, field: str
 }
 
 describe('ORM update paths apply onUpdate defaults', () => {
-  it('update adds the generated value to $set', async () => {
+  it('updateFirst adds the generated value to $set', async () => {
     const defaults = fakeMutationDefaults();
     const { executor, plans } = recordingExecutor([]);
-    await users(executor, defaults).where(byEmail).update({ name: 'X' });
+    await users(executor, defaults).where(byEmail).updateFirst({ name: 'X' });
     expect(unwrap(commandOf(plans, 'findOneAndUpdate')['update'])).toEqual({
       $set: { name: 'X', loginCount: 9 },
     });
@@ -202,26 +202,26 @@ describe('ORM update paths apply onUpdate defaults', () => {
     expect(Object.keys(defaults.calls[0]?.values ?? {})).toEqual(['name']);
   });
 
-  it('update whose only field is undefined adds nothing', async () => {
+  it('updateFirst whose only field is undefined adds nothing', async () => {
     const defaults = fakeMutationDefaults();
     const { executor, plans } = recordingExecutor([]);
-    await users(executor, defaults).where(byEmail).update(withUndefinedField({}, 'name'));
+    await users(executor, defaults).where(byEmail).updateFirst(withUndefinedField({}, 'name'));
     expect(unwrap(commandOf(plans, 'findOneAndUpdate')['update'])).toEqual({ $set: {} });
     expect(defaults.calls[0]?.values).toEqual({});
   });
 
-  it('update with an empty payload adds nothing', async () => {
+  it('updateFirst with an empty payload adds nothing', async () => {
     const { executor, plans } = recordingExecutor([]);
-    await users(executor, fakeMutationDefaults()).where(byEmail).update({});
+    await users(executor, fakeMutationDefaults()).where(byEmail).updateFirst({});
     expect(unwrap(commandOf(plans, 'findOneAndUpdate')['update'])).toEqual({ $set: {} });
   });
 
-  it('update with field operations counts every touched field as explicit', async () => {
+  it('updateFirst with field operations counts every touched field as explicit', async () => {
     const defaults = fakeMutationDefaults();
     const { executor, plans } = recordingExecutor([]);
     await users(executor, defaults)
       .where(byEmail)
-      .update((u) => [u.name.set('X'), u.email.unset()]);
+      .updateFirst((u) => [u.name.set('X'), u.email.unset()]);
     expect(unwrap(commandOf(plans, 'findOneAndUpdate')['update'])).toMatchObject({
       $set: { name: 'X', loginCount: 9 },
     });

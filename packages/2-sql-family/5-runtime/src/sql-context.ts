@@ -29,8 +29,8 @@ import {
 } from '@internal/framework-components/runtime';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { createSqlOperationRegistry, type SqlOperationDescriptors } from '@internal/sql-operations';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import type { SqlOperationDescriptors } from '@internal/sql-operations';
+import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
 import type {
   Adapter,
   AnyQueryAst,
@@ -41,6 +41,7 @@ import type {
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import type {
   CodecDescriptorRegistry,
   ExecutionContext,
@@ -537,16 +538,9 @@ export function createExecutionContext<
   const { all: allCodecDescriptors, parameterized: parameterizedCodecDescriptors } =
     collectCodecDescriptors(contributors);
 
-  const queryOperationRegistry = createSqlOperationRegistry();
-  for (const contributor of contributors) {
-    const ops = contributor.queryOperations?.() ?? {};
-    for (const [name, op] of Object.entries(ops)) {
-      queryOperationRegistry.register(name, op);
-    }
-  }
-
   const codecDescriptors = buildCodecDescriptorRegistry(allCodecDescriptors, contract.storage);
   assertColumnCodecIntegrity(contract.storage, codecDescriptors);
+  const queryOperations = settleSqlQueryOperations(stack, codecDescriptors.values());
   const aggregateDescriptors = buildSqlAggregateDescriptorRegistry(
     collectAggregateDescriptorContributions(contributors),
     codecDescriptors,
@@ -566,7 +560,7 @@ export function createExecutionContext<
     contractCodecs,
     codecDescriptors,
     aggregateDescriptors,
-    queryOperations: queryOperationRegistry,
+    queryOperations,
     rawCodecInferer: stack.adapter.rawCodecInferer,
     collectionMethods: contributors.flatMap(
       (contributor) => contributor.collectionMethods?.() ?? [],

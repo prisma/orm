@@ -169,7 +169,7 @@ describe('a target that extends MySQL', () => {
     expect(result.kind === 'failure' ? result.conflicts : []).toEqual([
       expect.objectContaining({
         summary: `The name ${long} is longer than the 64 characters the database allows (${long})`,
-        why: 'The database refuses a table, column, index or constraint name longer than 64 characters. Give it a shorter name in the contract.',
+        why: 'The database refuses a table, column, index or constraint name longer than 64 characters. Replace the name TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT with a shorter one in the contract source; then run `prisma contract emit`; then run the command again.',
       }),
     ]);
   });

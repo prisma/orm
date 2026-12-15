@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ColumnRef, ParamRef, RawExpr, type RawSqlLiteral } from '../../src/exports/ast';
-import { buildOperation, createRawSql, param } from '../../src/exports/expression';
+import { buildOperation, param } from '../../src/exports/expression';
+import { createRawSql } from '../../src/expression';
 
 // Stub inferer used throughout — applies simple type-based codec resolution.
 // Safe-integer integers → 'test/int'; fractions / out-of-safe-int numbers → 'test/float';
@@ -181,6 +182,20 @@ describe('createRawSql factory', () => {
     it('object with nullable: true persists nullable: true on returnType', () => {
       const expr = rawSql`now()`.returns({ codecId: 'pg/timestamptz', nullable: true });
       expect(expr.returnType).toEqual({ codecId: 'pg/timestamptz', nullable: true });
+    });
+
+    it('a list declaration carries many, its element nullability and the list codec on returnType', () => {
+      const expr = rawSql`ARRAY['a', NULL]`.returns({
+        codecId: 'pg/text@1',
+        many: { elementNullable: true },
+      });
+      expect(expr.returnType).toEqual({
+        codecId: 'pg/text@1',
+        nullable: false,
+        many: true,
+        elementNullable: true,
+        codec: { codecId: 'pg/text@1', many: true },
+      });
     });
 
     it('returnType matches the RawExpr.returns field', () => {

@@ -1,5 +1,5 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
-import { createMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -21,16 +21,33 @@ function recorder(options: RecorderOptions = {}) {
   const driver = {
     familyId: 'sql',
     targetId: 'mysql',
-    async query(sql: string) {
+    async query(sql: string, params: readonly unknown[] = []) {
+      if (sql.includes('information_schema.TABLES')) {
+        return {
+          rows: ['prisma_signatures', 'prisma_config', 'prisma_ledger']
+            .filter((name) => params.includes(name))
+            .map((name) => ({ name })),
+        };
+      }
+      if (/^SELECT 1 FROM `\w+` LIMIT 0$/.test(sql)) return { rows: [] };
+      if (
+        sql.includes('information_schema.COLUMNS') ||
+        sql.includes('FROM `prisma_signatures` WHERE')
+      ) {
+        return { rows: [{ result: '1' }] };
+      }
       const name = sql.startsWith('SELECT GET_LOCK')
         ? 'GET_LOCK'
         : sql.startsWith('SELECT RELEASE_LOCK')
           ? 'RELEASE_LOCK'
-          : sql;
+          : sql.startsWith('SELECT VERSION()')
+            ? 'VERSION'
+            : sql;
       events.push(name);
       const thrown = options.throwOn?.(name);
       if (thrown !== undefined) throw thrown;
       if (name === 'GET_LOCK') return { rows: [{ acquired: '1' }] };
+      if (name === 'VERSION') return { rows: [{ version: '8.4.3' }] };
       if (sql.startsWith('POST')) {
         const seen = (postchecksSeen.get(sql) ?? 0) + 1;
         postchecksSeen.set(sql, seen);
@@ -42,7 +59,6 @@ function recorder(options: RecorderOptions = {}) {
     async close() {},
   } as unknown as SqlControlDriverInstance<'mysql'>;
   const family = {
-    bootstrapControlTableQueries: () => [],
     async readSignature() {
       events.push('readSignature');
       const thrown = options.throwOn?.('readSignature');
@@ -99,7 +115,10 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
       space,
       plan: planFor(space),
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: {
+        storage: { storageHash: HASH, namespaces: {} },
+        requiredCapabilities: [],
+      } as never,
       policy: { allowedOperationClasses: ['additive'] },
       frameworkComponents: [],
       migrationEdges: [
@@ -116,13 +135,14 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
 }
 
 describe('the MySQL migration runner', () => {
-  it('applies, verifies and marks each space in turn, holding the signature lock throughout', async () => {
+  it('reads the server version, then applies, verifies and marks each space in turn, holding the signature lock throughout', async () => {
     const recorded = recorder();
     const result = await run(recorded, ['ext', 'app']);
     expect({ ok: result.ok, events: recorded.events }).toEqual({
       ok: true,
       events: [
         'GET_LOCK',
+        'VERSION',
         'readSignature',
         'POST ext',
         'PRE ext',
@@ -307,7 +327,10 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: {
+        storage: { storageHash: HASH, namespaces: {} },
+        requiredCapabilities: [],
+      } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],
@@ -368,7 +391,10 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH } } as never,
+      destinationContract: {
+        storage: { storageHash: HASH, namespaces: {} },
+        requiredCapabilities: [],
+      } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],

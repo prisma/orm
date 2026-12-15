@@ -125,14 +125,14 @@ describe.each(includeStrategies)('writes that return rows with includes (%s)', (
     );
 
     it(
-      'update() returns the row with its to-many include',
+      'updateFirst() returns the row with its to-many include',
       async () => {
         await withOwners(strategy, returning, async (runtime, { owners }) => {
           const updated = await owners
             .where({ id: 1 })
             .select('name')
             .include('items', (items) => items.select('label').orderBy((item) => item.id.asc()))
-            .update({ name: 'Ada L.' });
+            .updateFirst({ name: 'Ada L.' });
           expectPerRelationStatements(runtime, strategy, statements.update);
 
           expect(updated).toEqual({ name: 'Ada L.', items: [{ label: 'pen' }, { label: 'cup' }] });
@@ -158,14 +158,14 @@ describe.each(includeStrategies)('writes that return rows with includes (%s)', (
     );
 
     it(
-      'delete() returns the row with the children ON DELETE CASCADE removes with it',
+      'deleteFirst() returns the row with the children ON DELETE CASCADE removes with it',
       async () => {
         await withOwners(strategy, returning, async (runtime, { owners }) => {
           const deleted = await owners
             .where({ id: 1 })
             .select('name')
             .include('items', (items) => items.select('label').orderBy((item) => item.id.asc()))
-            .delete();
+            .deleteFirst();
           expectPerRelationStatements(runtime, strategy, statements.delete);
 
           expect({

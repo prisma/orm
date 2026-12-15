@@ -1,0 +1,31 @@
+// use prisma-8
+
+model Signature {
+  space       String   @id @map("_id")
+  storageHash String
+  profileHash String
+  invariants  String[]
+  updatedAt   DateTime
+
+  @@map("prisma_signatures")
+}
+
+model Config {
+  id       Int  @id @map("_id")
+  policies Bson
+
+  @@map("prisma_config")
+}
+
+model Ledger {
+  id            ObjectId @id @map("_id")
+  space         String
+  from          String
+  to            String
+  migrationName String
+  migrationHash String
+  operations    Bson
+  appliedAt     DateTime
+
+  @@map("prisma_ledger")
+}

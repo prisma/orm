@@ -218,7 +218,7 @@
               "decimal": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -229,7 +229,7 @@
               "decimalOpt": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -240,7 +240,7 @@
               "decimalList": {
                 "type": {
                   "kind": "scalar",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "typeParams": {
                     "precision": 65,
                     "scale": 30
@@ -350,7 +350,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "fe3e3bc5d2e73beabe064eabc56bfa6f858edc512bc1a1bf374355b8284292e6",
+    "storageHash": "32c662f2119da9d385e1bf35bcbb6a0a0d13ea4291f67463444dac63d4cb492e",
     "namespaces": {
       "public": {
         "id": "public",
@@ -461,7 +461,7 @@
                 },
                 "decimal": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": false,
                   "many": false,
                   "typeParams": {
@@ -471,7 +471,7 @@
                 },
                 "decimalOpt": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": true,
                   "many": false,
                   "typeParams": {
@@ -481,7 +481,7 @@
                 },
                 "decimalList": {
                   "dataType": "pg/numeric",
-                  "codecId": "pg/numeric@1",
+                  "codecId": "pg/numeric-bignumber@1",
                   "nullable": true,
                   "many": {
                     "elementNullable": true

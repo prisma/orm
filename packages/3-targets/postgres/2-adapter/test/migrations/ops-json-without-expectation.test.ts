@@ -1,4 +1,5 @@
-import { createMigrationPlan, type SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { readMigrationPackage } from '@internal/migration-tools/io';

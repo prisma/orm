@@ -65,11 +65,18 @@ export function twoFactorAdded(path: string): string {
 
 export const notChanged = '`auth generate` did not change your contract, because';
 
+/** The `contract:` value of a SQLite config for `path`: a Prisma schema lists the capabilities it requires, a TypeScript contract is given by its path alone. */
+export function sqliteContractEntry(path: string): string {
+  return path.endsWith('.ts')
+    ? `'${path}'`
+    : `{ path: '${path}', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }`;
+}
+
 function prismaConfig(contract: string): string {
   return `import { definePrismaConfig } from '${cliEngine}';
-import { defineConfig } from '${facade}/config';
+import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
 
-export default definePrismaConfig({ orm: defineConfig({ contract: '${contract}' }) });
+export default definePrismaConfig({ orm: defineConfig({ contract: ${sqliteContractEntry(contract)} }) });
 `;
 }
 
@@ -196,10 +203,10 @@ export function authProject(
   }
   const emit = `
     import { writeFileSync } from 'node:fs';
-    import { defineConfig } from '${facade}/config';
+    import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
     import { createSqliteControlClient } from '${facade}/control';
 
-    const { contract: contractConfig } = defineConfig({ contract: '${emitFrom}' });
+    const { contract: contractConfig } = defineConfig({ contract: ${sqliteContractEntry(emitFrom)} });
     const emitted = await createSqliteControlClient().emit({ contractConfig });
     if (!emitted.ok) throw new Error(JSON.stringify(emitted.failure));
     writeFileSync('./${name}/prisma/contract.json', emitted.value.contractJson);

@@ -1,15 +1,13 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
-import sqlFamilyDescriptor, {
-  createMigrationPlan,
-  type SqlMigrationPlanOperation,
-} from '@internal/family-sql/control';
+import sqlFamilyDescriptor, { type SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
   type MigrationPlan,
   type MigrationRunnerFailure,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
@@ -110,7 +108,7 @@ export async function createPrismaTables(driver: PostgresControlDriver): Promise
     throw new Error('the Postgres target descriptor carries no contract space');
   }
   const result = await applyInstalledContractSpace({
-    spaceId: PRISMA_SPACE_ID,
+    spaceId: PRISMA_CONTRACT_SPACE_ID,
     contractSpace,
     driver,
     familyInstance,

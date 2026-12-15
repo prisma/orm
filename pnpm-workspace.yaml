@@ -17,7 +17,7 @@ blockExoticSubdeps: true
 fetchRetries: 5
 
 catalog:
-  '@prisma/dev': 0.25.2
+  '@prisma/dev': 0.27.0
   '@types/node': 26.1.2
   '@types/pg': 8.20.4
   ajv: ^8.20.0

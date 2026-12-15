@@ -22,7 +22,7 @@ u("specs.featureVector").cosineDistance([1, 0, 0]).lt(0.5)
 u("workAddress").isNull()
 
 // Mutation — per-field operations via the same accessor
-db.users.where({ id }).update(u => [
+db.users.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("stats.loginCount").inc(1),
   u("tags").push("premium"),
@@ -124,7 +124,7 @@ The same dot-path accessor serves mutations. The key design principle is that **
 | Operation | Semantics |
 |---|---|
 | **`create()` / `insert()`** | All required fields must be provided. Omitted optional fields get defaults. |
-| **`update()` with plain object** | Partial — only specified fields change. Omitted fields are untouched. |
+| **`updateFirst()` with plain object** | Partial — only specified fields change. Omitted fields are untouched. |
 | **Field accessor `.set()`** | Explicit replacement of a single field or value object. |
 | **Field accessor operations** | Targeted mutation operators — `inc()`, `push()`, `unset()`, etc. |
 
@@ -136,12 +136,12 @@ db.users.create({
 })
 
 // update — partial: only city changes, everything else untouched
-db.users.where({ id }).update({
+db.users.where({ id }).updateFirst({
   homeAddress: { city: "LA" }
 })
 
 // field accessor — explicit per-field operations
-db.users.where({ id }).update(u => [
+db.users.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("homeAddress.country").unset(),
   u("stats.loginCount").inc(1),

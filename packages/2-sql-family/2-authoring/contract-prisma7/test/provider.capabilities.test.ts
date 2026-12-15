@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { isSourceGivenNoCapabilities } from '@internal/sql-contract-psl/provider';
+import { rebuildOfSourceGivenNoCapabilities } from '@internal/sql-contract-psl/provider';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -38,11 +38,11 @@ async function capabilitiesWith(capabilities?: readonly string[]) {
 }
 
 describe('prisma7Contract capabilities', () => {
-  it('builds the contract with the capabilities it is given, added to the context’s', async () => {
-    const without = await capabilitiesWith();
-    expect(await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions'])).toEqual(
-      [...new Set([...without, 'db.mergeReturning', 'conn.interactiveTransactions'])].sort(),
-    );
+  it('builds the contract with the capabilities it is given, and none of the stack', async () => {
+    expect({
+      without: await capabilitiesWith(),
+      given: await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions']),
+    }).toEqual({ without: [], given: ['conn.interactiveTransactions', 'db.mergeReturning'] });
   });
 });
 
@@ -56,6 +56,16 @@ describe('the record of sources given no capabilities', () => {
       ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
     });
 
-    expect(isSourceGivenNoCapabilities(source)).toBe(recorded);
+    expect(rebuildOfSourceGivenNoCapabilities(source) !== undefined).toBe(recorded);
+  });
+
+  it('records how to build the source again with a list', async () => {
+    const schemaPath = schemaFile();
+    const { source } = prisma7Contract(schemaPath, { binding: prisma7PostgresBinding });
+    const rebuild = rebuildOfSourceGivenNoCapabilities(source);
+    if (rebuild === undefined) throw new Error('expected the source to be recorded');
+    const result = await rebuild(['db.returning']).source.load(postgresSourceContext([schemaPath]));
+    if (!result.ok) throw new Error(result.failure.summary);
+    expect(result.value.requiredCapabilities).toEqual(['db.returning']);
   });
 });

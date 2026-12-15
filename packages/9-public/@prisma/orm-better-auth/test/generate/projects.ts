@@ -72,9 +72,16 @@ export function useGenerateProjects() {
   };
 }
 
+/** A config naming the Prisma schema at `path`, with the capability lists SQLite's config entry requires. */
+export function configWithPrismaSchema(path: string): string {
+  return configWithContract(
+    `{ contract: { path: '${path}', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] } }`,
+  );
+}
+
 export function configWithContract(contract: string): string {
   return `import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig } from '@prisma/orm-sqlite/config';
+import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
 
 export default definePrismaConfig({ orm: defineConfig(${contract}) });
 `;

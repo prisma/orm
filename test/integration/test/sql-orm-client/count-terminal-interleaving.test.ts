@@ -4,8 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { sql } from '@internal/sql-builder/runtime';
 import { Collection } from '@internal/sql-orm-client';
 import {
@@ -13,7 +13,13 @@ import {
   createSqlExecutionStack,
   type SqlMiddleware,
 } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -28,7 +34,10 @@ const User = model('User', {
   },
 }).sql({ table: 'count_users' });
 
-const contract = defineContract({ models: { User } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { User },
+});
 const namespaceId = UNBOUND_NAMESPACE_ID;
 
 async function createRuntime(path: string, middleware: readonly SqlMiddleware[] = []) {

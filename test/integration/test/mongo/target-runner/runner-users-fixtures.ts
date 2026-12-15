@@ -13,6 +13,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -133,28 +134,38 @@ export function useUsersDatabase(dbName: string) {
     for (const collection of await live().listCollections().toArray()) {
       await live().dropCollection(collection.name);
     }
+    await createPrismaCollections(live());
     await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
   });
 
-  async function run(operations: readonly AnyMongoMigrationOperation[], contract: MongoContract) {
+  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it. */
+  async function run(
+    operations: readonly AnyMongoMigrationOperation[],
+    contract: MongoContract,
+    directory?: { readonly dirName: string; readonly spaceId?: string },
+  ) {
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),
       destination: { storageHash: 'dest' },
+      ...(directory?.spaceId === undefined ? {} : { spaceId: directory.spaceId }),
     };
     return new MongoMigrationRunner(
       controlAdapter.createRunnerDependencies(new MongoControlDriver(live(), connected())),
     ).execute({
       plan,
       migrationEdges: [
-        buildFabricatedMigrationEdge({
-          currentSignatureStorageHash: 'origin',
-          destinationStorageHash: 'dest',
-          operationCount: operations.length,
-        }),
+        {
+          ...buildFabricatedMigrationEdge({
+            currentSignatureStorageHash: 'origin',
+            destinationStorageHash: 'dest',
+            operationCount: operations.length,
+          }),
+          ...(directory === undefined ? {} : { dirName: directory.dirName }),
+        },
       ],
       destinationContract: contract,
       policy,

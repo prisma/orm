@@ -18,9 +18,9 @@ function userRows(runtime: PgIntegrationRuntime) {
   return runtime.query<{ id: number; name: string }>('select id, name from users order by id');
 }
 
-describe('integration/update() and delete() by a unique key', () => {
+describe('integration/updateFirst() and deleteFirst() by a unique key', () => {
   it(
-    'where({ id }).update() sends one statement and returns the updated row',
+    'where({ id }).updateFirst() sends one statement and returns the updated row',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
@@ -29,7 +29,7 @@ describe('integration/update() and delete() by a unique key', () => {
         const updated = await users
           .select('id', 'name')
           .where({ id: 1 })
-          .update({ name: 'Ada Lovelace' });
+          .updateFirst({ name: 'Ada Lovelace' });
 
         expect({ updated, statements: runtime.executions.length }).toEqual({
           updated: { id: 1, name: 'Ada Lovelace' },
@@ -45,7 +45,7 @@ describe('integration/update() and delete() by a unique key', () => {
   );
 
   it(
-    'whereUnique() on a unique column sends one statement for update() and returns the updated row',
+    'whereUnique() on a unique column sends one statement for updateFirst() and returns the updated row',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
@@ -54,7 +54,7 @@ describe('integration/update() and delete() by a unique key', () => {
         const updated = await users
           .select('id', 'name')
           .whereUnique({ email: 'grace@example.com' })
-          .update({ name: 'Grace Hopper' });
+          .updateFirst({ name: 'Grace Hopper' });
 
         expect({ updated, statements: runtime.executions.length }).toEqual({
           updated: { id: 2, name: 'Grace Hopper' },
@@ -66,13 +66,13 @@ describe('integration/update() and delete() by a unique key', () => {
   );
 
   it(
-    'where({ id }).delete() sends one statement and returns the deleted row',
+    'where({ id }).deleteFirst() sends one statement and returns the deleted row',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
         await seedAdaAndGrace(runtime);
 
-        const deleted = await users.select('id', 'name').where({ id: 1 }).delete();
+        const deleted = await users.select('id', 'name').where({ id: 1 }).deleteFirst();
 
         expect({ deleted, statements: runtime.executions.length }).toEqual({
           deleted: { id: 1, name: 'Ada' },
@@ -85,7 +85,7 @@ describe('integration/update() and delete() by a unique key', () => {
   );
 
   it(
-    'update() and delete() by a condition that pins no key send two statements each',
+    'updateFirst() and deleteFirst() by a condition that pins no key send two statements each',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
@@ -94,8 +94,8 @@ describe('integration/update() and delete() by a unique key', () => {
         const updated = await users
           .select('id', 'name')
           .where({ name: 'Ada' })
-          .update({ name: 'Ada Lovelace' });
-        const deleted = await users.select('id', 'name').where({ name: 'Grace' }).delete();
+          .updateFirst({ name: 'Ada Lovelace' });
+        const deleted = await users.select('id', 'name').where({ name: 'Grace' }).deleteFirst();
 
         expect({ updated, deleted, statements: runtime.executions.length }).toEqual({
           updated: { id: 1, name: 'Ada Lovelace' },

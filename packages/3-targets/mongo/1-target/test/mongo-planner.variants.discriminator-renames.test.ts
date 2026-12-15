@@ -183,7 +183,7 @@ describe('MongoMigrationPlanner, a discriminator renamed without its statement',
             kind: 'statementRefused',
             summary:
               'Cannot convert variant "Bug": its documents hold their discriminator value in field "type", which the plan does not rename to "kind"',
-            why: `The plan rewrites the documents of a variant by their value in field "kind", which only a rename of field "type" gives them. Make the change as two changes to the contract, and apply the first, by a migration or by db update, before you make the second: first make "kind" the discriminator with the variants' current values, giving every document its value there (under migration plan, with --backfill Task.kind); then change the variants.`,
+            why: `The plan rewrites the documents of a variant by their value in field "kind", which only a rename of field "type" gives them. Make the change as two changes to the contract source. First, make "kind" the discriminator with the variants' current values, giving every document a value in it; then run \`prisma contract emit\`; then apply that, by a migration planned with --backfill Task.kind, or by db update. Second, change the variants; then run \`prisma contract emit\`; then apply that.`,
           },
         ],
         first: ['data_transform.Task.kind'],

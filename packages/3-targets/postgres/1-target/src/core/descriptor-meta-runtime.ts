@@ -1,7 +1,7 @@
 // Runtime-safe slice of the postgres target descriptor metadata.
 //
 // This file exists separately from ./descriptor-meta on purpose: the runtime
-// plane reads only `kind/familyId/targetId/id/version/capabilities/dataTypes`
+// plane reads only `kind/familyId/targetId/id/version/dataTypes`
 // (plus the `__codecTypes` phantom). The `authoring` slot lives on the pack/control
 // descriptor only, because authoring contributions are consumed at
 // contract-construction time by `assembleAuthoringContributions` (control
@@ -21,7 +21,6 @@ const postgresTargetDescriptorMetaRuntimeBase = {
   targetId: 'postgres',
   id: 'postgres',
   version: '0.0.1',
-  capabilities: [],
   dataTypes: postgresDataTypes,
   sessionSettings: { DateStyle: 'ISO' },
 } as const;

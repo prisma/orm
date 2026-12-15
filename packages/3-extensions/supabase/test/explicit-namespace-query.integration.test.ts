@@ -32,6 +32,7 @@ import postgres from '@internal/target-postgres/control';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
+import { grantDevDatabaseSchema } from './fixtures/dev-database-grants';
 import contractJson from './fixtures/example-app/contract.json' with { type: 'json' };
 import { createDb } from './fixtures/example-app/db';
 import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
@@ -112,18 +113,7 @@ describe('service_role queries auth/storage via the .supabase secondary root', (
       await runDbInit(connectionString, migrationsDir);
 
       await withClient(connectionString, async (pg) => {
-        await pg.query(
-          'GRANT USAGE ON SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL TABLES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL SEQUENCES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT EXECUTE ON FUNCTION _prisma_dev_wal.capture_event() TO anon, authenticated, service_role',
-        );
+        await grantDevDatabaseSchema(pg);
       });
 
       const userId = crypto.randomUUID();
@@ -203,18 +193,7 @@ describe('service_role queries auth/storage via the .supabase secondary root', (
       await runDbInit(connectionString, migrationsDir);
 
       await withClient(connectionString, async (pg) => {
-        await pg.query(
-          'GRANT USAGE ON SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL TABLES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL SEQUENCES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT EXECUTE ON FUNCTION _prisma_dev_wal.capture_event() TO anon, authenticated, service_role',
-        );
+        await grantDevDatabaseSchema(pg);
       });
 
       const userId = crypto.randomUUID();

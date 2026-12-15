@@ -71,12 +71,13 @@ describe('prisma7Schema', () => {
     await executeContractEmit({ config, cwd: dir, outputPath: dir });
     const contract = JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8'));
 
-    expect({ target: config.target.capabilities, contract: contract.requiredCapabilities }).toEqual(
-      {
-        target: [],
-        contract: ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[17]],
-      },
-    );
+    expect({
+      target: Object.hasOwn(config.target, 'capabilities'),
+      contract: contract.requiredCapabilities,
+    }).toEqual({
+      target: false,
+      contract: ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[17]],
+    });
   });
 });
 

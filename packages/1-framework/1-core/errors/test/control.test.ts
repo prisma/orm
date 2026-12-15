@@ -17,13 +17,12 @@ import {
   errorEnumCodecNotInPackStack,
   errorFileNotFound,
   errorInvalidOutputFormat,
-  errorJsonFormatNotSupported,
   errorMigrationCliConfigNotFound,
   errorMigrationCliInvalidConfigArg,
   errorMigrationCliUnknownFlag,
   errorMigrationPlanningFailed,
   errorOutputFormatMutex,
-  errorPrismaSpaceBehind,
+  errorPrismaContractSpaceBehind,
   errorQueryRunnerFactoryRequired,
   errorTargetMigrationNotSupported,
   errorUnexpected,
@@ -400,22 +399,6 @@ describe('Config Errors', () => {
     expect(error.why).toBe('Custom reason');
   });
 
-  it('errorJsonFormatNotSupported creates correct error', () => {
-    const error = errorJsonFormatNotSupported({
-      command: 'db verify',
-      format: 'unknown',
-      supportedFormats: ['compact', 'detailed'],
-    });
-    expect(error.code).toBe('CLI.JSON_FORMAT_UNSUPPORTED');
-    expect(error.message).toBe('Unsupported JSON format');
-    expect(error.why).toContain('db verify');
-    expect(error.why).toContain('unknown');
-    expect(error.fix).toContain('compact or detailed');
-    expect(error.meta?.['command']).toBe('db verify');
-    expect(error.meta?.['format']).toBe('unknown');
-    expect(error.meta?.['supportedFormats']).toEqual(['compact', 'detailed']);
-  });
-
   it('errorContractMissingExtensions with single pack', () => {
     const error = errorContractMissingExtensions({
       missingExtensions: ['pgvector'],
@@ -632,11 +615,11 @@ describe('Generic Error', () => {
   });
 });
 
-describe('errorPrismaSpaceBehind', () => {
-  it('says the records are not up to date, keeps the explanation and situation it is given, and names the command for each way a project changes its database', () => {
-    const error = errorPrismaSpaceBehind({
+describe('errorPrismaContractSpaceBehind', () => {
+  it('says the records are not up to date, keeps the explanation it is given, and names the command for each way a project changes its database', () => {
+    const error = errorPrismaContractSpaceBehind({
       why: 'The row records an earlier contract.',
-      meta: { spaceId: '_prisma', situation: 'olderContract' },
+      meta: { spaceId: '_prisma' },
     });
 
     expect({
@@ -647,7 +630,7 @@ describe('errorPrismaSpaceBehind', () => {
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
         'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
       why: 'The row records an earlier contract.',
@@ -670,7 +653,7 @@ describe('errorPrismaSpaceBehind', () => {
           command: '{bin} db sign',
         },
       ],
-      meta: { spaceId: '_prisma', situation: 'olderContract' },
+      meta: { spaceId: '_prisma' },
     });
   });
 });

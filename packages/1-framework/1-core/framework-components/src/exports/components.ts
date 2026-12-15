@@ -1,6 +1,5 @@
 export type {
   AggregateDescriptor,
-  AggregateInputMatch,
   AggregateOutputCodec,
   AggregateResultNullability,
   AnyInputAggregateDescriptor,
@@ -23,18 +22,16 @@ export type {
   SettledAggregateOverloads,
 } from '../shared/aggregate-overloads';
 export { settleAggregateOverloads } from '../shared/aggregate-overloads';
-export { capabilityKeysDeclaredBy, unionCapabilityKeys } from '../shared/capabilities';
+export { capabilityKeysDeclaredBy } from '../shared/capabilities';
 export type {
   AdapterDescriptor,
   AdapterInstance,
-  AdapterPackRef,
   ComponentDescriptor,
   ComponentMetadata,
   ContractComponentRequirementsCheckInput,
   ContractComponentRequirementsCheckResult,
   DriverDescriptor,
   DriverInstance,
-  DriverPackRef,
   ExtensionDescriptor,
   ExtensionInstance,
   ExtensionPackRef,
@@ -78,4 +75,4 @@ export type {
 export { createGeneratorHelpers } from '../shared/generator-helpers';
 export type { MutationDefaultGeneratorDescriptor } from '../shared/mutation-default-types';
 export type { RuntimeErrorEnvelope } from '../shared/runtime-error';
-export { isRuntimeError, runtimeError } from '../shared/runtime-error';
+export { runtimeError } from '../shared/runtime-error';

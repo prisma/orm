@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { soleDomainNamespaceId } from '@internal/contract/types';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it } from 'vitest';
@@ -279,9 +279,9 @@ describe('ORM row locking, refusals', () => {
       ['create', () => lockedPosts().create({ title: 't' } as never)],
       ['createAndCount', () => lockedPosts().createAndCount([{ title: 't' }] as never)],
       ['upsert', () => lockedPosts().upsert({ create: {}, update: {} } as never)],
-      ['update', () => lockedWhere().update({ title: 't' })],
+      ['updateFirst', () => lockedWhere().updateFirst({ title: 't' })],
       ['updateAndCount', () => lockedWhere().updateAndCount({ title: 't' })],
-      ['delete', () => lockedWhere().delete()],
+      ['deleteFirst', () => lockedWhere().deleteFirst()],
       ['deleteAndCount', () => lockedWhere().deleteAndCount()],
     ] as const)('%s rejects', async (_terminal, run) => {
       await expect(run()).rejects.toThrow(lockIncompatible('mutation'));
@@ -295,14 +295,14 @@ describe('ORM row locking, refusals', () => {
       expect(run).toThrow(lockIncompatible('mutation'));
     });
 
-    it('update runs no statement, including its read-back', async () => {
+    it('updateFirst runs no statement, including its read-back', async () => {
       const { collection, runtime } = createCollectionFor('Post');
 
       await expect(
         collection
           .forUpdate()
           .where((post) => post.id.eq(1))
-          .update({ title: 't' }),
+          .updateFirst({ title: 't' }),
       ).rejects.toThrow(lockIncompatible('mutation'));
 
       expect(runtime.executions).toEqual([]);

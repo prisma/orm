@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { CodecDescriptor } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, TableProxyContract } from '../types/db';
@@ -30,7 +31,7 @@ export function sql<C extends Contract<SqlStorage> & TableProxyContract>(
   const { context, rawCodecInferer } = options;
   const ctx: BuilderContext = {
     capabilities: context.contract.requiredCapabilities,
-    queryOperationTypes: context.queryOperations.entries(),
+    queryOperationTypes: context.queryOperations,
     target: context.contract.target ?? 'unknown',
     storageHash: context.contract.storage.storageHash ?? 'unknown',
     storage: context.contract.storage,
@@ -39,6 +40,7 @@ export function sql<C extends Contract<SqlStorage> & TableProxyContract>(
     aggregates: context.aggregateDescriptors,
     materializesWithoutTypeParams: (codecId) =>
       descriptorMaterializesWithoutTypeParams(context.codecDescriptors.descriptorFor(codecId)),
+    booleanCodecId: booleanCodecIdOf(context),
   };
 
   const { storage } = context.contract;

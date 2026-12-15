@@ -1,9 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildControlTableBootstrapQueries,
-  buildSignBootstrapQueries,
-} from '../src/contract-free/control-bootstrap';
-import { MysqlCreateTable } from '../src/core/ddl/nodes';
 import { mysqlTargetDescriptorMeta } from '../src/core/descriptor-meta';
 import mysqlControlTarget from '../src/core/migrations/control-target';
 import { escapeLiteral, quoteIdentifier, quoteLiteral } from '../src/core/sql-utils';
@@ -67,15 +62,25 @@ describe('the MySQL target descriptor', () => {
   });
 });
 
-describe('control tables', () => {
-  it('creates the signature table for db sign, and the signature and ledger tables for the runner', () => {
-    const tables = (nodes: readonly unknown[]) =>
-      nodes.map((node) => (node instanceof MysqlCreateTable ? node.table : undefined));
-    expect(tables(buildSignBootstrapQueries())).toEqual(['_prisma_marker']);
-    expect(tables(buildControlTableBootstrapQueries())).toEqual([
-      '_prisma_marker',
-      '_prisma_ledger',
-    ]);
+describe("the contract space of Prisma's own tables", () => {
+  it('declares prisma_signatures, prisma_config and prisma_ledger, and one migration that leads to it', () => {
+    const space = mysqlControlTarget.contractSpace;
+    const [migration] = space?.migrations ?? [];
+    expect({
+      tables: Object.values(space?.contractJson.storage.namespaces ?? {}).flatMap((namespace) =>
+        Object.keys(namespace.entries['table'] ?? {}),
+      ),
+      migrations: space?.migrations.length,
+      from: migration?.metadata.from,
+      to: migration?.metadata.to,
+      head: space?.headRef.hash,
+    }).toEqual({
+      tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
+      migrations: 1,
+      from: null,
+      to: space?.contractJson.storage.storageHash,
+      head: space?.contractJson.storage.storageHash,
+    });
   });
 });
 

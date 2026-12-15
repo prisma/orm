@@ -138,7 +138,7 @@ async function expectRenamedState(
        (SELECT array_agg(attname::text ORDER BY attname) FROM pg_attribute
          WHERE attrelid = '"public"."User"'::regclass AND attnum > 0 AND NOT attisdropped) AS columns,
        (SELECT array_agg(conname::text || ':' || contype::text ORDER BY conname) FROM pg_constraint
-         WHERE conrelid = '"public"."User"'::regclass) AS constraints,
+         WHERE conrelid = '"public"."User"'::regclass AND contype <> 'n') AS constraints,
        (SELECT array_agg(indexname::text ORDER BY indexname) FROM pg_indexes
          WHERE schemaname = 'public' AND tablename = 'User') AS indexes,
        (SELECT array_agg(policyname::text) FROM pg_policies

@@ -2,11 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { ControlPolicy } from '@internal/contract/types';
 import { collectScalarTypeConstructors } from '@internal/framework-components/authoring';
-import {
-  type ExtensionPackRef,
-  type TargetPackRef,
-  unionCapabilityKeys,
-} from '@internal/framework-components/components';
+import type { ExtensionPackRef, TargetPackRef } from '@internal/framework-components/components';
 import {
   buildSymbolTable,
   createBinder,
@@ -18,7 +14,7 @@ import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { parse } from '@internal/psl-parser/syntax';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
-import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/contract-builder';
+import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/family-wiring';
 import { assertDefined } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok } from '@internal/utils/result';
@@ -36,7 +32,7 @@ export interface PrismaContractOptions {
   readonly defaultControlPolicy?: ControlPolicy;
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  /** Capabilities the contract requires beyond those of the configured components, such as the connection's. They are joined with the context's. */
+  /** The capabilities the contract requires, as its author lists them. No component adds to them. */
   readonly requiredCapabilities?: RequiredCapabilities;
 }
 
@@ -113,10 +109,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         controlMutationDefaults: context.controlMutationDefaults,
         generatorFunctions: context.generatorFunctions,
         createNamespace: options.createNamespace,
-        requiredCapabilities:
-          options.requiredCapabilities === undefined
-            ? context.capabilities
-            : unionCapabilityKeys(context.capabilities, options.requiredCapabilities),
+        requiredCapabilities: options.requiredCapabilities ?? [],
         codecLookup: context.codecLookup,
         dataTypes: context.dataTypes,
         ...ifDefined('enumInferenceCodecs', options.enumInferenceCodecs),
@@ -231,7 +224,11 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
     },
   };
 
-  if (options.requiredCapabilities === undefined) recordSourceGivenNoCapabilities(source);
+  if (options.requiredCapabilities === undefined) {
+    recordSourceGivenNoCapabilities(source, (requiredCapabilities) =>
+      prismaContract(schemaPath, { ...options, requiredCapabilities }),
+    );
+  }
   return {
     source,
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),

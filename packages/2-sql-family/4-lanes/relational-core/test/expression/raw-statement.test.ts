@@ -15,13 +15,9 @@ import {
   TableSource,
   UpdateAst,
 } from '../../src/exports/ast';
-import {
-  createRawSql,
-  param,
-  type RowReturningStatement,
-  type ScopeField,
-} from '../../src/exports/expression';
+import { param, type RowReturningStatement, type ScopeField } from '../../src/exports/expression';
 import type { Subquery } from '../../src/exports/functions';
+import { createRawSql } from '../../src/expression';
 
 const CONTRACT = {
   target: 'postgres',

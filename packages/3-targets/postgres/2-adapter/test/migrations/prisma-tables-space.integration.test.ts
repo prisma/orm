@@ -1,5 +1,8 @@
 import type { Contract } from '@internal/contract/types';
-import { databasePoliciesOf, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import {
+  databasePoliciesOf,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -53,7 +56,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
   function apply() {
     return applyInstalledContractSpace({
-      spaceId: PRISMA_SPACE_ID,
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
       contractSpace,
       driver,
       familyInstance,
@@ -435,8 +438,12 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(await schemas()).toEqual(['prisma', 'prisma_contract']);
   });
 
-  /** The development server records every DDL statement in its own schema, so a role that is not a superuser needs access to it to change the schema at all. */
+  /** When the development server has streams enabled it records DDL in `_prisma_dev_wal`, so a non-superuser role needs access to it. */
   async function allowDevelopmentServerLog(verb: 'grant' | 'revoke', preposition: 'to' | 'from') {
+    const { rows } = await driver.query<{ exists: boolean }>(
+      "select exists(select 1 from pg_namespace where nspname = '_prisma_dev_wal') as exists",
+    );
+    if (!rows[0]?.exists) return;
     await driver.query(`${verb} usage on schema _prisma_dev_wal ${preposition} prisma_migrator`);
     await driver.query(
       `${verb} all on all tables in schema _prisma_dev_wal ${preposition} prisma_migrator`,

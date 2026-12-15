@@ -9,8 +9,8 @@ function renameUser(displayName: string): MutationUpdateInput<Contract, 'User'> 
   return { displayName };
 }
 
-test('update input helpers pass to update()', () => {
-  const updated = db.orm.public.User.where({ email: 'alice@example.com' }).update(
+test('update input helpers pass to updateFirst()', () => {
+  const updated = db.orm.public.User.where({ email: 'alice@example.com' }).updateFirst(
     renameUser('Alice'),
   );
 
