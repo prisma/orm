@@ -4,7 +4,6 @@ export type {
   EnumEntriesToAccessors,
   EnumMemberCodec,
   EnumMemberCodecFor,
-  EnumValues,
   NamespacedEnums,
   NamespaceEnumAccessors,
 } from '../enum-accessor';

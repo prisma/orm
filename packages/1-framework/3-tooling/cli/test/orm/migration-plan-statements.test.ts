@@ -1,5 +1,4 @@
 import { readdir } from 'node:fs/promises';
-import type { Envelope } from '@prisma/cli-engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { errorMigrationPlanningFailed, errorUnfilledPlaceholder } from '../../src/utils/cli-errors';
@@ -342,8 +341,8 @@ describe('migration plan --rename', () => {
     );
 
     const conflictKind = (run: typeof refused) => {
-      const terminal = run.envelope;
-      const error = terminal !== undefined && !terminal.ok ? terminal.error : undefined;
+      const envelope = run.envelope;
+      const error = envelope !== undefined && !envelope.ok ? envelope.error : undefined;
       const conflicts = error?.meta?.['conflicts'];
       return Array.isArray(conflicts) ? conflicts[0]?.kind : undefined;
     };
@@ -388,10 +387,6 @@ describe('migration plan --convert and --backfill', () => {
     subject: { kind: 'field', ...ageField },
     loss: 'typeChange',
   } as const;
-
-  function envelopeOf(run: { readonly envelope: Envelope | undefined }): unknown {
-    return run.envelope;
-  }
 
   it('hands the planner the resolved convert and backfill statements with the renames, in the order given', async () => {
     const project = await typeChangeProject();
@@ -486,7 +481,7 @@ describe('migration plan --convert and --backfill', () => {
         alsoThrowOnOperations: rejection,
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     },
   );

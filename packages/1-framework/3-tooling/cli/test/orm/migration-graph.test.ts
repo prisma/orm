@@ -239,8 +239,7 @@ describe('migration graph', () => {
         cwd: dir,
       },
     );
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({

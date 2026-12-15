@@ -9,8 +9,8 @@ import { APP_SPACE_ID, createControlStack } from '@internal/framework-components
 import type {
   ContractSpaceAggregate,
   IntegrityViolation,
-} from '@internal/migration-tools/aggregate';
-import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
+import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import {
@@ -19,8 +19,8 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';
 import {
   looksLikePath,
   parseMigrationRef,
@@ -30,9 +30,8 @@ import type { Refs } from '@internal/migration-tools/refs';
 import {
   isValidSpaceId,
   listContractSpaceDirectories,
-  spaceMigrationDirectory,
-  spaceRefsDirectory,
-} from '@internal/migration-tools/spaces';
+} from '@internal/migration-tools/space-directories';
+import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';

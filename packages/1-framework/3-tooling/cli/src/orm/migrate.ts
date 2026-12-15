@@ -1,11 +1,12 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { Contract } from '@internal/contract/types';
 import { createControlStack } from '@internal/framework-components/control';
-import { contractHashAtSignature } from '@internal/migration-tools/aggregate';
+import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { advanceRef } from '@internal/migration-tools/ref-files';
 import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
-import { advanceRef, type RefEntry } from '@internal/migration-tools/refs';
+import type { RefEntry } from '@internal/migration-tools/refs';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';

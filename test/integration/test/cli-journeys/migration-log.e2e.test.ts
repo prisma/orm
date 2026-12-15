@@ -95,8 +95,7 @@ withTempDir(({ createTempDir }) => {
         const ctx: JourneyContext = setupJourney({ createTempDir });
 
         const log = await runMigrationLog(ctx, ['--json']);
-        const terminal = log.envelope;
-        const envelope = terminal;
+        const envelope = log.envelope;
 
         expect(log.exitCode).toBe(2);
         expect(envelope).toMatchObject({

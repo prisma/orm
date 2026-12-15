@@ -1,7 +1,7 @@
 import mongoAdapter from '@internal/adapter-mongo/control';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
 import type { ContractSourceDiagnostics } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';

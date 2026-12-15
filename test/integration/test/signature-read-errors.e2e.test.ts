@@ -37,8 +37,7 @@ withTempDir(({ createTempDir }) => {
         const verifyFail = await runDbVerify(ctx, ['--json', '--no-color']);
         expect(verifyFail.exitCode).toBe(2);
 
-        const terminal = verifyFail.envelope;
-        const envelope = terminal;
+        const envelope = verifyFail.envelope;
         expect(envelope).toMatchObject({
           ok: false,
           error: {

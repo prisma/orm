@@ -51,11 +51,11 @@ function noRefFilesUnder(refsDir: string): boolean {
 
 /** The words of the first command the run's first diagnostic suggests, after `<bin> db <command>`. */
 function suggestedArgs(run: { readonly envelope: Envelope | undefined }): readonly string[] {
-  const terminal = run.envelope;
-  if (terminal === undefined || !terminal.ok) {
+  const envelope = run.envelope;
+  if (envelope === undefined || !envelope.ok) {
     throw new Error('the run did not complete');
   }
-  const command = terminal.diagnostics?.[0]?.nextActions?.find(
+  const command = envelope.diagnostics?.[0]?.nextActions?.find(
     (action) => action.kind === 'run-command',
   )?.command;
   if (command === undefined) throw new Error('no command to run');
@@ -63,9 +63,9 @@ function suggestedArgs(run: { readonly envelope: Envelope | undefined }): readon
 }
 
 function diagnosticCodes(run: { readonly envelope: Envelope | undefined }): readonly string[] {
-  const terminal = run.envelope;
-  if (terminal === undefined || !terminal.ok) return [];
-  return (terminal.diagnostics ?? []).map((diagnostic) => diagnostic.code);
+  const envelope = run.envelope;
+  if (envelope === undefined || !envelope.ok) return [];
+  return (envelope.diagnostics ?? []).map((diagnostic) => diagnostic.code);
 }
 
 /** Runs `write` with the refs directory read-only, then makes it writable again. */

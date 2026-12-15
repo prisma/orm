@@ -288,8 +288,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.AMBIGUOUS_MIGRATION_REF' },
@@ -323,8 +322,7 @@ describe('migration check with a single target across spaces', () => {
     const run = await harness(project).run(['migration', 'check', 'dbref', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
     const meta = envelope !== undefined && envelope.ok === false ? (envelope.error.meta ?? {}) : {};
 
     expect(run.exitCode).toBe(2);

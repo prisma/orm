@@ -13,19 +13,21 @@ import {
   hasSchemaSubjectClassifier,
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import {
-  type AggregateContractSpace,
   collectAggregateNamespaces,
   requireHeadRef,
+} from '@internal/migration-tools/aggregate-planning';
+import {
   type VerifierOutput,
   verifyMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-verification';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInstalledSpaceUnreachable } from '@internal/migration-tools/errors';
 import {
   classificationNeedsLedger,
   classifyInstalledSpaceRow,
-} from '@internal/migration-tools/spaces';
+} from '@internal/migration-tools/space-planning';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';

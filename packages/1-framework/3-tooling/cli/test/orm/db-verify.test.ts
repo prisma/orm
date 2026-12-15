@@ -6,7 +6,7 @@ import type {
 } from '@internal/framework-components/control';
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok } from '@internal/utils/result';
-import type { Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
+import type { MountedTree, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -15,6 +15,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createDbVerifyCommand } from '../../src/orm/db/verify';
 import { CliStructuredError } from '../../src/utils/cli-errors';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
@@ -163,15 +164,6 @@ function diagnosticsOf(run: {
   return run.presented?.diagnostics ?? [];
 }
 
-function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  const terminal = run.envelope;
-  return terminal !== undefined
-    ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        terminal,
-      )
-    : undefined;
-}
-
 describe('db verify', () => {
   describe('the database matches the contract', () => {
     it('completes at exit 0 with no diagnostics', async () => {
@@ -263,7 +255,7 @@ describe('db verify', () => {
       expect(
         diagnosticsOf(run).map((entry) => ({ code: entry.code, severity: entry.severity })),
       ).toEqual([{ code: 'CONTRACT.SIGNATURE_MISSING', severity: 'error' }]);
-      expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
     });
 
     it('reports a hash mismatch under its own code', async () => {
@@ -419,7 +411,7 @@ describe('db verify', () => {
         outcome: 'signature-mismatch',
         contract: { storageHash: HASH_A },
       });
-      expect(envelopeOf(run)?.ok).toBe(true);
+      expect(run.envelope?.ok).toBe(true);
     });
 
     it('says the schema check was skipped, because the signature verdict returned first', async () => {
@@ -486,7 +478,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
       expect(
         diagnosticsOf(run).map((entry) => ({
           code: entry.code,
@@ -907,7 +899,7 @@ describe('db verify', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INVALID_VERIFY_MODE' },
       });
@@ -922,7 +914,7 @@ describe('db verify', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INVALID_VERIFY_MODE' },
       });
@@ -934,7 +926,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
       expect(diagnosticsOf(run)).toEqual([]);
     });
 
@@ -946,7 +938,7 @@ describe('db verify', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
       });
@@ -960,7 +952,7 @@ describe('db verify', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.DRIVER_REQUIRED' },
       });
@@ -981,7 +973,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
       });
@@ -995,7 +987,7 @@ describe('db verify', () => {
       const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
       expect(settled).not.toContain('secret');
       expect(mocks.close).toHaveBeenCalled();
     });
@@ -1059,7 +1051,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)?.error).toEqual(reportedRefusedConnection('db verify'));
+      expect(erroredEnvelope(run).error).toEqual(reportedRefusedConnection('db verify'));
     });
 
     it('keeps the diagnostics of a structured driver error, without the connection string', async () => {
@@ -1068,7 +1060,7 @@ describe('db verify', () => {
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'DRIVER.CONNECTION_FAILED' },
         diagnostics: reportedDiagnostics,
@@ -1086,7 +1078,7 @@ describe('db verify', () => {
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.SIGNATURE_READ_FAILED' },
       });
@@ -1102,7 +1094,7 @@ describe('db verify', () => {
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(1);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.INTERNAL_ERROR' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.INTERNAL_ERROR' } });
     });
 
     it('still hangs up on the client', async () => {
@@ -1130,6 +1122,6 @@ describe('db verify', () => {
     const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    expect(envelopeOf(run)?.ok).toBe(true);
+    expect(run.envelope?.ok).toBe(true);
   });
 });

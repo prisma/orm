@@ -440,6 +440,8 @@ These come from `@prisma/orm-family-sql/family/control`.
 
 `planMigration`, `PerSpacePlan` and `AppSpacePlanningInputs` come from `@prisma/orm-toolchain/migration-tools/aggregate`. Add `appSpace: { fromContract: null, statements: [] }` to each `planMigration({ ... })` input, and `appliedStatements: []` to each `PerSpacePlan` object a test builds by hand.
 
+Prisma 8.0 no longer publishes `planMigration`, `PerSpacePlan` or `AppSpacePlanningInputs`: only the toolchain's own commands and tests use them, and planning runs inside the `prisma` command. If your code plans migrations directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ## `planner-success-data-loss`
 
 `MigrationPlannerSuccessResult` gains:
@@ -462,6 +464,8 @@ Change `plannerSuccess(plan, appliedStatements)` to `plannerSuccess(plan, applie
 Add `dataLoss: []` and `accessWidening: []` to each `PerSpacePlan` object a test builds by hand. `PerSpacePlan` extends `MigrationPlanSubjects` from `@prisma/orm-framework/components/control`, which declares the two lists; `MigrationPlannerSuccessResult` extends it too.
 
 Pass `storageNameOf` to each `planMigration({ ... })` and `resolveRecordedPath({ ... })` call: the family instance's `storageNameOf`, or `(operation) => operation.id` in a test. The aggregate planner fills the lists from the planner's result for a space it plans from a diff, and for a space it applies from recorded migrations it lists each destructive operation in `dataLoss` under its storage name, and no access widening, since a written migration is reviewed before it runs.
+
+Prisma 8.0 no longer publishes `resolveRecordedPath` either: planning runs inside the `prisma` command.
 
 ## `family-instance-storage-name-of`
 

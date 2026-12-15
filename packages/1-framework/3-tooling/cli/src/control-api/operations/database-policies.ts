@@ -10,7 +10,7 @@ import {
   databasePolicyDifferences,
   withDeclaredDatabasePolicies,
 } from '@internal/framework-components/control';
-import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate-verification';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';

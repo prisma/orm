@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { ContractSourceContext, PrismaConfig } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
-import type { ContractSourceDiagnostic } from '@internal/config/config-types';
+import { enrichContract } from '@internal/cli/test';
+import type {
+  ContractSourceContext,
+  ContractSourceDiagnostic,
+  PrismaConfig,
+} from '@internal/config/config-types';
 import { loadConfig } from '@internal/config-loader';
 import { createControlStack } from '@internal/framework-components/control';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
@@ -330,8 +333,7 @@ describe('emit parity fixture diagnostics', () => {
           { testDir: testSetup.testDir, configPath: testSetup.pslConfigPath },
           ['contract', 'emit', '--json'],
         );
-        const terminal = run.envelope;
-        const envelope = terminal;
+        const envelope = run.envelope;
 
         expect(run.exitCode).toBe(2);
         expect(envelope).toMatchObject({

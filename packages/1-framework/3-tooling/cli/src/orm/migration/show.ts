@@ -7,7 +7,7 @@ import {
   type MigrationPlanOperation,
 } from '@internal/framework-components/control';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import { looksLikePath } from '@internal/migration-tools/ref-resolution';
 import type { Refs } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';

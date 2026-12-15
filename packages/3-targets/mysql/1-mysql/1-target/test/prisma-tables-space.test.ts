@@ -5,8 +5,8 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';

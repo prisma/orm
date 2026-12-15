@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import type { PerSpacePlan } from '@internal/migration-tools/aggregate';
+import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrationWithUnfilledPlaceholders } from '../../src/control-api/operations/unfilled-placeholders';

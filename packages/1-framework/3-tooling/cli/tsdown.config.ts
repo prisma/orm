@@ -2,6 +2,8 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/test.ts',
+    'src/exports/contract-emit.ts',
     'src/bin.ts',
     'src/exports/index.ts',
     'src/exports/config-types.ts',

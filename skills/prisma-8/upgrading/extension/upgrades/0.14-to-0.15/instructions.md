@@ -154,6 +154,8 @@ changes:
       `ResolveRecordedPathInputs`. The function's behaviour, inputs, and outcome shape are
       unchanged — only the names. If your extension imports any of these symbols directly (rather
       than going through `planMigration`, which handles this internally), update the import names.
+      Prisma 8.0 no longer publishes `planMigration`, `resolveRecordedPath`, `ResolveRecordedPathOutcome`
+      or `ResolveRecordedPathInputs`: planning runs inside the `prisma` command.
     detection:
       glob: "**/*.{ts,mts,cts}"
       contains:

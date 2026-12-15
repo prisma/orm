@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../../src/utils/cli-errors';
 import { errorDatabasePoliciesMovedDuringSign } from '../../src/utils/policy-errors';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { erroredEnvelope } from '../helpers/envelope';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   CONNECTION,
@@ -13,7 +14,6 @@ import {
   DATABASE_NOT_PROVIDED,
   DRIFTED,
   diagnosticsOf,
-  envelopeOf,
   failedSpace,
   HASH_A,
   HASH_EXT,
@@ -213,7 +213,7 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
       expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
         'Database schema does not satisfy contract for space "app"; signed "pgvector"',
       );
@@ -579,7 +579,7 @@ describe('db sign', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.CONTRACT_ARG_CONFLICT' },
       });
@@ -592,7 +592,7 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
     });
 
     it('errors at exit 2 when no connection is configured', async () => {
@@ -603,7 +603,7 @@ describe('db sign', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
       });
@@ -617,7 +617,7 @@ describe('db sign', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.DRIVER_REQUIRED' },
       });
@@ -631,7 +631,7 @@ describe('db sign', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.REF_NOT_FOUND' },
       });
@@ -646,7 +646,7 @@ describe('db sign', () => {
         const run = await harness(ormConfig()).run(['db', 'sign', input, '--json'], { cwd: dir });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'MIGRATION.REF_WRONG_GRAMMAR',
@@ -666,7 +666,7 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)?.error).toEqual(reportedRefusedConnection('db sign'));
+      expect(erroredEnvelope(run).error).toEqual(reportedRefusedConnection('db sign'));
     });
 
     it('keeps the diagnostics of a structured driver error, without the connection string', async () => {
@@ -675,7 +675,7 @@ describe('db sign', () => {
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'DRIVER.CONNECTION_FAILED' },
         diagnostics: reportedDiagnostics,
@@ -690,7 +690,7 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
       expect(JSON.stringify(run.envelope)).not.toContain('secret');
       expect(mocks.close).toHaveBeenCalled();
     });
@@ -710,7 +710,7 @@ describe('db sign', () => {
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION' },
     });
@@ -750,7 +750,7 @@ describe('db sign', () => {
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    expect(envelopeOf(run)?.ok).toBe(true);
+    expect(run.envelope?.ok).toBe(true);
   });
 });
 
@@ -775,7 +775,7 @@ describe('db sign when the policies move while it runs', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)?.error).toMatchObject({
+    expect(erroredEnvelope(run).error).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
       nextActions: [
         {
@@ -805,7 +805,7 @@ describe('db sign when the policies move while it runs', () => {
     });
     const plain = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-    expect([envelopeOf(forced)?.error, envelopeOf(plain)?.error]).toMatchObject([
+    expect([erroredEnvelope(forced).error, erroredEnvelope(plain).error]).toMatchObject([
       { nextActions: [{ command: 'prisma-test db sign --force' }] },
       { nextActions: [{ command: 'prisma-test db sign' }] },
     ]);

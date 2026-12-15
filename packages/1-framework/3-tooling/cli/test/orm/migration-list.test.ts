@@ -114,8 +114,8 @@ describe('migration list', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    const terminal = run.envelope;
-    expect(terminal).toMatchObject({ ok: true, exitCode: 0 });
+    const envelope = run.envelope;
+    expect(envelope).toMatchObject({ ok: true, exitCode: 0 });
   });
 
   it('reports the migration it found', async () => {
@@ -270,8 +270,7 @@ describe('migration list', () => {
     const run = await harness(ormConfig()).run(['migration', 'list', '--space', 'nope', '--json'], {
       cwd: dir,
     });
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(envelope?.ok).toBe(false);
     expect(envelope?.nextActions.length).toBeGreaterThan(0);

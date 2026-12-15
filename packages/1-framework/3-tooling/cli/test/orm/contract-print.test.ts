@@ -5,9 +5,9 @@ import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
+import { erroredEnvelope } from '../helpers/envelope';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
-  erroredEnvelope,
   harness,
   harnessWithConfigIn,
   mocks,
@@ -61,6 +61,37 @@ describe('contract print', () => {
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toBe(PSL);
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('pipes a backslash and a tab in the PSL unescaped, since the PSL is a document', async () => {
+    const dir = await projectDir();
+    const psl = 'model User {\n\tid Int @id\n\tpath String @default("C:\\\\dir")\n}\n';
+    mocks.printPsl.mockReturnValue(psl);
+
+    const run = await harness(ormConfig(dir)).run(['contract', 'print', '--format', 'human'], {
+      cwd: dir,
+      isTty: { stdout: false, stderr: true },
+    });
+
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toBe(psl);
+  });
+
+  it('declares in the command list that it prints a document', async () => {
+    const dir = await projectDir();
+
+    const run = await harness(ormConfig(dir)).run(['contract', 'print', '--help', '--json'], {
+      cwd: dir,
+    });
+
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      result: {
+        commands: [
+          expect.objectContaining({ commandPath: 'contract print', printsDocument: true }),
+        ],
+      },
+    });
   });
 
   it('carries the printed text in the JSON result when no --output is given', async () => {
@@ -286,8 +317,8 @@ describe('contract print', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'print', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    const terminal = run.envelope;
-    expect(terminal).toMatchObject({
+    const envelope = run.envelope;
+    expect(envelope).toMatchObject({
       ok: true,
       diagnostics: [
         expect.objectContaining({

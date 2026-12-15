@@ -7,7 +7,7 @@ import type {
 import { readRef } from '@internal/migration-tools/refs';
 import { blindCast } from '@internal/utils/casts';
 import { ok } from '@internal/utils/result';
-import type { Block, Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
+import type { Block, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
@@ -242,15 +242,6 @@ export function diagnosticsOf(run: {
   readonly presented: PresentedResult<unknown> | undefined;
 }): readonly Diagnostic[] {
   return run.presented?.diagnostics ?? [];
-}
-
-export function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  const terminal = run.envelope;
-  return terminal !== undefined
-    ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        terminal,
-      )
-    : undefined;
 }
 
 /** The one-line outcome a human run of `db sign` prints after the spaces. */

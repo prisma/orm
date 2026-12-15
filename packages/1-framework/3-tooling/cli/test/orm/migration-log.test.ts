@@ -202,8 +202,7 @@ describe('migration log', () => {
     const run = await harness(ormConfig({ db: undefined })).run(['migration', 'log', '--json'], {
       cwd: '/tmp',
     });
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({

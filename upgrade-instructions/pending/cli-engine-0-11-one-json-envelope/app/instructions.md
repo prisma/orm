@@ -39,7 +39,7 @@ Before, `--json` printed one JSON value per line: events as the command ran, the
 {"formatVersion":1,"ok":true,"commandId":"migration.status","exitCode":0,"result":{…},"diagnostics":[],"nextActions":[]}
 ```
 
-- `formatVersion` (now `1`) and `exitCode` (the process's exit code) are new, and are in every envelope.
+- `formatVersion` (now `1`) is new and is in every envelope. `exitCode` (the process's exit code), which only a successful envelope carried, is now in an error envelope too.
 - `ok: true` carries `result`; `ok: false` carries `error`, one diagnostic with `code`, `summary` and the rest.
 - `--quiet` and `--verbose` no longer change what `--json` prints.
 - Messages and warnings that came as event lines are no longer printed under `--json`; the ones a script needs are diagnostics in the envelope (see `orm-command-results`).

@@ -3,7 +3,7 @@ import { defineConfig } from '@repo/tsdown';
 export default defineConfig({
   entry: {
     'exports/index': 'src/exports/index.ts',
-    'domain-type-generation': 'src/domain-type-generation.ts',
+    'domain-type-generation': 'src/exports/domain-type-generation.ts',
     'type-expression-safety': 'src/type-expression-safety.ts',
     'test/utils': 'test/utils.ts',
   },

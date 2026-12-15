@@ -6,7 +6,8 @@ import {
   type DataLossLevel,
   databasePolicyValueText,
 } from '@internal/framework-components/control';
-import { HEAD_REF_NAME, type RefEntry, readRef, writeRef } from '@internal/migration-tools/refs';
+import { HEAD_REF_NAME } from '@internal/migration-tools/ref-files';
+import { type RefEntry, readRef, writeRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';

@@ -16,6 +16,7 @@ export default defineConfig({
     'src/exports/index-reference.ts',
     'src/exports/middleware.ts',
     'src/exports/plan.ts',
+    'src/exports/execution-context.ts',
     'src/exports/query-lane-context.ts',
     'src/exports/query-operations.ts',
   ],
