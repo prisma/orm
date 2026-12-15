@@ -1,8 +1,6 @@
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { materialiseExtensionMigrationPackageIfMissing } from '@internal/migration-tools/io';
-import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import type { MigrationOps } from '@internal/migration-tools/package';
 import {
   emitContractSpaceArtifacts,
   planAllSpaces,
@@ -12,21 +10,7 @@ import {
 } from '@internal/migration-tools/spaces';
 import type { NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
-
-/**
- * In-memory authored migration package shipped by an extension descriptor.
- * Mirrors `MigrationPackage` from `@internal/migration-tools/io` (the
- * on-disk shape minus `dirPath`); redeclared structurally here so the
- * CLI helper does not couple to any family's `ExtensionMigrationPackage`
- * type — any family that ships pre-built migration packages can pass
- * them through unchanged.
- */
-export interface DescriptorMigrationPackage {
-  readonly dirName: string;
-  readonly metadata: MigrationMetadata;
-  readonly ops: MigrationOps;
-  readonly endContractJson?: unknown;
-}
+import type { DescriptorMigrationPackage } from '../../utils/extension-pack-inputs';
 
 /**
  * Minimal descriptor view consumed by the seed phase. Mirrors the shape

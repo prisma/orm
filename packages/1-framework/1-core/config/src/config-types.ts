@@ -102,7 +102,7 @@ export interface PrismaConfig<
      */
     readonly connection?: TConnection;
     /**
-     * Whether commands that change the database store each migration's contract in it, where Prisma Studio and the Console read it. Unset, contracts are stored where the target can store them. `false`: none are stored. `true`: every one is stored, and every command that changes the database refuses before it changes anything on a target that cannot store them.
+     * Whether commands that change the database store each migration's contract in it, where Prisma Studio and the Console read it. Unset, contracts are stored where the target can store them. `false`: none are stored. `true`: every one is stored, and `db init`, `db update` and `db migrate`, with their dry runs, refuse before they change anything on a target that cannot store them.
      */
     readonly storeContracts?: boolean;
   };

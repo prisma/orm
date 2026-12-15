@@ -11,10 +11,8 @@ import {
 } from '@internal/migration-tools/spaces';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  type DescriptorMigrationPackage,
-  runContractSpaceSeedPhase,
-} from '../../src/control-api/operations/contract-space-seed-phase';
+import { runContractSpaceSeedPhase } from '../../src/control-api/operations/contract-space-seed-phase';
+import type { DescriptorMigrationPackage } from '../../src/utils/extension-pack-inputs';
 
 const HASH_A = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const HASH_B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
