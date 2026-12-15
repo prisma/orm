@@ -166,6 +166,8 @@ export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId ext
   readonly invocation: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -649,7 +651,9 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     ...ifDefined('onProgress', onProgress),
   });
   if (!applied.ok) {
-    const facts = await withEditsAsWritten(runnerFailureFacts(applied.failure, orderedResolutions));
+    const facts = await withEditsAsWritten(
+      runnerFailureFacts(applied.failure, orderedResolutions, options.prismaContractSpaceApplied),
+    );
     return notOk(
       action === 'dbInit'
         ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)

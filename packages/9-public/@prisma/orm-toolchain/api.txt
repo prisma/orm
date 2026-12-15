@@ -81,6 +81,7 @@
 (not exported) interface MigrateOptions, readonly optional property connection?: unknown
 (not exported) interface MigrateOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface MigrateOptions, readonly optional property permitPolicyChange?: boolean
+(not exported) interface MigrateOptions, readonly optional property prismaContractSpaceApplied?: boolean
 (not exported) interface MigrateOptions, readonly optional property target?: MigrateTarget
 (not exported) interface MigrateOptions, readonly required property contract: unknown
 (not exported) interface MigrateOptions, readonly required property invocation: CliInvocation
@@ -545,6 +546,7 @@
 ./cli/control-api: interface EnumerateCheckSpacesInputs, readonly required property projectMigrationsDir: string
 ./cli/control-api: interface ExecuteDbInitOptions, readonly optional property extensions?: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>
 ./cli/control-api: interface ExecuteDbInitOptions, readonly optional property onProgress?: OnControlProgress
+./cli/control-api: interface ExecuteDbInitOptions, readonly optional property prismaContractSpaceApplied?: boolean
 ./cli/control-api: interface ExecuteDbInitOptions, readonly optional property verifySnapshotContent?: SnapshotContentVerifier
 ./cli/control-api: interface ExecuteDbInitOptions, readonly required property adapter: ControlAdapterInstance<TFamilyId, TTargetId>
 ./cli/control-api: interface ExecuteDbInitOptions, readonly required property contract: Contract
@@ -576,6 +578,7 @@
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property permitPolicyChange?: boolean
+./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property prismaContractSpaceApplied?: boolean
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property ref?: NamedRef
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property statements?: readonly StatementText[]
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property verifySnapshotContent?: SnapshotContentVerifier
