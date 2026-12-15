@@ -129,7 +129,7 @@ describe('expression index that is a plain column with a sort order', {
     return result.rows[0]?.indexdef;
   }
 
-  it('wire-named index is created, introspects as a plain column, and verifies clean', {
+  it('wire-named index is created, introspects as a column with its direction, and verifies clean', {
     timeout: testTimeout,
   }, async () => {
     const contract = buildContract({ name: WIRE_NAME, prefix: PREFIX });
@@ -145,7 +145,7 @@ describe('expression index that is a plain column with a sort order', {
     const live = introspected.namespaces['public']!.tables['item']?.indexes.find(
       (i) => i.name === WIRE_NAME,
     );
-    expect(live?.columns).toEqual(['price']);
+    expect(live?.columns).toEqual([{ name: 'price', direction: 'desc' }]);
     expect(live?.expression).toBeUndefined();
 
     const verifyResult = familyInstance.verifySchema({
@@ -181,7 +181,7 @@ describe('expression index that is a plain column with a sort order', {
     const live = introspected.namespaces['public']!.tables['item']?.indexes.find(
       (i) => i.name === EXACT_NAME,
     );
-    expect(live?.columns).toEqual(['price']);
+    expect(live?.columns).toEqual([{ name: 'price', direction: 'desc' }]);
     expect(live?.expression).toBeUndefined();
 
     const verifyResult = familyInstance.verifySchema({
@@ -195,7 +195,7 @@ describe('expression index that is a plain column with a sort order', {
       {
         path: ['database', 'public', 'item', `index:${EXACT_NAME}`],
         expected: expect.objectContaining({ expression: EXPRESSION }),
-        actual: expect.objectContaining({ columns: ['price'] }),
+        actual: expect.objectContaining({ columns: [{ name: 'price', direction: 'desc' }] }),
       },
     ]);
   });
