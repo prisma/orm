@@ -31,7 +31,7 @@ import { extractCodes } from './list-error-codes.mjs';
 export const PUBLISHED_ALLOWED = new Map([
   [
     '_prisma_marker',
-    "the table the release candidates of Prisma 8 kept signatures in on SQLite, MySQL and MariaDB, which the Prisma space's first migration moves into prisma_signatures",
+    "the table the release candidates of Prisma 8 kept signatures in on SQLite, MySQL and MariaDB, which the Prisma contract space's first migration moves into prisma_signatures",
   ],
   ['OptionalMarker', 'PSL syntax: the `?` that marks a field optional'],
   ['RowReturningStatementMarker', 'a type brand'],

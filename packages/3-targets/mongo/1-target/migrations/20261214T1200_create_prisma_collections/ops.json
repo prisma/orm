@@ -1,0 +1,1500 @@
+[
+  {
+    "id": "_prisma.check-release-candidate-collection",
+    "label": "Check that collection \"_prisma_migrations\" holds only what the release candidates wrote",
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "Collection \"_prisma_migrations\", which the release candidates of Prisma 8 created, must not be a view. Prisma brings up to date only the collection the release candidates created, and leaves a view of that name as it is. Rename the view, then run the command again.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "_prisma_migrations"
+            },
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "view"
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"_prisma_migrations\""
+      },
+      {
+        "description": "No view may read from collection \"_prisma_migrations\", which the release candidates of Prisma 8 created, because Prisma drops it once its documents are moved into its own collections, and the view would then read nothing. Drop each such view, then create it again over Prisma's own collections once the command has run.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "view"
+            },
+            {
+              "kind": "or",
+              "exprs": [
+                {
+                  "kind": "field",
+                  "field": "options.viewOn",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$lookup.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$lookup.pipeline.$unionWith.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$lookup.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$lookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$graphLookup.from",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$unionWith",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                },
+                {
+                  "kind": "field",
+                  "field": "options.pipeline.$unionWith.pipeline.$unionWith.pipeline.$unionWith.coll",
+                  "op": "$eq",
+                  "value": "_prisma_migrations"
+                }
+              ]
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"_prisma_migrations\""
+      },
+      {
+        "description": "Collection \"_prisma_migrations\", which the release candidates of Prisma 8 created, must hold only the contract signatures and ledger entries they wrote, because Prisma moves those into its own collections and then drops it, so any other document would be lost. Copy each other document to a collection of the project's own, delete it from \"_prisma_migrations\", then run the command again.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "$nor": [
+                    {
+                      "$and": [
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$type"
+                              },
+                              ["missing"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$_id"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$eq": ["$_id", "$space"]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$storageHash"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$profileHash"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$cond": [
+                              {
+                                "$isArray": "$invariants"
+                              },
+                              {
+                                "$allElementsTrue": [
+                                  {
+                                    "$map": {
+                                      "input": "$invariants",
+                                      "in": {
+                                        "$eq": [
+                                          {
+                                            "$type": "$$this"
+                                          },
+                                          "string"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "$eq": [
+                                  {
+                                    "$type": "$invariants"
+                                  },
+                                  "missing"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$updatedAt"
+                              },
+                              ["missing", "date"]
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$and": [
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$_id"
+                              },
+                              ["objectId"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$eq": ["$type", "ledger"]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$space"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$from"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$to"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$migrationName"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$migrationHash"
+                              },
+                              ["string"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$operations"
+                              },
+                              ["array"]
+                            ]
+                          }
+                        },
+                        {
+                          "$expr": {
+                            "$in": [
+                              {
+                                "$type": "$appliedAt"
+                              },
+                              ["date"]
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.check-collections-are-prisma-collections",
+    "label": "Check that the collections of Prisma's names are Prisma's",
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "Collection \"prisma_signatures\" must not be the name of a view, because Prisma keeps its own records in a collection of this name, and MongoDB gives collections and views names from one set. Rename the view, change every place that names it, then run the command again.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "prisma_signatures"
+            },
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "view"
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"prisma_signatures\""
+      },
+      {
+        "description": "Collection \"prisma_config\" must not be the name of a view, because Prisma keeps its own records in a collection of this name, and MongoDB gives collections and views names from one set. Rename the view, change every place that names it, then run the command again.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "prisma_config"
+            },
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "view"
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"prisma_config\""
+      },
+      {
+        "description": "Collection \"prisma_ledger\" must not be the name of a view, because Prisma keeps its own records in a collection of this name, and MongoDB gives collections and views names from one set. Rename the view, change every place that names it, then run the command again.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "prisma_ledger"
+            },
+            {
+              "kind": "field",
+              "field": "type",
+              "op": "$eq",
+              "value": "view"
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"prisma_ledger\""
+      },
+      {
+        "description": "Collection \"prisma_signatures\", when it exists, must have a validator that declares \"_id\", \"storageHash\" and \"profileHash\" as strings and \"invariants\" as an array, because Prisma reads its records through those fields, so a collection \"prisma_signatures\" without them is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_signatures.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "prisma_signatures"
+            },
+            {
+              "kind": "not",
+              "expr": {
+                "kind": "and",
+                "exprs": [
+                  {
+                    "kind": "field",
+                    "field": "options.validator.$jsonSchema.properties._id.bsonType",
+                    "op": "$eq",
+                    "value": "string"
+                  },
+                  {
+                    "kind": "field",
+                    "field": "options.validator.$jsonSchema.properties.storageHash.bsonType",
+                    "op": "$eq",
+                    "value": "string"
+                  },
+                  {
+                    "kind": "field",
+                    "field": "options.validator.$jsonSchema.properties.profileHash.bsonType",
+                    "op": "$eq",
+                    "value": "string"
+                  },
+                  {
+                    "kind": "field",
+                    "field": "options.validator.$jsonSchema.properties.invariants.bsonType",
+                    "op": "$eq",
+                    "value": "array"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"prisma_signatures\""
+      },
+      {
+        "description": "Collection \"prisma_config\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_config\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_config.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "prisma_config"
+            },
+            {
+              "kind": "not",
+              "expr": {
+                "kind": "and",
+                "exprs": [
+                  {
+                    "kind": "field",
+                    "field": "options.validator",
+                    "op": "$eq",
+                    "value": {
+                      "$jsonSchema": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "_id": {
+                            "bsonType": "int",
+                            "enum": [1]
+                          },
+                          "policies": {}
+                        },
+                        "required": ["_id", "policies"]
+                      }
+                    }
+                  },
+                  {
+                    "kind": "field",
+                    "field": "options.validationLevel",
+                    "op": "$eq",
+                    "value": "strict"
+                  },
+                  {
+                    "kind": "field",
+                    "field": "options.validationAction",
+                    "op": "$eq",
+                    "value": "error"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"prisma_config\""
+      },
+      {
+        "description": "Collection \"prisma_ledger\", when it exists, must have the validator Prisma creates it with, because Prisma keeps its own records in a collection of this name and never mixes them with a project's own, so a collection \"prisma_ledger\" with another validator, or none, is the project's own. This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the collection, rename it with db.prisma_ledger.renameCollection(<other name>), change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, then upgrade and run the command again.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "prisma_ledger"
+            },
+            {
+              "kind": "not",
+              "expr": {
+                "kind": "and",
+                "exprs": [
+                  {
+                    "kind": "field",
+                    "field": "options.validator",
+                    "op": "$eq",
+                    "value": {
+                      "$jsonSchema": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "_id": {
+                            "bsonType": "objectId"
+                          },
+                          "appliedAt": {
+                            "bsonType": "date"
+                          },
+                          "from": {
+                            "bsonType": "string"
+                          },
+                          "migrationHash": {
+                            "bsonType": "string"
+                          },
+                          "migrationName": {
+                            "bsonType": "string"
+                          },
+                          "operations": {},
+                          "space": {
+                            "bsonType": "string"
+                          },
+                          "to": {
+                            "bsonType": "string"
+                          }
+                        },
+                        "required": [
+                          "_id",
+                          "appliedAt",
+                          "from",
+                          "migrationHash",
+                          "migrationName",
+                          "operations",
+                          "space",
+                          "to"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "kind": "field",
+                    "field": "options.validationLevel",
+                    "op": "$eq",
+                    "value": "strict"
+                  },
+                  {
+                    "kind": "field",
+                    "field": "options.validationAction",
+                    "op": "$eq",
+                    "value": "error"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "collection \"prisma_ledger\""
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "_prisma.create-collection.prisma_signatures",
+    "label": "Create collection \"prisma_signatures\"",
+    "operationClass": "additive",
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create collection \"prisma_signatures\"",
+        "command": {
+          "kind": "createCollection",
+          "collection": "prisma_signatures",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "string"
+                },
+                "invariants": {
+                  "bsonType": "array",
+                  "items": {
+                    "bsonType": "string"
+                  }
+                },
+                "profileHash": {
+                  "bsonType": "string"
+                },
+                "storageHash": {
+                  "bsonType": "string"
+                },
+                "updatedAt": {
+                  "bsonType": "date"
+                }
+              },
+              "required": ["_id", "invariants", "profileHash", "storageHash", "updatedAt"]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Collection \"prisma_signatures\" must exist.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "prisma_signatures"
+        },
+        "expect": "exists",
+        "object": "collection \"prisma_signatures\""
+      }
+    ]
+  },
+  {
+    "id": "_prisma.create-collection.prisma_config",
+    "label": "Create collection \"prisma_config\"",
+    "operationClass": "additive",
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create collection \"prisma_config\"",
+        "command": {
+          "kind": "createCollection",
+          "collection": "prisma_config",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "int",
+                  "enum": [1]
+                },
+                "policies": {}
+              },
+              "required": ["_id", "policies"]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Collection \"prisma_config\" must exist.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "prisma_config"
+        },
+        "expect": "exists",
+        "object": "collection \"prisma_config\""
+      }
+    ]
+  },
+  {
+    "id": "_prisma.create-collection.prisma_ledger",
+    "label": "Create collection \"prisma_ledger\"",
+    "operationClass": "additive",
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create collection \"prisma_ledger\"",
+        "command": {
+          "kind": "createCollection",
+          "collection": "prisma_ledger",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "appliedAt": {
+                  "bsonType": "date"
+                },
+                "from": {
+                  "bsonType": "string"
+                },
+                "migrationHash": {
+                  "bsonType": "string"
+                },
+                "migrationName": {
+                  "bsonType": "string"
+                },
+                "operations": {},
+                "space": {
+                  "bsonType": "string"
+                },
+                "to": {
+                  "bsonType": "string"
+                }
+              },
+              "required": [
+                "_id",
+                "appliedAt",
+                "from",
+                "migrationHash",
+                "migrationName",
+                "operations",
+                "space",
+                "to"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Collection \"prisma_ledger\" must exist.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "prisma_ledger"
+        },
+        "expect": "exists",
+        "object": "collection \"prisma_ledger\""
+      }
+    ]
+  },
+  {
+    "id": "_prisma.move-ledger",
+    "label": "Move the ledger entries of collection \"_prisma_migrations\" into \"prisma_ledger\"",
+    "operationClass": "data",
+    "name": "_prisma.move-ledger",
+    "precheck": [],
+    "run": [
+      {
+        "collection": "_prisma_migrations",
+        "command": {
+          "kind": "rawAggregate",
+          "collection": "_prisma_migrations",
+          "pipeline": [
+            {
+              "$match": {
+                "type": "ledger"
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "space": 1,
+                "from": 1,
+                "to": 1,
+                "migrationName": 1,
+                "migrationHash": 1,
+                "operations": 1,
+                "appliedAt": 1
+              }
+            },
+            {
+              "$merge": {
+                "into": "prisma_ledger",
+                "on": "_id",
+                "whenMatched": "keepExisting",
+                "whenNotMatched": "insert"
+              }
+            }
+          ]
+        },
+        "meta": {
+          "target": "mongo",
+          "storageHash": "",
+          "lane": "mongo-raw"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Every ledger entry of collection \"_prisma_migrations\" must have its copy, of the same _id, in \"prisma_ledger\".",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "type": "ledger"
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_ledger",
+                  "localField": "_id",
+                  "foreignField": "_id",
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "copy": {
+                    "$size": 0
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ]
+  },
+  {
+    "id": "_prisma.move-signatures",
+    "label": "Move the contract signatures of collection \"_prisma_migrations\" into \"prisma_signatures\"",
+    "operationClass": "data",
+    "name": "_prisma.move-signatures",
+    "precheck": [],
+    "run": [
+      {
+        "collection": "_prisma_migrations",
+        "command": {
+          "kind": "rawAggregate",
+          "collection": "_prisma_migrations",
+          "pipeline": [
+            {
+              "$match": {
+                "type": {
+                  "$exists": false
+                },
+                "_id": {
+                  "$ne": "_prisma"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "storageHash": 1,
+                "profileHash": 1,
+                "invariants": {
+                  "$ifNull": ["$invariants", []]
+                },
+                "updatedAt": {
+                  "$ifNull": ["$updatedAt", "$$NOW"]
+                }
+              }
+            },
+            {
+              "$merge": {
+                "into": "prisma_signatures",
+                "on": "_id",
+                "whenMatched": "replace",
+                "whenNotMatched": "insert"
+              }
+            }
+          ]
+        },
+        "meta": {
+          "target": "mongo",
+          "storageHash": "",
+          "lane": "mongo-raw"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Every contract signature of collection \"_prisma_migrations\" but one of the space \"_prisma\", whose document in \"prisma_signatures\" only the runner writes, must have its copy, of the same _id and with the same hashes and invariants, in \"prisma_signatures\".",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "type": {
+                    "$exists": false
+                  },
+                  "_id": {
+                    "$ne": "_prisma"
+                  }
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_signatures",
+                  "localField": "_id",
+                  "foreignField": "_id",
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.storageHash", "$storageHash"]
+                          },
+                          {
+                            "$ne": ["$$copy.profileHash", "$profileHash"]
+                          },
+                          {
+                            "$ne": [
+                              "$$copy.invariants",
+                              {
+                                "$ifNull": ["$invariants", []]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ]
+  },
+  {
+    "id": "_prisma.move-policies",
+    "label": "Move the policies on the application's contract signature in collection \"_prisma_migrations\" into \"prisma_config\"",
+    "operationClass": "data",
+    "name": "_prisma.move-policies",
+    "precheck": [],
+    "run": [
+      {
+        "collection": "_prisma_migrations",
+        "command": {
+          "kind": "rawAggregate",
+          "collection": "_prisma_migrations",
+          "pipeline": [
+            {
+              "$match": {
+                "_id": "app",
+                "meta.policies": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": {
+                  "$literal": 1
+                },
+                "policies": "$meta.policies"
+              }
+            },
+            {
+              "$merge": {
+                "into": "prisma_config",
+                "on": "_id",
+                "whenMatched": "replace",
+                "whenNotMatched": "insert"
+              }
+            }
+          ]
+        },
+        "meta": {
+          "target": "mongo",
+          "storageHash": "",
+          "lane": "mongo-raw"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "When the application's contract signature in collection \"_prisma_migrations\" records policies, \"prisma_config\" must hold the same policies.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "_id": "app",
+                  "meta.policies": {
+                    "$exists": true
+                  }
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_config",
+                  "pipeline": [
+                    {
+                      "$match": {
+                        "_id": 1
+                      }
+                    }
+                  ],
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.policies", "$meta.policies"]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ]
+  },
+  {
+    "id": "_prisma.drop-release-candidate-collection",
+    "label": "Drop collection \"_prisma_migrations\"",
+    "operationClass": "destructive",
+    "precheck": [
+      {
+        "description": "Every ledger entry of collection \"_prisma_migrations\" must have its copy, of the same _id, in \"prisma_ledger\". Prisma drops collection \"_prisma_migrations\" only then, since a document a release candidate's command wrote after it was copied would be lost with it. Stop every command of a release candidate, then run the command again: it copies what is left.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "type": "ledger"
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_ledger",
+                  "localField": "_id",
+                  "foreignField": "_id",
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "copy": {
+                    "$size": 0
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      },
+      {
+        "description": "Every contract signature of collection \"_prisma_migrations\" but one of the space \"_prisma\", whose document in \"prisma_signatures\" only the runner writes, must have its copy, of the same _id and with the same hashes and invariants, in \"prisma_signatures\". Prisma drops collection \"_prisma_migrations\" only then, since a document a release candidate's command wrote after it was copied would be lost with it. Stop every command of a release candidate, then run the command again: it copies what is left.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "type": {
+                    "$exists": false
+                  },
+                  "_id": {
+                    "$ne": "_prisma"
+                  }
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_signatures",
+                  "localField": "_id",
+                  "foreignField": "_id",
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.storageHash", "$storageHash"]
+                          },
+                          {
+                            "$ne": ["$$copy.profileHash", "$profileHash"]
+                          },
+                          {
+                            "$ne": [
+                              "$$copy.invariants",
+                              {
+                                "$ifNull": ["$invariants", []]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      },
+      {
+        "description": "When the application's contract signature in collection \"_prisma_migrations\" records policies, \"prisma_config\" must hold the same policies. Prisma drops collection \"_prisma_migrations\" only then, since a document a release candidate's command wrote after it was copied would be lost with it. Stop every command of a release candidate, then run the command again: it copies what is left.",
+        "source": {
+          "collection": "_prisma_migrations",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "_prisma_migrations",
+            "pipeline": [
+              {
+                "$match": {
+                  "_id": "app",
+                  "meta.policies": {
+                    "$exists": true
+                  }
+                }
+              },
+              {
+                "$lookup": {
+                  "from": "prisma_config",
+                  "pipeline": [
+                    {
+                      "$match": {
+                        "_id": 1
+                      }
+                    }
+                  ],
+                  "as": "copy"
+                }
+              },
+              {
+                "$match": {
+                  "$expr": {
+                    "$let": {
+                      "vars": {
+                        "copy": {
+                          "$first": "$copy"
+                        }
+                      },
+                      "in": {
+                        "$or": [
+                          {
+                            "$eq": [
+                              {
+                                "$type": "$$copy"
+                              },
+                              "missing"
+                            ]
+                          },
+                          {
+                            "$ne": ["$$copy.policies", "$meta.policies"]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop collection \"_prisma_migrations\"",
+        "command": {
+          "kind": "dropCollection",
+          "collection": "_prisma_migrations"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Collection \"_prisma_migrations\" must no longer exist once its documents are moved into Prisma's own collections.",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "_prisma_migrations"
+        },
+        "expect": "notExists",
+        "object": "collection \"_prisma_migrations\""
+      }
+    ]
+  }
+]

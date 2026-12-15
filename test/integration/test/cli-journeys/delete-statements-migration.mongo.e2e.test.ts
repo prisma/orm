@@ -9,6 +9,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isReservedCollectionName } from '@prisma/orm-target-mongo/target/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -134,7 +135,7 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     const listed = await client.db(dbName).listCollections().toArray();
     return listed
       .map(({ name }) => name)
-      .filter((name) => !name.startsWith('_prisma'))
+      .filter((name) => !isReservedCollectionName(name))
       .sort();
   }
 

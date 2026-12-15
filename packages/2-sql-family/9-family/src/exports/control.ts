@@ -98,12 +98,12 @@ export {
   thenEmit,
 } from '../core/migrations/plan-text';
 export {
-  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,
   type PrismaTablesLocations,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
-  unlessPrismaSpace,
+  unlessPrismaContractSpace,
 } from '../core/migrations/prisma-tables';
 export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
 export {

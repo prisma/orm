@@ -12,7 +12,7 @@ import {
 withTempDir(({ createTempDir }) => {
   describe('the control client on a migrated PostgreSQL database', () => {
     it(
-      "lists the project's spaces only, without the Prisma space",
+      "lists the project's spaces only, without the Prisma contract space",
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });

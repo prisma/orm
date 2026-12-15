@@ -45,7 +45,7 @@ function driverConfig(
       ...(base['family'] as Record<string, unknown>),
       create: () => ({
         deserializeContract: (json: unknown) => json,
-        bringPrismaSpaceUpToDate: async () => undefined,
+        bringPrismaContractSpaceUpToDate: async () => undefined,
         readAllSignatures: async () => signatures,
         readDatabaseConfig: async () => configOfAppSignature(signatures),
         readLedger: async () => [],

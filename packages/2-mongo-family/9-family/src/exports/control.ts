@@ -11,9 +11,16 @@ export {
   formatMongoOperations,
   mongoOperationsToPreview,
 } from '../core/operation-preview';
+export {
+  errorPrismaCollectionsAtEarlierContract,
+  errorPrismaCollectionsMissing,
+  type PrismaCollectionsLocations,
+  prismaCollectionsMissingSummary,
+  prismaCollectionsMissingWhy,
+} from '../core/prisma-collections';
 export { diffMongoSchemas } from '../core/schema-diff';
 export { canonicalizeSchemasForVerification } from '../core/schema-verify/canonicalize-introspection';
 export {
   type ContractSignatureSwapFailure,
   signatureSwapFailure,
-} from '../core/signature-policies';
+} from '../core/signature-swap-failure';

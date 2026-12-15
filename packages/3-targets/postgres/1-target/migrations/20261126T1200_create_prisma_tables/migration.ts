@@ -274,7 +274,7 @@ WHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_reg
     AND d.objid IN (SELECT oid FROM "own" UNION ALL SELECT oid FROM "owned sequence"))`;
 
 /**
- * Whether schema `$1` holds Prisma's `signatures` table with the columns every release of this major reads. A later release of this major may add columns and tables to schema `prisma`, and this migration runs again when a command cannot see the Prisma space's row, so it takes such a schema as Prisma's in any later form and leaves each table's form to the checks of its columns.
+ * Whether schema `$1` holds Prisma's `signatures` table with the columns every release of this major reads. A later release of this major may add columns and tables to schema `prisma`, and this migration runs again when a command cannot see the Prisma contract space's row, so it takes such a schema as Prisma's in any later form and leaves each table's form to the checks of its columns.
  */
 const holdsPrismaSignatures = `EXISTS (
   SELECT 1 FROM pg_catalog.pg_class c

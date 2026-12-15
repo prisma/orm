@@ -1,4 +1,4 @@
-import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -43,7 +43,7 @@ describe("applying the SQLite target's _prisma contract space", {
 
   function apply(driver: TestDatabase['driver']) {
     return applyInstalledContractSpace({
-      spaceId: PRISMA_SPACE_ID,
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
       contractSpace,
       driver,
       familyInstance,
@@ -221,7 +221,7 @@ describe("applying the SQLite target's _prisma contract space", {
   });
 
   /** Every record but the `_prisma` space's own, which a run of the first migration writes. */
-  function recordsOtherThanPrismaSpace(driver: TestDatabase['driver']) {
+  function recordsOtherThanPrismaContractSpace(driver: TestDatabase['driver']) {
     return {
       tables: tables(driver),
       signatures: rows(
@@ -240,19 +240,22 @@ describe("applying the SQLite target's _prisma contract space", {
     const driver = await emptyDatabase();
     createReleaseCandidateTables(driver, RC_15_DEFAULT);
     (await apply(driver)).assertOk();
-    const before = recordsOtherThanPrismaSpace(driver);
+    const before = recordsOtherThanPrismaContractSpace(driver);
     driver.db.exec("DELETE FROM prisma_signatures WHERE space = '_prisma'");
 
     const again = await apply(driver);
 
     expect({
       outcome: again.ok && again.value.outcome,
-      records: recordsOtherThanPrismaSpace(driver),
-      prismaSpace: rows(driver, "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'"),
+      records: recordsOtherThanPrismaContractSpace(driver),
+      prismaContractSpace: rows(
+        driver,
+        "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'",
+      ),
     }).toEqual({
       outcome: 'applied',
       records: before,
-      prismaSpace: [{ core_hash: headHash }],
+      prismaContractSpace: [{ core_hash: headHash }],
     });
   });
 

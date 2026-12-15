@@ -175,8 +175,15 @@ describe('introspectSchema', () => {
     expect(logs.options!.capped).toEqual({ size: 1048576, max: 1000 });
   });
 
-  it('skips the _prisma_migrations collection', async () => {
-    await db.createCollection('_prisma_migrations');
+  it("skips Prisma's own collections and the release candidates' _prisma_migrations", async () => {
+    for (const name of [
+      'prisma_signatures',
+      'prisma_config',
+      'prisma_ledger',
+      '_prisma_migrations',
+    ]) {
+      await db.createCollection(name);
+    }
     await db.createCollection('users');
 
     const ir = await introspectSchema(db);
