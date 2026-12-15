@@ -97,8 +97,8 @@ A policy decides two things at once, whether Prisma may write to an object and h
 - **Loading.** The SQL and MongoDB contract validators refuse a contract holding a policy this release does not know, naming the value, so a planner or verifier normally never sees one.
 - **Resolving.** Should one get past them, an unknown contract default wins over every object's own policy, in `effectiveControlPolicy`.
 - **Planning.** The planners emit no change for an object under an unknown policy.
-- **Verifying.** The verifier grades every difference under an unknown policy a `fail`.
-- **Skipping migrations.** A contract space with an unknown policy is not treated as all-`external`, so it cannot advance without migrations.
+- **Verifying.** The verifier grades every difference under an unknown policy a `fail`. Lenient verification still skips an extra table before any policy is read, as it does for every policy.
+- **Skipping migrations.** A contract space with an unknown policy on any storage element, or an unknown default over any storage element, is not treated as all-`external`, so it cannot advance without migrations. A space with no storage elements is all-`external` whatever its default, since there is nothing to change.
 - **Code outside our packages** that switches over a policy should refuse a value it does not know in its `default` branch.
 
 The cost is the one ADR 341 accepts for such sets: the compiler no longer checks how a policy is written, so a misspelled `control: 'extrenal'` is caught when the contract is validated, not when it compiles.
@@ -110,6 +110,8 @@ Adding a value is a change to the framework: its meaning for the verifier and fo
 Most objects never name a policy. An object's effective policy is resolved by a three-level fallback: its own value, else the contract's default, else `managed`. A contract default this release does not know comes first, so no object's own policy can turn it into a known one.
 
 ```ts
+const knownControlPolicies: ReadonlySet<string> = new Set(['managed', 'tolerated', 'external', 'observed']);
+
 export function effectiveControlPolicy(
   nodeControl: ControlPolicy | undefined,
   defaultControlPolicy: ControlPolicy | undefined,
