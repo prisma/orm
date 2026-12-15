@@ -2850,7 +2850,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./target/codec-ids",
@@ -2859,7 +2859,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./target/codec-ids",
@@ -2868,7 +2868,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./target/runtime",
@@ -2877,7 +2877,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-target-postgres/target/full-text`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/runtime`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./target/runtime",

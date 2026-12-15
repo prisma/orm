@@ -3,7 +3,12 @@
 
 /** Names the five tests decide wrongly, each with the reason the table shows. */
 export const nameOverrides = {
-  // The PostgreSQL target keeps two sets whole, though the census finds users for only some of their members.
+  '@prisma/orm-target-postgres/target/types#PostgresDatabaseSchemaNode': {
+    decision: 'keep',
+    reason:
+      "3: Supabase's contract generator narrows the database it introspects to this node with `PostgresDatabaseSchemaNode.assert`; it is the PostgreSQL target's own model of a database, not a seam of Supabase, and an outside extension that ships a contract built from an existing database does the same",
+  },
+  // The PostgreSQL target keeps its types as sets (the data types with their parameter schemas, and the column helpers), though the census finds users for only some members.
   '@prisma/orm-target-postgres/target/data-types#pgBitLengthParams': {
     decision: 'keep',
     reason:
@@ -32,147 +37,147 @@ export const nameOverrides = {
   '@prisma/orm-target-postgres/target/codec-descriptor#postgresCodec': {
     decision: 'keep',
     reason:
-      '2: the error a PostgreSQL stack raises for a descriptor that is not a PostgreSQL descriptor tells an extension author to adapt it with `postgresCodec()`, so the target promises it',
+      '2, an error message: the error a PostgreSQL stack raises for a descriptor that is not a PostgreSQL descriptor tells an extension author to adapt it with `postgresCodec()`, so the target promises it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#boolColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#byteaColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#dateStringColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#dateTemporalColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#float4Column': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#float8Column': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#int2Column': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#int8BigIntColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#jsonbColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#plainJsonColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timestampInstantColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timestampJsDateColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timestampStringColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timestampTemporalColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timestamptzJsDateColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timestamptzStringColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#bitColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#charColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#intervalPartsColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#intervalStringColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#numericBigNumberColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#numericStringColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#rawColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timeStringColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timeTemporalColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#timetzColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#varbitColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/adapter/column-types#varcharColumn': {
     decision: 'keep',
     reason:
-      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type they use with it, and the documentation, the examples and the application upgrade guides use members of it',
+      '2, as a set: the PostgreSQL facade forwards this path to applications, which declare a column of each PostgreSQL type their schema uses with it, and the documentation and the examples use members of it',
   },
   '@prisma/orm-target-postgres/target/data-types#pgBytea': {
     decision: 'keep',
@@ -526,7 +531,6 @@ export const wholesaleReexportKeeps = false;
 /** The one unpublished subpath per workspace package that holds a package's names only its sibling workspace packages import, where the package uses that form rather than one subpath named for each module. */
 export const siblingSubpaths = {
   '@prisma/orm-family-sql': 'family-wiring',
-  '@prisma/orm-target-postgres': 'target-wiring',
 };
 
 /** Names that go to a subpath named for their module rather than the package's fallback subpath: the module's name is free, or code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
@@ -537,6 +541,14 @@ export const siblingSubpathOfName = {
   '@prisma/orm-target-postgres/target/codecs#createPostgresCodecRegistryWithBuiltins':
     'codec-registry',
   '@prisma/orm-target-postgres/target/codecs#parsePostgresListText': 'list-decoder',
+  '@prisma/orm-target-postgres/target/control#parsePostgresListText': 'list-decoder',
+  '@prisma/orm-target-postgres/target/rls-canonicalize#POLICY_COMMAND_SQL': 'rls-policy-sql',
+  '@prisma/orm-target-postgres/target/rls-canonicalize#policyRoleList': 'rls-policy-sql',
+  '@prisma/orm-target-postgres/target/sql-utils#CONTROL_PLANE_LC_MONETARY': 'sql-literals',
+  '@prisma/orm-target-postgres/target/sql-utils#escapeLiteral': 'sql-literals',
+  '@prisma/orm-target-postgres/target/sql-utils#inlineLiteral': 'sql-literals',
+  '@prisma/orm-target-postgres/target/sql-utils#qualifyName': 'sql-identifiers',
+  '@prisma/orm-target-postgres/target/sql-utils#quoteIdentifier': 'sql-identifiers',
   '@prisma/orm-target-postgres/target/codecs#postgresCodecRegistry': 'registry',
   '@prisma/orm-target-postgres/target/runtime#postgresNowGenerators': 'date-time-now-generators',
   '@prisma/orm-target-postgres/target/runtime#validatePostgresIsolationLevel':

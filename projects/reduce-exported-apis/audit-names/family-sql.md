@@ -384,7 +384,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `describeRefusedValue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `refused-value` subpath, named for its module | inside this package: @internal/family-sql |
+| `describeRefusedValue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `refused-value` subpath, named for its module or for what it holds | inside this package: @internal/family-sql |
 | `requiredCapabilitiesFix` | keep | 3 (below-GA packages only) | upgrade guides and release notes (1); our packages: mysql (ea), mariadb (ea), sqlite (ea) |
 | `RequiredCapabilitiesFix` | keep | 3 (below-GA packages only; 5 also holds) | our packages: mysql (ea) |
 | `requiredCapabilitiesFor` | keep | 3 | upgrade guides and release notes (1); our packages: mysql (ea), postgres, sqlite (ea) |
@@ -558,7 +558,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | --- | --- | --- | --- |
 | `acceptedByDataType` | remove | only its own workspace package uses it | its own workspace package |
 | `appliedStatementsInOrder` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
-| `assembleAuthoringContributions` | remove | nothing imports it | nobody |
+| `assembleAuthoringContributions` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `backfillOfDefaultedField` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `CallSubjects` | keep | 3 | upgrade guides and release notes (2); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `CallWithCompanions` | keep | 5: `planStatements` names it | nobody |
@@ -878,11 +878,11 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | --- | --- | --- | --- |
 | `default` | remove | nothing imports it | nobody |
 | `ResolvedDomainModel` | remove | nothing imports it | nobody |
-| `resolveDomainModel` | remove | nothing imports it | nobody |
+| `resolveDomainModel` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
 | `ResolvedStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `resolveStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `timestampNowRuntimeGenerator` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | nothing imports it | nobody |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
 
 ### `family/verify` (keep 1, ea 0, remove 1)
 

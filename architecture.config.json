@@ -643,7 +643,19 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/postgres/1-target/src/exports/target-wiring.ts",
+      "glob": "packages/3-targets/postgres/1-target/src/exports/rls-policy-sql.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/sql-identifiers.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/sql-literals.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"

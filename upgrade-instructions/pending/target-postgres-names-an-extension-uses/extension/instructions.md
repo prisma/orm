@@ -2,12 +2,13 @@
 changes:
   - id: target-postgres-names-an-extension-uses
     summary: |
-      `@prisma/orm-target-postgres` no longer publishes 101 names on 16 of its paths: the ones nothing outside the PostgreSQL target imported. 6 of them stay published on another path with the same declaration; import those from that path. The others are no longer published anywhere. `@prisma/orm-postgres` forwards some of these paths, so its `target/codec-ids` and `target/runtime` lose the same names. No path is removed.
+      `@prisma/orm-target-postgres` no longer publishes 102 names on 17 of its paths: the ones nothing outside the PostgreSQL target imported. 6 of them stay published on another path with the same declaration; import those from that path. The others are no longer published anywhere. `@prisma/orm-postgres` forwards some of these paths, so its `target/codec-ids` and `target/runtime` lose the same names. No path is removed.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:postgresRawCodecInferer|createPostgresAdapter)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-postgres/adapter/adapter['\"`]"
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:createPostgresCodecRegistryWithBuiltins|createPostgresBuiltinCodecLookup|PostgresControlAdapter|quoteIdentifier|escapeLiteral|qualifyName)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-postgres/adapter/control['\"`]"
+        - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:QueryResult)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-postgres/driver['\"`]"
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:QueryResult)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-postgres/driver/runtime['\"`]"
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:buildPostgresCodecDescriptorRegistry|isPostgresCodecDescriptor)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-postgres/target/codec-descriptor['\"`]"
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:PG_TEXT_ARRAY_CODEC_ID|PG_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|PG_FLOAT_CODEC_ID|SQL_TEXT_CODEC_ID|PG_CHAR_CODEC_ID|SQL_INT_CODEC_ID)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-target-postgres/target/codec-ids['\"`]"
@@ -26,6 +27,7 @@ changes:
         - "(?:import|export)\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])(?:validatePostgresIsolationLevel|PostgresFullTextMethods|decodePostgresListText|postgresNowGenerators)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-postgres/target/runtime['\"`]"
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-postgres/adapter/adapter['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:postgresRawCodecInferer|createPostgresAdapter)(?![\\w$])"
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-postgres/adapter/control['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:createPostgresCodecRegistryWithBuiltins|createPostgresBuiltinCodecLookup|PostgresControlAdapter|quoteIdentifier|escapeLiteral|qualifyName)(?![\\w$])"
+        - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-postgres/driver['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:QueryResult)(?![\\w$])"
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-postgres/driver/runtime['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:QueryResult)(?![\\w$])"
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-postgres/target/codec-descriptor['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:buildPostgresCodecDescriptorRegistry|isPostgresCodecDescriptor)(?![\\w$])"
         - "import\\s+(?:type\\s+)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-target-postgres/target/codec-ids['\"`][\\s\\S]*?(?<![\\w$])\\1\\s*\\.\\s*(?:PG_TEXT_ARRAY_CODEC_ID|PG_VARCHAR_CODEC_ID|SQL_FLOAT_CODEC_ID|PG_FLOAT_CODEC_ID|SQL_TEXT_CODEC_ID|PG_CHAR_CODEC_ID|SQL_INT_CODEC_ID)(?![\\w$])"
@@ -71,6 +73,7 @@ These names are not published anywhere. Most are helpers the target's own packag
 | --- | --- |
 | `@prisma/orm-target-postgres/adapter/adapter` | `createPostgresAdapter`, `postgresRawCodecInferer` |
 | `@prisma/orm-target-postgres/adapter/control` | `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins`, `escapeLiteral`, `PostgresControlAdapter`, `qualifyName`, `quoteIdentifier` |
+| `@prisma/orm-target-postgres/driver` | `QueryResult` |
 | `@prisma/orm-target-postgres/driver/runtime` | `QueryResult` |
 | `@prisma/orm-target-postgres/target/codec-descriptor` | `buildPostgresCodecDescriptorRegistry`, `isPostgresCodecDescriptor` |
 | `@prisma/orm-target-postgres/target/codec-ids` | `PG_CHAR_CODEC_ID`, `PG_FLOAT_CODEC_ID`, `PG_TEXT_ARRAY_CODEC_ID`, `PG_VARCHAR_CODEC_ID` |
@@ -89,9 +92,9 @@ Some of these names have a published way to do the same thing:
 
 | Name | What to do instead |
 | --- | --- |
-| `createPostgresAdapter`, `postgresRawCodecInferer` | An application creates its client with the facade's `postgres(...)`, which builds the adapter; a stack built by hand uses the adapter's runtime descriptor, the default export of `@prisma/orm-target-postgres/adapter/runtime`. |
-| `escapeLiteral`, `quoteIdentifier`, `qualifyName`, `inlineLiteral` | Write SQL text with the `sql` tag of `@prisma/orm-postgres/contract-builder`, or quote a name in your own code; Prisma no longer publishes its PostgreSQL quoting helpers. |
-| The codec column helpers of `target/codecs` (`pgBoolColumn` and the rest) | Use the column of `@prisma/orm-postgres/adapter/column-types` for the type, such as `boolColumn`, or `type.X()` in `defineContract`. |
+| `createPostgresAdapter`, `postgresRawCodecInferer` | Build the runtime stack with the adapter's runtime descriptor, the default export of `@prisma/orm-target-postgres/adapter/runtime`, which builds the adapter from the stack's codecs and data types. |
+| `escapeLiteral`, `quoteIdentifier`, `qualifyName`, `inlineLiteral` | Nothing published replaces them: Prisma quotes the names and values in the SQL it plans and runs itself. Code that writes its own SQL with a name or a value it only knows at run time quotes it in that code: a PostgreSQL identifier goes in double quotes with each `"` doubled, and a string literal in single quotes with each `'` doubled. |
+| The codec column helpers of `target/codecs` (`pgBoolColumn` and the rest) | Use the column of `@prisma/orm-target-postgres/adapter/column-types` for the type, such as `boolColumn`. |
 | The stored-text helpers of `target/data-types` (`pgDateStoredText` and the rest) | Name the data type itself, such as `pgDate`, which stays published; how it writes its stored text is its own. |
 
 ### The PostgreSQL facade's forwarded paths

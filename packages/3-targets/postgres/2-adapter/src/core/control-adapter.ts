@@ -121,17 +121,16 @@ import { readPostgresDefault } from '@internal/target-postgres/default-normalize
 import { postgresError } from '@internal/target-postgres/errors';
 import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
 import { introspectedTypeText } from '@internal/target-postgres/native-type-normalizer';
+import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-policy-sql';
 import { PostgresSchemaNodeKind } from '@internal/target-postgres/schema-node-kinds';
 import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version-number';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from '@internal/target-postgres/signature-lock';
+import { quoteIdentifier } from '@internal/target-postgres/sql-identifiers';
 import {
   CONTROL_PLANE_LC_MONETARY,
   escapeLiteral,
   inlineLiteral,
-  POLICY_COMMAND_SQL,
-  policyRoleList,
-  quoteIdentifier,
-} from '@internal/target-postgres/target-wiring';
+} from '@internal/target-postgres/sql-literals';
 import {
   PostgresDatabaseSchemaNode,
   PostgresExtensionSchemaNode,
