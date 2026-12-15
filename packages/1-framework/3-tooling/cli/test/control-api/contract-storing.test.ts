@@ -227,7 +227,10 @@ describe('the refusal of a contract that cannot be stored', () => {
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
       why: expect.stringContaining('the contract it ends at, "legacy-hash", is not a storage hash'),
-      meta: { spaceId: 'app', dirName: '20260101T0000_legacy' },
+    });
+    expect(result.ok ? undefined : result.failure.meta).toEqual({
+      spaceId: 'app',
+      dirName: '20260101T0000_legacy',
     });
   });
 });
