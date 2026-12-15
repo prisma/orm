@@ -157,12 +157,25 @@ describe('the callback tools', () => {
     let returnType: unknown;
 
     collection.where((u, { fns }) => {
-      const condition = fns.and(u.name.ilike('a%'), fns.eq(u.id, 1));
+      const condition = fns.and(u.posts.some(), fns.eq(u.id, 1));
       returnType = condition.returnType;
       return condition;
     });
 
     expect(returnType).toEqual({ codecId: 'pg/bool@1', nullable: true });
+  });
+
+  it('make fns.and with two predicate results on fields that are not nullable a condition that is not nullable', () => {
+    const { collection } = createCollectionFor('User');
+    let returnType: unknown;
+
+    collection.where((u, { fns }) => {
+      const condition = fns.and(u.name.ilike('a%'), u.name.fullTextMatches(q));
+      returnType = condition.returnType;
+      return condition;
+    });
+
+    expect(returnType).toEqual({ codecId: 'pg/bool@1', nullable: false });
   });
 
   it('read the indexes once', () => {

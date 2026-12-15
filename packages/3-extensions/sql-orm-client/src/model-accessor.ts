@@ -289,8 +289,6 @@ function createModelAccessorInScope<
             `Field "${modelName}.${prop}" maps column "${columnName}", which table "${fieldStorage.tableName}" does not have`,
           );
         }
-        const traits = codecTraits(context, column.codecId);
-        const operations = context.queryOperations.byCodecId.get(column.codecId) ?? new Map();
         const codec = codecRefForStorageColumn(
           contract.storage,
           fieldStorage.namespaceId,
@@ -298,13 +296,10 @@ function createModelAccessorInScope<
           columnName,
         );
         return createScalarFieldAccessor(
-          fieldTable,
-          columnName,
+          fieldTable.column(columnName),
           column.codecId,
           column.nullable,
           codec,
-          traits,
-          operations,
           context,
         );
       },
@@ -364,16 +359,13 @@ function conditionMethod(
 }
 
 function createScalarFieldAccessor(
-  table: AliasedTable,
-  columnName: string,
+  column: AnyExpression,
   codecId: string,
   nullable: boolean,
   codec: CodecRef | undefined,
-  traits: readonly string[],
-  operations: ReadonlyMap<string, SqlOperationEntry>,
   context: ExecutionContext,
 ): FieldConditionMethods {
-  const column = table.column(columnName);
+  const traits = codecTraits(context, codecId);
   const comparisonEntries: Array<[string, unknown]> = [];
   for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
     if (meta.traits.some((t) => !traits.includes(t))) continue;
@@ -394,7 +386,7 @@ function createScalarFieldAccessor(
     ...Object.fromEntries(comparisonEntries),
   });
 
-  for (const [name, entry] of operations) {
+  for (const [name, entry] of context.queryOperations.byCodecId.get(codecId) ?? []) {
     accessor[name] = createExtensionMethodFactory(accessor, entry, context);
   }
 
@@ -420,22 +412,14 @@ function createExtensionMethodFactory(
       'registered SQL operation implementations return relational-core expressions at runtime'
     >(entry.impl);
     const result = impl(selfExpr, ...args);
-    const returnCodecId = result.returnType.codecId;
-    const returnTraits = codecTraits(context, returnCodecId);
-    const isPredicate = returnTraits.includes('boolean');
+    const { codecId } = result.returnType;
+    const nullable = selfExpr.returnType.nullable || result.returnType.nullable;
 
-    if (isPredicate) {
-      return result.buildAst();
+    if (hasTrait(context, codecId, 'boolean')) {
+      return { returnType: { ...result.returnType, nullable }, buildAst: () => result.buildAst() };
     }
 
-    const resultAst = result.buildAst();
-    const returnCodec: CodecRef = { codecId: returnCodecId };
-    const methods: Record<string, unknown> = {};
-    for (const [resultMethodName, meta] of Object.entries(COMPARISON_METHODS_META)) {
-      if (meta.traits.some((t) => !returnTraits.includes(t))) continue;
-      methods[resultMethodName] = meta.create(resultAst, returnCodec);
-    }
-    return methods;
+    return createScalarFieldAccessor(result.buildAst(), codecId, nullable, { codecId }, context);
   };
 }
 

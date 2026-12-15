@@ -319,7 +319,7 @@ export type ComparisonMethodFns<
   ? UntypedComparisonMethodFns<T, CodecId, ListOperand>
   : TypedComparisonMethodFns<T, CodecId, ListOperand, ConditionCodecId, FieldNullable>;
 
-/** The comparison methods that return a syntax-tree node, which has no codec and no nullability and is accepted only as a filter. The result of an operation on a field and the comparisons of `having` use these. */
+/** The comparison methods that return a syntax-tree node, which has no codec and no nullability and is accepted only as a filter. The comparisons of `having` use these. */
 type UntypedComparisonMethodFns<T, CodecId extends string, ListOperand> = {
   eq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
   neq(value: T | Expression<{ codecId: CodecId; nullable: boolean; many?: never }>): AnyExpression;
@@ -371,30 +371,6 @@ export type ComparisonMethods<
   >[K];
 };
 
-type QueryOperationReturnTraits<
-  Returns,
-  TCodecTypes extends Record<string, unknown>,
-> = Returns extends { readonly codecId: infer Id extends string }
-  ? Id extends keyof TCodecTypes
-    ? TCodecTypes[Id] extends { readonly traits: infer Traits }
-      ? Traits
-      : never
-    : never
-  : never;
-
-type QueryOperationReturnJsType<
-  Returns,
-  TCodecTypes extends Record<string, unknown>,
-> = Returns extends { readonly codecId: infer Id extends string; readonly nullable: infer N }
-  ? Id extends keyof TCodecTypes
-    ? TCodecTypes[Id] extends { readonly output: infer O }
-      ? N extends true
-        ? O | null
-        : O
-      : unknown
-    : unknown
-  : unknown;
-
 type IsBooleanReturn<Returns, TCodecTypes extends Record<string, unknown>> = Returns extends {
   readonly codecId: infer Id extends string;
 }
@@ -408,31 +384,58 @@ type IsBooleanReturn<Returns, TCodecTypes extends Record<string, unknown>> = Ret
   : false;
 
 /**
- * Extract the `{codecId, nullable}` spec carried inside an `Expression<T>`. Used to recover the op's return spec from its impl signature so the pre-existing `QueryOperationReturn*` helpers can consume it unchanged.
+ * Extract the `{codecId, nullable}` spec carried inside an `Expression<T>`. Used to recover the op's return spec from its impl signature.
  */
 type SpecOf<E> = E extends Expression<infer T> ? T : never;
 
 type ImplReturnSpec<Impl> = Impl extends (...args: never[]) => infer Ret ? SpecOf<Ret> : never;
 
+type OperationResultNullable<ReceiverNullable extends boolean, Returns> = [
+  ReceiverNullable,
+] extends [false]
+  ? Returns extends { readonly nullable: false }
+    ? false
+    : true
+  : true;
+
+type OperationResult<
+  TContract extends Contract<SqlStorage>,
+  Returns,
+  Nullable extends boolean,
+> = Returns extends { readonly codecId: infer Id extends string }
+  ? IsBooleanReturn<Returns, ExtractCodecTypes<TContract>> extends true
+    ? Expression<{ codecId: Id; nullable: Nullable }>
+    : Id extends keyof ExtractCodecTypes<TContract> & string
+      ? CodecField<TContract, Id, Nullable>
+      : Expression<{ codecId: Id; nullable: Nullable }> &
+          ComparisonMethods<
+            unknown,
+            never,
+            Id,
+            never,
+            BooleanCodecId<ExtractCodecTypes<TContract>>,
+            Nullable
+          >
+  : never;
+
 /**
  * Builds the ORM column-method signature for an operation.
  *
  * - User args: drops the impl's first parameter (the column is bound at access time) and forwards the rest unchanged. Each remaining arg keeps its authored `CodecExpression` / `TraitExpression` shape — so callers can pass a raw JS value, another column handle (which itself implements `Expression`), or `null` when nullable.
- * - Return: predicate ops (boolean-traited return) yield `AnyExpression`; non-predicate ops yield `ComparisonMethods<JsType, Traits>` of the return codec.
+ * - Return: predicate ops (boolean-traited return) yield an `Expression` of the declared codec; non-predicate ops yield the `CodecField` of the return codec.
  */
-type QueryOperationMethod<Op, TCodecTypes extends Record<string, unknown>> = Op extends {
+type QueryOperationMethod<
+  Op,
+  TContract extends Contract<SqlStorage>,
+  ReceiverNullable extends boolean,
+> = Op extends {
   readonly impl: (...args: never[]) => unknown;
 }
   ? Op['impl'] extends (first: never, ...rest: infer UserArgs extends readonly unknown[]) => unknown
     ? ImplReturnSpec<Op['impl']> extends infer Returns
-      ? IsBooleanReturn<Returns, TCodecTypes> extends true
-        ? (...args: UserArgs) => AnyExpression
-        : (
-            ...args: UserArgs
-          ) => ComparisonMethods<
-            QueryOperationReturnJsType<Returns, TCodecTypes>,
-            QueryOperationReturnTraits<Returns, TCodecTypes>
-          >
+      ? (
+          ...args: UserArgs
+        ) => OperationResult<TContract, Returns, OperationResultNullable<ReceiverNullable, Returns>>
       : never
     : never
   : never;
@@ -472,7 +475,11 @@ type OperationForCodec<
     : never;
 
 /** The column methods every package's operations give a field of the codec. */
-type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends string> = {
+type CodecOperations<
+  TContract extends Contract<SqlStorage>,
+  CodecId extends string,
+  Nullable extends boolean,
+> = {
   [Name in QueryOperationNames<ExtractQueryOperationTypes<TContract>> as [
     OperationForCodec<
       ExtractQueryOperationTypes<TContract>,
@@ -489,7 +496,8 @@ type CodecOperations<TContract extends Contract<SqlStorage>, CodecId extends str
       CodecId,
       ExtractCodecTypes<TContract>
     >,
-    ExtractCodecTypes<TContract>
+    TContract,
+    Nullable
   >;
 };
 
@@ -500,7 +508,7 @@ type FieldOperations<
   FieldName extends string,
 > =
   FieldCodecId<TContract, ModelName, FieldName, NsId> extends infer CodecId extends string
-    ? CodecOperations<TContract, CodecId>
+    ? CodecOperations<TContract, CodecId, FieldNullable<TContract, ModelName, FieldName, NsId>>
     : unknown;
 
 type CodecTraits<
@@ -537,7 +545,7 @@ export type CodecField<
     BooleanCodecId<ExtractCodecTypes<TContract>>,
     Nullable
   > &
-  CodecOperations<TContract, CodecId>;
+  CodecOperations<TContract, CodecId, Nullable>;
 
 /** The model accessor's type for a list field whose elements have the codec `CodecId`, as a fragment for any model declares it with `.many()`, or with `.many({ elementsNullable: true })` when `ElementNullable` is `true`. */
 export type CodecListField<
@@ -555,7 +563,7 @@ export type CodecListField<
     BooleanCodecId<ExtractCodecTypes<TContract>>,
     Nullable
   > &
-  CodecOperations<TContract, CodecId>;
+  CodecOperations<TContract, CodecId, Nullable>;
 
 function param(codec: CodecRef | undefined, value: unknown): AnyExpression {
   const expression = predicateExpression(value);
