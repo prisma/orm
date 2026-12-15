@@ -23,15 +23,19 @@ describe('result schemas', () => {
     );
   });
 
-  it('are declared by each command that has one, under the path the toolchain publishes', () => {
-    const commands = createOrmCommands(createControlClient);
-    const declared = Object.keys(ormOutputTypes).map((path) => [
-      path,
-      Reflect.get(commands[path] ?? {}, 'outputSchema'),
-    ]);
+  it('exist for every result command, each declaring its own under the path the toolchain publishes', () => {
+    const resultCommands = Object.entries(createOrmCommands(createControlClient)).filter(
+      ([, command]) => Reflect.get(command, 'kind') === 'result-command',
+    );
 
-    expect(declared).toEqual(
-      Object.keys(ormOutputTypes).map((path) => [path, outputSchemaSpecifier(path)]),
+    expect(
+      Object.fromEntries(
+        resultCommands.map(([path, command]) => [path, Reflect.get(command, 'outputSchema')]),
+      ),
+    ).toEqual(
+      Object.fromEntries(
+        Object.keys(ormOutputTypes).map((path) => [path, outputSchemaSpecifier(path)]),
+      ),
     );
   });
 });
