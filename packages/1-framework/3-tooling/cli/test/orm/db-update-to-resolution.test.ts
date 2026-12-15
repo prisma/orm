@@ -297,10 +297,9 @@ describe('db update --to bundle resolution', () => {
       expect(callContract).toEqual(endContract);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
       expect(run.presented?.data).toEqual({
-        ok: true,
         mode: 'plan',
+        target: { familyId: 'sql', id: 'postgres' },
         plan: {
-          targetId: 'postgres',
           destination: { storageHash: HASH_B },
           operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
         },
@@ -309,11 +308,9 @@ describe('db update --to bundle resolution', () => {
         accessChanges: [],
         removedNamespaces: [],
         addedNamespaces: [],
-        advancedRef: null,
         plannedAdvanceRef: { name: 'db', hash: HASH_B },
-        summary: 'Plan ready',
-        timings: { total: expect.any(Number) },
       });
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
     },
   );
 

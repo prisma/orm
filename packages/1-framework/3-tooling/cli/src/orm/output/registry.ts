@@ -1,4 +1,5 @@
 import type { Type } from 'arktype';
+import { dbInitOutput, dbMigrateOutput, dbUpdateOutput } from './db';
 import {
   migrationCheckOutput,
   migrationGraphOutput,
@@ -11,6 +12,9 @@ import { migrationRefListOutput } from './ref';
 
 /** Every result command's result type, by the command's path. The schema files are written from these. */
 export const ormOutputTypes: Readonly<Record<string, Type>> = {
+  'db init': dbInitOutput,
+  'db migrate': dbMigrateOutput,
+  'db update': dbUpdateOutput,
   'migration check': migrationCheckOutput,
   'migration graph': migrationGraphOutput,
   'migration list': migrationListOutput,

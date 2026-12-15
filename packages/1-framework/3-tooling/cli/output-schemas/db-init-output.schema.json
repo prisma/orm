@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db init --json",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "anyOf": [
+        {
+          "const": "apply",
+          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+        },
+        {
+          "const": "plan",
+          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+        }
+      ],
+      "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "destination": {
+          "type": "object",
+          "properties": {
+            "storageHash": {
+              "type": "string"
+            },
+            "profileHash": {
+              "type": "string"
+            }
+          },
+          "required": ["storageHash"]
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string",
+                "description": "What the operation does, for people. Not promised"
+              },
+              "operationClass": {
+                "type": "string",
+                "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+              }
+            },
+            "required": ["id", "label", "operationClass"]
+          }
+        },
+        "preview": {
+          "type": "object",
+          "properties": {
+            "statements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "language": {
+                    "type": "string",
+                    "description": "An open set: a later release may add values. Known values: sql, mongodb-shell"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["language", "text"]
+              }
+            }
+          },
+          "required": ["statements"]
+        }
+      },
+      "required": ["destination", "operations"]
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": ["familyId", "id"]
+    },
+    "advancedRef": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["hash", "name"]
+    },
+    "databasePoliciesUpdated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "declared": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "inForce": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "setting": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: change, dataProtection.dataLoss, dataProtection.accessWidening"
+          }
+        },
+        "required": ["declared", "inForce", "setting"]
+      }
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "operationsExecuted": {
+          "type": "number"
+        },
+        "operationsPlanned": {
+          "type": "number"
+        }
+      },
+      "required": ["operationsExecuted", "operationsPlanned"]
+    },
+    "perSpace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: app, extension"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What the operation does, for people. Not promised"
+                },
+                "operationClass": {
+                  "type": "string",
+                  "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+                }
+              },
+              "required": ["id", "label", "operationClass"]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          }
+        },
+        "required": ["kind", "operations", "spaceId"]
+      }
+    },
+    "plannedAdvanceRef": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["hash", "name"]
+    },
+    "signature": {
+      "type": "object",
+      "properties": {
+        "storageHash": {
+          "type": "string"
+        },
+        "profileHash": {
+          "type": "string"
+        }
+      },
+      "required": ["storageHash"]
+    }
+  },
+  "required": ["mode", "plan", "target"]
+}

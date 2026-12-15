@@ -35,7 +35,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     const cwd = await projectWithProductionRef();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', 'production', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', 'production', '--json'],
       { cwd },
     );
 
@@ -54,7 +54,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', 'production', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', 'production', '--json'],
       { cwd },
     );
 
@@ -68,7 +68,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     const cwd = await buildProjectWithoutMigrations();
     mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
 
-    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], { cwd });
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], { cwd });
 
     const output = run.stdout + run.stderr;
     expect(output).toContain(
@@ -81,7 +81,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     const cwd = await projectWithProductionRef();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', 'production', '--permit-policy-change', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', 'production', '--permit-policy-change', '--json'],
       { cwd },
     );
 
@@ -101,7 +101,7 @@ describe('db migrate --show with no path to the target', () => {
       [
         'db',
         'migrate',
-        '--show',
+        '--dry-run',
         '--from',
         C2,
         '--to',
@@ -136,7 +136,7 @@ describe('db migrate --show --permit-policy-change without a ref', () => {
     const cwd = await projectWithProductionRef();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', C2, '--permit-policy-change', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', C2, '--permit-policy-change', '--json'],
       { cwd },
     );
 
@@ -177,7 +177,9 @@ describe('db migrate --show, a database whose data protection policy forbids dat
       policies: { dataProtection: { dataLoss: 'data-loss-forbidden' } },
     });
 
-    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', '--json'], { cwd });
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
+      cwd,
+    });
 
     expect(run.exitCode).toBe(2);
     expect(run.envelope).toMatchObject({

@@ -231,10 +231,7 @@ describe('db migrate --permit-policy-change', () => {
         }),
       }),
     );
-    expect(run.presented?.data).toMatchObject({
-      summary: 'Policies updated: change: migrate',
-      databasePoliciesUpdated,
-    });
+    expect(run.presented?.data).toMatchObject({ databasePoliciesUpdated });
   });
 
   it('gives no consent when the flag is absent', async () => {

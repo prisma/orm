@@ -123,7 +123,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     const cli = harness(ormConfig(cwd, { extensions: [pgvectorExtension()] }));
 
     const applied = await cli.run(['db', 'migrate', '--json'], { cwd });
-    const shown = await cli.run(['db', 'migrate', '--show', '--json'], { cwd });
+    const shown = await cli.run(['db', 'migrate', '--dry-run', '--json'], { cwd });
 
     expect(shown.exitCode).toBe(2);
     expect(errorOf(shown)).toEqual(errorOf(applied));

@@ -8,8 +8,8 @@ import type {
 import {
   migrationEndsOf,
   migrationOutput,
-  openSet,
   operationOutput,
+  policyDifferenceOutput,
   previewOutput,
 } from './shapes';
 
@@ -72,8 +72,6 @@ const statusMigrationOutput = listedMigrationOutput.and({
     .describe('Absent when the migration is on neither side of the path'),
 });
 
-const policyValueOutput = type('string | string[]');
-
 export const migrationStatusOutput = type({
   spaces: type({
     spaceId: 'string',
@@ -86,11 +84,7 @@ export const migrationStatusOutput = type({
     targetContract: 'string',
     migrations: statusMigrationOutput.array(),
   }).array(),
-  'policyDifferences?': type({
-    setting: openSet(['change', 'dataProtection.dataLoss', 'dataProtection.accessWidening']),
-    declared: policyValueOutput,
-    inForce: policyValueOutput,
-  }).array(),
+  'policyDifferences?': policyDifferenceOutput.array(),
 });
 export type MigrationStatusOutput = typeof migrationStatusOutput.infer;
 

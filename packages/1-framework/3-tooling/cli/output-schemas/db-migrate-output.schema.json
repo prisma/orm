@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db migrate --json",
+  "type": "object",
+  "properties": {
+    "migrations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dirName": {
+            "type": "string"
+          },
+          "migrationHash": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "operationsExecuted": {
+            "type": "number",
+            "description": "In `apply` mode only"
+          }
+        },
+        "required": ["dirName", "migrationHash", "spaceId", "to"]
+      }
+    },
+    "mode": {
+      "anyOf": [
+        {
+          "const": "apply",
+          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+        },
+        {
+          "const": "plan",
+          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+        }
+      ],
+      "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+    },
+    "advancedRef": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["hash", "name"]
+    },
+    "databasePoliciesUpdated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "declared": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "inForce": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "setting": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: change, dataProtection.dataLoss, dataProtection.accessWidening"
+          }
+        },
+        "required": ["declared", "inForce", "setting"]
+      }
+    },
+    "pathDecision": {
+      "type": "object",
+      "properties": {
+        "alternativeCount": {
+          "type": "number"
+        },
+        "requiredInvariants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "satisfiedInvariants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "selectedPath": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "dirName": {
+                "type": "string"
+              },
+              "migrationHash": {
+                "type": "string"
+              },
+              "providedInvariants": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "to": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              }
+            },
+            "required": ["dirName", "migrationHash", "providedInvariants", "to"]
+          }
+        },
+        "to": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": ["name"]
+        }
+      },
+      "required": [
+        "alternativeCount",
+        "requiredInvariants",
+        "satisfiedInvariants",
+        "selectedPath",
+        "to"
+      ]
+    },
+    "perSpace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: app, extension"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What the operation does, for people. Not promised"
+                },
+                "operationClass": {
+                  "type": "string",
+                  "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+                }
+              },
+              "required": ["id", "label", "operationClass"]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          }
+        },
+        "required": ["kind", "operations", "spaceId"]
+      }
+    },
+    "signatureHash": {
+      "type": "string",
+      "description": "The application space's storage hash the database is signed with after the run; in `apply` mode only"
+    }
+  },
+  "required": ["migrations", "mode"]
+}

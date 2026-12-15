@@ -24,20 +24,18 @@ describe('migrate --show with extension spaces', () => {
     const extDirName = await addExtensionSpace(cwd);
 
     const run = await harness(ormConfig(cwd, { extensions: [pgvectorExtension()] })).run(
-      ['db', 'migrate', '--show', '--from', C1.slice(7, 13), '--to', C2.slice(7, 13), '--json'],
+      ['db', 'migrate', '--dry-run', '--from', C1.slice(7, 13), '--to', C2.slice(7, 13), '--json'],
       { cwd },
     );
     const document = run.presented?.data as {
-      migrations: ReadonlyArray<{ spaceId: string; dirName: string; from: string }>;
+      migrations: ReadonlyArray<{ spaceId: string; dirName: string; from?: string }>;
     };
+    const fromEmpty = document.migrations.filter((migration) => migration.from === undefined);
 
     expect(run.exitCode).toBe(0);
-    expect(document.migrations).toContainEqual(
-      expect.objectContaining({ spaceId: 'pgvector', dirName: extDirName, from: EMPTY }),
-    );
-    expect(document.migrations).not.toContainEqual(
-      expect.objectContaining({ spaceId: 'app', from: EMPTY }),
-    );
+    expect(fromEmpty.map(({ spaceId, dirName }) => ({ spaceId, dirName }))).toEqual([
+      { spaceId: 'pgvector', dirName: extDirName },
+    ]);
   });
 
   it('orders extension migrations before app migrations, matching the runner', async () => {
@@ -45,7 +43,7 @@ describe('migrate --show with extension spaces', () => {
     await addExtensionSpace(cwd);
 
     const run = await harness(ormConfig(cwd, { extensions: [pgvectorExtension()] })).run(
-      ['db', 'migrate', '--show', '--from', EMPTY, '--json'],
+      ['db', 'migrate', '--dry-run', '--from', EMPTY, '--json'],
       { cwd },
     );
     const document = run.presented?.data as {
@@ -77,7 +75,7 @@ describe('migrate --show with extension spaces', () => {
       );
 
       const run = await harness(ormConfig(cwd, { extensions: [pgvectorExtension()] })).run(
-        ['db', 'migrate', '--show', ...argv],
+        ['db', 'migrate', '--dry-run', ...argv],
         { cwd, isTty: { stdout: true } },
       );
       const graph = run.presented?.presentation.human.find((block) => block.kind === 'drawing');

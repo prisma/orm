@@ -340,12 +340,7 @@ describe('migrate --to reserved references and refs', () => {
       }),
     );
     expect(mocks.migrate.mock.calls[0]?.[0]).not.toHaveProperty('ref');
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
-      migrationsApplied: 0,
-      signatureHash: C1,
-      summary: 'Already up to date',
-    });
+    expect(run.presented?.data).toMatchObject({ mode: 'apply', migrations: [], signatureHash: C1 });
   });
 
   it.each([

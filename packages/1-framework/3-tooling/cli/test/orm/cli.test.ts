@@ -67,11 +67,13 @@ describe('the orm command family', () => {
     expect(ormCommandFamily.configSection?.name).toBe('orm');
   });
 
-  it('publishes a docs base the engine can append a code to', () => {
-    expect(ormCommandFamily.docsBaseUrl?.endsWith('/')).toBe(true);
+  it('points its error links at the error reference on www.prisma.io', () => {
+    expect(ormCommandFamily.docsBaseUrl).toBe(
+      'https://www.prisma.io/docs/orm/reference/error-reference',
+    );
   });
 
-  it('retires the removed verb, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
+  it('retires the removed verb, db migrate --show, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
     expect(
       ormCommandFamily.redirects.map(({ from, flag, replacement }) => ({
         from,
@@ -84,6 +86,7 @@ describe('the orm command family', () => {
         flag: undefined,
         replacement: ['{bin} db migrate --to <contract>'],
       },
+      { from: 'db migrate', flag: 'show', replacement: ['{bin} db migrate --dry-run'] },
       { from: 'migration status', flag: 'graph', replacement: ['{bin} migration graph'] },
       {
         from: 'migration status',

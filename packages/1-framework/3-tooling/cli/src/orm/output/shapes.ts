@@ -133,3 +133,26 @@ export const previewOutput = type({
   statements: type({ text: 'string', language: openSet(['sql', 'mongodb-shell']) }).array(),
 });
 export type PreviewOutput = typeof previewOutput.infer;
+
+const policyValueOutput = type('string | string[]');
+
+/** A policy setting whose two values differ: what a ref declares, or a run recorded, and what the database had. */
+export const policyDifferenceOutput = type({
+  setting: openSet(['change', 'dataProtection.dataLoss', 'dataProtection.accessWidening']),
+  declared: policyValueOutput,
+  inForce: policyValueOutput,
+});
+export type PolicyDifferenceOutput = typeof policyDifferenceOutput.infer;
+
+export function policyDifferenceOf(difference: {
+  readonly setting: string;
+  readonly declared: string | readonly string[];
+  readonly inForce: string | readonly string[];
+}): PolicyDifferenceOutput {
+  const value = (v: string | readonly string[]) => (typeof v === 'string' ? v : [...v]);
+  return {
+    setting: difference.setting,
+    declared: value(difference.declared),
+    inForce: value(difference.inForce),
+  };
+}

@@ -1,5 +1,4 @@
 import { ormConfigSection } from '@internal/config-loader';
-import type { MigrationPlannerConflict } from '@internal/framework-components/control';
 import { advanceRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -27,10 +26,12 @@ import {
 import { defineOrmCommand } from '../define-command';
 import { advanceRefFlag, dbFlag, noAdvanceRefFlag, REF_ADVANCEMENT_HELP } from '../flags';
 import { normalizeError } from '../normalize-error';
+import { type DbUpdateOutput, dbRunOutputOf } from '../output/db';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { targetOf } from '../output/shapes';
 import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
-import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun, storageHashOf } from './prepare';
 import {
   planOrApplyRefFields,
@@ -39,10 +40,12 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
+import { runFindingsCollector } from './run-findings';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
   readonly document: MigrationCommandResult;
+  readonly output: DbUpdateOutput;
   /** Where the CLI ran and the `--config` it was given, which printed commands repeat. */
   readonly invocation: CliInvocation;
   readonly contractPath: string;
@@ -68,7 +71,7 @@ function initPresentations(inputs: {
       },
       ...migrationResultBlocks(document, inputs.invocation, undefined),
     ],
-    json: () => document,
+    json: () => inputs.output,
     next: () =>
       migrationResultNextActions(
         document,
@@ -81,18 +84,13 @@ function initPresentations(inputs: {
 function initDocument(inputs: {
   readonly mode: 'plan' | 'apply';
   readonly value: DbInitSuccess;
-  readonly targetId: string;
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef: { readonly name: string; readonly hash: string } | null;
-  readonly startedAt: number;
-  readonly plannerWarnings: readonly MigrationPlannerConflict[];
 }): MigrationCommandResult {
   const { value } = inputs;
   return {
-    ok: true,
     mode: inputs.mode,
     plan: {
-      targetId: inputs.targetId,
       destination: {
         storageHash: value.destination.storageHash,
         ...ifDefined('profileHash', value.destination.profileHash),
@@ -123,9 +121,7 @@ function initDocument(inputs: {
     ...ifDefined('perSpace', value.perSpace),
     advancedRef: inputs.advancedRef,
     plannedAdvanceRef: inputs.plannedAdvanceRef,
-    ...(inputs.plannerWarnings.length > 0 ? { plannerWarnings: inputs.plannerWarnings } : {}),
     summary: value.summary,
-    timings: { total: Date.now() - inputs.startedAt },
   };
 }
 
@@ -151,6 +147,7 @@ export function createDbInitCommand(
         'db init --advance-ref production',
       ],
     },
+    outputSchema: outputSchemaSpecifier('db init'),
     args: {
       flags: {
         db: dbFlag,
@@ -222,20 +219,19 @@ export function createDbInitCommand(
       try {
         await client.connect(dbConnection);
 
-        const plannerWarnings = plannerWarningsCollector(ctx.report);
+        const findings = runFindingsCollector();
         const result = await client.dbInit({
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db init', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db init', ctx.cwd),
           contract: contractJson,
           mode,
           migrationsDir,
           invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
-          onPlannerWarnings: plannerWarnings.onPlannerWarnings,
+          onPlannerWarnings: findings.onPlannerWarnings,
           onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
-          plannerWarnings.reportCollected();
-          return notOk(normalizeError(result.failure));
+          return notOk(findings.failure(normalizeError(result.failure)));
         }
 
         const refs = await planOrApplyRefFields(
@@ -256,16 +252,13 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...findings.diagnostics(), ...refs.diagnostics];
 
         document = initDocument({
           mode,
           value: result.value,
-          targetId: ctx.config.target.targetId,
           advancedRef: refs.advancedRef,
           plannedAdvanceRef: refs.plannedAdvanceRef,
-          startedAt,
-          plannerWarnings: plannerWarnings.collected(),
         });
       } catch (error) {
         if (
@@ -296,14 +289,19 @@ export function createDbInitCommand(
       ctx.report({
         kind: 'message',
         severity: 'verbose',
-        text: `Total time: ${document.timings.total}ms`,
+        text: `Total time: ${Date.now() - startedAt}ms`,
       });
 
+      const output = dbRunOutputOf(
+        document,
+        targetOf({ familyId: ctx.config.family.familyId, targetId: ctx.config.target.targetId }),
+      );
       return ok(
         ctx.present(
-          { data: document, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
+          { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           initPresentations({
             document,
+            output,
             invocation: cliInvocation(ctx, args.flags.db),
             contractPath: prepared.value.contractDisplayPath,
             database: prepared.value.database,

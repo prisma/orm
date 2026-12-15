@@ -398,11 +398,16 @@ describe('db update questions', () => {
     const run = await harness().run(['db', 'update', '--dry-run', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at: zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
-    });
+    expect(run.envelope?.diagnostics).toEqual([
+      {
+        code: 'MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE',
+        severity: 'warn',
+        summary: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at`,
+        why: 'zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.',
+        nextActions: [],
+        where: { path: `migrations/snapshots/${SIGNATURE_HASH}/contract.json` },
+      },
+    ]);
   });
 
   it('warns about a migration the run applies whose snapshot it cannot read, since the database records no contract for it', async () => {
@@ -426,11 +431,17 @@ describe('db update questions', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends: not JSON. db update applies that migration, but the database records no contract for it. Restore the file from version control.`,
-    });
+    expect(run.envelope?.diagnostics).toEqual([
+      {
+        code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+        severity: 'warn',
+        summary: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends`,
+        why: 'not JSON. db update applies that migration, but the database records no contract for it.',
+        nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
+        where: { path: `migrations/snapshots/${SIGNATURE_HASH}/contract.json` },
+        meta: { spaceId: 'pgvector', dirName: '20260101T0000_init' },
+      },
+    ]);
   });
 
   it('refuses --convert and --backfill within a few seconds when the database never answers', async () => {

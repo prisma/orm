@@ -19,6 +19,7 @@ import { errorMigrationPlanningFailed } from '../../src/utils/cli-errors';
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
 import { stdoutEnvelope, stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { NOT_RECORDED, reference, toEmitted } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
@@ -187,6 +188,12 @@ const PROFILE_TO_USER = {
   description: 'rename model "Profile" to "User"',
 };
 
+/** The statement as the result reports it, without the description for people. */
+const PROFILE_TO_USER_REPORTED = {
+  statement: PROFILE_TO_USER.statement,
+  operationIndexes: PROFILE_TO_USER.operationIndexes,
+};
+
 describe('db update --rename', () => {
   it('hands every --rename to the control API in the order given', async () => {
     await harness().run(['db', 'update', '--rename', 'Profile:User', '--rename', 'User.a:User.b'], {
@@ -225,7 +232,7 @@ describe('db update --rename', () => {
         },
       ],
     });
-    expect(run.presented?.data).toMatchObject({ appliedStatements: [PROFILE_TO_USER] });
+    expect(run.presented?.data).toMatchObject({ appliedStatements: [PROFILE_TO_USER_REPORTED] });
   });
 
   it('says which field gets a temporary value in existing rows: before the run, that migration plan --backfill chooses it; after it, to update the rows', async () => {
@@ -734,16 +741,15 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
+    expect(resultMatchingOutputSchema('db update', run.envelope)).toMatchObject({
       mode: 'apply',
-      plan: { targetId: 'postgres', destination: { storageHash: DEST_HASH } },
+      target: { familyId: 'sql', id: 'postgres' },
+      plan: { destination: { storageHash: DEST_HASH } },
       execution: { operationsPlanned: 2, operationsExecuted: 2 },
       signature: { storageHash: SIGNATURE_HASH },
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
-      plannedAdvanceRef: null,
-      summary: 'Database updated',
     });
+    expect(run.presented?.data).not.toHaveProperty('plannedAdvanceRef');
   });
 
   it('reports the control API`s spans as step events rather than printing them', async () => {
@@ -896,29 +902,21 @@ describe('db update', () => {
 
     const run = await harness().run(['db', 'update'], {
       cwd: projectDir,
-      isTty: { stdout: true },
+      isTty: { stdout: true, stderr: true },
     });
 
-    expect({
-      exitCode: run.exitCode,
-      messages: run.events.filter((event) => event.kind === 'message' && event.severity === 'warn'),
-      warnings: (run.presented?.presentation.human ?? []).filter(
-        (block) =>
-          block.kind === 'summary' &&
-          block.status === 'warn' &&
-          block.text !== 'This migration contains destructive operations that may cause data loss.',
-      ),
-    }).toEqual({
-      exitCode: 0,
-      messages: [],
-      warnings: [
-        {
-          kind: 'summary',
-          status: 'warn',
-          text: 'Column user.legacy is dropped without a backfill. Its values are lost.',
-        },
-      ],
-    });
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.diagnostics).toEqual([
+      {
+        code: 'MIGRATION.PLANNER_WARNING',
+        severity: 'warn',
+        summary: 'Column user.legacy is dropped without a backfill',
+        why: 'Its values are lost.',
+        nextActions: [],
+        meta: { kind: 'suppressed' },
+      },
+    ]);
+    expect(stripAnsi(run.stderr)).toContain('Column user.legacy is dropped without a backfill');
   });
 
   it('says how many operations had nothing to do when fewer ran than were planned', async () => {
@@ -1101,11 +1099,6 @@ describe('db update', () => {
       isTty: { stdout: true, stderr: true },
     });
 
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'control policy suppressed: table "auth.x"',
-    });
     expect(stripAnsi(run.stderr)).toContain('control policy suppressed: table "auth.x"');
   });
 
@@ -1142,7 +1135,7 @@ describe('db update', () => {
     });
   });
 
-  it('lists the planner`s warnings in the --json result of a successful run as plannerWarnings', async () => {
+  it('reports the planner`s warnings of a successful run as warn diagnostics, with their data in meta', async () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([WARNING]);
       return ok(applySuccess());
@@ -1151,14 +1144,17 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
     const envelope = stdoutEnvelope(run.stdout);
 
-    expect({
-      exitCode: run.exitCode,
-      result: envelope.ok ? envelope.result : undefined,
-    }).toEqual({
-      exitCode: 0,
-      result: expect.not.objectContaining({ warnings: expect.anything() }),
+    expect(envelope).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          code: 'MIGRATION.PLANNER_WARNING',
+          summary: WARNING.summary,
+          meta: { kind: WARNING.kind },
+        },
+      ],
     });
-    expect(envelope).toMatchObject({ result: { plannerWarnings: [WARNING] } });
+    expect(envelope.ok ? envelope.result : undefined).not.toHaveProperty('plannerWarnings');
   });
 
   it('prints one errored envelope under --json when an apply with planner warnings fails', async () => {
@@ -1185,7 +1181,29 @@ describe('db update', () => {
     });
   });
 
-  it.todo('carries the planner`s warnings of a failed run in the --json error envelope');
+  it('carries the planner`s warnings of a failed run in the --json error envelope', async () => {
+    mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
+      options.onPlannerWarnings?.([WARNING]);
+      return notOk(
+        dbUpdateRunnerFailureError(
+          migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'runner failed'),
+          {},
+          {
+            migrationPlan: toEmitted(NOT_RECORDED),
+            invocation: { cwd: projectDir, configPath: undefined, dbGiven: false },
+          },
+        ),
+      );
+    });
+
+    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+    expect(stdoutEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.EXECUTION_FAILED' },
+      diagnostics: [{ code: 'MIGRATION.PLANNER_WARNING', summary: WARNING.summary }],
+    });
+  });
 
   it('reports a contract the client refuses as a contract validation failure at the contract path', async () => {
     mocks.dbUpdate.mockRejectedValue(
@@ -1362,7 +1380,8 @@ describe('db update', () => {
 
       expect(run.exitCode).toBe(0);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
     });
   });
 });
