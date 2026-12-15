@@ -36,7 +36,7 @@ export async function unlessPrismaContractSpace<Found>(
 }
 
 /** The records are still where the Prisma contract space's earlier contract, the release candidates', kept them, which `locations.releaseCandidateLocation` names. */
-export function errorPrismaTablesFromEarlierRelease(
+export function errorPrismaTablesAtEarlierContract(
   locations: PrismaTablesLocations,
 ): CliStructuredError {
   return errorPrismaContractSpaceBehind({

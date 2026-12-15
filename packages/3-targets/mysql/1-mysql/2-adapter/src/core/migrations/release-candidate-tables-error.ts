@@ -1,5 +1,5 @@
 import type { CliStructuredError } from '@internal/errors/control';
-import { errorPrismaTablesFromEarlierRelease } from '@internal/family-sql/control';
+import { errorPrismaTablesAtEarlierContract } from '@internal/family-sql/control';
 import { PRISMA_TABLES_LOCATIONS } from '@internal/target-mysql/contract-free';
 
 /** The tables of the Prisma contract space's earlier contract as messages name them, ``the table `_prisma_marker` `` or ``the tables `_prisma_marker` and `_prisma_ledger` ``. */
@@ -12,7 +12,7 @@ function releaseCandidateTablesNamed(tables: readonly string[]): string {
 
 /** `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` for the tables of the Prisma contract space's earlier contract still there, naming only those tables. */
 export function errorReleaseCandidateTablesLeft(tablesLeft: readonly string[]): CliStructuredError {
-  return errorPrismaTablesFromEarlierRelease({
+  return errorPrismaTablesAtEarlierContract({
     ...PRISMA_TABLES_LOCATIONS,
     releaseCandidateLocation: releaseCandidateTablesNamed(tablesLeft),
   });

@@ -53,7 +53,7 @@ describe('verifyContractSignature', () => {
 
   it('warns that an earlier release wrote the tables when the adapter finds them in that form', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    const runtime = buildRuntime({ signatureResult: { kind: 'earlier-release' }, log });
+    const runtime = buildRuntime({ signatureResult: { kind: 'earlier-contract' }, log });
 
     await runtime.query(createPlan()).toArray();
 

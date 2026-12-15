@@ -27,7 +27,7 @@ import {
 import { defineOrmCommand } from '../define-command';
 import { advanceRefFlag, dbFlag, noAdvanceRefFlag, REF_ADVANCEMENT_HELP } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { reportPrismaContractSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';

@@ -81,7 +81,7 @@ import {
 import { displayPath, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { promptPlanQuestions } from '../plan-question-prompt';
-import { reportPrismaContractSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';

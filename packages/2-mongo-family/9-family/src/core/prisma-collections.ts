@@ -39,7 +39,7 @@ export function errorPrismaCollectionsMissing(options: {
 }
 
 /** The records are still where the Prisma contract space's earlier contract, the release candidates', kept them, which `locations.releaseCandidateLocation` names. */
-export function errorPrismaCollectionsFromEarlierRelease(
+export function errorPrismaCollectionsAtEarlierContract(
   locations: PrismaCollectionsLocations,
 ): CliStructuredError {
   return errorPrismaContractSpaceBehind({

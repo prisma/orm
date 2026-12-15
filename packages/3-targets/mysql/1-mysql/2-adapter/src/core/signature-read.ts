@@ -22,8 +22,8 @@ const SIGNATURE_COLUMNS = [...PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS, 'signed_a
 
 /** A read of a space's signature, which for tables of the Prisma contract space's earlier contract still there names them, so its error names what that one look saw. */
 export type MysqlSignatureReadResult =
-  | Exclude<ContractSignatureReadResult, { readonly kind: 'earlier-release' }>
-  | { readonly kind: 'earlier-release'; readonly tablesLeft: readonly string[] };
+  | Exclude<ContractSignatureReadResult, { readonly kind: 'earlier-contract' }>
+  | { readonly kind: 'earlier-contract'; readonly tablesLeft: readonly string[] };
 
 /** What the Prisma contract space's tables say before a read of `space`: for any space but `_prisma`, whether tables of the space's earlier contract are still there too. */
 async function readPrismaTablesStateFor(
@@ -98,7 +98,7 @@ export async function readSignatureResult(
     async (): Promise<MysqlSignatureReadResult> => {
       const state = await readPrismaTablesStateFor(driver, space);
       if (state.releaseCandidateTablesLeft !== undefined) {
-        return { kind: 'earlier-release', tablesLeft: state.releaseCandidateTablesLeft };
+        return { kind: 'earlier-contract', tablesLeft: state.releaseCandidateTablesLeft };
       }
       if (state.signaturesTable === 'missing') return { kind: 'no-table' };
       if (isPrismaContractSpace(space) && state.signaturesTable === 'other')

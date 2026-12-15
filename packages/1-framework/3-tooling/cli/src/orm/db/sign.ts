@@ -52,7 +52,7 @@ import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
-import { reportPrismaContractSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
 import {

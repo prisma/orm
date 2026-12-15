@@ -96,7 +96,7 @@ import {
 } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
-import { reportPrismaContractSpaceApplied } from './prisma-space-report';
+import { reportPrismaContractSpaceApplied } from './prisma-contract-space-report';
 import { controlProgressReporter } from './progress';
 
 /** What `migrate --show` reports. Read-only; no writes performed. */

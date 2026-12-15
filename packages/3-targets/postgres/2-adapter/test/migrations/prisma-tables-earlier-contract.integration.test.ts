@@ -82,7 +82,7 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
       timeout: testTimeout,
     }, async () => {
       expect(await adapter.readSignatureDiscriminated(driver, APP_SPACE_ID)).toEqual({
-        kind: 'earlier-release',
+        kind: 'earlier-contract',
       });
     });
   });

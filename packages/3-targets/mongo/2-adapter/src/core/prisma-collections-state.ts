@@ -1,4 +1,4 @@
-import { errorPrismaCollectionsFromEarlierRelease } from '@internal/family-mongo/control';
+import { errorPrismaCollectionsAtEarlierContract } from '@internal/family-mongo/control';
 import {
   isPrismaContractSpace,
   PRISMA_CONTRACT_SPACE_ID,
@@ -36,6 +36,6 @@ export async function ensurePrismaContractSpaceNotBehind(
 ): Promise<void> {
   if (space !== undefined && isPrismaContractSpace(space)) return;
   if (await releaseCandidateCollectionLeft(db)) {
-    throw errorPrismaCollectionsFromEarlierRelease(PRISMA_COLLECTIONS_LOCATIONS);
+    throw errorPrismaCollectionsAtEarlierContract(PRISMA_COLLECTIONS_LOCATIONS);
   }
 }

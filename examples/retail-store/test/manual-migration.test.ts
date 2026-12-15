@@ -9,7 +9,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { resolve } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import BackfillProductStatus from '../migrations/app/20260513T0508_backfill_product_status/migration';
-import { bringPrismaContractSpaceUpToDate } from './prisma-space';
+import { bringPrismaContractSpaceUpToDate } from './prisma-contract-space';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] as const,

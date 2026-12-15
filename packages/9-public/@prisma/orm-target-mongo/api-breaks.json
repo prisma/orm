@@ -1626,7 +1626,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2690b33e720f454f",
-    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
   },
   {
     "path": "./target",
@@ -1635,7 +1635,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2690b33e720f454f",
-    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
   },
   {
     "path": "./target/control",
@@ -1644,7 +1644,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2690b33e720f454f",
-    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
   },
   {
     "path": "./target/control",
@@ -1653,6 +1653,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2690b33e720f454f",
-    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
   }
 ]

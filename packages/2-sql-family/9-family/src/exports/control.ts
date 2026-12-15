@@ -107,7 +107,7 @@ export {
 } from '../core/migrations/plan-text';
 export { INIT_ADDITIVE_POLICY } from '../core/migrations/policies';
 export {
-  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,
   type PrismaTablesLocations,
   prismaTablesMissingSummary,

@@ -143,7 +143,8 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await readSignatureResult(driver, space);
-    if (result.kind === 'earlier-release') throw errorReleaseCandidateTablesLeft(result.tablesLeft);
+    if (result.kind === 'earlier-contract')
+      throw errorReleaseCandidateTablesLeft(result.tablesLeft);
     return result.kind === 'present' ? result.record : null;
   }
 

@@ -4,7 +4,7 @@ import {
 } from '@internal/framework-components/control';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
-import { prismaContractSpaceRunnerFailureError } from '../../src/utils/prisma-space-failure';
+import { prismaContractSpaceRunnerFailureError } from '../../src/utils/prisma-contract-space-failure';
 
 const ownershipCheck =
   'The role that runs this command must have the privileges of the role that owns schema "prisma_contract", because renaming a schema needs them.';

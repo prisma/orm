@@ -48,7 +48,7 @@ import { structuredError } from '@internal/utils/structured-error';
 import { errorContractTypesModuleMissing } from '../utils/cli-errors';
 import { contractValidationMeta } from '../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../utils/framework-components';
-import { prismaContractSpaceRunnerFailureError } from '../utils/prisma-space-failure';
+import { prismaContractSpaceRunnerFailureError } from '../utils/prisma-contract-space-failure';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
 import { enrichContract } from './contract-enrichment';
 import { isReportedAsItself } from './operations/caught-errors';

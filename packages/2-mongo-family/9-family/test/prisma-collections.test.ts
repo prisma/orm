@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { errorPrismaCollectionsFromEarlierRelease } from '../src/core/prisma-collections';
+import { errorPrismaCollectionsAtEarlierContract } from '../src/core/prisma-collections';
 
 describe("the error for the Prisma contract space at its earlier contract, the release candidates', on MongoDB", () => {
   it("says where the records are, from the target's locations, with only the space id as its facts", () => {
-    const error = errorPrismaCollectionsFromEarlierRelease({
+    const error = errorPrismaCollectionsAtEarlierContract({
       releaseCandidateLocation: 'the collection `_prisma_migrations`',
       location: '`prisma_signatures`, `prisma_config` and `prisma_ledger`',
     });

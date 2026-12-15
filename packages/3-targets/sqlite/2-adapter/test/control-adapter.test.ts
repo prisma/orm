@@ -394,7 +394,7 @@ describe('SqliteControlAdapter on a database whose tables a release candidate of
   it("tells the runtime client's read apart from a database with no signature", async () => {
     await withReleaseCandidateTables(async (driver) => {
       await expect(adapter.readSignatureDiscriminated(driver, 'app')).resolves.toEqual({
-        kind: 'earlier-release',
+        kind: 'earlier-contract',
       });
     });
   });
