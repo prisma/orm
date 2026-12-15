@@ -87,7 +87,7 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
   }): Promise<readonly SpaceSignOutcome[]>;
 
   /**
-   * Reads the contract signature for `space` from the database: that space's signature. Read the database's policies with {@link readDatabaseConfig}, never from a signature, wherever the target stores them. Returns
+   * Reads the contract signature for `space` from the database: that space's signature. Read the database's policies with {@link readDatabaseConfig}; a signature does not carry them. Returns
    * `null` if no signature row exists for that space (or if the signature
    * table itself is missing).
    *

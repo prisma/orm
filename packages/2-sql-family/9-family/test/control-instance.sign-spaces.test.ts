@@ -71,9 +71,7 @@ function createSignatureStore(
     },
     async readSignature(_driver: unknown, space: string) {
       const stored = signatures.get(space);
-      return stored === undefined
-        ? null
-        : { meta: {}, ...stored, contractJson: null, updatedAt: new Date(), invariants: [] };
+      return stored === undefined ? null : { ...stored, updatedAt: new Date(), invariants: [] };
     },
     async insertSignature(_driver: unknown, space: string, destination: StoredSignature) {
       events.push(`insert ${space}`);

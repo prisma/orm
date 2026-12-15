@@ -177,17 +177,11 @@ describe('db migrate --show, a database whose data protection policy forbids dat
     );
     await writeFile(join(cwd, 'contract.json'), JSON.stringify(contractEnvelope(c3)));
     mocks.readAllSignatures.mockResolvedValue(
-      new Map([
-        [
-          'app',
-          {
-            storageHash: C2,
-            invariants: [],
-            meta: { policies: { dataProtection: { dataLoss: 'data-loss-forbidden' } } },
-          },
-        ],
-      ]),
+      new Map([['app', { storageHash: C2, invariants: [] }]]),
     );
+    mocks.readDatabaseConfig.mockResolvedValue({
+      policies: { dataProtection: { dataLoss: 'data-loss-forbidden' } },
+    });
 
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', '--json'], { cwd });
 
