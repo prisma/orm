@@ -40,7 +40,7 @@ db._prisma_migrations.find({ type: { $exists: false } }, { space: 1, storageHash
 db.prisma_signatures.find({ _id: { $ne: '_prisma' } }, { storageHash: 1 })
 ```
 
-A test or script that runs the MongoDB migration runner or signs a database directly, without the commands or the control client, now fails with `MIGRATION.PRISMA_TABLES_MISSING` on a database this release's commands have not touched. Before it, bring the Prisma contract space up to date with the control client of the database package:
+A test or script that runs the MongoDB migration runner or signs a database directly, without the commands or the control client, now fails on a database this release's commands have not touched: with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` on a database a release candidate set up, and with `MIGRATION.PRISMA_TABLES_MISSING` on one that has neither the release candidates' collection nor Prisma's. Before it, bring the Prisma contract space up to date with the control client of the database package:
 
 ```ts
 import { createMongoControlClient } from '@prisma/orm-mongo/control';
