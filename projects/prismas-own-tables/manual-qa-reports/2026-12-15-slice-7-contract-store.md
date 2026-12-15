@@ -266,3 +266,111 @@ Findings:
 4. The same error's fix: "set … to `false` …, or remove it, for this run" is unclear. The error reference's "run the command, and put the setting back" is clearer. The fix does not say what is lost.
 5. `MIGRATION.CONTRACT_STORE_UNSUPPORTED`: the summary "This database cannot store contracts" blames the database. The `why` correctly blames the target. The text "each migration's contract" is also shown for `db init` and `db update`.
 6. The unrecorded-snapshot warning has no warning marker, is easy to miss among the progress lines, and does not say what a missing contract costs the user.
+
+## Rerun at d9e5b5bdaa
+
+This rerun was at `d9e5b5bdaa`, using the build already in the worktree (dist built at 12:39, after that commit at 12:37). It used the same cluster, project and helper as above. Transcripts are in `wip/qa/s7/rerun/`.
+
+Result: pass. Every stored contract is now a contract document with `formatVersion`, including those from `db init` and `db update`. Both refusals under `true` now name the snapshot's path, and their fix is clearer. Three wording findings are left (below), plus one correction to scenario 5 above.
+
+### The check
+
+`wip/qa/s7/rerun/check-contracts.mjs`, run with `mise exec -- node check-contracts.mjs <database>`, reads every row of `prisma.contract`. For each row it prints:
+
+- the row's `formatVersion`;
+- whether `contract_json.storage.storageHash` equals `core_hash`;
+- the result of `contractSerializer.deserializeContract(contract_json)` from the built `@prisma/orm-target-postgres/target/control`.
+
+Control: on `qa7_s1`, the database that `db init` wrote in the first run, the check refuses the row:
+
+```
+rows: 1
+20f81b5c…  formatVersion=undefined  storage.storageHash=20f81b5c…  matches core_hash=true  deserializeContract: REFUSED: The contract file has no format version
+```
+
+So the check can fail, and the first run's `db init` row was not a contract document.
+
+### `db init`, then `db update` after a contract change
+
+Each run used a new database. The project started at contract v1 (`89b425ae…`) and ran `db init`. I then added `name String?`, ran `contract emit` (v2, `20f81b5c…`) and ran `db update`. Both commands exit 0 with "✔ Applied 2 operation(s)" and then "✔ Applied 1 operation(s) across 1 contract space". The output is the same as before, with no warning.
+
+| Setting | After `db init` | After `db update` |
+| --- | --- | --- |
+| unset (`qa7r_unset_init`) | 1 row: `89b425ae…`, formatVersion 1, hash matches, deserializes | 2 rows: `89b425ae…` and `20f81b5c…`, each formatVersion 1, hash matches, deserializes |
+| `false` (`qa7r_false_init`) | 0 rows | 0 rows |
+| `true` (`qa7r_true_init`) | 1 row, as unset | 2 rows, as unset |
+
+Check output after `db update`, unset (the same lines under `true`):
+
+```
+rows: 2
+89b425ae…  formatVersion=1  storage.storageHash=89b425ae…  matches core_hash=true  deserializeContract: ok (storageHash 89b425ae…)
+20f81b5c…  formatVersion=1  storage.storageHash=20f81b5c…  matches core_hash=true  deserializeContract: ok (storageHash 20f81b5c…)
+```
+
+The ledger is the same in all three cases. It has `_prisma` (empty → `a09d7307…`), `app` (→ `89b425ae…`) and `app` (`89b425ae…` → `20f81b5c…`). `prisma.contract` never holds the `_prisma` contract.
+
+### `db migrate` with the two migrations, each on its own new database
+
+Each run exits 0 with "✔ Applied 2 migration(s) (4 operation(s)) across 1 contract space(s)". The ledger has `_prisma` and both `app` migrations.
+
+| Setting | `prisma.contract` |
+| --- | --- |
+| unset (`qa7r_unset_mig`) | 2 rows, `89b425ae…` and `20f81b5c…`, each formatVersion 1, hash matches, deserializes |
+| `false` (`qa7r_false_mig`) | 0 rows |
+| `true` (`qa7r_true_mig`) | 2 rows, as unset |
+
+### The two refusals under `true`
+
+**Malformed snapshot** (`printf '{ nope' >` the `…_initial` snapshot, database `qa7r_true_bad`):
+
+```
+$ prisma db migrate
+Prisma contract space updated.
+✘ [MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE] A migration's contract cannot be stored
+  why: The project asks for each migration's contract to be stored in the database (`db.storeContracts: true` in prisma.config.ts), and the contract of the migration "20261215T0951_initial" cannot be stored, because its contract snapshot cannot be read: Failed to parse "/Users/…/wip/qa/s7/r-true-bad/migrations/snapshots/89b425ae1a2919ae7c5592b57b061126dc6da9f58239ba66b7dfd98c8da67ea9/contract.json": Expected property name or '}' in JSON at position 2 (line 1 column 3). None of the project's migrations was applied.
+→ Restore the snapshot from version control and run the command again. Or run the command once with `db.storeContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE
+exit 2
+```
+
+**Missing snapshot** (the `…_initial` snapshot folder deleted, database `qa7r_true_missing`):
+
+```
+$ prisma db migrate
+Prisma contract space updated.
+✘ [MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE] A migration's contract cannot be stored
+  why: The project asks for each migration's contract to be stored in the database (`db.storeContracts: true` in prisma.config.ts), and the contract of the migration "20261215T0951_initial" cannot be stored, because its contract snapshot, migrations/snapshots/89b425ae1a2919ae7c5592b57b061126dc6da9f58239ba66b7dfd98c8da67ea9/contract.json, is missing. None of the project's migrations was applied.
+→ Restore the snapshot from version control and run the command again. Or run the command once with `db.storeContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE
+exit 2
+```
+
+In both cases `prisma.contract` has 0 rows, the ledger has only the `_prisma` row, and there is no `User` table. With `--json`, the `meta` now carries `path` in both cases (an absolute path), and `reason` only for the malformed snapshot.
+
+For comparison, the current `MIGRATION.CONTRACT_STORE_UNSUPPORTED` (SQLite, `db init`, `true`):
+
+```
+✘ [MIGRATION.CONTRACT_STORE_UNSUPPORTED] This target cannot store contracts in the database
+  why: The project asks for contracts to be stored in the database (`db.storeContracts: true` in prisma.config.ts), and the target "sqlite" cannot store them. The database was not changed.
+→ Remove `db.storeContracts` from prisma.config.ts, or set it to `false`.
+```
+
+Findings from the first run that are now fixed:
+
+- the missing case did not name the snapshot;
+- "the migration … cannot be stored";
+- the path appeared twice;
+- "for this run";
+- the fix did not say what is lost;
+- the unsupported summary blamed the database and spoke of "each migration's contract".
+
+### Wording problems left
+
+1. **"Prisma contract space updated."** This new first line, which replaced "The records Prisma keeps for itself in this database were brought up to date.", uses the internal term "Prisma contract space". A user who has never read Prisma's source does not know what it is. Right before an error that says "None of the project's migrations was applied", it also leaves unclear whether the database changed. The old sentence was plainer.
+2. **The two refusals give the path in different forms.** The missing case gives it relative to the project. The malformed case gives it only inside the parser's message, as an absolute path.
+3. **The unreadable-snapshot warning with the setting unset is unchanged** (database `qa7r_unset_bad`). It still has no ⚠ marker and gives the path twice. It also does not say what is lost, which the refusal's fix now does ("Prisma Studio and the Console cannot show its schema").
+
+### Correction to scenario 5
+
+Scenario 5 above says the zero-byte `s5.db` was made by my `sqlite3` check, not by Prisma. That holds only for `db migrate --show`. On a new path, `db init`, `db update` and `db migrate` under `true` each refuse and leave an empty (0-byte) database file behind (`wip/qa/s7/s5/r2.db`, checked one command at a time). There is no table in it, so "The database was not changed" holds for its contents. But a file appears where there was none.
