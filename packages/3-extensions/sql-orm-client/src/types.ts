@@ -3015,14 +3015,20 @@ type RelationDefWithTargetFields = {
   };
 };
 
+type InboundRelationsByModel<TContract extends Contract<SqlStorage>> = {
+  [Relation in Extract<
+    AllModelRelationEntries<TContract>,
+    RelationDefWithTargetFields
+  > as Relation['to']['model']]: Relation;
+};
+
 type ChildForeignKeyFieldNames<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> =
-  Extract<AllModelRelationEntries<TContract>, RelationDefWithTargetFields> extends infer Relation
+> = ModelName extends keyof InboundRelationsByModel<TContract>
+  ? InboundRelationsByModel<TContract>[ModelName] extends infer Relation
     ? Relation extends {
-        readonly to: { readonly model: ModelName };
         readonly on: {
           readonly targetFields: infer Fields extends readonly string[];
         };
@@ -3035,7 +3041,8 @@ type ChildForeignKeyFieldNames<
             : never
           : Fields[number]
       : never
-    : never;
+    : never
+  : never;
 
 type NestedOptionalCreateFieldNames<
   TContract extends Contract<SqlStorage>,
