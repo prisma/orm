@@ -83,6 +83,7 @@
   },
   "devDependencies": {
     "@internal/config": "workspace:8.0.0-rc.28",
+    "@internal/contract-authoring": "workspace:8.0.0-rc.28",
     "@internal/framework-components": "workspace:8.0.0-rc.28",
     "@internal/language-server": "workspace:8.0.0-rc.28",
     "@internal/middleware-cache": "workspace:8.0.0-rc.28",

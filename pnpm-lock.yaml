@@ -2098,6 +2098,9 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
     devDependencies:
+      '@internal/config':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../1-core/config
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../0-foundation/utils
@@ -3792,6 +3795,9 @@ importers:
       '@internal/cli':
         specifier: workspace:8.0.0-rc.28
         version: link:../../1-framework/3-tooling/cli
+      '@internal/contract-authoring':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../1-framework/2-authoring/contract
       '@internal/driver-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../../3-targets/postgres/3-driver
@@ -3907,6 +3913,9 @@ importers:
       '@internal/cli':
         specifier: workspace:8.0.0-rc.28
         version: link:../../1-framework/3-tooling/cli
+      '@internal/config':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../1-framework/1-core/config
       '@internal/middleware-cache':
         specifier: workspace:8.0.0-rc.28
         version: link:../middleware-cache
@@ -4336,6 +4345,9 @@ importers:
       '@internal/mongo-emitter':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-mongo-family/3-tooling/emitter
+      '@internal/mongo-value':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../2-mongo-family/1-foundation/mongo-value
       '@internal/psl-parser':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/2-authoring/psl-parser
@@ -4573,6 +4585,9 @@ importers:
       '@internal/contract':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../1-framework/0-foundation/contract
+      '@internal/contract-authoring':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../../1-framework/2-authoring/contract
       '@internal/driver-mysql':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
@@ -5317,6 +5332,9 @@ importers:
       '@internal/contract':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/contract
+      '@internal/contract-authoring':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/2-authoring/contract
       '@internal/driver-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
@@ -5709,6 +5727,9 @@ importers:
       '@internal/contract':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/contract
+      '@internal/contract-authoring':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/2-authoring/contract
       '@internal/driver-sqlite':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
@@ -7227,6 +7248,9 @@ importers:
       '@internal/config':
         specifier: workspace:8.0.0-rc.28
         version: link:../../packages/1-framework/1-core/config
+      '@internal/contract-authoring':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../packages/1-framework/2-authoring/contract
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.28
         version: link:../../packages/1-framework/1-core/framework-components
