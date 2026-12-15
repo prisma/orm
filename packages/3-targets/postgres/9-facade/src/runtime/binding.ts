@@ -1,7 +1,10 @@
 import {
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
+  type PasswordRefusal,
   type PostgresPassword,
+  passwordInUrlRefusal,
+  passwordTypeRefusal,
   urlHasPassword,
   whatwgUrlOf,
 } from '@internal/driver-postgres/runtime';
@@ -235,9 +238,13 @@ function unknownKindError(wording: BindingWording, kind: unknown): Error {
   );
 }
 
-const passwordExpectation = 'a string, or a function that returns one or a promise of one';
-const passwordFix =
-  'Pass the password as a string, or as a function that returns it or a promise of it.';
+function refused(refusal: PasswordRefusal): Error {
+  return postgresError('RUNTIME.BINDING_INVALID', refusal.message, {
+    why: refusal.why,
+    fix: refusal.fix,
+    meta: refusal.meta,
+  });
+}
 
 function isPassword(value: unknown): value is PostgresPassword {
   return typeof value === 'string' || typeof value === 'function';
@@ -248,16 +255,13 @@ function checkPasswordOption(
   wording: BindingWording,
 ): asserts password is PostgresPassword | undefined {
   if (password !== undefined && !isPassword(password)) {
-    throw invalidInput(
-      wording,
-      {
+    throw refused(
+      passwordTypeRefusal({
+        extension: wording.extension,
         name: 'password option',
-        value: password,
-        expected: passwordExpectation,
         reason: 'invalid password input',
-      },
-      'The password option must be a string or a function',
-      passwordFix,
+        value: password,
+      }),
     );
   }
 }
@@ -282,15 +286,7 @@ function urlBinding(
 ): UrlBinding {
   if (password === undefined) return { kind: 'url', url };
   if (urlHasPassword(url)) {
-    throw postgresError(
-      'RUNTIME.BINDING_INVALID',
-      'The url has a password, so the password option cannot give another',
-      {
-        why: 'The connection string and the password option both give a password to log in with.',
-        fix: 'Remove the password from the connection string, or leave out the password option.',
-        meta: { extension: wording.extension, reason: 'password in url and password option' },
-      },
-    );
+    throw refused(passwordInUrlRefusal(wording.extension));
   }
   return { kind: 'url', url, password };
 }
@@ -387,16 +383,13 @@ function checkBindingContents(binding: PostgresBinding, wording: BindingWording)
     }
     const password: unknown = binding.password;
     if (password !== undefined && !isPassword(password)) {
-      throw invalidInput(
-        wording,
-        {
+      throw refused(
+        passwordTypeRefusal({
+          extension: wording.extension,
           name: 'password in the binding option',
-          value: password,
-          expected: passwordExpectation,
           reason: 'invalid binding password',
-        },
-        'The password in the binding option must be a string or a function',
-        passwordFix,
+          value: password,
+        }),
       );
     }
     return urlBinding(validatePostgresUrl(url, wording.extension), password, wording);
