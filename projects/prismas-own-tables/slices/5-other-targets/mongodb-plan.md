@@ -247,7 +247,7 @@ Reviewed on 2026-12-14 (`wip/review-code/branch-mongo-prisma-space/`). What chan
 - **A failed attempt at the move.** An error thrown by the Prisma space's own migration says to run the command again, and one a concurrent first command causes is a concurrent change. The signatures and policies are copied again when their copy differs from its source, so a release candidate's tool that runs between two attempts loses nothing; this is safe because, until the Prisma space has its signature, no command of this release writes those documents (ADR 190 names the one case left, which needs a caller outside the commands and a rollback).
 - **The first migration's check** also requires a ledger entry's `_id` to be an ObjectId, which `prisma_ledger` requires.
 - **The missing-collections error** is built as the SQL family builds its own, from the target's locations, and the adapter refuses a first signature while the collections are missing.
-- **Not done, waiting on a permission:** the renames of `ContractSignatureOperations` to `PrismaCollectionOperations` (with the runner field `prismaCollectionOps`) and of `MongoLedgerEntryWrite` to `LedgerEntryInsert`, and making the planner's `spaceId` required. Each is a mechanical edit across many files, which the session's permission rules refused.
+- **Done in the same pull request:** the renames of `ContractSignatureOperations` to `PrismaCollectionOperations` (with the runner field `prismaCollectionOps`) and of `MongoLedgerEntryWrite` to `LedgerEntryInsert`, and making the planner's `spaceId` required.
 
 ## What the second review changed
 
