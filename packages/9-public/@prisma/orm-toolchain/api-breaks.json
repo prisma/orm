@@ -2867,7 +2867,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a249d2c4a0dc45de",
+    "fingerprint": "eb894b3da6e0184a",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`."
   },
   {
@@ -2885,7 +2885,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7d7a5835a79dbd1f",
+    "fingerprint": "6ee8dcc92775297d",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`."
   },
   {
@@ -2912,7 +2912,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c2485b70f0304132",
+    "fingerprint": "83a622efb51a02f1",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`."
   },
   {
@@ -2930,7 +2930,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d35806c360babf71",
+    "fingerprint": "61c27d70b43a9011",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`."
   },
   {
@@ -2939,7 +2939,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "303df1766ea4ad4f",
+    "fingerprint": "471b410198827117",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`."
   },
   {
@@ -2948,7 +2948,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f8ffba8d2a7038f5",
+    "fingerprint": "c1e9bd8324cd423f",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`."
   },
   {
