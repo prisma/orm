@@ -257,6 +257,7 @@ function emittedFilesMoveFor(inputs: {
 
 export function createContractPrintCommand({ printPsl }: ContractPrintCommandDeps) {
   return defineOrmCommand({
+    printsDocument: true,
     help: {
       summary: 'Print the configured contract as Prisma 8 PSL',
       description:

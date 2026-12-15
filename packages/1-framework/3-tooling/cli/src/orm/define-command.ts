@@ -6,6 +6,7 @@ import type {
   Handler,
   HelpSpec,
   NeedsSpec,
+  OutputDeclarations,
   PositionalSpec,
   SpawnDeclarations,
   StatementSpec,
@@ -50,7 +51,8 @@ export function defineOrmCommand<
     /** The statement verbs the command may ask with; see the engine README § Statement prompts. */
     readonly statements?: Readonly<Record<string, StatementSpec>>;
     readonly handler: Handler<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages>;
-  } & SpawnDeclarations,
+  } & SpawnDeclarations &
+    Pick<OutputDeclarations, 'printsDocument'>,
 ): CommandDefinition<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages> {
   return defineCommand<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages>({
     ...def,

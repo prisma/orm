@@ -90,7 +90,6 @@ import {
   type PrintedPlan,
   printedPlan,
 } from '../../utils/printed-command';
-import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
@@ -381,16 +380,14 @@ function statusPresentations(inputs: {
   return {
     stdout: () =>
       inputs.document.spaces.flatMap((space) =>
-        space.migrations.map((migration) =>
-          dataLine([
-            space.space,
-            migration.name,
-            migration.fromContract,
-            migration.toContract,
-            migration.operationCount,
-            migration.status,
-          ]),
-        ),
+        space.migrations.map((migration) => [
+          space.space,
+          migration.name,
+          migration.fromContract,
+          migration.toContract,
+          migration.operationCount,
+          migration.status,
+        ]),
       ),
     next: () => [],
     human: (): readonly Block[] => [

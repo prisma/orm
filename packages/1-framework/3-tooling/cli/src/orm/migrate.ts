@@ -74,7 +74,6 @@ import {
   rerunFlags,
 } from '../utils/printed-command';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
-import { dataLine } from './data-lines';
 import { perSpaceBlocks } from './db/migration-blocks';
 import { prepareMigrationRun } from './db/prepare';
 import {
@@ -171,9 +170,12 @@ function showPresentations(inputs: {
   const count = document.migrations.length;
   return {
     stdout: () =>
-      document.migrations.map((migration) =>
-        dataLine([migration.spaceId, migration.dirName, fromField(migration.from), migration.to]),
-      ),
+      document.migrations.map((migration) => [
+        migration.spaceId,
+        migration.dirName,
+        fromField(migration.from),
+        migration.to,
+      ]),
     next: () => [],
     human: (): readonly Block[] => [
       {
@@ -213,15 +215,13 @@ function applyPresentations(inputs: {
   const advanced = document.advancedRef;
   return {
     stdout: () =>
-      document.applied.map((migration) =>
-        dataLine([
-          migration.spaceId,
-          migration.dirName,
-          fromField(migration.from),
-          migration.to,
-          migration.operationsExecuted,
-        ]),
-      ),
+      document.applied.map((migration) => [
+        migration.spaceId,
+        migration.dirName,
+        fromField(migration.from),
+        migration.to,
+        migration.operationsExecuted,
+      ]),
     human: (): readonly Block[] => [
       {
         kind: 'fields',

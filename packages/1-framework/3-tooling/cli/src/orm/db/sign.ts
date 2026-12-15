@@ -47,7 +47,6 @@ import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { type SnapshotHead, snapshotRewriteAt } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
-import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
@@ -386,9 +385,7 @@ function signPresentations(inputs: {
   const { document } = inputs;
   return {
     stdout: () =>
-      document.spaces.map((space) =>
-        dataLine([space.space, space.status, space.contract.storageHash]),
-      ),
+      document.spaces.map((space) => [space.space, space.status, space.contract.storageHash]),
     next: () => [],
     human: (): readonly Block[] => [
       inputs.header,

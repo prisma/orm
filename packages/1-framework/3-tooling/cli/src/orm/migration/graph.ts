@@ -24,7 +24,6 @@ import {
 import { createToneMigrationListStyler } from '../../utils/formatters/migration-list-styler';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
-import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
 import { displayPath, migrationsDirFor } from './paths';
@@ -59,9 +58,12 @@ function graphPresentations(inputs: {
     stdout: () =>
       dot === undefined
         ? inputs.document.spaces.flatMap((space) =>
-            space.migrations.map((migration) =>
-              dataLine([space.space, migration.name, migration.fromContract, migration.toContract]),
-            ),
+            space.migrations.map((migration) => [
+              space.space,
+              migration.name,
+              migration.fromContract,
+              migration.toContract,
+            ]),
           )
         : dot.split('\n'),
     next: () => [],

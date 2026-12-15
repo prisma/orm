@@ -11,7 +11,6 @@ import type { CreateControlClient } from '../../control-api/types';
 import { RECORDED_OR_EMPTY_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliInvocation, selfEmitCommand } from '../../utils/printed-command';
-import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
 import { appMigrationsDirFor, contractPathFor, displayPath } from './paths';
@@ -25,7 +24,7 @@ function newPresentations(inputs: {
   const { document } = inputs;
   const migrationTs = join(document.dir, 'migration.ts');
   return {
-    stdout: () => valueLines([document.dir]),
+    stdout: () => [[document.dir]],
     human: (): readonly Block[] => [
       {
         kind: 'fields',

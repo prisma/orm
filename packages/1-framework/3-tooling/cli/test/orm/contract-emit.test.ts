@@ -233,6 +233,21 @@ describe('contract emit', () => {
     expect(run.stdout).toBe('generated/contract.json\ngenerated/contract.d.ts\n');
   });
 
+  it('escapes a newline and a tab in an emitted path, so each path stays one line', async () => {
+    executeContractEmit.mockResolvedValue(
+      emitResult({
+        files: {
+          json: join(OUTPUT_DIR, 'odd\nname.json'),
+          dts: join(OUTPUT_DIR, 'tab\there.d.ts'),
+        },
+      }),
+    );
+
+    const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
+
+    expect(run.stdout).toBe('generated/odd\\nname.json\ngenerated/tab\\there.d.ts\n');
+  });
+
   it('ships the header, the outcome and the hashes as blocks', async () => {
     const run = await harness().run(['contract', 'emit'], {
       cwd: PROJECT_DIR,

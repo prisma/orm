@@ -7,7 +7,6 @@ import {
   PRISMA7_QUICK_REFERENCE_STEP,
 } from '../commands/init/output';
 import { chooseAction, runCommandAction } from '../utils/next-actions';
-import { valueLines } from './data-lines';
 import { DB_SIGN_COMMAND, EMIT_COMMAND } from './init-diagnostics';
 
 function fileNodes(paths: readonly string[]): readonly TreeNode[] {
@@ -116,7 +115,7 @@ export function initPresentations(inputs: {
 }): Presentations {
   const { document } = inputs;
   return {
-    stdout: () => valueLines(document.filesWritten),
+    stdout: () => document.filesWritten.map((value) => [value]),
     human: (): readonly Block[] => [
       {
         kind: 'fields',
