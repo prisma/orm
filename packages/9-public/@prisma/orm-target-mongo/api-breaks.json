@@ -1654,5 +1654,185 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2690b33e720f454f",
     "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationRunnerExecuteOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "34c62ef3198e7001",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a1f56017c2bde9c9",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c589cccbf589ccb1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c589cccbf589ccb1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetDatabase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb9c3a72ae3aa8cf",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetDatabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb9c3a72ae3aa8cf",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetSchemaVerifier",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "90cad498b26c1a86",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetSchemaVerifier",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "90cad498b26c1a86",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetUnboundDatabase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "978897011e5cb5c6",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetUnboundDatabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "978897011e5cb5c6",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationRunnerExecuteOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "34c62ef3198e7001",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a1f56017c2bde9c9",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c589cccbf589ccb1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c589cccbf589ccb1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetDatabase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb9c3a72ae3aa8cf",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetDatabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bb9c3a72ae3aa8cf",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetSchemaVerifier",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "90cad498b26c1a86",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetSchemaVerifier",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "90cad498b26c1a86",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetUnboundDatabase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "978897011e5cb5c6",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoTargetUnboundDatabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "978897011e5cb5c6",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   }
 ]

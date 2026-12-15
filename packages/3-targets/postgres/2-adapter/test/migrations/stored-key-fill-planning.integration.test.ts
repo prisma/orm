@@ -20,7 +20,7 @@ import {
   buildSqlContractFromDefinition,
   type ValueObjectNode,
 } from '@internal/sql-contract-ts/contract-builder';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { FillStoredKeyCall } from '@internal/target-postgres/op-factory-call';
 import postgresPack from '@internal/target-postgres/pack';

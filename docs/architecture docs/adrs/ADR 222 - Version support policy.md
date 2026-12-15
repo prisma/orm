@@ -6,6 +6,7 @@
 - The CLI's copy of the server floors removed by [ADR 325](ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md).
 - When a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30.
 - MySQL, MariaDB and SQLite floors added, and enforced by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), 2026-12-04.
+- Deno dropped: Prisma 8 does not support it, 2026-12-15.
 **Date:** 2026-05-31
 **Linear:** TML-1810, TML-1809
 
@@ -13,18 +14,24 @@
 
 ## Decision
 
-Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is a version our tests run against: the latest GA release when the floor is set.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of Node.js, Bun, Deno, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users for Node.js, TypeScript and databases; we hold Bun and Deno to the same rule. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises, so from release 8.0 the tests keep running against each floor version until that floor rises.
+Prisma Next adopts an explicit version support policy with a single governing principle: **the supported floor for each dependency is a version our tests run against: the latest GA release when the floor is set.** We lower a floor only when a concrete user need justifies it. Until release 8.0 we raise floors freely. From release 8.0 a floor rises only in a new major version, or in an earlier release once the maker of that version of Node.js, Bun, TypeScript or the database no longer supports it, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) promises users for Node.js, TypeScript and databases; we hold Bun to the same rule. A declared floor must never claim broader compatibility than our own test infrastructure actually exercises, so from release 8.0 the tests keep running against each floor version until that floor rises.
 
 For example, the PostgreSQL floor does not rise above 15 in 8.x releases, however many newer PostgreSQL versions come out, for as long as the PostgreSQL project supports PostgreSQL 15, and CI runs PostgreSQL 15 beside any newer version it adds. An 8.x release may raise the Node.js floor above 24 only once the Node.js project no longer supports Node.js 24.
 
 Some floors depart from this principle:
 
 - **MongoDB:** the floor is 8.0, and the tests run 8.2.
-- **Bun and Deno:** CI does not run them.
+- **Bun:** CI does not run it.
 - **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Node 24.0 and 24.1 bundle a SQLite older than 3.50.0, which Node 24.2.0 brought in ([Node 24 changelog](https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md), the `deps: update sqlite` entries). A floor at the tested version would refuse the SQLite those earlier Node 24 releases bundle, and Prisma supports them.
 - **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
 
-The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these departures yet. Each of those four must be settled before its package becomes Generally Available. Bun and Deno are a separate gap: CI does not run them, and closing it means adding them to CI.
+The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these departures yet. Each of those four must be settled before its package becomes Generally Available. Bun is a separate gap: CI does not run it, and closing it means adding it to CI.
+
+Deno is not supported. Cloudflare acquired Deno in October 2026, and the Deno team ends its development of the runtime: it gets bug and security fixes for one more year, and Deno Deploy shuts down within six months ([The New Stack](https://thenewstack.io/cloudflare-acquires-deno-ryan-dahl/)). The runtime stays open source, but no maintainer has committed to it after that year. The rule above would let us drop a Deno floor once Deno stops getting fixes, but keeping it until then would mean adding Deno to CI and keeping code paths for it for one year, for a runtime with no committed future. So for Deno:
+
+- Prisma 8 declares no floor, and CI does not run it.
+- The code has no paths of its own for it, with one exception: CLI telemetry still reports `deno` as the runtime, so we can see whether anyone runs Prisma there.
+- Prisma does not check for Deno or refuse to run on it, but some commands fail there. `prisma orm init` finds where a package's exported path points by starting a child process of the running runtime with Node's command-line options; Node and Bun accept them, and the `deno` binary rejects them.
 
 The ratified floor table:
 
@@ -38,7 +45,6 @@ The ratified floor table:
 | SQLite (library) | `3.38` | `SQLITE_MIN_VERSION` exported by `@internal/target-sqlite/server-version-range`; signing and the migration commands refuse an older SQLite library; the tests run the SQLite bundled with CI's Node |
 | MongoDB (server) | `8.0` | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; MMS 11.x downloads 8.2.x by default |
 | Bun | `>=1.2` | documented; runtime detection already exists |
-| Deno | `>=2.0` | documented; runtime detection already exists |
 
 Additional constraints (documented, no enforcement overhead needed):
 
@@ -69,7 +75,7 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 **SQLite 3.38**: SQLite has no server; the version is that of the library in the process that opens the file, for Node usually the SQLite it bundles. 3.38 added the `->` operator that Prisma's own tables use. It is below the version CI runs, as described above.
 
-**Bun ≥1.2 / Deno ≥2.0**: These are the first releases of each runtime that we have successfully tested against. Runtime detection already exists in the codebase; no enforcement beyond documentation is needed for now.
+**Bun ≥1.2**: The first release of Bun that we have successfully tested against. Runtime detection already exists in the codebase; no enforcement beyond documentation is needed for now.
 
 ---
 

@@ -15,9 +15,9 @@ import {
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
 import { col } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { PostgresCreateTable } from '@internal/target-postgres/ddl';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { PostgresSchema } from '@internal/target-postgres/types';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { applicationDomainOf } from '@repo/test-utils';

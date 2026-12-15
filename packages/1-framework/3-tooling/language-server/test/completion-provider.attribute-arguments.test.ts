@@ -89,7 +89,7 @@ describe('providePslCompletionItems', () => {
     const stack = await actualSqlStack();
     const [postgres, sqlite, family] = await Promise.all([
       importFromPackageRoot<ActualPostgresDataTypesModule>(
-        '../../../3-targets/postgres/1-target/src/exports/data-types.ts',
+        '../../../3-targets/postgres/1-target/src/core/data-type-entries.ts',
       ),
       importFromPackageRoot<ActualSqliteDataTypesModule>(
         '../../../3-targets/sqlite/1-target/src/exports/data-types.ts',

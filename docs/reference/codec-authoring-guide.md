@@ -395,7 +395,7 @@ export const controlExtension = {
 Runtime and control stacks may assemble through different framework paths, but each target adapter validates the resulting ordered descriptor set once and builds one coherent registry for ordinary codec materialization and target behavior. Bare adapters remain built-ins-only. For focused construction outside a stack, pass target-typed descriptors through the adapter's single coherent option; custom descriptors append to built-ins. The PostgreSQL adapter also takes the data types those descriptors represent beyond the target's own, because it writes each parameter's cast from the codec's data type:
 
 ```ts
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { createSqliteAdapter } from '@internal/adapter-sqlite/adapter';
 import { codecDescriptors as postgresExtensionCodecs } from './codecs';
 import { pgvectorDataTypes as postgresExtensionDataTypes } from './data-types';

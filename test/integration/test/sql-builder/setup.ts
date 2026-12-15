@@ -1,5 +1,5 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';

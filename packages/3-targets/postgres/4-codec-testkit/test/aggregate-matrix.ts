@@ -21,11 +21,9 @@ import {
 import { renderSqlTypeName, sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { postgresAggregateDescriptors } from '@internal/target-postgres/aggregates';
-import {
-  postgresCodecDescriptorRegistry,
-  postgresCodecRegistry,
-} from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { ifDefined } from '@internal/utils/defined';
 
 export const registry = buildSqlAggregateDescriptorRegistry(

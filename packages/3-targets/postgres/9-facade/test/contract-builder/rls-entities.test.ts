@@ -19,8 +19,8 @@
 import { sql } from '@internal/sql-contract/sql-expression';
 import { extensionModel } from '@internal/sql-contract-ts/contract-builder';
 import { formatWireName } from '@internal/sql-schema-ir/naming';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
+import { computeContentHash } from '@internal/target-postgres/test';
 import type { PostgresSchema } from '@internal/target-postgres/types';
 import {
   PostgresRlsEnablement,

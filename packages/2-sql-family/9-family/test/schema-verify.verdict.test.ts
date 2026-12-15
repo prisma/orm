@@ -921,6 +921,25 @@ describe('differ verdict — control policies', () => {
     expect(strict.ok).toBe(true);
     expect(strict.warnings.length).toBeGreaterThan(0);
   });
+
+  it('fails an observed table under a contract default this release does not know', () => {
+    const contract = createTestContract(
+      {
+        user: createContractTable(
+          { id: { dataType: 'pg/int4', nullable: false } },
+          { control: 'observed' },
+        ),
+      },
+      {},
+      undefined,
+      { defaultControlPolicy: 'archived' },
+    );
+    const schema = createTestSchemaIR({
+      user: createSchemaTable('user', { id: { typeText: 'int8', nullable: false } }),
+    });
+    const { lenient } = runBothModes({ contract, schema });
+    expect(lenient.ok).toBe(false);
+  });
 });
 
 describe('differ verdict — storage types (verifyType hook)', () => {

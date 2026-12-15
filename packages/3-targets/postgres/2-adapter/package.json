@@ -71,6 +71,7 @@
     "./control": "./dist/control.mjs",
     "./runtime": "./dist/runtime.mjs",
     "./sql-renderer": "./dist/sql-renderer.mjs",
+    "./test": "./dist/test.mjs",
     "./types": "./dist/types.mjs",
     "./package.json": "./package.json"
   },

@@ -17,8 +17,9 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { isPostgresSchema, postgresCreateNamespace } from '@internal/target-postgres/types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { isPostgresSchema } from '@internal/target-postgres/test';
+import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postgresDataTypeSupport } from '../helpers/postgres-data-type-support';
 import {

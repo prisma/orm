@@ -1,8 +1,6 @@
 import postgresRuntimeDriverDescriptor from '@internal/driver-postgres/runtime';
-import {
-  parsePostgresListText,
-  postgresCodecDescriptorRegistry,
-} from '@internal/target-postgres/codecs';
+import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

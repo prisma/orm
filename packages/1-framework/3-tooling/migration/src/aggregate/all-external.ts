@@ -1,19 +1,14 @@
-import type { Contract, ControlPolicy } from '@internal/contract/types';
+import type { Contract } from '@internal/contract/types';
 import { effectiveControlPolicy } from '@internal/contract/types';
 import { elementCoordinates, entityAt } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 
-function isControlPolicy(value: unknown): value is ControlPolicy {
-  return (
-    value === 'managed' || value === 'tolerated' || value === 'external' || value === 'observed'
-  );
-}
-
 /**
  * True when every storage element the contract declares resolves to the
  * `external` control policy (ADR 224) — element-level `control` first, the
- * contract's `defaultControlPolicy` otherwise. A contract with no storage
- * elements is vacuously all-external.
+ * contract's `defaultControlPolicy` otherwise. A policy this release does not
+ * know is not `external`. A contract with no storage elements is vacuously
+ * all-external.
  *
  * This is the precondition for advancing a contract space's signature without
  * any migrations (the declared-state resolution the db-init aggregate
@@ -33,7 +28,7 @@ export function allStorageElementsExternal(contract: Contract): boolean {
           >(entity).control
         : undefined;
     const policy = effectiveControlPolicy(
-      isControlPolicy(declared) ? declared : undefined,
+      typeof declared === 'string' ? declared : undefined,
       contract.defaultControlPolicy,
     );
     if (policy !== 'external') return false;

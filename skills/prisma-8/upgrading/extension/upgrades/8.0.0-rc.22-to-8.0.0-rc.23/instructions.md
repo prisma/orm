@@ -263,6 +263,8 @@ Replace the removed exports of `@prisma/orm-target-postgres/target/control`:
 
 `postgresExplicitTypes` holds only explicit types. Code that looked up `VarChar`, `Numeric`, `SmallInt` or `Real` in `postgresNativeAuthoringTypes` uses `Varchar`, `NumericString`, `Int2` or `Float4` in it.
 
+Prisma 8.0 no longer publishes `postgresExplicitTypes` or `postgresScalarTypes`: only the PostgreSQL target uses them, to build the `type` namespace of `defineContract` and PSL. Read a type's codec id from `@prisma/orm-target-postgres/target/codec-ids`, or write the type in a contract as `type.Varchar(…)` or the PSL type.
+
 After the rewrite, check that a schema that uses `Int` and `String` still reads with the namespace the code builds.
 
 

@@ -4,7 +4,7 @@ import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { CheckConstraint, SqlStorage } from '@internal/sql-contract/types';
 import { composeCheckWirePrefix, computeCheckContentHash } from '@internal/sql-schema-ir/naming';
-import { parsePostgresListText } from '@internal/target-postgres/control';
+import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
 import {
   postgresCreateNamespace,
   postgresRenderCheckExpressions,

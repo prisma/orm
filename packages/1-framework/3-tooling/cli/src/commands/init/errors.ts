@@ -773,7 +773,7 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
   const { packageName, packages, packageManager } = options;
   const restoreCommand = formatInstallCommand(packageManager);
   const addCommand = (specifiers: readonly string[]) =>
-    [packageManager, ...formatAddArgs(packageManager, [...specifiers])].join(' ');
+    [packageManager, ...formatAddArgs([...specifiers])].join(' ');
   const steps: string[] = packages.flatMap((pkg) => {
     switch (pkg.fix.case) {
       case 'change-exact':
