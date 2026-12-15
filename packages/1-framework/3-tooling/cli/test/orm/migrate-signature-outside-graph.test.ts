@@ -118,7 +118,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     });
   });
 
-  it('refuses db migrate --show with the same envelope as db migrate', async () => {
+  it('refuses db migrate --dry-run with the same envelope as db migrate', async () => {
     const cwd = await projectWithExtensionOffItsGraph();
     const cli = harness(ormConfig(cwd, { extensions: [pgvectorExtension()] }));
 

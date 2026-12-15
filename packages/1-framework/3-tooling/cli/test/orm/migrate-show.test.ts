@@ -26,7 +26,7 @@ import {
 afterEach(removeMigrateShowProjects);
 beforeEach(resetMigrateShowMocks);
 
-describe('migrate --show', () => {
+describe('migrate --dry-run', () => {
   it('shows nothing to run when the from-state is already the target', async () => {
     const cwd = await buildProject();
 
@@ -79,7 +79,7 @@ describe('migrate --show', () => {
       ok: false,
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
-        why: expect.stringContaining('db migrate --show'),
+        why: expect.stringContaining('db migrate --dry-run'),
       },
     });
   });
@@ -100,7 +100,7 @@ describe('migrate --show', () => {
         meta: { missingFlags: ['--db'] },
         nextActions: [
           expect.objectContaining({
-            label: expect.stringContaining('db migrate --show --from @db --db $DATABASE_URL'),
+            label: expect.stringContaining('db migrate --dry-run --from @db --db $DATABASE_URL'),
           }),
         ],
       },
@@ -305,7 +305,7 @@ describe('migrate --show', () => {
           nextActions: [
             expect.objectContaining({
               label: expect.stringContaining(
-                `db migrate --show --from ${EMPTY} --to @db --db $DATABASE_URL`,
+                `db migrate --dry-run --from ${EMPTY} --to @db --db $DATABASE_URL`,
               ),
             }),
           ],

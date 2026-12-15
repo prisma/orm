@@ -18,7 +18,7 @@ import {
 afterEach(removeMigrateShowProjects);
 beforeEach(resetMigrateShowMocks);
 
-describe('migrate --show with extension spaces', () => {
+describe('migrate --dry-run with extension spaces', () => {
   it('plans extensions from the empty contract, never from the app --from hash', async () => {
     const cwd = await buildProject();
     const extDirName = await addExtensionSpace(cwd);

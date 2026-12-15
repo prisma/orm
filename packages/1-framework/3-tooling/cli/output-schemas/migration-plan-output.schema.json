@@ -290,7 +290,7 @@
             "properties": {
               "language": {
                 "type": "string",
-                "description": "An open set: a later release may add values. Known values: sql, mongodb-shell"
+                "description": "The statement's language, as the database family names it"
               },
               "text": {
                 "type": "string"

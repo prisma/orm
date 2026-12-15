@@ -130,7 +130,10 @@ export function operationOf(operation: {
 
 /** The statements a plan's or a migration's operations run, for a person to read. */
 export const previewOutput = type({
-  statements: type({ text: 'string', language: openSet(['sql', 'mongodb-shell']) }).array(),
+  statements: type({
+    text: 'string',
+    language: type('string').describe("The statement's language, as the database family names it"),
+  }).array(),
 });
 export type PreviewOutput = typeof previewOutput.infer;
 

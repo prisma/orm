@@ -82,7 +82,7 @@ function viaContractRef(input: string): Outcome {
   );
 }
 
-/** `migration status`, `db migrate` and `db migrate --show` read `@db` from the database instead of resolving it, which needs a connection this test does not open. */
+/** `migration status`, `db migrate` and `db migrate --dry-run` read `@db` from the database instead of resolving it, which needs a connection this test does not open. */
 function viaLiveSignatureOr(isLive: (input: string) => boolean) {
   return async (input: string): Promise<Outcome> =>
     isLive(input) ? { accepted: "from the database's contract signature" } : viaContractRef(input);
@@ -140,7 +140,7 @@ const ROWS: ReadonlyArray<{
   readonly '@empty': Outcome;
 }> = [
   {
-    argument: 'migration status --from, db migrate --show --from',
+    argument: 'migration status --from, db migrate --dry-run --from',
     resolve: viaLiveSignatureOr(
       (input) => liveSignatureUse({ from: input, to: undefined }).liveOrigin,
     ),
@@ -149,7 +149,7 @@ const ROWS: ReadonlyArray<{
     '@empty': ACCEPTED,
   },
   {
-    argument: 'migration status --to, db migrate --show --to',
+    argument: 'migration status --to, db migrate --dry-run --to',
     resolve: viaLiveSignatureOr(
       (input) => liveSignatureUse({ from: '@empty', to: input }).liveTarget,
     ),

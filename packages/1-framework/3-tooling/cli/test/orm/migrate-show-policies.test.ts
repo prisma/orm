@@ -30,7 +30,7 @@ async function projectWithProductionRef(): Promise<string> {
   return cwd;
 }
 
-describe('db migrate --show, a ref that declares policies', () => {
+describe('db migrate --dry-run, a ref that declares policies', () => {
   it('previews the refusal db migrate would raise', async () => {
     const cwd = await projectWithProductionRef();
 
@@ -89,7 +89,7 @@ describe('db migrate --show, a ref that declares policies', () => {
   });
 });
 
-describe('db migrate --show with no path to the target', () => {
+describe('db migrate --dry-run with no path to the target', () => {
   it('advises applying with the flags of the run', async () => {
     const cwd = await buildProject();
     await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'production', {
@@ -131,7 +131,7 @@ describe('db migrate --show with no path to the target', () => {
   });
 });
 
-describe('db migrate --show --permit-policy-change without a ref', () => {
+describe('db migrate --dry-run --permit-policy-change without a ref', () => {
   it('refuses the flag before it connects', async () => {
     const cwd = await projectWithProductionRef();
 
@@ -154,7 +154,7 @@ describe('db migrate --show --permit-policy-change without a ref', () => {
   });
 });
 
-describe('db migrate --show, a database whose data protection policy forbids data loss', () => {
+describe('db migrate --dry-run, a database whose data protection policy forbids data loss', () => {
   it('previews the refusal db migrate would raise for a pending migration that drops a column', async () => {
     const cwd = await buildProject();
     const c3 = '3'.repeat(64);
