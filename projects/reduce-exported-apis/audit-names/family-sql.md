@@ -884,7 +884,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `ResolvedStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `resolveStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `timestampNowRuntimeGenerator` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/contract/types` |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | nobody |
 
 ### `family/verify` (keep 1, ea 0, remove 1)
 

@@ -8,9 +8,9 @@ The census read this repository at `b157b8791eaa4e47522a6b47451fbdd5284cfe61` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1287, ea 0, remove 136.
+Totals, without those paths: keep 1285, ea 0, remove 136.
 
-### `components` (keep 656, ea 0, remove 54)
+### `components` (keep 654, ea 0, remove 54)
 
 This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`, `unknownTypeChoiceArgumentMessage`.
 
@@ -615,7 +615,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `RuntimeTargetDescriptor` | keep | 3 | our packages: family-mongo (ea), family-sql, target-mongo (ea), target-postgres |
 | `RuntimeTargetInstance` | keep | 3 | our packages: family-mongo (ea), family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
 
-### `components/ir` (keep 21, ea 0, remove 2)
+### `components/ir` (keep 20, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -641,9 +641,9 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `SingleNamespaceView` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `Storage` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `StorageType` | keep | 3 | our packages: family-sql |
-| `UNBOUND_NAMESPACE_ID` | keep | 3 | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 7 more |
+| `UNBOUND_NAMESPACE_ID` | removed later | removed by prisma/orm#31427, which made the contract's `UNBOUND_NAMESPACE_ID` the one name for the late-binding namespace; this table kept it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) and 7 more; inside this package: @internal/errors, @internal/psl-parser; other packages' tests (347) |
 
-### `components/psl-ast` (keep 31, ea 0, remove 11)
+### `components/psl-ast` (keep 30, ea 0, remove 11)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -687,7 +687,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `PslTypeConstructorCall` | keep | 3 | our packages: target-postgres |
 | `PslTypesBlock` | keep | 5: `PslDocumentAst` names it | nobody |
 | `PslUniqueConstraint` | remove | nothing imports it | nobody |
-| `UNBOUND_PSL_NAMESPACE_NAME` | keep | 3 | our packages: toolchain, family-sql, target-postgres, postgres |
+| `UNBOUND_PSL_NAMESPACE_NAME` | removed later | removed by prisma/orm#31427, which made the namespace's name `unbound` everywhere; this table kept it | our packages: toolchain, family-sql, target-postgres, postgres; inside this package: @internal/psl-parser |
 | `UNSPECIFIED_PSL_NAMESPACE_ID` | keep | 3 | our packages: target-postgres |
 
 ### `components/runtime` (keep 83, ea 0, remove 4)
@@ -844,7 +844,7 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 | `EnumMember` | keep | 3 | our packages: family-mongo (ea), family-sql, postgres |
 | `enumMemberError` | keep | 3, below-GA packages only (the MongoDB family): the error for an enum member a codec cannot store, which any family authoring enums raises | our packages: family-mongo (ea) |
 | `enumType` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, extension-supabase (ea) |
-| `EnumTypeHandle` | keep | 3 | upgrade guides and release notes (3); our packages: family-mongo (ea), family-sql, mongo (ea), mysql (ea) and 2 more |
+| `EnumTypeHandle` | keep | 3 | upgrade guides and release notes (3); our packages: family-mongo (ea), family-sql, mysql (ea), postgres and 1 more |
 | `ExtractAuthoringNamespaceFromPack` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ExtractDataTypeArgumentTypesFromPack` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ExtractParameterizedOutputTypesFromPack` | keep | 3 | our packages: family-mongo (ea), family-sql |
@@ -880,7 +880,8 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `soleDomainNamespaceId` | remove | only its own workspace package uses it | its own workspace package; the same declaration stays on `contract/types` |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | keep | 3 | our packages: family-mongo (ea), better-auth |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | renamed | renamed by prisma/orm#31427 to `UNBOUND_NAMESPACE_ID` | our packages: family-mongo (ea), better-auth |
+| `UNBOUND_NAMESPACE_ID` | keep | renamed by prisma/orm#31427 from `UNBOUND_DOMAIN_NAMESPACE_ID`, which this table kept | nobody |
 
 ### `contract/enum-accessor` (keep 9, ea 0, remove 3)
 
@@ -1049,7 +1050,8 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 | `StorageHashBase` | keep | 1 | generated files (584); docs (4); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql, postgres-contrib, extension-pgvector and 8 more |
 | `StorageNamespace` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain |
 | `StoredValueType` | keep | 2 | docs (2); upgrade guides and release notes (6); our packages: family-sql |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: family-sql |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | renamed | renamed by prisma/orm#31427 to `UNBOUND_NAMESPACE_ID` | docs (2); upgrade guides and release notes (4); our packages: family-sql; passed on whole by mongo (ea), mysql (ea), mariadb (ea) and 2 more; other packages' tests (22) |
+| `UNBOUND_NAMESPACE_ID` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `UnionFieldType` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `valueObjectAt` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: toolchain, family-mongo (ea), family-sql, target-mongo (ea) |
 | `ValueObjectReference` | keep | 2 | docs (2); upgrade guides and release notes (6); our packages: toolchain, family-mongo (ea), target-postgres |

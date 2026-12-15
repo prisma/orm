@@ -24,6 +24,33 @@ export const nameOverrides = {
     reason:
       'removed by prisma/orm#31434, which deleted the contract signature fields no target uses; this table kept it',
   },
+  // prisma/orm#31427 made the late-binding namespace `unbound` everywhere: it renamed the contract's `UNBOUND_DOMAIN_NAMESPACE_ID` to `UNBOUND_NAMESPACE_ID` and removed the framework components' copies.
+  '@prisma/orm-framework/contract/default-namespace#UNBOUND_NAMESPACE_ID': {
+    decision: 'keep',
+    reason: 'renamed by prisma/orm#31427 from `UNBOUND_DOMAIN_NAMESPACE_ID`, which this table kept',
+  },
+  '@prisma/orm-framework/contract/default-namespace#UNBOUND_DOMAIN_NAMESPACE_ID': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31427 to `UNBOUND_NAMESPACE_ID`',
+  },
+  '@prisma/orm-framework/contract/types#UNBOUND_DOMAIN_NAMESPACE_ID': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31427 to `UNBOUND_NAMESPACE_ID`',
+  },
+  '@prisma/orm-framework/components/ir#UNBOUND_NAMESPACE_ID': {
+    decision: 'remove',
+    mechanism: 'removed-later',
+    reason:
+      "removed by prisma/orm#31427, which made the contract's `UNBOUND_NAMESPACE_ID` the one name for the late-binding namespace; this table kept it",
+  },
+  '@prisma/orm-framework/components/psl-ast#UNBOUND_PSL_NAMESPACE_NAME': {
+    decision: 'remove',
+    mechanism: 'removed-later',
+    reason:
+      "removed by prisma/orm#31427, which made the namespace's name `unbound` everywhere; this table kept it",
+  },
   // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
   '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {
     decision: 'keep',
