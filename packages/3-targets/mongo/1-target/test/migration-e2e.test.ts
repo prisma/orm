@@ -21,7 +21,7 @@ const cliMigrationCliExport = pathToFileURL(
   resolve(repoRoot, 'packages/1-framework/3-tooling/cli/src/migration-cli.ts'),
 ).href;
 const cliConfigTypesExport = pathToFileURL(
-  resolve(repoRoot, 'packages/1-framework/1-core/config/src/exports/config-types.ts'),
+  resolve(repoRoot, 'packages/1-framework/3-tooling/cli/src/exports/config-types.ts'),
 ).href;
 const familyMongoControlExport = pathToFileURL(
   resolve(familyMongoRoot, 'src/exports/control.ts'),

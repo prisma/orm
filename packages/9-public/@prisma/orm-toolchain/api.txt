@@ -108,6 +108,8 @@
 (not exported) type MigrationsToTarget = NonExhaustive<{ readonly kind: 'at-target-missing-invariants'; readonly missingInvariants: readonly string[]; readonly newMigration?: { readonly from: string; readonly emitFirst: boolean; }; } | { readonly kind: 'none-needed'; } | { readonly kind: 'on-disk'; } | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[]; }, 'kind'>
 (not exported) type NamespaceAnswer = NonExhaustive<'delete' | 'rename'>
 (not exported) type PrismaViteDevServerPayload = { readonly type: 'error'; readonly err: { readonly message: string; readonly stack: string; readonly plugin: string; }; } | { readonly type: 'full-reload'; }
+./cli/config-types: export defineConfig from @prisma/orm-framework/config/config-types
+./cli/config-types: export type ContractConfig from @prisma/orm-framework/config/config-types
 ./cli/control-api: const NO_REF_ADVANCEMENT: RefAdvancementFields
 ./cli/control-api: deprecated: interface DbUpdateSuccess, readonly optional property databaseStorageHash?: string
 ./cli/control-api: function buildRefAdvancementFields(options: { readonly name: string; readonly refsDir: string; readonly migrationsDir: string; readonly contractIR: ContractIR; readonly mode: 'apply' | 'plan'; readonly hash: string; }): Promise<Result<RefAdvancementFields, CliStructuredError>>

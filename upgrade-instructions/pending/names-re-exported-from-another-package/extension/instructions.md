@@ -2,7 +2,7 @@
 changes:
   - id: names-re-exported-from-another-package
     summary: |
-      A published package that is not a database's facade no longer passes on names another published package owns. 102 re-exports leave `@prisma/orm-family-mongo`, `@prisma/orm-family-sql`, `@prisma/orm-target-mongo`, `@prisma/orm-target-mysql`, `@prisma/orm-target-postgres`, `@prisma/orm-target-sqlite`, `@prisma/orm-toolchain`; each name stays published by the package that declares it, with the same declaration, so change the import's path. `unknownTypeChoiceArgumentMessage` is no longer published. The facades forward some of these paths whole, so their paths lose the same names. One path is removed: `@prisma/orm-toolchain/cli/config-types`, which held only re-exports of the framework's `config/config-types`.
+      A published package that is not a database's facade no longer passes on names another published package owns. 102 re-exports leave `@prisma/orm-family-mongo`, `@prisma/orm-family-sql`, `@prisma/orm-target-mongo`, `@prisma/orm-target-mysql`, `@prisma/orm-target-postgres`, `@prisma/orm-target-sqlite`, `@prisma/orm-toolchain`; each name stays published by the package that declares it, with the same declaration, so change the import's path. `unknownTypeChoiceArgumentMessage` is no longer published. The facades forward some of these paths whole, so their paths lose the same names. No path is removed.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
@@ -68,14 +68,13 @@ changes:
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/migration-tools['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:ContractSpaceHeadRef|MigrationPackage)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:ContractSpaceHeadRef|MigrationPackage)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:ContractSpaceHeadRef|MigrationPackage)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/migration-tools/package['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:MigrationPackage)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:MigrationPackage)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:MigrationPackage)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-toolchain/migration-tools/spaces['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:ContractSpaceHeadRef)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:ContractSpaceHeadRef)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:ContractSpaceHeadRef)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
-        - "(?:import|export)\\s[^;]*?from\\s*['\"`]@prisma/orm-toolchain/cli/config-types['\"`]"
 ---
 
 # Only a database's facade passes on another package's names
 
 ## `names-re-exported-from-another-package`
 
-Every name a Prisma 8 package publishes is promised until Prisma 9. A name a package re-exports from another package is promised a second time, at a second path, and hides which package owns it. So from Prisma 8.0, only a database's facade (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) passes on other packages' names, because forwarding the platform's paths to an application is what a facade is for. The other packages publish only their own names, except for a few that files Prisma generated, or our other products, import at the old path.
+Every name a GA Prisma 8 package publishes is promised until Prisma 9 (see [Versions and support](https://github.com/prisma/prisma/blob/main/docs/oss/versioning.md)). A name a package re-exports from another package is promised a second time, at a second path, and hides which package owns it. So from Prisma 8.0, only a database's facade (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) passes on other packages' names, because forwarding the platform's paths to an application is what a facade is for. The other packages publish only their own names, except for a few that files Prisma generated, or our other products, import at the old path.
 
 ### Names that moved to the package that declares them
 
@@ -187,8 +186,6 @@ Each of these names is still published, with the same declaration, by the packag
 | `ContractSpaceHeadRef` | `@prisma/orm-toolchain/migration-tools/spaces` | `@prisma/orm-framework/components/control` |
 
 A package-level path that combines a path's names, such as `@prisma/orm-family-sql/contract`, loses the same names.
-
-`@prisma/orm-toolchain/cli/config-types` is no longer published at all: it only re-exported the framework's `@prisma/orm-framework/config/config-types`, which publishes `defineConfig`, `ContractConfig`, `PrismaConfig` and `ContractSourceContext`. Import them from there.
 
 ### A name that is no longer published
 

@@ -29,7 +29,7 @@ const relationalCoreContractFreeExport = pathToFileURL(
   resolve(repoRoot, 'packages/2-sql-family/4-lanes/relational-core/src/exports/contract-free.ts'),
 ).href;
 const cliConfigTypesExport = pathToFileURL(
-  resolve(repoRoot, 'packages/1-framework/1-core/config/src/exports/config-types.ts'),
+  resolve(repoRoot, 'packages/1-framework/3-tooling/cli/src/exports/config-types.ts'),
 ).href;
 const familySqlControlExport = pathToFileURL(
   resolve(repoRoot, 'packages/2-sql-family/9-family/src/exports/control.ts'),

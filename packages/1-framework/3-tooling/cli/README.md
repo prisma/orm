@@ -11,7 +11,7 @@
 > This package (`@internal/cli`) is both the CLI's implementation and the
 > documented programmatic-API import target. Authors of build integrations,
 > extension packs, and advanced config wiring import from
-> `@internal/config/config-types`, `@internal/cli/control-api`,
+> `@internal/cli/config-types`, `@internal/cli/control-api`,
 > `@internal/cli/commands/*`, and `@internal/config-loader`. These
 > subpaths are less stable than the facade packages
 > (`@internal/postgres/config`, `@internal/mongo/config`); prefer those
@@ -274,7 +274,7 @@ prisma contract emit [--config <path>] [--json] [-v] [-q] [--color/--no-color]
 The `contract emit` command does not require a `driver` in the config since it doesn't connect to a database:
 
 ```typescript
-import { defineConfig } from '@internal/config/config-types';
+import { defineConfig } from '@internal/cli/config-types';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import postgres from '@internal/target-postgres/control';
@@ -365,7 +365,7 @@ prisma db verify -v
 The `db verify` command requires a `driver` in the config to connect to the database:
 
 ```typescript
-import { defineConfig } from '@internal/config/config-types';
+import { defineConfig } from '@internal/cli/config-types';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import postgresDriver from '@internal/driver-postgres/control';
@@ -677,7 +677,7 @@ By default, `contract infer` writes to:
 Both `db schema` and `contract infer` require a `driver` in the config to connect to the database:
 
 ```typescript
-import { defineConfig } from '@internal/config/config-types';
+import { defineConfig } from '@internal/cli/config-types';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import postgresDriver from '@internal/driver-postgres/control';
@@ -969,7 +969,7 @@ prisma db init --json
 The `db init` command requires a `driver` in the config to connect to the database:
 
 ```typescript
-import { defineConfig } from '@internal/config/config-types';
+import { defineConfig } from '@internal/cli/config-types';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import postgresDriver from '@internal/driver-postgres/control';
@@ -1179,7 +1179,7 @@ The CLI uses a config file to specify the target family, target, adapter, extens
 **Note:** The CLI uses `c12` for config loading, but constrains it to the current working directory (no upward search) to match the style guide's discovery precedence.
 
 ```typescript
-import { defineConfig } from '@internal/config/config-types';
+import { defineConfig } from '@internal/cli/config-types';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import postgres from '@internal/target-postgres/control';
@@ -1580,7 +1580,7 @@ export default exampleExtension;
 - Config imports descriptors directly and passes them to `defineConfig()` (see “Config File Requirements” under `prisma contract emit` above; also see “Entrypoints” below for the `@internal/*/control` subpaths):
 
 ```typescript
-import { defineConfig } from '@internal/config/config-types';
+import { defineConfig } from '@internal/cli/config-types';
 import exampleExtension from '@internal/extension-example/control';
 
 export default defineConfig({

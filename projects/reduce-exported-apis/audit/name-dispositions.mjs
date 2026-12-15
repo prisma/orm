@@ -3,6 +3,16 @@
 
 /** Names the five tests decide wrongly, each with the reason the table shows. */
 export const nameOverrides = {
+  '@prisma/orm-toolchain/cli/config-types#defineConfig': {
+    decision: 'keep',
+    reason:
+      "kept with the re-export rule's exception: a hand-assembled config imports the generic `defineConfig` from here, which a facade's `defineConfig` does not replace, and shipped application guides told such configs to use this path",
+  },
+  '@prisma/orm-toolchain/cli/config-types#ContractConfig': {
+    decision: 'keep',
+    reason:
+      "kept with the re-export rule's exception: the type of the `contract` entry a hand-assembled config passes to the generic `defineConfig` on this path",
+  },
   '@prisma/orm-family-sql/builder/types#WhereFilter': {
     decision: 'keep',
     reason:

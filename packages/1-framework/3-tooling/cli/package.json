@@ -80,6 +80,10 @@
       "types": "./dist/exports/index.d.mts",
       "import": "./dist/exports/index.mjs"
     },
+    "./config-types": {
+      "types": "./dist/exports/config-types.d.mts",
+      "import": "./dist/exports/config-types.mjs"
+    },
     "./init-contribution": {
       "types": "./dist/exports/init-contribution.d.mts",
       "import": "./dist/exports/init-contribution.mjs"

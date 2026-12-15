@@ -3913,9 +3913,6 @@ importers:
       '@internal/cli':
         specifier: workspace:8.0.0-rc.28
         version: link:../../1-framework/3-tooling/cli
-      '@internal/config':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../../1-framework/1-core/config
       '@internal/middleware-cache':
         specifier: workspace:8.0.0-rc.28
         version: link:../middleware-cache

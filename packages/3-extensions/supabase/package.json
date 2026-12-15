@@ -43,7 +43,6 @@
   },
   "devDependencies": {
     "@internal/cli": "workspace:8.0.0-rc.28",
-    "@internal/config": "workspace:8.0.0-rc.28",
     "@internal/middleware-cache": "workspace:8.0.0-rc.28",
     "@internal/operations": "workspace:8.0.0-rc.28",
     "@internal/psl-printer": "workspace:8.0.0-rc.28",

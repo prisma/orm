@@ -8,7 +8,7 @@ The census read this repository at `0f913a345b514926ce5cc0d212ba64e861f4d8d4` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 124, ea 0, remove 219.
+Totals, without those paths: keep 126, ea 0, remove 217.
 
 ### `cli` (keep 3, ea 0, remove 4)
 
@@ -22,13 +22,13 @@ Totals, without those paths: keep 124, ea 0, remove 219.
 | `ormConfigSection` | keep | 4 | Composer, the `prisma` tool |
 | `runOrmBin` | keep | 2 | docs (2) |
 
-### `cli/config-types` (keep 0, ea 0, remove 4)
+### `cli/config-types` (keep 2, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `ContractConfig` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/config/config-types` |
+| `ContractConfig` | keep | kept with the re-export rule's exception: the type of the `contract` entry a hand-assembled config passes to the generic `defineConfig` on this path | nobody |
 | `ContractSourceContext` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | other packages' tests (7); the same declaration stays on `@prisma/orm-framework/config/config-types` |
-| `defineConfig` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (10); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 4 more; other packages' tests (71); the same declaration stays on `@prisma/orm-framework/config/config-types` |
+| `defineConfig` | keep | kept with the re-export rule's exception: a hand-assembled config imports the generic `defineConfig` from here, which a facade's `defineConfig` does not replace, and shipped application guides told such configs to use this path | upgrade guides and release notes (10); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 4 more |
 | `PrismaConfig` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (5); other packages' tests (1); the same declaration stays on `@prisma/orm-framework/config/config-types` |
 
 ### `cli/control-api` (keep 49, ea 0, remove 85)

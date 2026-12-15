@@ -458,7 +458,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // `@prisma/orm-toolchain/cli` — is the published CLI surface. The
           // commander-era `./cli/commands/*` factories are gone, and the
           // workspace-local standalone bin is not published.
-          subpaths: ['.', 'migration-cli', 'control-api', 'init-contribution'],
+          subpaths: ['.', 'migration-cli', 'control-api', 'config-types', 'init-contribution'],
           unpublished: {
             'contract-emit': 'only the Vite plugin, another package of the toolchain, imports it',
             'control-api/testing': 'nothing imports it',

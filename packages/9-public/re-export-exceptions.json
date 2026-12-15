@@ -142,6 +142,12 @@
     },
     {
       "package": "@prisma/orm-toolchain",
+      "path": "./cli/config-types",
+      "names": ["ContractConfig", "defineConfig"],
+      "reason": "a hand-assembled config uses the generic `defineConfig`, with its own driver and driver-specific connection or no contract at all, which a facade's `defineConfig` does not accept: the facade supplies its own driver, takes a string connection, requires `contract`, rejects `migrations.module` and sets `contract.typesModule`. Shipped application guides told such configs to import it from this path, so those config files exist in users' repositories, the same kind of evidence as test 1"
+    },
+    {
+      "package": "@prisma/orm-toolchain",
       "path": "./migration-tools",
       "names": ["APP_SPACE_ID"],
       "reason": "4: Composer imports it from `migration-tools/spaces`"

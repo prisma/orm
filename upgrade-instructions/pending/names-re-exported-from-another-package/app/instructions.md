@@ -2,11 +2,10 @@
 changes:
   - id: names-re-exported-from-another-package
     summary: |
-      Some paths of each database's facade forward a platform path whole, and that platform path no longer passes on names another package owns, so the facade's path loses them too. Most stay published on another path of the facade, with the same declaration, mainly `components/runtime`; the few that no facade path publishes are not part of what an application uses. `@prisma/orm-extension-supabase/runtime` no longer exports `IsolationLevel`; import it from `@prisma/orm-postgres/runtime`. `@prisma/orm-toolchain/cli/config-types` is no longer published; a config imports `defineConfig` from the facade's `config` path.
+      Some paths of each database's facade forward a platform path whole, and that platform path no longer passes on names another package owns, so the facade's path loses them too. Most stay published on another path of the facade, with the same declaration, mainly `components/runtime`; the few that no facade path publishes are not part of what an application uses. `@prisma/orm-extension-supabase/runtime` no longer exports `IsolationLevel`; import it from `@prisma/orm-postgres/runtime`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - "(?:import|export)\\s[^;]*?from\\s*['\"`]@prisma/orm-toolchain/cli/config-types['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|BsonInputValue|BsonScalar|BsonValue|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mongo)/contract-types['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/contract-types['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/family-contract/types['\"`]"
@@ -70,10 +69,6 @@ These names leave the facade's paths and no path of the facade publishes them. T
 | `@prisma/orm-<database>/relational-core/ast` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `CodecCallContext`, `CodecRef`, `CodecTrait` |
 
 An application that imports one of them reaches into Prisma's internals. Describe what you use it for in an issue at https://github.com/prisma/prisma, so that we can publish what you need on the facade under a name we keep stable.
-
-### A config that imports `defineConfig` from the toolchain
-
-`@prisma/orm-toolchain/cli/config-types` is no longer published. Import `defineConfig` from your facade's `config` path, such as `@prisma/orm-postgres/config`; it takes the facade's options and supplies the family, target, adapter and driver itself, so drop those four from the call.
 
 ### Supabase
 

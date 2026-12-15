@@ -564,8 +564,6 @@ Then check from outside: install your package in a scratch application from a ta
 
 This applies to an extension that has a contract of its own: it has a `prisma.config.ts` that imports `defineConfig` from `@prisma/orm-toolchain/cli/config-types` or `@prisma/orm-framework/config/config-types`, possibly under another name, and passes it the family, target and adapter, and it commits a generated `contract.d.ts` and migrations.
 
-Prisma 8.0 no longer publishes `defineConfig` on `@prisma/orm-toolchain/cli/config-types`. Import it from `@prisma/orm-framework/config/config-types`, which exports the same function.
-
 Name both modules in the object passed to that call, with a types module private to the extension package:
 
 ```ts

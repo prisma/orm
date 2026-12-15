@@ -81,7 +81,7 @@ const familyInstance = config.family.create({
 ### Config File Pattern
 
 ```typescript
-import { defineConfig } from '@internal/config/config-types';
+import { defineConfig } from '@internal/cli/config-types';
 import sql from '@internal/family-sql/control';
 import postgres from '@internal/target-postgres/control';
 import postgresAdapter from '@internal/adapter-postgres/control';
