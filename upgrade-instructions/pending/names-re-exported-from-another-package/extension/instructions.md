@@ -2,7 +2,7 @@
 changes:
   - id: names-re-exported-from-another-package
     summary: |
-      A published package that is not a database's facade no longer passes on names another published package owns. 102 re-exports leave `@prisma/orm-family-mongo`, `@prisma/orm-family-sql`, `@prisma/orm-target-mongo`, `@prisma/orm-target-mysql`, `@prisma/orm-target-postgres`, `@prisma/orm-target-sqlite`, `@prisma/orm-toolchain`; each name stays published by the package that declares it, with the same declaration, so change the import's path. `unknownTypeChoiceArgumentMessage` is no longer published. The facades forward some of these paths whole, so their paths lose the same names. A few re-exports stay, each for a stated reason, among them the generic `defineConfig` and `ContractConfig` on `@prisma/orm-toolchain/cli/config-types`. No path is removed.
+      A published package that is not a database's facade no longer passes on names another published package owns. 102 re-exports leave `@prisma/orm-family-mongo`, `@prisma/orm-family-sql`, `@prisma/orm-target-mongo`, `@prisma/orm-target-mysql`, `@prisma/orm-target-postgres`, `@prisma/orm-target-sqlite`, `@prisma/orm-toolchain`; each name stays published by the package that declares it, with the same declaration, so change the import's path. One name also changes: `Log`, which the SQL family's `runtime` re-exported, is `RuntimeLog` in `@prisma/orm-framework/components/runtime`. `unknownTypeChoiceArgumentMessage` is no longer published. The facades forward some of these paths whole, so their paths lose the same names. A few re-exports stay, each for a stated reason, among them the generic `defineConfig` and `ContractConfig` on `@prisma/orm-toolchain/cli/config-types`. No path is removed.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
@@ -74,7 +74,13 @@ changes:
 
 ## `names-re-exported-from-another-package`
 
-Every name a GA Prisma 8 package publishes is promised until Prisma 9 (see [Versions and support](https://github.com/prisma/prisma/blob/main/docs/oss/versioning.md)). A name a package re-exports from another package is promised a second time, at a second path, and hides which package owns it. So from Prisma 8.0, only a database's facade (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) passes on other packages' names, because forwarding the platform's paths to an application is what a facade is for. The other packages publish only their own names, except for a few kept for a stated reason: files Prisma generated, or our other products, import them at the old path; the MariaDB target passes on the MySQL target's operation types; and `@prisma/orm-toolchain/cli/config-types` keeps the generic `defineConfig` and `ContractConfig` for configs that name their own family, target, adapter and driver.
+Every name a GA Prisma 8 package publishes is promised until Prisma 9 (see [Versions and support](https://github.com/prisma/prisma/blob/main/docs/oss/versioning.md)). A name a package re-exports from another package is promised a second time, at a second path, and hides which package owns it. So from Prisma 8.0, only a database's facade (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) passes on other packages' names, because forwarding the platform's paths to an application is what a facade is for. The other packages publish only their own names.
+
+A few re-exports stay, each for a stated reason:
+
+- Files Prisma generated, or our other products, import them at the old path.
+- The MariaDB target passes on the MySQL target's operation types, so a package built on MariaDB needs only one target.
+- `@prisma/orm-toolchain/cli/config-types` keeps the generic `defineConfig` and `ContractConfig` for configs that name their own family, target, adapter and driver.
 
 ### Names that moved to the package that declares them
 
