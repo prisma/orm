@@ -536,23 +536,56 @@ describe('errorContractNotInGraph', () => {
     });
   });
 
-  it('prints the plan from an end at the empty contract without the statement flags it cannot carry, and does not throw', () => {
-    const rolledBack = {
-      graph: buildGraph([
-        entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'),
-        entry(FIRST, EMPTY_CONTRACT_HASH, 'rollback'),
-      ]),
-      refs: {},
-      emittedHash: OFF_GRAPH,
-    };
+  const rolledBack = {
+    graph: buildGraph([
+      entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'),
+      entry(FIRST, EMPTY_CONTRACT_HASH, 'rollback'),
+    ]),
+    refs: {},
+    emittedHash: OFF_GRAPH,
+  };
+  const NO_PLAN =
+    'No plan from the end of your migration graph can be printed for this command: A plan from `@empty` creates every model, so its statements name nothing it can resolve. Run it again without the --rename, --delete, --convert or --backfill it was given, and answer the questions the plan asks.';
+
+  it('prints no plan from an end at the empty contract when the command carries statements, and says why', () => {
+    const rerun = {
+      command: 'migration plan',
+      flags: ['--backfill User.plan', '--name', 'add_plan'],
+    } as const;
+    expect({
+      db: errorContractNotInGraph(OFF_GRAPH, 'db', rolledBack, { rerun }).nextActions,
+      hash: errorContractNotInGraph(OFF_GRAPH, undefined, rolledBack, { rerun }).nextActions,
+    }).toEqual({
+      db: [{ kind: 'user-choice', label: NO_PLAN }],
+      hash: [{ kind: 'user-choice', label: NO_PLAN }],
+    });
+  });
+
+  it('keeps --name on a plan from an end at the empty contract when the command carries no statements', () => {
     const error = errorContractNotInGraph(OFF_GRAPH, 'db', rolledBack, {
-      rerun: { command: 'migration plan', flags: ['--backfill User.plan', '--name', 'add_plan'] },
+      rerun: { command: 'migration plan', flags: ['--name', 'add_plan'] },
     });
     expect(error.nextActions).toEqual([
       {
         kind: 'run-command',
         label: 'Plan a migration to the emitted contract',
-        command: '{bin} migration plan --from @empty',
+        command: '{bin} migration plan --from @empty --name add_plan',
+      },
+    ]);
+  });
+
+  it("repeats the user's --to in the full-hash advice", () => {
+    const error = errorContractNotInGraph(
+      OFF_GRAPH,
+      undefined,
+      { ...linear, refs: { staging: { hash: END, invariants: [] } } },
+      { rerun: { command: 'migration plan', to: 'production', flags: ['--name', 'add_plan'] } },
+    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Plan from staging',
+        command: '{bin} migration plan --from staging --to production --name add_plan',
       },
     ]);
   });
