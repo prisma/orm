@@ -1,14 +1,12 @@
 import { createDataTypeLookup, type TypeLookups } from '@internal/framework-components/codec';
 import { col as ddlColumn, fn, lit } from '@internal/sql-relational-core/contract-free';
-import {
-  createPostgresBuiltinCodecLookup,
-  postgresCodecDescriptorRegistry,
-} from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { buildColumnTypeSql } from '@internal/target-postgres/planner-ddl-builders';
 import {
   createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
-import { buildColumnTypeSql } from '@internal/target-postgres/planner-ddl-builders';
+  postgresCodecDescriptorRegistry,
+} from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 

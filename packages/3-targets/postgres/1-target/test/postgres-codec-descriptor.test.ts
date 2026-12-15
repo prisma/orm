@@ -32,9 +32,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildPostgresCodecDescriptorRegistry,
   isPostgresCodecDescriptor,
-  PostgresCodecDescriptor,
   postgresCodec,
-} from '../src/exports/codec-descriptor';
+} from '../src/core/codec-descriptor';
+import { PostgresCodecDescriptor } from '../src/exports/codec-descriptor';
 
 interface VectorParams {
   readonly length: number;

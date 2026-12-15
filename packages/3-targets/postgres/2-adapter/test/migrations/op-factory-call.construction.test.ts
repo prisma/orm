@@ -7,16 +7,14 @@
  */
 
 import { col, fn, primaryKey } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import {
   AddColumnCall,
   CreateSchemaCall,
   CreateTableCall,
 } from '@internal/target-postgres/op-factory-call';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 

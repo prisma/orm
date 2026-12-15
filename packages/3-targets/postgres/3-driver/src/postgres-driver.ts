@@ -12,7 +12,7 @@ import type {
   SqlTransaction,
   SqlTransactionOptions,
 } from '@internal/sql-relational-core/ast';
-import { validatePostgresIsolationLevel } from '@internal/target-postgres/runtime';
+import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type {

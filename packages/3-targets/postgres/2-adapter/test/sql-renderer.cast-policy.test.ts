@@ -18,13 +18,13 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
+import type { AnyPostgresCodecDescriptor } from '@internal/target-postgres/codec-descriptor';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import {
-  type AnyPostgresCodecDescriptor,
   buildPostgresCodecDescriptorRegistry,
   postgresCodec,
-} from '@internal/target-postgres/codec-descriptor';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
-import { postgresDataTypes } from '@internal/target-postgres/data-types';
+  postgresCodecDescriptorRegistry,
+} from '@internal/target-postgres/test';
 import { applicationDomainOf } from '@repo/test-utils';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';

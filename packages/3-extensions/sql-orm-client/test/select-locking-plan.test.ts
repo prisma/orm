@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { soleDomainNamespaceId } from '@internal/contract/types';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it } from 'vitest';

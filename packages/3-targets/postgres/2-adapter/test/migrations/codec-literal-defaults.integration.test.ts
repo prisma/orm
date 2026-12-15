@@ -13,9 +13,9 @@ import {
 import { SqlStorage, type StorageColumnInput } from '@internal/sql-contract/types';
 import { col, lit } from '@internal/sql-relational-core/contract-free';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { PostgresCreateTable } from '@internal/target-postgres/ddl';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';

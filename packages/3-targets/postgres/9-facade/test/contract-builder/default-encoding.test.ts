@@ -1,6 +1,6 @@
 import 'temporal-polyfill/full/global';
 import { type DataTypeValue, dataType } from '@internal/framework-components/codec';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { describe, expect, it } from 'vitest';
 import {
   defineContract,

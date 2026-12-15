@@ -7,11 +7,9 @@ import { builtinGeneratorIds } from '@internal/ids';
 import { generateId } from '@internal/ids/runtime';
 import type { Adapter, AnyQueryAst } from '@internal/sql-relational-core/ast';
 import type { SqlRuntimeAdapterDescriptor } from '@internal/sql-runtime';
-import {
-  assemblePostgresCodecRegistry,
-  postgresCodecRegistry,
-} from '@internal/target-postgres/codecs';
-import { postgresNowGenerators } from '@internal/target-postgres/runtime';
+import { assemblePostgresCodecRegistry } from '@internal/target-postgres/codec-registry';
+import { postgresNowGenerators } from '@internal/target-postgres/date-time-now-generators';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
 import { createPostgresAdapterWithCodecRegistry, postgresRawCodecInferer } from '../core/adapter';
 import { postgresAdapterCapabilities } from '../core/capabilities';
 import { postgresAdapterDescriptorMeta } from '../core/descriptor-meta';

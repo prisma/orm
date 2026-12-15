@@ -3,6 +3,7 @@ import { postgresAggregateDescriptors } from '../src/core/aggregates';
 import { postgresAuthoringTypes } from '../src/core/authoring';
 import { codecDescriptorMap } from '../src/core/codec-type-map';
 import { codecDescriptors } from '../src/core/codecs';
+import { postgresCodecRegistry } from '../src/core/registry';
 import * as codecIds from '../src/exports/codec-ids';
 import * as codecs from '../src/exports/codecs';
 
@@ -14,7 +15,7 @@ describe('Postgres Date codec wiring', () => {
     expect(codecs).toHaveProperty('PgTimestamptzDateCodec');
     expect(codecs).toHaveProperty('PgTimestamptzDateDescriptor');
     expect(codecs).toHaveProperty('pgTimestamptzDateColumn');
-    const descriptor = codecs.postgresCodecRegistry.descriptorFor(codecId);
+    const descriptor = postgresCodecRegistry.descriptorFor(codecId);
     expect(descriptor).toBeDefined();
     expect(codecs).toHaveProperty('pgTimestamptzDateDescriptor', descriptor);
     expect(codecDescriptorMap).toHaveProperty('timestamptz-date', descriptor);

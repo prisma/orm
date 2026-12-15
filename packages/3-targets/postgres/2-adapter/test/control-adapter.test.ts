@@ -7,8 +7,8 @@ import {
   SqlIndexIR,
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import type {
   PostgresDatabaseSchemaNode,
   PostgresTableSchemaNode,

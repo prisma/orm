@@ -44,6 +44,7 @@ const target = args.includes('--package')
 const baselines = {
   '@prisma/orm-framework': 'b157b8791eaa4e47522a6b47451fbdd5284cfe61',
   '@prisma/orm-family-sql': 'b6405890931ca955a2f9417617444aa7dab33b22',
+  '@prisma/orm-target-postgres': 'b6405890931ca955a2f9417617444aa7dab33b22',
 };
 const baseline = baselines[target];
 if (baseline === undefined) {

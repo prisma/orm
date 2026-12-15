@@ -73,7 +73,7 @@ import {
   pgVarbit,
   pgVarchar,
 } from '@internal/target-postgres/data-types';
-import { escapeLiteral, quoteIdentifier } from '@internal/target-postgres/sql-utils';
+import { escapeLiteral, quoteIdentifier } from '@internal/target-postgres/target-wiring';
 import { isDate } from '@internal/type-implementations/date';
 import { ifDefined } from '@internal/utils/defined';
 import { assertNever, InvariantError } from '@internal/utils/invariant-error';

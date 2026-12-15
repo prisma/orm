@@ -5,14 +5,14 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
 import type { ContractCodecRegistry, ProjectionExpr } from '@internal/sql-relational-core/ast';
 import { col, fn, lit } from '@internal/sql-relational-core/contract-free';
-import { postgresCodec } from '@internal/target-postgres/codec-descriptor';
 import {
   createPostgresBuiltinCodecLookup,
   createPostgresCodecRegistryWithBuiltins,
-} from '@internal/target-postgres/codecs';
+} from '@internal/target-postgres/codec-registry';
 import { jsonb, pgTable, text } from '@internal/target-postgres/contract-free';
-import { createPostgresBuiltinDataTypeLookup, pgText } from '@internal/target-postgres/data-types';
+import { pgText } from '@internal/target-postgres/data-types';
 import { PostgresCreateTable } from '@internal/target-postgres/ddl';
+import { createPostgresBuiltinDataTypeLookup, postgresCodec } from '@internal/target-postgres/test';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

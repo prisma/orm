@@ -22,25 +22,21 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import {
-  type AnyPostgresCodecDescriptor,
-  postgresCodec,
-} from '@internal/target-postgres/codec-descriptor';
+import type { AnyPostgresCodecDescriptor } from '@internal/target-postgres/codec-descriptor';
 import {
   assemblePostgresCodecRegistry,
-  postgresCodecDescriptorRegistry,
-} from '@internal/target-postgres/codecs';
+  createPostgresCodecRegistryWithBuiltins,
+} from '@internal/target-postgres/codec-registry';
 import postgresTargetControlDescriptor from '@internal/target-postgres/control';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import postgresRuntimeTargetDescriptor from '@internal/target-postgres/runtime';
+import { postgresCodec, postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { TestSqlContractSerializer as SqlContractSerializer } from '../../../../2-sql-family/9-family/test/test-sql-contract-serializer';
 import { createPostgresAdapter } from '../src/core/adapter';
 import type { PostgresContract } from '../src/core/types';
-import postgresAdapterControlDescriptor, {
-  createPostgresCodecRegistryWithBuiltins,
-} from '../src/exports/control';
+import postgresAdapterControlDescriptor from '../src/exports/control';
 import postgresRuntimeAdapterDescriptor from '../src/exports/runtime';
 import {
   createComposedPostgresAdapter,

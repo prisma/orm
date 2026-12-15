@@ -2,6 +2,15 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/schema-node-kinds.ts',
+    'src/exports/server-version-number.ts',
+    'src/exports/transaction-isolation.ts',
+    'src/exports/date-time-now-generators.ts',
+    'src/exports/target-wiring.ts',
+    'src/exports/list-decoder.ts',
+    'src/exports/codec-registry.ts',
+    'src/exports/registry.ts',
+    'src/exports/test.ts',
     'src/exports/aggregates.ts',
     'src/exports/codec-ids.ts',
     'src/exports/data-types.ts',
