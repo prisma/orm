@@ -3,6 +3,69 @@
 
 /** Names the five tests decide wrongly, each with the reason the table shows. */
 export const nameOverrides = {
+  // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
+  '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {
+    decision: 'keep',
+    reason:
+      'kept as `PRISMA_SPACE_ID` was: prisma/orm#31429 renamed `PRISMA_SPACE_ID` to `PRISMA_CONTRACT_SPACE_ID`',
+  },
+  '@prisma/orm-framework/components/control#PRISMA_SPACE_ID': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      'renamed: prisma/orm#31429 renamed it `PRISMA_CONTRACT_SPACE_ID`, which keeps its decision',
+  },
+  '@prisma/orm-framework/components/control#isPrismaContractSpace': {
+    decision: 'keep',
+    reason:
+      'kept as `isPrismaSpace` was: prisma/orm#31429 renamed `isPrismaSpace` to `isPrismaContractSpace`',
+  },
+  '@prisma/orm-framework/components/control#isPrismaSpace': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      'renamed: prisma/orm#31429 renamed it `isPrismaContractSpace`, which keeps its decision',
+  },
+  '@prisma/orm-framework/errors/control#errorPrismaContractSpaceBehind': {
+    decision: 'keep',
+    reason:
+      'kept as `errorPrismaSpaceBehind` was: prisma/orm#31429 renamed `errorPrismaSpaceBehind` to `errorPrismaContractSpaceBehind`',
+  },
+  '@prisma/orm-framework/errors/control#errorPrismaSpaceBehind': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      'renamed: prisma/orm#31429 renamed it `errorPrismaContractSpaceBehind`, which keeps its decision',
+  },
+  '@prisma/orm-family-sql/family/control#errorPrismaTablesAtEarlierContract': {
+    decision: 'keep',
+    reason:
+      'kept as `errorPrismaTablesFromEarlierRelease` was: prisma/orm#31429 renamed `errorPrismaTablesFromEarlierRelease` to `errorPrismaTablesAtEarlierContract`',
+  },
+  '@prisma/orm-family-sql/family/control#errorPrismaTablesFromEarlierRelease': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      'renamed: prisma/orm#31429 renamed it `errorPrismaTablesAtEarlierContract`, which keeps its decision',
+  },
+  '@prisma/orm-family-sql/family/control#unlessPrismaContractSpace': {
+    decision: 'keep',
+    reason:
+      'kept as `unlessPrismaSpace` was: prisma/orm#31429 renamed `unlessPrismaSpace` to `unlessPrismaContractSpace`',
+  },
+  '@prisma/orm-family-sql/family/control#unlessPrismaSpace': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      'renamed: prisma/orm#31429 renamed it `unlessPrismaContractSpace`, which keeps its decision',
+  },
+  '@prisma/orm-family-sql/runtime#ContractSignatureReadResult': {
+    decision: 'remove',
+    mechanism: 'nothing',
+    reason:
+      'kept declarations name it, and `relational-core/ast` publishes the same declaration, so this path need not: the SQL family stopped publishing it here',
+  },
+
   '@prisma/orm-target-postgres/target/types#PostgresDatabaseSchemaNode': {
     decision: 'keep',
     reason:
