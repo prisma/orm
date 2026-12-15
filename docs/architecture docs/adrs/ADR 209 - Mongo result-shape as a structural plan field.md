@@ -176,7 +176,7 @@ If the structural seam later proves heavier than the annotational seam in lane c
 
 ### Reuse SQL's `meta.annotations.codecs` / `meta.projectionTypes`
 
-When this was decided, the SQL runtime resolved codecs from two flat alias→codec maps populated by the SQL builder, in `meta`. It has since moved codec identity onto the AST (`ProjectionItem.codec`, `ParamRef.codec`), so these maps are gone:
+This alternative would carry Mongo codecs in the two flat alias→codec maps on `meta` that the SQL builder populated. SQL plans now carry codec identity on the AST instead (`ProjectionItem.codec`, `ParamRef.codec`), and the maps no longer exist:
 
 ```ts
 plan.meta.annotations.codecs = { _id: 'mongo/objectId@1', /* … */ };
@@ -193,7 +193,7 @@ The honest framing is that SQL's `meta.annotations.codecs` was a pragmatic seam,
 
 The structural carrier could just as well live on `SqlQueryPlan`. Migrating SQL to it would unify both runtimes on the same model.
 
-Rejected for this change: SQL's `meta.annotations.codecs` worked for every shape SQL plans produced, and SQL decodes against flat aliases, so it had no recursion problem for the carrier to solve. SQL plans now carry codecs on the AST, so a SQL plan needs no separate carrier.
+Rejected: SQL decodes against flat aliases, so it has no recursion problem for the carrier to solve, and SQL plans carry codecs on the AST, so they need no separate carrier.
 
 ### Have the user thread a `MongoCodecRegistry` through the runtime
 

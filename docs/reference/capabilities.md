@@ -23,12 +23,12 @@ On every SQL database, each capability is declared by the component that knows t
 
 No adapter declares a capability, and extension packs declare none. Nothing a component declares is added to a contract: the contract holds the list its author writes. MongoDB's components declare none (see [MongoDB](#mongodb)).
 
-A key's prefix says who must provide it. Every SQL target uses the same two prefixes:
+Every key Prisma publishes starts with one of two prefixes, which say who must provide it:
 
 - `db.`: the database. Signing checks these keys.
 - `conn.`: the connection. The client checks these keys.
 
-Every key Prisma publishes starts with `db.` or `conn.`. The prefixes only select what each check compares: a key with another prefix is stored like any other, but no check reads it. A key never carries a maturity level (see [Maturity and versioning of keys](#maturity-and-versioning-of-keys)).
+The prefixes only select what each check compares: a key with another prefix is stored like any other, but no check reads it. A key never carries a maturity level (see [Maturity and versioning of keys](#maturity-and-versioning-of-keys)).
 
 ## PostgreSQL
 
@@ -80,7 +80,7 @@ Each is a list of capability keys, such as `db.returning`, the same strings erro
 
 In `defineContract`, the config's contract entry and `prisma7Schema`, the list must be a list, not empty, and each entry a string; otherwise `CONTRACT.ARGUMENT_INVALID` says which of the three it is. So a contract cannot require nothing through these routes. A source built with `prismaContract` takes any list, including `requiredCapabilities: []`, which emits a contract that requires nothing.
 
-The current releases are release candidates of 8.0. So that a contract written for an earlier release candidate keeps working, a PostgreSQL contract may still leave the list out, until 8.0 removes this default. That holds in these places:
+The current releases are release candidates of 8.0. So that a contract written for an earlier release candidate keeps working, a PostgreSQL contract may still leave the list out, until 8.0 removes this default. It may be left out in:
 
 - `defineContract`
 - the config's contract entry, or a bare `.prisma` path

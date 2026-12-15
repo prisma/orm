@@ -59,7 +59,7 @@ These affect the contract signature — the source of truth for database state.
 - **Cause:** The contract's required capabilities changed since the database was signed
 - **Recoverability:** Recoverable
 - **Implications:** The database has not been checked against the contract's current list
-- **Recovery:** `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash
+- **Recovery:** `prisma db sign`, which checks that the database's version provides the contract's `db.` capabilities and writes the new profile hash
 
 ### Schema-Level Drifts
 
@@ -188,7 +188,7 @@ These affect schema versioning and compatibility.
 
 A database that lacks a capability the contract requires is not drift: no change to its tables can add the capability. Every command that checks the database against the contract, or changes it, refuses such a database with an error of its own that names each missing capability, and the CLI gives no drift advice for it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). Recovery: upgrade the database, or remove the capabilities from the contract's required capabilities and emit the contract again, then run `prisma db sign`.
 
-A connection that lacks a `conn.` capability the contract requires is not database drift either. It is a type error when the client is created, and a `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning when its runtime is created. A missing PostgreSQL extension is a storage difference that schema verification reports.
+A connection that lacks a `conn.` capability the contract requires is not database drift either. The missing capability is a type error when the client is created, and a `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning when its runtime is created. A missing PostgreSQL extension is a storage difference that schema verification reports.
 
 ## Detection Mechanisms
 

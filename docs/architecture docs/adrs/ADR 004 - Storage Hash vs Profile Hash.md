@@ -40,7 +40,7 @@
 - **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH` ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)); `prisma db verify` fails on it
 
 #### profileHash mismatch
-- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH`. Run `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash.
+- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH`. Run `prisma db sign`, which checks that the database's version provides the contract's `db.` capabilities and writes the new profile hash.
 - **Advisors**: for a profile mismatch alone, `prisma db verify` advises `prisma db sign`. If signing then refuses because the database's version lacks a required capability, the advice is to upgrade the database or remove the capability from the contract's required capabilities
 - **PPg**: can surface remediation instructions
 

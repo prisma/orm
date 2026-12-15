@@ -123,7 +123,7 @@ Each lock strength and each option has its own boolean capability:
 
 All seven are database capabilities, under `db.`, because the database decides whether it can take the lock.
 
-A target lists them among the capabilities a database provides, and the contract lists the ones it requires. The typed SQL builder and the ORM client read the contract's list to decide which methods and options exist.
+A target lists them in its table of capabilities by version, and the contract lists the ones it requires. The typed SQL builder and the ORM client read the contract's list to decide which methods and options exist.
 
 Which capabilities each strength and option needs is declared once, in [`relational-core/src/ast/locking.ts`](../../../packages/2-sql-family/4-lanes/relational-core/src/ast/locking.ts). The typed SQL builder, the ORM client and the Postgres renderer all read it:
 

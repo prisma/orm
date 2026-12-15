@@ -10,8 +10,6 @@ However, a high-level user-facing API needs to support operations that inherentl
 - **Nested mutations**: creating a parent and its children requires multiple INSERT statements for most databases (even though can often be lowered to CTEs for Postgres)
 Rather than weaken the lane-level guarantee, we introduce a **Repository Layer** (layer 6) above lanes and runtime that is explicitly permitted to orchestrate multiple Plans per user-facing operation. Each individual Plan still obeys ADR 003. The repository layer orchestrates *sequences* of single-statement Plans.
 
-The repository layer replaces the earlier design of an ORM lane that compiled each call to one Plan, which was never built.
-
 ## Decision
 
 ### 1) Package location and plane

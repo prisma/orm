@@ -75,7 +75,10 @@ This ensures all runners derive identical keys without sharing configuration
 - Default promotion backoff: max wait 90 s total
 - While waiting, runners query lock introspection where available
 - PostgreSQL: join pg_locks to pg_stat_activity to include blocking PID and application name in diagnostics
-- If the ceiling is reached, fail with a stable dotted `MIGRATION.` error code. Today MySQL waits 60 seconds for the signature lock and then fails with `MIGRATION.SIGNATURE_LOCK_TIMEOUT`. SQLite waits 5 seconds (`PRAGMA busy_timeout = 5000`) and then fails with the driver's busy error. PostgreSQL waits without limit
+- If the ceiling is reached, fail with a stable dotted `MIGRATION.` error code. How long each target waits today:
+  - MySQL: 60 seconds for the signature lock, then `MIGRATION.SIGNATURE_LOCK_TIMEOUT`
+  - SQLite: 5 seconds (`PRAGMA busy_timeout = 5000`), then the driver's busy error
+  - PostgreSQL: without limit
 
 ## Stale lock mitigation
 

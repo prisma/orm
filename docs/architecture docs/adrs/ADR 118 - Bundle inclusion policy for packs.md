@@ -83,8 +83,8 @@ On bundle ingestion PPg performs:
 
 ## Hosted catalog
 
-- PPg maintains a per-region catalog of pack IDs and versions with installation recipes
-- Regional differences are documented and returned in diagnostics
+- PPg would maintain a per-region catalog of pack IDs and versions with installation recipes
+- Regional differences would be documented and returned in diagnostics
 
 ## Determinism and hashing
 
@@ -94,7 +94,7 @@ On bundle ingestion PPg performs:
 ## Preflight behavior matrix
 
 - **Shadow mode**: PPg provisions a shadow DB with required packs enabled. If a required pack is unavailable in the region, the job fails with `E_PACK_UNAVAILABLE`
-- **EXPLAIN-only mode**: Requires the same packs to produce realistic plans. If packs are unavailable, PPg fails with `E_PACK_UNAVAILABLE` rather than attempting a degraded parse-only mode
+- **EXPLAIN-only mode**: Would require the same packs to produce realistic plans. If packs were unavailable, PPg would fail with `E_PACK_UNAVAILABLE` rather than attempt a degraded parse-only mode
 
 ## Security and privacy
 

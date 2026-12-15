@@ -27,7 +27,11 @@ How the ORM runs a call, including that one call may run several statements, suc
 
 ## Why
 
-ORM features that leak into the core query builder make it larger and harder to keep portable across databases. Keeping the ORM a separate layer means the builder stays small, every lane produces the same AST, so verification, guardrails and middleware treat ORM and builder statements alike, and a team can adopt only the layer it needs.
+ORM features that leak into the core query builder make it larger and harder to keep portable across databases. Keeping the ORM a separate layer has three results:
+
+- The builder stays small.
+- Every lane produces the same AST, so verification, guardrails and middleware treat ORM and builder statements alike.
+- A team can adopt only the layer it needs.
 
 ## Consequences
 

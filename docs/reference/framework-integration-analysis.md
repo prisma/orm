@@ -160,7 +160,7 @@ Prisma 8 is designed around streaming (ADR 124, ADR 125). All queries return `As
 
 ### Layer 1: Database → Runtime (designed)
 
-The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. How rows arrive depends on the driver (ADR 124). On PostgreSQL, when the client is given a `cursor` option, rows come from a server-side cursor in batches, so a slow consumer slows the reads. With cursors disabled, or when the driver falls back to a buffered read, it reads every row before yielding. SQLite yields rows from a local statement iterator.
+The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. How rows arrive depends on the driver (ADR 124). On PostgreSQL, when the client is given a `cursor` option, rows come from a server-side cursor in batches, so a slow consumer slows the reads. With cursors disabled, or when the driver falls back to a buffered read, the driver reads every row before yielding the first. SQLite yields rows from a local statement iterator.
 
 Implemented in the drivers. The runtime does not choose between buffering and streaming, and the adapter has no cursor method and no streaming flags (ADR 125 describes that design, which is not built).
 
