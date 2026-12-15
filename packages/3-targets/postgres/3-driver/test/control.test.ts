@@ -141,4 +141,59 @@ describe('@internal/driver-postgres control', () => {
 
     await expect(driver.query('select 1')).rejects.toBe(cause);
   });
+
+  describe('a connection given as { url, password }', () => {
+    async function configsOf(...connections: unknown[]) {
+      const configs: Array<{ readonly password?: unknown }> = [];
+      const mockClient = {
+        connect: vi.fn(async () => {}),
+        end: vi.fn(async () => {}),
+        on: vi.fn(),
+      };
+      vi.doMock('pg', () => ({
+        Client: vi.fn(function Client(config: { readonly password?: unknown }) {
+          configs.push(config);
+          return mockClient;
+        }),
+      }));
+      vi.resetModules();
+      const { default: descriptor } = await import('../src/exports/control');
+      for (const connection of connections) {
+        await descriptor.create(connection as Parameters<typeof descriptor.create>[0]);
+      }
+      vi.doUnmock('pg');
+      return configs;
+    }
+
+    it('gives the pg client the password, a string or a function', async () => {
+      const token = async () => 'token';
+      const url = 'postgres://app@db.example.com/app';
+
+      const configs = await configsOf({ url, password: token }, { url, password: 'secret' }, url);
+
+      expect(configs.map((config) => config.password)).toEqual([token, 'secret', '']);
+    });
+
+    it.each([
+      [{ url: 'postgres://app@db.example.com/app', password: 42 }, 'invalid password input'],
+      [
+        { url: 'postgres://app:url-secret@db.example.com/app', password: 'hunter2-secret' },
+        'password in url and password option',
+      ],
+      [{ password: 'hunter2-secret' }, 'invalid url input'],
+    ])('refuses %j without the password or the url in the error', async (connection, reason) => {
+      const { default: descriptor } = await import('../src/exports/control');
+
+      const error = await descriptor
+        .create(connection as Parameters<typeof descriptor.create>[0])
+        .catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({ code: 'RUNTIME.BINDING_INVALID', meta: { reason } });
+      const { message, why, fix, meta } = error as Record<string, unknown>;
+      const text = JSON.stringify({ message, why, fix, meta });
+      for (const value of ['hunter2-secret', 'url-secret', 'db.example.com']) {
+        expect(text).not.toContain(value);
+      }
+    });
+  });
 });
