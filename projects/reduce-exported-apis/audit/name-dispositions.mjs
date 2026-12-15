@@ -6,7 +6,7 @@ export const nameOverrides = {
   '@prisma/orm-family-sql/builder/types#WhereFilter': {
     decision: 'keep',
     reason:
-      "2, a user annotation: a user who writes a reusable filter, a function that returns a `where` argument, names its return type with it, as the PostgreSQL demo's type test does",
+      "2, a type a user annotates their own code with (the method's rule): a reusable filter, a function that returns a `where` argument, names its return type with it, and no kept signature names it",
   },
   // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
   '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {

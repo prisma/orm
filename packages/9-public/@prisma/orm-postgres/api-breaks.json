@@ -3534,7 +3534,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the application upgrade guide."
   },
   {
     "path": "./family-runtime",
@@ -3543,7 +3543,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the application upgrade guide."
   },
   {
     "path": "./migration-tools/aggregate",

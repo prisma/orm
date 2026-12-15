@@ -66,6 +66,7 @@ These names are not published anywhere. Most are steps of the toolchain's own co
 - The control client of `@prisma/orm-toolchain/cli/control-api` (`createControlClient`) runs `db init`, `db sign`, `db update`, `db verify` and `db migrate`.
 - The control client's `emit` returns the contract as text; the `prisma contract emit` command writes it.
 - The `prisma` command plans and scaffolds migrations and reads and writes refs: `prisma migration plan`, `prisma migration new`, `prisma migration ref set` and the other `migration ref` commands.
+- `materialiseMigrationPackage` has a published replacement: `materialiseExtensionMigrationPackageIfMissing`, on `@prisma/orm-toolchain/migration-tools/io` and each facade's `migration-tools/io`, writes the same migration package, but only when its directory does not exist yet, where `materialiseMigrationPackage` deleted an existing one and wrote it again.
 - If your code calls one of these names directly, tell us what you use it for in an issue at https://github.com/prisma/prisma, so that we can publish what you need under a name we keep stable.
 
 | Path | Names |

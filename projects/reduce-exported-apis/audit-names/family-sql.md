@@ -55,7 +55,7 @@ Totals, without those paths: keep 1044, ea 0, remove 237.
 | `TableProxyContract` | keep | 5: `createRawLane` names it | nobody |
 | `UnboundTables` | remove | nothing imports it | nobody |
 | `UpdateQuery` | keep | 5: `TableProxy` names it | nobody |
-| `WhereFilter` | keep | 2, a user annotation: a user who writes a reusable filter, a function that returns a `where` argument, names its return type with it, as the PostgreSQL demo's type test does | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1) |
+| `WhereFilter` | keep | 2, a type a user annotates their own code with (the method's rule): a reusable filter, a function that returns a `where` argument, names its return type with it, and no kept signature names it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1) |
 
 ### `contract` (keep 187, ea 0, remove 57)
 

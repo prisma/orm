@@ -307,6 +307,8 @@ unchanged, and a re-emit picks up any contract shape. No user action required.
 Incidental substrate diff only.
 -->
 
+Prisma 8.0 no longer publishes `EnumValues`. Where code annotated a value union with `EnumValues<Db['enums'][X]>`, use the `.Value` phantom, `Db['enums'][X]['Value']`; from the contract's types, `NamespacedEnums<Contract>[ns][Enum]['values'][number]` gives the same union.
+
 <!--
 Dependabot runtime-deps group bump (PR #962): runtime dependency version
 bumps only (arktype 2.2.x, prettier 3.9.4, pg 8.22, pg-cursor 2.21, next
