@@ -16,18 +16,11 @@ const noConnection: CliInvocation = {
 describe('migration status findings', () => {
   it('names the database in db sign and db update for a signature off the graph when db.connection in the config has no value', () => {
     const finding = signatureNotInGraphFinding('app', ['reconcile'], noConnection);
-    expect({
-      hints: 'hints' in finding.document ? finding.document.hints : undefined,
-      commands: finding.diagnostic.nextActions?.map((action) =>
+    expect(
+      finding.nextActions.map((action) =>
         action.kind === 'run-command' ? action.command : action.label,
       ),
-    }).toEqual({
-      hints: [
-        "Run '{bin} db sign --db <url>' to overwrite the contract signature if the database already matches the contract",
-        "Run '{bin} db update --db <url>' to push the current contract to the database",
-      ],
-      commands: ['{bin} db sign --db <url>', '{bin} db update --db <url>'],
-    });
+    ).toEqual(['{bin} db sign --db <url>', '{bin} db update --db <url>']);
   });
 
   it('names the database in the db migrate that provides missing invariants when db.connection in the config has no value', () => {
@@ -36,7 +29,7 @@ describe('migration status findings', () => {
         missing: ['backfill'],
         refName: undefined,
         invocation: noConnection,
-      }).diagnostic.nextActions,
+      }).nextActions,
     ).toEqual([
       {
         kind: 'run-command',
@@ -49,7 +42,7 @@ describe('migration status findings', () => {
   it('repeats --config in the contract emit it advises for an unreadable contract', () => {
     expect(
       contractUnreadableFinding('bad json', { ...noConnection, configPath: 'app/prisma.config.ts' })
-        .diagnostic.nextActions,
+        .nextActions,
     ).toEqual([
       {
         kind: 'run-command',

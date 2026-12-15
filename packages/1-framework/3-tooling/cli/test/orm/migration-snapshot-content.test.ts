@@ -5,6 +5,7 @@ import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { checkReportOf } from '../helpers/check-findings';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   createOfflineProject,
@@ -118,10 +119,7 @@ describe('contract snapshot content verification', () => {
     });
 
     expect(run.exitCode).toBe(4);
-    const data = run.presented?.data as {
-      failures: readonly { code: string; why: string; nextActions: readonly unknown[] }[];
-    };
-    const failure = data.failures.find(
+    const failure = checkReportOf(run).failures.find(
       (f) => f.code === 'MIGRATION.CHECK_SNAPSHOT_CONTENT_MISMATCH',
     );
     expect(failure).toBeDefined();
@@ -140,7 +138,7 @@ describe('contract snapshot content verification', () => {
       {
         kind: 'run-command',
         label: `Or delete migrations/snapshots/${GENUINE_HASH} and run this command, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it`,
-        command: '{bin} db migrate --advance-ref db',
+        command: 'prisma-test db migrate --advance-ref db',
       },
     ]);
   });

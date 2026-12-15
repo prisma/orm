@@ -7,7 +7,6 @@ import { flag, positional } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import type { CheckFailure, MigrationCheckResult } from '../../commands/json/schemas';
-import { PRECONDITION } from '../../commands/migration-check/exit-codes';
 import {
   buildReadAggregate,
   unreadableFiles,
@@ -15,6 +14,7 @@ import {
 import {
   checkSingleTarget,
   enumerateCheckSpaces,
+  isPreconditionFailure,
   loadAggregateIntegrityViolations,
   runMigrationCheck,
 } from '../../control-api/operations/migration-check';
@@ -23,6 +23,8 @@ import { integrityViolationToCheckFailure } from '../../utils/integrity-violatio
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import type { MigrationCheckOutput } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { appMigrationsDirFor, displayPath, migrationsDirFor } from './paths';
 
 /**
@@ -58,12 +60,13 @@ function failureDiagnostic(failure: CheckFailure): Diagnostic {
     summary: `${failure.where}: ${failure.why}`,
     nextActions: failure.nextActions,
     where: { path: failure.where },
-    meta: { space: failure.space },
+    meta: { spaceId: failure.space },
   };
 }
 
 function checkPresentations(inputs: {
   readonly document: MigrationCheckResult;
+  readonly output: MigrationCheckOutput;
   readonly migrationsRelative: string;
   readonly target: string | undefined;
   readonly space: string | undefined;
@@ -89,7 +92,7 @@ function checkPresentations(inputs: {
       },
       { kind: 'summary', status: inputs.document.ok ? 'ok' : 'error', text: summary },
     ],
-    json: () => inputs.document,
+    json: () => inputs.output,
   };
 }
 
@@ -114,6 +117,7 @@ export const migrationCheckCommand = defineOrmCommand({
       'migration check --json',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration check'),
   args: {
     positionals: {
       target: positional.optionalString({
@@ -166,7 +170,7 @@ export const migrationCheckCommand = defineOrmCommand({
         return notOk(normalizeError(outcome.error));
       }
       const result = outcome.result;
-      if (result === undefined || outcome.exitCode === PRECONDITION) {
+      if (result === undefined || isPreconditionFailure(outcome)) {
         // The target named nothing on disk. That is a failure to run the
         // check, not a finding, so it settles errored rather than as a result
         // whose failure list is empty.
@@ -228,16 +232,18 @@ export const migrationCheckCommand = defineOrmCommand({
     }
 
     const diagnostics = document.failures.map(failureDiagnostic);
+    const output: MigrationCheckOutput = { outcome: document.ok ? 'passed' : 'failed' };
 
     return ok(
       ctx.present(
         {
-          data: document,
+          data: output,
           exitCode: diagnostics.length === 0 ? 0 : FINDINGS_EXIT_CODE,
           diagnostics,
         },
         checkPresentations({
           document,
+          output,
           migrationsRelative: appMigrationsRelative,
           target,
           space: spaceFilter,

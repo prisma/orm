@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration status --json",
+  "type": "object",
+  "properties": {
+    "spaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "migrations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "dirName": {
+                  "type": "string"
+                },
+                "migrationHash": {
+                  "type": "string"
+                },
+                "operationCount": {
+                  "type": "number"
+                },
+                "providedInvariants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "to": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "const": "applied",
+                      "description": "Absent when the migration is on neither side of the path"
+                    },
+                    {
+                      "const": "pending",
+                      "description": "Absent when the migration is on neither side of the path"
+                    }
+                  ],
+                  "description": "Absent when the migration is on neither side of the path"
+                }
+              },
+              "required": [
+                "createdAt",
+                "dirName",
+                "migrationHash",
+                "operationCount",
+                "providedInvariants",
+                "refs",
+                "to"
+              ]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "const": "no-path",
+                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
+              },
+              {
+                "const": "pending",
+                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
+              },
+              {
+                "const": "signature-not-in-graph",
+                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
+              },
+              {
+                "const": "unknown",
+                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
+              },
+              {
+                "const": "unsigned",
+                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
+              },
+              {
+                "const": "up-to-date",
+                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
+              }
+            ],
+            "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
+          },
+          "targetContract": {
+            "type": "string"
+          },
+          "currentContract": {
+            "type": "string"
+          }
+        },
+        "required": ["migrations", "spaceId", "state", "targetContract"]
+      }
+    },
+    "policyDifferences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "declared": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "inForce": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "setting": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: change, dataProtection.dataLoss, dataProtection.accessWidening"
+          }
+        },
+        "required": ["declared", "inForce", "setting"]
+      }
+    }
+  },
+  "required": ["spaces"]
+}

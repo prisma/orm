@@ -3,6 +3,7 @@ import {
   CHANGE_STRATEGIES,
   DATA_LOSS_LEVELS,
   type DeclaredDatabasePolicies,
+  type MigrationOperationClass,
 } from '@internal/framework-components/control';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
@@ -103,3 +104,32 @@ export function migrationEndsOf(migration: {
     to: migration.to,
   };
 }
+
+const OPERATION_CLASSES = [
+  'additive',
+  'widening',
+  'destructive',
+  'data',
+] as const satisfies readonly MigrationOperationClass[];
+
+/** An operation of a plan or a migration. Its `label` is text for people and not promised. */
+export const operationOutput = type({
+  id: 'string',
+  label: type('string').describe('What the operation does, for people. Not promised'),
+  operationClass: openSet(OPERATION_CLASSES),
+});
+export type OperationOutput = typeof operationOutput.infer;
+
+export function operationOf(operation: {
+  readonly id: string;
+  readonly label: string;
+  readonly operationClass: string;
+}): OperationOutput {
+  return { id: operation.id, label: operation.label, operationClass: operation.operationClass };
+}
+
+/** The statements a plan's or a migration's operations run, for a person to read. */
+export const previewOutput = type({
+  statements: type({ text: 'string', language: openSet(['sql', 'mongodb-shell']) }).array(),
+});
+export type PreviewOutput = typeof previewOutput.infer;

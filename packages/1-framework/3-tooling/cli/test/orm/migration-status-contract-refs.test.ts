@@ -1,5 +1,6 @@
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
+import { statusHeadline } from '../helpers/status-headline';
 import { removeOfflineProjects } from './fixtures/offline-project';
 import {
   addAllExternalSpace,
@@ -32,20 +33,17 @@ describe('migration status with reserved contract references', () => {
     });
     const config = driverConfig(project, db);
 
-    const implicit = await harness(config).run(['migration', 'status', '--json'], {
+    const implicit = await harness(config).run(['migration', 'status'], {
       cwd: project.dir,
     });
-    const explicit = await harness(config).run(
-      ['migration', 'status', '--to', '@contract', '--json'],
-      { cwd: project.dir },
-    );
+    const explicit = await harness(config).run(['migration', 'status', '--to', '@contract'], {
+      cwd: project.dir,
+    });
 
     expect(explicit.exitCode).toBe(0);
     expect(explicit.presented?.data).toEqual(implicit.presented?.data);
-    expect(explicit.presented?.data).toMatchObject({
-      summary: 'Up to date',
-      spaces: [{ targetContract: HASH_HEAD }],
-    });
+    expect(statusHeadline(explicit)).toEqual('Up to date');
+    expect(explicit.presented?.data).toMatchObject({ spaces: [{ targetContract: HASH_HEAD }] });
   });
 
   it('targets each extension space at its own contract for --to @contract', async () => {
@@ -58,22 +56,21 @@ describe('migration status with reserved contract references', () => {
 
     const config = withAllExternalExtension(driverConfig(project, db));
 
-    const implicit = await harness(config).run(['migration', 'status', '--json'], {
+    const implicit = await harness(config).run(['migration', 'status'], {
       cwd: project.dir,
     });
-    const run = await harness(config).run(['migration', 'status', '--to', '@contract', '--json'], {
+    const run = await harness(config).run(['migration', 'status', '--to', '@contract'], {
       cwd: project.dir,
     });
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toEqual(implicit.presented?.data);
+    expect(statusHeadline(run)).toEqual('Up to date');
     expect(run.presented?.data).toMatchObject({
-      summary: 'Up to date',
-      diagnostics: [],
       spaces: expect.arrayContaining([
-        expect.objectContaining({ space: 'app', targetContract: HASH_HEAD }),
+        expect.objectContaining({ spaceId: 'app', targetContract: HASH_HEAD }),
         expect.objectContaining({
-          space: EXTERNAL_SPACE,
+          spaceId: EXTERNAL_SPACE,
           currentContract: HASH_EXTERNAL_HEAD,
           targetContract: HASH_EXTERNAL_HEAD,
         }),
@@ -86,14 +83,14 @@ describe('migration status with reserved contract references', () => {
     const db = fakeDatabase();
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', '@contract', '--json'],
+      ['migration', 'status', '--from', '@contract'],
       { cwd: project.dir },
     );
 
     expect(run.exitCode).toBe(0);
     expect(db.counters.connections).toBe(0);
+    expect(statusHeadline(run)).toEqual('Up to date');
     expect(run.presented?.data).toMatchObject({
-      summary: 'Up to date',
       spaces: [{ currentContract: HASH_HEAD, targetContract: HASH_HEAD }],
     });
   });
@@ -130,14 +127,13 @@ describe('migration status with reserved contract references', () => {
     });
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--to', '@db', '--json'],
+      ['migration', 'status', '--to', '@db'],
       { cwd: project.dir },
     );
 
     expect(run.exitCode).toBe(0);
+    expect(statusHeadline(run)).toEqual('Up to date');
     expect(run.presented?.data).toMatchObject({
-      summary: 'Up to date',
-      diagnostics: [],
       spaces: [{ currentContract: HASH_BASE, targetContract: HASH_BASE }],
     });
   });
@@ -150,21 +146,23 @@ describe('migration status with reserved contract references', () => {
     });
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', '@db', '--to', DIR_HEAD, '--json'],
+      ['migration', 'status', '--from', '@db', '--to', DIR_HEAD],
       { cwd: project.dir },
     );
 
     expect(run.exitCode).toBe(0);
     expect(db.counters.connections).toBe(1);
+    expect(statusHeadline(run)).toEqual(
+      `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+    );
     expect(run.presented?.data).toMatchObject({
-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
       spaces: [
         {
           currentContract: HASH_BASE,
           targetContract: HASH_HEAD,
           migrations: expect.arrayContaining([
-            expect.objectContaining({ name: DIR_BASE, status: 'applied' }),
-            expect.objectContaining({ name: DIR_HEAD, status: 'pending' }),
+            expect.objectContaining({ dirName: DIR_BASE, status: 'applied' }),
+            expect.objectContaining({ dirName: DIR_HEAD, status: 'pending' }),
           ]),
         },
       ],
@@ -241,14 +239,14 @@ describe('migration status with reserved contract references', () => {
     });
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', '@contract', '--to', '@db', '--json'],
+      ['migration', 'status', '--from', '@contract', '--to', '@db'],
       { cwd: project.dir },
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      summary: `No migration path from the --from contract (${HASH_HEAD.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)}). Run \`{bin} migration plan --from ${HASH_HEAD} --to ${HASH_BASE} --name <name>\` to author one, or pass \`--to <contract>\` to pick a reachable target.`,
-    });
+    expect(statusHeadline(run)).toEqual(
+      `No migration path from the --from contract (${HASH_HEAD.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)}). Run \`prisma-test migration plan --from ${HASH_HEAD} --to ${HASH_BASE} --name <name>\` to author one, or pass \`--to <contract>\` to pick a reachable target.`,
+    );
   });
 
   it('warns when --to @db reads a signature outside the graph and --from is a hash', async () => {
@@ -256,7 +254,7 @@ describe('migration status with reserved contract references', () => {
     const db = fakeDatabase({ signatures: signaturesAt(HASH_UNKNOWN) });
 
     const run = await harness(driverConfig(project, db)).run(
-      ['migration', 'status', '--from', HASH_BASE, '--to', '@db', '--json'],
+      ['migration', 'status', '--from', HASH_BASE, '--to', '@db'],
       { cwd: project.dir },
     );
 
@@ -264,9 +262,9 @@ describe('migration status with reserved contract references', () => {
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
       { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
-    expect(run.presented?.data).toMatchObject({
-      summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
-    });
+    expect(statusHeadline(run)).toEqual(
+      `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
+    );
   });
 
   it('errors with the connection-required envelope for --to @db without a connection', async () => {

@@ -191,9 +191,9 @@ describe('migration status --to invariant pre-check', () => {
       ['migration', 'status', '--to', 'prod', '--json'],
       { cwd: project.dir },
     );
-    const document = run.presented?.data as { summary?: string };
+    const document = run.presented?.data as { spaces: readonly { state: string }[] };
 
     expect(run.exitCode).toBe(0);
-    expect(document.summary).not.toMatch(/up to date/i);
+    expect(document.spaces[0]?.state).toBe('no-path');
   });
 });

@@ -1,7 +1,21 @@
 import type { Type } from 'arktype';
+import {
+  migrationCheckOutput,
+  migrationGraphOutput,
+  migrationListOutput,
+  migrationLogOutput,
+  migrationShowOutput,
+  migrationStatusOutput,
+} from './migration';
 import { migrationRefListOutput } from './ref';
 
 /** Every result command's result type, by the command's path. The schema files are written from these. */
 export const ormOutputTypes: Readonly<Record<string, Type>> = {
+  'migration check': migrationCheckOutput,
+  'migration graph': migrationGraphOutput,
+  'migration list': migrationListOutput,
+  'migration log': migrationLogOutput,
   'migration ref list': migrationRefListOutput,
+  'migration show': migrationShowOutput,
+  'migration status': migrationStatusOutput,
 };
