@@ -6,7 +6,7 @@
  * ref whose contract a migration records, or no `--from` when there are no migrations.
  */
 
-import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import {

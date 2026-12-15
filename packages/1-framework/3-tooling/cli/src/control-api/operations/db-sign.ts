@@ -12,14 +12,16 @@ import type {
   SpaceToSign,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
+import type {
+  AggregateContractSpace,
+  ContractSpaceAggregate,
+} from '@internal/migration-tools/aggregate';
 import {
-  type AggregateContractSpace,
-  type ContractSpaceAggregate,
   collectAggregateNamespaces,
   requireHeadRef,
   spacesInApplyOrder,
-  verifyMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-planning';
+import { verifyMigration } from '@internal/migration-tools/aggregate-verification';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';

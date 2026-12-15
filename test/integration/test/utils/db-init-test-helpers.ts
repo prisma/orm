@@ -1,4 +1,5 @@
-import { loadOrmConfig, ormCommandFamily } from '@internal/cli';
+import { ormCommandFamily } from '@internal/cli';
+import { loadOrmConfig } from '@internal/cli/test';
 import { ifDefined } from '@internal/utils/defined';
 import type { StreamEvent } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';

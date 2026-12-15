@@ -10,12 +10,10 @@ import {
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
-  PerSpacePlan,
 } from '@internal/migration-tools/aggregate';
-import {
-  buildFabricatedMigrationEdge,
-  createContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import { createContractSpaceAggregate } from '@internal/migration-tools/test';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import {

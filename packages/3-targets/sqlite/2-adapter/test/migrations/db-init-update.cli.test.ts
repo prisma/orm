@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { executeDbInit, executeDbUpdate } from '@internal/cli/control-api';
+import { executeDbInit, executeDbUpdate } from '@internal/cli/test';
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import type {
   CodecControlHooks,

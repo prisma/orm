@@ -9,7 +9,7 @@ import {
   createControlStack,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import {
   defineContract,
   field,

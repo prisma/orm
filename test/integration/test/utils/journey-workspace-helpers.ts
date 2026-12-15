@@ -20,7 +20,7 @@ import {
   singleLineDeclarations,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
+import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/migration-dirs';
 import postgres from '@internal/postgres/runtime';
 import { contractFromJson } from '@internal/postgres/static';
 import { printPsl } from '@internal/psl-printer';

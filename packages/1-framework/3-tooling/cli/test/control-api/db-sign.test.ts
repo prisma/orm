@@ -12,7 +12,7 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   createAggregateContractSpace,
   createContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/test';
 import { blindCast } from '@internal/utils/casts';
 import type { FutureCase } from '@internal/utils/types';
 import { createSqlContract } from '@repo/test-utils';

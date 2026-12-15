@@ -8,7 +8,7 @@ import {
   type MigrationPlan,
   type MigrationRunnerResult,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import mysql, { type MysqlPlanTargetDetails } from '@internal/target-mysql/control';
 import { acquireSignatureLock, releaseSignatureLock } from '@internal/target-mysql/signature-lock';

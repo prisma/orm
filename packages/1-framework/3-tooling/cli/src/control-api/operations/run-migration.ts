@@ -25,8 +25,8 @@ import {
 import type {
   AggregateMigrationEdgeRef,
   ContractSpaceAggregate,
-  PerSpacePlan,
 } from '@internal/migration-tools/aggregate';
+import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';

@@ -3,10 +3,8 @@ import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/tes
 import { createSqliteBuiltinCodecLookup } from '@internal/adapter-sqlite/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MongoContract } from '@internal/mongo-contract';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';

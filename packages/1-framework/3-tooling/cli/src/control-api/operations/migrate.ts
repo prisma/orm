@@ -16,20 +16,24 @@ import type {
   MigrationPlanOperation,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
+import type {
+  AggregateContractSpace,
+  AggregateMigrationEdgeRef,
+  ContractSpaceAggregate,
+} from '@internal/migration-tools/aggregate';
 import {
-  type AggregateContractSpace,
-  type AggregateMigrationEdgeRef,
   allStorageElementsExternal,
   buildFabricatedMigrationEdge,
-  type ContractSignatureRecordLike,
-  type ContractSpaceAggregate,
-  contractHashAtSignature,
   type PerSpacePlan,
   type ResolveRecordedPathOutcome,
   requireHeadRef,
   resolveRecordedPath,
   spacesInApplyOrder,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-planning';
+import {
+  type ContractSignatureRecordLike,
+  contractHashAtSignature,
+} from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';

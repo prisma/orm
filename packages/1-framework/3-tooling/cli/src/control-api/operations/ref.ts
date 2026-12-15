@@ -12,18 +12,18 @@ import {
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import {
+  advanceRef,
+  deleteRef,
+  readRefs,
+  validateRefValue,
+} from '@internal/migration-tools/ref-files';
+import {
   EMPTY_CONTRACT_REF,
   isReservedContractRef,
   parseContractRef,
 } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry } from '@internal/migration-tools/refs';
-import {
-  advanceRef,
-  deleteRef,
-  readRefs,
-  validateRefName,
-  validateRefValue,
-} from '@internal/migration-tools/refs';
+import { validateRefName } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';

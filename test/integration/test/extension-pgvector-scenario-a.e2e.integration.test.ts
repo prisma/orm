@@ -8,7 +8,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
-import { executeDbInit } from '@internal/cli/control-api';
+import { executeDbInit } from '@internal/cli/test';
 import { computeStorageHash } from '@internal/contract/hashing';
 import { type Contract, profileHash } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';

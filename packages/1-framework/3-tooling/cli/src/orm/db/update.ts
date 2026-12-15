@@ -5,9 +5,9 @@ import {
   migrationSubjectJson,
 } from '@internal/framework-components/control';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
-import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
+import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/migration-dirs';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
-import { advanceRef, readRefs } from '@internal/migration-tools/refs';
+import { advanceRef, readRefs } from '@internal/migration-tools/ref-files';
 import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';

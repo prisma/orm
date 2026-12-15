@@ -1,11 +1,9 @@
 import type { Contract } from '@internal/contract/types';
-import {
-  type AggregateContractSpace,
-  createAggregateContractSpace,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import type { Refs } from '@internal/migration-tools/refs';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type DatabasePosition,

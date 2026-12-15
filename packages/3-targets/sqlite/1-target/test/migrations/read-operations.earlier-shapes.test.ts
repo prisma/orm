@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { computeMigrationHash, verifyMigrationHash } from '@internal/migration-tools/hash';
-import { readMigrationPackage } from '@internal/migration-tools/io';
+import { computeMigrationHash } from '@internal/migration-tools/hash';
+import {
+  readMigrationPackage,
+  verifyMigrationHash,
+} from '@internal/migration-tools/migration-dirs';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { readSqliteOperations } from '../../src/core/migrations/read-operations';

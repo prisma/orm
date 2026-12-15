@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { executeDbUpdate } from '@internal/cli/control-api';
+import { executeDbUpdate } from '@internal/cli/test';
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,

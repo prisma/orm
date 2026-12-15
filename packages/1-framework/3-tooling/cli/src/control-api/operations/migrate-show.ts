@@ -4,16 +4,16 @@
 
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { ChangeStrategy } from '@internal/framework-components/control';
-import {
-  type AggregateContractSpace,
-  type ContractSpaceAggregate,
-  contractHashAtSignature,
-  spacesInApplyOrder,
+import type {
+  AggregateContractSpace,
+  ContractSpaceAggregate,
 } from '@internal/migration-tools/aggregate';
+import { spacesInApplyOrder } from '@internal/migration-tools/aggregate-planning';
+import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
+import { readRefs } from '@internal/migration-tools/ref-files';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
-import { readRefs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';

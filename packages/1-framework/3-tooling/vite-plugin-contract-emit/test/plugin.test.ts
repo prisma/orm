@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { disposeEmitQueue, executeContractEmit } from '@internal/cli/control-api';
+import { disposeEmitQueue, executeContractEmit } from '@internal/cli/contract-emit';
 import type { PrismaConfig } from '@internal/config-loader';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prismaVitePlugin } from '../src/plugin';

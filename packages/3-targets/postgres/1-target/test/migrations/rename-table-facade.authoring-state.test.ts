@@ -2,7 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import type { ControlStack } from '@internal/framework-components/control';
-import { buildMigrationArtifacts } from '@internal/migration-tools/migration';
+import { buildMigrationArtifacts } from '@internal/migration-tools/migration-files';
 import type { IndexInput, SqlStorage } from '@internal/sql-contract/types';
 import { computeIndexContentHash } from '@internal/sql-schema-ir/naming';
 import { describe, expect, it } from 'vitest';

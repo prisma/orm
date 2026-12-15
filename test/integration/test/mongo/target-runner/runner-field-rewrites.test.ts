@@ -4,7 +4,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { RawUpdateManyCommand } from '@internal/mongo-query-ast/execution';

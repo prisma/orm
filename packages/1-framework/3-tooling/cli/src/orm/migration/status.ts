@@ -9,11 +9,11 @@ import {
   databasePolicyDifferences,
   databasePolicyValueText,
 } from '@internal/framework-components/control';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
 import {
-  type AggregateContractSpace,
   type ContractSignatureRecordLike,
   contractHashAtSignature,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-verification';
 import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
 import type { ContractRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry, Refs } from '@internal/migration-tools/refs';

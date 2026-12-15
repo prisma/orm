@@ -1,8 +1,8 @@
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveContractRefToSnapshot } from '../../src/control-api/operations/contract-snapshot-resolution';
 import {

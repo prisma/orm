@@ -2,7 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import { type MigrationPackage, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-dirs';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';

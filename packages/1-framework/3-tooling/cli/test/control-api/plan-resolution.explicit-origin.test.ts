@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import type { Refs } from '@internal/migration-tools/refs';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { describe, expect, it } from 'vitest';
 import {
   resolveFromForPlan,

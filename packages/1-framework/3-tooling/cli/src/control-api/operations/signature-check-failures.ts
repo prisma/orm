@@ -1,4 +1,4 @@
-import type { ContractSignatureCheckResult } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureCheckResult } from '@internal/migration-tools/aggregate-verification';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';

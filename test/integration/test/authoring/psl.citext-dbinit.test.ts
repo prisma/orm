@@ -4,7 +4,8 @@
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import postgresAdapter from '@internal/adapter-postgres/control';
-import { createControlClient, enrichContract } from '@internal/cli/control-api';
+import { createControlClient } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import citext from '@internal/extension-citext/control';
