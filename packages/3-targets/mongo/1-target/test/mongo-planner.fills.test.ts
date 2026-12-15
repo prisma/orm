@@ -35,6 +35,14 @@ function users(
 const origin = users('from', {});
 const live = [schemaCollection('users')];
 
+const NOT_FILLED = (field: string) =>
+  `Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`;
+
+function warnings(result: ReturnType<typeof plan>) {
+  if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
+  return (result.warnings ?? []).map(({ kind, summary, why }) => ({ kind, summary, why }));
+}
+
 /** Each fill the plan writes: its label and the value it sets. */
 function fills(result: ReturnType<typeof plan>) {
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
@@ -57,12 +65,22 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
       price: { codecId: 'mongo/decimal128@1' },
       active: { codecId: 'mongo/bool@1' },
       tags: { codecId: 'mongo/string@1', many: true },
+      at: { codecId: 'mongo/date@1' },
+      day: { codecId: 'mongo/date-string@1' },
+      opens: { codecId: 'mongo/time-string@1' },
+      span: { codecId: 'mongo/duration-string@1' },
+      owner: { codecId: 'mongo/objectId@1' },
+      meta: { codecId: 'mongo/json@1' },
     };
 
     expect(fills(plan({ from: origin, to: users('to', types), schema: live }))).toEqual([
       {
         label: 'Fill field active in collection users where it is missing or null',
         set: { active: false },
+      },
+      {
+        label: 'Fill field at in collection users where it is missing or null',
+        set: { at: { $toDate: '1970-01-01T00:00:00.000Z' } },
       },
       {
         label: 'Fill field big in collection users where it is missing or null',
@@ -73,8 +91,24 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
         set: { count: 0 },
       },
       {
+        label: 'Fill field day in collection users where it is missing or null',
+        set: { day: { $toDate: '1970-01-01T00:00:00.000Z' } },
+      },
+      {
+        label: 'Fill field meta in collection users where it is missing or null',
+        set: { meta: { $literal: {} } },
+      },
+      {
         label: 'Fill field name in collection users where it is missing or null',
         set: { name: { $literal: '' } },
+      },
+      {
+        label: 'Fill field opens in collection users where it is missing or null',
+        set: { opens: { $literal: '00:00:00.000' } },
+      },
+      {
+        label: 'Fill field owner in collection users where it is missing or null',
+        set: { owner: { $toObjectId: '000000000000000000000000' } },
       },
       {
         label: 'Fill field price in collection users where it is missing or null',
@@ -85,9 +119,44 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
         set: { ratio: { $toDouble: 0 } },
       },
       {
+        label: 'Fill field span in collection users where it is missing or null',
+        set: { span: { $literal: 'PT0S' } },
+      },
+      {
         label: 'Fill field tags in collection users where it is missing or null',
         set: { tags: [] },
       },
+    ]);
+  });
+
+  it('shows the temporary value of a date, a calendar date, a time, a duration, an ObjectId and a Json field as the user writes them', () => {
+    const result = plan({
+      from: origin,
+      to: users('to', {
+        at: { codecId: 'mongo/date@1' },
+        day: { codecId: 'mongo/date-string@1' },
+        meta: { codecId: 'mongo/json@1' },
+        opens: { codecId: 'mongo/time-string@1' },
+        owner: { codecId: 'mongo/objectId@1' },
+        span: { codecId: 'mongo/duration-string@1' },
+      }),
+      schema: live,
+    });
+
+    expect(
+      result.kind === 'success'
+        ? result.temporaryValues.map(({ subject, value }) => [
+            subject.kind === 'field' ? subject.field : subject.kind,
+            value,
+          ])
+        : result,
+    ).toEqual([
+      ['at', '"1970-01-01T00:00:00.000Z"'],
+      ['day', '"1970-01-01"'],
+      ['meta', '{}'],
+      ['opens', '"00:00:00.000"'],
+      ['owner', '"000000000000000000000000"'],
+      ['span', '"PT0S"'],
     ]);
   });
 
@@ -133,7 +202,11 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
 
     expect([
       fills(
-        plan({ from: origin, to: users('to', { at: { codecId: 'mongo/date@1' } }), schema: live }),
+        plan({
+          from: origin,
+          to: users('to', { blob: { codecId: 'mongo/binary@1' } }),
+          schema: live,
+        }),
       ),
       fills(
         plan({
@@ -186,10 +259,100 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
     ]);
   });
 
-  it('gives a new required field under a unique index no temporary value, leaving it to the document check', () => {
+  it('gives a new required field under a unique index no temporary value, and warns that applying will stop', () => {
+    const result = plan({
+      from: origin,
+      to: users('to', { code: STRING }, ['code']),
+      schema: live,
+    });
+
+    expect({ fills: fills(result), warnings: warnings(result) }).toEqual({
+      fills: [],
+      warnings: [
+        {
+          kind: 'requiredFieldNotFilled',
+          summary: 'New required field "User.code" gets no value in the existing documents',
+          why: `A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it. ${NOT_FILLED('User.code')}`,
+        },
+      ],
+    });
+  });
+
+  it('warns for each new required field whose type has no temporary value, and for none an optional field made required or a --backfill gives a value', () => {
+    const backfill: ResolvedMigrationStatement = {
+      kind: 'backfill',
+      entity: 'field',
+      field: { namespaceId: NS, model: 'User', field: 'plan' },
+    };
+    const noTemporaryValue = (field: string) => ({
+      kind: 'requiredFieldNotFilled',
+      summary: `New required field "${field}" gets no value in the existing documents`,
+      why: `The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. ${NOT_FILLED(field)}`,
+    });
+
+    expect([
+      warnings(
+        plan({
+          from: origin,
+          to: users('to', {
+            blob: { codecId: 'mongo/binary@1' },
+            raw: { codecId: 'mongo/bson@1' },
+            embedding: { codecId: 'mongo/vector@1' },
+          }),
+          schema: live,
+        }),
+      ),
+      warnings(
+        plan({
+          from: users('from', { plan: { codecId: 'mongo/string@1', nullable: true } }),
+          to: users('to', { plan: STRING }),
+          schema: live,
+        }),
+      ),
+      warnings(
+        plan({
+          from: origin,
+          to: users('to', { plan: STRING }),
+          schema: live,
+          statements: [backfill],
+        }),
+      ),
+    ]).toEqual([
+      [
+        noTemporaryValue('User.blob'),
+        noTemporaryValue('User.embedding'),
+        noTemporaryValue('User.raw'),
+      ],
+      [],
+      [],
+    ]);
+  });
+
+  it('warns for a new required enum field', () => {
+    const withRole = (seed: string, fields: readonly string[]) =>
+      contract(
+        seed,
+        {
+          User: {
+            collection: 'users',
+            fields: ['_id', ...fields],
+            types: { _id: OBJECT_ID, role: { codecId: 'mongo/string@1', valueSet: 'Role' } },
+          },
+        },
+        { users: {} },
+        {},
+        { Role: { members: { Admin: 'admin', Member: 'member' } } },
+      );
+
     expect(
-      fills(plan({ from: origin, to: users('to', { code: STRING }, ['code']), schema: live })),
-    ).toEqual([]);
+      warnings(plan({ from: withRole('from', []), to: withRole('to', ['role']), schema: live })),
+    ).toEqual([
+      {
+        kind: 'requiredFieldNotFilled',
+        summary: 'New required field "User.role" gets no value in the existing documents',
+        why: `The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. ${NOT_FILLED('User.role')}`,
+      },
+    ]);
   });
 
   it('refuses a fill in a time-series collection, and in a collection another root model shares', () => {

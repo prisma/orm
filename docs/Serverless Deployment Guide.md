@@ -288,7 +288,7 @@ This guide does not ship worked examples or CI for non-Cloudflare runtimes. The 
 | Vercel Edge                | `process.env.DATABASE_URL` (per Vercel edge runtime conventions)      |
 | Bun edge                   | `process.env.DATABASE_URL` (Bun's Node-compat env shim)               |
 
-The Worker code shape is the same on all of them: module-scope `postgres = postgresServerless({...})`, per-request `await using db = await postgres.connect({ url: <sourced URL> })`. Hyperdrive is Cloudflare-specific; on other runtimes the URL points directly at the origin or at whatever pooler your platform exposes (RDS Proxy on Lambda, Vercel Postgres pooler, etc.).
+The Worker code shape is the same on all of them: module-scope `postgres = postgresServerless({...})`, per-request `await using db = await postgres.connect({ url: <sourced URL> })`. Hyperdrive is Cloudflare-specific; on other runtimes the URL points directly at the origin or at whatever pooler your platform exposes (RDS Proxy on Lambda, Vercel Postgres pooler, etc.). When the database takes a short-lived token in place of a password, such as RDS with IAM authentication, pass it as `connect({ url, password })`, where `url` has no password and `password` is a function that returns the token or a promise of it; pg calls it on every `connect()` when the server asks for a password. See [Logging in with a password or a token](../packages/3-targets/postgres/9-facade/README.md#logging-in-with-a-password-or-a-token).
 
 ## Migrations
 

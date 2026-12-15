@@ -49,8 +49,8 @@
 (not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
 (not exported) type PgEnumColumnDescriptor<Members extends readonly [string, ...string[]]> = ColumnTypeDescriptor<typeof PG_ENUM_CODEC_ID> & { readonly entityRef: { readonly entityKind: 'native_enum'; readonly entityName: string; readonly entity: PostgresNativeEnum<Members>; }; }
 (not exported) type PostgresBaseScaffold<Required extends RequiredCapabilities, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined> = Omit<ContractInput<SqlFamily, PostgresPack, Record<never, never>, Record<never, never>, Extensions>, 'adapter' | 'codecLookup' | 'createNamespace' | 'dataTypeLookup' | 'databaseTypes' | 'entities' | 'enums' | 'family' | 'foreignKeyDefaults' | 'models' | 'namespaces' | 'requiredCapabilities' | 'target'> & { readonly requiredCapabilities?: Required; readonly foreignKeyDefaults?: ForeignKeyDefaults; readonly codecLookup?: CodecLookupWithDescriptors; readonly dataTypeLookup?: DataTypeLookup; readonly entities?: readonly (ExtensionHandle | RlsEntityHandle)[]; }
-(not exported) type PostgresBindingFields = { readonly binding?: PostgresBinding; readonly url?: string; readonly pg?: Client | Pool; }
-(not exported) type PostgresBindingInput = { readonly binding: PostgresBinding; readonly url?: never; readonly pg?: never; } | { readonly pg: Client | Pool; readonly binding?: never; readonly url?: never; } | { readonly url: string; readonly binding?: never; readonly pg?: never; }
+(not exported) type PostgresBindingFields = { readonly binding?: PostgresBinding; readonly url?: string; readonly pg?: Client | Pool; readonly password?: PostgresPassword; }
+(not exported) type PostgresBindingInput = { readonly binding: PostgresBinding; readonly url?: never; readonly pg?: never; readonly password?: never; } | { readonly pg: Client | Pool; readonly binding?: never; readonly url?: never; readonly password?: never; } | { readonly url: string; readonly password?: PostgresPassword; readonly binding?: never; readonly pg?: never; }
 (not exported) type PostgresDefinition<Required extends RequiredCapabilities, DatabaseTypes extends DatabaseTypesConstraint, Models extends ModelsConstraint, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, Enums extends EnumsConstraint, Namespaces extends NamespacesConstraint, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint> = PostgresBaseScaffold<Required, Extensions, ForeignKeyDefaults> & { readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly enums?: Enums; readonly namespaces?: Namespaces; }
 (not exported) type PostgresDriverCursorOptions = NonNullable<PostgresDriverCreateOptions['cursor']>
 (not exported) type PostgresHelpers = ComposedAuthoringHelpers<typeof sqlFamilyPack, typeof postgresPackRef, undefined>
@@ -296,10 +296,6 @@
 ./runtime: interface Ea_PostgresBindingRules
 ./runtime: interface Ea_PostgresBindingRules, readonly required property extension: string
 ./runtime: interface Ea_PostgresBindingRules, readonly required property kinds: Readonly<Partial<Record<BindingKind, true>>>
-./runtime: interface PostgresBindingOptions
-./runtime: interface PostgresBindingOptions, readonly optional property binding?: PostgresBinding
-./runtime: interface PostgresBindingOptions, readonly optional property pg?: Client | Pool
-./runtime: interface PostgresBindingOptions, readonly optional property url?: string
 ./runtime: interface PostgresClient, required method connect(bindingInput?: PostgresBindingInput): Promise<Runtime>
 ./runtime: interface PostgresClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, PostgresStaticMembers<TContract>, PostgresRuntimeBoundMembers<TContract, TCollections>, PostgresLifecycleMembers
 ./runtime: interface PostgresCursorOptions
@@ -323,8 +319,10 @@
 ./runtime: interface PostgresTransactionOptions, readonly optional property isolationLevel?: PostgresIsolationLevel | undefined
 ./runtime: interface PostgresTransactionOptions, readonly optional property timeout?: null | number | undefined
 ./runtime: type NamespacedNativeEnums<TContract extends Contract> = { readonly [Ns in keyof TContract['storage']['namespaces']]: EnumEntriesToAccessors<ValueSetEntriesToEnumEntries<NamespaceValueSetEntries<TContract['storage']['namespaces'][Ns]>, DomainEnumNames<TContract, Ns>>>; }
-./runtime: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; } | { readonly kind: 'pgPool'; readonly pool: Pool; } | { readonly kind: 'url'; readonly url: string; }
+./runtime: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; } | { readonly kind: 'pgPool'; readonly pool: Pool; } | { readonly kind: 'url'; readonly url: string; readonly password?: PostgresPassword; }
+./runtime: type PostgresBindingOptions = { readonly binding?: PostgresBinding; readonly url?: string; readonly pg?: Client | Pool; readonly password?: never; } | { readonly url: string; readonly password?: PostgresPassword; readonly binding?: never; readonly pg?: never; }
 ./runtime: type PostgresOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = PostgresBindingOptions & PostgresOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; }
+./runtime: type PostgresPassword = (() => Promise<string> | string) | string
 ./runtime: type PostgresTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, R> = ((tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
 ./serverless: export BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./serverless: export IsolationLevel = postgresIsolationLevels from @prisma/orm-target-postgres/target/runtime
@@ -334,7 +332,7 @@
 ./serverless: export type PostgresFullTextMethods from @prisma/orm-target-postgres/target/full-text
 ./serverless: interface PostgresCursorOptions
 ./serverless: interface PostgresCursorOptions, readonly optional property batchSize?: number | undefined
-./serverless: interface PostgresServerlessClient, required method connect(binding: { readonly url: string; }): Promise<PostgresServerlessConnection<TContract, TCollections>>
+./serverless: interface PostgresServerlessClient, required method connect(binding: { readonly url: string; readonly password?: PostgresPassword; }): Promise<PostgresServerlessConnection<TContract, TCollections>>
 ./serverless: interface PostgresServerlessClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PostgresStaticMembers<TContract>
 ./serverless: interface PostgresServerlessConnection<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, PostgresStaticMembers<TContract>, PostgresRuntimeBoundMembers<TContract, TCollections>, PostgresLifecycleMembers
 ./serverless: interface PostgresServerlessOptionsBase extends PostgresExecutionOptions

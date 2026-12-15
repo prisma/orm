@@ -162,10 +162,14 @@ export interface SupabaseDb<
 
 type SupabaseBinding = Exclude<PostgresBinding, { readonly kind: 'pgClient' }>;
 
-type SupabaseBindingOptions = Omit<PostgresBindingOptions, 'binding' | 'pg'> & {
-  readonly binding?: SupabaseBinding;
-  readonly pg?: Pool;
-};
+type SupabaseBindingOptions =
+  | Extract<PostgresBindingOptions, { readonly url: string }>
+  | {
+      readonly binding?: SupabaseBinding;
+      readonly url?: string;
+      readonly pg?: Pool;
+      readonly password?: never;
+    };
 
 type JwtSecretOption = {
   readonly jwtSecret: string;

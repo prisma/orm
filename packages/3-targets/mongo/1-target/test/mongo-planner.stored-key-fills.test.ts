@@ -180,11 +180,28 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
     ]);
   });
 
-  it('fills nothing for a type with no temporary value, a value object field, or a field under a unique index, and does not warn', () => {
+  it('fills a date with the epoch, as at the top level', () => {
+    const result = plan({
+      from: users('from', { street: STRING }),
+      to: users('to', { street: STRING, at: DATE }),
+      schema: live,
+    });
+
+    expect({ calls: fillCalls(result), temporaryValues: temporaryValues(result) }).toEqual({
+      calls: [
+        'fillStoredKey({collection:"users",field:"addresses",path:"$[*].at",value:{$toDate:"1970-01-01T00:00:00.000Z"}})',
+      ],
+      temporaryValues: [
+        { operationIndex: 0, subject: addressSubject('at'), value: '"1970-01-01T00:00:00.000Z"' },
+      ],
+    });
+  });
+
+  it('fills nothing for a type with no temporary value, a value object field, or a field under a unique index, and warns that applying will stop', () => {
     const result = (from: ReturnType<typeof users>, to: ReturnType<typeof users>) =>
       plan({ from, to, schema: [schemaCollection('users', { unique: ['addresses.code'] })] });
     const outcomes = [
-      result(users('from', {}), users('to', { at: DATE })),
+      result(users('from', {}), users('to', { blob: { codecId: 'mongo/binary@1' } })),
       result(
         contract('from', usersHolding({}), { users: {} }, { Address: {}, Geo: { lat: STRING } }),
         contract(
@@ -200,17 +217,106 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       ),
     ];
 
+    const notFilled = (field: string, reason: string) => [
+      {
+        kind: 'requiredFieldNotFilled',
+        summary: `New required field "${field}" gets no value in the existing documents`,
+        why: `${reason} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+      },
+    ];
+    const noTemporaryValue =
+      'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.';
+
     expect(
       outcomes.map((outcome) => ({
         calls: fillCalls(outcome),
         temporaryValues: temporaryValues(outcome),
-        warnings: outcome.kind === 'success' ? (outcome.warnings ?? []) : outcome,
+        warnings:
+          outcome.kind === 'success'
+            ? (outcome.warnings ?? []).map(({ kind, summary, why }) => ({ kind, summary, why }))
+            : outcome,
       })),
     ).toEqual([
-      { calls: [], temporaryValues: [], warnings: [] },
-      { calls: [], temporaryValues: [], warnings: [] },
-      { calls: [], temporaryValues: [], warnings: [] },
+      { calls: [], temporaryValues: [], warnings: notFilled('Address.blob', noTemporaryValue) },
+      {
+        calls: [],
+        temporaryValues: [],
+        warnings: [
+          ...notFilled('User.geo', noTemporaryValue),
+          ...notFilled('Address.geo', noTemporaryValue),
+        ],
+      },
+      {
+        calls: [],
+        temporaryValues: [],
+        warnings: notFilled(
+          'Address.code',
+          'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+        ),
+      },
     ]);
+  });
+
+  it('warns for a new required field with no temporary value in a value object that contains itself', () => {
+    const navigation = (seed: string, item: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+        },
+        { users: {} },
+        { NavItem: { label: STRING, children: voField('NavItem', { many: true }), ...item } },
+      );
+    const result = plan({
+      from: navigation('from', {}),
+      to: navigation('to', { blob: { codecId: 'mongo/binary@1' } }),
+      schema: live,
+    });
+
+    expect(
+      result.kind === 'success'
+        ? (result.warnings ?? []).map(({ kind, summary }) => ({ kind, summary }))
+        : result,
+    ).toEqual([
+      {
+        kind: 'requiredFieldNotFilled',
+        summary: 'New required field "NavItem.blob" gets no value in the existing documents',
+      },
+    ]);
+  });
+
+  it('warns for that field when a new collection holding the value object comes before an existing one', () => {
+    const navigation = (seed: string, item: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          Article: {
+            collection: 'articles',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+          User: {
+            collection: 'users',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+        },
+        { articles: {}, users: {} },
+        { NavItem: { label: STRING, children: voField('NavItem', { many: true }), ...item } },
+      );
+    const result = plan({
+      from: navigation('from', {}),
+      to: navigation('to', { blob: { codecId: 'mongo/binary@1' } }),
+      schema: live,
+    });
+
+    expect(
+      result.kind === 'success' ? (result.warnings ?? []).map(({ summary }) => summary) : result,
+    ).toEqual(['New required field "NavItem.blob" gets no value in the existing documents']);
   });
 
   it('fills nothing for a field a rename gives its new name, and fills it in a new collection never', () => {

@@ -329,14 +329,37 @@ describe('migration new', () => {
     });
     await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_OTHER });
 
-    const run = await harness(project).run(['migration', 'new', '--json'], {
+    const run = await harness(project).run(['migration', 'new', '--name', 'catch_up', '--json'], {
       cwd: project.dir,
     });
 
     expect(run.exitCode).toBe(2);
     expect(run.json.at(-1)).toMatchObject({
       kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+          summary: `The \`db\` ref points at contract \`${HASH_OTHER}\`, which is not present in your migration graph`,
+          meta: {
+            refName: 'db',
+            resolvedHash: HASH_OTHER,
+            historyEndDirectories: ['20260101T0000_initial'],
+          },
+        },
+        nextActions: [
+          {
+            kind: 'run-command',
+            label: 'Write a migration to the emitted contract',
+            command: 'prisma-test migration new --from 20260101T0000_initial --name=catch_up',
+          },
+          {
+            kind: 'run-command',
+            label: 'Then bring the development database and the db ref to the emitted contract',
+            command: 'prisma-test db update --advance-ref db --db <url>',
+          },
+        ],
+      },
     });
   });
 
