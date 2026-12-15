@@ -34,7 +34,7 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
-import { temporaryValueOf } from './mongo-field-fills';
+import { requiredFieldNotFilledWarning, temporaryValueOf } from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
 import { changeInContractSource } from './mongo-plan-text';
 import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
@@ -404,11 +404,15 @@ function plannedRewriteOf(fill: PlannedFill, contract: MongoContract): PlannedRe
 }
 
 /**
- * The fills of keys inside fields' values a plan makes. A field of a value object or an embedded model that both contracts have is filled when the destination makes it required and the origin lacks it or makes it optional. A backfill statement fills it with a value the user writes in `migration.ts`. Without one, a new field whose type has a temporary value gets it, unless a unique index covers it at one of its places; any other, and a field that was optional, is left to the validator change's document check, as at the top level. Each fill acts at every place the destination's documents hold the type, nested or in lists, as the destination names them, and has the refusals of every rewrite. With no origin contract, nothing is known to have changed.
+ * The fills of keys inside fields' values a plan makes. A field of a value object or an embedded model that both contracts have is filled when the destination makes it required and the origin lacks it or makes it optional. A backfill statement fills it with a value the user writes in `migration.ts`. Without one, a new field whose type has a temporary value gets it, unless a unique index covers it at one of its places; such a field, and one whose type has none, gets a warning, and is left with a field that was optional to the validator change's document check, as at the top level. Each fill acts at every place the destination's documents hold the type, nested or in lists, as the destination names them, and has the refusals of every rewrite. With no origin contract, nothing is known to have changed.
  */
-export function planStoredKeyFills(
-  input: StoredKeyFillInput,
-): Result<readonly StoredKeyFill[], readonly MigrationPlannerConflict[]> {
+export function planStoredKeyFills(input: StoredKeyFillInput): Result<
+  {
+    readonly fills: readonly StoredKeyFill[];
+    readonly warnings: readonly MigrationPlannerConflict[];
+  },
+  readonly MigrationPlannerConflict[]
+> {
   const { fromContract, contract } = input;
   const required =
     fromContract === null
@@ -427,16 +431,30 @@ export function planStoredKeyFills(
         refusedStatement: statement,
       }),
     );
-  if (fromContract === null) return conflicts.length > 0 ? notOk(conflicts) : ok([]);
+  if (fromContract === null) {
+    return conflicts.length > 0 ? notOk(conflicts) : ok({ fills: [], warnings: [] });
+  }
   const contracts = { fromContract, contract };
   const placesOf = storedPlacesOf(contract);
+  const holdsDocuments = (place: StoredPlace) =>
+    input.schema.collection(place.collection) !== undefined &&
+    collectionControlPolicy(contract, place.collection) === 'managed';
   const fills: StoredKeyFill[] = [];
+  const warnings: MigrationPlannerConflict[] = [];
   for (const each of required) {
     const temporary =
       each.statement === undefined && each.isNew
         ? temporaryValueOf(each.field, input.lookups)
         : undefined;
-    if (each.statement === undefined && temporary === undefined) continue;
+    if (each.statement === undefined && temporary === undefined) {
+      const places = each.isNew ? placesOf(each.type) : undefined;
+      if (places?.ok === true && places.value.some(holdsDocuments)) {
+        warnings.push(
+          requiredFieldNotFilledWarning(statementText(each, contract), 'noTemporaryValue'),
+        );
+      }
+      continue;
+    }
     const places = placesOf(each.type);
     if (!places.ok) {
       conflicts.push(unlistedRefusal(each, places.failure, contracts));
@@ -446,6 +464,11 @@ export function planStoredKeyFills(
       temporary !== undefined &&
       places.value.some((place) => underUniqueIndex(input.destination, place, each.key))
     ) {
+      if (places.value.some(holdsDocuments)) {
+        warnings.push(
+          requiredFieldNotFilledWarning(statementText(each, contract), 'underUniqueIndex'),
+        );
+      }
       continue;
     }
     const planned = fillPlaces(each, places.value, input, contracts);
@@ -480,7 +503,7 @@ export function planStoredKeyFills(
       });
     }
   }
-  return conflicts.length > 0 ? notOk(conflicts) : ok(fills);
+  return conflicts.length > 0 ? notOk(conflicts) : ok({ fills, warnings });
 }
 
 /** A field of a value object or an embedded model at one place documents hold it. */

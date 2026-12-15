@@ -180,11 +180,28 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
     ]);
   });
 
-  it('fills nothing for a type with no temporary value, a value object field, or a field under a unique index, and does not warn', () => {
+  it('fills a date with the epoch, as at the top level', () => {
+    const result = plan({
+      from: users('from', { street: STRING }),
+      to: users('to', { street: STRING, at: DATE }),
+      schema: live,
+    });
+
+    expect({ calls: fillCalls(result), temporaryValues: temporaryValues(result) }).toEqual({
+      calls: [
+        'fillStoredKey({collection:"users",field:"addresses",path:"$[*].at",value:{$toDate:"1970-01-01T00:00:00.000Z"}})',
+      ],
+      temporaryValues: [
+        { operationIndex: 0, subject: addressSubject('at'), value: '"1970-01-01T00:00:00.000Z"' },
+      ],
+    });
+  });
+
+  it('fills nothing for a type with no temporary value, a value object field, or a field under a unique index, and warns that applying will stop', () => {
     const result = (from: ReturnType<typeof users>, to: ReturnType<typeof users>) =>
       plan({ from, to, schema: [schemaCollection('users', { unique: ['addresses.code'] })] });
     const outcomes = [
-      result(users('from', {}), users('to', { at: DATE })),
+      result(users('from', {}), users('to', { blob: { codecId: 'mongo/binary@1' } })),
       result(
         contract('from', usersHolding({}), { users: {} }, { Address: {}, Geo: { lat: STRING } }),
         contract(
@@ -200,16 +217,42 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       ),
     ];
 
+    const notFilled = (field: string, reason: string) => [
+      {
+        kind: 'requiredFieldNotFilled',
+        summary: `New required field "${field}" gets no value in the existing documents`,
+        why: `${reason} The documents already in the collection will not have the field, so applying the migration stops if there are any. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+      },
+    ];
+    const noTemporaryValue = 'The plan has no temporary value for its type.';
+
     expect(
       outcomes.map((outcome) => ({
         calls: fillCalls(outcome),
         temporaryValues: temporaryValues(outcome),
-        warnings: outcome.kind === 'success' ? (outcome.warnings ?? []) : outcome,
+        warnings:
+          outcome.kind === 'success'
+            ? (outcome.warnings ?? []).map(({ kind, summary, why }) => ({ kind, summary, why }))
+            : outcome,
       })),
     ).toEqual([
-      { calls: [], temporaryValues: [], warnings: [] },
-      { calls: [], temporaryValues: [], warnings: [] },
-      { calls: [], temporaryValues: [], warnings: [] },
+      { calls: [], temporaryValues: [], warnings: notFilled('Address.blob', noTemporaryValue) },
+      {
+        calls: [],
+        temporaryValues: [],
+        warnings: [
+          ...notFilled('User.geo', noTemporaryValue),
+          ...notFilled('Address.geo', noTemporaryValue),
+        ],
+      },
+      {
+        calls: [],
+        temporaryValues: [],
+        warnings: notFilled(
+          'Address.code',
+          'A unique index covers it, and one temporary value in every document would break the index.',
+        ),
+      },
     ]);
   });
 

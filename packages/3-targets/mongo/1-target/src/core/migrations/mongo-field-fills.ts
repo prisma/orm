@@ -51,6 +51,27 @@ export interface FieldFill {
   readonly variant: SelectedVariant | undefined;
 }
 
+/** Why the plan writes no temporary value into a new required field. */
+export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex';
+
+const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
+  noTemporaryValue: 'The plan has no temporary value for its type.',
+  underUniqueIndex:
+    'A unique index covers it, and one temporary value in every document would break the index.',
+};
+
+/** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored. */
+export function requiredFieldNotFilledWarning(
+  field: string,
+  reason: NotFilledReason,
+): MigrationPlannerConflict {
+  return {
+    kind: 'requiredFieldNotFilled',
+    summary: `New required field "${field}" gets no value in the existing documents`,
+    why: `${NOT_FILLED_REASONS[reason]} The documents already in the collection will not have the field, so applying the migration stops if there are any. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+  };
+}
+
 /** The temporary value of a field's type: an empty list for any list, and for a scalar the one its codec declares. A value object, an enum or a dictionary has none. */
 export function temporaryValueOf(
   field: ContractField | ContractValueObjectField,
@@ -154,15 +175,25 @@ function newDiscriminatorRefusal(
 /**
  * Each required field of the destination that is new on a collection the plan keeps, with the
  * temporary value its type declares, unless a `--backfill` statement names it. A field whose type
- * declares none, or that a unique index covers, is left to the validator change's document check,
- * and so is a new discriminator, since a temporary value would leave every document matched by no
- * variant; when the documents hold their variants in an old discriminator the plan removes, the
- * plan is refused instead, offering its rename.
+ * declares none, or that a unique index covers, gets a warning and is left to the validator
+ * change's document check, and so is a new discriminator, without one, since a temporary value
+ * would leave every document matched by no variant; when the documents hold their variants in an
+ * old discriminator the plan removes, the plan is refused instead, offering its rename.
  */
 export function planFieldFills(
   input: FillInput,
-): Result<readonly FieldFill[], readonly MigrationPlannerConflict[]> {
+): Result<
+  { readonly fills: readonly FieldFill[]; readonly warnings: readonly MigrationPlannerConflict[] },
+  readonly MigrationPlannerConflict[]
+> {
   const refusals: MigrationPlannerConflict[] = [];
+  const warnings: MigrationPlannerConflict[] = [];
+  const notFilled = (coordinate: FieldCoordinate, reason: NotFilledReason): FieldFill[] => {
+    warnings.push(
+      requiredFieldNotFilledWarning(fieldStatementText(input.contract, coordinate), reason),
+    );
+    return [];
+  };
   const fills = modelCoordinates(input.contract).flatMap((model) => {
     const definition = modelAt(input.contract, model);
     const collection = collectionOfModel(input.contract.domain, model);
@@ -190,9 +221,11 @@ export function planFieldFills(
           if (refusal !== undefined) refusals.push(refusal);
           return [];
         }
-        if (underUniqueIndex(input.destination, collection, storedName)) return [];
+        if (underUniqueIndex(input.destination, collection, storedName)) {
+          return notFilled(coordinate, 'underUniqueIndex');
+        }
         const value = temporaryValueOf(contractField, input.lookups);
-        if (value === undefined) return [];
+        if (value === undefined) return notFilled(coordinate, 'noTemporaryValue');
         const variant = selectedVariantOf(input.contract.domain, model);
         return [
           {
@@ -209,5 +242,5 @@ export function planFieldFills(
         ];
       });
   });
-  return refusals.length > 0 ? notOk(refusals) : ok(fills);
+  return refusals.length > 0 ? notOk(refusals) : ok({ fills, warnings });
 }
