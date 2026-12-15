@@ -77,7 +77,7 @@ Rename each name below where the project imports or uses it, outside `node_modul
 | `ContractSignatureOperations` | `PrismaCollectionOperations` | `@prisma/orm-family-mongo/family`, `@prisma/orm-family-mongo/family/control-adapter` |
 | `signatureOps` (property of `MongoRunnerDependencies`) | `prismaCollectionOps` | the same paths |
 | `errorPrismaTablesFromEarlierRelease` | `errorPrismaTablesAtEarlierContract` | `@prisma/orm-family-sql/family/control` |
-| `'earlier-release'` (a `kind` of `ContractSignatureReadResult`) | `'earlier-contract'` | `@prisma/orm-family-sql/relational-core`, `/relational-core/ast` and `/runtime` |
+| `'earlier-release'` (a `kind` of `ContractSignatureReadResult`) | `'earlier-contract'` | `@prisma/orm-family-sql/relational-core` and `/relational-core/ast` |
 
 `'_prisma'`, the space's id, does not change. Code that calls `MongoMigrationPlanner`'s `plan` must pass its new required option `spaceId`, the contract space the plan is for: `'app'` for the application's, which is what it planned for when `spaceId` was left out.
 

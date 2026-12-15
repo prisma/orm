@@ -7,10 +7,10 @@
  */
 
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { type AnyExpression, ColumnRef, FunctionCallExpr } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import type { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, it } from 'vitest';
 import type { Expression } from '../../src/expression';

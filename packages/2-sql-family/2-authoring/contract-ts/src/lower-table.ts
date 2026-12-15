@@ -2,20 +2,20 @@ import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import { type ControlPolicy, effectiveControlPolicy } from '@internal/contract/types';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import { lowerAuthoredCheck } from '@internal/sql-contract/authored-check-naming';
-import { materializeForeignKeysAndIndexes } from '@internal/sql-contract/foreign-key-materialization';
-import { type AuthoredIndexInput, lowerAuthoredIndex } from '@internal/sql-contract/index-naming';
-import type { IndexTypeRegistry } from '@internal/sql-contract/index-types';
+import type { IndexTypeRegistry } from '@internal/sql-contract/family-wiring';
+import {
+  type AuthoredIndexInput,
+  lowerAuthoredIndex,
+  materializeForeignKeysAndIndexes,
+} from '@internal/sql-contract/family-wiring';
 import {
   CheckConstraint,
   Index,
   type StorageColumn,
   type StorageTableInput,
 } from '@internal/sql-contract/types';
-import {
-  CHECK_KINDS,
-  composeCheckWirePrefix,
-  derivedCheckPrefixes,
-} from '@internal/sql-schema-ir/naming';
+import { derivedCheckPrefixes } from '@internal/sql-schema-ir/family-wiring';
+import { CHECK_KINDS, composeCheckWirePrefix } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { CheckNode, IndexNode } from './contract-definition';

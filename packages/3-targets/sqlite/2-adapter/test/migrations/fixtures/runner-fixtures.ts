@@ -6,10 +6,8 @@ import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import sqliteDriverDescriptor, {
   SqliteControlDriver as DriverSqliteControlDriver,
 } from '@internal/driver-sqlite/control';
-import sqlFamilyDescriptor, {
-  createMigrationPlan,
-  type SqlMigrationPlanOperation,
-} from '@internal/family-sql/control';
+import sqlFamilyDescriptor, { type SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,

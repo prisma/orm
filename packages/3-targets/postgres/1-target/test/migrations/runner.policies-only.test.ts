@@ -1,9 +1,6 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,

@@ -8,11 +8,11 @@ import postgresControlDriver, {
 } from '@internal/driver-postgres/control';
 import sqliteDriver from '@internal/driver-sqlite/control';
 import sql, {
-  INIT_ADDITIVE_POLICY,
   type SqlMigrationPlanner,
   type SqlMigrationRunner,
   type SqlPlanTargetDetails,
 } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,

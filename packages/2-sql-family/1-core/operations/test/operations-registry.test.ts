@@ -3,7 +3,7 @@ import {
   createSqlOperationRegistry,
   reservedQueryOperationNames,
   type SqlOperationDescriptor,
-} from '../src/index';
+} from '../src/sql-operations';
 
 const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
 

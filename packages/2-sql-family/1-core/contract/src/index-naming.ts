@@ -3,10 +3,10 @@ import type {
   AuthoringWarningSink,
 } from '@internal/framework-components/authoring';
 import { flushAuthoringWarnings } from '@internal/framework-components/authoring';
+import { defaultIndexName } from '@internal/sql-schema-ir/family-wiring';
 import {
   assertWireNamePrefixLength,
   computeIndexContentHash,
-  defaultIndexName,
 } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import { type IndexTypeRegistry, rendersIndexBody } from './index-types';

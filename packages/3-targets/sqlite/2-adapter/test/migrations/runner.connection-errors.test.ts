@@ -1,4 +1,4 @@
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { SqlConnectionError } from '@internal/sql-errors';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';

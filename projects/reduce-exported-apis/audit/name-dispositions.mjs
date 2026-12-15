@@ -235,3 +235,11 @@ export const nameOverrides = {
  * It passes the names on, so a name an application, a generated file or a document imports through it counts for the name, as a facade's forwarded path does. Counting the re-export itself as a use would keep every name of the path whatever its users, which is what this slice exists to judge.
  */
 export const wholesaleReexportKeeps = false;
+
+/** The one unpublished subpath per workspace package that holds a package's names only its sibling workspace packages import, where the package uses that form rather than one subpath named for each module. */
+export const siblingSubpaths = { '@prisma/orm-family-sql': 'family-wiring' };
+
+/** Names that leave the package's fallback subpath for one named for their module: a module that code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
+export const siblingSubpathOfName = {
+  '@prisma/orm-family-sql/contract/required-capabilities#describeRefusedValue': 'refused-value',
+};

@@ -28,13 +28,14 @@ import type {
   TypeLookups,
 } from '@internal/framework-components/codec';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { discriminatorValueSet } from '@internal/sql-contract/check-expressions';
+import { sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
 import {
   type CheckExpressionRenderer,
-  discriminatorValueSet,
-} from '@internal/sql-contract/check-expressions';
-import { sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
+  type IndexTypeRegistry,
+  indexTypeRegistryOf,
+} from '@internal/sql-contract/family-wiring';
 import { validateIndexTypes } from '@internal/sql-contract/index-type-validation';
-import { type IndexTypeRegistry, indexTypeRegistryOf } from '@internal/sql-contract/index-types';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   CheckConstraint,

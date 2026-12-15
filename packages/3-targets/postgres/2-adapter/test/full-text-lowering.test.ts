@@ -1,10 +1,7 @@
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { ColumnRef } from '@internal/sql-relational-core/ast';
-import {
-  createRawSql,
-  type Expression,
-  type ScopeField,
-} from '@internal/sql-relational-core/expression';
+import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import { createRawSql } from '@internal/sql-relational-core/family-wiring';
 import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';

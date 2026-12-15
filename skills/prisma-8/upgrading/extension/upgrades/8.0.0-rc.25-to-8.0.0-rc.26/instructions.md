@@ -352,6 +352,8 @@ changes:
   - id: extension-middleware-handles-later-activities
     summary: |
       A middleware's hooks can now receive an activity, an ended result or a value of a kind a later 8.x release adds. `Activity` and `ActivityEndedResult` gain a member whose `kind` is a `FutureCase`, and `ActivityContext.mode` and `.scope`, `TransactionEnded.outcome`, `StatementEnded.outcome` and `.source`, `ClientActivityEnded.outcome` and `.source` and `ActivityFinalizedResult.outcome` accept any string beside their named values. Where a middleware checks every kind or value, with a `switch` or a `never` assignment, give it a branch for the rest, and act there as for a value it does not know: for example, cache nothing or pass the activity on. A middleware that narrows away `'statement'` and `'transaction'` and then reads a client activity's `contentHash` must instead check that the kind is a client kind, whose name always contains a hyphen (such as `orm-call`). `FutureCase` (from `@prisma/orm-framework/utils/types`) only stands for a later kind in the type, and no code can write it; at run time a later kind arrives under its own name, so check for the kinds the middleware knows. Likewise `StatementActivity.returns` accepts any string beside `'rows'` and `'stats'`, and `StatementEnded` gains a member whose `returns` is a `FutureCase`: read `rowCount` after `returns === 'rows'` and `stats` after `returns === 'stats'`, not in an `else` branch.
+
+      Prisma 8.0 publishes `ClientActivityEnded`, `TransactionActivity` and `TransactionEnded` on `@prisma/orm-framework/components/runtime` only; `@prisma/orm-family-sql/runtime` no longer re-exports them.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -811,6 +813,8 @@ Some names were also renamed, because "internal" says "not for you" while every 
 | `SupabaseInternalDb` from `@prisma/orm-extension-supabase/runtime` | `SupabaseSchemasDb` |
 | `SupabaseExtensionContract` from `@prisma/orm-extension-supabase/runtime` | `SupabaseSchemasContract` |
 
+Prisma 8.0 no longer publishes `SqlRuntimeParamRefMutator`: only the SQL runtime uses it.
+
 An `InvariantError` from this release has only the new field, and its `name` is `'InvariantError'`, so a check for `isPrismaInternalError` or for `error.name === 'InternalError'` no longer recognises it. To recognise it, call `isInvariantError(error)`.
 
 #### Run the scripts
@@ -1037,6 +1041,8 @@ The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm
 | `VerifyMarkerOption` | `VerifyContractSignatureOption` |
 | `withMarkerLock` | `withSignatureLock` |
 | `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
+
+Prisma 8.0 no longer publishes `ContractSignatureRow`, so the script leaves an import of `ContractMarkerRow` and lists it. Delete the import, and pass the row you read to `parseContractSignatureRow`, which takes `unknown`, so the row needs no type.
 
 The client option `verifyMarker` is now `verifyContractSignature`, and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`. The option turns on or off the check the client makes, on its first use of the database, of the database's contract signature against the contract the application carries. It is not named `verifySignature`, because beside options such as `jwtSecret` on `supabase()` that would read as checking a cryptographic signature.
 

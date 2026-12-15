@@ -549,23 +549,41 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'types',
             'value-set-derivation-hook',
           ],
+          unpublished: {
+            'refused-value':
+              'only other packages of the SQL family import it, from code an init entrypoint loads, so it stays off the wide `family-wiring` module',
+            'authored-check-naming': 'only other packages of the SQL family import it',
+            factories: 'only tests import it',
+            'index-type-validation': 'only other packages of the SQL family import it',
+            validators: 'only other packages of the SQL family import it',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/1-core/errors',
           name: '@internal/sql-errors',
           entry: 'errors',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/2-sql-family/1-core/operations',
           name: '@internal/sql-operations',
           entry: 'operations',
           subpaths: ['.'],
+          unpublished: {
+            'query-operation-settlement': 'only other packages of the SQL family import it',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/1-core/schema-ir',
           name: '@internal/sql-schema-ir',
           entry: 'schema-ir',
           subpaths: ['naming', 'types'],
+          unpublished: {
+            '.': 'nothing imports it: its names are on the `naming` and `types` subpaths',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-prisma7',
@@ -578,12 +596,23 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-contract-psl',
           entry: 'contract-psl',
           subpaths: ['map-names', 'provider'],
+          unpublished: {
+            '.': 'only tests import it',
+            'attribute-specs': 'only other packages of the SQL family import it',
+            'default-table-name': 'only other packages of the SQL family import it',
+            diagnostics: 'only other packages of the SQL family import it',
+            resolution: 'only other packages of the SQL family import it',
+            'sources-given-no-capabilities': 'only other packages of the SQL family import it',
+          },
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-ts',
           name: '@internal/sql-contract-ts',
           entry: 'contract-ts',
           subpaths: ['config-types', 'contract-builder'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         // Bundled, not published: the family's control descriptor is the one
         // importer, and it lives in this shell.
@@ -592,6 +621,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-contract-emitter',
           entry: 'contract-emitter',
           published: false,
+          subpaths: [],
+          unpublished: {
+            '.': "the family's control descriptor, in this shell, is its one importer",
+          },
         },
         {
           dir: 'packages/2-sql-family/4-lanes/relational-core',
@@ -611,14 +644,30 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'query-operations',
             'types',
           ],
+          unpublished: {
+            functions: 'only other packages of the SQL family import it',
+            middleware: 'only other packages of the SQL family import it',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/4-lanes/sql-builder',
           name: '@internal/sql-builder',
           entry: 'builder',
           subpaths: ['runtime', 'types'],
+          unpublished: {
+            '.': 'only tests import it',
+          },
         },
-        { dir: 'packages/2-sql-family/5-runtime', name: '@internal/sql-runtime', entry: 'runtime' },
+        {
+          dir: 'packages/2-sql-family/5-runtime',
+          name: '@internal/sql-runtime',
+          entry: 'runtime',
+          subpaths: ['.'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
+        },
         {
           dir: 'packages/2-sql-family/9-family',
           name: '@internal/family-sql',
@@ -644,6 +693,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/3-extensions/sql-orm-client',
           name: '@internal/sql-orm-client',
           entry: 'orm-client',
+          subpaths: ['.'],
         },
       ],
     },

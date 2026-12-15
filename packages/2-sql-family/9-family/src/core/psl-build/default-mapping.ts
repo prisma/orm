@@ -5,7 +5,7 @@ import {
   writeTypedLiteral,
 } from '@internal/framework-components/authoring';
 import type { CodecDescriptor } from '@internal/framework-components/codec';
-import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';

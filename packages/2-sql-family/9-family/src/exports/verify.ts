@@ -1,1 +1,1 @@
-export { type ContractSignatureRow, parseContractSignatureRow } from '../core/verify';
+export { parseContractSignatureRow } from '../core/verify';

@@ -16,8 +16,8 @@ import {
   SelectAst,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
 import { isExpression } from '@internal/sql-relational-core/expression';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';

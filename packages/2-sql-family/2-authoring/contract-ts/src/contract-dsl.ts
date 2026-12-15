@@ -20,7 +20,8 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { readSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
+import { readSqlExpression } from '@internal/sql-contract/family-wiring';
+import type { SqlExpression } from '@internal/sql-contract/sql-expression';
 import type {
   AuthoredStorageTypeInstance,
   ReferentialAction,

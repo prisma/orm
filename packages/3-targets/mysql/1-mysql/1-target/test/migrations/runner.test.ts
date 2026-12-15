@@ -1,5 +1,5 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
-import { createMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';

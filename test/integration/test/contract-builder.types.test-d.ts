@@ -14,13 +14,13 @@ import type { ResultType } from '@internal/framework-components/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import {
   autoincrement,
-  defineContract,
   enumType,
   field,
   member,
   model,
   rel,
 } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { createStubAdapter, createTestContext } from '@internal/sql-runtime/test/utils';
 import type { JsonValue } from '@internal/target-postgres/codec-types';

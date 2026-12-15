@@ -120,7 +120,7 @@ changes:
   - id: psl-and-numeral-helpers-live-in-relational-core
     summary: |
       `escapePslString`, `isNumeralText`, `isNonFiniteText` and `numeralText` moved from
-      `@internal/framework-components/codec` to `@internal/sql-relational-core/ast`.
+      `@prisma/orm-framework/components/codec` to `@prisma/orm-family-sql/relational-core/ast`.
 
       Prisma 8.0 no longer publishes `isNumeralText`: build `createNumberClassifier` from `@prisma/orm-framework/components/codec` with no integer steps, `largerWhole` and `fraction` of `form: 'text'` and no `words`, and test whether it returns a value. A classifier built from a target's number types is not a numeral test, because it refuses numbers no type of the target holds. The step's body has the code.
     detection:
@@ -198,8 +198,8 @@ changes:
       PostgreSQL list decoding now parses array frames in the target and passes raw string elements to the scalar element codec; custom PostgreSQL codecs used in lists must accept those raw element spellings.
   - id: query-operation-types-move-to-the-postgres-target
     summary: |
-      `QueryOperationTypes` moves from `@internal/adapter-postgres/operation-types` to
-      `@internal/target-postgres/operation-types`. The adapter subpath is gone, with no
+      `QueryOperationTypes` moves from the PostgreSQL adapter to
+      `@prisma/orm-target-postgres/target/operation-types`. The adapter subpath is gone, with no
       compatibility re-export.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -213,7 +213,7 @@ changes:
       `'equality' | 'order'`.
   - id: sql-lowering-spec-drops-strategy
     summary: |
-      `SqlLoweringSpec` from `@internal/sql-operations` no longer has a `strategy` field.
+      `SqlLoweringSpec` from `@prisma/orm-family-sql/operations` no longer has a `strategy` field.
       Remove `strategy: 'infix'` and `strategy: 'function'` from every operation descriptor's
       `lowering` object; `template` alone describes the lowering.
     detection:
@@ -348,10 +348,10 @@ Rewrite every `.defaultSql('<expression>')` call by its expression:
 
 | Call | Replacement | Import |
 | --- | --- | --- |
-| `.defaultSql('now()')` | `.default(now())` | `now` from `@internal/sql-contract-ts/contract-builder` |
-| `.defaultSql('autoincrement()')` | `.default(autoincrement())` | `autoincrement` from `@internal/sql-contract-ts/contract-builder` |
-| `.defaultSql('gen_random_uuid()')` | `` .default(sql`gen_random_uuid()`) `` | `sql` from `@internal/sql-contract-ts/contract-builder` |
-| `.defaultSql('<anything else>')` | `` .default(sql`<anything else>`) `` | `sql` from `@internal/sql-contract-ts/contract-builder` |
+| `.defaultSql('now()')` | `.default(now())` | `now` from `@prisma/orm-family-sql/contract-ts/contract-builder` |
+| `.defaultSql('autoincrement()')` | `.default(autoincrement())` | `autoincrement` from `@prisma/orm-family-sql/contract-ts/contract-builder` |
+| `.defaultSql('gen_random_uuid()')` | `` .default(sql`gen_random_uuid()`) `` | `sql` from `@prisma/orm-family-sql/contract-ts/contract-builder` |
+| `.defaultSql('<anything else>')` | `` .default(sql`<anything else>`) `` | `sql` from `@prisma/orm-family-sql/contract-ts/contract-builder` |
 
 There is no named helper for other database functions, so they use the `sql` tag, as `gen_random_uuid()` does above. `` sql`now()` `` and `` sql`autoincrement()` `` are refused in the TypeScript `sql` tag as they are in PSL, so those two must use the named form.
 
@@ -396,8 +396,8 @@ A pack that introduces a database type of its own declares each type with `dataT
 
 ```ts
 // data-types.ts
-import { type DataType, dataType } from '@internal/framework-components/codec';
-import { pgText } from '@internal/target-postgres/data-types';
+import { type DataType, dataType } from '@prisma/orm-framework/components/codec';
+import { pgText } from '@prisma/orm-target-postgres/target/data-types';
 
 export const postgisGeometry: DataType = dataType('postgis/geometry', {
   casts: { [pgText.id]: (value) => value },
@@ -522,7 +522,7 @@ const classifyPostgresNumber = createNumberClassifier({
 });
 ```
 
-`createNumberClassifier`, `signedRange`, `parseJsonBody` and `printJsonBody` come from `@internal/sql-relational-core/ast`, so targets share one digit classifier and one JSON reader.
+`createNumberClassifier`, `signedRange`, `parseJsonBody` and `printJsonBody` come from `@prisma/orm-family-sql/relational-core/ast`, so targets share one digit classifier and one JSON reader.
 
 One tag names no data type: `sql` takes an expression in the database's language and lowers its own body. A **lowering entry** sits in the same map under a reserved key, because it has no type id to be keyed by:
 
@@ -536,7 +536,7 @@ export function createPostgresDataTypeEntries(): Readonly<Record<string, Authori
 }
 ```
 
-`loweringEntryKey`, `isLoweringEntryKey` and `isDataTypeLoweringEntry` are exported from `@internal/framework-components/authoring`; `isDataTypeLoweringEntry` is the only place the discriminating key is named, so narrow with it before reaching for `lower`.
+`loweringEntryKey`, `isLoweringEntryKey` and `isDataTypeLoweringEntry` are exported from `@prisma/orm-framework/components/authoring`; `isDataTypeLoweringEntry` is the only place the discriminating key is named, so narrow with it before reaching for `lower`.
 
 These surfaces are gone, with no replacement beyond the above: `ControlMutationDefaults.defaultLiteralTagRegistry`, the `ControlDefaultLiteralTagEntry` and `ControlDefaultLiteralTagRegistry` types, `literalTypes` on codec descriptors, and the framework's literal-types exports (`LiteralTypeName`, `LiteralTypeDeclaration`, `integerLiteralTypesUpTo`, `jsonDefaultLiteralTagEntry`, `isDefaultLiteralTagLoweringEntry`).
 
@@ -544,7 +544,7 @@ Assembly refuses two entries claiming one tag or one plain form with `CONTRACT.D
 
 ## `map-default-takes-data-types`
 
-`mapDefault` (`@internal/family-sql/psl-infer`) classifies the stored value with the same rules a written value uses, confirms the column's type takes it, prints it with the classified type's authoring entry, and reads the text straight back. `DefaultMappingOptions` lost `literalTypes` and gained:
+`mapDefault` (`@prisma/orm-family-sql/family/psl-infer`) classifies the stored value with the same rules a written value uses, confirms the column's type takes it, prints it with the classified type's authoring entry, and reads the text straight back. `DefaultMappingOptions` lost `literalTypes` and gained:
 
 - `dataTypeEntries` — the stack's authoring entries, keyed by data type id;
 - `dataTypes` — a `DataTypeLookup` over the stack's types, whose casts say what each one takes;
@@ -576,14 +576,14 @@ A value no entry writes, or one that does not read back as the stored value, mak
 
 ## `psl-and-numeral-helpers-live-in-relational-core`
 
-Four helpers moved out of `@internal/framework-components/codec`, because they are SQL-family text handling rather than framework surface:
+Four helpers moved out of `@prisma/orm-framework/components/codec`, because they are SQL-family text handling rather than framework surface:
 
 | Helper | What it does | Now imported from |
 | --- | --- | --- |
-| `escapePslString` | Escapes a string for a PSL double-quoted literal | `@internal/sql-relational-core/ast` |
+| `escapePslString` | Escapes a string for a PSL double-quoted literal | `@prisma/orm-family-sql/relational-core/ast` |
 | `isNumeralText` | Whether text is a number written out | Not published in Prisma 8.0; see below |
-| `isNonFiniteText` | Whether text is `NaN`, `Infinity` or `-Infinity` | `@internal/sql-relational-core/ast` |
-| `numeralText` | A JS number as digit text, with no exponent | `@internal/sql-relational-core/ast` |
+| `isNonFiniteText` | Whether text is `NaN`, `Infinity` or `-Infinity` | `@prisma/orm-family-sql/relational-core/ast` |
+| `numeralText` | A JS number as digit text, with no exponent | `@prisma/orm-family-sql/relational-core/ast` |
 
 Prisma 8.0 no longer publishes `isNumeralText`. Where the extension checks that text is a number written out, build a classifier with `createNumberClassifier` from `@prisma/orm-framework/components/codec` that holds every number, and test whether it returns a value:
 
@@ -606,8 +606,8 @@ function storedNumeralText(text: string): string {
 With no integer steps, every whole number goes to `largerWhole`; with no `words`, `NaN`, `Infinity` and `-Infinity` are not numbers. So this classifier returns a value for exactly the text the removed helper accepted: an optional sign, digits, and optionally a point and more digits. The id given to `dataTypeId` only labels the result; any lower-case `owner/name` id of letters, digits and hyphens will do. A classifier built from a target's number types is not a numeral test: it returns `undefined` for a number none of the target's types holds, such as `300` when the only integer type holds 0 to 255, and with `words` it accepts `NaN`, `Infinity` and `-Infinity`.
 
 ```diff
--import { escapePslString, numeralText } from '@internal/framework-components/codec';
-+import { escapePslString, numeralText } from '@internal/sql-relational-core/ast';
+-import { escapePslString, numeralText } from '@prisma/orm-framework/components/codec';
++import { escapePslString, numeralText } from '@prisma/orm-family-sql/relational-core/ast';
 ```
 
 Use `escapePslString`, `isNonFiniteText` and `numeralText` rather than local copies, so a printed value and the reader that parses it back cannot drift.
@@ -617,7 +617,7 @@ Use `escapePslString`, `isNonFiniteText` and `numeralText` rather than local cop
 Declaring a cast means naming the source type by its declaration, so the Postgres target now exports its types and its authoring entries from a `./data-types` subpath:
 
 ```ts
-import { pgInt2, pgInt4, pgInt8, pgNumeric, pgText } from '@internal/target-postgres/data-types';
+import { pgInt2, pgInt4, pgInt8, pgNumeric, pgText } from '@prisma/orm-target-postgres/target/data-types';
 ```
 
 The `@prisma/orm-postgres` facade forwards it as `@prisma/orm-postgres/target/data-types`, which is the import an out-of-repo extension uses.
@@ -656,13 +656,13 @@ export const postgresSqlTextDescriptor = postgresCodec(sqlTextDescriptor, {
 
 ## `codec-without-params-has-no-params-schema`
 
-`voidParamsSchema` is no longer exported from `@internal/framework-components/codec`. A codec descriptor that takes no params (`P = void`) sets `paramsSchema` to `undefined`, and `isParameterized` is `true` exactly when a descriptor has a `paramsSchema`. A codec without params still rejects any `typeParams` with `RUNTIME.TYPE_PARAMS_INVALID`.
+`voidParamsSchema` is no longer exported from `@prisma/orm-framework/components/codec`. A codec descriptor that takes no params (`P = void`) sets `paramsSchema` to `undefined`, and `isParameterized` is `true` exactly when a descriptor has a `paramsSchema`. A codec without params still rejects any `typeParams` with `RUNTIME.TYPE_PARAMS_INVALID`.
 
 In every file matched by `detection`:
 
 ```ts
 // before
-import { CodecDescriptorImpl, voidParamsSchema } from '@internal/framework-components/codec';
+import { CodecDescriptorImpl, voidParamsSchema } from '@prisma/orm-framework/components/codec';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 class MyTextDescriptor extends CodecDescriptorImpl<void> {
@@ -670,7 +670,7 @@ class MyTextDescriptor extends CodecDescriptorImpl<void> {
 }
 
 // after
-import { CodecDescriptorImpl } from '@internal/framework-components/codec';
+import { CodecDescriptorImpl } from '@prisma/orm-framework/components/codec';
 
 class MyTextDescriptor extends CodecDescriptorImpl<void> {
   override readonly paramsSchema = undefined;
@@ -764,13 +764,13 @@ For direct `ExpressionImpl` construction, change `new ExpressionImpl(ast, return
 
 ## `shared-preparable-envelope`
 
-Replace imports of SQL ORM client's `RowQuery` with `Preparable` from `@internal/sql-relational-core/plan`. Supply both type arguments as `Preparable<DbRow, Result>` and return `{ plan, consume }`, where `plan` is a `SqlQueryPlan<DbRow>` and `consume` returns the complete ORM result. Read AST, parameters and metadata through `description.plan`; pass `description.plan` rather than the description to SQL runtime preparation. Keep the consumer's mapping setup outside invocation-time code.
+Replace imports of SQL ORM client's `RowQuery` with `Preparable` from `@prisma/orm-family-sql/relational-core/plan`. Supply both type arguments as `Preparable<DbRow, Result>` and return `{ plan, consume }`, where `plan` is a `SqlQueryPlan<DbRow>` and `consume` returns the complete ORM result. Read AST, parameters and metadata through `description.plan`; pass `description.plan` rather than the description to SQL runtime preparation. Keep the consumer's mapping setup outside invocation-time code.
 
 For integrations accepting both SQL and ORM callbacks, constrain the callback result with `Q extends SqlQueryPlan | Preparable<unknown, unknown>` and use SQL ORM client's `prepareQuery` and `PreparedFrom<Params, Q>`. Preserve the concrete `Q` so SQL row/statistics types and ORM all/first result types remain distinct. Do not add identity consumers to plain SQL plans.
 
 ## `params-only-sql-facade-prepare`
 
-Find calls to `prepare(declaration, callback)` on clients created by the Postgres or SQLite facade (`@prisma/orm-postgres/runtime`, `@prisma/orm-sqlite/runtime`, or their `@internal/postgres/runtime` and `@internal/sqlite/runtime` counterparts). Resolve the receiver and callback rather than rewriting every method named `prepare`: native SQLite `database.prepare(sql)` and SQL runtime's existing params-only preparation are different APIs and must remain unchanged.
+Find calls to `prepare(declaration, callback)` on clients created by the Postgres or SQLite facade (`@prisma/orm-postgres/runtime` or `@prisma/orm-sqlite/runtime`). Resolve the receiver and callback rather than rewriting every method named `prepare`: native SQLite `database.prepare(sql)` and SQL runtime's existing params-only preparation are different APIs and must remain unchanged.
 
 Change callbacks from `(sql, params) => ...` to `(params) => ...`. Replace references bound to the removed `sql` callback argument with the same facade receiver's lexical `.sql` property. Preserve the params argument's name, declaration, SQL chain, row selection, filters and invocation target/options. For extracted callbacks, capture the same client in the enclosing scope; do not capture an invocation target or evaluate the callback twice. Update explicit callback type annotations to accept only the placeholder-params argument.
 
@@ -806,13 +806,10 @@ Review PostgreSQL extension codecs whose descriptors can be used by `CodecRef.ma
 
 ## `query-operation-types-move-to-the-postgres-target`
 
-The Postgres adapter no longer contributes query operations; the target does. Change the import:
+The Postgres adapter no longer contributes query operations; the target does. Change an import of `QueryOperationTypes` from the PostgreSQL adapter's `operation-types` module to the target's:
 
 ```ts
-// before
-import type { QueryOperationTypes } from '@internal/adapter-postgres/operation-types';
-// after
-import type { QueryOperationTypes } from '@internal/target-postgres/operation-types';
+import type { QueryOperationTypes } from '@prisma/orm-target-postgres/target/operation-types';
 ```
 
 Under the published facade, `@prisma/orm-postgres/adapter/operation-types` becomes `@prisma/orm-postgres/target/operation-types`. Emitted contracts name the target import under the alias `PgTargetQueryOps` instead of `PgAdapterQueryOps`, so a snapshot or fixture that pins emitted contract text needs regenerating.
@@ -821,7 +818,7 @@ The type's shape is otherwise unchanged. It gains `fullTextMatches`, `fullTextRa
 
 ## `native-enum-codec-is-not-textual`
 
-Postgres has no `LIKE`, `ILIKE` or `to_tsvector` for an enum type, so the native enum codec (`pgEnumDescriptor`, `PgEnumCodec` in `@internal/target-postgres/codecs`) no longer declares `textual`. Its traits are `['equality', 'order']`.
+Postgres has no `LIKE`, `ILIKE` or `to_tsvector` for an enum type, so the native enum codec (`pgEnumDescriptor`, `PgEnumCodec` in `@prisma/orm-target-postgres/target/codecs`) no longer declares `textual`. Its traits are `['equality', 'order']`.
 
 An extension operation whose `self` targets `{ traits: ['textual'] }` no longer attaches to native enum columns. That is intended when the operation passes the column where Postgres expects `text`. If an operation of yours does work on an enum, declare its `self` by codec id (`{ codecId: 'pg/enum@1' }`).
 

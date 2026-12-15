@@ -651,5 +651,8 @@
     "isReservedContractRef",
     "parseContractRef",
     "parseMigrationRef"
+  ],
+  "@prisma/orm-family-sql/family": [
+    "ContractSignatureRow"
   ]
 }

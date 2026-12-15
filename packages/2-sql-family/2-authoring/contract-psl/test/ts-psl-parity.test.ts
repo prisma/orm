@@ -7,7 +7,8 @@ import type {
 } from '@internal/framework-components/components';
 import { defineIndexTypes } from '@internal/sql-contract/index-types';
 import type { ForeignKey, SqlStorage } from '@internal/sql-contract/types';
-import { defineContract, field, model, rel, sql } from '@internal/sql-contract-ts/contract-builder';
+import { field, model, rel, sql } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { countSemanticLines } from '@repo/test-utils/semantic-lines';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';

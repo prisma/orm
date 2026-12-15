@@ -2,7 +2,7 @@ import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/control';
 import { createSqliteBuiltinCodecLookup } from '@internal/adapter-sqlite/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   type AggregateMigrationEdgeRef,
   buildFabricatedMigrationEdge,

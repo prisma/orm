@@ -5,7 +5,6 @@ export type {
   TypeScriptContractSpecifierOptions,
 } from '../config-types';
 export {
-  emptyContract,
   refuseOtherTargetOnLoad,
   typescriptContract,
   typescriptContractFromPath,

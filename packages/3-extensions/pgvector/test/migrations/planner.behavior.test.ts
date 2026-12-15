@@ -8,8 +8,8 @@ import {
   coreHash,
   profileHash,
 } from '@internal/contract/types';
-import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
-import { type CodecControlHooks, INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import type { CodecControlHooks, SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { AnyCodecDescriptor, DataType } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
