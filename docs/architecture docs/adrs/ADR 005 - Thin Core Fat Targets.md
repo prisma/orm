@@ -13,7 +13,7 @@
 Adopt a thin core, fat targets architecture:
 
 - **Core** provides stable types, lifecycle, and verification primitives, but no database-specific behavior
-- **Targets** implement dialect or engine specifics behind well-defined adapter interfaces
+- **Targets** implement dialect or engine specifics behind well-defined adapter interfaces. For each database, the target describes the database: its types, its storage and the table of capabilities each version provides. The adapter renders queries for it and declares no capabilities
 - **Capabilities** say what a database or a connection can do. A target declares the capabilities each database version provides and a driver those of its connection, a contract lists the capabilities it requires, and query code checks the contract's list instead of branching on which database it runs on
 - **Extensions** are namespaced to the target to avoid polluting the core schema
 
@@ -83,7 +83,7 @@ Adopt a thin core, fat targets architecture:
 - Clear separation of concerns and smaller blast radius for changes
 - Easier community contributions focused on adapters and plugins
 - Independent evolution of targets without destabilizing core
-- PPg can ship platform features by enriching the Postgres adapter without touching core
+- Prisma Postgres can ship platform features by enriching the Postgres adapter without touching core
 
 ### Trade-offs
 

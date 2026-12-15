@@ -64,7 +64,7 @@ Slice 8 removed their capability passages, and the rest of both records still do
 
 ## Docs describe an `includeMany` API that does not exist
 
-`docs/architecture docs/subsystems/3. Query Lanes.md` (the section "Nested Array Includes (includeMany)"), ADR 020 (the `includeMany` projection rule and the example "SQL DSL includeMany"), ADR 030 and ADR 003 describe a SQL DSL method `includeMany`. No `includeMany` exists in `packages/` or `examples/`. Slice 8 removed the capability claims about it; the rest of the passages still describe it. Related relations are loaded by the ORM client's `include()` ([ADR 164](../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)), and the SQL builder's lateral subqueries are `lateralJoin()` and `outerLateralJoin()`. Done is each passage rewritten to the API the code has, or removed.
+ADR 020 (the `includeMany` projection rule and the example "SQL DSL includeMany"), ADR 030 and ADR 003 describe a SQL DSL method `includeMany`. No `includeMany` exists in `packages/` or `examples/`. Slice 8 removed the capability claims about it and deleted the Query Lanes section on it; the rest of the passages still describe it. Related relations are loaded by the ORM client's `include()` ([ADR 164](../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)), and the SQL builder's lateral subqueries are `lateralJoin()` and `outerLateralJoin()`. Done is each passage rewritten to the API the code has, or removed.
 
 ## ADR 027 and ADR 068 are wholly superseded by ADR 239
 
@@ -85,8 +85,8 @@ An audit of the docs this project touched found records that describe something 
 - ADR 161 (Explicit foreign key constraint and index configuration): the first half describes the code; the second half is the abandoned per-foreign-key boolean design under a "superseded" banner.
 - ADR 178 (Value objects in the contract): value objects are real; the contract shape it shows is gone, and nothing else says what a value object is.
 - ADR 182 (Unified contract representation): one canonical `Contract` type is real; every type shape it shows is wrong.
-- `docs/architecture docs/subsystems/3. Query Lanes.md`: the subject is real; most APIs it names (`makeT`, `from(t.user)`, `includeMany`, the ORM lane, TypedSQL) never existed, and nothing else explains the three SQL query surfaces. Its operations paragraph also describes manifests binding a `typeId`, and says only a pack registers an operation; the execution context registers the target's, the adapter's and every extension's `queryOperations`.
-- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, `registerPack` registration API, decorations, bundles and hosted preflight were never built.
+- `docs/architecture docs/subsystems/3. Query Lanes.md`: the subject is real; most APIs it names (`makeT`, `from(t.user)`, the ORM lane, TypedSQL) never existed, and nothing else explains the three SQL query surfaces. Its operations paragraph also describes manifests binding a `typeId`, and says only a pack registers an operation; the execution context registers the target's, the adapter's and every extension's `queryOperations`.
+- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, `registerPack` registration API, decorations, bundles and hosted preflight were never built. Their sections now each say so in one sentence, but they still need rewriting to the code or removing.
 - `docs/design/10-domains/migration/README.md`: the reasoning behind the CLI vocabulary is current; most command names it uses are wrong (`migrate --to`, `ref <verb>`, `migration compile`, `contract show`).
 
 Done is each rewritten to the code, keeping what is true.
@@ -98,6 +98,7 @@ Later reviews found more of the same kind. Each is to be rewritten to the code, 
 - ADR 043 (Advisory lock domain & key strategy): its diagnostics list fields such as `dbUuid` and `tenantId` that appear nowhere in the code; the only lock error built is MySQL's `MIGRATION.SIGNATURE_LOCK_TIMEOUT`.
 - ADR 039 (Migration graph path resolution & integrity), its section on a committed graph index: no `graph.index.json` exists in the code.
 - The comment on the `codecs` key in `packages/1-framework/1-core/framework-components/src/annotations.ts` says the SQL runtime's `decodeRow` reads `meta.annotations.codecs`; nothing in `packages/2-sql-family/5-runtime/src/codecs` reads it.
+- ADR 021 (Contract signature storage & verification modes): the signature tables and the runtime check are real and its capability and verification passages are corrected; but it has ticket IDs in its headings, a history narrative in place of the decision, many terms it never defines, and alternatives in the middle of the record.
 - ADR 007 (Types Only Emission): the decision is true; its example, `makeT`, its package names and its hook list are stale.
 
 ## The namespace diagnostic wording has no rule now

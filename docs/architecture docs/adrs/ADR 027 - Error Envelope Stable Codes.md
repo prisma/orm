@@ -140,7 +140,7 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 - **CONTRACT.SIGNATURE_MISSING**: DB not stamped with contract signature
 - **CONTRACT.SIGNATURE_MISMATCH**: contract hash the database is signed with differs from app
 - **CONTRACT.CAPABILITIES_NOT_PROVIDED**: the client's connection does not provide a `conn.` capability the contract requires (a warning)
-- **CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED**: the database's version does not provide a `db.` capability the contract requires (`db verify`, `db sign`); the migration commands report the same as **MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED**, and a feature used without the capability it needs is **ORM.CAPABILITY_MISSING**
+- **CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED**: the database's version does not provide a `db.` capability the contract requires (`db verify`, `db sign`); the migration commands report the same as **MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED**, and a feature used without the capability it needs is **ORM.CAPABILITY_MISSING**, in the `ORM` namespace that [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) added to the list above
 
 #### CONFIG
 - **CONFIG.INVALID**: invalid project or runtime configuration
