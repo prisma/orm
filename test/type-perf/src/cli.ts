@@ -3,18 +3,15 @@ import { parseArgs } from 'node:util';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
 import { hotSpots, TraceEvent, TraceType, traceTree } from './explain';
-import { compilerVersion, measureAll, type Program, runTsc } from './measure';
+import { measureAll, type Program, runTsc } from './measure';
 import { report } from './report';
 import {
   BudgetsFile,
   budgetFor,
+  budgetUpdates,
   CLIENT_CASE,
-  type CompilerName,
-  CountsFile,
   caseCosts,
   compilerNames,
-  countChanges,
-  countsFile,
   lowerAnchors,
   type Measurement,
   overBudget,
@@ -23,7 +20,6 @@ import {
 import {
   budgetsPath,
   caseFile,
-  countsPath,
   emitSchema,
   generatedDir,
   listCases,
@@ -40,10 +36,6 @@ function readJson<T>(path: string, schema: { assert: (data: unknown) => T }): T 
 
 function writeJson(path: string, data: unknown): void {
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
-}
-
-function versions(): Record<CompilerName, string> {
-  return { '5.9': compilerVersion('5.9'), '7.0': compilerVersion('7.0') };
 }
 
 async function measureEverything(): Promise<Measurement[]> {
@@ -73,10 +65,8 @@ function publish(text: string): void {
 }
 
 async function check(): Promise<number> {
-  if (!existsSync(countsPath) || !existsSync(budgetsPath)) {
-    console.error(
-      'counts.json or budgets.json is missing. Run `pnpm type-perf:update` to create them.',
-    );
+  if (!existsSync(budgetsPath)) {
+    console.error('budgets.json is missing. Run `pnpm type-perf:update` to create it.');
     return 1;
   }
   const measurements = await measureEverything();
@@ -85,12 +75,12 @@ async function check(): Promise<number> {
   const input = {
     costs,
     budgets,
-    changes: countChanges(readJson(countsPath, CountsFile), countsFile(measurements, versions())),
     overBudget: overBudget(costs, budgets),
     scaling: scalingFailures(costs, budgets),
+    updates: budgetUpdates(budgets, costs),
   };
   publish(report(input));
-  return input.changes.length + input.overBudget.length + input.scaling.length === 0 ? 0 : 1;
+  return input.overBudget.length + input.scaling.length + input.updates.length === 0 ? 0 : 1;
 }
 
 async function update(): Promise<number> {
@@ -100,18 +90,17 @@ async function update(): Promise<number> {
     ? readJson(budgetsPath, BudgetsFile)
     : { ...defaultPolicy, anchors: {} };
   const budgets = lowerAnchors(previous, costs);
-  writeJson(countsPath, countsFile(measurements, versions()));
   writeJson(budgetsPath, budgets);
   const input = {
     costs,
     budgets,
-    changes: [],
     overBudget: overBudget(costs, budgets),
     scaling: scalingFailures(costs, budgets),
+    updates: [],
   };
   console.log(report(input));
   console.error(
-    `Wrote ${relative(process.cwd(), countsPath)}. Anchors in budgets.json only move down.`,
+    `Wrote ${relative(process.cwd(), budgetsPath)}. Anchors only move down, and growsWithSchema only loses cases.`,
   );
   return input.overBudget.length + input.scaling.length === 0 ? 0 : 1;
 }
@@ -156,18 +145,14 @@ async function explain(args: readonly string[]): Promise<number> {
     ]),
   );
   const budgets = existsSync(budgetsPath) ? readJson(budgetsPath, BudgetsFile) : undefined;
-  const recorded = existsSync(countsPath) ? readJson(countsPath, CountsFile) : undefined;
   for (const cost of caseCosts(measurements).filter((c) => c.caseName === caseName)) {
     const anchor = budgets?.anchors[caseName]?.[String(options.models)]?.[cost.compiler];
-    const client = recorded?.cases[CLIENT_CASE]?.[String(options.models)]?.[cost.compiler];
-    const before = recorded?.cases[caseName]?.[String(options.models)]?.[cost.compiler];
-    const recordedCost =
-      client === undefined || before === undefined
-        ? 'none'
-        : (before.instantiations - client.instantiations).toLocaleString('en-US');
+    const limits =
+      anchor === undefined || budgets === undefined
+        ? 'no anchor'
+        : `anchor ${anchor.toLocaleString('en-US')}, budget ${budgetFor(anchor, budgets).toLocaleString('en-US')}`;
     console.log(
-      `TypeScript ${cost.compiler}: ${caseName} costs ${cost.cost.toLocaleString('en-US')} instantiations on ${options.models} models` +
-        ` (recorded in counts.json: ${recordedCost}; budget: ${anchor === undefined || budgets === undefined ? 'none' : budgetFor(anchor, budgets).toLocaleString('en-US')})`,
+      `TypeScript ${cost.compiler}: ${caseName} costs ${cost.cost.toLocaleString('en-US')} instantiations on ${options.models} models (${limits})`,
     );
   }
 

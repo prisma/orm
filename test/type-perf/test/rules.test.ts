@@ -2,16 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   type BudgetsFile,
   budgetFor,
+  budgetUpdates,
+  type Cost,
   caseCosts,
-  countChanges,
-  countsFile,
   lowerAnchors,
   type Measurement,
   overBudget,
   scalingFailures,
 } from '../src/rules';
-
-const versions = { '5.9': '5.9.3', '7.0': '7.0.2' } as const;
 
 function measurement(
   caseName: string,
@@ -19,7 +17,7 @@ function measurement(
   instantiations: number,
   compiler: '5.9' | '7.0' = '5.9',
 ): Measurement {
-  return { caseName, models, compiler, instantiations, types: instantiations / 10 };
+  return { caseName, models, compiler, instantiations };
 }
 
 const policy = { margin: 0.15, minimumHeadroom: 1000, maxGrowthWithSchema: 1.5 };
@@ -55,118 +53,6 @@ describe('caseCosts', () => {
     expect(() => caseCosts([measurement('orm/userById', 10, 20_000)])).toThrow(
       'no client measurement for 10 models on TypeScript 5.9',
     );
-  });
-});
-
-describe('countsFile', () => {
-  it('groups exact counts by case, schema size and compiler, sorted by case', () => {
-    expect(
-      countsFile(
-        [
-          measurement('orm/userById', 10, 20_000),
-          measurement('client', 10, 14_000),
-          measurement('client', 10, 24_000, '7.0'),
-        ],
-        versions,
-      ),
-    ).toEqual({
-      compilers: versions,
-      cases: {
-        client: {
-          '10': {
-            '5.9': { instantiations: 14_000, types: 1_400 },
-            '7.0': { instantiations: 24_000, types: 2_400 },
-          },
-        },
-        'orm/userById': { '10': { '5.9': { instantiations: 20_000, types: 2_000 } } },
-      },
-    });
-    expect(
-      Object.keys(countsFile([measurement('b', 10, 1), measurement('a', 10, 1)], versions).cases),
-    ).toEqual(['a', 'b']);
-  });
-});
-
-describe('countChanges', () => {
-  const recorded = countsFile(
-    [measurement('client', 10, 14_000), measurement('orm/userById', 10, 20_000)],
-    versions,
-  );
-
-  it('finds nothing when the measured counts equal the recorded ones', () => {
-    expect(countChanges(recorded, recorded)).toEqual([]);
-  });
-
-  it('lists every count that went up, went down, appeared or disappeared', () => {
-    const measured = countsFile(
-      [measurement('client', 10, 13_000), measurement('orm/first', 10, 18_000)],
-      versions,
-    );
-    expect(countChanges(recorded, measured)).toEqual([
-      {
-        caseName: 'client',
-        models: 10,
-        compiler: '5.9',
-        metric: 'instantiations',
-        before: 14_000,
-        after: 13_000,
-      },
-      {
-        caseName: 'client',
-        models: 10,
-        compiler: '5.9',
-        metric: 'types',
-        before: 1_400,
-        after: 1_300,
-      },
-      {
-        caseName: 'orm/first',
-        models: 10,
-        compiler: '5.9',
-        metric: 'instantiations',
-        before: undefined,
-        after: 18_000,
-      },
-      {
-        caseName: 'orm/first',
-        models: 10,
-        compiler: '5.9',
-        metric: 'types',
-        before: undefined,
-        after: 1_800,
-      },
-      {
-        caseName: 'orm/userById',
-        models: 10,
-        compiler: '5.9',
-        metric: 'instantiations',
-        before: 20_000,
-        after: undefined,
-      },
-      {
-        caseName: 'orm/userById',
-        models: 10,
-        compiler: '5.9',
-        metric: 'types',
-        before: 2_000,
-        after: undefined,
-      },
-    ]);
-  });
-
-  it('reports a compiler version change, because it changes every count', () => {
-    expect(
-      countChanges(recorded, { ...recorded, compilers: { '5.9': '5.9.4', '7.0': '7.0.2' } }),
-    ).toEqual([
-      {
-        caseName: 'TypeScript 5.9',
-        models: 0,
-        compiler: '5.9',
-        metric: 'version',
-        before: '5.9.3',
-        after: '5.9.4',
-      },
-    ]);
   });
 });
 
@@ -317,5 +203,65 @@ describe('lowerAnchors', () => {
       { caseName: 'orm/new', models: 500, compiler: '5.9', cost: 150 },
     ]);
     expect(result.growsWithSchema).toEqual(['orm/create']);
+  });
+});
+
+describe('budgetUpdates', () => {
+  const steady = [
+    { caseName: 'orm/read', models: 10, compiler: '5.9' as const, cost: 100 },
+    { caseName: 'orm/read', models: 500, compiler: '5.9' as const, cost: 100 },
+  ];
+  const current = budgets({ 'orm/read': { '10': { '5.9': 100 }, '500': { '5.9': 100 } } });
+
+  it('finds nothing when every cost equals its anchor or is above it', () => {
+    const higher = steady.map((cost) => ({ ...cost, cost: 110 }));
+    expect(budgetUpdates(current, steady)).toEqual([]);
+    expect(budgetUpdates(current, higher)).toEqual([]);
+  });
+
+  it('lists a case that got cheaper than its anchor', () => {
+    const cheaper = steady.map((cost) => (cost.models === 500 ? { ...cost, cost: 90 } : cost));
+    expect(budgetUpdates(current, cheaper)).toEqual([
+      { kind: 'lower', caseName: 'orm/read', models: 500, compiler: '5.9', anchor: 100, cost: 90 },
+    ]);
+  });
+
+  it('lists a case without an anchor and an anchor without a case', () => {
+    const stale = budgets({
+      'orm/read': { '10': { '5.9': 100 }, '500': { '5.9': 100 } },
+      'orm/removed': { '10': { '5.9': 50 } },
+    });
+    const withNew = [
+      ...steady,
+      { caseName: 'orm/new', models: 10, compiler: '5.9' as const, cost: 70 },
+    ];
+    expect(budgetUpdates(stale, withNew)).toEqual([
+      { kind: 'add', caseName: 'orm/new', models: 10, compiler: '5.9', cost: 70 },
+      { kind: 'remove', caseName: 'orm/removed', models: 10, compiler: '5.9', anchor: 50 },
+    ]);
+  });
+
+  it('lists a case in growsWithSchema that no longer grows', () => {
+    const listed = budgets({ 'orm/read': { '10': { '5.9': 100 }, '500': { '5.9': 100 } } }, [
+      'orm/read',
+    ]);
+    expect(budgetUpdates(listed, steady)).toEqual([{ kind: 'stopsGrowing', caseName: 'orm/read' }]);
+  });
+
+  it('finds an update exactly when pnpm type-perf:update would change the file', () => {
+    const scenarios: Array<[BudgetsFile, Cost[]]> = [
+      [current, steady],
+      [current, steady.map((cost) => ({ ...cost, cost: 150 }))],
+      [current, steady.map((cost) => ({ ...cost, cost: 50 }))],
+      [budgets({}), steady],
+      [
+        budgets({ 'orm/read': { '10': { '5.9': 100 }, '500': { '5.9': 100 } } }, ['orm/read']),
+        steady,
+      ],
+    ];
+    for (const [file, costs] of scenarios) {
+      const changes = JSON.stringify(lowerAnchors(file, costs)) !== JSON.stringify(file);
+      expect(budgetUpdates(file, costs).length > 0).toBe(changes);
+    }
   });
 });

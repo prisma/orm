@@ -6,9 +6,6 @@ function countAfter(output: string, label: string): number {
   return Number(match[1]);
 }
 
-export function parseDiagnostics(output: string): { instantiations: number; types: number } {
-  return {
-    instantiations: countAfter(output, 'Instantiations'),
-    types: countAfter(output, 'Types'),
-  };
+export function parseDiagnostics(output: string): { instantiations: number } {
+  return { instantiations: countAfter(output, 'Instantiations') };
 }

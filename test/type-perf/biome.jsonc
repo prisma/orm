@@ -3,6 +3,6 @@
   "extends": "//",
   "files": {
     // Written by `pnpm type-perf:update`.
-    "includes": ["**", "!counts.json", "!budgets.json"]
+    "includes": ["**", "!budgets.json"]
   }
 }

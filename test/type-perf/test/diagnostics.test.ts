@@ -12,8 +12,8 @@ Total time:                  1.76s
 `;
 
 describe('parseDiagnostics', () => {
-  it('reads the instantiation and type counts from --extendedDiagnostics output', () => {
-    expect(parseDiagnostics(output)).toEqual({ instantiations: 84_851, types: 20_791 });
+  it('reads the instantiation count from --extendedDiagnostics output', () => {
+    expect(parseDiagnostics(output)).toEqual({ instantiations: 84_851 });
   });
 
   it('fails with the compiler output when a count is missing', () => {

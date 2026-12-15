@@ -6,7 +6,6 @@ import { schemaFor } from './schema';
 export const packageRoot = resolve(import.meta.dirname, '..');
 export const casesDir = join(packageRoot, 'cases');
 export const generatedDir = join(packageRoot, '.generated');
-export const countsPath = join(packageRoot, 'counts.json');
 export const budgetsPath = join(packageRoot, 'budgets.json');
 
 export const schemaSizes = [10, 500] as const;

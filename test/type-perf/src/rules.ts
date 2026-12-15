@@ -10,7 +10,6 @@ export interface Measurement {
   readonly models: number;
   readonly compiler: CompilerName;
   readonly instantiations: number;
-  readonly types: number;
 }
 
 export interface Cost {
@@ -19,14 +18,6 @@ export interface Cost {
   readonly compiler: CompilerName;
   readonly cost: number;
 }
-
-const count = type({ instantiations: 'number.integer >= 0', types: 'number.integer >= 0' });
-
-export const CountsFile = type({
-  compilers: { '5.9': 'string', '7.0': 'string' },
-  cases: type.Record('string', type.Record('string', { '5.9?': count, '7.0?': count })),
-});
-export type CountsFile = typeof CountsFile.infer;
 
 export const BudgetsFile = type({
   margin: 'number >= 0',
@@ -62,97 +53,57 @@ export function caseCosts(measurements: readonly Measurement[]): Cost[] {
   });
 }
 
-export function countsFile(
-  measurements: readonly Measurement[],
-  versions: Record<CompilerName, string>,
-): CountsFile {
-  const cases: CountsFile['cases'] = {};
-  const sorted = [...measurements].sort(
+function sortedCosts(costs: readonly Cost[]): Cost[] {
+  return [...costs].sort(
     (a, b) =>
       a.caseName.localeCompare(b.caseName) ||
       a.models - b.models ||
       compilerNames.indexOf(a.compiler) - compilerNames.indexOf(b.compiler),
   );
-  for (const { caseName, models, compiler, instantiations, types } of sorted) {
-    const byCompiler = childOf(
-      childOf(cases, caseName, () => ({})),
-      String(models),
-      () => ({}),
-    );
-    byCompiler[compiler] = { instantiations, types };
-  }
-  return { compilers: { ...versions }, cases };
 }
 
-export interface CountChange {
+interface AnchorKey {
   readonly caseName: string;
   readonly models: number;
   readonly compiler: CompilerName;
-  readonly metric: 'instantiations' | 'types' | 'version';
-  readonly before: number | string | undefined;
-  readonly after: number | string | undefined;
 }
 
-function flatten(file: CountsFile): Map<string, Measurement> {
-  const entries = new Map<string, Measurement>();
-  for (const [caseName, sizes] of Object.entries(file.cases)) {
-    for (const [models, byCompiler] of Object.entries(sizes)) {
+export type BudgetUpdate =
+  | (AnchorKey & { readonly kind: 'lower'; readonly anchor: number; readonly cost: number })
+  | (AnchorKey & { readonly kind: 'add'; readonly cost: number })
+  | (AnchorKey & { readonly kind: 'remove'; readonly anchor: number })
+  | { readonly kind: 'stopsGrowing'; readonly caseName: string };
+
+function anchorKey({ caseName, models, compiler }: AnchorKey): string {
+  return `${caseName}\0${models}\0${compiler}`;
+}
+
+export function budgetUpdates(budgets: BudgetsFile, costs: readonly Cost[]): BudgetUpdate[] {
+  const updates: BudgetUpdate[] = [];
+  const measured = new Set<string>();
+  for (const { caseName, models, compiler, cost } of sortedCosts(costs)) {
+    measured.add(anchorKey({ caseName, models, compiler }));
+    const anchor = budgets.anchors[caseName]?.[String(models)]?.[compiler];
+    if (anchor === undefined) updates.push({ kind: 'add', caseName, models, compiler, cost });
+    else if (cost < anchor)
+      updates.push({ kind: 'lower', caseName, models, compiler, anchor, cost });
+  }
+  for (const [caseName, sizes] of Object.entries(budgets.anchors)) {
+    for (const [size, byCompiler] of Object.entries(sizes)) {
       for (const compiler of compilerNames) {
-        const counts = byCompiler[compiler];
-        if (counts === undefined) continue;
-        entries.set(`${caseName}\0${models}\0${compiler}`, {
-          caseName,
-          models: Number(models),
-          compiler,
-          ...counts,
-        });
+        const anchor = byCompiler[compiler];
+        const models = Number(size);
+        if (anchor !== undefined && !measured.has(anchorKey({ caseName, models, compiler }))) {
+          updates.push({ kind: 'remove', caseName, models, compiler, anchor });
+        }
       }
     }
   }
-  return entries;
-}
-
-export function countChanges(recorded: CountsFile, measured: CountsFile): CountChange[] {
-  const changes: CountChange[] = [];
-  for (const compiler of compilerNames) {
-    if (recorded.compilers[compiler] !== measured.compilers[compiler]) {
-      changes.push({
-        caseName: `TypeScript ${compiler}`,
-        models: 0,
-        compiler,
-        metric: 'version',
-        before: recorded.compilers[compiler],
-        after: measured.compilers[compiler],
-      });
-    }
+  const growing = growingCases(costs);
+  for (const caseName of budgets.growsWithSchema ?? []) {
+    if (!growing.has(caseName)) updates.push({ kind: 'stopsGrowing', caseName });
   }
-  if (changes.length > 0) return changes;
-
-  const before = flatten(recorded);
-  const after = flatten(measured);
-  const keys = [...new Set([...before.keys(), ...after.keys()])].sort();
-  for (const key of keys) {
-    const old = before.get(key);
-    const now = after.get(key);
-    const { caseName, models, compiler } = now ?? old ?? measuredKeyError(key);
-    for (const metric of ['instantiations', 'types'] as const) {
-      if (old?.[metric] !== now?.[metric]) {
-        changes.push({
-          caseName,
-          models,
-          compiler,
-          metric,
-          before: old?.[metric],
-          after: now?.[metric],
-        });
-      }
-    }
-  }
-  return changes;
-}
-
-function measuredKeyError(key: string): never {
-  throw new Error(`no measurement for ${key}`);
+  return updates;
 }
 
 export function budgetFor(anchor: number, policy: BudgetPolicy): number {
@@ -243,12 +194,7 @@ export function scalingFailures(costs: readonly Cost[], policy: BudgetPolicy): S
 export function lowerAnchors(budgets: BudgetsFile, costs: readonly Cost[]): BudgetsFile {
   const anchors: BudgetsFile['anchors'] = {};
   const growing = [...growingCases(costs)].sort();
-  const sorted = [...costs].sort(
-    (a, b) =>
-      a.caseName.localeCompare(b.caseName) ||
-      a.models - b.models ||
-      compilerNames.indexOf(a.compiler) - compilerNames.indexOf(b.compiler),
-  );
+  const sorted = sortedCosts(costs);
   for (const { caseName, models, compiler, cost } of sorted) {
     const previous = budgets.anchors[caseName]?.[String(models)]?.[compiler];
     const byCompiler = childOf(

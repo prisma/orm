@@ -6,15 +6,17 @@ const policy = { margin: 0.15, minimumHeadroom: 1000, maxGrowthWithSchema: 1.5 }
 const clean = {
   costs: [{ caseName: 'orm/userById', models: 10, compiler: '5.9' as const, cost: 4_789 }],
   budgets: { ...policy, anchors: { 'orm/userById': { '10': { '5.9': 4_789 } } } },
-  changes: [],
   overBudget: [],
   scaling: [],
+  updates: [],
 };
 
 describe('report', () => {
   it('says the check passed and lists each cost against its budget', () => {
     const text = report(clean);
-    expect(text).toContain('Type-check costs match `counts.json` and are within their budgets.');
+    expect(text).toContain(
+      'Every case is within its budget and grows with the schema only where allowed, and `budgets.json` is up to date.',
+    );
     expect(text).toContain('| orm/userById | 10 | 5.9 | 4,789 | 5,789 |');
   });
 
@@ -34,7 +36,7 @@ describe('report', () => {
     });
     expect(text).toContain('| orm/userById | 500 | 5.9 | 9,000 | 4,789 | 5,789 |');
     expect(text).toContain('pnpm type-perf:explain orm/userById --models 500');
-    expect(text).toContain('git log -p -- test/type-perf/counts.json');
+    expect(text).toContain('git log -p -- test/type-perf/budgets.json');
     expect(text).toContain('ask the operator to raise its anchor in `test/type-perf/budgets.json`');
   });
 
@@ -78,32 +80,27 @@ describe('report', () => {
     expect(text).toContain('Never add a case to `growsWithSchema`');
   });
 
-  it('lists the counts that differ from counts.json and how to record them', () => {
+  it('lists what pnpm type-perf:update would change in the budget file and asks to run it', () => {
     const text = report({
       ...clean,
-      changes: [
+      updates: [
         {
+          kind: 'lower',
           caseName: 'orm/userById',
           models: 10,
           compiler: '5.9',
-          metric: 'instantiations',
-          before: 4_000,
-          after: 4_789,
+          anchor: 4_789,
+          cost: 4_000,
         },
-        {
-          caseName: 'orm/first',
-          models: 10,
-          compiler: '5.9',
-          metric: 'types',
-          before: undefined,
-          after: 120,
-        },
+        { kind: 'add', caseName: 'orm/first', models: 10, compiler: '7.0', cost: 120 },
+        { kind: 'remove', caseName: 'orm/gone', models: 500, compiler: '5.9', anchor: 300 },
+        { kind: 'stopsGrowing', caseName: 'orm/createTask' },
       ],
     });
-    expect(text).toContain(
-      '| orm/userById | 10 | 5.9 | instantiations | 4,000 | 4,789 | +789 (+19.7%) |',
-    );
-    expect(text).toContain('| orm/first | 10 | 5.9 | types | – | 120 | new |');
-    expect(text).toContain('pnpm type-perf:update');
+    expect(text).toContain('| orm/userById | 10 | 5.9 | 4,789 → 4,000 | lower the anchor |');
+    expect(text).toContain('| orm/first | 10 | 7.0 | 120 | add an anchor for a new case |');
+    expect(text).toContain('| orm/gone | 500 | 5.9 | 300 | remove the anchor of a deleted case |');
+    expect(text).toContain('| orm/createTask |  |  |  | remove from `growsWithSchema` |');
+    expect(text).toContain('Run `pnpm type-perf:update` and commit `test/type-perf/budgets.json`');
   });
 });

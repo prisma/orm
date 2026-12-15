@@ -1,8 +1,8 @@
 import {
   type BudgetsFile,
+  type BudgetUpdate,
   budgetFor,
   type Cost,
-  type CountChange,
   type OverBudget,
   type ScalingFailure,
 } from './rules';
@@ -10,26 +10,13 @@ import {
 export interface ReportInput {
   readonly costs: readonly Cost[];
   readonly budgets: BudgetsFile;
-  readonly changes: readonly CountChange[];
   readonly overBudget: readonly OverBudget[];
   readonly scaling: readonly ScalingFailure[];
+  readonly updates: readonly BudgetUpdate[];
 }
 
-function formatted(value: number | string | undefined): string {
-  if (value === undefined) return '–';
-  return typeof value === 'number' ? value.toLocaleString('en-US') : value;
-}
-
-function difference(change: CountChange): string {
-  if (change.before === undefined) return 'new';
-  if (change.after === undefined) return 'removed';
-  if (typeof change.before !== 'number' || typeof change.after !== 'number') return 'changed';
-  const delta = change.after - change.before;
-  const percent =
-    change.before === 0
-      ? ''
-      : ` (${delta > 0 ? '+' : ''}${((delta / change.before) * 100).toFixed(1)}%)`;
-  return `${delta > 0 ? '+' : ''}${delta.toLocaleString('en-US')}${percent}`;
+function formatted(value: number): string {
+  return value.toLocaleString('en-US');
 }
 
 function table(header: readonly string[], rows: readonly (readonly string[])[]): string[] {
@@ -40,19 +27,54 @@ function table(header: readonly string[], rows: readonly (readonly string[])[]):
   ];
 }
 
+function updateRow(update: BudgetUpdate): string[] {
+  switch (update.kind) {
+    case 'lower':
+      return [
+        update.caseName,
+        String(update.models),
+        update.compiler,
+        `${formatted(update.anchor)} → ${formatted(update.cost)}`,
+        'lower the anchor',
+      ];
+    case 'add':
+      return [
+        update.caseName,
+        String(update.models),
+        update.compiler,
+        formatted(update.cost),
+        'add an anchor for a new case',
+      ];
+    case 'remove':
+      return [
+        update.caseName,
+        String(update.models),
+        update.compiler,
+        formatted(update.anchor),
+        'remove the anchor of a deleted case',
+      ];
+    case 'stopsGrowing':
+      return [update.caseName, '', '', '', 'remove from `growsWithSchema`'];
+  }
+}
+
 export function report(input: ReportInput): string {
   const lines = ['## Type-check performance', ''];
   const failed =
-    input.overBudget.length > 0 || input.scaling.length > 0 || input.changes.length > 0;
+    input.overBudget.length > 0 || input.scaling.length > 0 || input.updates.length > 0;
   if (!failed) {
-    lines.push('Type-check costs match `counts.json` and are within their budgets.', '');
+    lines.push(
+      'Every case is within its budget and grows with the schema only where allowed, and `budgets.json` is up to date.',
+      '',
+    );
   }
 
   if (input.overBudget.length > 0) {
+    const first = input.overBudget[0];
     lines.push(
       '### Over budget',
       '',
-      'A case costs more instantiations than its budget, which is its anchor in `budgets.json` plus the allowed margin.',
+      'A case costs more instantiations than its budget, which is its anchor in `budgets.json` plus the allowed margin. The anchor is the lowest cost the case has had.',
       '',
       ...table(
         ['Case', 'Models', 'TypeScript', 'Cost', 'Anchor', 'Budget'],
@@ -68,8 +90,8 @@ export function report(input: ReportInput): string {
       '',
       'To bring a case back under its budget:',
       '',
-      `1. Run \`pnpm type-perf:explain ${input.overBudget[0]?.caseName} --models ${input.overBudget[0]?.models}\` to see where the case spends its time.`,
-      '2. Run `git log -p -- test/type-perf/counts.json` to see which changes raised the case since its anchor. Fix the largest contributor, even when it is an earlier change.',
+      `1. Run \`pnpm type-perf:explain ${first?.caseName} --models ${first?.models}\` to see where the case spends its time.`,
+      '2. Run `git log -p -- test/type-perf/budgets.json` to find the commit that set the anchor. To find the changes that raised the cost since then, check out commits after it, run `pnpm build` and `pnpm type-perf:explain` on the case, and fix the largest contributor, even when it is an earlier change.',
       '3. If no fix brings the case under its budget, stop and ask the operator to raise its anchor in `test/type-perf/budgets.json`. Only a person edits that file.',
       '',
     );
@@ -100,24 +122,18 @@ export function report(input: ReportInput): string {
     );
   }
 
-  if (input.changes.length > 0) {
+  if (input.updates.length > 0) {
     lines.push(
-      '### Counts differ from counts.json',
+      '### Budgets out of date',
+      '',
+      'A case got cheaper, was added or was removed, so its budget can be tightened or recorded.',
       '',
       ...table(
-        ['Case', 'Models', 'TypeScript', 'Metric', 'Recorded', 'Measured', 'Change'],
-        input.changes.map((c) => [
-          c.caseName,
-          c.metric === 'version' ? '' : String(c.models),
-          c.compiler,
-          c.metric,
-          formatted(c.before),
-          formatted(c.after),
-          difference(c),
-        ]),
+        ['Case', 'Models', 'TypeScript', 'Instantiations', 'Update'],
+        input.updates.map(updateRow),
       ),
       '',
-      'Run `pnpm type-perf:update` and commit `test/type-perf/counts.json`, so the history of that file shows which change moved each count.',
+      'Run `pnpm type-perf:update` and commit `test/type-perf/budgets.json`. The command only lowers anchors, adds anchors for new cases and removes anchors of deleted cases.',
       '',
     );
   }

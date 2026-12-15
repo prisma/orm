@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'pathe';
@@ -25,16 +24,6 @@ function packageDir(compiler: CompilerName): string {
 
 export function tscPath(compiler: CompilerName): string {
   return join(packageDir(compiler), 'bin', 'tsc');
-}
-
-export function compilerVersion(compiler: CompilerName): string {
-  const manifest: unknown = JSON.parse(
-    readFileSync(join(packageDir(compiler), 'package.json'), 'utf8'),
-  );
-  if (typeof manifest === 'object' && manifest !== null && 'version' in manifest) {
-    return String(manifest.version);
-  }
-  throw new Error(`${compilerPackages[compiler]} has no version in its package.json`);
 }
 
 export function runTsc(compiler: CompilerName, args: readonly string[]): Promise<string> {
