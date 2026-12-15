@@ -13,7 +13,7 @@ import {
   SubqueryExpr,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it, vi } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';

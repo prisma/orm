@@ -2,7 +2,7 @@ import type { Contract as FrameworkContract } from '@internal/contract/types';
 import type { FamilyPackRef, TargetPackRef } from '@internal/framework-components/components';
 import { type SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import { defineContract } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import {
   DeleteAst,
   InsertAst,

@@ -9,12 +9,11 @@ import type { CodecRef } from '@internal/framework-components/codec';
 import type { AggregateResultNullability } from '@internal/framework-components/components';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateLowering } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { AggregateExpr, type AnyExpression } from '@internal/sql-relational-core/ast';
 import {
-  AggregateExpr,
-  type AnyExpression,
+  codecRefForStorageColumn,
   isAggregateFn,
-} from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+} from '@internal/sql-relational-core/family-wiring';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';

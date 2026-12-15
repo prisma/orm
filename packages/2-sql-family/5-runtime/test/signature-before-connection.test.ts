@@ -27,7 +27,7 @@ const contract = createTestContract({ storageHash: 'signature-before-connection'
 
 class RawConnectionRuntime extends SqlRuntimeBase {
   rawConnection(): Promise<SqlConnection> {
-    return this.acquireRawConnection();
+    return this.ea_acquireRawConnection();
   }
 }
 

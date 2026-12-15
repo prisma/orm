@@ -1,10 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  collectTableSources,
-  type ProjectionItem,
-  type TableSource,
-} from '@internal/sql-relational-core/ast';
+import type { ProjectionItem, TableSource } from '@internal/sql-relational-core/ast';
+import { collectTableSources } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { TableStorageCoordinate } from '../table-scope';

@@ -1,11 +1,6 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  check,
-  defineContract,
-  field,
-  model,
-  sql,
-} from '@internal/sql-contract-ts/contract-builder';
+import { check, field, model, sql } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { describe, expect, it, vi } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { fixtureInterpreterTypes, fixtureTypeLookups } from './fixture-codec-descriptors';

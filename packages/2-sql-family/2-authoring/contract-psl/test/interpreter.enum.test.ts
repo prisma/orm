@@ -7,13 +7,8 @@ import {
   dataTypeId,
 } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  defineContract,
-  enumType,
-  field,
-  member,
-  model,
-} from '@internal/sql-contract-ts/contract-builder';
+import { enumType, field, member, model } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testSqlTypeLookups } from '../../../1-core/contract/test/test-type-lookups';

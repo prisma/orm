@@ -8,9 +8,7 @@
  */
 
 export {
-  deriveBackRelationFieldName,
   deriveRelationFieldName,
-  pluralize,
   toEnumName,
   toFieldName,
   toModelName,

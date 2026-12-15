@@ -19,7 +19,7 @@ import {
   dataTypeParams,
 } from '@internal/framework-components/codec';
 import { renderSqlTypeName, sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { postgresAggregateDescriptors } from '@internal/target-postgres/aggregates';
 import {
   postgresCodecDescriptorRegistry,

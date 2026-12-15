@@ -3,7 +3,7 @@ import type {
   SqlControlFamilyInstance,
   SqlMigrationPlanOperation,
 } from '@internal/family-sql/control';
-import { createMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import type { MysqlPlanTargetDetails } from '../../src/core/migrations/planner-target-details';

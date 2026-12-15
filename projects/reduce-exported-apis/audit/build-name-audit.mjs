@@ -1,11 +1,16 @@
 // Decides each name of a GA platform package from the name census and writes ../audit-names/<package>.md.
-// Run from the repository root, after name-census.mjs: node projects/reduce-exported-apis/audit/build-name-audit.mjs [--package @prisma/orm-framework] [--check]
+// Run from the repository root, after name-census.mjs with the same --package: node projects/reduce-exported-apis/audit/build-name-audit.mjs [--package @prisma/orm-framework] [--check]
 // With --check it writes nothing and fails when the committed table differs from what it would write, when the census is older than api.txt, or when api.txt publishes a name the table removes or drops one it keeps.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { APPLICATION_SCOPES } from './documents.mjs';
-import { nameOverrides, wholesaleReexportKeeps } from './name-dispositions.mjs';
+import {
+  nameOverrides,
+  siblingSubpathOfName,
+  siblingSubpaths,
+  wholesaleReexportKeeps,
+} from './name-dispositions.mjs';
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
@@ -14,7 +19,7 @@ const packageName = args.includes('--package')
   : '@prisma/orm-framework';
 const short = (shell) => shell.replace('@prisma/orm-', '');
 const tableFile = `projects/reduce-exported-apis/audit-names/${short(packageName)}.md`;
-const census = JSON.parse(readFileSync('wip/ga5/name-census.json', 'utf8'));
+const census = JSON.parse(readFileSync(`wip/ga5/name-census-${short(packageName)}.json`, 'utf8'));
 const failures = [];
 
 const apiFile = `packages/9-public/${packageName}/api.txt`;
@@ -105,7 +110,9 @@ const mechanismText = {
   nothing: 'nothing imports it',
   'own-package': 'only its own workspace package uses it',
   sibling:
-    'only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module',
+    siblingSubpaths[packageName] === undefined
+      ? 'only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module'
+      : `only other workspace packages of this package use it, so it moves to its workspace package's unpublished \`${siblingSubpaths[packageName]}\` subpath`,
   'test-subpath':
     "only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath",
   'sibling-published-elsewhere':
@@ -146,6 +153,21 @@ for (const row of rows) {
 
 // Test 5: a type a kept declaration's signature names stays, on the same path when it has one there.
 const notExported = census.signatures[packageName].notExported;
+const notExportedLines = census.signatures[packageName].notExportedLines;
+/** Whether the current api.txt prints `name` as a declaration it does not export because the table removed it: its text is a removed row's own declaration. */
+/** A declaration's text without the `_2`-style suffixes api.txt adds to a word another declaration also has, so a renumbered word does not hide a match. */
+const unnumbered = (lines) =>
+  JSON.stringify((lines ?? []).map((line) => line.replace(/([A-Za-z$][\w$]*)_\d+\b/g, '$1')));
+const isRemovedDeclaration = (name) =>
+  Object.hasOwn(notExportedLines, name) &&
+  (byName.get(name) ?? []).some(
+    (row) => !row.published && unnumbered(row.lines) === unnumbered(notExportedLines[name]),
+  );
+/** Whether a word in a kept signature names a declaration the package never exported, rather than a row: api.txt prints it as not exported, no published name has the word, and it is not a removed row's own declaration. */
+const namesHiddenDeclaration = (name) =>
+  Object.hasOwn(notExported, name) &&
+  !(byName.get(name) ?? []).some((row) => row.published) &&
+  !isRemovedDeclaration(name);
 const namedByOthers = census.signatures[packageName].namedByOtherPackages;
 /**
  * A signature names a type by its word, which can belong to several declarations of the package (two `UnionToIntersection` types, say). The census cannot tell which one a declaration file imports, so each declaration by that word keeps a path.
@@ -194,7 +216,7 @@ const seenHidden = new Set();
 function referencesFrom(names, path, because) {
   const reached = [];
   for (const name of names) {
-    if (Object.hasOwn(notExported, name) && !(byName.get(name) ?? []).length) {
+    if (namesHiddenDeclaration(name)) {
       if (seenHidden.has(`${path}|${name}`)) continue;
       seenHidden.add(`${path}|${name}`);
       reached.push(...referencesFrom(notExported[name], path, because));
@@ -214,7 +236,8 @@ function namesReachedFrom(seeds) {
   const pending = seeds.flatMap((row) => row.references ?? []);
   while (pending.length) {
     const name = pending.pop();
-    if ((byName.get(name) ?? []).length) {
+    if (!namesHiddenDeclaration(name)) {
+      if (!(byName.get(name) ?? []).length) continue;
       if (reached.has(name)) continue;
       reached.add(name);
       for (const row of byName.get(name))
@@ -320,7 +343,12 @@ function testText(decided, row) {
   if (decided.test === 5) return `5: ${decided.namedBy} names it`;
   const also = decided.alsoTest5 ? '; 5 also holds' : '';
   if (decided.test === 3 && weakKeep(decided)) return `3 (below-GA packages only${also})`;
-  if (decided.decision === 'remove') return mechanismText[shownMechanism(row, decided)];
+  if (decided.decision === 'remove') {
+    const own = siblingSubpathOfName[keyOf(row)];
+    return own !== undefined && decided.mechanism.kind === 'sibling'
+      ? `only other workspace packages of this package use it, so it moves to its workspace package's unpublished \`${own}\` subpath, named for its module`
+      : mechanismText[shownMechanism(row, decided)];
+  }
   return String(decided.test);
 }
 
@@ -336,32 +364,40 @@ for (const path of paths) {
   const count = (decision) =>
     pathRows.filter((row) => decisions.get(keyOf(row)).decision === decision).length;
   const summary = `keep ${count('keep')}, ea ${count('ea')}, remove ${count('remove')}`;
-  if (pathRows[0].aggregateOf) {
-    const members = [...new Set(pathRows.flatMap((row) => row.aggregateOf))].map(pathLabel);
-    const removed = pathRows.filter((row) => decisions.get(keyOf(row)).decision === 'remove');
-    sections.push(
-      `### \`${pathLabel(path)}\` (${summary})\n\nThe build makes this path by re-exporting ${list(
+  const aggregated = pathRows.filter((row) => row.aggregateOf);
+  const own = pathRows.filter((row) => !row.aggregateOf);
+  const parts = [];
+  if (aggregated.length) {
+    const members = [...new Set(aggregated.flatMap((row) => row.aggregateOf))].map(pathLabel);
+    const removed = aggregated.filter((row) => decisions.get(keyOf(row)).decision === 'remove');
+    parts.push(
+      `This path re-exports ${list(
         members.map((member) => `\`${member}\``),
         30,
-      )}, so each name follows its module's row. ${removed.length ? `Removed: ${removed.map((row) => `\`${row.name}\``).join(', ')}.` : 'No name is removed.'}`,
+      )} whole, so each of those names follows its module's row. ${removed.length ? `Removed: ${removed.map((row) => `\`${row.name}\``).join(', ')}.` : 'No name is removed.'}`,
     );
-    continue;
   }
-  for (const decision of Object.keys(totals)) totals[decision] += count(decision);
-  const lines = pathRows.map((row) => {
-    const decided = decisions.get(keyOf(row));
-    return `| \`${row.name}\` | ${decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
-  });
-  sections.push(
-    `### \`${pathLabel(path)}\` (${summary})\n\n| Name | Decision | Test | Who uses it |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
-  );
+  if (own.length) {
+    for (const decision of Object.keys(totals))
+      totals[decision] += own.filter(
+        (row) => decisions.get(keyOf(row)).decision === decision,
+      ).length;
+    const lines = own.map((row) => {
+      const decided = decisions.get(keyOf(row));
+      return `| \`${row.name}\` | ${decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
+    });
+    parts.push(
+      `${aggregated.length ? 'Its other names come from a module the package does not publish:\n\n' : ''}| Name | Decision | Test | Who uses it |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
+    );
+  }
+  sections.push(`### \`${pathLabel(path)}\` (${summary})\n\n${parts.join('\n\n')}`);
 }
 
 const table = `# The names of \`${packageName}\`
 
 Generated by \`projects/reduce-exported-apis/audit/build-name-audit.mjs\` from the name census (\`name-census.mjs\`) and the decisions in \`name-dispositions.mjs\`. Do not edit by hand.
 
-Each name is kept by the first test of [the slice contract](../slices/5-framework-names.md) that holds: 1, a generator writes it; 2, an application, the user documentation or the docs site uses it (upgrade guides and release notes do not count: they are for upgrades between release candidates, and a guide that uses a removed name is rewritten); 3, another published package of ours imports it; 4, an outside product imports it; 5, a kept declaration's signature names it. A name with none is removed, and the "Test" column then says how: nothing imports it; only its own workspace package uses it; other workspace packages of this package use it, so it moves to an unpublished subpath named for its module, unless they import it from another path where the same declaration stays published; or only tests outside its workspace package use it, so it moves to that package's unpublished \`test\` subpath. Imports are followed through re-exports, so a name an application imports from its facade counts here. Documents count where they name a path and, in the same paragraph or the code block after it, the name.
+Each name is kept by the first test of [the slice contract](../slices/5-framework-names.md) that holds: 1, a generator writes it; 2, an application, the user documentation or the docs site uses it (upgrade guides and release notes do not count: they are for upgrades between release candidates, and a guide that uses a removed name is rewritten); 3, another published package of ours imports it; 4, an outside product imports it; 5, a kept declaration's signature names it. A name with none is removed, and the "Test" column then says how: nothing imports it; only its own workspace package uses it; other workspace packages of this package use it, so it moves to an unpublished subpath (${siblingSubpaths[packageName] === undefined ? 'named for its module' : `the workspace package's \`${siblingSubpaths[packageName]}\` subpath`}), unless they import it from another path where the same declaration stays published; or only tests outside its workspace package use it, so it moves to that package's unpublished \`test\` subpath. Imports are followed through re-exports, so a name an application imports from its facade counts here. Documents count where they name a path and, in the same paragraph or the code block after it, the name.
 
 The census read this repository at \`${census.baseline}\` and the outside repositories at: ${Object.entries(
   census.outsideCommits,
@@ -369,7 +405,7 @@ The census read this repository at \`${census.baseline}\` and the outside reposi
   .map(([repo, commit]) => `${repo} \`${commit}\``)
   .join(', ')}.
 
-Names on paths the build makes by re-exporting a package's subpaths are summarised per path; their rows are the modules'.
+Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
 Totals, without those paths: keep ${totals.keep}, ea ${totals.ea}, remove ${totals.remove}.
 
@@ -385,6 +421,13 @@ for (const row of rows) {
   if (decision !== 'remove' && !row.published)
     failures.push(`${keyOf(row)}: the table keeps it, but api.txt no longer publishes it`);
 }
+for (const row of rows) {
+  if (row.aggregateOf || decisions.get(keyOf(row)).decision !== 'remove') continue;
+  if (isRemovedDeclaration(row.name))
+    failures.push(
+      `${keyOf(row)}: the table removes it, but a kept signature still names its declaration, which api.txt prints as not exported`,
+    );
+}
 for (const key of Object.keys(nameOverrides))
   if (key.startsWith(`${packageName}/`) && !byKey.has(key))
     failures.push(`${key}: name-dispositions.mjs decides a name the census does not have`);
@@ -396,6 +439,23 @@ if (check) {
 } else {
   mkdirSync('projects/reduce-exported-apis/audit-names', { recursive: true });
   writeFileSync(tableFile, table);
+  // The work list for whoever stops publishing the removed names.
+  const removals = rows
+    .filter((row) => !row.aggregateOf && decisions.get(keyOf(row)).decision === 'remove')
+    .map((row) => {
+      const decided = decisions.get(keyOf(row));
+      return {
+        path: row.path,
+        name: row.name,
+        workspace: row.workspace,
+        published: row.published,
+        mechanism: shownMechanism(row, decided),
+        siblings: Object.fromEntries(decided.found.siblings),
+        otherTests: decided.found.otherTests,
+        sameDeclarationOn: sameDeclarationOn(row),
+      };
+    });
+  writeFileSync(`wip/ga5/removals-${short(packageName)}.json`, JSON.stringify(removals, null, 1));
 }
 
 // ---------------------------------------------------------------- report

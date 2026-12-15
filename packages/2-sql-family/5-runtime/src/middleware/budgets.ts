@@ -4,7 +4,8 @@ import {
   type RuntimeErrorEnvelope,
   runtimeError,
 } from '@internal/framework-components/runtime';
-import { isQueryAst, type SelectAst } from '@internal/sql-relational-core/ast';
+import type { SelectAst } from '@internal/sql-relational-core/ast';
+import { isQueryAst } from '@internal/sql-relational-core/family-wiring';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { assertNever } from '@internal/utils/invariant-error';
 import type { SqlMiddleware, SqlMiddlewareContext } from './sql-middleware';

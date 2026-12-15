@@ -95,7 +95,7 @@ describe('providePslCompletionItems', () => {
         '../../../3-targets/sqlite/1-target/src/exports/data-types.ts',
       ),
       importFromPackageRoot<ActualSqlExpressionModule>(
-        '../../../2-sql-family/1-core/contract/src/exports/sql-expression.ts',
+        '../../../2-sql-family/1-core/contract/src/exports/family-wiring.ts',
       ),
     ]);
     const withFamilyEntry = (

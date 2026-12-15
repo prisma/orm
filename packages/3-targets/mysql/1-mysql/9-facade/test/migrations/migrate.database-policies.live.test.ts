@@ -1,9 +1,7 @@
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
-import sql, {
-  createMigrationPlan,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,

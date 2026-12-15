@@ -14,12 +14,12 @@ import {
   readContractValue,
   type TypeLookups,
 } from '@internal/framework-components/codec';
-import {
-  isValueObjectMember,
-  type ScalarMemberNode,
-  type ValueObjectMemberNode,
-  type ValueObjectNode,
+import type {
+  ScalarMemberNode,
+  ValueObjectMemberNode,
+  ValueObjectNode,
 } from '@internal/sql-contract-ts/contract-builder';
+import { isValueObjectMember } from '@internal/sql-contract-ts/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {

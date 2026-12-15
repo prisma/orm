@@ -6,19 +6,21 @@ import {
   composeCheckWirePrefix,
   computeCheckContentHash,
   computeIndexContentHash,
-  defaultIndexName,
-  derivedCheckPrefixes,
   formatWireName,
   nameOf,
   namingOf,
   namingOfLiveName,
-  normalizeIndexOptionValue,
   normalizeSqlBody,
   parseNaming,
   parseWireName,
+} from '../src/exports/naming';
+import {
+  defaultIndexName,
+  derivedCheckPrefixes,
+  normalizeIndexOptionValue,
   truncateToWireNamePrefixBytes,
   WIRE_NAME_PREFIX_MAX_BYTES,
-} from '../src/exports/naming';
+} from '../src/naming';
 
 describe('defaultIndexName', () => {
   it('joins the table and column tuple into the conventional suffix', () => {

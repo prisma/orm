@@ -61,6 +61,7 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./test": "./dist/test.mjs",
     "./package.json": "./package.json"
   },
   "imports": {

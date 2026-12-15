@@ -1,7 +1,8 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypes } from '@internal/framework-components/codec';
-import { defineContract, field, model } from '@internal/sql-contract-ts/contract-builder';
+import { field, model } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
 import postgresPack from '@internal/target-postgres/pack';
