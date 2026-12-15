@@ -310,10 +310,47 @@ describe('index column ordering against Postgres', { concurrent: false }, () => 
         ]);
 
         const planned = planFor(bare, introspected, RECONCILIATION_POLICY);
-        expect(planned.kind).toBe('success');
-        if (planned.kind !== 'success') return;
+        expect(planned).toEqual({
+          kind: 'failure',
+          conflicts: [
+            expect.objectContaining({
+              kind: 'indexIncompatible',
+              summary: `database/public/item/index:${EXACT_NAME}`,
+            }),
+          ],
+        });
+      });
+    },
+  );
+
+  describe.each(CASES.filter((ordering) => ordering.label !== 'ASC'))(
+    'a wire-named live index with $label against a contract that states bare columns',
+    (ordering) => {
+      it('reports the index missing and plans to drop it and create the bare one', {
+        timeout: testTimeout,
+      }, async () => {
+        await applyContract(buildContract(wireIndex(ordering.columns)));
+        const bareNames = ordering.introspected.map((column) =>
+          typeof column === 'string' ? column : column.name,
+        );
+        const bare = buildContract(wireIndex(bareNames));
+        const { introspected } = await liveColumns(bare, wireIndex(ordering.columns).name);
+
+        const verifyResult = familyInstance.verifySchema({
+          contract: bare,
+          schema: introspected,
+          strict: true,
+          frameworkComponents,
+        });
+        expect(verifyResult.ok).toBe(false);
+
+        const planned = planFor(bare, introspected, RECONCILIATION_POLICY);
+        if (planned.kind !== 'success') throw new Error('expected a plan');
         const operations = await Promise.all(planned.plan.operations);
-        expect(operations.map((operation) => operation.label)).toEqual('observed');
+        expect(operations.map((operation) => operation.label)).toEqual([
+          expect.stringMatching(/^Drop index/),
+          expect.stringMatching(/^Create index/),
+        ]);
       });
     },
   );

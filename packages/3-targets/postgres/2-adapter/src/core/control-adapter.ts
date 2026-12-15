@@ -118,6 +118,7 @@ import type {
   PostgresDropType,
   RlsPolicyOperation,
 } from '@internal/target-postgres/ddl';
+import { withoutDefaultNulls } from '@internal/target-postgres/ddl';
 import { readPostgresDefault } from '@internal/target-postgres/default-normalizer';
 import { postgresError } from '@internal/target-postgres/errors';
 import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
@@ -1239,6 +1240,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       attname: string | null;
       element_def: string | null;
       index_position: number;
+      indoption: number;
       amname: string | null;
       // `pg_index.reloptions` is raw Postgres array text, not a JS array.
       reloptions: string | null;
@@ -1271,6 +1273,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            a.attname,
            CASE WHEN 0 = ANY(ix.indkey::int[]) THEN pg_get_indexdef(ix.indexrelid, k.ord::int, true) END AS element_def,
            k.ord AS index_position,
+           COALESCE(NULLIF(split_part(ix.indoption::text, ' ', k.ord::int), '')::int, 0) AS indoption,
            am.amname,
            ic.reloptions
          FROM pg_indexes i
@@ -1511,7 +1514,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         string,
         {
           name: string;
-          elements: { attname: string | null; elementDef: string | null }[];
+          elements: { attname: string | null; elementDef: string | null; indoption: number }[];
           unique: boolean;
           where: string | null;
           type: string | undefined;
@@ -1521,7 +1524,11 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       for (const idxRow of indexesByTable.get(tableName) ?? []) {
         const existing = indexesMap.get(idxRow.indexname);
         if (existing) {
-          existing.elements.push({ attname: idxRow.attname, elementDef: idxRow.element_def });
+          existing.elements.push({
+            attname: idxRow.attname,
+            elementDef: idxRow.element_def,
+            indoption: idxRow.indoption,
+          });
         } else {
           // SqlIndexIR's constructor normalizes the btree default to absent
           // for both derivation paths.
@@ -1529,7 +1536,13 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
           const indexOptions = parsePgReloptions(idxRow.reloptions, idxRow.indexname);
           indexesMap.set(idxRow.indexname, {
             name: idxRow.indexname,
-            elements: [{ attname: idxRow.attname, elementDef: idxRow.element_def }],
+            elements: [
+              {
+                attname: idxRow.attname,
+                elementDef: idxRow.element_def,
+                indoption: idxRow.indoption,
+              },
+            ],
             unique: idxRow.indisunique,
             where: idxRow.where_predicate,
             type: indexType,
@@ -1544,6 +1557,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         // columns included) is carried as one opaque reprinted string.
         const isExpression = idx.elements.some((el) => el.attname === null);
         const columnNames = idx.elements.flatMap((el) => (el.attname !== null ? [el.attname] : []));
+        const indexColumns = idx.elements.flatMap((el) =>
+          el.attname !== null ? [indexColumnOf(el.attname, el.indoption)] : [],
+        );
         const base = {
           naming: namingOfLiveName(idx.name),
           where: idx.where ?? undefined,
@@ -1563,7 +1579,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         };
         return isExpression
           ? { ...base, expression: idx.elements.map((el) => el.elementDef ?? '').join(', ') }
-          : { ...base, columns: Object.freeze([...columnNames]) };
+          : { ...base, columns: Object.freeze(indexColumns) };
       });
 
       // Every check row becomes a node — nothing is skipped. `namingOfLiveName`
@@ -2305,6 +2321,15 @@ function pgQualify(schema: string | undefined, name: string): string {
   return schema === undefined
     ? quoteIdentifier(name)
     : `${quoteIdentifier(schema)}.${quoteIdentifier(name)}`;
+}
+
+const INDOPTION_DESC = 1;
+const INDOPTION_NULLS_FIRST = 2;
+
+function indexColumnOf(name: string, indoption: number): IndexColumn {
+  const direction = (indoption & INDOPTION_DESC) !== 0 ? 'desc' : undefined;
+  const nulls = (indoption & INDOPTION_NULLS_FIRST) !== 0 ? 'first' : 'last';
+  return withoutDefaultNulls({ name, ...(direction !== undefined && { direction }), nulls });
 }
 
 function pgRenderIndexColumn(column: IndexColumn): string {
