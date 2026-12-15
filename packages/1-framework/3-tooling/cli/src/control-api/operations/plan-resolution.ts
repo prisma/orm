@@ -74,12 +74,14 @@ export interface ResolveFromForPlanInput {
   readonly migrationDirResolution: MigrationDirResolution;
   /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
   readonly invocation?: CliInvocation;
-  /** The flags of the command other than `--from`, which the commands its errors print repeat. */
+  /** The `--to` of the command, which only a rerun of it repeats. */
+  readonly rerunTo?: string | undefined;
+  /** The flags of the command other than `--from` and `--to`, which the commands its errors print repeat. */
   readonly rerunFlags?: readonly string[];
 }
 
 function planRerun(input: ResolveFromForPlanInput): OriginRerun {
-  return { command: 'migration plan', flags: input.rerunFlags ?? [] };
+  return { command: 'migration plan', to: input.rerunTo, flags: input.rerunFlags ?? [] };
 }
 
 function graphIsEmpty(space: AggregateContractSpace): boolean {

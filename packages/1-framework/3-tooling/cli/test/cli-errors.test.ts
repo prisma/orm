@@ -536,6 +536,52 @@ describe('errorContractNotInGraph', () => {
     });
   });
 
+  it('prints the plan from an end at the empty contract without the statement flags it cannot carry, and does not throw', () => {
+    const rolledBack = {
+      graph: buildGraph([
+        entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'),
+        entry(FIRST, EMPTY_CONTRACT_HASH, 'rollback'),
+      ]),
+      refs: {},
+      emittedHash: OFF_GRAPH,
+    };
+    const error = errorContractNotInGraph(OFF_GRAPH, 'db', rolledBack, {
+      rerun: { command: 'migration plan', flags: ['--backfill User.plan', '--name', 'add_plan'] },
+    });
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Plan a migration to the emitted contract',
+        command: '{bin} migration plan --from @empty',
+      },
+    ]);
+  });
+
+  it("leaves the user's --to out of the db ref's plan, and repeats it in the rerun for another ref", () => {
+    const rerun = {
+      command: 'migration plan',
+      to: 'production',
+      flags: ['--name', 'add_plan'],
+    } as const;
+    const db = errorContractNotInGraph(
+      OFF_GRAPH,
+      'db',
+      { ...linear, emittedHash: OFF_GRAPH },
+      { rerun },
+    );
+    const staging = errorContractNotInGraph(OFF_GRAPH, 'staging', linear, { rerun });
+    expect({
+      db: db.nextActions?.map(({ command }) => command),
+      staging: staging.nextActions?.map(({ command }) => command),
+    }).toEqual({
+      db: ['{bin} migration plan --from second --name add_plan'],
+      staging: [
+        '{bin} migration plan --from second --to staging',
+        '{bin} migration plan --from staging --to production --name add_plan',
+      ],
+    });
+  });
+
   it('offers the refs that are in the graph for a contract no ref names', () => {
     const error = errorContractNotInGraph(
       OFF_GRAPH,

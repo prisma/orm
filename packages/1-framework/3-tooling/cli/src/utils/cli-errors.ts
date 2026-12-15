@@ -560,6 +560,8 @@ function planFromCommand(invocation: CliInvocation | undefined, from: string): s
 /** The command a refusal of its origin came from, and the flags of it a printed rerun repeats. */
 export interface OriginRerun {
   readonly command: 'migration plan' | 'migration new';
+  /** The `--to` it was given, which only a rerun of the same command repeats. */
+  readonly to?: string | undefined;
   readonly flags: readonly string[];
 }
 
@@ -626,13 +628,15 @@ function printedPlansFromEnds(
   flags: readonly string[],
 ): readonly PrintedStart[] {
   return migrationPlansFromHistoryEnds(space, to).map(({ end, plan }) => {
-    const printed = printedPlan(invocation, plan, flags);
-    if (printed.kind !== 'runs') {
-      throw new InvariantError(
-        `A plan from an end of the history does not run as printed: ${printed.kind}`,
-      );
-    }
-    return { end, command: printed.command };
+    const withFlags = printedPlan(invocation, plan, flags);
+    const printed = withFlags.kind === 'runs' ? withFlags : printedPlan(invocation, plan, []);
+    return {
+      end,
+      command:
+        printed.kind === 'runs'
+          ? printed.command
+          : cliCommand(invocation, 'migration plan', ['--from', shellQuoted(end)]),
+    };
   });
 }
 
@@ -721,6 +725,7 @@ function refNotInGraphAdvice(
   const again = cliCommand(invocation, rerun.command, [
     '--from',
     shellQuoted(refName),
+    ...(rerun.to === undefined ? [] : ['--to', shellQuoted(rerun.to)]),
     ...rerun.flags,
   ]);
   return {
