@@ -281,6 +281,22 @@ describe('index column ordering against Postgres', { concurrent: false }, () => 
     });
   });
 
+  describe('a raw-SQL index that mixes a column with ordering and an expression', () => {
+    it('introspects as one expression string and no columns', {
+      timeout: testTimeout,
+    }, async () => {
+      await createRawTable();
+      await driver!.query(`CREATE INDEX "${EXACT_NAME}" ON item (a DESC, lower(b::text))`);
+
+      expect(await indexDefinition(EXACT_NAME)).toEqual(
+        'CREATE INDEX item_ordered_idx ON public.item USING btree (a DESC, lower((b)::text))',
+      );
+      const live = await liveColumns(buildContract(exactIndex(['a'])), EXACT_NAME);
+      expect(live.columns).toBeUndefined();
+      expect(live.expression).toEqual('a, lower(b::text)');
+    });
+  });
+
   describe.each(CASES.filter((ordering) => ordering.label !== 'ASC'))(
     'a live index with $label against a contract that states bare columns',
     (ordering) => {
