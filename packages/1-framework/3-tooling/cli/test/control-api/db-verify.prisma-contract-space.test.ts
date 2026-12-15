@@ -85,7 +85,7 @@ describe('db verify and the Prisma contract space', () => {
     }).toEqual({
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
-        'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
+        'The Prisma contract space in this database is behind the installed release of Prisma',
       fix: expect.stringContaining('`{bin} db update`'),
       meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
     });

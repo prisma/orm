@@ -5,26 +5,36 @@ import type { RunnerFailureFacts } from '../control-api/types';
 import { ActionableCliError, type CliStructuredError } from './cli-errors';
 import { adviceText, type RunnerAdvice } from './runner-advice';
 
-const PRISMA_SPACE_BROUGHT_UP_TO_DATE =
-  'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.';
+const NOTHING_CHANGED = 'The failed apply changed nothing.';
 
 function asSentence(text: string): string {
   const trimmed = text.trimEnd();
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-/** The runner's why, naming the contract space the apply stopped in when it is not the application's own, and saying so when the command brought the Prisma contract space up to date before the apply: the runner's own outcome covers only its apply. */
+/** The runner's outcome covers only its own apply, so after the command updated the Prisma contract space, "changed nothing" becomes "only the Prisma contract space was updated". */
+function outcomeAfterPrismaContractSpace(why: string | undefined): string {
+  if (why === undefined) return 'The Prisma contract space was updated.';
+  const sentence = asSentence(why);
+  return sentence.endsWith(NOTHING_CHANGED)
+    ? `${sentence.slice(0, -NOTHING_CHANGED.length)}Only the Prisma contract space was updated.`
+    : `${sentence} The Prisma contract space was also updated.`;
+}
+
+/** The runner's why, naming the contract space the apply stopped in when it is not the application's own, and saying what changed when the command updated the Prisma contract space first. */
 function whyOf(
   failure: MigrationRunnerFailure,
   prismaContractSpaceApplied: boolean,
 ): string | undefined {
   const { failingSpace } = failure.meta;
+  const outcome = prismaContractSpaceApplied
+    ? outcomeAfterPrismaContractSpace(failure.why)
+    : failure.why;
   const sentences = [
-    ...(failure.why === undefined ? [] : [asSentence(failure.why)]),
+    ...(outcome === undefined ? [] : [outcome]),
     ...(failingSpace === undefined || failingSpace === APP_SPACE_ID
       ? []
       : [`The apply stopped in contract space "${failingSpace}".`]),
-    ...(prismaContractSpaceApplied ? [PRISMA_SPACE_BROUGHT_UP_TO_DATE] : []),
   ];
   return sentences.length === 0 ? undefined : sentences.join(' ');
 }
@@ -32,7 +42,7 @@ function whyOf(
 /**
  * A runner failure as the CLI reports it: the runner's code, message, why and meta, and the failure
  * itself as `cause`, with the CLI's advice: each way out as a next action, and all of them as `fix`
- * prose. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command brought the Prisma contract space up to date before the apply: the why says so, and the meta records it as `prismaContractSpaceApplied: true`.
+ * prose. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command updated the Prisma contract space before the apply: the why says that was the only change, and the meta records it as `prismaContractSpaceApplied: true`.
  */
 export function runnerFailureError(
   failure: MigrationRunnerFailure,

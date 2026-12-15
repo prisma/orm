@@ -745,6 +745,8 @@ export interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedS
   readonly target?: MigrateTarget;
   /** Consents to writing the ref's declared policies into the database when they differ from those in force. */
   readonly permitPolicyChange?: boolean;
+  /** The caller updated the Prisma contract space earlier in the same command, with `bringPrismaContractSpaceUpToDate`, so a failed apply says that was the only change. */
+  readonly prismaContractSpaceApplied?: boolean;
   /**
    * Database connection. If provided, migrate will connect before executing.
    * If omitted, the client must already be connected.

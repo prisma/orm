@@ -47,8 +47,7 @@ const FIRST_PRISMA_TABLES_MIGRATION =
 const PRISMA_CONTRACT_SPACE_BEHIND = 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND';
 const UPGRADE_INSTRUCTIONS =
   'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
-const BROUGHT_UP_TO_DATE =
-  'The records Prisma keeps for itself in this database were brought up to date.';
+const BROUGHT_UP_TO_DATE = 'Prisma contract space updated.';
 const EARLIER_HASH_RULES = 'record the hashes an earlier release computed by other rules';
 const SIGN_AS_THE_UPGRADE_GUIDE_SAYS = [
   {
@@ -717,8 +716,7 @@ withTempDir(({ createTempDir }) => {
         expect(migrate.exitCode).not.toBe(0);
         expect(engineError(migrate)).toMatchObject({
           code: 'MIGRATION.PRECHECK_FAILED',
-          summary:
-            'The records Prisma keeps for itself in this database could not be brought up to date',
+          summary: 'The Prisma contract space could not be updated',
           why: expect.stringContaining('"prisma_contract"."marker"'),
           nextActions: [expect.objectContaining({ kind: 'open-url', url: UPGRADE_INSTRUCTIONS })],
         });

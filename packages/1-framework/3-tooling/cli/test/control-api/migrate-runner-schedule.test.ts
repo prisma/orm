@@ -394,7 +394,7 @@ describe('executeMigrate runner schedule', () => {
     });
   });
 
-  it("says a failed apply came after Prisma's records were brought up to date, when this command did that", async () => {
+  it('says the Prisma contract space was updated too, when this command updated it', async () => {
     const migrationsDir = await migrationsDirWithOneAppEdge();
     const issue: SchemaDiffIssue = {
       path: ['public', 'event', 'id'],
@@ -411,7 +411,7 @@ describe('executeMigrate runner schedule', () => {
     );
 
     expect(result.ok ? undefined : result.failure.why).toBe(
-      'The schema check after apply found: missing: public/event/id. Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.',
+      'The schema check after apply found: missing: public/event/id. The Prisma contract space was also updated.',
     );
   });
 });

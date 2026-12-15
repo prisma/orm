@@ -26,42 +26,47 @@ describe('runnerFailureError', () => {
     ]);
   });
 
-  describe('after the command brought the Prisma contract space up to date', () => {
-    const SENTENCE =
-      'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.';
+  describe('after the command updated the Prisma contract space', () => {
+    const refused = migrationRunnerFailure(
+      'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
+      'Refused',
+      { why: 'The failed apply changed nothing.', meta: { failingSpace: 'app' } },
+    );
 
-    it('says so last, after the space the apply stopped in, and records it in the meta', () => {
-      const error = runnerFailureError(failed('audit'), [], { prismaContractSpaceApplied: true });
+    it('says that was the only change, in place of "changed nothing", and records it in the meta', () => {
+      const error = runnerFailureError(refused, [], { prismaContractSpaceApplied: true });
 
-      expect({
-        code: error.code,
-        message: error.message,
-        why: error.why,
-        meta: error.meta,
-      }).toEqual({
-        code: 'MIGRATION.EXECUTION_FAILED',
-        message: 'Operation table.audit failed',
-        why: `Table already exists. The operations that ran before the failure stay applied. The apply stopped in contract space "audit". ${SENTENCE}`,
-        meta: { failingSpace: 'audit', prismaContractSpaceApplied: true },
+      expect({ code: error.code, why: error.why, meta: error.meta }).toEqual({
+        code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
+        why: 'Only the Prisma contract space was updated.',
+        meta: { failingSpace: 'app', prismaContractSpaceApplied: true },
       });
+    });
+
+    it('adds it after an outcome that kept changes, before the space the apply stopped in', () => {
+      expect(
+        runnerFailureError(failed('audit'), [], { prismaContractSpaceApplied: true }).why,
+      ).toBe(
+        'Table already exists. The operations that ran before the failure stay applied. The Prisma contract space was also updated. The apply stopped in contract space "audit".',
+      );
     });
 
     it("db init's failure says so too", () => {
       const error = dbInitRunnerFailureError(
-        failed('app'),
+        refused,
         { prismaContractSpaceApplied: true },
         { cwd: '/work/app', configPath: undefined, dbGiven: false },
       );
 
       expect({ why: error.why, meta: error.meta }).toEqual({
-        why: `Table already exists. The operations that ran before the failure stay applied. ${SENTENCE}`,
+        why: 'Only the Prisma contract space was updated.',
         meta: { failingSpace: 'app', prismaContractSpaceApplied: true },
       });
     });
 
-    it("ends the runner's why with a full stop before it, and stands alone without one", () => {
+    it('recognises an unpunctuated "changed nothing", and stands alone without a why', () => {
       const unpunctuated = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Failed', {
-        why: 'The failed apply changed nothing',
+        why: 'Boom. The failed apply changed nothing',
         meta: { failingSpace: 'app' },
       });
       const withoutWhy = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Failed', {
@@ -71,7 +76,10 @@ describe('runnerFailureError', () => {
       expect([
         runnerFailureError(unpunctuated, [], { prismaContractSpaceApplied: true }).why,
         runnerFailureError(withoutWhy, [], { prismaContractSpaceApplied: true }).why,
-      ]).toEqual([`The failed apply changed nothing. ${SENTENCE}`, SENTENCE]);
+      ]).toEqual([
+        'Boom. Only the Prisma contract space was updated.',
+        'The Prisma contract space was updated.',
+      ]);
     });
   });
 });

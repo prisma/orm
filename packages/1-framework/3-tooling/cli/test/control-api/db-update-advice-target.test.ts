@@ -473,7 +473,7 @@ describe('db update --to <ref> refused on a database at the ref contract that la
   );
 });
 
-describe("db update's failed apply after Prisma's records were brought up to date", () => {
+describe("db update's failed apply after it updated the Prisma contract space", () => {
   it("says so after the runner's outcome, and only when this command brought them up to date", async () => {
     const runs = await Promise.all(
       [true, false].map((prismaContractSpaceApplied) =>
@@ -490,9 +490,6 @@ describe("db update's failed apply after Prisma's records were brought up to dat
       runs.map(({ result }) =>
         result.ok ? undefined : (result.failure as { readonly why?: string }).why,
       ),
-    ).toEqual([
-      'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.',
-      undefined,
-    ]);
+    ).toEqual(['The Prisma contract space was updated.', undefined]);
   });
 });

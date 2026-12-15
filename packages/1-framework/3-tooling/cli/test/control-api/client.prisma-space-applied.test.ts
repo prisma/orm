@@ -10,40 +10,42 @@ import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { ok } from '@internal/utils/result';
 import { createContract } from '@repo/test-utils';
-import { describe, expect, it, vi } from 'vitest';
-import { createControlClient } from '../../src/control-api/client';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as ClientModule from '../../src/control-api/client';
 import { createMockComponents } from './client-fixtures';
 
-const handed = vi.hoisted(() => [] as { operation: string; prismaContractSpaceApplied: unknown }[]);
+const handed: { operation: string; prismaContractSpaceApplied: unknown }[] = [];
 
-vi.mock('../../src/control-api/operations/db-init', () => ({
-  executeDbInit: async (options: { readonly prismaContractSpaceApplied?: boolean }) => {
-    handed.push({
-      operation: 'dbInit',
-      prismaContractSpaceApplied: options.prismaContractSpaceApplied,
-    });
+function recording(operation: string) {
+  return async (options: { readonly prismaContractSpaceApplied?: boolean }) => {
+    handed.push({ operation, prismaContractSpaceApplied: options.prismaContractSpaceApplied });
     return { ok: true, value: {} };
-  },
-}));
-vi.mock('../../src/control-api/operations/db-update', () => ({
-  executeDbUpdate: async (options: { readonly prismaContractSpaceApplied?: boolean }) => {
-    handed.push({
-      operation: 'dbUpdate',
-      prismaContractSpaceApplied: options.prismaContractSpaceApplied,
-    });
-    return { ok: true, value: {} };
-  },
-}));
-vi.mock('../../src/control-api/operations/migrate', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  executeMigrate: async (options: { readonly prismaContractSpaceApplied?: boolean }) => {
-    handed.push({
-      operation: 'migrate',
-      prismaContractSpaceApplied: options.prismaContractSpaceApplied,
-    });
-    return { ok: true, value: {} };
-  },
-}));
+  };
+}
+
+const OPERATIONS = {
+  dbInit: '../../src/control-api/operations/db-init',
+  dbUpdate: '../../src/control-api/operations/db-update',
+  migrate: '../../src/control-api/operations/migrate',
+} as const;
+
+let createControlClient: typeof ClientModule.createControlClient;
+
+beforeAll(async () => {
+  vi.resetModules();
+  vi.doMock(OPERATIONS.dbInit, () => ({ executeDbInit: recording('dbInit') }));
+  vi.doMock(OPERATIONS.dbUpdate, () => ({ executeDbUpdate: recording('dbUpdate') }));
+  vi.doMock(OPERATIONS.migrate, async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    executeMigrate: recording('migrate'),
+  }));
+  ({ createControlClient } = await import('../../src/control-api/client'));
+});
+
+afterAll(() => {
+  for (const path of Object.values(OPERATIONS)) vi.doUnmock(path);
+  vi.resetModules();
+});
 
 const HEAD = 'prisma-tables-head';
 const createMetadata = {
@@ -152,6 +154,16 @@ describe('the control client tells each operation whether it brought the Prisma 
       { operation: 'dbUpdate', prismaContractSpaceApplied: false },
       { operation: 'migrate', prismaContractSpaceApplied: false },
     ]);
+  });
+
+  it('true for migrate when its caller updated the space earlier in the same command', async () => {
+    handed.length = 0;
+    await clientWhosePrismaSpaceIs('atHead').migrate({
+      ...common,
+      prismaContractSpaceApplied: true,
+    });
+
+    expect(handed).toEqual([{ operation: 'migrate', prismaContractSpaceApplied: true }]);
   });
 
   it('false for a dry run, which leaves the space alone', async () => {

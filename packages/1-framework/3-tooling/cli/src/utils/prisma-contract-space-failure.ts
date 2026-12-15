@@ -34,7 +34,7 @@ export function prismaContractSpaceRunnerFailureError(
   if (failedCheck !== undefined && foundObjects) {
     return new ActionableCliError(failure.code, failure.message, {
       why,
-      fix: `${state} Prisma sets up the records it keeps for itself, or brings them up to date, before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
+      fix: `${state} Prisma updates its contract space before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
       nextActions: [followTheUpgradeInstructions],
       ...common,
     });
@@ -43,15 +43,11 @@ export function prismaContractSpaceRunnerFailureError(
     failedCheck !== undefined
       ? `stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`
       : 'stopped there; correct the cause above and run the command again.';
-  const fix = `${state} Prisma brings the records it keeps for itself up to date before anything else, and ${next}`;
-  return new ActionableCliError(
-    failure.code,
-    'The records Prisma keeps for itself in this database could not be brought up to date',
-    {
-      why,
-      fix,
-      nextActions: [failedCheck !== undefined ? followTheUpgradeInstructions : chooseAction(fix)],
-      ...common,
-    },
-  );
+  const fix = `${state} Prisma updates its contract space before anything else, and ${next}`;
+  return new ActionableCliError(failure.code, 'The Prisma contract space could not be updated', {
+    why,
+    fix,
+    nextActions: [failedCheck !== undefined ? followTheUpgradeInstructions : chooseAction(fix)],
+    ...common,
+  });
 }
