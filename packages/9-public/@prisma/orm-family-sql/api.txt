@@ -2792,7 +2792,7 @@
 ./operations: interface SqlLoweringSpec, readonly required property targetFamily: 'sql'
 ./operations: interface SqlLoweringSpec, readonly required property template: string
 ./operations: interface SqlQueryOperations extends SettledOperations<SqlOperationEntry>
-./operations: interface SqlQueryOperations, readonly required property fromExtensions: ReadonlyMap<string, readonly SqlOperationEntry[]>
+./operations: interface SqlQueryOperations, readonly required property fnsFallback: ReadonlyMap<string, readonly SqlOperationEntry[]>
 ./operations: type SqlOperationDescriptors = OperationDescriptors<SqlOperationEntry>
 ./operations: type SqlOperationEntry = QueryOperationTypeEntry
 ./orm-client: class GroupedCollection, constructor(ctx: CollectionContext<TContract>, modelName: ModelName, options: GroupedCollectionInit)

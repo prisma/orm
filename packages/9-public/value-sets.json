@@ -824,12 +824,6 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "ControlPolicy",
-      "status": "closed",
-      "reason": "ADR 224 makes it \"a fixed, framework-defined vocabulary of four values\", because that set \"lets the verifier and planner dispatch exhaustively\" without inspecting which target produced the object."
-    },
-    {
-      "package": "@prisma/orm-framework",
       "type": "DataTypeParamKind",
       "status": "closed",
       "reason": "A data type's parameter is either required or optional; the framework and every reader of DataType.paramKeys branch on exactly these two, so another kind would change what every reader must handle, a major change."

@@ -2445,7 +2445,7 @@ A migration's `from` and `to` hashes are identical and it declares no data-trans
 
 ### MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN
 
-A program called `shebangLineFor` from `@prisma/orm-toolchain/migration-tools` with a runtime it writes no shebang for. It writes one for `node`, `bun` and `deno`. Pass one of those, or the value `detectScaffoldRuntime()` returns. Payload: `runtime`.
+A program called `shebangLineFor` from `@prisma/orm-toolchain/migration-tools` with a runtime it writes no shebang for. It writes one for `node` and `bun`. Pass one of those, or the value `detectScaffoldRuntime()` returns. Payload: `runtime`.
 
 ### MIGRATION.SCHEMA_VERIFY_FAILED
 

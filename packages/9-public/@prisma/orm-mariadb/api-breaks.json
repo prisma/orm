@@ -2986,5 +2986,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./control",
+    "export": "MariadbControlClientOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a52dac6f5ec2780a",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   }
 ]

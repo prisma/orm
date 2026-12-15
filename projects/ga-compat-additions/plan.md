@@ -14,6 +14,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | 3. The name rule | Merged | prisma/orm#31259 |
 | 3b. Query operations keyed by name and codec | Merged | this slice's pull request |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
+| Follow-up: `ControlPolicy` open, and our extensions' 8.0 operation names | Merged. `ControlPolicy` is an open set and a policy a release does not know changes nothing; an operation pgvector or PostGIS adds after 8.0 gives way in `fns` (ADR 342) | prisma/orm#31425 |
 
 ## Slices
 
@@ -40,7 +41,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 - Read a set on a property of one member of a union, too, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member, which users receive through `classifyInstalledSpaceRow`.
 - Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default, checked as ADR 341 asks: by the compiler for a union of objects, by a test for a union of strings or numbers.
 - Must merge before 8.0: a set that grows after 8.0 without a catch-all member breaks a user's exhaustive `switch`.
-- Open question, to settle before 8.0: whether `ControlPolicy` stays closed. ADR 341 lists it as closed because ADR 224 fixes its four values so the verifier and planner dispatch over each one. Two reviews of slice 1b pointed out that only our own verifier and planner switch over it, and ADR 341 says a set is not closed only because adding a value would be our own change. ADR 224 itself says a fifth value is "a deliberate framework-level change", not that it waits for a major version. Slice 1b left it closed and did not change ADR 224.
+- `ControlPolicy` is open, so a later 8.x release may add a value. A contract with a policy the release does not know is refused when it is loaded, so our planners and verifiers never meet one; ADR 224 records why. The cost is that a misspelled policy is caught when the contract is validated, not when it compiles.
 
 ### 1d. Unions told apart by a property other than `kind`
 
