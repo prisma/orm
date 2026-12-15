@@ -45,7 +45,7 @@ const baselines = {
   '@prisma/orm-framework': 'b157b8791eaa4e47522a6b47451fbdd5284cfe61',
   '@prisma/orm-family-sql': '7d974720e5200c64aef2bdb935e2f1592d81b6f4',
   '@prisma/orm-target-postgres': '1d7f3d21620e5bf8e1a003921782ba5d028b1f8e',
-  '@prisma/orm-toolchain': 'af6a0ff51b2d610a4996407e452fd2db174117fd',
+  '@prisma/orm-toolchain': '0f913a345b514926ce5cc0d212ba64e861f4d8d4',
 };
 const baseline = baselines[target];
 if (baseline === undefined) {

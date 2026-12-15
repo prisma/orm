@@ -8,6 +8,12 @@ export const nameOverrides = {
     reason:
       "2, a type a user annotates their own code with (the method's rule): a reusable filter, a function that returns a `where` argument, names its return type with it, and no kept signature names it",
   },
+  '@prisma/orm-framework/components/control#DATABASE_POLICIES_META_KEY': {
+    decision: 'remove',
+    mechanism: 'removed-later',
+    reason:
+      'removed by prisma/orm#31434, which deleted the contract signature fields no target uses; this table kept it',
+  },
   // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
   '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {
     decision: 'keep',
@@ -403,11 +409,6 @@ export const nameOverrides = {
     decision: 'keep',
     reason:
       '3, below-GA packages only (the MongoDB family): checks a written value has the data type a codec expects, which any family reading values needs',
-  },
-  '@prisma/orm-framework/components/control#DATABASE_POLICIES_META_KEY': {
-    decision: 'keep',
-    reason:
-      '3, below-GA packages only (the MongoDB family and the MongoDB and MySQL targets): the key under which a migration stores its database policies, which every target that records policies writes; upgrade guides also name it',
   },
   '@prisma/orm-framework/components/control#FailedCheck': {
     decision: 'keep',

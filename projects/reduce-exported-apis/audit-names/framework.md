@@ -8,11 +8,11 @@ The census read this repository at `b157b8791eaa4e47522a6b47451fbdd5284cfe61` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1289, ea 0, remove 135.
+Totals, without those paths: keep 1288, ea 0, remove 135.
 
-### `components` (keep 658, ea 0, remove 55)
+### `components` (keep 657, ea 0, remove 56)
 
-This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `isPrismaSpace`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `PRISMA_SPACE_ID`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`.
+This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `DATABASE_POLICIES_META_KEY`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `isPrismaSpace`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `PRISMA_SPACE_ID`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`.
 
 ### `components/authoring` (keep 131, ea 0, remove 17)
 
@@ -344,7 +344,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `TargetPackRef` | keep | 3 | upgrade guides and release notes (1); our packages: family-mongo (ea), family-sql, target-mongo (ea), mysql (ea) and 1 more |
 | `ValueInputAggregateDescriptor` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 
-### `components/control` (keep 220, ea 0, remove 16)
+### `components/control` (keep 219, ea 0, remove 16)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -394,7 +394,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `DATA_LOSS_LEVELS` | keep | 3 | our packages: toolchain |
 | `DATA_PROTECTION_KEYS` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, target-mongo (ea) |
 | `DATABASE_POLICIES_KEYS` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, target-mongo (ea) |
-| `DATABASE_POLICIES_META_KEY` | keep | 3, below-GA packages only (the MongoDB family and the MongoDB and MySQL targets): the key under which a migration stores its database policies, which every target that records policies writes; upgrade guides also name it | upgrade guides and release notes (4); our packages: family-mongo (ea), target-mongo (ea), target-mysql (ea) |
+| `DATABASE_POLICIES_META_KEY` | removed later | removed by prisma/orm#31434, which deleted the contract signature fields no target uses; this table kept it | upgrade guides and release notes (4); our packages: family-mongo (ea), target-mongo (ea), target-mysql (ea); other packages' tests (2) |
 | `DatabaseCapabilitiesNotProvided` | keep | 3 | upgrade guides and release notes (3); our packages: family-sql, target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `DatabaseCapabilitiesNotProvidedExplanation` | keep | 5: `MismatchExplanation` names it | nobody |
 | `DatabaseCapabilitiesNotProvidedFinding` | keep | 3 | our packages: family-sql |

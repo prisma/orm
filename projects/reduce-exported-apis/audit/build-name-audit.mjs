@@ -101,8 +101,9 @@ function testFor(found) {
 /** A keep whose only users are below-GA packages of ours. */
 const weakKeep = (decided) => decided.test === 3 && gaOurs(decided.found).length === 0;
 
-/** A name a later change renamed: the table records it, but it is neither kept nor counted as removed. */
-const isRenamed = (decided) => decided?.mechanism?.kind === 'renamed';
+/** A name a later pull request renamed or removed: the table records it, but it is neither kept nor counted as this project's removal. */
+const isRenamed = (decided) =>
+  decided?.mechanism?.kind === 'renamed' || decided?.mechanism?.kind === 'removed-later';
 
 /** How a removed name stops being published: the slice contract's four cases. */
 function mechanismOf(row, found) {
@@ -452,7 +453,7 @@ for (const path of paths) {
       ).length;
     const lines = own.map((row) => {
       const decided = decisions.get(keyOf(row));
-      return `| \`${row.name}\` | ${isRenamed(decided) ? 'renamed' : decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
+      return `| \`${row.name}\` | ${isRenamed(decided) ? (decided.mechanism.kind === 'renamed' ? 'renamed' : 'removed later') : decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
     });
     parts.push(
       `${aggregated.length ? 'Its other names come from a module the package does not publish:\n\n' : ''}| Name | Decision | Test | Who uses it |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
@@ -537,7 +538,7 @@ const own = rows.filter((row) => !row.aggregateOf).map((row) => [row, decisions.
 const byTest = {};
 for (const [row, decided] of own) {
   const label = isRenamed(decided)
-    ? 'renamed (override)'
+    ? `${decided.mechanism.kind === 'renamed' ? 'renamed' : 'removed later'} (override)`
     : decided.decision === 'remove'
       ? `remove: ${shownMechanism(row, decided)}`
       : decided.test === 'override'
