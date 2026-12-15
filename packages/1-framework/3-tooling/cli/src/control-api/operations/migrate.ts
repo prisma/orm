@@ -1007,12 +1007,11 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
   const appSignatureHash =
     appResolution?.entry.plan.destination.storageHash ?? requireHeadRef(args.aggregate.app).hash;
 
-  // Per-migration entries (one per authored edge) preserve the
-  // `migrationsApplied` count semantics for back-compat with existing
-  // JSON-shape consumers (e.g. `parsed.applied.length` in integration
-  // tests). The aggregate per-space breakdown lives on `perSpace[]`.
+  // One entry per migration directory that ran. A space with no migration directory, such as an
+  // all-external one, moves its signature through a fabricated edge with no `dirName`; that is not
+  // a migration, and `perSpace[]` reports it.
   const applied = args.orderedResolutions.flatMap((r) => {
-    const edges = r.entry.migrationEdges;
+    const edges = r.entry.migrationEdges.filter((edge) => edge.dirName !== '');
     return edges.map((edge) => ({
       spaceId: r.spaceId,
       dirName: edge.dirName,
