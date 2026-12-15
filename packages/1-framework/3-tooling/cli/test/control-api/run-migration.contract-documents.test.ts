@@ -58,6 +58,19 @@ describe('runMigration, destination contracts', () => {
     });
   });
 
+  it('refuses a contract built in memory whose document hashes to another contract than the edge', async () => {
+    const edge = buildFabricatedMigrationEdge({
+      currentSignatureStorageHash: null,
+      destinationStorageHash: 'b'.repeat(64),
+      operationCount: 0,
+      destinationContractJson: contractBuiltInMemory,
+    });
+
+    await expect(runnerEdgesFor([edge], 'where-readable')).rejects.toThrow(
+      `The contract to store for ${'b'.repeat(64)} serialized to a document whose storage hash is ${APP_HASH}.`,
+    );
+  });
+
   it('hands the runner a stored contract document as it is', async () => {
     const edges = (await runnerEdgesFor([edgeTo(storedDocument)], 'every')) ?? [];
     expect(edges).toEqual([edgeTo(storedDocument)]);

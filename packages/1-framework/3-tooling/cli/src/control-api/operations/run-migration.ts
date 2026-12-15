@@ -4,7 +4,7 @@
  */
 
 import { canonicalizeContractToObject } from '@internal/contract/hashing';
-import { isContractBuiltInMemory } from '@internal/contract/stored-format';
+import { carriesFormatVersion, isContractBuiltInMemory } from '@internal/contract/stored-format';
 import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
@@ -262,7 +262,9 @@ export interface RunMigrationValue {
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
 
 /** The edges as the runner receives them: under `none` without their contracts, otherwise each contract as its stored document. */
-function migrationEdgesToRun<TEdge extends { readonly destinationContractJson?: unknown }>(
+function migrationEdgesToRun<
+  TEdge extends { readonly to: string; readonly destinationContractJson?: unknown },
+>(
   edges: readonly TEdge[],
   contractStoring: ContractStoring,
   serializer: ContractSerializer<Contract>,
@@ -272,15 +274,35 @@ function migrationEdgesToRun<TEdge extends { readonly destinationContractJson?: 
     isContractBuiltInMemory(edge.destinationContractJson)
       ? {
           ...edge,
-          destinationContractJson: canonicalizeContractToObject(
-            blindCast<Contract, 'isContractBuiltInMemory accepted it as a contract Prisma built'>(
-              edge.destinationContractJson,
+          destinationContractJson: contractDocumentAt(
+            edge.to,
+            canonicalizeContractToObject(
+              blindCast<Contract, 'isContractBuiltInMemory accepted it as a contract Prisma built'>(
+                edge.destinationContractJson,
+              ),
+              serializer,
             ),
-            serializer,
           ),
         }
       : edge,
   );
+}
+
+function contractDocumentAt(
+  storageHash: string,
+  document: Record<string, unknown>,
+): Record<string, unknown> {
+  const storage = document['storage'];
+  const documentHash =
+    typeof storage === 'object' && storage !== null
+      ? Reflect.get(storage, 'storageHash')
+      : undefined;
+  if (!carriesFormatVersion(document) || documentHash !== storageHash) {
+    throw new InvariantError(
+      `The contract to store for ${storageHash} serialized to a document ${carriesFormatVersion(document) ? `whose storage hash is ${String(documentHash)}` : 'without a format version'}.`,
+    );
+  }
+  return document;
 }
 
 function withoutDestinationContract<TEdge extends { readonly destinationContractJson?: unknown }>({
