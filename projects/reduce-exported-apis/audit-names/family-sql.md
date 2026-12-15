@@ -8,7 +8,7 @@ The census read this repository at `7d974720e5200c64aef2bdb935e2f1592d81b6f4` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1044, ea 0, remove 237.
+Totals, without those paths: keep 1010, ea 0, remove 271.
 
 ### `builder/runtime` (keep 5, ea 0, remove 2)
 
@@ -57,9 +57,9 @@ Totals, without those paths: keep 1044, ea 0, remove 237.
 | `UpdateQuery` | keep | 5: `TableProxy` names it | nobody |
 | `WhereFilter` | keep | 2, a type a user annotates their own code with (the method's rule): a reusable filter, a function that returns a `where` argument, names its return type with it, and no kept signature names it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1) |
 
-### `contract` (keep 187, ea 0, remove 57)
+### `contract` (keep 185, ea 0, remove 59)
 
-This path re-exports `contract/index-types`, `contract/types`, `contract/sql-expression`, `contract/index-naming`, `contract/contract-view`, `contract/capability-providers`, `contract/capability-messages`, `contract/check-expressions`, `contract/data-type`, `contract/entity-kinds`, `contract/foreign-key-materialization`, `contract/codec-json-type`, `contract/value-set-derivation-hook`, `contract/required-capabilities`, `contract/entity-handle-lowering-hook`, `contract/data-type-support`, `contract/generated-id-column-aliases`, `contract/normal-form`, `contract/referential-action-sql`, `contract/resolve-storage-table` whole, so each of those names follows its module's row. Removed: `assertNothingCastsFromSqlExpression`, `AuthoredIndexInput`, `capabilityKeysProvidedBy`, `capabilityKeysText`, `CapabilityProvider`, `CheckExpressionRenderer`, `createIndexTypeRegistry`, `declaredBackingObjectName`, `declaredIndexesServeForeignKey`, `declaredJsonType`, `derivedBackingIndexIsRedundant`, `derivedBackingIndexNode`, `deriveValueSetFromEntity`, `describeRefusedValue`, `findSqlDataTypeCollision`, `FOREIGN_KEY_INDEX_UNRESOLVED`, `ForeignKeyAuthoringInput`, `GENERATED_ID_COLUMN_ALIAS_NAMESPACES`, `GeneratedIdColumnAlias`, `identicalIndexes`, `IndexCandidate`, `indexNodeOf`, `IndexTypeRegistry`, `indexTypeRegistryOf`, `isAuthoredIndexInput`, `isSqlExpression`, `leadingBackingObjectName`, `lowerAuthoredIndex`, `MaterializedTableConstraints`, `materializeForeignKeysAndIndexes`, `normalizeSqlDomain`, `ProvidedCapabilities`, `providesEntityHandleLowering`, `providesPslEntityPlacement`, `providesValueSetDerivation`, `reachesAny`, `readSqlExpression`, `referenceKey`, `rendersIndexBody`, `requiresNameUniqueAcrossNamespaces`, `resolveValueObject`, `sameSqlColumnType`, `SQL_EXPRESSION_TAG`, `SQL_RAW_DATA_TYPE_ID`, `sqlColumnLength`, `SqlColumnTypeFields`, `SqlDataTypeCollision`, `SqlEntityHandleLoweringContribution`, `sqlExpressionAuthoringEntry`, `sqlExpressionDataType`, `sqlExpressionRegistration`, `SqlExpressionRegistration`, `sqlStorageType`, `sqlStorageTypeId`, `unquotedSqlBaseNameOfCodec`, `valueObjectEntityKind`, `valueSetEntityKind`.
+This path re-exports `contract/index-types`, `contract/types`, `contract/sql-expression`, `contract/index-naming`, `contract/contract-view`, `contract/capability-providers`, `contract/capability-messages`, `contract/check-expressions`, `contract/data-type`, `contract/entity-kinds`, `contract/foreign-key-materialization`, `contract/codec-json-type`, `contract/value-set-derivation-hook`, `contract/required-capabilities`, `contract/entity-handle-lowering-hook`, `contract/data-type-support`, `contract/generated-id-column-aliases`, `contract/normal-form`, `contract/referential-action-sql`, `contract/resolve-storage-table` whole, so each of those names follows its module's row. Removed: `assertNothingCastsFromSqlExpression`, `AuthoredIndexInput`, `capabilityKeysProvidedBy`, `capabilityKeysText`, `CapabilityProvider`, `CheckExpressionRenderer`, `createIndexTypeRegistry`, `declaredBackingObjectName`, `declaredIndexesServeForeignKey`, `declaredJsonType`, `derivedBackingIndexIsRedundant`, `derivedBackingIndexNode`, `deriveValueSetFromEntity`, `describeRefusedValue`, `findSqlDataTypeCollision`, `FOREIGN_KEY_INDEX_UNRESOLVED`, `ForeignKeyAuthoringInput`, `GENERATED_ID_COLUMN_ALIAS_NAMESPACES`, `GeneratedIdColumnAlias`, `identicalIndexes`, `IndexCandidate`, `indexNodeOf`, `IndexTypeRegistry`, `indexTypeRegistryOf`, `isAuthoredIndexInput`, `isSqlExpression`, `leadingBackingObjectName`, `lowerAuthoredIndex`, `MaterializedTableConstraints`, `materializeForeignKeysAndIndexes`, `normalizeSqlDomain`, `ProvidedCapabilities`, `providesEntityHandleLowering`, `providesPslEntityPlacement`, `providesValueSetDerivation`, `reachesAny`, `readSqlExpression`, `referenceKey`, `RelationNamesOf`, `rendersIndexBody`, `requiresNameUniqueAcrossNamespaces`, `resolveValueObject`, `sameSqlColumnType`, `ShapeSpec`, `SQL_EXPRESSION_TAG`, `SQL_RAW_DATA_TYPE_ID`, `sqlColumnLength`, `SqlColumnTypeFields`, `SqlDataTypeCollision`, `SqlEntityHandleLoweringContribution`, `sqlExpressionAuthoringEntry`, `sqlExpressionDataType`, `sqlExpressionRegistration`, `SqlExpressionRegistration`, `sqlStorageType`, `sqlStorageTypeId`, `unquotedSqlBaseNameOfCodec`, `valueObjectEntityKind`, `valueSetEntityKind`.
 
 ### `contract-prisma7/provider` (keep 9, ea 0, remove 0)
 
@@ -91,12 +91,12 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `rebuildOfSourceGivenNoCapabilities` | keep | 3 | our packages: postgres |
 | `RebuildWithRequiredCapabilities` | keep | 3 | our packages: postgres |
 
-### `contract-ts/config-types` (keep 7, ea 0, remove 1)
+### `contract-ts/config-types` (keep 6, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `ConfigTarget` | keep | 5: `refuseOtherTargetOnLoad` names it | upgrade guides and release notes (4) |
-| `ContractConfig` | keep | 5: `@prisma/orm-postgres` names it | nobody |
+| `ContractConfig` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/config/config-types` |
 | `emptyContract` | remove | nothing imports it | nobody |
 | `refuseOtherTargetOnLoad` | keep | 3 | our packages: postgres |
 | `typescriptContract` | keep | 3 | upgrade guides and release notes (7); our packages: postgres-contrib, extension-pgvector, extension-postgis |
@@ -104,7 +104,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `TypeScriptContractFromPathOptions` | keep | 5: `typescriptContractFromPath` names it | upgrade guides and release notes (4) |
 | `TypeScriptContractSpecifierOptions` | keep | 5: `typescriptContract` names it | nobody |
 
-### `contract-ts/contract-builder` (keep 59, ea 0, remove 16)
+### `contract-ts/contract-builder` (keep 52, ea 0, remove 23)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -114,16 +114,16 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `AuthoredColumnDefault` | keep | 5: `ScalarFieldBuilder` names it | nobody |
 | `AuthoredColumnDefaultLiteralValue` | keep | 5: `AuthoredColumnDefault` names it | nobody |
 | `autoincrement` | keep | 2 | the docs site (1); upgrade guides and release notes (5); our packages: mysql (ea), mariadb (ea), postgres, sqlite (ea) |
-| `bindEnumType` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
-| `BoundEnumType` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract-authoring` |
+| `bindEnumType` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea); the same declaration stays on `@prisma/orm-framework/contract-authoring` |
+| `BoundEnumType` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/contract-authoring` |
 | `buildBoundContract` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
 | `buildContractDefinition` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | upgrade guides and release notes (3); other packages' tests (2) |
 | `buildSqlContractFromDefinition` | keep | 3 | upgrade guides and release notes (2); our packages: postgres |
 | `CapabilityProvider` | remove | nothing imports it | nobody |
 | `check` | keep | 2 | docs (2); the docs site (1); upgrade guides and release notes (4); our packages: postgres |
 | `CheckNode` | keep | 3 | our packages: postgres |
-| `CodecInput` | keep | 5: `field` names it | nobody |
-| `CodecTypeMap` | keep | 5: `field` names it | nobody |
+| `CodecInput` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/contract-authoring` |
+| `CodecTypeMap` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/contract-authoring` |
 | `ColumnNode` | keep | 5: `FieldNode` names it | nobody |
 | `ColumnRef` | keep | 3 | our packages: postgres |
 | `columnsPhrase` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-contract-psl |
@@ -137,9 +137,9 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `DeferredIndexExpression` | keep | 5: `IndexExpressionInput` names it | upgrade guides and release notes (2) |
 | `DeferredIndexOptions` | keep | 5: `IndexOptionsInput` names it | nobody |
 | `defineContract` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | upgrade guides and release notes (9); other packages' tests (17) |
-| `EnumMember` | keep | 3 | our packages: postgres |
-| `enumType` | keep | 3 (below-GA packages only) | upgrade guides and release notes (2); our packages: extension-supabase (ea) |
-| `EnumTypeHandle` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
+| `EnumMember` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | our packages: postgres; the same declaration stays on `@prisma/orm-framework/contract-authoring` |
+| `enumType` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); our packages: extension-supabase (ea); inside this package: @internal/family-sql; other packages' tests (14); the same declaration stays on `@prisma/orm-framework/contract-authoring` |
+| `EnumTypeHandle` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea); inside this package: @internal/sql-contract-psl, @internal/family-sql; other packages' tests (2); the same declaration stays on `@prisma/orm-framework/contract-authoring` |
 | `extensionModel` | keep | 3 (below-GA packages only) | our packages: extension-supabase (ea) |
 | `ExtractCodecTypesFromPack` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
 | `field` | keep | 3 (below-GA packages only) | upgrade guides and release notes (3); our packages: extension-supabase (ea), mysql (ea), mariadb (ea) |
@@ -154,7 +154,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `IndexOptionsInput` | keep | 5: `ContractModelBuilder` names it | nobody |
 | `isValueObjectMember` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-contract-psl |
 | `ManyOptions` | remove | only its own workspace package uses it | its own workspace package |
-| `member` | keep | 2 | applications (examples/prisma-8-demo); docs (1); the docs site (1); upgrade guides and release notes (6); our packages: extension-supabase (ea), mysql (ea), mariadb (ea), postgres and 1 more |
+| `member` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea); other packages' tests (12); the same declaration stays on `@prisma/orm-framework/contract-authoring` |
 | `MergeEnums` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
 | `mergeSharedTable` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-contract-psl |
 | `model` | keep | 2 | docs (4); the docs site (3); upgrade guides and release notes (12); our packages: mysql (ea), mariadb (ea), postgres, sqlite (ea) |
@@ -417,7 +417,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `sqlTextsReadBack` | keep | 3 | upgrade guides and release notes (2); our packages: target-postgres |
 | `storedSqlText` | keep | 3 | our packages: target-postgres |
 
-### `contract/types` (keep 98, ea 0, remove 0)
+### `contract/types` (keep 96, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -479,13 +479,13 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `QueryOperationTypesOf` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `ReferentialAction` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-mysql (ea), mysql (ea), mariadb (ea), target-postgres and 3 more |
 | `RelationKeys` | keep | 1 | generated files (400); a generator's template (packages/2-sql-family/3-tooling/emitter/src/index.ts); docs (2); upgrade guides and release notes (6); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 3 more |
-| `RelationNamesOf` | keep | 2 | docs (2); upgrade guides and release notes (4) |
+| `RelationNamesOf` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | docs (2); upgrade guides and release notes (4); passed on whole by mysql (ea), mariadb (ea), postgres and 1 more; the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `ResolveCodecTypes` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `Scalars` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6) |
 | `SerializedCheckConstraint` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `SerializedIndex` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `Shape` | keep | 2 | applications (examples/prisma-8-demo); applications' tests (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6) |
-| `ShapeSpec` | keep | 2 | docs (2); upgrade guides and release notes (4) |
+| `ShapeSpec` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | docs (2); upgrade guides and release notes (4); passed on whole by mysql (ea), mariadb (ea), postgres and 1 more; the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `SqlAuthoringContributions` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `SqlControlDriverInstance` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-mysql (ea), target-mariadb (ea), target-postgres, target-sqlite (ea) |
 | `SqlModelFieldStorage` | keep | 2 | docs (2); upgrade guides and release notes (4) |
@@ -552,13 +552,13 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `typescriptContractEntryWithCapabilities` | keep | 3 | upgrade guides and release notes (1); our packages: mysql (ea), postgres, sqlite (ea) |
 | `typescriptContractNotTs` | keep | 3 (below-GA packages only) | our packages: mysql (ea), sqlite (ea) |
 
-### `family/control` (keep 191, ea 0, remove 30)
+### `family/control` (keep 185, ea 0, remove 36)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `acceptedByDataType` | remove | only its own workspace package uses it | its own workspace package |
 | `appliedStatementsInOrder` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
-| `assembleAuthoringContributions` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/components/control` |
+| `assembleAuthoringContributions` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `backfillOfDefaultedField` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `CallSubjects` | keep | 3 | upgrade guides and release notes (2); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `CallWithCompanions` | keep | 5: `planStatements` names it | nobody |
@@ -625,13 +625,13 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `keepRowsEdit` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `keyPathOf` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `MarkedRemoval` | keep | 5: `removalsOfMigration` names it | nobody |
-| `MigrationOperationClass` | keep | 3 (below-GA packages only; 5 also holds) | our packages: target-mysql (ea), target-sqlite (ea) |
-| `MigrationOperationPolicy` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `MigrationPlan` | keep | 5: `@prisma/orm-toolchain` names it | nobody |
-| `MigrationPlanner` | remove | nothing imports it | upgrade guides and release notes (1); the same declaration stays on `@prisma/orm-framework/components/control` |
-| `MigrationPlannerConflict` | keep | 5: `@prisma/orm-toolchain` names it | upgrade guides and release notes (1) |
-| `MigrationPlannerResult` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/components/control` |
-| `MigrationPlanOperation` | keep | 5: `@prisma/orm-toolchain` names it | nobody |
+| `MigrationOperationClass` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | our packages: target-mysql (ea), target-sqlite (ea); other packages' tests (1); the same declaration stays on `@prisma/orm-framework/components/control` |
+| `MigrationOperationPolicy` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | our packages: target-mysql (ea), target-postgres, target-sqlite (ea); other packages' tests (4); the same declaration stays on `@prisma/orm-framework/components/control` |
+| `MigrationPlan` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
+| `MigrationPlanner` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (1); the same declaration stays on `@prisma/orm-framework/components/control` |
+| `MigrationPlannerConflict` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (1); the same declaration stays on `@prisma/orm-framework/components/control` |
+| `MigrationPlannerResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
+| `MigrationPlanOperation` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `modelRenameStorageEffect` | remove | nothing imports it | nobody |
 | `ModelStorageEffect` | remove | nothing imports it | nobody |
 | `ModelTable` | keep | 5: `StorageRenames` names it | upgrade guides and release notes (2) |
@@ -763,7 +763,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `TableRename` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `TableRenameByHand` | keep | 3 | upgrade guides and release notes (2); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `TableRenameRequest` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
-| `TargetMigrationsCapability` | keep | 5: `@prisma/orm-toolchain` names it | upgrade guides and release notes (2) |
+| `TargetMigrationsCapability` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/control` |
 | `TargetRefusal` | keep | 3 | our packages: target-postgres |
 | `thenEmit` | keep | 3 | our packages: target-postgres |
 | `unconvertedFieldOf` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
@@ -879,12 +879,12 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `default` | remove | nothing imports it | nobody |
-| `ResolvedDomainModel` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
-| `resolveDomainModel` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
+| `ResolvedDomainModel` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/contract/types` |
+| `resolveDomainModel` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/contract/types` |
 | `ResolvedStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `resolveStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `timestampNowRuntimeGenerator` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/contract/types` |
 
 ### `family/verify` (keep 1, ea 0, remove 1)
 
@@ -1010,9 +1010,9 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `VariantRelationMutator` | keep | 5: `Collection` names it | upgrade guides and release notes (2) |
 | `WhereCallbackResult` | keep | 2 | docs (1); upgrade guides and release notes (2) |
 
-### `relational-core` (keep 205, ea 0, remove 68)
+### `relational-core` (keep 201, ea 0, remove 72)
 
-This path re-exports `relational-core/ast`, `relational-core/expression`, `relational-core/types`, `relational-core/query-lane-context`, `relational-core/plan` whole, so each of those names follows its module's row. Removed: `aggregateFnNames`, `AnyInsertValue`, `AnyOperationArg`, `BuildOptions`, `BuildParamsMap`, `checkLimitOffset`, `collectTableSources`, `ColumnsOf`, `compact`, `createRawSql`, `ExecutionContext`, `Expr`, `ExpressionImpl`, `frozenCodecRef`, `isAggregateFn`, `isAggregateProjection`, `isOrderByDirection`, `isOrderByNulls`, `isQueryAst`, `isWhereExpr`, `LockConflict`, `lockIncompatible`, `lockWaitPolicyOf`, `LockWaitRequest`, `Meta`, `META`, `ModelDef`, `ModelMetadata`, `OperationsForTypeId`, `OperationTypes`, `OperationTypeSignature`, `PreparedExecuteRequest`, `queryAstKinds`, `RawPlanContext`, `RawRow`, `RawRowSpec`, `RawRowSpecEntry`, `RawSqlStatementBuilder`, `RawSqlStatementTag`, `refuseReservedResultColumn`, `ScalarListExpression`, `SqlBuilderOptions`, `sqlCharColumn`, `sqlCharDecode`, `sqlCharEncode`, `SqlCodecInstanceContext`, `sqlFloatColumn`, `sqlFloatDecode`, `sqlFloatEncode`, `sqlIntColumn`, `sqlIntDecode`, `sqlIntEncode`, `SqlPlan`, `sqlRawColumn`, `sqlTextColumn`, `sqlTextDecode`, `sqlTextEncode`, `sqlVarcharColumn`, `sqlVarcharDecode`, `sqlVarcharEncode`, `TableDef`, `TableKey`, `TableMetadata`, `TableRef`, `TablesOf`, `whereExprKinds`.
+This path re-exports `relational-core/ast`, `relational-core/expression`, `relational-core/types`, `relational-core/query-lane-context`, `relational-core/plan` whole, so each of those names follows its module's row. Removed: `aggregateFnNames`, `AnyInsertValue`, `AnyOperationArg`, `BuildOptions`, `BuildParamsMap`, `checkLimitOffset`, `CodecCallContext`, `CodecDescriptor`, `CodecRef`, `CodecTrait`, `collectTableSources`, `ColumnsOf`, `compact`, `createRawSql`, `ExecutionContext`, `Expr`, `ExpressionImpl`, `frozenCodecRef`, `isAggregateFn`, `isAggregateProjection`, `isOrderByDirection`, `isOrderByNulls`, `isQueryAst`, `isWhereExpr`, `LockConflict`, `lockIncompatible`, `lockWaitPolicyOf`, `LockWaitRequest`, `Meta`, `META`, `ModelDef`, `ModelMetadata`, `OperationsForTypeId`, `OperationTypes`, `OperationTypeSignature`, `PreparedExecuteRequest`, `queryAstKinds`, `RawPlanContext`, `RawRow`, `RawRowSpec`, `RawRowSpecEntry`, `RawSqlStatementBuilder`, `RawSqlStatementTag`, `refuseReservedResultColumn`, `ScalarListExpression`, `SqlBuilderOptions`, `sqlCharColumn`, `sqlCharDecode`, `sqlCharEncode`, `SqlCodecInstanceContext`, `sqlFloatColumn`, `sqlFloatDecode`, `sqlFloatEncode`, `sqlIntColumn`, `sqlIntDecode`, `sqlIntEncode`, `SqlPlan`, `sqlRawColumn`, `sqlTextColumn`, `sqlTextDecode`, `sqlTextEncode`, `sqlVarcharColumn`, `sqlVarcharDecode`, `sqlVarcharEncode`, `TableDef`, `TableKey`, `TableMetadata`, `TableRef`, `TablesOf`, `whereExprKinds`.
 
 Its other names come from a module the package does not publish:
 
@@ -1035,7 +1035,7 @@ Its other names come from a module the package does not publish:
 | `SqlAggregateLowering` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `SqlAggregateLoweringContext` | keep | 5: `SqlAggregateLowering` names it | nobody |
 
-### `relational-core/ast` (keep 162, ea 0, remove 39)
+### `relational-core/ast` (keep 158, ea 0, remove 43)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -1067,12 +1067,12 @@ Its other names come from a module the package does not publish:
 | `CastExpr` | keep | 2 | applications (examples/prisma-8-demo); our packages: extension-arktype-json, extension-pgvector, extension-postgis, target-mysql (ea) and 2 more |
 | `CheckExpressionConstraint` | keep | 5: `DdlTableConstraint` names it | upgrade guides and release notes (1) |
 | `checkLimitOffset` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-orm-client |
-| `Codec` | keep | 5: `@prisma/orm-postgres`, `@prisma/orm-target-postgres` names it | nobody |
-| `CodecCallContext` | keep | 5: `@prisma/orm-target-postgres`, `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis`, `@prisma/orm-postgres-contrib`, `@prisma/orm-extension-arktype-json` names it | nobody |
-| `CodecDescriptor` | keep | 5: `@prisma/orm-target-postgres`, `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis`, `@prisma/orm-postgres-contrib`, `@prisma/orm-extension-arktype-json` names it | upgrade guides and release notes (2) |
+| `Codec` | keep | 5: `@prisma/orm-target-postgres` names it | nobody |
+| `CodecCallContext` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/codec` |
+| `CodecDescriptor` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/codec` |
 | `CodecJsonValueProjection` | keep | 5: `JsonValueProjectionVisitor` names it | upgrade guides and release notes (1) |
-| `CodecRef` | keep | 3 | upgrade guides and release notes (3); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `CodecTrait` | keep | 5: `@prisma/orm-target-postgres` names it | nobody |
+| `CodecRef` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (3); our packages: target-mysql (ea), target-postgres, target-sqlite (ea); inside this package: @internal/sql-builder, @internal/sql-runtime, @internal/sql-orm-client; other packages' tests (5); the same declaration stays on `@prisma/orm-framework/components/codec` |
+| `CodecTrait` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | inside this package: @internal/sql-orm-client; other packages' tests (1); the same declaration stays on `@prisma/orm-framework/components/codec` |
 | `collectOrderedParamRefs` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `collectTableSources` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-orm-client |
 | `ColumnRef` | keep | 2 | the docs site (2); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
@@ -1382,7 +1382,7 @@ Its other names come from a module the package does not publish:
 | --- | --- | --- | --- |
 | `BuildOptions` | remove | nothing imports it | nobody |
 | `BuildParamsMap` | remove | nothing imports it | nobody |
-| `CodecTypes` | keep | 5: `@prisma/orm-postgres`, `@prisma/orm-framework` names it | nobody |
+| `CodecTypes` | keep | 5: `@prisma/orm-framework` names it | nobody |
 | `ColumnResolutionContract` | keep | 5: `ComputeColumnJsType` names it | nobody |
 | `ColumnsOf` | remove | nothing imports it | nobody |
 | `ComputeColumnJsType` | keep | 5: `Collection` names it | nobody |
@@ -1403,17 +1403,17 @@ Its other names come from a module the package does not publish:
 | `TableMetadata` | remove | nothing imports it | nobody |
 | `TablesOf` | remove | nothing imports it | nobody |
 
-### `runtime` (keep 95, ea 0, remove 15)
+### `runtime` (keep 81, ea 0, remove 29)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `Activity` | keep | 5: `SqlMiddleware` names it | upgrade guides and release notes (4) |
-| `ActivityEndedResult` | keep | 5: `SqlMiddleware` names it | upgrade guides and release notes (8) |
+| `Activity` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (4); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `ActivityEndedResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (8); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `ActivityExecuteOptions` | keep | 3 (below-GA packages only; 5 also holds) | our packages: extension-supabase (ea) |
-| `ActivityFinalizedResult` | keep | 5: `SqlMiddleware` names it | upgrade guides and release notes (6) |
+| `ActivityFinalizedResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (6); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `ActivityHandle` | keep | 5: `SqlRuntimeBase` names it | upgrade guides and release notes (2) |
-| `ActivityInterceptResult` | keep | 5: `SqlMiddleware` names it | upgrade guides and release notes (2) |
-| `ActivityParent` | keep | 5: `SqlRuntimeBase` names it | upgrade guides and release notes (2) |
+| `ActivityInterceptResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `ActivityParent` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `ActivityRoute` | keep | 3 (below-GA packages only; 5 also holds) | upgrade guides and release notes (3); our packages: extension-supabase (ea) |
 | `activitySource` | keep | 2 | docs (1); upgrade guides and release notes (3); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
 | `ActivitySource` | keep | 2 | docs (1) |
@@ -1423,11 +1423,11 @@ Its other names come from a module the package does not publish:
 | `BoundPreparedStatement` | keep | 5: `HashablePlan` names it | nobody |
 | `budgets` | keep | 2 | applications (examples/prisma-8-cloudflare-worker, examples/prisma-8-demo); docs (1); the docs site (4) |
 | `BudgetsOptions` | keep | 5: `budgets` names it | nobody |
-| `ClientActivity` | keep | 5: `SqlMiddleware` names it | upgrade guides and release notes (2) |
-| `ClientActivityEnd` | keep | 5: `ActivityHandle` names it | nobody |
-| `ClientActivityEnded` | remove | nothing imports it | upgrade guides and release notes (4); the same declaration stays on `@prisma/orm-framework/components/runtime` |
-| `ClientActivityKind` | keep | 5: `SqlRuntimeBase` names it | upgrade guides and release notes (2) |
-| `ClientActivityResult` | keep | 5: `ActivityHandle` names it | nobody |
+| `ClientActivity` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `ClientActivityEnd` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `ClientActivityEnded` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (4); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `ClientActivityKind` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `ClientActivityResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `CloseRefusal` | keep | 5: `RuntimeOptions` names it | nobody |
 | `ConnectionProvider` | keep | 5: `withTransaction` names it | nobody |
 | `ContractSignatureReader` | remove | only its own workspace package uses it | its own workspace package |
@@ -1451,7 +1451,7 @@ Its other names come from a module the package does not publish:
 | `ea_transactionStart` | keep | 3 (below-GA packages only; 5 also holds) | upgrade guides and release notes (2); our packages: extension-supabase (ea) |
 | `Ea_TransactionStartTarget` | keep | 3 (below-GA packages only; 5 also holds) | upgrade guides and release notes (2); our packages: extension-supabase (ea) |
 | `encodeParamsWithMetadata` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
-| `ExecuteInterceptResult` | keep | 5: `SqlMiddleware` names it | nobody |
+| `ExecuteInterceptResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `ExecutionContext` | keep | 3 | upgrade guides and release notes (5); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
 | `extractCodecIds` | remove | nothing imports it | nobody |
 | `findActivitySource` | keep | 2 | docs (1) |
@@ -1463,7 +1463,7 @@ Its other names come from a module the package does not publish:
 | `lints` | keep | 2 | applications (examples/prisma-8-cloudflare-worker, examples/prisma-8-demo); docs (1); the docs site (2) |
 | `LintsOptions` | keep | 5: `lints` names it | nobody |
 | `listParameterElementsMayBeNull` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-orm-client |
-| `Log` | keep | 2 | docs (4) |
+| `Log` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | docs (4); other packages' tests (4) |
 | `LoweredPreparedStatement` | keep | 5: `PreparedExecutionImpl` names it | upgrade guides and release notes (4) |
 | `lowerSqlPlan` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (1) |
 | `ParamsFromDeclaration` | keep | 3 | our packages: mysql (ea), postgres, sqlite (ea) |
@@ -1475,13 +1475,13 @@ Its other names come from a module the package does not publish:
 | `PreparedFor` | keep | 5: `PreparedFrom` names it | upgrade guides and release notes (1) |
 | `PreparedStatement` | keep | 3 (below-GA packages only; 5 also holds) | upgrade guides and release notes (1); our packages: extension-supabase (ea) |
 | `PreparedStatementImpl` | keep | 3 (below-GA packages only; 5 also holds) | our packages: extension-supabase (ea) |
-| `QueryInterceptResult` | keep | 5: `SqlMiddleware` names it | nobody |
+| `QueryInterceptResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `RenderedSql` | keep | 5: `ToSqlMember` names it | nobody |
 | `Runtime` | keep | 2 | applications (examples/prisma-8-demo, examples/prisma-8-postgis-demo); applications' tests (examples/prisma-8-demo, examples/prisma-8-postgis-demo); the docs site (1); upgrade guides and release notes (4); our packages: mysql (ea), postgres, sqlite (ea); the control plane |
 | `RuntimeConnection` | keep | 3 (below-GA packages only; 5 also holds) | upgrade guides and release notes (2); our packages: extension-supabase (ea) |
 | `RuntimeExecutionOptions` | keep | 5: `toRuntimeOptions` names it | nobody |
 | `RuntimeFamilyAdapter` | remove | only its own workspace package uses it | its own workspace package |
-| `RuntimeMode` | keep | 5: `RuntimeExecutionOptions` names it | upgrade guides and release notes (2) |
+| `RuntimeMode` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); other packages' tests (1); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `RuntimeOptions` | keep | 5: `SqlRuntimeBase` names it | upgrade guides and release notes (1) |
 | `RuntimeParameterizedCodecDescriptor` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (1) |
 | `RuntimeQueryable` | keep | 3 (below-GA packages only; 5 also holds) | upgrade guides and release notes (2); our packages: extension-supabase (ea) |
@@ -1502,16 +1502,16 @@ Its other names come from a module the package does not publish:
 | `SqlRuntimeTargetDescriptor` | keep | 3 (below-GA packages only; 5 also holds) | our packages: target-mysql (ea), target-sqlite (ea) |
 | `SqlStaticContributions` | keep | 5: `SqlRuntimeAdapterDescriptor` names it | nobody |
 | `StackProvides` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), mariadb (ea), postgres and 1 more |
-| `StartActivity` | keep | 5: `SqlRuntimeBase` names it | upgrade guides and release notes (2) |
+| `StartActivity` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `startActivityOn` | keep | 2 | docs (1); upgrade guides and release notes (5) |
-| `StatementActivity` | remove | nothing imports it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (4); the same declaration stays on `@prisma/orm-framework/components/runtime` |
-| `StatementEnded` | remove | nothing imports it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `StatementActivity` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (4); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `StatementEnded` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `TelemetryOutcome` | keep | 5: `RuntimeTelemetryEvent` names it | nobody |
 | `toRuntimeOptions` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
 | `ToSqlMember` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
-| `TransactionActivity` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `TransactionActivity` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `TransactionContext` | keep | 2 | the docs site (1); upgrade guides and release notes (2); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
-| `TransactionEnded` | remove | nothing imports it | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `TransactionEnded` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `validateCodecRegistryCompleteness` | remove | only its own workspace package uses it | its own workspace package |
 | `validateContractCodecMappings` | remove | nothing imports it | nobody |
 | `VerifyContractSignatureOption` | keep | 5: `RuntimeExecutionOptions` names it | nobody |

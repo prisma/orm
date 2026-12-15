@@ -123,6 +123,8 @@ const mechanismText = {
     "only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath",
   'sibling-published-elsewhere':
     'only other workspace packages of this package use it, and they import it from the path where the same declaration stays published',
+  reexported:
+    "that package still publishes it, and only a database's facade passes on another package's names",
   'published-elsewhere':
     'the same declaration stays published on another path, so this path need not publish it',
   'test-subpath-published-elsewhere':
@@ -134,10 +136,33 @@ const shownMechanism = (row, decided) =>
     ? `${decided.mechanism.kind}-published-elsewhere`
     : decided.mechanism.kind;
 
+const apiLinesOf = new Map();
+
+/** A row that re-exported another package's declaration and that api.txt no longer prints: only a facade passes on another package's names. */
+const isDroppedReexport = (row) =>
+  row.lines.length > 0 &&
+  row.lines.every((line) => {
+    const from = /^export (?:type )?[\w$]+(?: = [\w$]+)? from (@prisma\/[a-z0-9-]+)/.exec(
+      line,
+    )?.[1];
+    return from !== undefined && from !== packageName;
+  }) &&
+  !row.lines.every((line) => stillPublished(row.path, line));
+
 const decisions = new Map();
 for (const row of rows) {
   if (row.aggregateOf) continue;
   const found = evidenceOf(row);
+  if (isDroppedReexport(row)) {
+    decisions.set(keyOf(row), {
+      decision: 'remove',
+      test: 'override',
+      reason: "it re-exports another package's declaration",
+      found,
+      mechanism: { kind: 'reexported' },
+    });
+    continue;
+  }
   const override = nameOverrides[keyOf(row)];
   if (override) {
     decisions.set(keyOf(row), {
@@ -340,7 +365,6 @@ const samePackageDeclarationOn = (row) =>
     .filter((other) => decisions.get(keyOf(other)).decision !== 'remove')
     .map((other) => `\`${pathLabel(other.path)}\``);
 
-const apiLinesOf = new Map();
 /** Whether another package's current api.txt still prints `line` on `path`. */
 function stillPublished(path, line) {
   const shell = census.rows.find((each) => each.path === path).package;

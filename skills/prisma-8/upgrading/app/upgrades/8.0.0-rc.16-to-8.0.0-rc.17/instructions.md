@@ -618,6 +618,8 @@ These come from `@prisma/orm-toolchain/cli/control-api`.
 - `executeMigrationPlanCommand(options)` requires `answerQuestions`, with the same contract, and loses `consent` and `carryEmittedExtensionDirs`. Remove both.
 - `DbUpdateSuccess` gains `dataLoss` and `accessWidening`, the operations of the plan that lose data or widen access, by position, each an `AskedSubject` with the subject's `text` as the question writes it. `AskedSubject`, `MigrationSubject`, `MigrationOperationSubject` and `MigrationPlanSubjects` are exported from `@prisma/orm-toolchain/cli/control-api`.
 
+Prisma 8.0 no longer publishes `MigrationSubject`, `MigrationOperationSubject` or `MigrationPlanSubjects` on `@prisma/orm-toolchain/cli/control-api`. Import them from `@prisma/orm-framework/components/control`.
+
 Prisma 8.0 no longer publishes `executeDbUpdate` or `executeMigrationPlanCommand`: only the toolchain's own commands and tests use them. Call the control client's `dbUpdate`, from `createControlClient` in `@prisma/orm-toolchain/cli/control-api`, and run `prisma migration plan` for a migration plan.
 
 ## `applied-statement-report-verb`

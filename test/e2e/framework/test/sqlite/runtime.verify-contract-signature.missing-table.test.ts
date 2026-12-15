@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
 import { sql as sqlBuilder } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
-import type { Log } from '@prisma/orm-sqlite/components/runtime';
+import type { RuntimeLog } from '@prisma/orm-sqlite/components/runtime';
 import type { Runtime } from '@prisma/orm-sqlite/family-runtime';
 import sqlite from '@prisma/orm-sqlite/runtime';
 import { SqliteContractSerializer } from '@prisma/orm-sqlite/target/runtime';
@@ -23,7 +23,7 @@ interface Harness {
   readonly cleanup: () => Promise<void>;
 }
 
-async function buildHarness(log: Log): Promise<Harness> {
+async function buildHarness(log: RuntimeLog): Promise<Harness> {
   const contractJson = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as unknown;
   const contract = new SqliteContractSerializer().deserializeContract(contractJson) as Contract;
 
@@ -86,7 +86,7 @@ describe('sqlite runtime verify-contract-signature: missing signature table', {
   it('logs warn and proceeds when the signature table is absent', async () => {
     const contractJson = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as unknown;
     const contract = new SqliteContractSerializer().deserializeContract(contractJson) as Contract;
-    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies Log;
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies RuntimeLog;
 
     harness = await buildHarness(log);
 

@@ -2338,5 +2338,122 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "001f2116cf29ea27",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-types",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-types",
+    "export": "BsonInputValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-types",
+    "export": "BsonScalar",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-types",
+    "export": "BsonValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/family-contract` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/family-contract` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "RuntimeTargetInstance",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/family-runtime` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/execution`. Import it from `@prisma/orm-framework/components/execution`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/migration-tools/spaces` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./orm",
+    "export": "SimplifyDeep",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/orm` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/utils/simplify-deep`. Import it from `@prisma/orm-framework/utils/simplify-deep`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-types",
+    "export": "BsonInputValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/target/codec-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-types",
+    "export": "BsonScalar",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/target/codec-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-types",
+    "export": "BsonValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-mongo/target/codec-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   }
 ]

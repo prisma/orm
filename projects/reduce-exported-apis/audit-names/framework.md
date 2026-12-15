@@ -8,13 +8,13 @@ The census read this repository at `b157b8791eaa4e47522a6b47451fbdd5284cfe61` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1288, ea 0, remove 135.
+Totals, without those paths: keep 1287, ea 0, remove 136.
 
-### `components` (keep 657, ea 0, remove 53)
+### `components` (keep 656, ea 0, remove 54)
 
-This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`.
+This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`, `unknownTypeChoiceArgumentMessage`.
 
-### `components/authoring` (keep 131, ea 0, remove 17)
+### `components/authoring` (keep 130, ea 0, remove 18)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `typeChoiceCombinationText` | remove | nothing imports it | nobody |
 | `typeConstructorLookup` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `TypedLiteralOptions` | keep | 5: `writeTypedLiteral` names it | nobody |
-| `unknownTypeChoiceArgumentMessage` | keep | kept for the build: the Postgres facade bundles a copy of psl-parser's `interpret` module, which imports it, so the facade's build needs it on a published path; the plan makes the facade depend on psl-parser normally before 8.0 so it can go | nobody |
+| `unknownTypeChoiceArgumentMessage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `type-choice-messages` subpath, named for its module or for what it holds | inside this package: @internal/psl-parser |
 | `validateAuthoringHelperArguments` | keep | 3 | our packages: family-mongo (ea), family-sql, target-postgres |
 | `validateAuthoringTypeChoiceParams` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `validateAuthoringTypeParams` | keep | 3 | our packages: family-mongo (ea), family-sql |
@@ -828,7 +828,7 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 | `ArgTypeFromDescriptor` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `assertSafeAuthoringHelperKey` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `AuthoringNamespaceKey` | keep | 5: `composePackAuthoringNamespace` names it | nobody |
-| `bindEnumType` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, mongo (ea), mysql (ea) and 2 more |
+| `bindEnumType` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, mysql (ea), postgres and 1 more |
 | `BoundEnumType` | keep | 3 | our packages: family-mongo (ea), family-sql, mongo (ea) |
 | `CanonicalArguments` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `CodecInput` | keep | 3 | our packages: family-mongo (ea), family-sql |
@@ -841,7 +841,7 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 | `EntityHelperFunction` | keep | 5: `EntityHelpersFromNamespace` names it | nobody |
 | `EntityHelpersFromNamespace` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ENUM_TYPE_HANDLE_BRAND` | keep | 3 | our packages: family-mongo (ea), family-sql |
-| `EnumMember` | keep | 3 | our packages: family-mongo (ea), family-sql, mongo (ea), postgres |
+| `EnumMember` | keep | 3 | our packages: family-mongo (ea), family-sql, postgres |
 | `enumMemberError` | keep | 3, below-GA packages only (the MongoDB family): the error for an enum member a codec cannot store, which any family authoring enums raises | our packages: family-mongo (ea) |
 | `enumType` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql, extension-supabase (ea) |
 | `EnumTypeHandle` | keep | 3 | upgrade guides and release notes (3); our packages: family-mongo (ea), family-sql, mongo (ea), mysql (ea) and 2 more |
@@ -852,7 +852,7 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 | `IndexDef` | remove | only its own workspace package uses it | its own workspace package |
 | `isEnumTypeHandle` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `LocalFieldNullabilityLookup` | keep | 5: `withDerivedToOneRelationNullability` names it | nobody |
-| `member` | keep | 2 | applications (examples/prisma-8-demo); docs (1); the docs site (1); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql, extension-supabase (ea), mongo (ea) and 4 more |
+| `member` | keep | 2 | applications (examples/prisma-8-demo); docs (1); the docs site (1); upgrade guides and release notes (6); our packages: family-mongo (ea), family-sql, extension-supabase (ea), mysql (ea) and 3 more |
 | `MergeExtensionAuthoringNamespaces` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `ResolveTemplateValue` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `resolveToOneRelationNullable` | keep | 3 | our packages: family-mongo (ea), family-sql |

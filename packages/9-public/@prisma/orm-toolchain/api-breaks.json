@@ -2849,7 +2849,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "125845390c1fbde5",
+    "fingerprint": "98cdd37305f6de13",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -2867,7 +2867,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a249d2c4a0dc45de",
+    "fingerprint": "8bfd71c4124a5c4b",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -2912,7 +2912,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c2485b70f0304132",
+    "fingerprint": "76c411e78592fd36",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -3011,7 +3011,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "22a258a87da7a145",
+    "fingerprint": "ba6651d110f377be",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3020,7 +3020,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4a7f5fa27949aaa9",
+    "fingerprint": "227a0ee816ee665d",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3029,7 +3029,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "cd7696a4d36077f5",
+    "fingerprint": "9b8e3e87cc24af6f",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3038,7 +3038,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7c252db6f3da6342",
+    "fingerprint": "34bb5561422c93f8",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3047,7 +3047,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "19174ad383331c75",
+    "fingerprint": "22c1538e0d5456f3",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3056,7 +3056,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "002e7ef6f0e3b6d7",
+    "fingerprint": "00528d4e903fd6b7",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3065,7 +3065,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5d3c8027f7794fa7",
+    "fingerprint": "ea50c6b6c96a40fd",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3074,7 +3074,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "125845390c1fbde5",
+    "fingerprint": "98cdd37305f6de13",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3083,7 +3083,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6fc25c63e9b433fe",
+    "fingerprint": "9500df6f8d97808f",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3092,7 +3092,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "43ae3d1a027798cf",
+    "fingerprint": "b14f5e372324dbc2",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3101,7 +3101,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
+    "fingerprint": "3cec599a89250779",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3110,7 +3110,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
+    "fingerprint": "3cec599a89250779",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3119,7 +3119,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
+    "fingerprint": "3cec599a89250779",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3128,7 +3128,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
+    "fingerprint": "0561b5e022cc9f0b",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3137,7 +3137,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
+    "fingerprint": "0561b5e022cc9f0b",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3155,7 +3155,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
+    "fingerprint": "3cec599a89250779",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3164,7 +3164,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
+    "fingerprint": "3cec599a89250779",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3173,7 +3173,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
+    "fingerprint": "3cec599a89250779",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3182,7 +3182,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
+    "fingerprint": "0561b5e022cc9f0b",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3191,7 +3191,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
+    "fingerprint": "0561b5e022cc9f0b",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -5884,5 +5884,131 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "a6802889fe007289",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./cli/config-types",
+    "export": "ContractConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/config-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/config-types",
+    "export": "defineConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/config-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ControlStack",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/control-api` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "MigrationOperationSubject",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/control-api` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "MigrationPlanSubjects",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/control-api` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "MigrationSubject",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/control-api` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ResolvedMigrationStatement",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/control-api` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "VerifyDatabaseResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/control-api` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "VerifyDatabaseSchemaResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/cli/control-api` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./config-loader",
+    "export": "PrismaConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/config-loader` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSpaceHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/migration-tools` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationPackage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/migration-tools` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/package",
+    "export": "MigrationPackage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/migration-tools/package` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-toolchain/migration-tools/spaces` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   }
 ]

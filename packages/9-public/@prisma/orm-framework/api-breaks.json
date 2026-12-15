@@ -10807,5 +10807,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2e616b0e93541acd",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./components",
+    "export": "unknownTypeChoiceArgumentMessage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-framework/components` no longer publishes it, and no other path does: only the PSL parser used it, to word its errors. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "unknownTypeChoiceArgumentMessage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-framework/components/authoring` no longer publishes it, and no other path does: only the PSL parser used it, to word its errors. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   }
 ]

@@ -1,7 +1,7 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
-import type { Log } from '@internal/framework-components/runtime';
+import type { RuntimeLog } from '@internal/framework-components/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
@@ -58,7 +58,7 @@ describe('runtime verify-contract-signature: missing signature table', {
   });
 
   it('logs warn and proceeds when the signature table is absent', async () => {
-    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies Log;
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } satisfies RuntimeLog;
 
     const stack = createSqlExecutionStack({
       target: postgresTarget,

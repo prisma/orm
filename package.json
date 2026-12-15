@@ -31,7 +31,7 @@
     "lint:fix:unsafe": "pnpm biome check --write --unsafe .",
     "lint:packages": "turbo run lint --filter='!./examples/**'",
     "lint:examples": "turbo run lint --filter='./examples/**'",
-    "lint:deps": "node scripts/lint-architecture-registration.mjs && depcruise --config dependency-cruiser.config.mjs packages && node scripts/lint-framework-target-imports.mjs && node scripts/lint-app-space-id.mjs && node scripts/lint-single-import-root.mjs && node scripts/lint-target-layering.mjs",
+    "lint:deps": "node scripts/lint-architecture-registration.mjs && depcruise --config dependency-cruiser.config.mjs packages && node scripts/lint-framework-target-imports.mjs && node scripts/lint-app-space-id.mjs && node scripts/lint-single-import-root.mjs && node scripts/lint-target-layering.mjs && node scripts/lint-only-facades-re-export.mjs",
     "lint:deps:agent": "node scripts/run-logged.mjs lint-deps pnpm lint:deps",
     "lint:ratchets": "node scripts/lint-ratchets.mjs",
     "lint:code": "node scripts/lint-no-contract-cast.mjs",

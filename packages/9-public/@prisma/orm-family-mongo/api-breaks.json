@@ -797,7 +797,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "02564ea35e4d7dff",
+    "fingerprint": "0238c8d43afdba42",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
@@ -914,7 +914,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "02564ea35e4d7dff",
+    "fingerprint": "0238c8d43afdba42",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
@@ -1715,7 +1715,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7ef8be00c8cd481e",
+    "fingerprint": "b3015840c99364c4",
     "reason": "The collection's single-document writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -1724,7 +1724,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f142d26a3c19722f",
+    "fingerprint": "f5f3ca80a141b8f6",
     "reason": "The single-document writes of its collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -1751,7 +1751,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "1dd5f7b6bc33ad26",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1760,7 +1760,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "1dd5f7b6bc33ad26",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1823,7 +1823,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "1dd5f7b6bc33ad26",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1832,7 +1832,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "1dd5f7b6bc33ad26",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1841,7 +1841,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "1dd5f7b6bc33ad26",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1850,7 +1850,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "1dd5f7b6bc33ad26",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1931,7 +1931,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7ef8be00c8cd481e",
+    "fingerprint": "b3015840c99364c4",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -1940,7 +1940,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7ef8be00c8cd481e",
+    "fingerprint": "b3015840c99364c4",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -1958,7 +1958,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7ef8be00c8cd481e",
+    "fingerprint": "b3015840c99364c4",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -1976,7 +1976,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3471bb3e49641fa0",
+    "fingerprint": "d51b83e9b3e057e6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -1985,7 +1985,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "357c614ee0369d13",
+    "fingerprint": "e2b13f9d61609a8a",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -1994,7 +1994,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "eb0ba615dc792b47",
+    "fingerprint": "f35a940cdb96aa86",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2003,7 +2003,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8f127cef05eab46c",
+    "fingerprint": "a999b946318e2e92",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2012,7 +2012,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8f127cef05eab46c",
+    "fingerprint": "a999b946318e2e92",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2021,7 +2021,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0f49ce1bf3a4b3f6",
+    "fingerprint": "070a297689142496",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2030,7 +2030,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6a027706b5ea7af6",
+    "fingerprint": "8048a3c0a1a6cbf8",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2039,7 +2039,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6a027706b5ea7af6",
+    "fingerprint": "8048a3c0a1a6cbf8",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2048,7 +2048,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "73334a56ec977a28",
+    "fingerprint": "0fc254b44dde6a3b",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2057,7 +2057,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "57b41081bfd4c572",
+    "fingerprint": "4c2bcc6279a386d0",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2084,7 +2084,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "afa57ee6c9e66620",
+    "fingerprint": "f077e129def6178f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2102,7 +2102,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0f17984b58a8d010",
+    "fingerprint": "80aaa905c72226ee",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2120,7 +2120,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "579521544f89843a",
+    "fingerprint": "6f068d5043270ebe",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2129,7 +2129,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5880438e78afa54d",
+    "fingerprint": "49ee0cef523fe71d",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2192,7 +2192,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "119d482395de0b88",
+    "fingerprint": "9ce0d762f45479d4",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2201,7 +2201,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2d060534959742cb",
+    "fingerprint": "c3becb61b26f677f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2210,7 +2210,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "53215d8691d31d9b",
+    "fingerprint": "1bc266dc1938d978",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2237,7 +2237,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "25e564413c9743d6",
+    "fingerprint": "631eee67d2b79000",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2246,7 +2246,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e05fcd759b601c65",
+    "fingerprint": "8cb10a14284456ac",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2255,7 +2255,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "25e564413c9743d6",
+    "fingerprint": "631eee67d2b79000",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2264,7 +2264,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e05fcd759b601c65",
+    "fingerprint": "8cb10a14284456ac",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2273,7 +2273,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5880438e78afa54d",
+    "fingerprint": "49ee0cef523fe71d",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2336,7 +2336,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "119d482395de0b88",
+    "fingerprint": "9ce0d762f45479d4",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2345,7 +2345,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2d060534959742cb",
+    "fingerprint": "c3becb61b26f677f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2354,7 +2354,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "53215d8691d31d9b",
+    "fingerprint": "1bc266dc1938d978",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2381,7 +2381,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a8621ad91a8161df",
+    "fingerprint": "6e1adce48e6794d6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2390,7 +2390,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a8621ad91a8161df",
+    "fingerprint": "6e1adce48e6794d6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2399,7 +2399,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6e5a2628673dd467",
+    "fingerprint": "9f843d2d51eef912",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2408,7 +2408,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6e5a2628673dd467",
+    "fingerprint": "9f843d2d51eef912",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2417,7 +2417,7 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6e5a2628673dd467",
+    "fingerprint": "9f843d2d51eef912",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2426,7 +2426,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3471bb3e49641fa0",
+    "fingerprint": "d51b83e9b3e057e6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2435,7 +2435,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2bdf1ff30a293181",
+    "fingerprint": "5c116434a4508230",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2444,7 +2444,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3330057c0faa278d",
+    "fingerprint": "fb5571e2525e30e8",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2453,7 +2453,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3330057c0faa278d",
+    "fingerprint": "fb5571e2525e30e8",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2462,7 +2462,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9a1d39aadf024274",
+    "fingerprint": "f83f0b712e5cbdaf",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2471,7 +2471,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2bdf1ff30a293181",
+    "fingerprint": "5c116434a4508230",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2480,7 +2480,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a8621ad91a8161df",
+    "fingerprint": "6e1adce48e6794d6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2489,7 +2489,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a8621ad91a8161df",
+    "fingerprint": "6e1adce48e6794d6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2498,7 +2498,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6e5a2628673dd467",
+    "fingerprint": "9f843d2d51eef912",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2507,7 +2507,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6e5a2628673dd467",
+    "fingerprint": "9f843d2d51eef912",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2516,7 +2516,7 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6e5a2628673dd467",
+    "fingerprint": "9f843d2d51eef912",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2525,7 +2525,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3471bb3e49641fa0",
+    "fingerprint": "d51b83e9b3e057e6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2534,7 +2534,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3330057c0faa278d",
+    "fingerprint": "fb5571e2525e30e8",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2543,7 +2543,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3330057c0faa278d",
+    "fingerprint": "fb5571e2525e30e8",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2552,7 +2552,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9a1d39aadf024274",
+    "fingerprint": "f83f0b712e5cbdaf",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2561,7 +2561,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0f4bb6870720c6e0",
+    "fingerprint": "7fa3146143da0f49",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2570,7 +2570,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0f4bb6870720c6e0",
+    "fingerprint": "7fa3146143da0f49",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2579,7 +2579,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0f4bb6870720c6e0",
+    "fingerprint": "7fa3146143da0f49",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -2588,7 +2588,187 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f1005951c63d944d",
+    "fingerprint": "2bb50c4d14b69c7f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BoundEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "CodecTypeMap",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "EnumMember",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "bindEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "enumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "isEnumTypeHandle",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "member",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "ContractConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/config-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BoundEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "CodecTypeMap",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "EnumMember",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "bindEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "enumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "isEnumTypeHandle",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "member",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm",
+    "export": "SimplifyDeep",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/orm` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/utils/simplify-deep`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./runtime",
+    "export": "RuntimeTargetInstance",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/runtime` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/execution`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   }
 ]

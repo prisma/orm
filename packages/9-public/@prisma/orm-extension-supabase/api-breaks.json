@@ -331,5 +331,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "43ad7102d5856ef4",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./runtime",
+    "export": "IsolationLevel",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-extension-supabase/runtime` no longer publishes it: it was `postgresIsolationLevels` of `@prisma/orm-target-postgres/target/runtime` under another name. Import `postgresIsolationLevels` from `@prisma/orm-target-postgres/target/runtime` instead. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   }
 ]

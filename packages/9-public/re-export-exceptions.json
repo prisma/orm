@@ -9,6 +9,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "path": "./contract",
+      "names": ["Scalars", "Shape"],
+      "reason": "4: the documentation site tells applications to import them from the MongoDB facade's `family-contract` path, which forwards this path whole"
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "path": "./contract-ts",
       "names": ["EnumTypeHandle"],
       "reason": "4: an outside product imports it through the MongoDB facade's `contract-builder` path, which forwards this path whole"
@@ -58,14 +64,7 @@
     {
       "package": "@prisma/orm-target-mongo",
       "path": "./target",
-      "names": [
-        "BsonInputValue",
-        "BsonScalar",
-        "BsonValue",
-        "Migration",
-        "MigrationCLI",
-        "placeholder"
-      ],
+      "names": ["Migration", "MigrationCLI", "placeholder"],
       "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
     },
     {
@@ -77,19 +76,7 @@
     {
       "package": "@prisma/orm-target-mysql",
       "path": "./target",
-      "names": [
-        "MigrationCLI",
-        "SQL_CHAR_CODEC_ID",
-        "SQL_RAW_CODEC_ID",
-        "SQL_VARCHAR_CODEC_ID",
-        "col",
-        "fn",
-        "lit",
-        "placeholder",
-        "primaryKey",
-        "sql",
-        "unique"
-      ],
+      "names": ["MigrationCLI", "col", "fn", "lit", "placeholder", "primaryKey", "sql", "unique"],
       "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
     },
     {
@@ -126,11 +113,6 @@
       "path": "./target",
       "names": [
         "MigrationCLI",
-        "SQL_CHAR_CODEC_ID",
-        "SQL_FLOAT_CODEC_ID",
-        "SQL_INT_CODEC_ID",
-        "SQL_RAW_CODEC_ID",
-        "SQL_VARCHAR_CODEC_ID",
         "col",
         "fn",
         "foreignKey",
