@@ -4,7 +4,7 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { StatusDiagnosticJson } from '../../commands/json/schemas';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
-import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand, cliSubcommand } from '../../utils/printed-command';
 
 /**
  * One condition `migration status` found while still delivering its full
@@ -50,7 +50,7 @@ export function contractUnreadableFinding(
       code: 'CONTRACT.UNREADABLE',
       severity: 'warn',
       message,
-      hints: [`Run '${emit}' to generate a valid contract`],
+      hints: [`Run '${cliSubcommand(invocation, 'contract emit')}' to generate a valid contract`],
     },
     diagnostic: {
       code: 'CONTRACT.UNREADABLE',
@@ -67,14 +67,15 @@ export function contractUnreadableFinding(
  * fits it only when it is empty, and how to adopt it when it is not. An `info`, since a new empty
  * database is in this state too.
  */
-export function signatureMissingFinding(adoptFirst: string): StatusFinding {
+/** `hint` is `adoptFirst` without `{bin}`, which the engine fills in only for next actions. */
+export function signatureMissingFinding(adoptFirst: string, hint: string): StatusFinding {
   const message = 'Database not signed';
   return {
     document: {
       code: 'CONTRACT.SIGNATURE_MISSING',
       severity: 'info',
       message,
-      hints: [adoptFirst],
+      hints: [hint],
     },
     diagnostic: {
       code: 'CONTRACT.SIGNATURE_MISSING',
@@ -125,8 +126,8 @@ export function signatureNotInGraphFinding(
   const update = cliCommand(invocation, 'db update');
   const hints = reconciles
     ? [
-        `Run '${sign}' to overwrite the contract signature if the database already matches the contract`,
-        `Run '${update}' to push the current contract to the database`,
+        `Run '${cliSubcommand(invocation, 'db sign')}' to overwrite the contract signature if the database already matches the contract`,
+        `Run '${cliSubcommand(invocation, 'db update')}' to push the current contract to the database`,
       ]
     : [AUTHOR_MIGRATIONS_BACK];
   return {

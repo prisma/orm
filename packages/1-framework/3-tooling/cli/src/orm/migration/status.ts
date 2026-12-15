@@ -14,13 +14,13 @@ import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
 } from '@internal/migration-tools/aggregate';
-import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
+import { isGraphNode, isInSpaceHistory } from '@internal/migration-tools/migration-graph';
 import type { ContractRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations, Text } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
-import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
+import type { Diagnostic, NextAction, Result } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import type {
   MigrationStatusResult,
@@ -54,6 +54,7 @@ import {
 import {
   type DatabasePosition,
   databasePositionOf,
+  type MigrationPlanArguments,
   migrationPlanArguments,
   type PlanEnd,
 } from '../../control-api/operations/plan-arguments';
@@ -82,12 +83,15 @@ import { createToneMigrationListStyler } from '../../utils/formatters/migration-
 import type { MigrationListEntry } from '../../utils/formatters/migration-list-types';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
+import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
+  cliSubcommand,
   noSignatureText,
   type PrintedPlan,
+  planAction,
   printedPlan,
 } from '../../utils/printed-command';
 import { dataLine } from '../data-lines';
@@ -246,39 +250,15 @@ function statusPlanEnd(refName: string | undefined, targetHash: string): PlanEnd
     : { kind: 'ref', name: refName };
 }
 
-/** The summary with no migrations: the `migration plan` that writes the first, or why none can. */
-function firstPlanText(plan: PrintedPlan | undefined): string {
-  if (plan === undefined) return 'No migrations found';
-  switch (plan.kind) {
-    case 'runs':
-      return `No migrations found. Run \`${plan.command}\` to author the first.`;
-    case 'fill':
-      return `No migrations found. Run \`${plan.command}\` to author the first. ${plan.fill}.`;
-    case 'none':
-      return `No migrations found, and no migration plan can author the first. ${plan.reason}.`;
-  }
-}
-
-/** How the summary says to author the missing path, or why no `migration plan` can. */
-function authorText(target: { readonly plan: PrintedPlan; readonly listCommand: string }): string {
-  const { plan } = target;
-  switch (plan.kind) {
-    case 'runs':
-      return `Run \`${plan.command}\` to author one`;
-    case 'fill':
-      return `Run \`${plan.command}\` to author one. ${plan.fill}`;
-    case 'none':
-      return `No migration plan can author one. ${plan.reason}. Inspect the graph with \`${target.listCommand}\``;
-  }
-}
-
-export function buildNoPathSummary(args: {
+export interface StatusNoPath {
   readonly origin: StatusOrigin;
   readonly targetHash: string;
   readonly target: StatusTarget;
   /** Whether a migration of the space could not be read: the path may be in it, so no migration is advised. */
   readonly migrationsLeftOut?: boolean;
-}): string {
+}
+
+export function buildNoPathSummary(args: StatusNoPath): string {
   const signaturePart = describeOrigin(args.origin);
   const targetShort = shortDisplayHash(args.targetHash);
   const { target } = args;
@@ -289,24 +269,19 @@ export function buildNoPathSummary(args: {
     return `No migration path from ${signaturePart} to the head of extension space \`${target.spaceId}\` (${targetShort}).`;
   }
   if (!target.explicitTarget) {
-    return `No migration path from ${signaturePart} to the application's contract (${targetShort}). ${authorText(target)}.`;
+    return `No migration path from ${signaturePart} to the application's contract (${targetShort}).`;
   }
   const targetLabel =
     target.refName !== undefined
       ? `the target (${targetShort} via \`${target.refName}\`)`
       : `the target (${targetShort})`;
-  return `No migration path from ${signaturePart} to ${targetLabel}. ${authorText(target)}, or pass \`--to <contract>\` to pick a reachable target.`;
+  return `No migration path from ${signaturePart} to ${targetLabel}.`;
 }
 
 export function buildStatusHeadline(args: {
   readonly pendingCount: number;
-  readonly targetHash: string;
-  /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
-  readonly refName?: string | undefined;
   readonly signatureDiverged: boolean;
   readonly signatureHash: string | undefined;
-  /** The command line whose `--config` and `--db` the suggested run repeats. */
-  readonly invocation: CliInvocation | undefined;
 }): string {
   if (args.signatureDiverged && args.signatureHash !== undefined) {
     return `The database's contract signature ${shortDisplayHash(args.signatureHash)} is not in the on-disk migration graph`;
@@ -314,9 +289,69 @@ export function buildStatusHeadline(args: {
   if (args.pendingCount === 0) {
     return 'Up to date';
   }
+  return `${args.pendingCount} pending`;
+}
+
+/**
+ * The commands that follow from the headline. They live here rather than in the summary because
+ * only next actions get `{bin}` replaced with the name of the CLI that ran, and the `--json`
+ * document should not carry shell commands.
+ */
+export function buildStatusNextActions(args: {
+  readonly everySpaceEmpty: boolean;
+  /** The `migration plan` that authors the first migration, when the app space has none. */
+  readonly firstPlan: PrintedPlan | undefined;
+  readonly signatureDiverged: boolean;
+  readonly noPath: StatusNoPath | undefined;
+  readonly pendingCount: number;
+  readonly targetHash: string;
+  /** The ref `--to` named, which the suggested run names too, so it checks the ref's policies. */
+  readonly refName: string | undefined;
+  /** What `db migrate --to` takes to reach the target: the ref `--to` named, or its hash when it is in the graph. */
+  readonly toArgument: string | undefined;
+  readonly invocation: CliInvocation;
+}): readonly NextAction[] {
+  const { noPath, invocation } = args;
+  if (args.everySpaceEmpty) {
+    return args.firstPlan === undefined
+      ? []
+      : [planAction('Plan the first migration', args.firstPlan)];
+  }
+  // A diverged signature in any space leaves nothing safe to plan or apply until it is resolved.
+  if (args.signatureDiverged) {
+    return [];
+  }
+  if (noPath !== undefined) {
+    if (noPath.target.kind === 'extension' || noPath.migrationsLeftOut === true) {
+      return [];
+    }
+    const { plan, listCommand, explicitTarget } = noPath.target;
+    if (plan.kind === 'none') {
+      return [
+        planAction('Plan the missing migration', plan),
+        runCommandAction('Inspect the graph', listCommand),
+      ];
+    }
+    const to = args.toArgument === undefined ? [] : ['--to', shellQuoted(args.toArgument)];
+    return [
+      planAction('Plan the missing migration', plan),
+      runCommandAction('Then apply it', cliCommand(invocation, 'db migrate', to)),
+      ...(explicitTarget
+        ? [chooseAction('Or pass `--to <contract>` to pick a reachable target')]
+        : []),
+    ];
+  }
+  if (args.pendingCount === 0) {
+    return [];
+  }
   const to =
     args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
-  return `${args.pendingCount} pending — run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
+  return [
+    runCommandAction(
+      'Apply the pending migrations',
+      cliCommand(invocation, 'db migrate', ['--to', to]),
+    ),
+  ];
 }
 
 interface SpaceSection {
@@ -376,6 +411,7 @@ function statusPresentations(inputs: {
   readonly from: string | undefined;
   readonly space: string | undefined;
   readonly legend: string | undefined;
+  readonly next: readonly NextAction[];
 }): Presentations {
   const legend = inputs.legend;
   return {
@@ -392,7 +428,7 @@ function statusPresentations(inputs: {
           ]),
         ),
       ),
-    next: () => [],
+    next: () => inputs.next,
     human: (): readonly Block[] => [
       {
         kind: 'fields',
@@ -606,9 +642,9 @@ export const migrationStatusCommand = defineOrmCommand({
         [];
       const emptySpaces: string[] = [];
       let divergedSignature: { readonly space: string; readonly signatureHash: string } | undefined;
-      let noPath: Parameters<typeof buildNoPathSummary>[0] | undefined;
+      let noPath: StatusNoPath | undefined;
       let firstPlan: PrintedPlan | undefined;
-      let adoptFirst: (() => Promise<string | undefined>) | undefined;
+      let adoptFirst: (() => Promise<MigrationPlanArguments>) | undefined;
       let appHasMigrationsLeft = false;
       let headlineTargetHash = activeRefHash ?? contractHash;
       let totalPending = 0;
@@ -671,7 +707,7 @@ export const migrationStatusCommand = defineOrmCommand({
             '<name>',
           ]);
         if (isAppSpace && origin?.kind === 'database') {
-          adoptFirst = async () => noSignatureText(invocation, await appPlanArguments(true));
+          adoptFirst = () => appPlanArguments(true);
         }
         if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
           firstPlan = await appPlan();
@@ -808,26 +844,40 @@ export const migrationStatusCommand = defineOrmCommand({
 
       const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
       const pathSummary = everySpaceEmpty
-        ? firstPlanText(firstPlan)
+        ? 'No migrations found'
         : noPath !== undefined
           ? buildNoPathSummary(noPath)
           : buildStatusHeadline({
               pendingCount: totalPending,
-              targetHash: headlineTargetHash,
-              refName: activeRefName,
               signatureDiverged: divergedSignature !== undefined,
               signatureHash: divergedSignature?.signatureHash,
-              invocation,
             });
+      const next = buildStatusNextActions({
+        everySpaceEmpty,
+        firstPlan,
+        signatureDiverged: divergedSignature !== undefined,
+        noPath,
+        pendingCount: totalPending,
+        targetHash: headlineTargetHash,
+        refName: activeRefName,
+        toArgument:
+          to === undefined
+            ? undefined
+            : (activeRefName ??
+              (isGraphNode(headlineTargetHash, appGraph) ? headlineTargetHash : undefined)),
+        invocation,
+      });
 
       const summary =
         differences !== undefined && differences.length > 0 && activeRefName !== undefined
           ? `${pathSummary}; policies differ from ${activeRefName}`
           : pathSummary;
 
-      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
-      if (adoptFirstText !== undefined) {
-        findings.push(signatureMissingFinding(adoptFirstText));
+      const adoptPlan = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
+      const adoptFirstText = adoptPlan && noSignatureText(invocation, adoptPlan);
+      const adoptFirstHint = adoptPlan && noSignatureText(invocation, adoptPlan, cliSubcommand);
+      if (adoptFirstText !== undefined && adoptFirstHint !== undefined) {
+        findings.push(signatureMissingFinding(adoptFirstText, adoptFirstHint));
       }
 
       const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
@@ -871,6 +921,7 @@ export const migrationStatusCommand = defineOrmCommand({
                   palette: TONE_MIGRATION_GRAPH_PALETTE,
                 })
               : undefined,
+            next,
           }),
         ),
       );

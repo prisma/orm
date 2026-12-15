@@ -277,8 +277,19 @@ export function cliCommand(
   command: string,
   args: readonly string[] = [],
 ): string {
+  return `{bin} ${cliSubcommand(invocation, command, args)}`;
+}
+
+/**
+ * {@link cliCommand} without `{bin}`, for text the engine does not fill in, such as the hints of
+ * the `--json` document.
+ */
+export function cliSubcommand(
+  invocation: CliInvocation | undefined,
+  command: string,
+  args: readonly string[] = [],
+): string {
   return [
-    '{bin}',
     command,
     ...args,
     ...configWords(invocation?.configPath),
@@ -456,13 +467,12 @@ export function printedWayToTarget(
 export function noSignatureText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
+  command: typeof cliCommand = cliCommand,
 ): string | undefined {
   if (plan.position?.kind !== 'unmarked' || plan.startsAfterUnapplied !== true) return undefined;
   return noSignatureReplayText(
-    plan.signRefused === true
-      ? undefined
-      : cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
-    cliCommand(invocation, 'migration list'),
+    plan.signRefused === true ? undefined : command(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
+    command(invocation, 'migration list'),
   );
 }
 
