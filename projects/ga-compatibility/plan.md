@@ -82,7 +82,7 @@ Outside this stream: the capabilities rename (GA plan, stream 6 row 10, now iomm
 - Turn each failure to read or decode the marker into a warning. Today such a failure fails the query (task 13). prisma/orm#30537, open since October, changes the same code.
 - When the formats are fixed at `8.0.0`, save one sample of each stored file and each database record, and a set of migrations with their snapshots. Test on every release that the current code reads the samples and applies the migrations, for PostgreSQL and MongoDB (task 12).
 
-**Where it stands.** Done; see row 5. The project is being closed out.
+**Where it stands (2026-11-30).** Done: prisma/orm#31198, #31200, #31203 and the close-out #31277. Left for the rollout: the upgrade check from `8.0.0-rc.25` on the next release candidate (item 0.1), deleting the readers of format version 0 (item 2) and saving the samples of what 8.0 writes (item 3).
 
 **Decided when it started.** The design is in [designs/2-stored-files-and-records.md](designs/2-stored-files-and-records.md). Since then: the SQL profile hash covers the contract's capability list, because signing is the one check that a database provides them.
 
@@ -162,7 +162,7 @@ Outside this stream: the capabilities rename (GA plan, stream 6 row 10, now iomm
 
 **Decided on 2026-11-29 (niamh-86 with Will).** The client keeps names we choose and names a user or an extension chose on separate objects: the query-fragment builder moves from `db.orm.fragment` to `db.fragment`, so a user's `fragment` cannot hide it. Where an extension's name and ours share a space, the name already written wins: an extension's aggregate operation named like a collection method added after 8.0 is installed and wins, and `orm()` refuses only the names a collection has in 8.0. Nothing moves under `using`. In PSL the user's own name wins and ours has a qualified spelling, as section 5.1 of the spec says; the two agree. The record is decision record 342.
 
-**Where it stands (2026-11-30).** Merged: the error-code check (prisma/orm#31245) and the sets outside the framework domain (prisma/orm#31246). Merged too: the framework domain's 145 sets (prisma/orm#31257, rollout item 22). Draft: the name rule above (prisma/orm#31259). One question on #31259 is open with Will: whether a name from a package we publish gives way to a third-party extension's name. In progress: the 59 sets on types that are not exported but reach users (rollout item 23). Open: whether `ControlPolicy` stays a closed set, recorded in `projects/ga-compat-additions/plan.md` under slice 1c.
+**Where it stands.** Done; see row 5. Closed out in prisma/orm#31436.
 
 **Update 2026-12-04.** prisma/orm#31320 merged: query operations are keyed by name and column type, and `orm()` refuses a clash only where decision record 342 says it should. Its review raised three points. First, only the target's names are protected: pgvector and postgis count as third-party extensions, so a later release of one could add a name a third-party extension already uses on another codec, and `fns.<name>(value)` would then throw at query time. The recommendation is a fixed 8.0 name list for each of our extensions; this is open with Will, and is the same question as the one on #31259 above. Second, `targetOperationNames` in the SQL family lists PostgreSQL's names, so extensions on MySQL and SQLite cannot use them; each target could declare its own. Third, `OperationCodecTraits` and `AggregateCodecTraits` are the same type under two names, and could be merged before 8.0.
 
