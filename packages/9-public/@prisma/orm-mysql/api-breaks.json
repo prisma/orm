@@ -1724,8 +1724,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5df2a3bfaa0f80f7",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+    "fingerprint": "f6734da7e8d0c8f2",
+    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./config",
@@ -1733,8 +1733,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e87db5ff4d3eea80",
-    "reason": "Its components now include `configModule` and `requiredCapabilityLists`, the module and list names its refusal of a Prisma schema without a list shows in the line to write."
+    "fingerprint": "06c50de28325f551",
+    "reason": "Its components now include `configModule` and `requiredCapabilityLists`, the module and list names its refusal of a Prisma schema without a list shows in the line to write. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./config",
@@ -1742,8 +1742,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8a381370380491a6",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+    "fingerprint": "b90fa95d6c77367a",
+    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry. The config's `db` section takes `storeContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./contract-builder",

@@ -900,6 +900,7 @@
 ./components/control: function failedPostcheckWhy(check: FailedCheck): string
 ./components/control: function failedPrecheckWhy(check: FailedCheck): string
 ./components/control: function fieldStatementText(contract: ContractWithDomain, field: FieldCoordinate): string
+./components/control: function hasContractStore<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & ContractStoreCapable<TFamilyId>
 ./components/control: function hasMigrations<TFamilyId extends string, TTargetId extends string>(target: ControlTargetDescriptor<TFamilyId, TTargetId>): target is MigratableTargetDescriptor<TFamilyId, TTargetId>
 ./components/control: function hasOperationPreview<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & OperationPreviewCapable
 ./components/control: function hasPslContractBuild<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & PslContractBuildCapable
@@ -971,6 +972,8 @@
 ./components/control: interface ContractSpaceHeadRef
 ./components/control: interface ContractSpaceHeadRef, readonly required property hash: string
 ./components/control: interface ContractSpaceHeadRef, readonly required property invariants: readonly string[]
+./components/control: interface ContractStoreCapable, required method readContract(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly storageHash: string; }): Promise<unknown>
+./components/control: interface ContractStoreCapable<TFamilyId extends string = string>
 ./components/control: interface ControlAdapterDescriptor, required method create(stack: ControlStack<TFamilyId, TTargetId>): TAdapterInstance
 ./components/control: interface ControlAdapterDescriptor<TFamilyId extends string, TTargetId extends string, TAdapterInstance extends ControlAdapterInstance<TFamilyId, TTargetId> = ControlAdapterInstance<TFamilyId, TTargetId>> extends AdapterDescriptor<TFamilyId, TTargetId>
 ./components/control: interface ControlAdapterInstance<TFamilyId extends string, TTargetId extends string> extends AdapterInstance<TFamilyId, TTargetId>
@@ -2045,6 +2048,7 @@
 ./components: function freezeNode<T extends IRNode>(node: T): T
 ./components: function getAuthoringTypeChoice(contributions: undefined | { readonly type?: AuthoringTypeNamespace; }, path: readonly string[]): undefined | { readonly descriptor: AuthoringTypeChoiceDescriptor; readonly constructorNamed: (name: string) => AuthoringTypeConstructorDescriptor | undefined; }
 ./components: function getAuthoringTypeConstructor(contributions: undefined | { readonly type?: AuthoringTypeNamespace; }, path: readonly string[]): AuthoringTypeConstructorDescriptor | undefined
+./components: function hasContractStore<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & ContractStoreCapable<TFamilyId>
 ./components: function hasMigrations<TFamilyId extends string, TTargetId extends string>(target: ControlTargetDescriptor<TFamilyId, TTargetId>): target is MigratableTargetDescriptor<TFamilyId, TTargetId>
 ./components: function hasOperationPreview<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & OperationPreviewCapable
 ./components: function hasPslContractBuild<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & PslContractBuildCapable
@@ -2469,6 +2473,8 @@
 ./components: interface ContractSpaceHeadRef
 ./components: interface ContractSpaceHeadRef, readonly required property hash: string
 ./components: interface ContractSpaceHeadRef, readonly required property invariants: readonly string[]
+./components: interface ContractStoreCapable, required method readContract(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly storageHash: string; }): Promise<unknown>
+./components: interface ContractStoreCapable<TFamilyId extends string = string>
 ./components: interface ControlAdapterDescriptor, required method create(stack: ControlStack<TFamilyId, TTargetId>): TAdapterInstance
 ./components: interface ControlAdapterDescriptor<TFamilyId extends string, TTargetId extends string, TAdapterInstance extends ControlAdapterInstance<TFamilyId, TTargetId> = ControlAdapterInstance<TFamilyId, TTargetId>> extends AdapterDescriptor<TFamilyId, TTargetId>
 ./components: interface ControlAdapterInstance<TFamilyId extends string, TTargetId extends string> extends AdapterInstance<TFamilyId, TTargetId>
@@ -3543,7 +3549,7 @@
 ./config/config-types: interface FormatterConfig, readonly optional property newline?: 'CRLF' | 'LF'
 ./config/config-types: interface PrismaConfig, readonly optional property baseDir?: string
 ./config/config-types: interface PrismaConfig, readonly optional property contract?: ContractConfig
-./config/config-types: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; }
+./config/config-types: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly storeContracts?: boolean; }
 ./config/config-types: interface PrismaConfig, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId, ControlDriverInstance<TFamilyId, TTargetId>, TConnection>
 ./config/config-types: interface PrismaConfig, readonly optional property extensions?: readonly ControlExtensionDescriptor<TFamilyId, TTargetId>[]
 ./config/config-types: interface PrismaConfig, readonly optional property formatter?: FormatterConfig
@@ -3607,7 +3613,7 @@
 ./config: interface FormatterConfig, readonly optional property newline?: 'CRLF' | 'LF'
 ./config: interface PrismaConfig, readonly optional property baseDir?: string
 ./config: interface PrismaConfig, readonly optional property contract?: ContractConfig
-./config: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; }
+./config: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly storeContracts?: boolean; }
 ./config: interface PrismaConfig, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId, ControlDriverInstance<TFamilyId, TTargetId>, TConnection>
 ./config: interface PrismaConfig, readonly optional property extensions?: readonly ControlExtensionDescriptor<TFamilyId, TTargetId>[]
 ./config: interface PrismaConfig, readonly optional property formatter?: FormatterConfig

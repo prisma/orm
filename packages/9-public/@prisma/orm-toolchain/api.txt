@@ -77,7 +77,7 @@
 (not exported) interface LoadedContractSource
 (not exported) interface LoadedContractSource, readonly required property contract: Contract
 (not exported) interface LoadedContractSource, readonly required property warnings: readonly ContractSourceDiagnostic[]
-(not exported) interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener
+(not exported) interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 (not exported) interface MigrateOptions, readonly optional property connection?: unknown
 (not exported) interface MigrateOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface MigrateOptions, readonly optional property permitPolicyChange?: boolean
@@ -429,8 +429,10 @@
 ./cli/control-api: interface ContractSpaceSeedPhaseRecord, readonly required property writtenPaths: readonly string[]
 ./cli/control-api: interface ContractSpaceSeedPhaseResult
 ./cli/control-api: interface ContractSpaceSeedPhaseResult, readonly required property seeded: readonly ContractSpaceSeedPhaseRecord[]
+./cli/control-api: interface ContractStoringOption
+./cli/control-api: interface ContractStoringOption, readonly optional property storeContracts?: boolean
 ./cli/control-api: interface ControlClient
-./cli/control-api: interface ControlClient, required method bringPrismaContractSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>
+./cli/control-api: interface ControlClient, required method bringPrismaContractSpaceUpToDate(options?: ContractStoringOption): Promise<InstalledContractSpaceApplied | undefined>
 ./cli/control-api: interface ControlClient, required method close(): Promise<void>
 ./cli/control-api: interface ControlClient, required method connect(connection?: unknown, options?: ControlDriverConnectOptions): Promise<void>
 ./cli/control-api: interface ControlClient, required method dbInit(options: DbInitOptions): Promise<DbInitResult>
@@ -444,6 +446,7 @@
 ./cli/control-api: interface ControlClient, required method introspect(options?: IntrospectOptions): Promise<unknown>
 ./cli/control-api: interface ControlClient, required method migrate(options: MigrateOptions): Promise<MigrateResult>
 ./cli/control-api: interface ControlClient, required method readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>>
+./cli/control-api: interface ControlClient, required method readContract(storageHash: string): Promise<ReadContractResult>
 ./cli/control-api: interface ControlClient, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
 ./cli/control-api: interface ControlClient, required method readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>
 ./cli/control-api: interface ControlClient, required method readSignature(): Promise<ContractSignatureRecord | null>
@@ -459,7 +462,7 @@
 ./cli/control-api: interface ControlClientOptions, readonly required property adapter: ControlAdapterDescriptor<any, any, any>
 ./cli/control-api: interface ControlClientOptions, readonly required property family: ControlFamilyDescriptor<any, any>
 ./cli/control-api: interface ControlClientOptions, readonly required property target: ControlTargetDescriptor<any, any, any>
-./cli/control-api: interface DbInitOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener
+./cli/control-api: interface DbInitOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 ./cli/control-api: interface DbInitOptions, readonly optional property connection?: unknown
 ./cli/control-api: interface DbInitOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface DbInitOptions, readonly required property contract: unknown
@@ -486,7 +489,7 @@
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property schema: VerifyDatabaseSchemaResult
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property space: string
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property status: 'failed'
-./cli/control-api: interface DbUpdateOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener
+./cli/control-api: interface DbUpdateOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 ./cli/control-api: interface DbUpdateOptions, readonly optional property acceptAccessChanges?: boolean
 ./cli/control-api: interface DbUpdateOptions, readonly optional property acceptDataLoss?: boolean
 ./cli/control-api: interface DbUpdateOptions, readonly optional property connection?: unknown
@@ -556,7 +559,7 @@
 ./cli/control-api: interface ExecuteDbInitOptions, readonly required property migrationsDir: string
 ./cli/control-api: interface ExecuteDbInitOptions, readonly required property mode: 'apply' | 'plan'
 ./cli/control-api: interface ExecuteDbInitOptions, readonly required property targetId: TTargetId
-./cli/control-api: interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extends string> extends PlannerWarningsListener, UnrecordedSnapshotListener
+./cli/control-api: interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extends string> extends PlannerWarningsListener, UnrecordedSnapshotListener, ContractStoringOption
 ./cli/control-api: interface ExecuteDbSignOptions, readonly optional property force?: boolean
 ./cli/control-api: interface ExecuteDbSignOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface ExecuteDbSignOptions, readonly optional property verifySnapshotContent?: SnapshotContentVerifier
@@ -590,7 +593,7 @@
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly required property migrationsDir: string
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly required property mode: 'apply' | 'plan'
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly required property targetId: TTargetId
-./cli/control-api: interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId extends string> extends PlannerWarningsListener, UnrecordedSnapshotListener
+./cli/control-api: interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId extends string> extends PlannerWarningsListener, UnrecordedSnapshotListener, ContractStoringOption
 ./cli/control-api: interface ExecuteDbVerifyOptions, readonly optional property invocation?: CliInvocation
 ./cli/control-api: interface ExecuteDbVerifyOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface ExecuteDbVerifyOptions, readonly optional property prismaContractSpace?: ContractSpace
@@ -749,6 +752,7 @@
 ./cli/control-api: type MigrationPlanTargetArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous'; }>
 ./cli/control-api: type OnControlProgress = (event: ControlProgressEvent) => void
 ./cli/control-api: type PlanQuestionVerb = NonExhaustive<'allow' | 'convert' | 'delete' | 'rename'>
+./cli/control-api: type ReadContractResult = { readonly kind: 'found'; readonly contractJson: unknown; } | { readonly kind: 'missing'; } | { readonly kind: 'unsupported'; }
 ./cli/control-api: type RenderContractDtsFailureCode = NonExhaustive<'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED'>
 ./cli/control-api: type RenderContractDtsResult = Result<RenderContractDtsSuccess, RenderContractDtsFailure>
 ./cli/control-api: type ResolveContractRefToSnapshotOptions = ResolveContractRefToSnapshotBaseOptions & ({ readonly fallbackToEmitted: false; } | { readonly fallbackToEmitted: true; readonly contractPathAbsolute: string; })
@@ -808,7 +812,7 @@
 ./cli: interface LoadTsContractOptions, readonly optional property allowlist?: ReadonlyArray<string>
 ./config-loader: const CONFIG_FILENAME = "prisma.config.ts"
 ./config-loader: const ORM_CONFIG_SECTION_NAME = "orm"
-./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
+./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; storeContracts?: boolean; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
 ./config-loader: const ormConfigSection: @prisma/cli-engine.ConfigSection<PrismaConfig>
 ./config-loader: export type PrismaConfig from @prisma/orm-framework/config/config-types
 ./config-loader: function buildLoadedConfig(rawConfig: Record<string, unknown>, configDir: string): LoadedConfig

@@ -1385,6 +1385,12 @@
       "type": "PrismaViteDevServerPayload.type",
       "status": "input",
       "reason": "The messages the Vite plugin sends to Vite's dev server; Vite reads them, and nothing hands a value of it to users."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "ReadContractResult",
+      "status": "closed",
+      "reason": "The three kinds cover every case: the family keeps no contract store, it holds none under the hash, or it holds one. A new kind would change what every caller that switches over it handles, so the set changes only in a major version."
     }
   ]
 }
