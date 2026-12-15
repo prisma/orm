@@ -76,7 +76,6 @@ import {
   renderColumnDdl,
 } from './column-ddl-rendering';
 import { resolveNamespaceIdForDdlSchema } from './control-policy';
-import { unorderedIndexColumns } from './index-column-ordering';
 import {
   AddCheckConstraintCall,
   AddColumnCall,
@@ -973,7 +972,7 @@ export function createIndexCallFromNode(
     tableName,
     index.name,
     index.columns !== undefined
-      ? { columns: unorderedIndexColumns(index.name, index.columns) }
+      ? { columns: index.columns }
       : { expression: index.expression ?? '' },
     extras,
   );

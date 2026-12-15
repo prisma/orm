@@ -35,8 +35,16 @@ describe('CreateIndexCall DDL rendering', () => {
     ['DESC', [{ name: 'email', direction: 'desc' }], '("email" DESC)'],
     ['NULLS FIRST', [{ name: 'email', nulls: 'first' }], '("email" NULLS FIRST)'],
     ['NULLS LAST', [{ name: 'email', nulls: 'last' }], '("email" NULLS LAST)'],
-    ['DESC NULLS LAST', [{ name: 'email', direction: 'desc', nulls: 'last' }], '("email" DESC NULLS LAST)'],
-    ['ASC NULLS FIRST', [{ name: 'email', direction: 'asc', nulls: 'first' }], '("email" ASC NULLS FIRST)'],
+    [
+      'DESC NULLS LAST',
+      [{ name: 'email', direction: 'desc', nulls: 'last' }],
+      '("email" DESC NULLS LAST)',
+    ],
+    [
+      'ASC NULLS FIRST',
+      [{ name: 'email', direction: 'asc', nulls: 'first' }],
+      '("email" ASC NULLS FIRST)',
+    ],
     [
       'ordered columns among bare ones',
       ['tenant', { name: 'created_at', direction: 'desc' }, 'id', { name: 'rank', nulls: 'first' }],

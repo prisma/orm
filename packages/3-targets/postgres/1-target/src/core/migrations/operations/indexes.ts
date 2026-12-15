@@ -1,6 +1,7 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { indexDefinitionAst, indexExistsAst } from '../../../contract-free/checks';
 import {
   alterIndexRename as alterIndexRenameDdl,
@@ -69,7 +70,10 @@ export async function createIndex(
       index: indexName,
       unique: extras?.unique === true,
       method: extras?.type ?? 'btree',
-      elements: 'columns' in elements ? { columns: elements.columns } : { expression: true },
+      elements:
+        'columns' in elements
+          ? { columns: elements.columns.map(indexColumnName) }
+          : { expression: true },
       hasPredicate: extras?.where !== undefined,
     }),
   );

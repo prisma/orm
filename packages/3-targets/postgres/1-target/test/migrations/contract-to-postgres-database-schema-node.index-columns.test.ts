@@ -33,7 +33,9 @@ function schemaIndexColumns(columns: readonly IndexColumn[]) {
     profileHash: profileHash('index-columns'),
     storage: new SqlStorage({
       storageHash: coreHash('index-columns'),
-      namespaces: { public: new PostgresSchema({ id: 'public', entries: { table: { item: table } } }) },
+      namespaces: {
+        public: new PostgresSchema({ id: 'public', entries: { table: { item: table } } }),
+      },
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
@@ -51,9 +53,9 @@ function schemaIndexColumns(columns: readonly IndexColumn[]) {
 
 describe('the schema node of an index with ordered columns', () => {
   it('drops a nulls that equals the default of its direction', () => {
-    expect(
-      schemaIndexColumns([{ name: 'price', direction: 'desc', nulls: 'first' }]),
-    ).toEqual([{ name: 'price', direction: 'desc' }]);
+    expect(schemaIndexColumns([{ name: 'price', direction: 'desc', nulls: 'first' }])).toEqual([
+      { name: 'price', direction: 'desc' },
+    ]);
   });
 
   it('turns a column left with only the default nulls into a bare name', () => {

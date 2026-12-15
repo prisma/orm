@@ -72,7 +72,7 @@ import {
   renderOpaqueSql,
 } from '@internal/sql-relational-core/ast';
 import type { ColumnDescriptor, ExcludedProxy } from '@internal/sql-relational-core/contract-free';
-import { namingOfLiveName } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, namingOfLiveName } from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
   SqlCheckConstraintIRInput,
@@ -2307,10 +2307,17 @@ function pgQualify(schema: string | undefined, name: string): string {
     : `${quoteIdentifier(schema)}.${quoteIdentifier(name)}`;
 }
 
+function pgRenderIndexColumn(column: IndexColumn): string {
+  if (typeof column === 'string') return quoteIdentifier(column);
+  const direction = column.direction === undefined ? '' : ` ${column.direction.toUpperCase()}`;
+  const nulls = column.nulls === undefined ? '' : ` NULLS ${column.nulls.toUpperCase()}`;
+  return `${quoteIdentifier(column.name)}${direction}${nulls}`;
+}
+
 function pgRenderCreateIndex(node: PostgresCreateIndex): SqlExecuteRequest {
   const elementList =
     'columns' in node.elements
-      ? node.elements.columns.map(quoteIdentifier).join(', ')
+      ? node.elements.columns.map(pgRenderIndexColumn).join(', ')
       : renderOpaqueSql(node.elements.expression);
   const unique = node.unique ? 'UNIQUE ' : '';
   const using = node.type !== undefined ? ` USING ${quoteIdentifier(node.type)}` : '';
