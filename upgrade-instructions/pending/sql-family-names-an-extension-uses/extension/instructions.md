@@ -136,7 +136,7 @@ Each of these names stays published on another path, with the same declaration. 
 | `resolveDomainModel` | `@prisma/orm-family-sql/family/runtime` | `@prisma/orm-framework/contract/types` |
 | `ResolvedStorageTable` | `@prisma/orm-family-sql/family/runtime` | `@prisma/orm-family-sql/contract/resolve-storage-table` |
 | `resolveStorageTable` | `@prisma/orm-family-sql/family/runtime` | `@prisma/orm-family-sql/contract/resolve-storage-table` |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | `@prisma/orm-family-sql/family/runtime` | `@prisma/orm-framework/contract/types` |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | `@prisma/orm-family-sql/family/runtime` | `@prisma/orm-framework/contract/types`, as `UNBOUND_NAMESPACE_ID` |
 | `ClientActivityEnded` | `@prisma/orm-family-sql/runtime` | `@prisma/orm-framework/components/runtime` |
 | `ContractSignatureReadResult` | `@prisma/orm-family-sql/runtime` | `@prisma/orm-family-sql/relational-core/ast` |
 | `TransactionActivity` | `@prisma/orm-family-sql/runtime` | `@prisma/orm-framework/components/runtime` |
