@@ -180,7 +180,7 @@ describe('executeMigrate, database policies', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.POLICY_MISMATCH',
-      meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
+      meta: { spaceId: 'app', ref: { name: 'production' }, differences: [CHANGE_DIFFERENCE] },
     });
     expect(runnerCalls).toEqual([]);
   });

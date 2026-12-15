@@ -282,7 +282,7 @@ describe('migration status', () => {
     ]);
     expect(run.presented?.diagnostics.at(0)).toMatchObject({
       summary: 'missing invariant(s): users.email.unique',
-      meta: { invariants: ['users.email.unique'], ref: 'production' },
+      meta: { invariants: ['users.email.unique'], ref: { name: 'production' } },
     });
   });
 

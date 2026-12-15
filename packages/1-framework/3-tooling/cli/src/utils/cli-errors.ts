@@ -1318,7 +1318,7 @@ export function errorAmbiguousMigrationRef(
       fix: `Qualify with --space <id> to select one space. Available matching spaces: ${spaceList}.`,
       nextActions: [chooseAction(`Qualify with --space <id>, one of: ${spaceList}`)],
       meta: {
-        ref,
+        reference: ref,
         spaceIds: [...spaceIds],
       },
     },

@@ -248,7 +248,7 @@ describe('executeDbUpdate, database policies', () => {
       code: 'MIGRATION.POLICY_MISMATCH',
       meta: {
         spaceId: 'app',
-        refName: 'dev',
+        ref: { name: 'dev' },
         differences: [
           { setting: 'change', declared: ['reconcile'], inForce: ['migrate', 'reconcile'] },
         ],
@@ -363,7 +363,7 @@ describe('executeDbUpdate, database policies', () => {
           label: 'Pass the contract the ref names, or a ref whose hash is dummy.',
         },
       ],
-      meta: { refName: 'dev', refHash: 'elsewhere', contractStorageHash: 'dummy' },
+      meta: { ref: { name: 'dev', hash: 'elsewhere' }, contractStorageHash: 'dummy' },
     });
     expect(readAllSignatures).not.toHaveBeenCalled();
   });

@@ -130,6 +130,9 @@ export function missingInvariantsFinding(inputs: {
         cliCommand(inputs.invocation, 'db migrate'),
       ),
     ],
-    meta: { invariants: [...inputs.missing], ...ifDefined('ref', inputs.refName) },
+    meta: {
+      invariants: [...inputs.missing],
+      ...ifDefined('ref', inputs.refName === undefined ? undefined : { name: inputs.refName }),
+    },
   };
 }

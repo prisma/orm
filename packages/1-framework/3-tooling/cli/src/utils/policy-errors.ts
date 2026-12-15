@@ -54,7 +54,7 @@ export function errorPolicyMismatch(args: {
       why,
       fix: report,
       nextActions: [chooseAction(report)],
-      meta: { spaceId, refName, differences },
+      meta: { spaceId, ref: { name: refName }, differences },
     },
   );
 }
@@ -471,7 +471,7 @@ export function errorDatabasePoliciesMovedDuringSign(args: {
       nextActions: [runCommandAction('Sign again', rerun)],
       meta: {
         reason: 'databasePolicies',
-        space: args.spaceId,
+        spaceId: args.spaceId,
         checkedDatabasePolicies: args.checked,
         foundDatabasePolicies: args.found,
       },

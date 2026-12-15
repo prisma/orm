@@ -50,7 +50,12 @@ Throughout:
 - Warnings that were fields of the result (`warnings`, `warning`, `plannerWarnings`) or message lines are diagnostics in the envelope's `diagnostics`, each with a `code`. A planner warning is `MIGRATION.PLANNER_WARNING`, with its `kind`, `refusedOperationClass`, `refusedStatement` and `leaveOut` in `meta`.
 - The text of each applied statement (`appliedStatements[].description`) and of each schema issue explanation (`explanation.text`) is gone; the data beside it stays. `appliedStatements[].verb` is gone too: it always equalled `statement.kind`, so read that.
 - A planner warning's `meta.refusedStatement` and `meta.leaveOut` write statements as `appliedStatements` does: `fromCoordinate`, `toCoordinate` and `coordinate` in place of `from`, `to`, `field` and `model`.
-- `MIGRATION.SIGNATURE_NOT_IN_GRAPH`'s `meta.signatureHash` is `meta.signature.storageHash`.
+- In the `meta` of the errors and diagnostics the ORM's commands raise, a ref is `ref: { name }` (with `hash` where the error names the ref's contract), a contract space is `spaceId` and a signature is `signature: { storageHash }`:
+  - `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: `signatureHash` is `signature.storageHash`.
+  - `MIGRATION.POLICY_MISMATCH`, `MIGRATION.MISSING_INVARIANTS`, and `MIGRATION.HASH_NOT_IN_GRAPH` from `migration new` on an empty graph: `refName` (or a `ref` string) is `ref.name`.
+  - `CLI.INVALID_ARGUMENTS` from `db update` when its ref names another contract: `refName` and `refHash` are `ref.name` and `ref.hash`.
+  - `MIGRATION.CONCURRENT_CHANGE` from `db sign` when the database's policies moved: `space` is `spaceId`. The runner's own `MIGRATION.CONCURRENT_CHANGE` still says `space`.
+  - `MIGRATION.AMBIGUOUS_MIGRATION_REF`: `ref`, the migration reference as given, is `reference`.
 
 Per command:
 

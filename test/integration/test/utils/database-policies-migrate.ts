@@ -101,7 +101,7 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
                 "Nothing runs while production declares policies that differ from the database's. Report the difference to whoever owns the database.",
             },
           ],
-          meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
+          meta: { spaceId: 'app', ref: { name: 'production' }, differences: [CHANGE_DIFFERENCE] },
         });
         expect({
           storageHash: (await appSignature(project))?.storageHash,

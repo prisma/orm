@@ -278,7 +278,7 @@ describe('migration new', () => {
       ok: false,
       error: {
         code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-        meta: { refName: 'db', resolvedHash: HASH_FROM },
+        meta: { ref: { name: 'db' }, resolvedHash: HASH_FROM },
       },
       nextActions: [
         {
