@@ -14,6 +14,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | 3. The name rule | Merged | prisma/orm#31259 |
 | 3b. Query operations keyed by name and codec | Merged | this slice's pull request |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
+| Follow-up: `ControlPolicy` open, and our extensions' 8.0 operation names | Merged. `ControlPolicy` is an open set and a policy a release does not know changes nothing; an operation pgvector or PostGIS adds after 8.0 gives way in `fns` (ADR 342) | prisma/orm#31425 |
 
 ## Slices
 
