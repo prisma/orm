@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -17,10 +17,10 @@ import {
 /**
  * A `db sign` that signs no space writes no signature of a space it was asked to sign: the app space fails verification and the test extension's space lacks the invariant its head ref requires. It has still brought Prisma's own tables up to date, which every command that changes the database does before anything else.
  */
-async function prismaSpaceRow(connectionString: string) {
+async function prismaContractSpaceRow(connectionString: string) {
   return withClient(connectionString, async (client) => {
     const result = await client.query('SELECT space FROM prisma.signatures WHERE space = $1', [
-      PRISMA_SPACE_ID,
+      PRISMA_CONTRACT_SPACE_ID,
     ]);
     return result.rows;
   });
@@ -55,7 +55,9 @@ withTempDir(({ createTempDir }) => {
             },
           ]);
           expect(await postgresSignatures(connectionString)).toEqual({});
-          expect(await prismaSpaceRow(connectionString)).toEqual([{ space: PRISMA_SPACE_ID }]);
+          expect(await prismaContractSpaceRow(connectionString)).toEqual([
+            { space: PRISMA_CONTRACT_SPACE_ID },
+          ]);
           expect([
             existsSync(dbRefPath(project, 'app')),
             existsSync(dbRefPath(project, TEST_SPACE_ID)),

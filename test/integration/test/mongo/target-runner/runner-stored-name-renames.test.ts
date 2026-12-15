@@ -18,6 +18,7 @@ describe('db update against a database that does not match the origin contract',
     statements: Parameters<MongoMigrationPlanner['plan']>[0]['statements'] = [],
   ) {
     const result = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

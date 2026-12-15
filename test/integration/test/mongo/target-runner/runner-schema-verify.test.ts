@@ -91,6 +91,7 @@ function planForContract(
 ): MigrationPlan {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

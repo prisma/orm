@@ -1,6 +1,6 @@
 import { type Contract, coreHash } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
@@ -113,7 +113,7 @@ describe("SqliteMigrationRunner and Prisma's own tables", {
   it('lets the _prisma space declare its own tables', async () => {
     testDb = await createTestDatabase();
 
-    const result = await run(contractWithTable('prisma_config'), PRISMA_SPACE_ID);
+    const result = await run(contractWithTable('prisma_config'), PRISMA_CONTRACT_SPACE_ID);
 
     expect(result.ok).toBe(true);
   });

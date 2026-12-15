@@ -5,7 +5,7 @@ import {
   type ControlTargetInstance,
   type MigrationPlanner,
   type MigrationRunner,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
 import { SqlStorage } from '@internal/sql-contract/types';
@@ -42,7 +42,7 @@ import { createMysqlMigrationRunner } from './runner';
 
 /** The contract space of Prisma's own tables, which MySQL's and MariaDB's descriptors both carry: MariaDB stores them in the same tables, created by the same statements. */
 const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
-  spaceId: PRISMA_SPACE_ID,
+  spaceId: PRISMA_CONTRACT_SPACE_ID,
   contractJson,
   migrations: [
     {

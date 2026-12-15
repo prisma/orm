@@ -9,7 +9,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { resolve } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import AddUserRoleEnum from '../migrations/app/20260626T1605_add_user_role_enum/migration';
-import { bringPrismaSpaceUpToDate } from './prisma-space';
+import { bringPrismaContractSpaceUpToDate } from './prisma-space';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'] as const,
@@ -42,7 +42,7 @@ describe('planner-generated migration (20260626T1605_add_user_role_enum)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
-    await bringPrismaSpaceUpToDate(replSet.getUri(dbName));
+    await bringPrismaContractSpaceUpToDate(replSet.getUri(dbName));
   });
 
   afterAll(async () => {

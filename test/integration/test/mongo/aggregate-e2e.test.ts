@@ -135,6 +135,7 @@ function planFor(
 ): readonly MongoMigrationPlanOperation[] {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: contractToMongoSchemaIR(fromContract),
     policy: ALL_POLICY,

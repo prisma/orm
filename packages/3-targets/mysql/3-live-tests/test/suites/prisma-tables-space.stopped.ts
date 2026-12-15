@@ -74,7 +74,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
               prismaSignature: await adapter.readSignature(driver, '_prisma'),
               prismaLedger: await adapter.readLedger(driver, '_prisma'),
             };
-            const result = await server.applyPrismaSpace(driver);
+            const result = await server.applyPrismaContractSpace(driver);
             const after = await contents(driver);
 
             expect({
@@ -136,7 +136,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
           );
           await runFirstMigrationUntil(server, driver, secondStops);
 
-          const result = await server.applyPrismaSpace(driver);
+          const result = await server.applyPrismaContractSpace(driver);
           const after = await contents(driver);
 
           expect({
@@ -198,7 +198,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
             () => 'read',
             (error: { code?: string }) => error.code,
           );
-        const result = await server.applyPrismaSpace(driver);
+        const result = await server.applyPrismaContractSpace(driver);
         const after = await contents(driver);
 
         expect({
@@ -210,7 +210,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
         }).toEqual({
           read: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
           outcome: 'applied',
-          prismaRow: [server.prismaSpace.headRef.hash],
+          prismaRow: [server.prismaContractSpace.headRef.hash],
         });
       });
     });
@@ -225,7 +225,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
         ]);
 
         const records = await applicationRecords(server, driver);
-        const result = await server.applyPrismaSpace(driver);
+        const result = await server.applyPrismaContractSpace(driver);
         const after = await contents(driver);
 
         expect({

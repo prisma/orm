@@ -170,6 +170,7 @@ function extContract(): MongoContract {
 function planAndRehydrate(contract: MongoContract): readonly MongoMigrationPlanOperation[] {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: contractToMongoSchemaIR(null),
     policy: ALL_POLICY,

@@ -9,7 +9,7 @@ import {
   type MigrationPackage,
   type MigrationRunnerFailure,
   migrationRunnerFailure,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { notOk, ok } from '@internal/utils/result';
@@ -78,7 +78,7 @@ function clientWith(
     ...mockFamilyInstance,
     readSignature: async ({ space }: { readonly space: string }) => {
       reads.push(`readSignature ${space}`);
-      return space === PRISMA_SPACE_ID ? prismaRow : null;
+      return space === PRISMA_CONTRACT_SPACE_ID ? prismaRow : null;
     },
     readLedger: async () => [],
     storageNameOf: () => 'object',
@@ -103,7 +103,9 @@ function clientWith(
         execute: async () =>
           options.runnerFailure === undefined
             ? ok({
-                perSpaceResults: [{ space: PRISMA_SPACE_ID, value: { operationsExecuted: 1 } }],
+                perSpaceResults: [
+                  { space: PRISMA_CONTRACT_SPACE_ID, value: { operationsExecuted: 1 } },
+                ],
               })
             : notOk(options.runnerFailure),
       }),
@@ -131,18 +133,18 @@ describe('bringing the Prisma contract space up to date', () => {
     const { client, reads } = clientWith(installedSpace);
     await client.connect('postgres://test');
 
-    expect(await client.bringPrismaSpaceUpToDate()).toEqual({
+    expect(await client.bringPrismaContractSpaceUpToDate()).toEqual({
       outcome: 'atHead',
       operationsExecuted: 0,
     });
-    expect(reads).toEqual([`readSignature ${PRISMA_SPACE_ID}`]);
+    expect(reads).toEqual([`readSignature ${PRISMA_CONTRACT_SPACE_ID}`]);
   });
 
   it('does nothing on a target that carries no space for its tables', async () => {
     const { client, reads } = clientWith(undefined);
     await client.connect('postgres://test');
 
-    expect(await client.bringPrismaSpaceUpToDate()).toBeUndefined();
+    expect(await client.bringPrismaContractSpaceUpToDate()).toBeUndefined();
     expect(reads).toEqual([]);
   });
 
@@ -151,7 +153,10 @@ describe('bringing the Prisma contract space up to date', () => {
 
     await client.dbSign({ ...dbSignOptions, connection: 'postgres://test' });
 
-    expect(reads.slice(0, 2)).toEqual([`readSignature ${PRISMA_SPACE_ID}`, 'readAllSignatures']);
+    expect(reads.slice(0, 2)).toEqual([
+      `readSignature ${PRISMA_CONTRACT_SPACE_ID}`,
+      'readAllSignatures',
+    ]);
   });
 
   it('db sign on a target that carries no space reads only the rows it always read', async () => {
@@ -159,7 +164,7 @@ describe('bringing the Prisma contract space up to date', () => {
 
     await client.dbSign({ ...dbSignOptions, connection: 'postgres://test' });
 
-    expect(reads).not.toContain(`readSignature ${PRISMA_SPACE_ID}`);
+    expect(reads).not.toContain(`readSignature ${PRISMA_CONTRACT_SPACE_ID}`);
   });
 
   it('a dry run of db init leaves the tables as they are', async () => {
@@ -175,12 +180,12 @@ describe('bringing the Prisma contract space up to date', () => {
       })
       .catch(() => undefined);
 
-    expect(reads).not.toContain(`readSignature ${PRISMA_SPACE_ID}`);
+    expect(reads).not.toContain(`readSignature ${PRISMA_CONTRACT_SPACE_ID}`);
   });
 
   it("db sign returns, rather than throws, a failure of the space's migrations", async () => {
     const failure = migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'a check failed', {
-      meta: { failingSpace: PRISMA_SPACE_ID, databaseUnchanged: true },
+      meta: { failingSpace: PRISMA_CONTRACT_SPACE_ID, databaseUnchanged: true },
     });
     const { client, reads } = clientWith(spaceWithAMigration, {
       prismaRow: null,
@@ -192,7 +197,7 @@ describe('bringing the Prisma contract space up to date', () => {
     expect({ ok: signed.ok, code: signed.ok ? undefined : signed.failure.code, reads }).toEqual({
       ok: false,
       code: 'MIGRATION.PRECHECK_FAILED',
-      reads: [`readSignature ${PRISMA_SPACE_ID}`],
+      reads: [`readSignature ${PRISMA_CONTRACT_SPACE_ID}`],
     });
   });
 
@@ -208,13 +213,13 @@ describe('bringing the Prisma contract space up to date', () => {
     );
   });
 
-  it('bringPrismaSpaceUpToDate throws the same failure', async () => {
+  it('bringPrismaContractSpaceUpToDate throws the same failure', async () => {
     const { client } = clientWith(installedSpace, {
       prismaRow: signatureAt('written-by-a-later-major', ['_prisma:major-9']),
     });
     await client.connect('postgres://test');
 
-    await expect(client.bringPrismaSpaceUpToDate()).rejects.toMatchObject({
+    await expect(client.bringPrismaContractSpaceUpToDate()).rejects.toMatchObject({
       code: 'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
     });
   });
@@ -225,13 +230,13 @@ describe('bringing the Prisma contract space up to date', () => {
     await behind.client.dbSign({
       ...dbSignOptions,
       connection: 'postgres://test',
-      onPrismaSpaceApplied: (value) => applied.push(value),
+      onPrismaContractSpaceApplied: (value) => applied.push(value),
     });
     const atHead = clientWith(spaceWithAMigration);
     await atHead.client.dbSign({
       ...dbSignOptions,
       connection: 'postgres://test',
-      onPrismaSpaceApplied: (value) => applied.push(value),
+      onPrismaContractSpaceApplied: (value) => applied.push(value),
     });
 
     expect(applied).toEqual([{ outcome: 'applied', operationsExecuted: 1 }]);

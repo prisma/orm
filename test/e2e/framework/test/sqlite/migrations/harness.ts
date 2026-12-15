@@ -9,7 +9,7 @@ import {
   issueOutcome,
   type MigrationOperationPolicy,
   type MigrationRunnerFailure,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
   planOriginOf,
 } from '@prisma/orm-framework/components/control';
 import { integerNumberColumn, textColumn } from '@prisma/orm-sqlite/adapter/column-types';
@@ -85,7 +85,7 @@ function createTestDb() {
 /** Creates Prisma's own tables as the commands do: by applying the target's `_prisma` contract space. */
 async function createPrismaTables(driver: Driver): Promise<void> {
   const result = await applyInstalledContractSpace({
-    spaceId: PRISMA_SPACE_ID,
+    spaceId: PRISMA_CONTRACT_SPACE_ID,
     contractSpace: sqliteTargetDescriptor.contractSpace!,
     driver,
     familyInstance,

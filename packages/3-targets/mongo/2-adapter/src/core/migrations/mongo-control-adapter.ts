@@ -6,8 +6,8 @@ import {
 } from '@internal/errors/execution';
 import { errorPrismaCollectionsMissing } from '@internal/family-mongo/control';
 import type {
+  LedgerEntryInsert,
   MongoControlAdapter,
-  MongoLedgerEntryWrite,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
@@ -422,7 +422,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
     startedFrom: string | null,
-    entries: readonly MongoLedgerEntryWrite[],
+    entries: readonly LedgerEntryInsert[],
   ): Promise<void> {
     const reachedStart = await this.#latestLedgerEntryReaching(driver, space, startedFrom);
     for (const entry of entries) {
@@ -552,7 +552,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       adapter: this.#adapter,
       driver: controlDriver,
       executeDdl: (command) => this.executeDdl(controlDriver, command),
-      signatureOps: {
+      prismaCollectionOps: {
         signatureLocation: this.signatureLocation,
         databaseConfigLocation: this.databaseConfigLocation,
         missingPrismaCollections: () => this.missingPrismaCollections(controlDriver),

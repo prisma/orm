@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { isPrismaSpace } from '@internal/framework-components/control';
+import { isPrismaContractSpace } from '@internal/framework-components/control';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import {
   isReservedCollectionName,
@@ -12,7 +12,7 @@ import { entityNamesDeclaredBy } from './scope-verify-result';
  * The collections of a contract space other than `_prisma` that take a name Prisma keeps its own records in, or the release candidates of Prisma 8 kept them in. Only the `_prisma` space's contract may declare them, so Prisma's collections are never mixed with a project's own.
  */
 export function reservedCollectionUses(spaceId: string, contract: Contract): readonly string[] {
-  if (isPrismaSpace(spaceId)) return [];
+  if (isPrismaContractSpace(spaceId)) return [];
   return [...entityNamesDeclaredBy([contract])].filter(isReservedCollectionName);
 }
 

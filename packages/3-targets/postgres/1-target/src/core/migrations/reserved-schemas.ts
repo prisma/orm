@@ -1,5 +1,5 @@
 import { changeInContractSource } from '@internal/family-sql/control';
-import { isPrismaSpace } from '@internal/framework-components/control';
+import { isPrismaContractSpace } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
@@ -23,7 +23,7 @@ export function reservedSchemaUses(
   spaceId: string,
   storage: SqlStorage,
 ): readonly ReservedSchemaUse[] {
-  if (isPrismaSpace(spaceId)) return [];
+  if (isPrismaContractSpace(spaceId)) return [];
   return Object.keys(storage.namespaces)
     .filter((namespaceId) => namespaceId !== UNBOUND_NAMESPACE_ID)
     .map((namespaceId) => ({

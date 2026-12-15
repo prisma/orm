@@ -218,6 +218,7 @@ export function useStatementsDatabase(dbName: string) {
   ) {
     if (options.initSignature) await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(live()),
       policy,
@@ -276,6 +277,7 @@ export function useStatementsDatabase(dbName: string) {
 
   async function furtherPlanLabels(to: MongoContract): Promise<readonly string[]> {
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(live()),
       policy,

@@ -1,8 +1,8 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { MongoControlFamilyInstance } from '@internal/family-mongo/control';
 import type {
-  ContractSignatureOperations,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import {
   compareDatabasePolicies,
@@ -88,7 +88,7 @@ class PrismaCollectionsStore {
     public config: unknown = undefined,
   ) {}
 
-  readonly ops: ContractSignatureOperations = {
+  readonly ops: PrismaCollectionOperations = {
     signatureLocation: 'prisma_signatures',
     databaseConfigLocation: 'the collection prisma_config',
     missingPrismaCollections: async () => this.missing,
@@ -144,7 +144,7 @@ function makeDependencies(
     adapter: {} as MongoAdapter,
     driver: {} as MongoDriver,
     executeDdl,
-    signatureOps: store.ops,
+    prismaCollectionOps: store.ops,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
 }
@@ -418,7 +418,7 @@ describe('MongoMigrationRunner database policies', () => {
     const result = await runSpaces(
       {
         ...dependencies,
-        signatureOps: {
+        prismaCollectionOps: {
           ...store.ops,
           recordDatabasePolicies: async (policies, checked) => {
             const recorded = await store.ops.recordDatabasePolicies(policies, checked);
@@ -524,7 +524,10 @@ describe('MongoMigrationRunner database policies', () => {
     const dependencies = makeDependencies(store);
 
     const result = await runSpaces(
-      { ...dependencies, signatureOps: { ...store.ops, updateSignature: async () => false } },
+      {
+        ...dependencies,
+        prismaCollectionOps: { ...store.ops, updateSignature: async () => false },
+      },
       [
         {
           space: 'app',
@@ -551,7 +554,7 @@ describe('MongoMigrationRunner database policies', () => {
     const result = await runSpaces(
       {
         ...dependencies,
-        signatureOps: {
+        prismaCollectionOps: {
           ...store.ops,
           initSignature: async () => {
             store.signature = signatureAt('other');
@@ -660,8 +663,8 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
         executeDdl: async (command) => {
           commands.push(command);
         },
-        signatureOps: {
-          ...dependencies.signatureOps,
+        prismaCollectionOps: {
+          ...dependencies.prismaCollectionOps,
           readSignature: async () => {
             throw behind;
           },
@@ -840,7 +843,7 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
     };
     const dependencies = {
       ...makeDependencies(store, inspection),
-      signatureOps: { ...store.ops, initSignature: lostReply },
+      prismaCollectionOps: { ...store.ops, initSignature: lostReply },
     };
 
     const result = await new MongoMigrationRunner(dependencies).execute({
@@ -871,7 +874,7 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
     };
     const failing = new MongoMigrationRunner({
       ...makeDependencies(store, inspection),
-      signatureOps: {
+      prismaCollectionOps: {
         ...store.ops,
         initSignature: async () => {
           throw new Error('connection reset');

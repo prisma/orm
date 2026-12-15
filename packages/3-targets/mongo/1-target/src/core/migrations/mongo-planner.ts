@@ -1,20 +1,19 @@
 import type { Contract, ContractWithDomain } from '@internal/contract/types';
 import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import {
-  APP_SPACE_ID,
-  type OpFactoryCall as FrameworkOpFactoryCall,
-  type MigrationDataLoss,
-  type MigrationOperationPolicy,
-  type MigrationPlanner,
-  type MigrationPlannerConflict,
-  type MigrationPlannerResult,
-  type MigrationPlanWithAuthoringSurface,
-  type MigrationScaffoldContext,
-  type ModelCoordinate,
-  type PlanOrigin,
-  type ResolvedMigrationStatement,
-  type ResolvedRenameStatement,
+import type {
+  OpFactoryCall as FrameworkOpFactoryCall,
+  MigrationDataLoss,
+  MigrationOperationPolicy,
+  MigrationPlanner,
+  MigrationPlannerConflict,
+  MigrationPlannerResult,
+  MigrationPlanWithAuthoringSurface,
+  MigrationScaffoldContext,
+  ModelCoordinate,
+  PlanOrigin,
+  ResolvedMigrationStatement,
+  ResolvedRenameStatement,
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
@@ -155,8 +154,8 @@ function modelStoredInDestination(
 
 export interface MongoPlanOptions {
   readonly contract: unknown;
-  /** The contract space the plan is for; the application's when absent. */
-  readonly spaceId?: string;
+  /** The contract space the plan is for. */
+  readonly spaceId: string;
   readonly schema: unknown;
   readonly policy: MigrationOperationPolicy;
   /** The contract the planner reads as the starting state, or `null` when it has none. */
@@ -288,7 +287,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
   }
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
-    const spaceId = options.spaceId ?? APP_SPACE_ID;
+    const { spaceId } = options;
     const reserved = reservedCollectionUses(spaceId, mongoContractOf(options.contract));
     if (reserved.length > 0) {
       return {

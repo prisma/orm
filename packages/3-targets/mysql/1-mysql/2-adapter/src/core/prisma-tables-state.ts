@@ -1,6 +1,6 @@
-import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import {
-  PRISMA_SPACE_SIGNATURE_COLUMNS,
+  PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
   PRISMA_TABLE_NAMES,
   type PrismaTableName,
   RELEASE_CANDIDATE_TABLE_NAMES,
@@ -38,8 +38,8 @@ export async function prismaTableExists(
 }
 
 /** The data type of each column every release reads the Prisma contract space's row through, as the space's first migration created it. */
-const PRISMA_SPACE_SIGNATURE_COLUMN_TYPES: Readonly<
-  Record<(typeof PRISMA_SPACE_SIGNATURE_COLUMNS)[number], string>
+const PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMN_TYPES: Readonly<
+  Record<(typeof PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS)[number], string>
 > = {
   space: 'varchar',
   core_hash: 'varchar',
@@ -61,24 +61,24 @@ export async function readSignaturesTable(driver: StatementRunner): Promise<Sign
   if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
     return 'missing';
   }
-  const pairs = PRISMA_SPACE_SIGNATURE_COLUMNS.map(() => '(?, ?)').join(', ');
+  const pairs = PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.map(() => '(?, ?)').join(', ');
   const { rows } = await driver.query<Record<string, unknown>>(
-    `SELECT COUNT(DISTINCT LOWER(COLUMN_NAME)) = ${PRISMA_SPACE_SIGNATURE_COLUMNS.length} AS result FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND (LOWER(COLUMN_NAME), DATA_TYPE) IN (${pairs})`,
+    `SELECT COUNT(DISTINCT LOWER(COLUMN_NAME)) = ${PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.length} AS result FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND (LOWER(COLUMN_NAME), DATA_TYPE) IN (${pairs})`,
     [
       PRISMA_TABLE_NAMES.signatures,
-      ...PRISMA_SPACE_SIGNATURE_COLUMNS.flatMap((column) => [
+      ...PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.flatMap((column) => [
         column,
-        PRISMA_SPACE_SIGNATURE_COLUMN_TYPES[column],
+        PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMN_TYPES[column],
       ]),
     ],
   );
   return firstValueHolds(rows) ? 'prisma-form' : 'other';
 }
 
-async function prismaSpaceRowExists(driver: StatementRunner): Promise<boolean> {
+async function prismaContractSpaceRowExists(driver: StatementRunner): Promise<boolean> {
   const row = await driver.query<Record<string, unknown>>(
     `SELECT EXISTS (SELECT 1 FROM ${quoteIdentifier(PRISMA_TABLE_NAMES.signatures)} WHERE ${quoteIdentifier('space')} = ?) AS result`,
-    [PRISMA_SPACE_ID],
+    [PRISMA_CONTRACT_SPACE_ID],
   );
   return firstValueHolds(row.rows);
 }
@@ -106,7 +106,7 @@ async function releaseCandidateTablesThere(driver: StatementRunner): Promise<rea
  */
 export async function readPrismaTablesState(driver: StatementRunner): Promise<PrismaTablesState> {
   const signaturesTable = await readSignaturesTable(driver);
-  if (signaturesTable === 'prisma-form' && (await prismaSpaceRowExists(driver))) {
+  if (signaturesTable === 'prisma-form' && (await prismaContractSpaceRowExists(driver))) {
     return { signaturesTable, releaseCandidateTablesLeft: undefined };
   }
   const left = await releaseCandidateTablesThere(driver);

@@ -39,7 +39,7 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
-  isPrismaSpace,
+  isPrismaContractSpace,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -245,7 +245,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     await this.readMoneyLiteralsInCents(driver);
     await this.acquireLock(driver);
     const existingSignature = await this.family.readSignature({ driver, space });
-    if (!isPrismaSpace(space)) {
+    if (!isPrismaContractSpace(space)) {
       const tablesCheck = await this.ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }

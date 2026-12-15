@@ -1,5 +1,8 @@
 import { errorPrismaCollectionsFromEarlierRelease } from '@internal/family-mongo/control';
-import { isPrismaSpace, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import {
+  isPrismaContractSpace,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import {
   PRISMA_COLLECTION_NAMES,
   PRISMA_COLLECTIONS_LOCATIONS,
@@ -20,10 +23,10 @@ export async function releaseCandidateCollectionLeft(db: Db): Promise<boolean> {
     .toArray();
   if (!listed.some(({ name }) => name === RELEASE_CANDIDATE_COLLECTION_NAME)) return false;
   if (!listed.some(({ name }) => name === PRISMA_COLLECTION_NAMES.signatures)) return true;
-  const prismaSpaceSigned = await db
+  const prismaContractSpaceSigned = await db
     .collection<{ _id: string }>(PRISMA_COLLECTION_NAMES.signatures)
-    .countDocuments({ _id: PRISMA_SPACE_ID }, { limit: 1 });
-  return prismaSpaceSigned === 0;
+    .countDocuments({ _id: PRISMA_CONTRACT_SPACE_ID }, { limit: 1 });
+  return prismaContractSpaceSigned === 0;
 }
 
 /** Throws `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when the release candidates' `_prisma_migrations` is still there and the Prisma contract space has not reached this release's contract, unless the read is of that space, whose own document and ledger its migration reads to find it has not run. */
@@ -31,7 +34,7 @@ export async function ensurePrismaContractSpaceNotBehind(
   db: Db,
   space: string | undefined,
 ): Promise<void> {
-  if (space !== undefined && isPrismaSpace(space)) return;
+  if (space !== undefined && isPrismaContractSpace(space)) return;
   if (await releaseCandidateCollectionLeft(db)) {
     throw errorPrismaCollectionsFromEarlierRelease(PRISMA_COLLECTIONS_LOCATIONS);
   }

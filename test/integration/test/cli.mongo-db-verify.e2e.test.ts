@@ -12,7 +12,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { bringPrismaSpaceUpToDate } from './mongo/prisma-collections';
+import { bringPrismaContractSpaceUpToDate } from './mongo/prisma-collections';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 
 const controlAdapter = new MongoControlAdapterImpl();
@@ -131,7 +131,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
   withTempDir(({ createTempDir }) => {
     beforeEach(async () => {
       await db.dropDatabase();
-      await bringPrismaSpaceUpToDate(db, client);
+      await bringPrismaContractSpaceUpToDate(db, client);
     });
 
     it('reports error when signature is missing', async () => {

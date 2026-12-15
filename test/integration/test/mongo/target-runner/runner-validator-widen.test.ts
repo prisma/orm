@@ -161,6 +161,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -236,6 +237,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -287,6 +289,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: staleOriginIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

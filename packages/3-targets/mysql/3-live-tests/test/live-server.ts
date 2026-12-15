@@ -46,9 +46,9 @@ export interface LiveServer {
   readonly client: (options: LiveClientOptions) => LiveClient;
   readonly controlAdapter: () => SqlControlAdapter<LiveTargetId>;
   /** The `_prisma` contract space the server's target carries: Prisma's own tables. */
-  readonly prismaSpace: ContractSpace;
+  readonly prismaContractSpace: ContractSpace;
   /** Brings the `_prisma` space up to date on `driver`'s database, as every command that changes a database does first. */
-  readonly applyPrismaSpace: (
+  readonly applyPrismaContractSpace: (
     driver: SqlControlDriverInstance<LiveTargetId>,
   ) => Promise<Result<InstalledContractSpaceApplied, MigrationRunnerFailure>>;
   readonly controlDriver: ControlDriverDescriptor<

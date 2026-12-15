@@ -15,7 +15,7 @@ import {
   createControlStack,
   type MigrationPlan,
   type MigrationRunnerFailure,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
@@ -119,7 +119,7 @@ export async function createPrismaTables(driver: SqliteControlDriver): Promise<v
     throw new Error('the SQLite target descriptor carries no contract space');
   }
   const result = await applyInstalledContractSpace({
-    spaceId: PRISMA_SPACE_ID,
+    spaceId: PRISMA_CONTRACT_SPACE_ID,
     contractSpace,
     driver,
     familyInstance,
@@ -261,7 +261,7 @@ export async function expectNoSignatureOrLedgerWrites(driver: SqliteControlDrive
       if (exists.rows[0]!.cnt === 0) return 0;
       const counted = await driver.query<{ cnt: number }>(
         `SELECT COUNT(*) as cnt FROM ${table} WHERE space <> ?`,
-        [PRISMA_SPACE_ID],
+        [PRISMA_CONTRACT_SPACE_ID],
       );
       return counted.rows[0]!.cnt;
     }),

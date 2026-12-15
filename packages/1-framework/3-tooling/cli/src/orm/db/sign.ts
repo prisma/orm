@@ -52,7 +52,7 @@ import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
-import { reportPrismaSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
 import {
@@ -708,7 +708,7 @@ export function createDbSignCommand(
           invocation,
           connection: dbConnection,
           force: args.flags.force,
-          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!signed.ok) {

@@ -77,15 +77,15 @@ export function describePrismaTablesGrants(server: LiveServer): void {
     return result;
   }
 
-  async function applyPrismaSpace(admin: Driver): Promise<void> {
-    expect((await server.applyPrismaSpace(admin)).ok).toBe(true);
+  async function applyPrismaContractSpace(admin: Driver): Promise<void> {
+    expect((await server.applyPrismaContractSpace(admin)).ok).toBe(true);
   }
 
   describe(`the Prisma contract space's tables read under a role's grants on ${server.displayName}`, {
     timeout: timeouts.databaseOperation,
   }, () => {
     it("fails every read of the Prisma contract space's tables, rather than reading the defaults or an unsigned database, for a role granted only an application table", async () => {
-      expect(await readsByRoleGranted([], applyPrismaSpace)).toEqual({
+      expect(await readsByRoleGranted([], applyPrismaContractSpace)).toEqual({
         config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         signature: 'CONTRACT.SIGNATURE_READ_FAILED',
         signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
@@ -95,7 +95,7 @@ export function describePrismaTablesGrants(server: LiveServer): void {
 
     it('fails only the read of the policies for a role granted prisma_signatures and prisma_ledger but not prisma_config', async () => {
       expect(
-        await readsByRoleGranted(['prisma_signatures', 'prisma_ledger'], applyPrismaSpace),
+        await readsByRoleGranted(['prisma_signatures', 'prisma_ledger'], applyPrismaContractSpace),
       ).toEqual({
         config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         signature: 'read',
@@ -126,7 +126,7 @@ export function describePrismaTablesGrants(server: LiveServer): void {
             .controlAdapter()
             .readSignature(driver, 'app')
             .catch((error: unknown) => error);
-          (await server.applyPrismaSpace(admin)).assertOk();
+          (await server.applyPrismaContractSpace(admin)).assertOk();
           const afterUpgrade = await reads(driver);
           await grant(['prisma_signatures', 'prisma_config', 'prisma_ledger']);
           const afterGrant = await reads(driver);

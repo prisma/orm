@@ -1,6 +1,6 @@
 import type {
-  ContractSignatureOperations,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import type {
   MigrationPlan,
@@ -255,11 +255,11 @@ describe('MongoMigrationRunner schema verification', () => {
   }
 
   function makeTrackingSignatureOps(): {
-    ops: ContractSignatureOperations;
+    ops: PrismaCollectionOperations;
     calls: ContractSignatureCallLog;
   } {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
-    const ops: ContractSignatureOperations = {
+    const ops: PrismaCollectionOperations = {
       signatureLocation: 'prisma_signatures',
       databaseConfigLocation: 'the collection prisma_config',
       missingPrismaCollections: async () => [],
@@ -297,7 +297,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      signatureOps: ops,
+      prismaCollectionOps: ops,
       introspectSchema: async () => driftIR,
     };
     return { runner: new MongoMigrationRunner(deps), calls };
@@ -331,7 +331,7 @@ describe('MongoMigrationRunner schema verification', () => {
 
   it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
     const { ops, calls } = makeTrackingSignatureOps();
-    const trackingReadSignature: ContractSignatureOperations = {
+    const trackingReadSignature: PrismaCollectionOperations = {
       ...ops,
       readSignature: async () => ({
         storageHash: 'dest',
@@ -356,7 +356,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      signatureOps: trackingReadSignature,
+      prismaCollectionOps: trackingReadSignature,
       introspectSchema: async () => {
         introspectCalls++;
         return driftIR;
@@ -414,14 +414,14 @@ describe('MongoMigrationRunner schema verification', () => {
 
 const LEDGER_TEST_SPACE_ID = 'ledger-test';
 
-type LedgerEntryPayload = Parameters<ContractSignatureOperations['writeLedgerEntries']>[2][number];
+type LedgerEntryPayload = Parameters<PrismaCollectionOperations['writeLedgerEntries']>[2][number];
 
 function makeLedgerHarness(): {
   runner: MongoMigrationRunner;
   ledgerEntries: LedgerEntryPayload[];
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
-  const signatureOps: ContractSignatureOperations = {
+  const prismaCollectionOps: PrismaCollectionOperations = {
     signatureLocation: 'prisma_signatures',
     databaseConfigLocation: 'the collection prisma_config',
     missingPrismaCollections: async () => [],
@@ -439,7 +439,7 @@ function makeLedgerHarness(): {
     adapter: new StubMongoAdapter(),
     driver: new StubMongoDriver(),
     executeDdl: async () => {},
-    signatureOps,
+    prismaCollectionOps,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return { runner: new MongoMigrationRunner(deps), ledgerEntries };
@@ -1116,7 +1116,7 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
       executeDdl: async () => {
         throw ddlError;
       },
-      signatureOps: NOOP_SIGNATURE_OPS,
+      prismaCollectionOps: NOOP_SIGNATURE_OPS,
       introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
     });
     const plan = makePlan([createCollection('orders')]);

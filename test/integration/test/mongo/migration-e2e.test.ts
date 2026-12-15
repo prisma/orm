@@ -164,6 +164,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -188,6 +189,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -238,6 +240,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -285,6 +288,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
       const planner = new MongoMigrationPlanner();
       const schema = contractToMongoSchemaIR(null);
       const result = planner.plan({
+        spaceId: 'app',
         contract: indexedContract,
         schema,
         policy: ALL_POLICY,
@@ -338,6 +342,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         // Step 1: Apply create index
         const createSchema = contractToMongoSchemaIR(null);
         const createResult = planner.plan({
+          spaceId: 'app',
           contract: indexedContract,
           schema: createSchema,
           policy: ALL_POLICY,
@@ -371,6 +376,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         // Step 2: Plan drop (indexed -> empty)
         const dropSchema = contractToMongoSchemaIR(indexedContract);
         const dropResult = planner.plan({
+          spaceId: 'app',
           contract: emptyContract,
           schema: dropSchema,
           policy: ALL_POLICY,
@@ -442,6 +448,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         // First apply
         const schema = contractToMongoSchemaIR(null);
         const result = planner.plan({
+          spaceId: 'app',
           contract: indexedContract,
           schema,
           policy: ALL_POLICY,
@@ -507,6 +514,7 @@ describe('MongoDB migration E2E', { timeout: timeouts.spinUpMongoMemoryServer },
         );
         const schema = contractToMongoSchemaIR(null);
         const result = planner.plan({
+          spaceId: 'app',
           contract: indexedContract,
           schema,
           policy: ALL_POLICY,

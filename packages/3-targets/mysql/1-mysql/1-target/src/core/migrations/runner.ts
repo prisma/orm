@@ -20,7 +20,7 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
-  isPrismaSpace,
+  isPrismaContractSpace,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
   migrationRunnerFailure,
@@ -247,7 +247,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     if (!policyCheck.ok) return policyCheck;
 
     const existingSignature = await this.family.readSignature({ driver, space });
-    if (!isPrismaSpace(space)) {
+    if (!isPrismaContractSpace(space)) {
       const tablesCheck = await this.#ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
@@ -267,7 +267,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       : await this.#applyOperations(driver, options, operations, progress);
     if (!applied.result.ok) return applied.result;
 
-    if (!isPrismaSpace(space)) {
+    if (!isPrismaContractSpace(space)) {
       const verified = await this.#verifySchema(driver, options);
       if (!verified.ok) return verified;
     }

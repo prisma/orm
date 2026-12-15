@@ -134,6 +134,7 @@ function planForContract(
 ) {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -775,6 +776,7 @@ describe('MongoMigrationRunner - E2E round-trip', () => {
       },
     });
     const ddlResult = planner.plan({
+      spaceId: 'app',
       contract,
       schema: new MongoSchemaIR([], { fromDatabase: false }),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

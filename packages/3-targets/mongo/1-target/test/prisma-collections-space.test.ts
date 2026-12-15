@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { type MigrationPackage, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import {
+  type MigrationPackage,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
@@ -183,7 +186,7 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
     const space = prismaCollectionsSpace();
     expect(() =>
       assertDescriptorSelfConsistency({
-        extensionId: PRISMA_SPACE_ID,
+        extensionId: PRISMA_CONTRACT_SPACE_ID,
         contractJson: space.contractJson,
         headRefHash: space.headRef.hash,
         normalizeStorage: normalizeMongoStorage,
@@ -369,9 +372,9 @@ describe("the first migration of the MongoDB target's _prisma space", () => {
   });
 
   it('reads back from its ops.json', () => {
-    expect(deserializeMongoOps(ops, { space: PRISMA_SPACE_ID }).map((op) => op.id)).toEqual(
-      ops.map((op) => op.id),
-    );
+    expect(
+      deserializeMongoOps(ops, { space: PRISMA_CONTRACT_SPACE_ID }).map((op) => op.id),
+    ).toEqual(ops.map((op) => op.id));
   });
 
   it("labels its operations in the planner's imperative form, and drops _prisma_migrations after every copy", () => {

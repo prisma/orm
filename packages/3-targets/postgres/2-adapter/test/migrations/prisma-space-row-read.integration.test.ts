@@ -1,4 +1,4 @@
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   controlAdapter,
@@ -54,7 +54,7 @@ describe("reading the Prisma contract space's own row from a database a later re
   }, testTimeout);
 
   it('finds the row by itself', { timeout: testTimeout }, async () => {
-    const record = await controlAdapter.readSignature(driver, PRISMA_SPACE_ID);
+    const record = await controlAdapter.readSignature(driver, PRISMA_CONTRACT_SPACE_ID);
 
     expect(record).toMatchObject({ storageHash: headHash, invariants: [] });
   });
@@ -66,10 +66,10 @@ describe("reading the Prisma contract space's own row from a database a later re
 
     expect({
       spaces: [...signatures.keys()].sort(),
-      prisma: signatures.get(PRISMA_SPACE_ID)?.storageHash,
+      prisma: signatures.get(PRISMA_CONTRACT_SPACE_ID)?.storageHash,
       config: await controlAdapter.readDatabaseConfig(driver),
     }).toEqual({
-      spaces: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(),
+      spaces: [PRISMA_CONTRACT_SPACE_ID, APP_SPACE_ID].sort(),
       prisma: headHash,
       config: { policies: undefined },
     });
@@ -112,7 +112,7 @@ describe('reading the policies as a role that may read prisma.signatures and not
       config: await outcome(() => controlAdapter.readDatabaseConfig(driver)),
     }).toEqual({
       app: 'app-hash',
-      all: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(),
+      all: [PRISMA_CONTRACT_SPACE_ID, APP_SPACE_ID].sort(),
       config: refusedConfig,
     });
   });

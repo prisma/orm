@@ -4,7 +4,7 @@ import {
 } from '@internal/framework-components/control';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
-import { prismaSpaceRunnerFailureError } from '../../src/utils/prisma-space-failure';
+import { prismaContractSpaceRunnerFailureError } from '../../src/utils/prisma-space-failure';
 
 const ownershipCheck =
   'The role that runs this command must have the privileges of the role that owns schema "prisma_contract", because renaming a schema needs them.';
@@ -28,9 +28,9 @@ function failedPrecheck(databaseUnchanged: boolean): MigrationRunnerFailure {
   );
 }
 
-describe('prismaSpaceRunnerFailureError', () => {
+describe('prismaContractSpaceRunnerFailureError', () => {
   it("explains a failed check of the _prisma space's migration by the check's own text, without the runner's operation id or the advice for a user's migration", () => {
-    const error = prismaSpaceRunnerFailureError(failedPrecheck(true));
+    const error = prismaContractSpaceRunnerFailureError(failedPrecheck(true));
 
     expect({
       code: error.code,
@@ -53,7 +53,7 @@ describe('prismaSpaceRunnerFailureError', () => {
   });
 
   it('says what stays applied when the target could not roll the failure back', () => {
-    expect(prismaSpaceRunnerFailureError(failedPrecheck(false)).fix).toBe(
+    expect(prismaContractSpaceRunnerFailureError(failedPrecheck(false)).fix).toBe(
       `The operations that ran before the failure stay applied. Prisma brings the records it keeps for itself up to date before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`,
     );
   });
@@ -81,7 +81,7 @@ describe('prismaSpaceRunnerFailureError', () => {
       },
     );
 
-    expect(prismaSpaceRunnerFailureError(failure).why).toBe(
+    expect(prismaContractSpaceRunnerFailureError(failure).why).toBe(
       `${dependentsCheck} In this database, those objects are function public.count_markers(prisma_contract.marker[]) and view public.marker_view.`,
     );
   });
@@ -106,7 +106,7 @@ describe('prismaSpaceRunnerFailureError', () => {
       },
     );
 
-    const error = prismaSpaceRunnerFailureError(failure);
+    const error = prismaContractSpaceRunnerFailureError(failure);
 
     expect({
       message: error.message,
@@ -130,7 +130,7 @@ describe('prismaSpaceRunnerFailureError', () => {
       { meta: { failingSpace: '_prisma', databaseUnchanged: true } },
     );
 
-    expect(prismaSpaceRunnerFailureError(failure)).toMatchObject({
+    expect(prismaContractSpaceRunnerFailureError(failure)).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'The records Prisma keeps for itself in this database could not be brought up to date',

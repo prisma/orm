@@ -37,7 +37,7 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
-  isPrismaSpace,
+  isPrismaContractSpace,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -159,7 +159,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     if (!policyCheck.ok) return policyCheck;
 
     const existingSignature = await this.family.readSignature({ driver, space });
-    if (!isPrismaSpace(space)) {
+    if (!isPrismaContractSpace(space)) {
       const tablesCheck = await this.ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }

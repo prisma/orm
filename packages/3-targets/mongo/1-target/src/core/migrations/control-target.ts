@@ -9,13 +9,13 @@ import type {
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
-  isPrismaSpace,
+  isPrismaContractSpace,
   type MigrationRunner,
   type MigrationRunnerFailure,
   type MigrationRunnerPerSpaceSuccessValue,
   type MigrationRunnerResult,
   migrationRunnerFailure,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
   type VerifyDatabaseSchemaResult,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -59,7 +59,7 @@ setFallbackTemporal(fallbackTemporal);
 
 /** The contract space of Prisma's own collections. */
 const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
-  spaceId: PRISMA_SPACE_ID,
+  spaceId: PRISMA_CONTRACT_SPACE_ID,
   contractJson,
   migrations: [
     {
@@ -80,7 +80,7 @@ function signatureMovedByAnotherRun(
   leftAt: ReadonlyMap<string, string>,
 ): MigrationRunnerFailure | undefined {
   for (const space of new Set([...before.keys(), ...after.keys()])) {
-    if (isPrismaSpace(space)) continue;
+    if (isPrismaContractSpace(space)) continue;
     const expected = leftAt.get(space) ?? before.get(space)?.storageHash ?? null;
     const found = after.get(space)?.storageHash ?? null;
     if (expected === found) continue;
@@ -203,7 +203,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           if (expectedDatabasePolicies !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
             const checked = await checkDatabasePolicies(
-              cachedDeps.signatureOps,
+              cachedDeps.prismaCollectionOps,
               expectedDatabasePolicies,
             );
             if (!checked.ok) return notOk(checked.failure);

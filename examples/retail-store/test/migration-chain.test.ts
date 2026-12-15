@@ -13,7 +13,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { resolve } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { bringPrismaSpaceUpToDate } from './prisma-space';
+import { bringPrismaContractSpaceUpToDate } from './prisma-space';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] as const,
@@ -103,7 +103,7 @@ describe('full retail-store migration chain (m1 → m2 → m3)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
-    await bringPrismaSpaceUpToDate(replSet.getUri(dbName));
+    await bringPrismaContractSpaceUpToDate(replSet.getUri(dbName));
   });
 
   afterAll(async () => {

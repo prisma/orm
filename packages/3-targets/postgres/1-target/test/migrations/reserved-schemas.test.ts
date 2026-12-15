@@ -5,7 +5,7 @@ import {
   type SqlControlFamilyInstance,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import { type SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -93,7 +93,7 @@ describe('a contract that declares a schema reserved for Prisma’s own tables',
   });
 
   it('is planned for the _prisma space, whose contract it is', () => {
-    const result = plan(PRISMA_SPACE_ID, contractDeclaring(['prisma']));
+    const result = plan(PRISMA_CONTRACT_SPACE_ID, contractDeclaring(['prisma']));
 
     expect(result.kind).toBe('success');
   });

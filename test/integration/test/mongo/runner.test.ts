@@ -254,6 +254,7 @@ function buildExtContract(): MongoContract {
 function planFor(contract: MongoContract, fromContract: MongoContract | null) {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: contractToMongoSchemaIR(fromContract),
     policy: ALL_POLICY,

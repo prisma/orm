@@ -47,7 +47,7 @@ import { createMongoControlClient } from '@prisma/orm-mongo/control';
 
 const client = createMongoControlClient({ connection: url });
 try {
-  await client.bringPrismaSpaceUpToDate();
+  await client.bringPrismaContractSpaceUpToDate();
 } finally {
   await client.close();
 }

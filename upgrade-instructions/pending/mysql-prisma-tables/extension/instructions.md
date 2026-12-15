@@ -40,7 +40,7 @@ Search extension code and tests for `_prisma_marker` and `_prisma_ledger`, outsi
 ## `mysql-prisma-tables-api-breaks`
 
 - Replace `MARKER_TABLE_NAME` with `PRISMA_TABLE_NAMES.signatures`, `LEDGER_TABLE_NAME` with `PRISMA_TABLE_NAMES.ledger`, and a test of `CONTROL_TABLE_NAMES` with `isReservedTableName`, which also covers the release candidates' table names and compares without regard to letter case. Import them from `@prisma/orm-target-mysql/target/contract-free`, not `@prisma/orm-target-mysql/target/control-tables`.
-- Remove calls to `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries`. Code that ran their statements to create Prisma's tables before running the migration runner or signing a database directly applies the target's `_prisma` contract space instead: call `bringPrismaSpaceUpToDate` on the control client, or, without the control client, `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` with the MySQL or MariaDB target descriptor's `contractSpace`. The commands `db init`, `db update`, `db migrate` and `db sign` already do this.
+- Remove calls to `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries`. Code that ran their statements to create Prisma's tables before running the migration runner or signing a database directly applies the target's `_prisma` contract space instead: call `bringPrismaContractSpaceUpToDate` on the control client, or, without the control client, `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` with the MySQL or MariaDB target descriptor's `contractSpace`. The commands `db init`, `db update`, `db migrate` and `db sign` already do this.
 
 ## `sql-control-adapter-creates-no-tables`
 

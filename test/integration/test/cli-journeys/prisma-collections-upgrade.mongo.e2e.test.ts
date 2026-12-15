@@ -7,7 +7,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PRISMA_SPACE_ID } from '@prisma/orm-framework/components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@prisma/orm-framework/components/control';
 import { mongoTargetDescriptor } from '@prisma/orm-target-mongo/target/control';
 import { timeouts } from '@repo/test-utils';
 import { type Db, type Document, MongoClient } from 'mongodb';
@@ -88,7 +88,7 @@ async function asReleaseCandidateLeftIt(db: Db): Promise<void> {
     .findOne({ _id: 'app' });
   const ledger = await db
     .collection('prisma_ledger')
-    .find({ space: { $ne: PRISMA_SPACE_ID } })
+    .find({ space: { $ne: PRISMA_CONTRACT_SPACE_ID } })
     .toArray();
   for (const name of PRISMA_COLLECTIONS) await db.dropCollection(name);
   await db.collection('_prisma_migrations').insertMany([
@@ -175,7 +175,7 @@ describe("Journeys (MongoDB): Prisma's own collections on a database a release c
       expect(engineError(run), name).toMatchObject({
         code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
         why: expect.stringContaining('_prisma_migrations'),
-        meta: { spaceId: PRISMA_SPACE_ID },
+        meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
       });
     }
     expect(await prismaCollections(db)).toEqual(['_prisma_migrations']);
@@ -220,13 +220,13 @@ describe("Journeys (MongoDB): Prisma's own collections on a database a release c
       collections: PRISMA_COLLECTIONS,
       config: [{ _id: 1, policies: MIGRATE_ONLY }],
       signatures: [
-        { _id: PRISMA_SPACE_ID, storageHash: PRISMA_COLLECTIONS_HEAD },
+        { _id: PRISMA_CONTRACT_SPACE_ID, storageHash: PRISMA_COLLECTIONS_HEAD },
         { _id: 'app', storageHash: expect.any(String) },
       ],
       ledger: [
         { space: 'app', migrationName: first },
         {
-          space: PRISMA_SPACE_ID,
+          space: PRISMA_CONTRACT_SPACE_ID,
           migrationName: mongoTargetDescriptor.contractSpace!.migrations[0]!.dirName,
         },
         { space: 'app', migrationName: second },

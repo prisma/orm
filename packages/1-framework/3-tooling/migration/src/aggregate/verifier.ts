@@ -1,5 +1,5 @@
 import {
-  isPrismaSpace,
+  isPrismaContractSpace,
   type SchemaEntityCoordinate,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -195,7 +195,7 @@ function runVerifyMigration(input: VerifierInput): VerifierOutput {
   // contract space of the aggregate, nor the Prisma contract space.
   const orphanSignatures: { spaceId: string; row: ContractSignatureRecordLike }[] = [];
   for (const [spaceId, row] of signaturesBySpaceId) {
-    if (row !== null && !aggregateSpaceIds.has(spaceId) && !isPrismaSpace(spaceId)) {
+    if (row !== null && !aggregateSpaceIds.has(spaceId) && !isPrismaContractSpace(spaceId)) {
       orphanSignatures.push({ spaceId, row });
     }
   }

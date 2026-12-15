@@ -6,7 +6,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { PRISMA_SPACE_ID } from '@prisma/orm-framework/components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@prisma/orm-framework/components/control';
 import sqliteTargetDescriptor from '@prisma/orm-target-sqlite/target/control';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -192,7 +192,7 @@ withTempDir(({ createTempDir }) => {
           tables: NEW_TABLES,
           policies: [MIGRATE_ONLY],
           signatures: [
-            { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+            { space: PRISMA_CONTRACT_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: second.to },
           ],
           ledger: [
@@ -203,7 +203,7 @@ withTempDir(({ createTempDir }) => {
               destination_core_hash: first.to,
             },
             {
-              space: PRISMA_SPACE_ID,
+              space: PRISMA_CONTRACT_SPACE_ID,
               migration_name: FIRST_PRISMA_TABLES_MIGRATION,
               origin_core_hash: EMPTY_CONTRACT_HASH,
               destination_core_hash: PRISMA_TABLES_HEAD,
@@ -247,7 +247,7 @@ withTempDir(({ createTempDir }) => {
           expect(engineError(run), name).toMatchObject({
             code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
             why: expect.stringContaining('`_prisma_marker`'),
-            meta: { spaceId: PRISMA_SPACE_ID },
+            meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
           });
         }
         expect(

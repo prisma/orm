@@ -82,6 +82,7 @@ async function planAndApply(
   const planner = new MongoMigrationPlanner();
   const schema = contractToMongoSchemaIR(origin);
   const result = planner.plan({
+    spaceId: 'app',
     contract: destination,
     schema,
     policy: ALL_POLICY,

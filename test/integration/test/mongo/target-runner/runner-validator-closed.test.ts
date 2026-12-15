@@ -212,6 +212,7 @@ describe('MongoMigrationRunner - closed validators', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: wideningPolicy,

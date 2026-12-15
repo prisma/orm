@@ -69,6 +69,7 @@ beforeAll(async () => {
   }
   const contract = interpreted.value as unknown as MongoContract;
   const planned = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema: new MongoSchemaIR([], { fromDatabase: false }),
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

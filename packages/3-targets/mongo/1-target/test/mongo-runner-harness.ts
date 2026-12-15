@@ -1,6 +1,6 @@
 import type {
-  ContractSignatureOperations,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import type {
@@ -53,7 +53,7 @@ export const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NOOP_SIGNATURE_OPS: ContractSignatureOperations = {
+export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   signatureLocation: 'prisma_signatures',
   databaseConfigLocation: 'the collection prisma_config',
   missingPrismaCollections: async () => [],
@@ -294,7 +294,7 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
-    readonly signatureOps?: ContractSignatureOperations;
+    readonly prismaCollectionOps?: PrismaCollectionOperations;
   } = {},
 ): Harness {
   const log = new EventLog();
@@ -311,7 +311,7 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    signatureOps: options.signatureOps ?? NOOP_SIGNATURE_OPS,
+    prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {

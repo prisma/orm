@@ -1,4 +1,4 @@
-import { isPrismaSpace } from '@internal/framework-components/control';
+import { isPrismaContractSpace } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import {
@@ -11,7 +11,7 @@ import {
  * The tables of a contract space other than `_prisma` that take a name Prisma keeps its own records in, or the release candidates of Prisma 8 kept them in. Only the `_prisma` space's contract may declare them, so Prisma's tables are never mixed with a project's own.
  */
 export function reservedTableUses(spaceId: string, storage: SqlStorage): readonly string[] {
-  if (isPrismaSpace(spaceId)) return [];
+  if (isPrismaContractSpace(spaceId)) return [];
   return Object.values(storage.namespaces)
     .flatMap((namespace) => Object.keys(namespace.entries.table ?? {}))
     .filter(isReservedTableName);

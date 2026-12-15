@@ -3,7 +3,7 @@ import type { MongoControlFamilyInstance } from '@internal/family-mongo/control'
 import {
   type MigrationPlan,
   type MigrationRunnerPerSpaceOptions,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import {
   buildMongoNamespace,
@@ -94,7 +94,7 @@ describe("collections of Prisma's names in a contract", () => {
   });
 
   it("the planner plans prisma_config in the Prisma contract space, whose contract declares Prisma's collections", () => {
-    expect(plan('prisma_config', PRISMA_SPACE_ID).kind).toBe('success');
+    expect(plan('prisma_config', PRISMA_CONTRACT_SPACE_ID).kind).toBe('success');
   });
 
   it('the runner refuses, before any space runs, a migration that declares one in another space', async () => {

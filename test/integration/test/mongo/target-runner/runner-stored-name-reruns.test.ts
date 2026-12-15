@@ -149,6 +149,7 @@ describe('a db update that stopped part way, run again', {
     await db().collection('accounts').insertOne({ name: 'Acme', title: 'stale' });
     await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

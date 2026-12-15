@@ -15,7 +15,7 @@ import type {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
 /** A ledger entry as the runner writes it, one per applied migration. */
-export interface MongoLedgerEntryWrite {
+export interface LedgerEntryInsert {
   readonly from: string;
   readonly to: string;
   readonly migrationName: string;
@@ -26,7 +26,7 @@ export interface MongoLedgerEntryWrite {
 /**
  * The operations on Prisma's own collections the Mongo runner depends on, bound to one driver. Every signature method takes a `space` so each contract space addresses its own signature (ADR 212).
  */
-export interface ContractSignatureOperations {
+export interface PrismaCollectionOperations {
   /** Where the database keeps the contract signatures, as messages name it to the user. */
   readonly signatureLocation: string;
   /** Where the database records its config, as messages name it to the user. */
@@ -53,7 +53,7 @@ export interface ContractSignatureOperations {
   writeLedgerEntries(
     space: string,
     startedFrom: string | null,
-    entries: readonly MongoLedgerEntryWrite[],
+    entries: readonly LedgerEntryInsert[],
   ): Promise<void>;
 }
 
@@ -65,7 +65,7 @@ export interface MongoRunnerDependencies {
   readonly adapter: MongoAdapter;
   readonly driver: MongoQueryable;
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
-  readonly signatureOps: ContractSignatureOperations;
+  readonly prismaCollectionOps: PrismaCollectionOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
 }
 
@@ -155,7 +155,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
     startedFrom: string | null,
-    entries: readonly MongoLedgerEntryWrite[],
+    entries: readonly LedgerEntryInsert[],
   ): Promise<void>;
 
   /**
