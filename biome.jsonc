@@ -21,6 +21,9 @@
       "!**/migrations/*/*/migration.json",
       "!**/migrations/*/*/ops.json",
       "!**/planner-golden/fixtures/*/planned.golden.json",
+      // Written by `pnpm type-perf:update`.
+      "!test/type-perf/counts.json",
+      "!test/type-perf/budgets.json",
       // Declaration files written the way the bundler writes them, as input to scripts/public-api.
       "!scripts/public-api/fixtures/**/*.d.mts",
       // A package.json that cannot be parsed, as input to scripts/public-api.

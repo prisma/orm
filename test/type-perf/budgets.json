@@ -2,7 +2,10 @@
   "margin": 0.15,
   "minimumHeadroom": 1000,
   "maxGrowthWithSchema": 1.5,
-  "growsWithSchema": ["orm/createTask", "sql/insertComment"],
+  "growsWithSchema": [
+    "orm/createTask",
+    "sql/insertComment"
+  ],
   "anchors": {
     "client": {
       "10": {
