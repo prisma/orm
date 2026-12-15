@@ -7,7 +7,7 @@ import postgresTarget from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
-import type { Client, Pool, PoolConfig } from 'pg';
+import type { Client, Pool } from 'pg';
 import { parse } from 'pg-connection-string';
 import { postgresError } from '../errors';
 import { DEFAULT_CONNECT_TIMEOUT_MILLIS, type PostgresPoolOptions } from './postgres-options';
@@ -555,50 +555,6 @@ export function resolveOptionalPostgresBinding(
   );
 }
 
-const connectionSettings = [
-  'user',
-  'host',
-  'port',
-  'database',
-  'options',
-  'ssl',
-  'sslnegotiation',
-  'client_encoding',
-  'replication',
-  'application_name',
-  'fallback_application_name',
-  'statement_timeout',
-  'lock_timeout',
-  'idle_in_transaction_session_timeout',
-  'query_timeout',
-] as const;
-
-function settingsOf(url: string): PoolConfig | undefined {
-  let parsed: object;
-  try {
-    parsed = parse(url);
-  } catch {
-    return undefined;
-  }
-  const settings = Object.fromEntries(
-    connectionSettings.flatMap((setting) => {
-      const value: unknown = Reflect.get(parsed, setting);
-      return value === undefined ? [] : [[setting, value]];
-    }),
-  );
-  return blindCast<
-    PoolConfig,
-    'the settings of a connection string, as pg-connection-string parses them for pg'
-  >(settings);
-}
-
-function connectionOf(binding: Extract<PostgresBinding, { readonly kind: 'url' }>): PoolConfig {
-  const settings = binding.password === undefined ? undefined : settingsOf(binding.url);
-  return settings === undefined
-    ? { connectionString: binding.url }
-    : { ...settings, password: binding.password };
-}
-
 type ConnectedBinding = Exclude<DriverPostgresBinding, { readonly kind: 'url' }>;
 
 function toRuntimeBinding(
@@ -615,7 +571,8 @@ function toRuntimeBinding(
     pool: suppressIdleConnectionErrors(
       createPgPool(
         {
-          ...connectionOf(binding),
+          connectionString: binding.url,
+          ...ifDefined('password', binding.password),
           connectionTimeoutMillis:
             options.poolOptions?.connectionTimeoutMillis ?? DEFAULT_CONNECT_TIMEOUT_MILLIS,
           idleTimeoutMillis: options.poolOptions?.idleTimeoutMillis ?? 30_000,
