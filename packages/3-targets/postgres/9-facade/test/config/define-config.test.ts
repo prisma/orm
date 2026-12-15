@@ -181,6 +181,9 @@ describe('defineConfig facade', () => {
     const config = defineConfig({ contract, db: { connection: { url: unset, password: 'x' } } });
 
     expect(config.db?.connection).toBeUndefined();
+    expect(
+      defineConfig({ contract, db: { connection: null as unknown as string } }).db?.connection,
+    ).toBeNull();
   });
 
   it('passes migrations config through', () => {
