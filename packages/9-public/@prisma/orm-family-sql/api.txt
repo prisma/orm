@@ -674,18 +674,19 @@
 (not exported) type IncludeRelationOwnerNamespace<TContract extends Contract<SqlStorage>, ModelName extends string, VariantValue, RelName extends string, NsId extends string = never> = IsSingletonString<VariantValue> extends true ? RelName extends keyof RelationsOf<TContract, VariantModelName<TContract, ModelName, VariantValue, NsId>, VariantModelNamespace<TContract, ModelName, VariantValue, NsId>> ? VariantModelNamespace<TContract, ModelName, VariantValue, NsId> : NsId : NsId
 (not exported) type IncludeRelationValue<TContract extends Contract<SqlStorage>, ModelName extends string, RelName extends string, IncludedRow, NsId extends string = never> = RelationCardinality<TContract, ModelName, RelName, NsId> extends '1:1' | 'N:1' ? IsToOneRelationNullable<TContract, ModelName, RelName, NsId> extends true ? IncludedRow | null : IncludedRow : IncludedRow[]
 (not exported) type IncludedRelationsForRow<TContract extends Contract<SqlStorage>, ModelName extends string, Row, NsId extends string = never> = Omit<Row, keyof DefaultModelRow<TContract, ModelName, NsId>>
-(not exported) type IndexColumnExpressions<Columns, I> = I extends { readonly columns: infer IndexColumns extends readonly string[]; } ? { readonly [Column in IndexColumns[number]]: Column extends keyof Columns ? Columns[Column] extends { readonly codecId: string; readonly nullable: boolean; } ? Expression<StorageColumnScopeField<Columns[Column]>> : never : never; } : Record<never, never>
+(not exported) type IndexColumnExpressions<Columns, I> = I extends { readonly columns: infer IndexColumns extends readonly IndexColumn[]; } ? { readonly [Column in IndexColumnNames<IndexColumns>]: Column extends keyof Columns ? Columns[Column] extends { readonly codecId: string; readonly nullable: boolean; } ? Expression<StorageColumnScopeField<Columns[Column]>> : never : never; } : Record<never, never>
+(not exported) type IndexColumnNames<IndexColumns extends readonly IndexColumn[]> = IndexColumns[number] extends (infer Column) ? Column extends string ? Column : Column extends { readonly name: infer Name extends string; } ? Name : never : never
 (not exported) type IndexColumns<Definition, ModelName extends ModelNames<Definition>, Constraint> = [Constraint] extends [{ readonly fields?: infer Fields; }] ? Present<Fields> extends (infer Defined extends readonly string[]) ? [Defined] extends [never] ? readonly [] : number extends Defined['length'] ? readonly string[] : FieldNamesToColumnNames<Definition, ModelName, Defined> : readonly [] : readonly []
 (not exported) type IndexConstraintElements<FieldNames extends readonly string[] = readonly string[]> = { readonly fields: FieldNames; readonly expression?: never; } | { readonly fields?: never; readonly expression: IndexExpressionInput; }
 (not exported) type IndexConstraintMethod = { readonly type: string; readonly options?: IndexOptionsInput; } | { readonly type?: undefined; readonly options?: undefined; }
-(not exported) type IndexElements = { readonly columns: readonly string[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
+(not exported) type IndexElements = { readonly columns: readonly IndexColumn[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
 (not exported) type IndexInput_2<Name extends string | undefined, IndexTypes extends IndexTypeMap_2> = keyof IndexTypes extends never ? IndexOptionsBase<Name> : (IndexOptionsBase<Name> & { readonly type?: never; readonly options?: never; }) | { readonly [K in keyof IndexTypes & string]: IndexOptionsBase<Name> & { readonly type: K; readonly options: IndexOptionsInput<IndexTypes[K]['options']>; }; }[keyof IndexTypes & string]
 (not exported) type IndexMapOf<Constraint> = IndexSpecOfConstraint<Constraint> extends { readonly map: infer Map extends string; } ? Map : never
 (not exported) type IndexMethod<Definition, ModelName extends ModelNames<Definition>, Constraint> = [IndexSpecOfConstraint<Constraint>] extends [never] ? Record<never, never> : IndexMethodOfSpec<Definition, ModelName, IndexSpecOfConstraint<Constraint>>
 (not exported) type IndexMethodOfSpec<Definition, ModelName extends ModelNames<Definition>, Spec> = (Spec extends { readonly type: infer Type extends string; } ? { readonly type: Type; } : Record<never, never>) & (Spec extends { readonly options: infer Options; } ? [Options] extends [undefined] ? Record<never, never> : { readonly options: Options extends IndexOptionsFunction ? (Options & { readonly columnOf: ModelColumnOf<Definition, ModelName>; })['options'] : Options; } : Record<never, never>)
 (not exported) type IndexNameOf<Constraint> = [Constraint] extends [{ readonly name?: infer Name; }] ? Present<Name> extends (infer Defined extends string) ? Defined : never : never
 (not exported) type IndexNaming<Definition, ModelName extends ModelNames<Definition>, Constraint> = [IndexMapOf<Constraint>] extends [never] ? { readonly name: string; readonly prefix: [IndexNameOf<Constraint>] extends [never] ? `${ModelTableName<Definition, ModelName>}_${JoinColumns<IndexColumns<Definition, ModelName, Constraint>>}_idx` : IndexNameOf<Constraint>; } : { readonly name: IndexMapOf<Constraint>; }
-(not exported) type IndexNodeElements = { readonly columns: readonly string[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
+(not exported) type IndexNodeElements = { readonly columns: readonly IndexColumn[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
 (not exported) type IndexOptionsBase<Name extends string | undefined> = { readonly name?: Name; readonly map?: string; readonly where?: SqlExpression; readonly unique?: boolean; }
 (not exported) type IndexOptionsOf<I> = I extends { readonly options: infer Options extends Record<string, unknown>; } ? Options : undefined
 (not exported) type IndexSpec = { readonly map?: string | undefined; readonly type?: string | undefined; readonly options?: unknown; readonly partial?: boolean; readonly unique?: boolean | undefined; }
@@ -980,7 +981,7 @@
 (not exported) type SqlContractResult<Definition> = ContractWithTypeMaps<Omit<Contract<BuiltStorage<Definition>>, 'domain' | 'execution'> & BuiltExecution<Definition> & { readonly target: DefinitionTargetId<Definition>; readonly targetFamily: 'sql'; } & { readonly domain: { readonly namespaces: BuiltDomainNamespaces<Definition>; }; } & { readonly extensions: DefinitionExtensions<Definition>; readonly requiredCapabilities: DerivedCapabilities<Definition>; }, { readonly codecTypes: CodecTypesFromDefinition<Definition>; readonly queryOperationTypes: QueryOperationTypesFromDefinition<Definition>; readonly fieldOutputTypes: ResolvedTypeMap<FieldTypesFromDomain<BuiltDomainNamespaces<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, FieldTypeOverrides<Definition>, 'output', BuiltStorage<Definition>['namespaces']>>; readonly fieldInputTypes: ResolvedTypeMap<FieldTypesFromDomain<BuiltDomainNamespaces<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, FieldTypeOverrides<Definition>, 'input', BuiltStorage<Definition>['namespaces']>>; readonly storageColumnTypes: ResolvedTypeMap<ColumnTypesFromStorage<BuiltStorage<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, ColumnTypeOverrides<Definition>, 'output'>>; readonly storageColumnInputTypes: ResolvedTypeMap<ColumnTypesFromStorage<BuiltStorage<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, ColumnTypeOverrides<Definition>, 'input'>>; readonly aggregateTypes: AggregateTypesFromDefinition<Definition>; }>
 (not exported) type SqlEntries<TContract extends Contract<SqlStorage>> = DefaultNamespaceEntries<TContract['storage']>
 (not exported) type SqlForeignKeys<SqlSpec extends SqlStageSpec | undefined> = SqlSpec extends { readonly foreignKeys?: infer ForeignKeys extends readonly unknown[]; } ? ForeignKeys : readonly []
-(not exported) type SqlIndexElements = { readonly columns: readonly string[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
+(not exported) type SqlIndexElements = { readonly columns: readonly IndexColumn[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
 (not exported) type SqlIndexes<SqlSpec extends SqlStageSpec | undefined> = SqlSpec extends { readonly indexes?: infer Indexes extends readonly unknown[]; } ? Indexes : readonly []
 (not exported) type SqlStageSpec = { readonly table?: string; readonly control?: ControlPolicy; readonly indexes?: readonly IndexConstraint[]; readonly checks?: readonly AuthoredCheckConstraint[]; readonly foreignKeys?: readonly ForeignKeyConstraint_2[]; }
 (not exported) type StageInput<Context, Spec> = ((context: Context) => Spec) | Spec
@@ -1485,7 +1486,9 @@
 ./contract/foreign-key-materialization: function defaultForeignKeyIndex(tableName: string, columns: readonly string[], table: { readonly indexes: readonly IndexInput[]; readonly uniques: readonly UniqueConstraintInput[]; readonly primaryKey: PrimaryKeyInput | undefined; }): ForeignKeyIndex | undefined
 ./contract/generated-id-column-aliases: const generatedIdColumnAliases: { readonly UuidString: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 36 characters, the column a UUID is stored in as text."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 36; }; }; }; }; readonly Ulid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 26 characters, the column a ULID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 26; }; }; }; }; readonly Nanoid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 21 characters, the column a nanoid of the default size is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 21; }; }; }; }; readonly Cuid2: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 24 characters, the column a CUID2 is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 24; }; }; }; }; readonly Ksuid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 27 characters, the column a KSUID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 27; }; }; }; }; }
 ./contract/index-naming: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
+./contract/index-naming: function indexColumnName(column: IndexColumn): string
 ./contract/index-naming: type AuthoredIndexMethod = { readonly type: string; readonly options: Record<string, unknown> | undefined; } | { readonly type: undefined; readonly options: undefined; }
+./contract/index-naming: type IndexColumn = string | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; }
 ./contract/index-types: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract/index-types: function defineIndexTypes(): IndexTypeBuilder<Record<never, never>>
 ./contract/index-types: interface IndexTypeBuilder, required method add<TLit extends string, TOpts>(typeLiteral: TLit, entry: IndexTypeDeclaration<TOpts>): IndexTypeBuilder<TMap & Record<TLit, { readonly options: TOpts; }>>
@@ -1550,7 +1553,7 @@
 ./contract/types: class ForeignKeyReference, static required method from(value: ForeignKeyReference | ForeignKeyReferenceInput): ForeignKeyReference
 ./contract/types: class Index extends SqlNode
 ./contract/types: class Index, constructor(input: IndexInput)
-./contract/types: class Index, readonly optional property columns?: readonly string[]
+./contract/types: class Index, readonly optional property columns?: readonly IndexColumn[]
 ./contract/types: class Index, readonly optional property expression?: string
 ./contract/types: class Index, readonly optional property options?: Record<string, unknown>
 ./contract/types: class Index, readonly optional property prefix?: string
@@ -1764,7 +1767,7 @@
 ./contract: class ForeignKeyReference, static required method from(value: ForeignKeyReference | ForeignKeyReferenceInput): ForeignKeyReference
 ./contract: class Index extends SqlNode
 ./contract: class Index, constructor(input: IndexInput)
-./contract: class Index, readonly optional property columns?: readonly string[]
+./contract: class Index, readonly optional property columns?: readonly IndexColumn[]
 ./contract: class Index, readonly optional property expression?: string
 ./contract: class Index, readonly optional property options?: Record<string, unknown>
 ./contract: class Index, readonly optional property prefix?: string
@@ -1855,6 +1858,7 @@
 ./contract: function discriminatorValueSet(baseModelName: string, discriminatorField: string, variantValues: readonly string[]): { readonly name: string; readonly values: readonly string[]; }
 ./contract: function escapePslString(value: string): string
 ./contract: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
+./contract: function indexColumnName(column: IndexColumn): string
 ./contract: function indexInputFromSerialized(flat: SerializedIndex): IndexInput
 ./contract: function isJsonType(value: unknown): value is JsonType
 ./contract: function isMaterializedSqlNamespace(x: unknown): x is SqlNamespaceBase
@@ -2060,6 +2064,7 @@
 ./contract: type ForeignKeyOptions = { readonly name?: string; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; readonly index?: ForeignKeyIndex; }
 ./contract: type HasCapabilities<Capabilities, Required extends string> = string extends CapabilityKeysIn<Capabilities> ? false : [Required] extends [CapabilityKeysIn<Capabilities>] ? true : false
 ./contract: type HasExecutionCreateDefault<C, NsId extends string, TableName extends string, ColumnName extends string> = string extends TableName ? false : [ExecutionCreateDefaultsByTable<C> extends { readonly [Name in TableName]: infer Entry; } ? Extract<Entry, { readonly ref: { readonly field: ColumnName; } & ([NsId] extends [never] ? unknown : { readonly namespace: NsId; }); }> : never] extends [never] ? false : true
+./contract: type IndexColumn = string | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; }
 ./contract: type IndexInput = IndexElements & { readonly naming: SqlObjectNaming; readonly where: string | undefined; readonly unique: boolean; readonly type: string | undefined; readonly options: Record<string, unknown> | undefined; }
 ./contract: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
 ./contract: type IsOptionalCreateColumn<C, Column, NsId extends string, TableName extends string, ColumnName extends string> = [Column] extends [{ readonly nullable: false; }] ? [Column] extends [{ readonly default: unknown; }] ? true : HasExecutionCreateDefault<C, NsId, TableName, ColumnName> : true
@@ -5021,6 +5026,8 @@
 ./schema-ir/naming: function computeCheckContentHash(expression: string): string
 ./schema-ir/naming: function computeIndexContentHash(parts: IndexContentHashParts): string
 ./schema-ir/naming: function formatWireName(prefix: string, hash: string): string
+./schema-ir/naming: function indexColumnName(column: IndexColumn): string
+./schema-ir/naming: function isIndexColumn(value: unknown): value is IndexColumn
 ./schema-ir/naming: function nameOf(naming: SqlObjectNaming): string
 ./schema-ir/naming: function namingOf(name: string, prefix: string | undefined): SqlObjectNaming
 ./schema-ir/naming: function namingOfLiveName(name: string): SqlObjectNaming
@@ -5028,7 +5035,7 @@
 ./schema-ir/naming: function parseNaming(name: string, prefix: string | undefined): SqlObjectNaming
 ./schema-ir/naming: function parseWireName(name: string): WireName | undefined
 ./schema-ir/naming: interface IndexContentHashParts
-./schema-ir/naming: interface IndexContentHashParts, readonly optional property columns?: readonly string[]
+./schema-ir/naming: interface IndexContentHashParts, readonly optional property columns?: readonly IndexColumn[]
 ./schema-ir/naming: interface IndexContentHashParts, readonly optional property expression?: string
 ./schema-ir/naming: interface IndexContentHashParts, readonly optional property options?: Record<string, unknown>
 ./schema-ir/naming: interface IndexContentHashParts, readonly optional property type?: string
@@ -5038,6 +5045,7 @@
 ./schema-ir/naming: interface WireName, readonly required property hash: string
 ./schema-ir/naming: interface WireName, readonly required property prefix: string
 ./schema-ir/naming: type CheckKind = 'elementNotNull' | 'membership' | 'shape'
+./schema-ir/naming: type IndexColumn = string | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; }
 ./schema-ir/naming: type SqlObjectNaming = ({ readonly kind: 'wire'; } & WireName) | { readonly kind: 'exact'; readonly name: string; }
 ./schema-ir/types: abstract class SqlSchemaIRNode extends IRNodeBase
 ./schema-ir/types: class PrimaryKey extends SqlSchemaIRNode implements DiffableNode
@@ -5126,7 +5134,7 @@
 ./schema-ir/types: class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode
 ./schema-ir/types: class SqlIndexIR, constructor(input: SqlIndexIRInput)
 ./schema-ir/types: class SqlIndexIR, readonly optional property annotations?: SqlAnnotations
-./schema-ir/types: class SqlIndexIR, readonly optional property columns?: readonly string[]
+./schema-ir/types: class SqlIndexIR, readonly optional property columns?: readonly IndexColumn[]
 ./schema-ir/types: class SqlIndexIR, readonly optional property dependsOn?: readonly SchemaNodeRef[]
 ./schema-ir/types: class SqlIndexIR, readonly optional property expression?: string
 ./schema-ir/types: class SqlIndexIR, readonly optional property options?: Record<string, unknown>
