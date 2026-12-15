@@ -17,7 +17,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   CliStructuredError,
-  errorPlanForgotTheFlag,
+  errorContractNotInGraph,
   errorPlanOriginUnknown,
   errorSnapshotMissing,
   mapRefResolutionError,
@@ -95,6 +95,7 @@ function getReachableRefs(
 
 export function assertFromIsGraphNode(
   fromHash: string,
+  refName: string | undefined,
   graph: MigrationGraph,
   refs: Refs,
   invocation?: CliInvocation,
@@ -103,9 +104,9 @@ export function assertFromIsGraphNode(
     assertHashIsGraphNode(fromHash, graph);
   } catch (error) {
     if (MigrationToolsError.is(error) && error.code === 'MIGRATION.HASH_NOT_IN_GRAPH') {
-      throw errorPlanForgotTheFlag(
+      throw errorContractNotInGraph(
         fromHash,
-        getReachableRefs(refs, graph),
+        refName,
         { graph, refs },
         { cause: error, invocation },
       );
@@ -148,7 +149,7 @@ export function resolveDefaultOriginHash(
     );
   }
   try {
-    assertFromIsGraphNode(dbRef.hash, graph, refs, invocation);
+    assertFromIsGraphNode(dbRef.hash, 'db', graph, refs, invocation);
   } catch (error) {
     if (CliStructuredError.is(error)) {
       return notOk(error);
@@ -237,7 +238,13 @@ async function resolveFromPolicy(
 
   const graph = input.space.graph();
   try {
-    assertFromIsGraphNode(hash, graph, refs, input.invocation);
+    assertFromIsGraphNode(
+      hash,
+      parsed.provenance.kind === 'ref' ? parsed.provenance.refName : undefined,
+      graph,
+      refs,
+      input.invocation,
+    );
   } catch (error) {
     if (CliStructuredError.is(error)) {
       return notOk(error);
@@ -267,7 +274,7 @@ export function resolveExplicitOrigin(
     readonly space: AggregateContractSpace;
     readonly migrationDirResolution: MigrationDirResolution;
     readonly invocation: CliInvocation | undefined;
-    readonly notInGraph: (hash: string) => CliStructuredError;
+    readonly notInGraph: (hash: string, refName: string | undefined) => CliStructuredError;
   },
 ): Result<ExplicitOrigin, CliStructuredError> {
   if (isReservedContractRef(input) && input !== EMPTY_CONTRACT_REF) {
@@ -294,14 +301,22 @@ export function resolveExplicitOrigin(
   });
   if (!parsed.ok) {
     return notOk(
-      looksLikeFullHash(input) ? args.notInGraph(input) : mapRefResolutionError(parsed.failure),
+      looksLikeFullHash(input)
+        ? args.notInGraph(input, undefined)
+        : mapRefResolutionError(parsed.failure),
     );
   }
   if (parsed.value.hash === EMPTY_CONTRACT_HASH) {
     return ok({ kind: 'empty' });
   }
   if (!graphIsEmpty(args.space) && !isGraphNode(parsed.value.hash, graph)) {
-    return notOk(args.notInGraph(parsed.value.hash));
+    const { provenance } = parsed.value;
+    return notOk(
+      args.notInGraph(
+        parsed.value.hash,
+        provenance.kind === 'ref' ? provenance.refName : undefined,
+      ),
+    );
   }
   return ok({ kind: 'contract', ref: parsed.value });
 }
@@ -348,15 +363,10 @@ export async function resolveFromForPlan(
     space,
     migrationDirResolution: input.migrationDirResolution,
     invocation: input.invocation,
-    notInGraph: (hash) =>
+    notInGraph: (hash, refName) =>
       graphIsEmpty(space)
         ? errorSnapshotMissing(hash, { viaRef: false, invocation: input.invocation })
-        : errorPlanForgotTheFlag(
-            hash,
-            getReachableRefs(refs, graph),
-            { graph, refs },
-            { invocation: input.invocation },
-          ),
+        : errorContractNotInGraph(hash, refName, { graph, refs }, { invocation: input.invocation }),
   });
   if (!origin.ok) {
     return origin;

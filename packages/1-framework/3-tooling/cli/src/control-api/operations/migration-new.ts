@@ -25,6 +25,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
 import {
   type CliStructuredError,
+  errorContractNotInGraph,
   errorRuntime,
   errorTargetMigrationNotSupported,
 } from '../../utils/cli-errors';
@@ -183,12 +184,19 @@ export async function executeMigrationNewCommand(
       space: aggregate.app,
       migrationDirResolution: migrationDirResolutionFor(config, cwd),
       invocation,
-      notInGraph: (hash) =>
-        errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
-          why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
-          fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
-          meta: { input: from, resolvedHash: hash },
-        }),
+      notInGraph: (hash, refName) =>
+        refName === undefined
+          ? errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
+              why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
+              fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
+              meta: { input: from, resolvedHash: hash },
+            })
+          : errorContractNotInGraph(
+              hash,
+              refName,
+              { graph: aggregate.app.graph(), refs: aggregate.app.refs },
+              { invocation },
+            ),
     });
     if (!origin.ok) {
       return notOk(origin.failure);

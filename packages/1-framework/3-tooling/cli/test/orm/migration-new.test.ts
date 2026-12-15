@@ -336,7 +336,21 @@ describe('migration new', () => {
     expect(run.exitCode).toBe(2);
     expect(run.json.at(-1)).toMatchObject({
       kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+          summary: `The \`db\` ref points at contract \`${HASH_OTHER}\`, which is not present in your migration graph`,
+          meta: { refName: 'db', resolvedHash: HASH_OTHER, historyEnds: ['20260101T0000_initial'] },
+        },
+        nextActions: [
+          {
+            kind: 'run-command',
+            label: 'Plan a migration to the contract the db ref points at',
+            command: 'prisma-test migration plan --from 20260101T0000_initial --to db',
+          },
+        ],
+      },
     });
   });
 

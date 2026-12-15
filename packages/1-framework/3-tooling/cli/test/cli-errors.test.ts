@@ -6,9 +6,9 @@ import {
   buildPathNotFoundFailure,
 } from '../src/control-api/operations/migrate';
 import {
+  errorContractNotInGraph,
   errorDriverRequired,
   errorPathUnreachable,
-  errorPlanForgotTheFlag,
   errorPlanOriginUnknown,
   errorRefSetEmptySentinel,
   errorRefSetHashNotInGraph,
@@ -308,38 +308,38 @@ describe('the db ref choice when the history ends past contracts the database ma
     refs: {},
   };
 
-  it.each([
-    ['errorPlanOriginUnknown', () => errorPlanOriginUnknown([], twoMigrations)],
-    ['errorPlanForgotTheFlag', () => errorPlanForgotTheFlag('c'.repeat(64), [], twoMigrations)],
-  ] as const)('%s does not limit the db ref to where the history ends', (_, make) => {
-    const labels = (make().nextActions ?? []).map(({ label }) => label);
-    expect(labels.filter((label) => label.startsWith('Point the db ref'))).toEqual([
-      "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's signature names)",
-    ]);
-    expect(labels.find((label) => label.startsWith('Plan from an explicit origin'))).toContain(
-      `with \`{bin} migration plan --from ${END}\`. `,
-    );
-  });
+  it.each([['errorPlanOriginUnknown', () => errorPlanOriginUnknown([], twoMigrations)]] as const)(
+    '%s does not limit the db ref to where the history ends',
+    (_, make) => {
+      const labels = (make().nextActions ?? []).map(({ label }) => label);
+      expect(labels.filter((label) => label.startsWith('Point the db ref'))).toEqual([
+        "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's signature names)",
+      ]);
+      expect(labels.find((label) => label.startsWith('Plan from an explicit origin'))).toContain(
+        `with \`{bin} migration plan --from ${END}\`. `,
+      );
+    },
+  );
 });
 
-describe('errorPlanOriginUnknown and errorPlanForgotTheFlag with no ref to plan from', () => {
+describe('errorPlanOriginUnknown with no ref to plan from', () => {
   const END = 'b'.repeat(64);
 
-  it.each([
-    ['errorPlanOriginUnknown', () => errorPlanOriginUnknown([], ONE_END_SPACE)],
-    ['errorPlanForgotTheFlag', () => errorPlanForgotTheFlag('c'.repeat(64), [], ONE_END_SPACE)],
-  ] as const)('%s gives the explicit plan as a choice from where the history ends', (_, make) => {
-    const action = make().nextActions?.find(({ label }) =>
-      label.startsWith('Plan from an explicit origin'),
-    );
-    expect(action).toMatchObject({
-      kind: 'user-choice',
-      label: expect.stringContaining(`with \`{bin} migration plan --from ${END}\`. `),
-    });
-  });
+  it.each([['errorPlanOriginUnknown', () => errorPlanOriginUnknown([], ONE_END_SPACE)]] as const)(
+    '%s gives the explicit plan as a choice from where the history ends',
+    (_, make) => {
+      const action = make().nextActions?.find(({ label }) =>
+        label.startsWith('Plan from an explicit origin'),
+      );
+      expect(action).toMatchObject({
+        kind: 'user-choice',
+        label: expect.stringContaining(`with \`{bin} migration plan --from ${END}\`. `),
+      });
+    },
+  );
 });
 
-describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () => {
+describe('errorPlanOriginUnknown under --config', () => {
   const END = 'b'.repeat(64);
   const CONFIG = 'apps/api/prisma.config.ts';
   const invocation = { cwd: '/work', configPath: CONFIG, dbGiven: false };
@@ -347,17 +347,11 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
 
   it('repeat the --config in every command they print', () => {
     const unknown = errorPlanOriginUnknown([], ONE_END_SPACE, invocation);
-    const forgot = errorPlanForgotTheFlag('c'.repeat(64), [], ONE_END_SPACE, { invocation });
     const withRef = errorPlanOriginUnknown(STAGING, ONE_END_SPACE, invocation);
-    const forgotWithRef = errorPlanForgotTheFlag('c'.repeat(64), STAGING, ONE_END_SPACE, {
-      invocation,
-    });
     expect({
       unknown: unknown.nextActions,
-      forgot: forgot.nextActions,
       withRef: withRef.fix?.split('\n')[1],
       withRefActions: withRef.nextActions?.filter(({ kind }) => kind === 'run-command'),
-      forgotWithRef: forgotWithRef.nextActions,
     }).toEqual({
       unknown: [
         {
@@ -374,16 +368,6 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
           command: `{bin} migration plan --from @empty --config ${CONFIG}`,
         },
       ],
-      forgot: [
-        {
-          kind: 'user-choice',
-          label: `Plan from an explicit origin with \`{bin} migration plan --from ${END} --config ${CONFIG}\`. No migration records contract ${'c'.repeat(64)}.`,
-        },
-        {
-          kind: 'user-choice',
-          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with \`${END}\``,
-        },
-      ],
       withRef: `Or pass the origin explicitly: \`{bin} migration plan --from staging --config ${CONFIG}\`.`,
       withRefActions: [
         {
@@ -397,13 +381,6 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
           command: `{bin} migration plan --from @empty --config ${CONFIG}`,
         },
       ],
-      forgotWithRef: [
-        {
-          kind: 'run-command',
-          label: 'Plan from staging',
-          command: `{bin} migration plan --from staging --config ${CONFIG}`,
-        },
-      ],
     });
   });
 
@@ -413,6 +390,113 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
       kind: 'user-choice',
       label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with a contract \`{bin} migration list --config ${CONFIG}\` shows`,
     });
+  });
+});
+
+describe('errorContractNotInGraph', () => {
+  const FIRST = 'a'.repeat(64);
+  const END = 'b'.repeat(64);
+  const OTHER_END = 'e'.repeat(64);
+  const OFF_GRAPH = 'c'.repeat(64);
+  const CONFIG = 'apps/api/prisma.config.ts';
+  const invocation = { cwd: '/work', configPath: CONFIG, dbGiven: false };
+  const linear = {
+    graph: buildGraph([entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'), entry(FIRST, END, 'second')]),
+    refs: {},
+  };
+  const forked = {
+    graph: buildGraph([
+      entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'),
+      entry(FIRST, END, 'add_posts'),
+      entry(FIRST, OTHER_END, 'add_tags'),
+    ]),
+    refs: {},
+  };
+
+  it('tells the user to plan a migration from the end of the migration graph to the db ref', () => {
+    const envelope = errorContractNotInGraph(OFF_GRAPH, 'db', linear).toEnvelope();
+    expect(envelope).toMatchObject({
+      code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+      summary: `The \`db\` ref points at contract \`${OFF_GRAPH}\`, which is not present in your migration graph`,
+      fix: 'Plan a migration from the end of your migration graph to that contract with `{bin} migration plan --from second --to db`, then run this command again.',
+      meta: { resolvedHash: OFF_GRAPH, refName: 'db', reachableRefs: [], historyEnds: ['second'] },
+    });
+    expect(envelope.why).toContain('can only start from a contract that a migration ends at');
+    expect(JSON.stringify(envelope)).not.toContain('ref set');
+  });
+
+  it('gives one command per end of a forked migration graph', () => {
+    const error = errorContractNotInGraph(OFF_GRAPH, 'db', forked);
+    expect(error.fix).toBe(
+      'Your migration graph has 2 ends. Plan a migration to that contract from the end this branch builds on, with one of `{bin} migration plan --from add_posts --to db`, `{bin} migration plan --from add_tags --to db`. Then run this command again.',
+    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label:
+          'If this branch builds on add_posts, plan a migration from it to the contract the db ref points at',
+        command: '{bin} migration plan --from add_posts --to db',
+      },
+      {
+        kind: 'run-command',
+        label:
+          'If this branch builds on add_tags, plan a migration from it to the contract the db ref points at',
+        command: '{bin} migration plan --from add_tags --to db',
+      },
+    ]);
+  });
+
+  it('names the ref the user gave and plans to it', () => {
+    const error = errorContractNotInGraph(OFF_GRAPH, 'staging', linear, { invocation });
+    expect(error.message).toBe(
+      `The \`staging\` ref points at contract \`${OFF_GRAPH}\`, which is not present in your migration graph`,
+    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Plan a migration to the contract the staging ref points at',
+        command: `{bin} migration plan --from second --to staging --config ${CONFIG}`,
+      },
+    ]);
+  });
+
+  it('offers the refs that are in the graph for a contract no ref names', () => {
+    const error = errorContractNotInGraph(
+      OFF_GRAPH,
+      undefined,
+      {
+        ...linear,
+        refs: { staging: { hash: END, invariants: [] }, db: { hash: OFF_GRAPH, invariants: [] } },
+      },
+      { invocation },
+    );
+    expect({ summary: error.message, fix: error.fix, nextActions: error.nextActions }).toEqual({
+      summary: `Contract \`${OFF_GRAPH}\` is not present in your migration graph`,
+      fix: `Pass --from a contract a migration ends at, such as \`{bin} migration plan --from staging --config ${CONFIG}\`; \`{bin} migration list --config ${CONFIG}\` shows them.`,
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Plan from staging',
+          command: `{bin} migration plan --from staging --config ${CONFIG}`,
+        },
+      ],
+    });
+  });
+
+  it('offers the ends of the migration graph for a contract no ref names when no ref is in the graph', () => {
+    const error = errorContractNotInGraph(OFF_GRAPH, undefined, forked);
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Plan from add_posts',
+        command: '{bin} migration plan --from add_posts',
+      },
+      {
+        kind: 'run-command',
+        label: 'Plan from add_tags',
+        command: '{bin} migration plan --from add_tags',
+      },
+    ]);
   });
 });
 

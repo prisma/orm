@@ -145,18 +145,15 @@ migrations/app/refs/
 
 Both land on disk in one invocation — expect two new directories in `git status`. `db migrate` then finds a path through the baseline and applies the delta. This closes the dev → ship trap where a single-bundle plan referenced a hash that was not yet a graph node and produced an unapplyable migration (`MIGRATION.PATH_UNREACHABLE` at apply time).
 
-**The forgot-the-flag pitfall.** After the graph is **non-empty**, the default `db` ref may point **past the graph tip** (the ref advanced on every `db update` while you iterated, but you never committed migrations). The next implicit-default `migration plan` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` and names reachable refs that point at graph nodes.
-
-Recovery when you see `MIGRATION.HASH_NOT_IN_GRAPH` on plan:
+**The `db` ref points at a contract that is not in the migration graph.** After the graph is **non-empty**, the `db` ref can point at a contract no migration ends at: `db update` moved it while you iterated without planning migrations, `db.json` (tracked in git) came from another branch or a teammate, or the migration that ended there was removed. The next `migration plan` or `migration new` without `--from` refuses with `MIGRATION.HASH_NOT_IN_GRAPH`, saying that the `db` ref points at a contract that is not present in your migration graph. The fix is the same whatever the cause: plan a migration from the end of your migration graph to the ref's contract, which adds that contract to the graph. The error prints the exact command, with the real migration directory name:
 
 ```bash
-# Option A — plan from a graph node explicitly
-pnpm prisma migration plan --from production --name my_change
-
-# Option B — realign the db ref to a graph-node hash, then plan with the default
-pnpm prisma migration ref set db <graph-node-hash>
+pnpm prisma migration plan --from <migration-dir> --to db --name catch_up
+# then plan as usual
 pnpm prisma migration plan --name my_change
 ```
+
+When the graph has several ends, the error prints one command per end: pick the end this branch builds on. Do not point the `db` ref somewhere else with `migration ref set`: it accepts only a contract that a migration ends at, and the database is at the ref's contract.
 
 If the `db` ref's pointer is itself missing and the hash isn't a graph node either (`MIGRATION.SNAPSHOT_MISSING`), create it with `migration ref set db <hash>` or advance it with `db update --advance-ref db`.
 
@@ -647,7 +644,7 @@ Do not `db sign` the database to a contract you inferred: that rewrites its sign
 The concept: drift means `db verify` reports the live DB schema doesn't match what the contract signature says it should be. Two valid moves, picked by which side is correct:
 
 - **The contract is right; the DB is wrong** → run a migration. Either `db update`, on a database whose migration history does not need to be kept (a local, development, staging or preview database), or `migration plan` + `db migrate`, which every database accepts and a database that changes only through migrations, such as production requires.
-- **The DB is right; the contract or signature is wrong** → edit the contract to match the DB (see `references/contract.md`), emit, then `db sign` to refresh the signature. The sign also moves the `db` ref to the signed hash; when the migration graph is non-empty and that hash is not a graph node, the next default `migration plan` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` (see *The forgot-the-flag pitfall* above for the recovery).
+- **The DB is right; the contract or signature is wrong** → edit the contract to match the DB (see `references/contract.md`), emit, then `db sign` to refresh the signature. The sign also moves the `db` ref to the signed hash; when the migration graph is non-empty and that hash is not a graph node, the next default `migration plan` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` (see *The `db` ref points at a contract that is not in the migration graph* above for the recovery).
 
 The diagnostic that reveals which side is right:
 

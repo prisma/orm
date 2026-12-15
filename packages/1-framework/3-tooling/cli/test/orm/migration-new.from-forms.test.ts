@@ -134,7 +134,19 @@ describe('migration new --from takes every recorded contract reference form', ()
 
     expect(await scaffold(target, 'staging')).toMatchObject({
       exitCode: 2,
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+          summary: `The \`staging\` ref points at contract \`${HASH_ABSENT}\`, which is not present in your migration graph`,
+        },
+        nextActions: [
+          {
+            kind: 'run-command',
+            command: `prisma-test migration plan --from ${NEXT} --to staging`,
+          },
+        ],
+      },
     });
   });
 
