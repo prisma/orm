@@ -1335,6 +1335,8 @@ A source given no `requiredCapabilities` and passed to the PostgreSQL `defineCon
 
 A config built with the core `defineConfig`, from `@prisma/orm-toolchain/cli/config-types` or `@prisma/orm-framework/config/config-types`, which names the target, adapter and driver itself, gets no default, because only the PostgreSQL `defineConfig` knows it. A source given no `requiredCapabilities` writes, on the next `prisma contract emit`, a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. So add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the source, and `import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';` to the config, before emitting.
 
+Prisma 8.0 no longer publishes `defineConfig` on `@prisma/orm-toolchain/cli/config-types`. An application's config imports `defineConfig` from its facade's `config` path, such as `@prisma/orm-postgres/config`.
+
 Then emit and sign, as in steps 3 and 4 above.
 
 ### `postgres-emitted-contract-is-emitted-again`

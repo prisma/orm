@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packageKinds } from '../packages/0-shared/publish-surface/src/levels.ts';
 import {
   entryTypeReexports,
   publicShells,
@@ -15,13 +16,20 @@ import {
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const REEXPORT =
   /^(\.\/[^:]*|\.): export (?:type )?([A-Za-z_$][\w$]*)(?: = [\w$]+)? from (@prisma\/[a-z0-9-]+)(\S*)/;
+const WHOLE_PATH = /^(\.\/[^:]*|\.): everything from (@prisma\/[a-z0-9-]+)([^\s,]*)/;
 
-/** The re-exports of another package's names in one package's `api.txt` lines. */
+/** The re-exports of another package's names in one package's `api.txt` lines. A whole path re-exported is listed under the name `*`. */
 export function reexportsOf(packageName, lines) {
   return lines.flatMap((line) => {
-    const match = REEXPORT.exec(line);
-    if (!match || match[3] === packageName) return [];
-    return [{ path: match[1], name: match[2], from: `${match[3]}${match[4]}` }];
+    const named = REEXPORT.exec(line);
+    if (named) {
+      return named[3] === packageName
+        ? []
+        : [{ path: named[1], name: named[2], from: `${named[3]}${named[4]}` }];
+    }
+    const whole = WHOLE_PATH.exec(line);
+    if (!whole || whole[2] === packageName) return [];
+    return [{ path: whole[1], name: '*', from: `${whole[2]}${whole[3]}` }];
   });
 }
 
@@ -50,11 +58,22 @@ export function main(root = repoRoot) {
   ).exceptions;
   const problems = [];
   const used = new Set();
+  const kinds = packageKinds(publicShells);
   for (const dir of readdirSync(join(root, 'packages/9-public/@prisma'))) {
     const packageName = `@prisma/${dir}`;
-    const kind = publicShells.get(packageName)?.kind;
+    const kind = kinds[packageName];
     const apiFile = join(root, 'packages/9-public/@prisma', dir, 'api.txt');
-    if (kind === undefined || kind === 'facade' || !existsSync(apiFile)) continue;
+    if (kind === undefined) {
+      problems.push(
+        `${packageName} has no kind: add it to shells.ts, or to packageKinds in levels.ts`,
+      );
+      continue;
+    }
+    if (!existsSync(apiFile)) {
+      problems.push(`${packageName} has no api.txt: run pnpm api:update`);
+      continue;
+    }
+    if (kind === 'facade') continue;
     const reexports = reexportsOf(packageName, readFileSync(apiFile, 'utf8').split('\n'));
     for (const exception of allowed.filter((each) => each.package === packageName))
       for (const name of exception.names)

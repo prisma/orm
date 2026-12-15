@@ -1743,7 +1743,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-mariadb/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -1788,7 +1788,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-mariadb/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -1797,7 +1797,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-mariadb/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -3021,7 +3021,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./family/control",
@@ -3030,7 +3030,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./family/control",
@@ -3039,7 +3039,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./family/control",
@@ -3048,7 +3048,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./family/control",
@@ -3057,7 +3057,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./family/control",
@@ -3066,7 +3066,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./family-contract/types",
@@ -3219,7 +3219,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/migration-tools/spaces` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/migration-tools/spaces` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -3228,7 +3228,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/codec`. Import it from `@prisma/orm-framework/components/codec`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -3237,7 +3237,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/codec`. Import it from `@prisma/orm-framework/components/codec`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mariadb/contract-builder`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -3246,7 +3246,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/codec`. Import it from `@prisma/orm-framework/components/codec`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -3255,6 +3255,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/codec`. Import it from `@prisma/orm-framework/components/codec`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mariadb/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   }
 ]

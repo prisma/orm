@@ -1,11 +1,10 @@
-export type { EnumMember } from '@internal/contract-authoring';
+export type { EnumMember, EnumTypeHandle } from '@internal/contract-authoring';
 export { member } from '@internal/contract-authoring';
 export type { MongoFamilyPack } from '@internal/family-mongo/pack';
 export type {
   ContractFactory,
   ContractInput,
   ContractScaffold,
-  EnumTypeHandle,
   FieldBuilder,
   FieldReference,
   ModelBuilder,

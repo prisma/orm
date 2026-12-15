@@ -101,6 +101,10 @@ function testFor(found) {
 /** A keep whose only users are below-GA packages of ours. */
 const weakKeep = (decided) => decided.test === 3 && gaOurs(decided.found).length === 0;
 
+/** Evidence that keeps a re-export at its path: a generated file imports it there (test 1), or an outside product does (test 4). Other users can move to the owner's path. */
+const keepsThePath = (found) =>
+  found.generated.length > 0 || found.generator.length > 0 || found.outside.size > 0;
+
 /** A name a later pull request renamed or removed: the table records it, but it is neither kept nor counted as this project's removal. */
 const isRenamed = (decided) =>
   decided?.mechanism?.kind === 'renamed' || decided?.mechanism?.kind === 'removed-later';
@@ -153,7 +157,7 @@ const decisions = new Map();
 for (const row of rows) {
   if (row.aggregateOf) continue;
   const found = evidenceOf(row);
-  if (isDroppedReexport(row)) {
+  if (isDroppedReexport(row) && !keepsThePath(found)) {
     decisions.set(keyOf(row), {
       decision: 'remove',
       test: 'override',

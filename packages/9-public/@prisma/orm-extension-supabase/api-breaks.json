@@ -339,6 +339,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-extension-supabase/runtime` no longer publishes it: it was `postgresIsolationLevels` of `@prisma/orm-target-postgres/target/runtime` under another name. Import `postgresIsolationLevels` from `@prisma/orm-target-postgres/target/runtime` instead. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-extension-supabase/runtime` no longer re-exports it: an extension publishes only its own names. Import it from `@prisma/orm-postgres/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   }
 ]

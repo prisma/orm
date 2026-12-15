@@ -11,19 +11,7 @@
       "package": "@prisma/orm-family-mongo",
       "path": "./contract",
       "names": ["Scalars", "Shape"],
-      "reason": "4: the documentation site tells applications to import them from the MongoDB facade's `family-contract` path, which forwards this path whole"
-    },
-    {
-      "package": "@prisma/orm-family-mongo",
-      "path": "./contract-ts",
-      "names": ["EnumTypeHandle"],
-      "reason": "4: an outside product imports it through the MongoDB facade's `contract-builder` path, which forwards this path whole"
-    },
-    {
-      "package": "@prisma/orm-family-mongo",
-      "path": "./contract-ts/contract-builder",
-      "names": ["EnumTypeHandle"],
-      "reason": "4: an outside product imports it through the MongoDB facade's `contract-builder` path, which forwards this path whole"
+      "reason": "2: the docs site (prisma/web) tells MongoDB applications to import them from the facade's `family-contract` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -35,7 +23,7 @@
       "package": "@prisma/orm-family-sql",
       "path": "./contract",
       "names": ["Scalars", "Shape"],
-      "reason": "4: an outside product imports it through the facade's `family-contract/types` path, which forwards this path whole"
+      "reason": "2: the docs site (prisma/web) tells applications to import them from the facade's `family-contract/types` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -47,7 +35,7 @@
       "package": "@prisma/orm-family-sql",
       "path": "./contract/types",
       "names": ["Scalars", "Shape"],
-      "reason": "4: an outside product imports it through the facade's `family-contract/types` path, which forwards this path whole"
+      "reason": "2: the docs site (prisma/web) tells applications to import them from the facade's `family-contract/types` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
     },
     {
       "package": "@prisma/orm-target-mariadb",
@@ -60,6 +48,18 @@
       "path": "./adapter/codec-types",
       "names": ["CodecTypes"],
       "reason": "1: generated `contract.d.ts` files import it through the MariaDB facade's `contract-types` and `adapter/codec-types` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-mariadb",
+      "path": "./target",
+      "names": ["QueryOperationTypes", "QueryOperationTypesForCodecs"],
+      "reason": "1: the pending guide `sql-numeric-operation-types` tells a database package built on MariaDB to re-export this path from its types module, which its generated `contract.d.ts` imports `QueryOperationTypes` through; a MariaDB-only package should not need the MySQL target package"
+    },
+    {
+      "package": "@prisma/orm-target-mariadb",
+      "path": "./target/operation-types",
+      "names": ["QueryOperationTypes", "QueryOperationTypesForCodecs"],
+      "reason": "1: the pending guide `sql-numeric-operation-types` tells a database package built on MariaDB to re-export this path from its types module, which its generated `contract.d.ts` imports `QueryOperationTypes` through; a MariaDB-only package should not need the MySQL target package"
     },
     {
       "package": "@prisma/orm-target-mongo",

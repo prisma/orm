@@ -1,4 +1,4 @@
-import { enumType } from '@internal/contract-authoring';
+import { type EnumTypeHandle, enumType } from '@internal/contract-authoring';
 import {
   type AuthoringEntityContext,
   type AuthoringEntityTypeDescriptor,
@@ -9,7 +9,6 @@ import {
   resolveEnumCodecId,
 } from '@internal/framework-components/authoring';
 import { enumRefusalOf } from '@internal/framework-components/codec';
-import type { EnumTypeHandle } from '@internal/mongo-contract-ts/contract-builder';
 import type { InferBlock, PslBlockSpecDescriptor } from '@internal/psl-parser';
 import { blockAttribute, enumMemberValue, mapBlock, str } from '@internal/psl-parser';
 

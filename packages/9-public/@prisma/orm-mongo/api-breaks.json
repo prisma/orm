@@ -2409,7 +2409,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mongo/family-runtime` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/execution`. Import it from `@prisma/orm-framework/components/execution`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mongo/family-runtime` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/execution`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./migration-tools/spaces",
@@ -2418,7 +2418,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mongo/migration-tools/spaces` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/components/control`. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mongo/migration-tools/spaces` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./orm",
@@ -2427,7 +2427,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-mongo/orm` forwards a platform path that no longer re-exports it, and no path of this facade forwards `@prisma/orm-framework/utils/simplify-deep`. Import it from `@prisma/orm-framework/utils/simplify-deep`, which exports the same declaration, and add the framework package, @prisma/orm-framework, to your dependencies. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+    "reason": "`@prisma/orm-mongo/orm` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/utils/simplify-deep`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./target/codec-types",

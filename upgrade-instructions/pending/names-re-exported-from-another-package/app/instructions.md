@@ -2,12 +2,12 @@
 changes:
   - id: names-re-exported-from-another-package
     summary: |
-      Some paths of each database's facade forward a platform path whole, and that platform path no longer passes on names another package owns, so the facade's path loses them too. Each name is still published, with the same declaration: most on the facade's `components/runtime`, some only by `@prisma/orm-framework`. `@prisma/orm-extension-supabase/runtime` no longer exports `IsolationLevel`; import it from `@prisma/orm-postgres/runtime`.
+      Some paths of each database's facade forward a platform path whole, and that platform path no longer passes on names another package owns, so the facade's path loses them too. Most stay published on another path of the facade, with the same declaration, mainly `components/runtime`; the few that no facade path publishes are not part of what an application uses. `@prisma/orm-extension-supabase/runtime` no longer exports `IsolationLevel`; import it from `@prisma/orm-postgres/runtime`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mariadb|mongo|mysql|postgres|sqlite)/contract-types['\"`]"
-        - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:BsonInputValue|BsonScalar|BsonValue)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mongo)/contract-types['\"`]"
+        - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|BsonInputValue|BsonScalar|BsonValue|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mongo)/contract-types['\"`]"
+        - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/contract-types['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/family-contract/types['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mongo)/family-contract['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:ActivityFinalizedResult|ActivityInterceptResult|ExecuteInterceptResult|ClientActivityResult|QueryInterceptResult|ActivityEndedResult|ClientActivityKind|ClientActivityEnd|ActivityParent|ClientActivity|StartActivity|RuntimeMode|Activity|Log)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/family-runtime['\"`]"
@@ -20,8 +20,8 @@ changes:
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:SQL_VARCHAR_CODEC_ID|SQL_CHAR_CODEC_ID|SQL_RAW_CODEC_ID)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mysql|postgres)/target/codec-ids['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:BsonInputValue|BsonScalar|BsonValue)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-(?:mongo)/target/codec-types['\"`]"
         - "(?:import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?|export\\s+(?:type\\s+)?)\\{[^}]*(?<![\\w$])(?:IsolationLevel)(?![\\w$])[^}]*\\}\\s*from\\s*['\"`]@prisma/orm-extension-supabase/runtime['\"`]"
-        - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:mariadb|mongo|mysql|postgres|sqlite)/contract-types['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:RelationNamesOf|ShapeSpec)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:RelationNamesOf|ShapeSpec)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
-        - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:mongo)/contract-types['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:BsonInputValue|BsonScalar|BsonValue)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:BsonInputValue|BsonScalar|BsonValue)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:BsonInputValue|BsonScalar|BsonValue)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
+        - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:mongo)/contract-types['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:RelationNamesOf|BsonInputValue|BsonScalar|BsonValue|ShapeSpec)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:RelationNamesOf|BsonInputValue|BsonScalar|BsonValue|ShapeSpec)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:RelationNamesOf|BsonInputValue|BsonScalar|BsonValue|ShapeSpec)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
+        - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/contract-types['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:RelationNamesOf|ShapeSpec)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:RelationNamesOf|ShapeSpec)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/family-contract/types['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:RelationNamesOf|ShapeSpec)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:RelationNamesOf|ShapeSpec)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:mongo)/family-contract['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:RelationNamesOf|ShapeSpec)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:RelationNamesOf|ShapeSpec)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:RelationNamesOf|ShapeSpec)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
         - "import\\s+(?:type\\s+)?(?:[\\w$]+\\s*,\\s*)?\\*\\s*as\\s+([\\w$]+)\\s+from\\s*['\"`]@prisma/orm-(?:mariadb|mysql|postgres|sqlite)/family-runtime['\"`][\\s\\S]*?(?:(?<![\\w$])\\1\\s*\\.\\s*(?:ActivityFinalizedResult|ActivityInterceptResult|ExecuteInterceptResult|ClientActivityResult|QueryInterceptResult|ActivityEndedResult|ClientActivityKind|ClientActivityEnd|ActivityParent|ClientActivity|StartActivity|RuntimeMode|Activity|Log)(?![\\w$])|(?<![\\w$])\\1\\s*\\[\\s*['\"`](?:ActivityFinalizedResult|ActivityInterceptResult|ExecuteInterceptResult|ClientActivityResult|QueryInterceptResult|ActivityEndedResult|ClientActivityKind|ClientActivityEnd|ActivityParent|ClientActivity|StartActivity|RuntimeMode|Activity|Log)['\"`]\\s*\\]|\\{[^}]*(?<![\\w$])(?:ActivityFinalizedResult|ActivityInterceptResult|ExecuteInterceptResult|ClientActivityResult|QueryInterceptResult|ActivityEndedResult|ClientActivityKind|ClientActivityEnd|ActivityParent|ClientActivity|StartActivity|RuntimeMode|Activity|Log)(?![\\w$])[^}]*\\}\\s*=\\s*\\1(?![\\w$]))"
@@ -40,7 +40,7 @@ changes:
 
 ## `names-re-exported-from-another-package`
 
-From Prisma 8.0, a package that is not a database's facade publishes only its own names. Several paths of each facade forward such a package's path whole, so they lose the names that package passed on from another one. Each name is still published, with the same declaration. Change the import's path; the name and its type do not change.
+From Prisma 8.0, a package that is not a database's facade publishes only its own names. Several paths of each facade forward such a package's path whole, so they lose the names that package passed on from another one. Most of these names are still published on another path of the facade, with the same declaration. Change the import's path; the name and its type do not change.
 
 | Path | Names | Import them from |
 | --- | --- | --- |
@@ -49,16 +49,26 @@ From Prisma 8.0, a package that is not a database's facade publishes only its ow
 | `@prisma/orm-<database>/family-contract/types` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `RelationNamesOf`, `ShapeSpec` | `@prisma/orm-<database>/components/runtime` |
 | `@prisma/orm-<database>/family-contract` (`mongo`) | `RelationNamesOf`, `ShapeSpec` | `@prisma/orm-<database>/components/runtime` |
 | `@prisma/orm-<database>/family-runtime` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `Activity`, `ActivityEndedResult`, `ActivityFinalizedResult`, `ActivityInterceptResult`, `ActivityParent`, `ClientActivity`, `ClientActivityEnd`, `ClientActivityKind`, `ClientActivityResult`, `ExecuteInterceptResult`, `Log`, `QueryInterceptResult`, `RuntimeMode`, `StartActivity` | `@prisma/orm-<database>/components/runtime` |
-| `@prisma/orm-<database>/family-runtime` (`mongo`) | `RuntimeTargetInstance` | `@prisma/orm-framework/components/execution` |
-| `@prisma/orm-<database>/family/control` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `MigrationOperationClass`, `MigrationOperationPolicy`, `MigrationPlan`, `MigrationPlannerConflict`, `MigrationPlanOperation`, `TargetMigrationsCapability` | `@prisma/orm-framework/components/control` |
-| `@prisma/orm-<database>/migration-tools/spaces` | `ContractSpaceHeadRef` | `@prisma/orm-framework/components/control` |
-| `@prisma/orm-<database>/orm` (`mongo`) | `SimplifyDeep` | `@prisma/orm-framework/utils/simplify-deep` |
-| `@prisma/orm-<database>/relational-core/ast` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `CodecCallContext`, `CodecDescriptor`, `CodecRef`, `CodecTrait` | `@prisma/orm-framework/components/codec` |
+| `@prisma/orm-<database>/relational-core/ast` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `CodecDescriptor` | `@prisma/orm-<database>/contract-builder` |
 | `@prisma/orm-<database>/target/codec-ids` (`sqlite`) | `SQL_CHAR_CODEC_ID`, `SQL_FLOAT_CODEC_ID`, `SQL_INT_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` | `@prisma/orm-<database>/relational-core/ast` |
 | `@prisma/orm-<database>/target/codec-ids` (`mysql`, `postgres`) | `SQL_CHAR_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` | `@prisma/orm-<database>/relational-core/ast` |
 | `@prisma/orm-<database>/target/codec-types` (`mongo`) | `BsonInputValue`, `BsonScalar`, `BsonValue` | `@prisma/orm-<database>/value` |
 
-`<database>` is `postgres`, `sqlite`, `mysql`, `mariadb` or `mongo`; a row that names databases applies only to those. `Log` was the framework's `RuntimeLog` under another name: import `RuntimeLog` instead. A path under `@prisma/orm-framework` is not forwarded by the facade: add `@prisma/orm-framework` to your dependencies to import from it.
+`<database>` is `postgres`, `sqlite`, `mysql`, `mariadb` or `mongo`; a row that names databases applies only to those. `Log` was the framework's `RuntimeLog` under another name: import `RuntimeLog` instead. 
+
+### Names that are not part of an application's code
+
+These names leave the facade's paths and no path of the facade publishes them. They are declared in platform packages, which an application lists as dependencies but never imports, and they are steps of Prisma's own planning, codecs and runtime wiring rather than anything an application writes:
+
+| Path | Names |
+| --- | --- |
+| `@prisma/orm-<database>/family-runtime` (`mongo`) | `RuntimeTargetInstance` |
+| `@prisma/orm-<database>/family/control` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `MigrationOperationClass`, `MigrationOperationPolicy`, `MigrationPlan`, `MigrationPlannerConflict`, `MigrationPlanOperation`, `TargetMigrationsCapability` |
+| `@prisma/orm-<database>/migration-tools/spaces` | `ContractSpaceHeadRef` |
+| `@prisma/orm-<database>/orm` (`mongo`) | `SimplifyDeep` |
+| `@prisma/orm-<database>/relational-core/ast` (`mariadb`, `mysql`, `postgres`, `sqlite`) | `CodecCallContext`, `CodecRef`, `CodecTrait` |
+
+An application that imports one of them reaches into Prisma's internals. Describe what you use it for in an issue at https://github.com/prisma/prisma, so that we can publish what you need on the facade under a name we keep stable.
 
 ### Supabase
 

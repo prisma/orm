@@ -45,6 +45,7 @@ describe('reexportsOf', () => {
       [
         { path: './runtime', name: 'Activity', from: '@prisma/orm-framework/components/runtime' },
         { path: './runtime', name: 'Log', from: '@prisma/orm-framework/components/runtime' },
+        { path: './runtime', name: '*', from: '@prisma/orm-framework/components/runtime' },
       ],
     );
   });
@@ -106,6 +107,35 @@ describe('main', () => {
       output,
       /@prisma\/orm-family-sql \.\/runtime re-exports Activity from @prisma\/orm-framework\/components\/runtime/,
     );
+  });
+
+  test('fails on a whole path re-exported by a platform package', () => {
+    api('orm-family-sql', [
+      './runtime: everything from @prisma/orm-framework/components/runtime, as types',
+    ]);
+    exceptions([]);
+    const { code, output } = quietly(() => main(root));
+    assert.equal(code, 1);
+    assert.match(
+      output,
+      /@prisma\/orm-family-sql \.\/runtime re-exports \* from @prisma\/orm-framework\/components\/runtime/,
+    );
+  });
+
+  test('fails on a published package without an api.txt', () => {
+    mkdirSync(join(root, 'packages/9-public/@prisma/orm-family-sql'), { recursive: true });
+    exceptions([]);
+    const { code, output } = quietly(() => main(root));
+    assert.equal(code, 1);
+    assert.match(output, /@prisma\/orm-family-sql has no api\.txt/);
+  });
+
+  test('fails on a package whose kind is unknown', () => {
+    api('orm-unknown', ['./runtime: interface Runtime']);
+    exceptions([]);
+    const { code, output } = quietly(() => main(root));
+    assert.equal(code, 1);
+    assert.match(output, /@prisma\/orm-unknown has no kind/);
   });
 
   test('fails on an exception the package no longer needs', () => {
