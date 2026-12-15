@@ -249,6 +249,29 @@ describe('the orm section', () => {
     expect(fields(validRaw({ formatter: { indent: 'tab', newline: 'LF' } }))).toEqual([]);
   });
 
+  it.each([true, false])('keeps db.storeContracts: %s', (storeContracts) => {
+    const raw = validRaw({ db: { storeContracts } });
+
+    const result = validateOrmSection(raw, provenanceFor(raw));
+
+    expect(result.ok && result.value.db).toEqual({ storeContracts });
+  });
+
+  it.each(['yes', 1, null])('refuses db.storeContracts: %j, naming its path', (storeContracts) => {
+    const raw = validRaw({ db: { storeContracts } });
+
+    const result = validateOrmSection(raw, provenanceFor(raw));
+
+    expect(
+      result.ok
+        ? []
+        : result.diagnostics.map((diagnostic) => ({
+            code: diagnostic.code,
+            field: diagnostic.meta?.['field'],
+          })),
+    ).toEqual([{ code: 'CLI.CONFIG_FIELD_INVALID', field: 'db.storeContracts' }]);
+  });
+
   it('keeps every descriptor and the connection as the config file built them', () => {
     class Serializer {
       deserializeContract(json: unknown): unknown {

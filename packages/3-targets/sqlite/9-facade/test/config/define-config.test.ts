@@ -168,10 +168,10 @@ describe('defineConfig facade', () => {
         path: './prisma/contract.prisma',
         requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
       },
-      db: { connection: 'path/to/db.sqlite' },
+      db: { connection: 'path/to/db.sqlite', storeContracts: false },
     });
 
-    expect(config.db?.connection).toBe('path/to/db.sqlite');
+    expect(config.db).toEqual({ connection: 'path/to/db.sqlite', storeContracts: false });
   });
 
   it('passes migrations config through', () => {

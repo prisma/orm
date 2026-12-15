@@ -14,6 +14,8 @@ import { mysql8_4, mysqlDriver } from '../../src/contract/contract-capabilities'
 
 const mariadbMeta = { ...mysqlPackRef, targetId: 'mariadb', id: 'mariadb' } as const;
 
+const { contractStore: _mysqlDeclaresNoContractStore, ...mysqlAdapterFields } = mysqlAdapter;
+
 const mariadbComponents = {
   family: sql,
   pack: mariadbMeta satisfies TargetPackRef<'sql', 'mariadb'>,
@@ -21,7 +23,7 @@ const mariadbComponents = {
     descriptorMeta: mariadbMeta,
   }),
   adapter: {
-    ...mysqlAdapter,
+    ...mysqlAdapterFields,
     targetId: 'mariadb',
     id: 'mariadb',
     create: (stack) => createMysqlControlAdapter(stack, { readCatalog: readMysqlCatalog }),
@@ -44,7 +46,7 @@ describe('createMysqlDefineConfig', () => {
         path: './prisma/contract.prisma',
         requiredCapabilities: [...mysql8_4, ...mysqlDriver],
       },
-      db: { connection: 'mysql://root@localhost:3306/app' },
+      db: { connection: 'mysql://root@localhost:3306/app', storeContracts: false },
     });
     expectTypeOf(config).toEqualTypeOf<PrismaConfig<'sql', 'mariadb'>>();
     expect({
@@ -56,6 +58,7 @@ describe('createMysqlDefineConfig', () => {
       inputs: config.contract?.source.inputs,
       typesModule: config.contract?.typesModule,
       migrations: config.migrations,
+      db: config.db,
     }).toEqual({
       family: sql,
       target: mariadbComponents.target,
@@ -65,6 +68,7 @@ describe('createMysqlDefineConfig', () => {
       inputs: ['./prisma/contract.prisma'],
       typesModule: '@acme/mariadb/contract-types',
       migrations: { module: '#migration-helpers' },
+      db: { connection: 'mysql://root@localhost:3306/app', storeContracts: false },
     });
   });
 
