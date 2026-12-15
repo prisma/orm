@@ -37,7 +37,8 @@ import {
   type SpaceApplyInput,
 } from '../src/concatenate-space-apply-inputs';
 import { contractSnapshotDir } from '../src/contract-snapshot-store';
-import { type ContractSpaceHeadRecord, emitContractSpaceArtifacts } from '../src/exports/spaces';
+import { emitContractSpaceArtifacts } from '../src/exports/spaces';
+import type { ContractSpaceHeadRecord } from '../src/verify-contract-spaces';
 import {
   listContractSpaceDirectories,
   type SpaceSignatureRecord,

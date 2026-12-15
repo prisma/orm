@@ -1,10 +1,10 @@
 import type { Contract } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
-import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import type { Refs } from '@internal/migration-tools/refs';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { applicationDomainOf } from '@repo/test-utils';

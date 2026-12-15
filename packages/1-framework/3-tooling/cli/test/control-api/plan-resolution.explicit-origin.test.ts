@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import type { Refs } from '@internal/migration-tools/refs';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { describe, expect, it } from 'vitest';

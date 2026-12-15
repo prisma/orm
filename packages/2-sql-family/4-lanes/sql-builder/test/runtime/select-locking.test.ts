@@ -11,7 +11,7 @@ import {
   TableSource,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { buildSelectAst, emptyState } from '../../src/runtime/builder-base';
 import { sql } from '../../src/runtime/sql';

@@ -8,7 +8,7 @@ The census read this repository at `7d974720e5200c64aef2bdb935e2f1592d81b6f4` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1047, ea 0, remove 234.
+Totals, without those paths: keep 1044, ea 0, remove 237.
 
 ### `builder/runtime` (keep 5, ea 0, remove 2)
 
@@ -19,7 +19,7 @@ Totals, without those paths: keep 1047, ea 0, remove 234.
 | `Db` | keep | 5: `sql` names it | upgrade guides and release notes (1) |
 | `ExpressionImpl` | remove | nothing imports it | nobody |
 | `RawLaneOptions` | keep | 5: `createRawLane` names it | nobody |
-| `sql` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (5); our packages: mysql (ea), postgres, sqlite (ea) |
+| `sql` | keep | 3 | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (5); our packages: mysql (ea), postgres, sqlite (ea) |
 | `SqlOptions` | keep | 5: `sql` names it | nobody |
 
 ### `builder/types` (keep 26, ea 0, remove 4)
@@ -55,7 +55,7 @@ Totals, without those paths: keep 1047, ea 0, remove 234.
 | `TableProxyContract` | keep | 5: `createRawLane` names it | nobody |
 | `UnboundTables` | remove | nothing imports it | nobody |
 | `UpdateQuery` | keep | 5: `TableProxy` names it | nobody |
-| `WhereFilter` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (1) |
+| `WhereFilter` | keep | 2, a user annotation: a user who writes a reusable filter, a function that returns a `where` argument, names its return type with it, as the PostgreSQL demo's type test does | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1) |
 
 ### `contract` (keep 187, ea 0, remove 57)
 
@@ -189,7 +189,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `capabilityKeysText` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-runtime |
-| `capabilityUnavailableMessage` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); our packages: target-postgres |
+| `capabilityUnavailableMessage` | keep | 3 | our packages: target-postgres, better-auth |
 
 ### `contract/capability-providers` (keep 10, ea 0, remove 3)
 
@@ -394,7 +394,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `ResolvedStorageTable` | keep | 5: `resolveStorageTable` names it | nobody |
-| `resolveStorageTable` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
+| `resolveStorageTable` | keep | 3 | our packages: better-auth |
 
 ### `contract/sql-expression` (keep 8, ea 0, remove 8)
 
@@ -481,15 +481,15 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `RelationKeys` | keep | 1 | generated files (400); a generator's template (packages/2-sql-family/3-tooling/emitter/src/index.ts); docs (2); upgrade guides and release notes (6); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 3 more |
 | `RelationNamesOf` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `ResolveCodecTypes` | keep | 2 | docs (2); upgrade guides and release notes (4) |
-| `Scalars` | keep | 2 | applications (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6) |
+| `Scalars` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6) |
 | `SerializedCheckConstraint` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `SerializedIndex` | keep | 2 | docs (2); upgrade guides and release notes (4) |
-| `Shape` | keep | 2 | applications (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6) |
+| `Shape` | keep | 2 | applications (examples/prisma-8-demo); applications' tests (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (6) |
 | `ShapeSpec` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `SqlAuthoringContributions` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `SqlControlDriverInstance` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-mysql (ea), target-mariadb (ea), target-postgres, target-sqlite (ea) |
 | `SqlModelFieldStorage` | keep | 2 | docs (2); upgrade guides and release notes (4) |
-| `SqlModelStorage` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (4); our packages: target-postgres |
+| `SqlModelStorage` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-postgres, better-auth |
 | `SqlNamespace` | keep | 2 | docs (2); upgrade guides and release notes (5) |
 | `SqlNamespaceBase` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-mysql (ea), mysql (ea), target-postgres, postgres and 2 more |
 | `SqlNamespaceEntries` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
@@ -497,7 +497,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `SqlNamespaceInput` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-mysql (ea), mysql (ea), target-postgres, postgres and 2 more |
 | `SqlNode` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-postgres |
 | `SqlQueryOperationTypes` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: extension-pgvector, extension-postgis, target-mysql (ea), target-postgres and 1 more |
-| `SqlStorage` | keep | 2 | applications (examples/multi-extension-monorepo, packages/9-public/@prisma/orm-better-auth); docs (2); upgrade guides and release notes (8); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 8 more; Composer |
+| `SqlStorage` | keep | 2 | applications (examples/multi-extension-monorepo); docs (2); upgrade guides and release notes (8); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 9 more; Composer |
 | `SqlStorageInput` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `SqlStorageTypeEntry` | keep | 2 | docs (2); upgrade guides and release notes (4) |
 | `StorageColumn` | keep | 2 | docs (2); upgrade guides and release notes (4); our packages: target-postgres, target-sqlite (ea) |
@@ -913,27 +913,27 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | --- | --- | --- | --- |
 | `AggregateBuilder` | keep | 5: `Collection` names it | nobody |
 | `AggregateIncludeReducers` | keep | 2 | docs (1) |
-| `AggregateResult` | keep | 2 | applications (examples/prisma-8-demo) |
-| `AggregateSelector` | keep | 2 | applications (examples/prisma-8-demo); docs (1) |
+| `AggregateResult` | keep | 5: `Collection` names it | applications' tests (examples/prisma-8-demo) |
+| `AggregateSelector` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (1) |
 | `AggregateSpec` | keep | 5: `Collection` names it | upgrade guides and release notes (2) |
 | `AliasedTable` | keep | 5: `IncludeExpr` names it | nobody |
-| `all` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (4); the docs site (5); upgrade guides and release notes (11) |
-| `and` | keep | 2 | applications (examples/prisma-8-demo, packages/9-public/@prisma/orm-better-auth); docs (4); the docs site (3); upgrade guides and release notes (2); the control plane |
+| `all` | keep | 2 | docs (4); the docs site (5); upgrade guides and release notes (11); our packages: better-auth |
+| `and` | keep | 2 | applications (examples/prisma-8-demo); docs (4); the docs site (3); upgrade guides and release notes (2); our packages: better-auth; the control plane |
 | `checkCollectionClasses` | keep | 3 (below-GA packages only) | our packages: extension-supabase (ea) |
-| `CodecField` | keep | 2 | applications (examples/prisma-8-demo); docs (3) |
-| `CodecListField` | keep | 2 | applications (examples/prisma-8-demo); docs (1) |
-| `Collection` | keep | 2 | applications (examples/prisma-8-cloudflare-worker, examples/prisma-8-demo); docs (9); the docs site (1); upgrade guides and release notes (14) |
+| `CodecField` | keep | 2 | applications (examples/prisma-8-demo); applications' tests (examples/prisma-8-demo); docs (3) |
+| `CodecListField` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (1) |
+| `Collection` | keep | 2 | applications (examples/prisma-8-cloudflare-worker, examples/prisma-8-demo); applications' tests (examples/prisma-8-demo); docs (9); the docs site (1); upgrade guides and release notes (14) |
 | `CollectionClasses` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `CollectionContext` | keep | 5: `Collection` names it | nobody |
 | `CollectionMethodNameClash` | keep | 5: `ModelContributedMethodTable` names it | nobody |
 | `CollectionModelName` | keep | 5: `Collection` names it | nobody |
-| `CollectionRowOf` | keep | 2 | applications (examples/prisma-8-demo); docs (2); the docs site (1); upgrade guides and release notes (4) |
+| `CollectionRowOf` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (2); the docs site (1); upgrade guides and release notes (4) |
 | `CollectionState` | keep | 5: `Collection` names it | upgrade guides and release notes (3) |
 | `CollectionTables` | keep | 5: `CollectionState` names it | upgrade guides and release notes (1) |
 | `CollectionTypeState` | keep | 5: `Collection` names it | nobody |
 | `CollectionTypeStateOf` | keep | 2 | docs (1); the docs site (1); upgrade guides and release notes (4) |
 | `ComparisonMethods` | keep | 5: `Collection` names it | nobody |
-| `Condition` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); docs (1); the docs site (1); upgrade guides and release notes (2); the control plane |
+| `Condition` | keep | 2 | docs (1); the docs site (1); upgrade guides and release notes (2); our packages: better-auth; the control plane |
 | `ContributedCollectionMethod` | keep | 5: `ContributedCollectionMethods` names it | nobody |
 | `ContributedCollectionMethods` | keep | 5: `Collection` names it | nobody |
 | `ContributedMethodResult` | keep | 5: `ContributedCollectionMethod` names it | nobody |
@@ -941,42 +941,42 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `CreateInput` | keep | 2 | docs (2); the docs site (1) |
 | `createModelAccessor` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | upgrade guides and release notes (2); other packages' tests (2) |
 | `createPreparedRowQuery` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (1) |
-| `DeclaredField` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (3) |
-| `DeclaredFieldsFragment` | keep | 2 | applications (examples/prisma-8-demo); docs (1); the docs site (1); upgrade guides and release notes (4) |
+| `DeclaredField` | keep | 5: `DeclaredFieldsFragment` names it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (3) |
+| `DeclaredFieldsFragment` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (1); the docs site (1); upgrade guides and release notes (4) |
 | `DeclaredFieldsFragmentCallbackTools` | keep | 5: `FragmentMember` names it | nobody |
 | `DefaultCollectionTypeState` | keep | 5: `Collection` names it | nobody |
-| `DefaultModelRow` | keep | 2 | applications (examples/prisma-8-demo-sqlite, examples/prisma-8-demo); upgrade guides and release notes (2) |
+| `DefaultModelRow` | keep | 2 | applications (examples/prisma-8-demo-sqlite, examples/prisma-8-demo); applications' tests (examples/prisma-8-demo); upgrade guides and release notes (2) |
 | `emptyState` | remove | only its own workspace package uses it | upgrade guides and release notes (2); its own workspace package |
-| `Filtered` | keep | 2 | applications (examples/prisma-8-demo); docs (4); the docs site (1); upgrade guides and release notes (4) |
+| `Filtered` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (4); the docs site (1); upgrade guides and release notes (4) |
 | `FragmentFacts` | keep | 2 | the docs site (1); upgrade guides and release notes (7) |
-| `fragmentMember` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (4); our packages: mysql (ea), postgres, sqlite (ea) |
+| `fragmentMember` | keep | 3 | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (4); our packages: mysql (ea), postgres, sqlite (ea) |
 | `FragmentMember` | keep | 3 | upgrade guides and release notes (2); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
 | `FunctionCondition` | keep | 5: `BuiltinFunctions` names it | upgrade guides and release notes (4) |
 | `GroupedCollection` | keep | 5: `Collection` names it | nobody |
 | `HasNoVariant` | keep | 5: `Collection` names it | nobody |
-| `HasOrderBy` | keep | 2 | applications (examples/prisma-8-demo); docs (1) |
+| `HasOrderBy` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (1) |
 | `HasRow` | keep | 2 | docs (1); upgrade guides and release notes (4) |
 | `HasTypeState` | keep | 2 | docs (1); upgrade guides and release notes (4) |
 | `HasUniqueFilter` | keep | 5: `UniquelyFiltered` names it | nobody |
-| `HasWhere` | keep | 2 | applications (examples/prisma-8-demo); docs (1); upgrade guides and release notes (4) |
+| `HasWhere` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (1); upgrade guides and release notes (4) |
 | `IncludeExpr` | keep | 5: `CollectionState` names it | upgrade guides and release notes (3) |
 | `IncludeScalar` | keep | 2 | docs (1) |
 | `Including` | keep | 2 | docs (1) |
-| `ModelAccessor` | keep | 2 | applications (examples/prisma-8-demo); the docs site (1); upgrade guides and release notes (2); the control plane |
-| `ModelCallbackTools` | keep | 2 | applications (examples/prisma-8-demo); the control plane |
+| `ModelAccessor` | keep | 2 | applications (examples/prisma-8-demo); applications' tests (examples/prisma-8-demo); the docs site (1); upgrade guides and release notes (2); the control plane |
+| `ModelCallbackTools` | keep | 4 | applications' tests (examples/prisma-8-demo); the control plane |
 | `ModelContributedMethodTable` | keep | 5: `ContributedCollectionMethods` names it | nobody |
 | `ModelIndexReferences` | keep | 5: `ModelCallbackTools` names it | nobody |
-| `MutationUpdateInput` | keep | 2 | applications (examples/prisma-8-demo); docs (2); the docs site (2); upgrade guides and release notes (1) |
+| `MutationUpdateInput` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (2); the docs site (2); upgrade guides and release notes (1) |
 | `NoCollectionClasses` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `not` | keep | 2 | applications (examples/prisma-8-demo); docs (5); the docs site (2); upgrade guides and release notes (2) |
 | `NumericFieldNames` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (1) |
-| `or` | keep | 2 | applications (examples/prisma-8-demo, packages/9-public/@prisma/orm-better-auth); docs (4); the docs site (4); upgrade guides and release notes (2); the control plane |
+| `or` | keep | 2 | applications (examples/prisma-8-demo); docs (4); the docs site (4); upgrade guides and release notes (2); our packages: better-auth; the control plane |
 | `Orderable` | keep | 5: `orderByField` names it | nobody |
 | `OrderableFieldNames` | keep | 5: `orderByField` names it | nobody |
-| `orderByField` | keep | 2 | applications (examples/prisma-8-demo); docs (3); the docs site (1) |
-| `Ordered` | keep | 2 | applications (examples/prisma-8-demo); docs (4); the docs site (1); upgrade guides and release notes (8) |
+| `orderByField` | keep | 2 | applications (examples/prisma-8-demo); applications' tests (examples/prisma-8-demo); docs (3); the docs site (1) |
+| `Ordered` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (4); the docs site (1); upgrade guides and release notes (8) |
 | `OrderOptions` | keep | 5: `ComparisonMethods` names it | nobody |
-| `orm` | keep | 2 | applications (examples/prisma-8-demo); docs (7); the docs site (5); upgrade guides and release notes (33); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea); the control plane |
+| `orm` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (7); the docs site (5); upgrade guides and release notes (33); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea); the control plane |
 | `OrmFunctions` | keep | 5: `ModelCallbackTools` names it | nobody |
 | `OrmFunctionsOf` | keep | 5: `OrmFunctions` names it | nobody |
 | `OrmOptions` | keep | 5: `orm` names it | nobody |
@@ -987,32 +987,32 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `PreparedRowQuery` | keep | 5: `PreparedFrom` names it | nobody |
 | `PrepareMember` | keep | 3 | upgrade guides and release notes (1); our packages: mysql (ea), postgres, sqlite (ea); the control plane |
 | `prepareQuery` | keep | 3 | upgrade guides and release notes (1); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
-| `QueryFragment` | keep | 2 | applications (examples/prisma-8-demo); docs (4); the docs site (1); upgrade guides and release notes (4) |
+| `QueryFragment` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (4); the docs site (1); upgrade guides and release notes (4) |
 | `RelatedModelName` | keep | 5: `Collection` names it | nobody |
 | `RelationFilterAccessor` | keep | 5: `ToOneRelationAccessor` names it | nobody |
 | `RelationMutator` | keep | 5: `Collection` names it | upgrade guides and release notes (3) |
 | `RelationNames` | keep | 5: `Collection` names it | nobody |
-| `RelationPredicate` | keep | 2 | applications (examples/prisma-8-demo) |
+| `RelationPredicate` | keep | 5: `RelationPredicateInput` names it | applications' tests (examples/prisma-8-demo) |
 | `RelationPredicateInput` | keep | 5: `ToManyRelationAccessor` names it | nobody |
 | `RelationsOf` | keep | 5: `Collection` names it | nobody |
 | `RowType` | keep | 2 | docs (1) |
 | `RuntimeQueryable` | keep | 5: `Runtime` names it | upgrade guides and release notes (2) |
 | `ScalarUpdateInput` | keep | 5: `Collection` names it | upgrade guides and release notes (2) |
 | `ScalarUpdateValues` | keep | 5: `Collection` names it | nobody |
-| `ShorthandWhereFilter` | keep | 2 | applications (examples/prisma-8-demo); docs (2); the docs site (1) |
+| `ShorthandWhereFilter` | keep | 2 | applications' tests (examples/prisma-8-demo); docs (2); the docs site (1) |
 | `TableScope` | keep | 5: `CollectionTables` names it | nobody |
 | `TableStorageCoordinate` | keep | 5: `AliasedTable` names it | nobody |
 | `ToManyRelationAccessor` | keep | 5: `Collection` names it | nobody |
 | `ToOneRelationAccessor` | keep | 5: `Collection` names it | nobody |
 | `TypeState` | keep | 2 | docs (2) |
 | `UniqueConstraintCriterion` | keep | 2 | docs (1); the docs site (1); upgrade guides and release notes (4) |
-| `UniquelyFiltered` | keep | 2 | applications (examples/prisma-8-demo) |
+| `UniquelyFiltered` | keep | 5: `Collection` names it | applications' tests (examples/prisma-8-demo) |
 | `VariantRelationMutator` | keep | 5: `Collection` names it | upgrade guides and release notes (2) |
 | `WhereCallbackResult` | keep | 2 | docs (1); upgrade guides and release notes (2) |
 
-### `relational-core` (keep 206, ea 0, remove 67)
+### `relational-core` (keep 205, ea 0, remove 68)
 
-This path re-exports `relational-core/ast`, `relational-core/expression`, `relational-core/types`, `relational-core/query-lane-context`, `relational-core/plan` whole, so each of those names follows its module's row. Removed: `aggregateFnNames`, `AnyInsertValue`, `AnyOperationArg`, `BuildOptions`, `BuildParamsMap`, `checkLimitOffset`, `collectTableSources`, `ColumnsOf`, `compact`, `createRawSql`, `Expr`, `ExpressionImpl`, `frozenCodecRef`, `isAggregateFn`, `isAggregateProjection`, `isOrderByDirection`, `isOrderByNulls`, `isQueryAst`, `isWhereExpr`, `LockConflict`, `lockIncompatible`, `lockWaitPolicyOf`, `LockWaitRequest`, `Meta`, `META`, `ModelDef`, `ModelMetadata`, `OperationsForTypeId`, `OperationTypes`, `OperationTypeSignature`, `PreparedExecuteRequest`, `queryAstKinds`, `RawPlanContext`, `RawRow`, `RawRowSpec`, `RawRowSpecEntry`, `RawSqlStatementBuilder`, `RawSqlStatementTag`, `refuseReservedResultColumn`, `ScalarListExpression`, `SqlBuilderOptions`, `sqlCharColumn`, `sqlCharDecode`, `sqlCharEncode`, `SqlCodecInstanceContext`, `sqlFloatColumn`, `sqlFloatDecode`, `sqlFloatEncode`, `sqlIntColumn`, `sqlIntDecode`, `sqlIntEncode`, `SqlPlan`, `sqlRawColumn`, `sqlTextColumn`, `sqlTextDecode`, `sqlTextEncode`, `sqlVarcharColumn`, `sqlVarcharDecode`, `sqlVarcharEncode`, `TableDef`, `TableKey`, `TableMetadata`, `TableRef`, `TablesOf`, `whereExprKinds`.
+This path re-exports `relational-core/ast`, `relational-core/expression`, `relational-core/types`, `relational-core/query-lane-context`, `relational-core/plan` whole, so each of those names follows its module's row. Removed: `aggregateFnNames`, `AnyInsertValue`, `AnyOperationArg`, `BuildOptions`, `BuildParamsMap`, `checkLimitOffset`, `collectTableSources`, `ColumnsOf`, `compact`, `createRawSql`, `ExecutionContext`, `Expr`, `ExpressionImpl`, `frozenCodecRef`, `isAggregateFn`, `isAggregateProjection`, `isOrderByDirection`, `isOrderByNulls`, `isQueryAst`, `isWhereExpr`, `LockConflict`, `lockIncompatible`, `lockWaitPolicyOf`, `LockWaitRequest`, `Meta`, `META`, `ModelDef`, `ModelMetadata`, `OperationsForTypeId`, `OperationTypes`, `OperationTypeSignature`, `PreparedExecuteRequest`, `queryAstKinds`, `RawPlanContext`, `RawRow`, `RawRowSpec`, `RawRowSpecEntry`, `RawSqlStatementBuilder`, `RawSqlStatementTag`, `refuseReservedResultColumn`, `ScalarListExpression`, `SqlBuilderOptions`, `sqlCharColumn`, `sqlCharDecode`, `sqlCharEncode`, `SqlCodecInstanceContext`, `sqlFloatColumn`, `sqlFloatDecode`, `sqlFloatEncode`, `sqlIntColumn`, `sqlIntDecode`, `sqlIntEncode`, `SqlPlan`, `sqlRawColumn`, `sqlTextColumn`, `sqlTextDecode`, `sqlTextEncode`, `sqlVarcharColumn`, `sqlVarcharDecode`, `sqlVarcharEncode`, `TableDef`, `TableKey`, `TableMetadata`, `TableRef`, `TablesOf`, `whereExprKinds`.
 
 Its other names come from a module the package does not publish:
 
@@ -1110,7 +1110,7 @@ Its other names come from a module the package does not publish:
 | `FunctionColumnDefault` | keep | 3 | upgrade guides and release notes (1); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `FunctionSource` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `FunctionSourceAlias` | keep | 5: `FunctionSource` names it | nobody |
-| `IdentifierRef` | keep | 2 | applications (examples/prisma-8-demo) |
+| `IdentifierRef` | keep | 5: `AnyExpression` names it | applications' tests (examples/prisma-8-demo) |
 | `InsertAst` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `InsertOnConflict` | keep | 5: `InsertAst` names it | nobody |
 | `InsertValue` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
@@ -1166,7 +1166,7 @@ Its other names come from a module the package does not publish:
 | `PreparedStatementHandle` | keep | 3 | our packages: target-postgres |
 | `PrimaryKeyConstraint` | keep | 3 (below-GA packages only; 5 also holds) | our packages: target-mysql (ea), target-sqlite (ea) |
 | `ProjectionExpr` | keep | 3 | upgrade guides and release notes (1); our packages: extension-arktype-json, postgres-contrib, extension-pgvector, extension-postgis and 3 more |
-| `ProjectionItem` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (1); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
+| `ProjectionItem` | keep | 3 | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `queryAstKinds` | remove | nothing imports it | nobody |
 | `RawExpr` | keep | 3 | upgrade guides and release notes (4); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `RawPart` | keep | 5: `RawExpr` names it | upgrade guides and release notes (4) |
@@ -1176,7 +1176,7 @@ Its other names come from a module the package does not publish:
 | `RawSqlLiteral` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `refuseReservedResultColumn` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-builder |
 | `renderOpaqueSql` | keep | 3 | upgrade guides and release notes (2); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `SelectAst` | keep | 2 | applications (examples/prisma-8-demo); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
+| `SelectAst` | keep | 3 | applications' tests (examples/prisma-8-demo); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `SelectAstOptions` | keep | 5: `SelectAst` names it | nobody |
 | `SQL_CHAR_CODEC_ID` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `SQL_FLOAT_CODEC_ID` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
@@ -1194,7 +1194,7 @@ Its other names come from a module the package does not publish:
 | `SqlCodecInstanceContext` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `family-wiring` subpath | inside this package: @internal/sql-runtime; other packages' tests (4) |
 | `SqlColumnRef` | keep | 3 (below-GA packages only; 5 also holds) | our packages: target-mysql (ea), target-sqlite (ea) |
 | `SqlConnection` | keep | 3 | our packages: extension-supabase (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `SqlDriver` | keep | 2 | applications (examples/prisma-8-demo); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
+| `SqlDriver` | keep | 3 | applications' tests (examples/prisma-8-demo); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `SqlDriverState` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `SqlExecuteRequest` | keep | 3 | upgrade guides and release notes (1); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `SqlExplainResult` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
@@ -1232,7 +1232,7 @@ Its other names come from a module the package does not publish:
 | `sqlVarcharEncode` | remove | only its own workspace package uses it | its own workspace package |
 | `SubqueryExpr` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `TableRef` | remove | nothing imports it | nobody |
-| `TableSource` | keep | 2 | applications (examples/prisma-8-demo); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
+| `TableSource` | keep | 3 | applications' tests (examples/prisma-8-demo); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `ToWhereExpr` | keep | 5: `WhereArg` names it | nobody |
 | `UniqueConstraint` | keep | 3 (below-GA packages only; 5 also holds) | our packages: target-mysql (ea), target-sqlite (ea) |
 | `UpdateAst` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
@@ -1359,12 +1359,12 @@ Its other names come from a module the package does not publish:
 | `SqlExecutionPlan` | keep | 3 (below-GA packages only; 5 also holds) | our packages: extension-supabase (ea) |
 | `SqlQueryPlan` | keep | 3 | upgrade guides and release notes (2); our packages: extension-supabase (ea), mysql (ea), target-postgres, postgres and 1 more |
 
-### `relational-core/query-lane-context` (keep 4, ea 0, remove 0)
+### `relational-core/query-lane-context` (keep 3, ea 0, remove 1)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `CodecDescriptorRegistry` | keep | 3 | upgrade guides and release notes (1); our packages: extension-arktype-json, postgres-contrib, extension-pgvector, extension-postgis and 3 more |
-| `ExecutionContext` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (1) |
+| `ExecutionContext` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `execution-context` subpath, named for its module or for what it holds | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (1); inside this package: @internal/sql-builder, @internal/sql-runtime, @internal/sql-orm-client; other packages' tests (50); the same declaration stays on `runtime` |
 | `ResolvedSqlAggregate` | keep | 5: `SqlAggregateDescriptorRegistry` names it | upgrade guides and release notes (1) |
 | `SqlAggregateDescriptorRegistry` | keep | 5: `ExecutionContext` names it | nobody |
 
@@ -1403,7 +1403,7 @@ Its other names come from a module the package does not publish:
 | `TableMetadata` | remove | nothing imports it | nobody |
 | `TablesOf` | remove | nothing imports it | nobody |
 
-### `runtime` (keep 97, ea 0, remove 13)
+### `runtime` (keep 95, ea 0, remove 15)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -1456,8 +1456,8 @@ Its other names come from a module the package does not publish:
 | `extractCodecIds` | remove | nothing imports it | nobody |
 | `findActivitySource` | keep | 2 | docs (1) |
 | `HashablePlan` | keep | 5: `SqlRuntimeBase` names it | nobody |
-| `interactiveTransactionsAvailable` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); upgrade guides and release notes (2) |
-| `InteractiveTransactionsCapability` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); upgrade guides and release notes (2); our packages: postgres |
+| `interactiveTransactionsAvailable` | keep | 3 | upgrade guides and release notes (2); our packages: better-auth |
+| `InteractiveTransactionsCapability` | keep | 3 | upgrade guides and release notes (2); our packages: postgres |
 | `InteractiveTransactionsListed` | keep | 3 | our packages: postgres |
 | `lazyActivitySource` | remove | nothing imports it | nobody |
 | `lints` | keep | 2 | applications (examples/prisma-8-cloudflare-worker, examples/prisma-8-demo); docs (1); the docs site (2) |
@@ -1477,7 +1477,7 @@ Its other names come from a module the package does not publish:
 | `PreparedStatementImpl` | keep | 3 (below-GA packages only; 5 also holds) | our packages: extension-supabase (ea) |
 | `QueryInterceptResult` | keep | 5: `SqlMiddleware` names it | nobody |
 | `RenderedSql` | keep | 5: `ToSqlMember` names it | nobody |
-| `Runtime` | keep | 2 | applications (examples/prisma-8-demo, examples/prisma-8-postgis-demo); the docs site (1); upgrade guides and release notes (4); our packages: mysql (ea), postgres, sqlite (ea); the control plane |
+| `Runtime` | keep | 2 | applications (examples/prisma-8-demo, examples/prisma-8-postgis-demo); applications' tests (examples/prisma-8-demo, examples/prisma-8-postgis-demo); the docs site (1); upgrade guides and release notes (4); our packages: mysql (ea), postgres, sqlite (ea); the control plane |
 | `RuntimeConnection` | keep | 3 (below-GA packages only; 5 also holds) | upgrade guides and release notes (2); our packages: extension-supabase (ea) |
 | `RuntimeExecutionOptions` | keep | 5: `toRuntimeOptions` names it | nobody |
 | `RuntimeFamilyAdapter` | remove | only its own workspace package uses it | its own workspace package |
@@ -1491,8 +1491,8 @@ Its other names come from a module the package does not publish:
 | `SqlExecutionOptions` | keep | 3 | our packages: mysql (ea), postgres, sqlite (ea) |
 | `SqlExecutionStack` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
 | `SqlExecutionStackWithDriver` | keep | 3 | upgrade guides and release notes (3); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
-| `SqlMiddleware` | keep | 2 | applications (examples/prisma-8-demo, examples/supabase); docs (1); the docs site (3); upgrade guides and release notes (7); the control plane |
-| `SqlMiddlewareContext` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (4) |
+| `SqlMiddleware` | keep | 2 | applications (examples/prisma-8-demo, examples/supabase); applications' tests (examples/prisma-8-demo, examples/supabase); docs (1); the docs site (3); upgrade guides and release notes (7); the control plane |
+| `SqlMiddlewareContext` | keep | 5: `SqlMiddleware` names it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (4) |
 | `SqlRuntimeAdapterDescriptor` | keep | 3 | our packages: target-mysql (ea), mysql (ea), target-postgres, target-sqlite (ea) |
 | `SqlRuntimeAdapterInstance` | keep | 3 (below-GA packages only; 5 also holds) | our packages: mysql (ea) |
 | `SqlRuntimeBase` | keep | 3 | upgrade guides and release notes (4); our packages: mysql (ea), postgres, sqlite (ea) |
@@ -1504,8 +1504,8 @@ Its other names come from a module the package does not publish:
 | `StackProvides` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `StartActivity` | keep | 5: `SqlRuntimeBase` names it | upgrade guides and release notes (2) |
 | `startActivityOn` | keep | 2 | docs (1); upgrade guides and release notes (5) |
-| `StatementActivity` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (4) |
-| `StatementEnded` | keep | 2 | applications (examples/prisma-8-demo); upgrade guides and release notes (2) |
+| `StatementActivity` | remove | nothing imports it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (4); the same declaration stays on `@prisma/orm-framework/components/runtime` |
+| `StatementEnded` | remove | nothing imports it | applications' tests (examples/prisma-8-demo); upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `TelemetryOutcome` | keep | 5: `RuntimeTelemetryEvent` names it | nobody |
 | `toRuntimeOptions` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
 | `ToSqlMember` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |

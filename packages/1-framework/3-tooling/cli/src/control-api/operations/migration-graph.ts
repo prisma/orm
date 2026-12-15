@@ -2,7 +2,7 @@
  * Projects the loaded aggregate into the per-space contracts+migrations rows the `migration graph --json` output serializes.
  */
 
-import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationSpaceGraphEntry } from '../../commands/json/schemas';
 import type { MigrationSpaceListEntry } from '../../utils/formatters/migration-list-types';

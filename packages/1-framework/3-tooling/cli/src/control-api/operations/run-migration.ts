@@ -22,10 +22,8 @@ import {
   enumValueStatementText,
   modelStatementText,
 } from '@internal/framework-components/control';
-import type {
-  AggregateMigrationEdgeRef,
-  ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';

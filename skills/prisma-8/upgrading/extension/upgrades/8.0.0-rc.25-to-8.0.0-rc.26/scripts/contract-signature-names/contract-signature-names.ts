@@ -598,7 +598,9 @@ export function unpublishedImports(
   const found: Array<{ readonly line: number; readonly name: string }> = [];
   for (const match of source.matchAll(statement)) {
     if (!PRISMA_MODULE.test(match[3] ?? '')) continue;
-    for (const entry of (match[1] ?? '').matchAll(/(?<![\w$])(?:type\s+)?([A-Za-z_$][\w$]*)/g)) {
+    for (const entry of (match[1] ?? '').matchAll(
+      /(?<![\w$])(?:type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+[A-Za-z_$][\w$]*)?/g,
+    )) {
       const name = entry[1] ?? '';
       if (!UNPUBLISHED.has(name)) continue;
       const at = (match.index ?? 0) + match[0].indexOf('{') + 1 + (entry.index ?? 0);

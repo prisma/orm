@@ -218,6 +218,7 @@ it('leaves, and lists, each import of a name whose new name Prisma 8.0 no longer
 
   expect(tree(root)).toEqual(tree(join(here, 'fixtures/unpublished/after')));
   expect(output).toContain('  src/hash.ts:1: contractHashAtMarker -> contractHashAtSignature\n');
+  expect(output).not.toContain('src/aliased.ts');
 });
 
 describe('beside platform-paths-an-extension-uses', () => {

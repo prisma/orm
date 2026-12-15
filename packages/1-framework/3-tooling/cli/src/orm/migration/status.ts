@@ -9,7 +9,7 @@ import {
   databasePolicyDifferences,
   databasePolicyValueText,
 } from '@internal/framework-components/control';
-import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,

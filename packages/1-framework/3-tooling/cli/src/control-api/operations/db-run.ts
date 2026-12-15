@@ -27,7 +27,7 @@ import {
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
-import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   type PlannerSuccess as AggregatePlan,
   collectAggregateNamespaces,

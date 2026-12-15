@@ -10,7 +10,7 @@ import {
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
 import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { createContractSpaceAggregate } from '@internal/migration-tools/test';

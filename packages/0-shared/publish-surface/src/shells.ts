@@ -526,6 +526,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'spaces',
           ],
           unpublished: {
+            'aggregate-loading': 'only the CLI imports it',
             'aggregate-planning': 'only the CLI imports it',
             'aggregate-verification': 'only the CLI imports it',
             constants: 'only the CLI imports it',
@@ -680,6 +681,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'types',
           ],
           unpublished: {
+            'execution-context': 'only other packages of the SQL family import it',
             functions: 'only other packages of the SQL family import it',
             middleware: 'only other packages of the SQL family import it',
             'family-wiring': 'names only other packages of the SQL family import',

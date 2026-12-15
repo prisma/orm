@@ -298,7 +298,7 @@ const isCode = (file) => /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(file);
 
 /**
  * The category of an import of a row's name by `file`. The tests of the slice contract read these:
- * `generated` and `generator` (rule 1); `app` (an application in this repository), `docs`, `change-record` and `docs-site` (rule 2);
+ * `generated` and `generator` (rule 1); `app` (an application in this repository, not its tests or fixtures, which are `app-tests` and decide nothing), `docs`, `change-record` and `docs-site` (rule 2);
  * `ours:<shell>` (rule 3); `outside:<repo>` (rule 4). The others decide nothing: `self` and
  * `sibling:<workspace>` are imports from inside the row's own published package, which say how a
  * removal is done; `wholesale:<shell>` is an `export *` of the whole path by another package's
@@ -316,12 +316,14 @@ function categoryOf(file, row, specifier, how, whole) {
   }
   if (isGenerated(file)) return 'generated';
   if (APPLICATION_SCOPES.some((scope) => file.startsWith(`${scope}/`)))
-    return isDoc(file) ? 'docs' : 'app';
+    return isDoc(file) ? 'docs' : isTestFile(file) ? 'app-tests' : 'app';
   if (isDoc(file) || file.startsWith('docs/') || file.startsWith('skills')) {
     if (isChangeRecord(file)) return 'change-record';
     return specifier.startsWith('@internal/') ? 'maintainer-docs' : 'docs';
   }
   if (file.startsWith('upgrade-instructions/')) return 'change-record';
+  // The repository's own scripts import workspace packages by name: they need a name on a workspace path, not a published one.
+  if (/^(scripts|tools)\//.test(file) && !isTestFile(file)) return 'sibling:repository scripts';
   if (!file.startsWith('packages/'))
     return isTestFile(file) || file.startsWith('test/')
       ? whole

@@ -113,6 +113,10 @@
       "types": "./dist/exports/aggregate.d.mts",
       "import": "./dist/exports/aggregate.mjs"
     },
+    "./aggregate-loading": {
+      "types": "./dist/exports/aggregate-loading.d.mts",
+      "import": "./dist/exports/aggregate-loading.mjs"
+    },
     "./aggregate-planning": {
       "types": "./dist/exports/aggregate-planning.d.mts",
       "import": "./dist/exports/aggregate-planning.mjs"

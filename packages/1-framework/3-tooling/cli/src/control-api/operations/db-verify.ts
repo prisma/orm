@@ -13,7 +13,7 @@ import {
   hasSchemaSubjectClassifier,
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import {
   collectAggregateNamespaces,
   requireHeadRef,

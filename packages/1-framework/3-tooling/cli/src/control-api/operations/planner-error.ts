@@ -1,5 +1,5 @@
 import type { ResolvedMigrationStatement } from '@internal/framework-components/control';
-import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import { type PlannerError, requireHeadRef } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { InvariantError } from '@internal/utils/invariant-error';

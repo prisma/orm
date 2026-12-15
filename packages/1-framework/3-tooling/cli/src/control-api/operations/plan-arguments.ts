@@ -14,7 +14,7 @@ import {
   isGraphNode,
   reconstructGraph,
 } from '@internal/migration-tools/migration-graph';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import type { Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';

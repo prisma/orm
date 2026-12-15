@@ -15,7 +15,7 @@ import type {
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
 import {
   collectAggregateNamespaces,
   requireHeadRef,

@@ -12,6 +12,7 @@ import {
   SelectAst,
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   type Expression,
   isExpression,
@@ -24,7 +25,6 @@ import {
 } from '@internal/sql-relational-core/family-wiring';
 import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import type { IndexReference } from '@internal/sql-relational-core/index-reference';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';

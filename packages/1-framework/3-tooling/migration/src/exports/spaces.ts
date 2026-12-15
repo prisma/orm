@@ -18,4 +18,3 @@ export {
   spaceMigrationDirectory,
   spaceRefsDirectory,
 } from '../space-layout';
-export type { ContractSpaceHeadRecord } from '../verify-contract-spaces';

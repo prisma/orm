@@ -528,7 +528,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/query-lane-context`, which publishes the same module."
+    "reason": "The facade no longer forwards this path. `@prisma/orm-family-sql/relational-core/query-lane-context` publishes its names except `ExecutionContext`, which Prisma 8.0 stopped publishing there; import `ExecutionContext` from `@prisma/orm-postgres/family-runtime`, which exports the same declaration."
   },
   {
     "path": "./runtime",
@@ -3521,6 +3521,123 @@
   {
     "path": "./migration-tools/spaces",
     "export": "verifyContractSpaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StatementActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StatementEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AggregateContractSpace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "DeclaredExtensionEntry",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityQueryOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityViolation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "LoadAggregateInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "loadContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "materialiseMigrationPackage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRecord",
     "test": "exists",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",

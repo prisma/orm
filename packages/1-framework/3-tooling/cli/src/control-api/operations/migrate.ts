@@ -16,11 +16,11 @@ import type {
   MigrationPlanOperation,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import type {
   AggregateContractSpace,
-  AggregateMigrationEdgeRef,
   ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
 import {
   allStorageElementsExternal,
   buildFabricatedMigrationEdge,

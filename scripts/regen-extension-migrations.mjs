@@ -48,7 +48,7 @@ import {
   contractSnapshotTypesSpecifier,
 } from '@internal/framework-components/control';
 import { snapshotsImportPathFrom } from '@internal/migration-tools/contract-snapshot-store';
-import { parseRefDocument, printRefDocument } from '@internal/migration-tools/refs';
+import { parseRefDocument, printRefDocument } from '@internal/migration-tools/ref-files';
 import { refreshContractSnapshot } from './refresh-contract-snapshot.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');

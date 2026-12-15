@@ -7,7 +7,7 @@ import {
 } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
-import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   createSnapshotContentVerifier,
   readContractSnapshotJson,

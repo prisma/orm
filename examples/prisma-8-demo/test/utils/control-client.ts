@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pgvector from '@prisma/orm-extension-pgvector/control';
 import { type ControlClient, createPostgresControlClient } from '@prisma/orm-postgres/control';
-import { materialiseMigrationPackage } from '@prisma/orm-postgres/migration-tools/io';
+import { materialiseExtensionMigrationPackageIfMissing } from '@prisma/orm-postgres/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';
 
 export interface TestControlClientOptions {
@@ -61,7 +61,7 @@ async function materialisePgvectorPinnedArtifacts(migrationsDir: string): Promis
     headRef: { hash: space.headRef.hash, invariants: [...space.headRef.invariants] },
   });
   for (const migration of space.migrations) {
-    await materialiseMigrationPackage(join(migrationsDir, 'pgvector'), migration);
+    await materialiseExtensionMigrationPackageIfMissing(join(migrationsDir, 'pgvector'), migration);
   }
 }
 

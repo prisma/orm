@@ -5605,5 +5605,221 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "AggregateContractSpace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractAtOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractAtResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSpaceAggregate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSpaceHeadRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "DeclaredExtensionEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "IntegrityQueryOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "IntegrityViolation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "LoadAggregateInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "OnDiskMigrationPackage",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "loadContractSpaceAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "materialiseMigrationPackage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AggregateContractSpace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSpaceAggregate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "DeclaredExtensionEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityQueryOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityViolation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "LoadAggregateInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "loadContractSpaceAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "materialiseMigrationPackage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/package",
+    "export": "OnDiskMigrationPackage",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/package no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   }
 ]

@@ -8,7 +8,7 @@ The census read this repository at `fc8344ef8689330fbc16e4f970367b6450dc84db` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 148, ea 0, remove 195.
+Totals, without those paths: keep 136, ea 0, remove 207.
 
 ### `cli` (keep 3, ea 0, remove 4)
 
@@ -59,7 +59,7 @@ Totals, without those paths: keep 148, ea 0, remove 195.
 | `ContractSpaceSeedPhaseRecord` | remove | only its own workspace package uses it | its own workspace package |
 | `ContractSpaceSeedPhaseResult` | remove | nothing imports it | nobody |
 | `ControlActionName` | keep | 5: `ControlProgressEvent` names it | nobody |
-| `ControlClient` | keep | 2 | applications (examples/multi-extension-monorepo, examples/prisma-8-demo and 1 more); upgrade guides and release notes (2); our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more |
+| `ControlClient` | keep | 3 | applications' tests (examples/multi-extension-monorepo, examples/prisma-8-demo and 1 more); upgrade guides and release notes (2); our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `ControlClientOptions` | keep | 3 | our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `ControlProgressEvent` | keep | 5: `OnControlProgress` names it | nobody |
 | `ControlStack` | keep | 5: `@prisma/orm-family-sql`, `@prisma/orm-target-postgres` names it | nobody |
@@ -196,27 +196,27 @@ Totals, without those paths: keep 148, ea 0, remove 195.
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `buildLoadedConfig` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `CONFIG_FILENAME` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `ConfigFile` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `ConfigFiles` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `ConfigSection` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `evaluateConfigModule` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `expandContractInputs` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `findNearestConfigPathForFile` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `globContractInputMatching` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `isConfigSection` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `loadConfig` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth); Composer |
-| `loadConfigFiles` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `loadConfigForFile` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `loadConfigForSections` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `LoadedConfig` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `ORM_CONFIG_SECTION_NAME` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `ormConfigSchema` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `ormConfigSection` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `PrismaConfig` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `requireConfigSections` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
-| `validateOrmSection` | keep | 2 | applications (packages/9-public/@prisma/orm-better-auth) |
+| `buildLoadedConfig` | keep | 3 | our packages: better-auth |
+| `CONFIG_FILENAME` | keep | 3 | our packages: better-auth |
+| `ConfigFile` | keep | 3 | our packages: better-auth |
+| `ConfigFiles` | keep | 3 | our packages: better-auth |
+| `ConfigSection` | keep | 3 | our packages: better-auth |
+| `evaluateConfigModule` | keep | 3 | our packages: better-auth |
+| `expandContractInputs` | keep | 3 | our packages: better-auth |
+| `findNearestConfigPathForFile` | keep | 3 | our packages: better-auth |
+| `globContractInputMatching` | keep | 3 | our packages: better-auth |
+| `isConfigSection` | keep | 3 | our packages: better-auth |
+| `loadConfig` | keep | 3 | our packages: better-auth; Composer |
+| `loadConfigFiles` | keep | 3 | our packages: better-auth |
+| `loadConfigForFile` | keep | 3 | our packages: better-auth |
+| `loadConfigForSections` | keep | 3 | our packages: better-auth |
+| `LoadedConfig` | keep | 3 | our packages: better-auth |
+| `ORM_CONFIG_SECTION_NAME` | keep | 3 | our packages: better-auth |
+| `ormConfigSchema` | keep | 3 | our packages: better-auth |
+| `ormConfigSection` | keep | 3 | our packages: better-auth |
+| `PrismaConfig` | keep | 3 | our packages: better-auth |
+| `requireConfigSections` | keep | 3 | our packages: better-auth |
+| `validateOrmSection` | keep | 3 | our packages: better-auth |
 
 ### `emitter/domain-type-generation` (keep 8, ea 0, remove 23)
 
@@ -254,15 +254,15 @@ Totals, without those paths: keep 148, ea 0, remove 195.
 | `TypeOverride` | keep | 3 | our packages: family-sql |
 | `typesImportRequirements` | remove | only its own workspace package uses it | its own workspace package |
 
-### `migration-tools` (keep 44, ea 0, remove 88)
+### `migration-tools` (keep 32, ea 0, remove 100)
 
-This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migration-tools/spaces`, `migration-tools/migration`, `migration-tools/hash`, `migration-tools/io`, `migration-tools/invariants`, `migration-tools/migration-ts`, `migration-tools/ledger-origin`, `migration-tools/package` whole, so each of those names follows its module's row. Removed: `advanceRef`, `AggregateCurrentDBState`, `allStorageElementsExternal`, `AppSpacePlanningInputs`, `assertValidSpaceId`, `buildFabricatedMigrationEdge`, `buildMigrationArtifacts`, `CallerPolicy`, `classificationNeedsLedger`, `classifyInstalledSpaceRow`, `ClassifyInstalledSpaceRowInputs`, `collectAggregateNamespaces`, `computeExtensionSpaceApplyPath`, `ComputeExtensionSpaceApplyPathInputs`, `computeIntegrityViolations`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureRecordLike`, `ContractSpaceWithGraph`, `copyFilesWithRename`, `createAggregateContractSpace`, `createContractSpaceAggregate`, `deleteRef`, `DiskContractSpaceState`, `ExtensionSpaceApplyPathOutcome`, `formatMigrationDirName`, `formatMigrationTs`, `gatherDiskContractSpaceState`, `hasMigrationTs`, `HEAD_REF_NAME`, `InstalledSpacePosition`, `IntegrityComputationInput`, `IntegritySpaceState`, `isDirectEntrypoint`, `isValidSpaceId`, `listContractSpaceDirectories`, `loadProblemToViolation`, `MigrationArtifacts`, `PackageLoadProblem`, `parseRefDocument`, `PerSpacePlan`, `planAllSpaces`, `planMigration`, `PlannerError`, `PlannerInput`, `PlannerOutput`, `PlannerSuccess`, `printRefDocument`, `readContractSpaceHeadRef`, `readMigrationPackage`, `readMigrationsDir`, `ReadMigrationsDirResult`, `readRefs`, `RefDocument`, `RefFileContent`, `refsByContractHash`, `requireHeadRef`, `RESERVED_SPACE_SUBDIR_NAMES`, `resolveRecordedPath`, `ResolveRecordedPathInputs`, `ResolveRecordedPathOutcome`, `resolveRef`, `resolveRefsByContractHash`, `SchemaCheckSection`, `SPACE_REFS_DIRNAME`, `SpaceApplyInput`, `SpacePlanInput`, `SpacePlanOutput`, `SpaceSignatureRecord`, `spacesInApplyOrder`, `SpaceVerifierViolation`, `validateInvariantId`, `validateRefValue`, `ValidSpaceId`, `VerifierError`, `VerifierInput`, `VerifierOutput`, `VerifierSuccess`, `verifyContractSpaces`, `VerifyContractSpacesInputs`, `VerifyContractSpacesResult`, `verifyMigration`, `verifyMigrationHash`, `VerifyResult`, `writeMigrationMetadata`, `writeMigrationOps`, `writeMigrationTs`.
+This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migration-tools/spaces`, `migration-tools/migration`, `migration-tools/hash`, `migration-tools/io`, `migration-tools/invariants`, `migration-tools/migration-ts`, `migration-tools/ledger-origin`, `migration-tools/package` whole, so each of those names follows its module's row. Removed: `advanceRef`, `AggregateContractSpace`, `AggregateCurrentDBState`, `allStorageElementsExternal`, `AppSpacePlanningInputs`, `assertValidSpaceId`, `buildFabricatedMigrationEdge`, `buildMigrationArtifacts`, `CallerPolicy`, `classificationNeedsLedger`, `classifyInstalledSpaceRow`, `ClassifyInstalledSpaceRowInputs`, `collectAggregateNamespaces`, `computeExtensionSpaceApplyPath`, `ComputeExtensionSpaceApplyPathInputs`, `computeIntegrityViolations`, `ContractAtOptions`, `ContractAtResult`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureRecordLike`, `ContractSpaceAggregate`, `ContractSpaceHeadRecord`, `ContractSpaceWithGraph`, `copyFilesWithRename`, `createAggregateContractSpace`, `createContractSpaceAggregate`, `DeclaredExtensionEntry`, `deleteRef`, `DiskContractSpaceState`, `ExtensionSpaceApplyPathOutcome`, `formatMigrationDirName`, `formatMigrationTs`, `gatherDiskContractSpaceState`, `hasMigrationTs`, `HEAD_REF_NAME`, `InstalledSpacePosition`, `IntegrityComputationInput`, `IntegrityQueryOptions`, `IntegritySpaceState`, `IntegrityViolation`, `isDirectEntrypoint`, `isValidSpaceId`, `listContractSpaceDirectories`, `LoadAggregateInput`, `loadContractSpaceAggregate`, `loadProblemToViolation`, `materialiseMigrationPackage`, `MigrationArtifacts`, `OnDiskMigrationPackage`, `PackageLoadProblem`, `parseRefDocument`, `PerSpacePlan`, `planAllSpaces`, `planMigration`, `PlannerError`, `PlannerInput`, `PlannerOutput`, `PlannerSuccess`, `printRefDocument`, `readContractSpaceHeadRef`, `readMigrationPackage`, `readMigrationsDir`, `ReadMigrationsDirResult`, `readRefs`, `RefDocument`, `RefFileContent`, `refsByContractHash`, `requireHeadRef`, `RESERVED_SPACE_SUBDIR_NAMES`, `resolveRecordedPath`, `ResolveRecordedPathInputs`, `ResolveRecordedPathOutcome`, `resolveRef`, `resolveRefsByContractHash`, `SchemaCheckSection`, `SPACE_REFS_DIRNAME`, `SpaceApplyInput`, `SpacePlanInput`, `SpacePlanOutput`, `SpaceSignatureRecord`, `spacesInApplyOrder`, `SpaceVerifierViolation`, `validateInvariantId`, `validateRefValue`, `ValidSpaceId`, `VerifierError`, `VerifierInput`, `VerifierOutput`, `VerifierSuccess`, `verifyContractSpaces`, `VerifyContractSpacesInputs`, `VerifyContractSpacesResult`, `verifyMigration`, `verifyMigrationHash`, `VerifyResult`, `writeMigrationMetadata`, `writeMigrationOps`, `writeMigrationTs`.
 
-### `migration-tools/aggregate` (keep 10, ea 0, remove 34)
+### `migration-tools/aggregate` (keep 1, ea 0, remove 43)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `AggregateContractSpace` | keep | 5: `ContractSpaceAggregate` names it | nobody |
+| `AggregateContractSpace` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-loading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (5) |
 | `AggregateCurrentDBState` | remove | only its own workspace package uses it | its own workspace package |
 | `AggregateMigrationEdgeRef` | keep | 3 | our packages: family-sql, target-mongo (ea) |
 | `allStorageElementsExternal` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
@@ -271,23 +271,23 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `CallerPolicy` | remove | only its own workspace package uses it | its own workspace package |
 | `collectAggregateNamespaces` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `computeIntegrityViolations` | remove | only its own workspace package uses it | its own workspace package |
-| `ContractAtOptions` | keep | 5: `AggregateContractSpace` names it | nobody |
-| `ContractAtResult` | keep | 5: `AggregateContractSpace` names it | nobody |
+| `ContractAtOptions` | remove | only its own workspace package uses it | its own workspace package |
+| `ContractAtResult` | remove | only its own workspace package uses it | its own workspace package |
 | `contractHashAtSignature` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `ContractSignatureCheckResult` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `ContractSignatureCheckSection` | remove | nothing imports it | nobody |
 | `ContractSignatureRecordLike` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
-| `ContractSpaceAggregate` | keep | 5: `loadContractSpaceAggregate` names it | nobody |
+| `ContractSpaceAggregate` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-loading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
 | `ContractSpaceWithGraph` | remove | nothing imports it | nobody |
 | `createAggregateContractSpace` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (9) |
 | `createContractSpaceAggregate` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (4) |
-| `DeclaredExtensionEntry` | keep | 5: `IntegrityQueryOptions` names it | nobody |
+| `DeclaredExtensionEntry` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-loading` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `IntegrityComputationInput` | remove | nothing imports it | nobody |
-| `IntegrityQueryOptions` | keep | 5: `ContractSpaceAggregate` names it | nobody |
+| `IntegrityQueryOptions` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-loading` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `IntegritySpaceState` | remove | only its own workspace package uses it | its own workspace package |
-| `IntegrityViolation` | keep | 5: `ContractSpaceAggregate` names it | nobody |
-| `LoadAggregateInput` | keep | 5: `loadContractSpaceAggregate` names it | nobody |
-| `loadContractSpaceAggregate` | keep | 2 | applications (examples/prisma-8-demo) |
+| `IntegrityViolation` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-loading` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `LoadAggregateInput` | remove | nothing imports it | nobody |
+| `loadContractSpaceAggregate` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-loading` subpath, named for its module or for what it holds | applications' tests (examples/prisma-8-demo); inside this package: @internal/cli; other packages' tests (2) |
 | `loadProblemToViolation` | remove | nothing imports it | nobody |
 | `PerSpacePlan` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | upgrade guides and release notes (3); inside this package: @internal/cli; other packages' tests (4) |
 | `planMigration` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | upgrade guides and release notes (6); inside this package: @internal/cli |
@@ -311,7 +311,7 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `computeMigrationHash` | keep | 2 | applications (examples/prisma-8-demo); Composer |
+| `computeMigrationHash` | keep | 4 | applications' tests (examples/prisma-8-demo); Composer |
 | `verifyMigrationHash` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (7) |
 | `VerifyResult` | remove | nothing imports it | nobody |
 
@@ -322,21 +322,21 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `deriveProvidedInvariants` | keep | 3 | our packages: family-sql |
 | `validateInvariantId` | remove | nothing imports it | nobody |
 
-### `migration-tools/io` (keep 3, ea 0, remove 8)
+### `migration-tools/io` (keep 2, ea 0, remove 9)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `copyFilesWithRename` | remove | nothing imports it | nobody |
 | `formatMigrationDirName` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (8) |
 | `materialiseExtensionMigrationPackageIfMissing` | keep | 4 | Composer |
-| `materialiseMigrationPackage` | keep | 2 | applications (examples/multi-extension-monorepo, examples/prisma-8-demo) |
+| `materialiseMigrationPackage` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | applications' tests (examples/multi-extension-monorepo, examples/prisma-8-demo); other packages' tests (11) |
 | `PackageLoadProblem` | remove | only its own workspace package uses it | its own workspace package |
-| `readMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (6) |
+| `readMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli, repository scripts; other packages' tests (6) |
 | `readMigrationsDir` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
 | `ReadMigrationsDirResult` | remove | nothing imports it | nobody |
 | `writeMigrationMetadata` | remove | nothing imports it | nobody |
 | `writeMigrationOps` | remove | nothing imports it | nobody |
-| `writeMigrationPackage` | keep | 2 | applications (examples/prisma-8-demo); Composer |
+| `writeMigrationPackage` | keep | 4 | applications' tests (examples/prisma-8-demo); Composer |
 
 ### `migration-tools/ledger-origin` (keep 1, ea 0, remove 0)
 
@@ -366,13 +366,13 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `shebangLineFor` | keep | 2 | docs (1); the docs site (1); our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `writeMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-writing` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
 
-### `migration-tools/package` (keep 3, ea 0, remove 0)
+### `migration-tools/package` (keep 2, ea 0, remove 1)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `MigrationOps` | keep | 5: `computeMigrationHash` names it | nobody |
 | `MigrationPackage` | keep | 5: `materialiseExtensionMigrationPackageIfMissing` names it | nobody |
-| `OnDiskMigrationPackage` | keep | 5: `AggregateContractSpace` names it | nobody |
+| `OnDiskMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (5) |
 
 ### `migration-tools/refs` (keep 6, ea 0, remove 12)
 
@@ -382,8 +382,8 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `deleteRef` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `HEAD_REF_NAME` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `NamedRef` | keep | 5: `ControlClient` names it | upgrade guides and release notes (2) |
-| `parseRefDocument` | remove | only its own workspace package uses it | its own workspace package |
-| `printRefDocument` | remove | only its own workspace package uses it | its own workspace package |
+| `parseRefDocument` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: repository scripts |
+| `printRefDocument` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: repository scripts |
 | `readRef` | keep | 4 | Composer |
 | `readRefs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
 | `RefDocument` | remove | nothing imports it | nobody |
@@ -397,7 +397,7 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `validateRefValue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `writeRef` | keep | 4 | Composer |
 
-### `migration-tools/spaces` (keep 13, ea 0, remove 25)
+### `migration-tools/spaces` (keep 12, ea 0, remove 26)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -413,11 +413,11 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `ComputeExtensionSpaceApplyPathInputs` | remove | nothing imports it | nobody |
 | `ContractSpaceArtifactInputs` | keep | 5: `emitContractSpaceArtifacts` names it | nobody |
 | `contractSpaceFromJson` | keep | 2 | docs (1); upgrade guides and release notes (2); our packages: postgres-contrib, extension-pgvector, extension-postgis, target-mongo (ea) and 3 more |
-| `ContractSpaceHeadRecord` | keep | 5: `AggregateContractSpace` names it | nobody |
+| `ContractSpaceHeadRecord` | remove | only its own workspace package uses it | its own workspace package |
 | `ContractSpaceHeadRef` | keep | 5: `ContractSpaceArtifactInputs` names it | nobody |
 | `DescriptorSelfConsistencyInputs` | keep | 5: `assertDescriptorSelfConsistency` names it | nobody |
 | `DiskContractSpaceState` | remove | nothing imports it | nobody |
-| `emitContractSpaceArtifacts` | keep | 2 | applications (examples/multi-extension-monorepo, examples/prisma-8-demo and 1 more); Composer |
+| `emitContractSpaceArtifacts` | keep | 4 | applications' tests (examples/multi-extension-monorepo, examples/prisma-8-demo and 1 more); Composer |
 | `ExtensionSpaceApplyPathOutcome` | remove | nothing imports it | nobody |
 | `gatherDiskContractSpaceState` | remove | nothing imports it | nobody |
 | `InstalledContractSpaceApplied` | keep | 5: `ControlClient` names it | nobody |

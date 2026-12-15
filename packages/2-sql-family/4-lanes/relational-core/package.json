@@ -55,6 +55,7 @@
     "./codec-descriptor-registry": "./dist/exports/codec-descriptor-registry.mjs",
     "./collection-methods": "./dist/exports/collection-methods.mjs",
     "./contract-free": "./dist/exports/contract-free.mjs",
+    "./execution-context": "./dist/exports/execution-context.mjs",
     "./expression": "./dist/exports/expression.mjs",
     "./family-wiring": "./dist/exports/family-wiring.mjs",
     "./functions": "./dist/exports/functions.mjs",

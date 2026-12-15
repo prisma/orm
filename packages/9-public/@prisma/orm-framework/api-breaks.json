@@ -10249,5 +10249,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`isPrismaSpace` is renamed `isPrismaContractSpace`, after the contract space it tests for, the Prisma contract space, as every other contract space is named in full."
+  },
+  {
+    "path": "./contract",
+    "export": "EnumValues",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract/enum-accessor",
+    "export": "EnumValues",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-framework/contract/enum-accessor no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
   }
 ]

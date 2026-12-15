@@ -7,7 +7,7 @@ import type { ChangeStrategy } from '@internal/framework-components/control';
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
 import { spacesInApplyOrder } from '@internal/migration-tools/aggregate-planning';
 import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';

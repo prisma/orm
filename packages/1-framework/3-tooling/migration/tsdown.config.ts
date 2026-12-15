@@ -9,6 +9,7 @@ export default defineConfig({
     'exports/migration-reading': 'src/exports/migration-reading.ts',
     'exports/test': 'src/exports/test.ts',
     'exports/aggregate-verification': 'src/exports/aggregate-verification.ts',
+    'exports/aggregate-loading': 'src/exports/aggregate-loading.ts',
     'exports/aggregate-planning': 'src/exports/aggregate-planning.ts',
     'exports/metadata': 'src/exports/metadata.ts',
     'exports/package': 'src/exports/package.ts',

@@ -3,6 +3,11 @@
 
 /** Names the five tests decide wrongly, each with the reason the table shows. */
 export const nameOverrides = {
+  '@prisma/orm-family-sql/builder/types#WhereFilter': {
+    decision: 'keep',
+    reason:
+      "2, a user annotation: a user who writes a reusable filter, a function that returns a `where` argument, names its return type with it, as the PostgreSQL demo's type test does",
+  },
   // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
   '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {
     decision: 'keep',
@@ -588,6 +593,19 @@ export const siblingSubpaths = {
 
 /** Names that go to a subpath named for their module rather than the package's fallback subpath: the module's name is free, or code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
 export const siblingSubpathOfName = {
+  '@prisma/orm-family-sql/relational-core/query-lane-context#ExecutionContext': 'execution-context',
+  '@prisma/orm-toolchain/migration-tools/aggregate#loadContractSpaceAggregate': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#LoadAggregateInput': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#AggregateContractSpace': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractAtOptions': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractAtResult': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractSpaceAggregate': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#DeclaredExtensionEntry': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#IntegrityQueryOptions': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#IntegrityViolation': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/package#OnDiskMigrationPackage': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/refs#parseRefDocument': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#printRefDocument': 'ref-files',
   '@prisma/orm-toolchain/cli/control-api#ContractEmitResult': 'contract-emit',
   '@prisma/orm-toolchain/cli/control-api#disposeEmitQueue': 'contract-emit',
   '@prisma/orm-toolchain/cli/control-api#executeContractEmit': 'contract-emit',

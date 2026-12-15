@@ -5,7 +5,7 @@
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
 import { HEAD_REF_NAME, refsByContractHash } from '@internal/migration-tools/ref-files';
 import {
   isValidSpaceId,

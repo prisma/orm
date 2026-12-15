@@ -49,6 +49,7 @@ function evidenceOf(row) {
     generated: [],
     generator: [],
     app: [],
+    appTests: [],
     docs: [],
     changeRecords: [],
     docsSite: [],
@@ -66,6 +67,7 @@ function evidenceOf(row) {
     if (kind === 'generated') found.generated.push(...files);
     else if (kind === 'generator') found.generator.push(...files);
     else if (kind === 'app') found.app.push(...files);
+    else if (kind === 'app-tests') found.appTests.push(...files);
     else if (kind === 'docs') found.docs.push(...files);
     else if (kind === 'change-record') found.changeRecords.push(...files);
     else if (kind === 'docs-site') found.docsSite.push(...files);
@@ -369,6 +371,8 @@ function evidenceText(row, decided) {
   if (found.generator.length) parts.push(`a generator's template (${list(found.generator, 1)})`);
   if (found.app.length)
     parts.push(`applications (${list([...new Set(found.app.map(consumerOf))], 2)})`);
+  if (found.appTests.length)
+    parts.push(`applications' tests (${list([...new Set(found.appTests.map(consumerOf))], 2)})`);
   if (found.docs.length) parts.push(`docs (${found.docs.length})`);
   if (found.docsSite.length) parts.push(`the docs site (${found.docsSite.length})`);
   if (found.changeRecords.length)

@@ -1,6 +1,6 @@
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
