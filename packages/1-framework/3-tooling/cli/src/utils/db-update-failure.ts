@@ -49,5 +49,5 @@ export function dbUpdateRunnerFailureError(
                     ),
                   ]
                 : [chooseAction(`Resolve the cause the failure names, then re-run \`${update}\``)];
-  return runnerFailureError(failure, advice);
+  return runnerFailureError(failure, advice, facts);
 }

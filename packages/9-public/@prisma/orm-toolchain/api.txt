@@ -35,6 +35,7 @@
 (not exported) interface MigrateOptions, readonly optional property connection?: unknown
 (not exported) interface MigrateOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface MigrateOptions, readonly optional property permitPolicyChange?: boolean
+(not exported) interface MigrateOptions, readonly optional property prismaContractSpaceApplied?: boolean
 (not exported) interface MigrateOptions, readonly optional property target?: MigrateTarget
 (not exported) interface MigrateOptions, readonly required property contract: unknown
 (not exported) interface MigrateOptions, readonly required property invocation: CliInvocation

@@ -199,6 +199,7 @@ function migrateOptions(args: {
   >;
   readonly extensions?: ReadonlyArray<ControlExtensionDescriptor<'sql', 'postgres'>>;
   readonly refHash?: string;
+  readonly prismaContractSpaceApplied?: boolean;
 }) {
   return {
     driver: fakeDriver(),
@@ -213,6 +214,9 @@ function migrateOptions(args: {
     ...(args.refHash === undefined
       ? {}
       : { target: { kind: 'hash' as const, hash: args.refHash } }),
+    ...(args.prismaContractSpaceApplied === undefined
+      ? {}
+      : { prismaContractSpaceApplied: args.prismaContractSpaceApplied }),
   };
 }
 
@@ -384,5 +388,26 @@ describe('executeMigrate runner schedule', () => {
       meta: { schemaIssues: [issue], failingSpace: 'app' },
       replans: true,
     });
+  });
+
+  it('says the Prisma contract space was updated too, when this command updated it', async () => {
+    const migrationsDir = await migrationsDirWithOneAppEdge();
+    const issue: SchemaDiffIssue = {
+      path: ['public', 'event', 'id'],
+      expected: { id: 'id', nodeKind: 'sql-column', isEqualTo: () => false, children: () => [] },
+    };
+
+    const result = await executeMigrate(
+      migrateOptions({
+        migrationsDir,
+        signatures: new Map(),
+        migrations: schemaCheckFailingMigrations([issue]),
+        prismaContractSpaceApplied: true,
+      }),
+    );
+
+    expect(result.ok ? undefined : result.failure.why).toBe(
+      'The schema check after apply found: missing: public/event/id. The Prisma contract space was also updated.',
+    );
   });
 });
