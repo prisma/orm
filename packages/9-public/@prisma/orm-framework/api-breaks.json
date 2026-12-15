@@ -10195,5 +10195,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Removed: nothing merges capability lists into a contract any more. A contract requires the list its author writes (ADR 335)."
+  },
+  {
+    "path": "./errors",
+    "export": "errorPrismaSpaceBehind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorPrismaSpaceBehind` is renamed `errorPrismaContractSpaceBehind`, after the contract space it reports on, and the error it builds has the code `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` in place of `CONTRACT.PRISMA_SPACE_BEHIND`. Its `meta` no longer takes `situation`, only `spaceId`: what was found is in `why`."
+  },
+  {
+    "path": "./errors/control",
+    "export": "errorPrismaSpaceBehind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`errorPrismaSpaceBehind` is renamed `errorPrismaContractSpaceBehind`, after the contract space it reports on, and the error it builds has the code `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` in place of `CONTRACT.PRISMA_SPACE_BEHIND`. Its `meta` no longer takes `situation`, only `spaceId`: what was found is in `why`."
   }
 ]
