@@ -117,7 +117,7 @@ Full mechanics, refusals, and recovery: `references/migrations.md` § *Dev → s
 
 ## Workflow — the deploy-first loop (Composer / CD-managed databases)
 
-The concept: the deploy pipeline owns the databases, so `db init` / `db update` never run, `db migrate` runs only in CI or with `--db`, and nothing ever advances a `db` ref for you. Deploys replay each database from its contract signature to the contract emitted at build time; they never write to `migrations/app/refs/`. Two disciplines keep this loop safe:
+The concept: the deploy pipeline owns the databases, so `db init` / `db update` never run, `db migrate` runs only in CI or with `--db`, and nothing ever advances a `db` ref for you. A deploy runs `db migrate --to <target>` on each database it manages and applies whatever is pending from the database's contract signature. Composer takes the target from the database node's required `targetRef`: a ref name migrates to the contract that ref names, under the policies it declares, and `@contract` migrates to the contract emitted at build time. Deploys never write to `migrations/app/refs/`, so for a database whose `targetRef` names a ref, moving that ref to a new migration (`migration ref set <ref> <hash>`) and committing it is what makes the next deploy go there; with `@contract`, the next deploy goes to the contract emitted with it. Two disciplines keep this loop safe:
 
 **Author the baseline before the first deploy.** Before anything is deployed:
 
