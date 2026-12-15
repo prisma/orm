@@ -3065,8 +3065,8 @@
     "app": "prisma-8-demo",
     "file": "test/slow-query-warning.test.ts",
     "line": 8,
-    "code": "TS2724",
-    "message": "'\"@prisma/orm-postgres/family-runtime\"' has no exported member named 'StatementActivity'. Did you mean 'StartActivity'?",
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-runtime\"' has no exported member 'StatementActivity'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "@prisma/orm-postgres/family-runtime no longer forwards `StatementActivity`. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration, as the current demo does."

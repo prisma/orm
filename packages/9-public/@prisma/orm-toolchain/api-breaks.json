@@ -2867,7 +2867,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8bfd71c4124a5c4b",
+    "fingerprint": "e33ff2d2fede9036",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -2912,7 +2912,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "76c411e78592fd36",
+    "fingerprint": "ffc45bec5ace3227",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The control client names the Prisma contract space in full: `bringPrismaSpaceUpToDate` is renamed `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` and its `onPrismaSpaceApplied` are renamed `PrismaContractSpaceListener` and `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is renamed `prismaContractSpace`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
