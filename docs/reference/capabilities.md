@@ -44,7 +44,7 @@ The PostgreSQL target holds the table of which version provides which capability
 | `db.returning` | yes | yes | yes | yes | Reading back rows an insert, update or delete wrote |
 | `db.defaultInInsert` | yes | yes | yes | yes | `DEFAULT` as a value in a multi-row insert; without it the ORM client groups the rows by the columns each one sets and writes one insert per group |
 | `db.lateral` | yes | yes | yes | yes | Lateral joins |
-| `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema; a list parameter of a prepared statement (a parameter declared with `many: true` in `prepare`) |
+| `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema; a list parameter of a prepared statement (a parameter declared with `many: { elementNullable }` in `prepare`) |
 | `db.checkConstraint` | yes | yes | yes | yes | `@@check` in a Prisma schema |
 | `db.insertOnConflictSkip` | yes | yes | yes | yes | `createAll(rows, { onConflict: 'skip' })` and the same option of `createAndCount` |
 | `db.insertOnConflictWithoutTarget` | yes | yes | yes | yes | The same option without `conflictOn` |
@@ -115,7 +115,7 @@ A release candidate, `8.0.0-rc.25` or earlier, stored the list as `capabilities`
 
 - **What is refused.** Every reader refuses such a `contract.json` with `CONTRACT.VALIDATION_FAILED` and the message "This contract was written by an earlier release of Prisma, in a format this release no longer reads." A migration snapshot such a release wrote is refused with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. The check looks at the field, not at the file's format version, so a file the script below has rewritten is read normally.
 - **What the `contract-hash-inputs` script changes.** It renames the field to `requiredCapabilities`, turns `sql.interactiveTransactions` into `conn.interactiveTransactions` and every other kept key into `db.`, and writes the keys as a sorted list. It drops the keys nothing reads: in a PostgreSQL contract the nine the release candidates wrote, such as `postgres.jsonAgg` and `sql.enums`, and in any contract every key in another namespace, such as one an extension declared. It computes the profile hash again, and rewrites the migration snapshots too.
-- **How to run it.** The script and its guide ship in each database package, such as `@prisma/orm-postgres`, as part of the `prisma-8` agent skill. With a coding agent, run `prisma skills sync` and ask the agent to upgrade Prisma from the version you were on. By hand, follow the `instructions.md` files in `node_modules/@prisma/orm-<database>/skills/prisma-8/upgrading/app/upgrades/` in order; one of them has a `contract-hash-inputs` section ([error reference](./error-reference.md#contractvalidation_failed)).
+- **How to run it.** The script and its guide ship in each database package, such as `@prisma/orm-postgres`, as part of the `prisma-8` agent skill. With a coding agent, ask it to upgrade Prisma from the version you were on; the skill finds the steps. By hand, install the new release, then follow the `instructions.md` files in `node_modules/@prisma/orm-<database>/skills/prisma-8/upgrading/app/upgrades/` in order; one of them has a `contract-hash-inputs` section ([error reference](./error-reference.md#contractvalidation_failed)).
 
 ### Where each check happens
 
