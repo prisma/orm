@@ -98,6 +98,7 @@ import {
   providesPslEntityPlacement,
   requiresNameUniqueAcrossNamespaces,
 } from '@internal/sql-contract/family-wiring';
+import { indexColumnName } from '@internal/sql-contract/index-naming';
 import { sqlTextFromStored } from '@internal/sql-contract/sql-expression';
 import type {
   SqlModelStorage,
@@ -2887,7 +2888,7 @@ export function interpretPslDocumentToSqlContract(
     // does, so a singular back-relation over those columns is just as sound.
     for (const index of modelNode.indexes ?? []) {
       if (index.unique === true && index.columns !== undefined && index.where === undefined) {
-        uniqueColumnSets.push(index.columns);
+        uniqueColumnSets.push(index.columns.map(indexColumnName));
       }
     }
     modelUniqueColumnSets.set(model, uniqueColumnSets);

@@ -2,7 +2,7 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ContractToSchemaIROptions } from '@internal/family-sql/control';
 import { contractNamespaceToSchemaIR } from '@internal/family-sql/control';
 import type { SchemaNodeRef } from '@internal/framework-components/control';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   PrimaryKey,
   RelationalSchemaNodeKind,
@@ -244,7 +244,7 @@ export function contractToPostgresDatabaseSchemaNode(
           dependsOn: columnDependsOn(
             ddlSchema,
             tableName,
-            i.columns ?? Object.keys(sqlTable.columns),
+            i.columns?.map(indexColumnName) ?? Object.keys(sqlTable.columns),
           ),
         };
         return new SqlIndexIR(

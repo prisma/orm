@@ -166,6 +166,45 @@ describe('data contract JSON schema', () => {
     });
   });
 
+  it.each([
+    {
+      kind: 'a bare and an ordered column',
+      columns: ['id', { name: 'score', direction: 'desc' }],
+      valid: true,
+    },
+    {
+      kind: 'a column that only sets nulls',
+      columns: [{ name: 'score', nulls: 'first' }],
+      valid: true,
+    },
+    { kind: 'an object column with only a name', columns: [{ name: 'score' }], valid: false },
+    {
+      kind: 'an object column with an unknown key',
+      columns: [{ name: 'score', direction: 'desc', collate: 'C' }],
+      valid: false,
+    },
+  ])('index columns: $kind', ({ columns, valid }) => {
+    const validate = compileGeneratedSchema();
+    const contract = validSqlContractJson({
+      storage: storageWithNamespacedTables({
+        storageHash: 'test',
+        tables: {
+          User: {
+            columns: {
+              id: { codecId: 'pg/text@1', dataType: 'pg/text', nullable: false },
+              score: { codecId: 'pg/text@1', dataType: 'pg/text', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            uniques: [],
+            indexes: [{ name: 'user_score_idx', columns, unique: false }],
+            foreignKeys: [],
+          },
+        },
+      }),
+    });
+    expect(validate(contract)).toBe(valid);
+  });
+
   it('rejects a column with an unknown property', () => {
     const validate = compileGeneratedSchema();
     const contract = validSqlContractJson({

@@ -4,7 +4,11 @@ import type {
 } from '@internal/framework-components/psl-ast';
 import { escapePslString } from '@internal/sql-contract/data-type-support';
 import { printSqlExpressionLiteral } from '@internal/sql-contract/sql-expression';
-import { computeIndexContentHash, parseWireName } from '@internal/sql-schema-ir/naming';
+import {
+  computeIndexContentHash,
+  type IndexColumn,
+  parseWireName,
+} from '@internal/sql-schema-ir/naming';
 import { assertDefined } from '@internal/utils/assertions';
 import type { FullTextIndexDefinition } from '../full-text-index-definition';
 import { DEFAULT_FULL_TEXT_SEARCH_LANGUAGE } from '../text-search-languages';
@@ -29,7 +33,7 @@ export function buildModelConstraintAttribute(
 export interface IndexAttributeSource {
   readonly name: string;
   readonly unique: boolean;
-  readonly columns?: readonly string[];
+  readonly columns?: readonly IndexColumn[];
   readonly expression?: string;
   readonly where?: string;
   readonly type?: string;
