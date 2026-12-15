@@ -93,7 +93,7 @@ async function pushContract(connectionUri: string, contractJson: unknown): Promi
       frameworkComponents: [],
     });
     if (!prismaSpace.ok) {
-      throw new Error(`Prisma space apply failed: ${JSON.stringify(prismaSpace.failure)}`);
+      throw new Error(`Prisma contract space apply failed: ${JSON.stringify(prismaSpace.failure)}`);
     }
     const schema = await controlFamily.introspect({ driver, contract });
     const planner = mongoTargetControl.migrations.createPlanner(controlAdapter);

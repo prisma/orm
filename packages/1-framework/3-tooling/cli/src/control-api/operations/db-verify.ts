@@ -72,7 +72,7 @@ export interface ExecuteDbVerifyOptions<TFamilyId extends string, TTargetId exte
   readonly invocation?: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
-  /** The Prisma space the target's control descriptor carries, whose row is checked against it. */
+  /** The Prisma contract space the target's control descriptor carries, whose row is checked against it. */
   readonly prismaSpace?: ContractSpace;
   readonly onProgress?: OnControlProgress;
 }
@@ -186,7 +186,7 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
 }
 
 /**
- * What the commands that change the database would do with the Prisma space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
+ * What the commands that change the database would do with the Prisma contract space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
  */
 async function prismaSpaceFinding<TFamilyId extends string, TTargetId extends string>(
   options: ExecuteDbVerifyOptions<TFamilyId, TTargetId>,

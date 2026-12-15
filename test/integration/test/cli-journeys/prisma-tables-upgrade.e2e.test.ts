@@ -58,7 +58,7 @@ const SIGN_AS_THE_UPGRADE_GUIDE_SAYS = [
     ),
   },
 ];
-/** A space key in a command's JSON output that names the Prisma space. */
+/** A space key in a command's JSON output that names the Prisma contract space. */
 const LISTS_PRISMA_SPACE = /"(space|spaceId|id)":\s*"_prisma"/;
 
 interface WrittenMigration {
@@ -778,7 +778,7 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('commands that list spaces, on a database that has the Prisma space', () => {
+  describe('commands that list spaces, on a database that has the Prisma contract space', () => {
     const db = useDevDatabase();
 
     it(

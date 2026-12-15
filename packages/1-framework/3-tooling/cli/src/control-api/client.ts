@@ -544,7 +544,7 @@ class ControlClientImpl implements ControlClient {
     return applied.value;
   }
 
-  /** The Prisma space brought up to date, with a failure returned rather than thrown, for the methods that return a `Result`. */
+  /** The Prisma contract space brought up to date, with a failure returned rather than thrown, for the methods that return a `Result`. */
   private async applyPrismaSpace(
     onApplied: ((applied: InstalledContractSpaceApplied) => void) | undefined,
   ): Promise<Result<InstalledContractSpaceApplied | undefined, CliStructuredError>> {
@@ -595,7 +595,7 @@ class ControlClientImpl implements ControlClient {
     return familyInstance.readDatabaseConfig({ driver });
   }
 
-  /** Reads the per-migration journal of `space`, or, without it, of every recorded space except the Prisma space. */
+  /** Reads the per-migration journal of `space`, or, without it, of every recorded space except the Prisma contract space. */
   async readLedger(space?: string): Promise<readonly LedgerEntryRecord[]> {
     const { driver, familyInstance } = await this.ensureConnected();
     const entries = await familyInstance.readLedger({ driver, ...ifDefined('space', space) });

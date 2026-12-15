@@ -17,7 +17,7 @@ interface CreateCollectionStep {
 }
 
 /**
- * Creates Prisma's own collections as the first migration of the Prisma space creates them, for a test that runs the migration runner or signs a database directly, as the commands do only after they have applied that space.
+ * Creates Prisma's own collections as the first migration of the Prisma contract space creates them, for a test that runs the migration runner or signs a database directly, as the commands do only after they have applied that space.
  */
 export async function createPrismaCollections(db: Db): Promise<void> {
   const [first] = mongoTargetDescriptor.contractSpace?.migrations ?? [];
@@ -31,7 +31,7 @@ export async function createPrismaCollections(db: Db): Promise<void> {
 }
 
 /**
- * Brings the Prisma space up to date as the commands do before anything else: creates Prisma's own collections and signs the `_prisma` space. A test whose database a command later reads as a whole, such as `db verify`, needs the space's signature, which `createPrismaCollections` does not write.
+ * Brings the Prisma contract space up to date as the commands do before anything else: creates Prisma's own collections and signs the `_prisma` space. A test whose database a command later reads as a whole, such as `db verify`, needs the space's signature, which `createPrismaCollections` does not write.
  */
 export async function bringPrismaSpaceUpToDate(db: Db, client: MongoClient): Promise<void> {
   const contractSpace = mongoTargetDescriptor.contractSpace;
@@ -50,5 +50,6 @@ export async function bringPrismaSpaceUpToDate(db: Db, client: MongoClient): Pro
     migrations: mongoTargetDescriptor.migrations,
     frameworkComponents: [],
   });
-  if (!applied.ok) throw new Error(`Prisma space apply failed: ${JSON.stringify(applied.failure)}`);
+  if (!applied.ok)
+    throw new Error(`Prisma contract space apply failed: ${JSON.stringify(applied.failure)}`);
 }

@@ -126,7 +126,7 @@ const dbSignOptions = {
   invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
 };
 
-describe('bringing the Prisma space up to date', () => {
+describe('bringing the Prisma contract space up to date', () => {
   it("reads the _prisma space's row and applies nothing when it is at the installed head", async () => {
     const { client, reads } = clientWith(installedSpace);
     await client.connect('postgres://test');

@@ -2456,7 +2456,7 @@ describe('PostgresControlAdapter', () => {
     });
   });
 
-  describe("the Prisma space's own row", () => {
+  describe("the Prisma contract space's own row", () => {
     const signatureColumns = ['space', 'core_hash', 'profile_hash', 'invariants'];
 
     it('is read through the columns every release of Prisma 8 reads it through, and no others', async () => {

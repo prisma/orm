@@ -38,7 +38,7 @@ export const config = pgTable(
 );
 
 /**
- * The columns every release of Prisma 8 reads the Prisma space's own row through. A later release may add columns to `prisma.signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
+ * The columns every release of Prisma 8 reads the Prisma contract space's own row through. A later release may add columns to `prisma.signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
  */
 export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
   signatures.space,

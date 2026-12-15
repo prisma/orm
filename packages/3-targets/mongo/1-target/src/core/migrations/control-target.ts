@@ -72,7 +72,7 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
 });
 
 /**
- * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma space is left out: the user's policies do not govern its migrations.
+ * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma contract space is left out: the user's policies do not govern its migrations.
  */
 function signatureMovedByAnotherRun(
   before: ReadonlyMap<string, ContractSignatureRecord>,

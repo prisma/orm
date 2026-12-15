@@ -65,7 +65,7 @@ function verifyWithPrismaRowAt(
   });
 }
 
-describe('db verify and the Prisma space', () => {
+describe('db verify and the Prisma contract space', () => {
   it("finds nothing when the space's row is at the installed head", async () => {
     expect((await verifyWithPrismaRowAt('second')).assertOk().signatureDrift).toBeNull();
   });

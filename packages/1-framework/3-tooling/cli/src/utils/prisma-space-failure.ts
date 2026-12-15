@@ -12,7 +12,7 @@ const followTheUpgradeInstructions = {
 } as const;
 
 /**
- * A failure of the migrations of the Prisma space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation, and the upgrade instructions say how to meet it. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
+ * A failure of the migrations of the Prisma contract space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation, and the upgrade instructions say how to meet it. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
  */
 export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): CliStructuredError {
   const state =

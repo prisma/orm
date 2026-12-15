@@ -8,7 +8,7 @@ export const MONGO_SIGNATURE_COLLECTION = PRISMA_COLLECTION_NAMES.signatures;
 export const MONGO_LEDGER_COLLECTION = PRISMA_COLLECTION_NAMES.ledger;
 export const MONGO_DATABASE_CONFIG_LOCATION = `the collection ${PRISMA_COLLECTION_NAMES.config}`;
 
-/** A document of `prisma_signatures`, read through the fields every release reads the Prisma space's document through; `updatedAt` is taken when it is a date, so a later major that changes it does not break the read. */
+/** A document of `prisma_signatures`, read through the fields every release reads the Prisma contract space's document through; `updatedAt` is taken when it is a date, so a later major that changes it does not break the read. */
 const MongoSignatureDocSchema = type({
   _id: 'string',
   storageHash: 'string',

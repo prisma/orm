@@ -31,7 +31,7 @@ export interface ContractSignatureOperations {
   readonly signatureLocation: string;
   /** Where the database records its config, as messages name it to the user. */
   readonly databaseConfigLocation: string;
-  /** The names of Prisma's own collections the database lacks, which only the Prisma space's first migration creates. */
+  /** The names of Prisma's own collections the database lacks, which only the Prisma contract space's first migration creates. */
   missingPrismaCollections(): Promise<readonly string[]>;
   readSignature(space: string): Promise<ContractSignatureRecord | null>;
   /** Reads the database's config; see `MongoControlAdapter.readDatabaseConfig`. */
@@ -90,7 +90,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
   /** Where the database records its config, as messages name it to the user. */
   readonly databaseConfigLocation: string;
 
-  /** The names of Prisma's own collections the database lacks, which only the Prisma space's first migration creates. MongoDB creates a collection on its first write, so a write before that migration would create one without its validator. */
+  /** The names of Prisma's own collections the database lacks, which only the Prisma contract space's first migration creates. MongoDB creates a collection on its first write, so a write before that migration would create one without its validator. */
   missingPrismaCollections(
     driver: ControlDriverInstance<'mongo', TTarget>,
   ): Promise<readonly string[]>;
@@ -103,7 +103,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<DatabaseConfigRecord>;
 
   /**
-   * Reads the contract signature document of `space`, or `null` when there is none. A database whose records are still where a release candidate of Prisma 8 kept them is behind, for every space but the Prisma space.
+   * Reads the contract signature document of `space`, or `null` when there is none. A database whose records are still where a release candidate of Prisma 8 kept them is behind, for every space but the Prisma contract space.
    */
   readSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,

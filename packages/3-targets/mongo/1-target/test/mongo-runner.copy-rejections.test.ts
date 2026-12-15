@@ -384,7 +384,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
   });
 });
 
-describe("MongoMigrationRunner, a copy that fails in the Prisma space's migration", () => {
+describe("MongoMigrationRunner, a copy that fails in the Prisma contract space's migration", () => {
   it('reports a duplicate key as a concurrent change, since another command bringing the records up to date copied the document first', async () => {
     const harness = makeHarness();
     harness.driver.failCopiesWith(

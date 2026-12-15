@@ -219,7 +219,7 @@ describe("applying the MongoDB target's _prisma contract space", {
 
   const firstMigrationOps = contractSpace.migrations[0]!.ops;
 
-  /** Runs the first `count` operations of the space's first migration, then stops before the runner writes the Prisma space's signature, as a command interrupted there would. */
+  /** Runs the first `count` operations of the space's first migration, then stops before the runner writes the Prisma contract space's signature, as a command interrupted there would. */
   async function applyFirst(count: number): Promise<void> {
     const stop = {
       id: 'test.stop',

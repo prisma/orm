@@ -11,7 +11,7 @@ interface CreateCollectionStep {
   };
 }
 
-/** Creates Prisma's own collections as the first migration of the Prisma space creates them. */
+/** Creates Prisma's own collections as the first migration of the Prisma contract space creates them. */
 export async function createPrismaCollections(db: Db): Promise<void> {
   const [first] = mongoTargetDescriptor.contractSpace?.migrations ?? [];
   for (const op of first?.ops ?? []) {

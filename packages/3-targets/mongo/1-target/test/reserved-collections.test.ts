@@ -93,7 +93,7 @@ describe("collections of Prisma's names in a contract", () => {
     expect(why).not.toContain('Prisma release the project used before');
   });
 
-  it("the planner plans prisma_config in the Prisma space, whose contract declares Prisma's collections", () => {
+  it("the planner plans prisma_config in the Prisma contract space, whose contract declares Prisma's collections", () => {
     expect(plan('prisma_config', PRISMA_SPACE_ID).kind).toBe('success');
   });
 

@@ -1634,7 +1634,7 @@ interface DmlPosition {
   readonly plan: readonly AnyMongoMigrationOperation[];
   /** See {@link Ran.skips}. */
   readonly skips: boolean;
-  /** Whether the operation is the Prisma space's, whose thrown errors {@link prismaSpaceThrownFailure} reads. */
+  /** Whether the operation is the Prisma contract space's, whose thrown errors {@link prismaSpaceThrownFailure} reads. */
   readonly prismaSpace: boolean;
 }
 
@@ -2428,7 +2428,7 @@ export class MongoMigrationRunner {
     });
   }
 
-  /** Whether the release candidates' collection is gone, as another command bringing the Prisma space up to date drops it. A failed listing counts as not gone. */
+  /** Whether the release candidates' collection is gone, as another command bringing the Prisma contract space up to date drops it. A failed listing counts as not gone. */
   /** Whether the release candidates' collection exists, or `undefined` when listing the collections failed. */
   private async releaseCandidateCollectionExists(): Promise<boolean | undefined> {
     try {
@@ -2538,7 +2538,7 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma space's commands skip the runner once its signature is at the head. The entries go with the storage hash the run started from, which the adapter uses to write each migration once per starting point; see `MongoControlAdapter.writeLedgerEntries`. Returns whether it wrote any.
+   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma contract space's commands skip the runner once its signature is at the head. The entries go with the storage hash the run started from, which the adapter uses to write each migration once per starting point; see `MongoControlAdapter.writeLedgerEntries`. Returns whether it wrote any.
    */
   private async recordLedgerEntries(
     signatureOps: ContractSignatureOperations,

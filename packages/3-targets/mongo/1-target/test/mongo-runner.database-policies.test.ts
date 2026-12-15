@@ -677,7 +677,7 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
     });
   });
 
-  it('applies the Prisma space while its own collections are missing, since its first migration creates them, and checks its schema no further', async () => {
+  it('applies the Prisma contract space while its own collections are missing, since its first migration creates them, and checks its schema no further', async () => {
     const store = new PrismaCollectionsStore();
     store.missing = ['prisma_signatures', 'prisma_config', 'prisma_ledger'];
     const dependencies = {
@@ -715,7 +715,7 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
   });
 });
 
-describe("MongoMigrationRunner, an error thrown while the Prisma space's own migration runs", () => {
+describe("MongoMigrationRunner, an error thrown while the Prisma contract space's own migration runs", () => {
   const releaseCandidates = [{ name: '_prisma_migrations' }];
 
   function failingWith(
@@ -978,7 +978,7 @@ describe('MongoMigrationRunner across spaces, after it records the policies', ()
     });
   });
 
-  it("leaves the Prisma space's signature out, since the database's policies do not govern it", async () => {
+  it("leaves the Prisma contract space's signature out, since the database's policies do not govern it", async () => {
     const store = new PrismaCollectionsStore(signatureAt(DEST));
     const reads = [
       signaturesOf({ _prisma: 'p1', app: DEST }),

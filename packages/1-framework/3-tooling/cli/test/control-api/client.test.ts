@@ -932,7 +932,7 @@ describe('ControlClient progress emission', () => {
     });
   });
 
-  describe('the Prisma space', () => {
+  describe('the Prisma contract space', () => {
     const prismaRow = {
       storageHash: 'prisma-head',
       profileHash: 'profile',

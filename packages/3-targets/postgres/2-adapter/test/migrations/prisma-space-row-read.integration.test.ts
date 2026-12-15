@@ -24,9 +24,9 @@ const refusedConfig = {
 };
 
 /**
- * A later major of Prisma may add to `prisma.signatures` and reshape or drop everything else of Prisma's own tables. Every release of Prisma 8 must still recognise the Prisma space's own row, so it reads that row through `space`, `core_hash`, `profile_hash` and `invariants` alone.
+ * A later major of Prisma may add to `prisma.signatures` and reshape or drop everything else of Prisma's own tables. Every release of Prisma 8 must still recognise the Prisma contract space's own row, so it reads that row through `space`, `core_hash`, `profile_hash` and `invariants` alone.
  */
-describe("reading the Prisma space's own row from a database a later release changed", {
+describe("reading the Prisma contract space's own row from a database a later release changed", {
   concurrent: false,
 }, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
