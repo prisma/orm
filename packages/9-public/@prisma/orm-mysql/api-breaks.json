@@ -2095,5 +2095,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "79bdb7fedd284f19",
     "reason": "The codec map in its type gains `mysql/decimal-bignumber@1`, the codec a bare `Decimal` now uses; calls to it do not change."
+  },
+  {
+    "path": "./control",
+    "export": "MysqlControlClientOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d067df439d630b83",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   }
 ]
