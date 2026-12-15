@@ -122,7 +122,7 @@ describe('MongoMigrationPlanner under a collection control policy', () => {
     },
   );
 
-  it.each(['external', 'observed'] as const)(
+  it.each(['external', 'observed', 'archived'] as const)(
     'does not create an absent %s collection',
     (control) => {
       const contract = contractOf({ users: { ...declared, control } });

@@ -61,4 +61,11 @@ describe('governingControlPolicy', () => {
       governingControlPolicy(undefined, undefined),
     ]).toEqual(['external', 'tolerated', 'managed']);
   });
+
+  it('keeps every object under a contract default this release does not know', () => {
+    expect([
+      governingControlPolicy({ explicitNodeControlPolicy: 'managed' }, 'archived'),
+      governingControlPolicy(undefined, 'archived'),
+    ]).toEqual(['archived', 'archived']);
+  });
 });
