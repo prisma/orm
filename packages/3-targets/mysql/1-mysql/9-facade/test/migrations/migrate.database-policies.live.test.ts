@@ -17,7 +17,12 @@ import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
 import { frameworkComponents, loadExampleContract } from '../example-contract';
-import { applyPrismaSpace, controlStack, createAdapter, EVERY_CLASS } from './planner-harness';
+import {
+  applyPrismaContractSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+} from './planner-harness';
 
 const MIGRATE_ONLY: DatabasePolicies = {
   change: ['migrate'],
@@ -51,7 +56,7 @@ async function withDriver<T>(
   const driver = await mysqlDriver.create(url);
   try {
     const family = sql.create(controlStack);
-    await applyPrismaSpace(driver, family);
+    await applyPrismaContractSpace(driver, family);
     return await fn(driver, family);
   } finally {
     await driver.close();

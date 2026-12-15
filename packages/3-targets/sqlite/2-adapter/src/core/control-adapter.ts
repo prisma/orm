@@ -13,12 +13,12 @@ import {
   checkSqlDefaultText,
   contractColumns,
   contractTableNames,
-  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,
   isUndeclaredOtherMigrationToolTable,
   type ReadColumnDefault,
   readColumnDefault,
-  unlessPrismaSpace,
+  unlessPrismaContractSpace,
 } from '@internal/family-sql/control';
 import {
   resolveIntrospectedColumnType,
@@ -36,7 +36,7 @@ import {
   type ContractSignatureInsert,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  isPrismaSpace,
+  isPrismaContractSpace,
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
@@ -97,7 +97,7 @@ import {
   ledgerReadShape,
   mergeInvariants,
   NOW,
-  PRISMA_SPACE_SIGNATURE_COLUMNS,
+  PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
   prismaTableHasColumns,
   signatures,
   tableExists,
@@ -258,15 +258,15 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Reads the signature of `space` from `prisma_signatures`. Probes `sqlite_master` first so a fresh database (no signatures table) returns `null` instead of a "no such table" error, and a database whose tables a release candidate of Prisma 8 left raises `CONTRACT.PRISMA_SPACE_BEHIND`.
+   * Reads the signature of `space` from `prisma_signatures`. Probes `sqlite_master` first so a fresh database (no signatures table) returns `null` instead of a "no such table" error, and a database whose tables a release candidate of Prisma 8 left raises `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`.
    */
   async readSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await this.readSignatureDiscriminated(driver, space);
-    if (result.kind === 'earlier-release')
-      throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+    if (result.kind === 'earlier-contract')
+      throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
     return result.kind === 'present' ? result.record : null;
   }
 
@@ -304,8 +304,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<DatabaseConfigRecord> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) {
-      if (await unlessPrismaSpace(undefined, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+      if (await unlessPrismaContractSpace(undefined, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
       }
       return { policies: undefined };
     }
@@ -331,8 +331,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      if (await unlessPrismaSpace(undefined, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+      if (await unlessPrismaContractSpace(undefined, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
       }
       return new Map();
     }
@@ -340,7 +340,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     const rawRows = await execute(
       lower,
       driver,
-      signatures.select(...PRISMA_SPACE_SIGNATURE_COLUMNS).build(),
+      signatures.select(...PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS).build(),
     );
     const rows = blindCast<
       ReadonlyArray<{ space: string } & Record<string, unknown>>,
@@ -384,8 +384,8 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<readonly LedgerEntryRecord[]> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
-      if (await unlessPrismaSpace(space, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+      if (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
       }
       return [];
     }
@@ -581,28 +581,28 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * A `prisma_signatures` that lacks a column the Prisma space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
+   * A `prisma_signatures` that lacks a column the Prisma contract space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
    */
   private async readSignatureResult(driver: SqlControlDriverInstance<'sqlite'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await unlessPrismaSpace(space, releaseCandidateMarkerExists(driver)))
-        ? { kind: 'earlier-release' as const }
+      return (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver)))
+        ? { kind: 'earlier-contract' as const }
         : { kind: 'no-table' as const };
     }
 
     if (
-      isPrismaSpace(space) &&
+      isPrismaContractSpace(space) &&
       !(await prismaTableHasColumns(
         driver,
         PRISMA_TABLE_NAMES.signatures,
-        PRISMA_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
+        PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
       ))
     ) {
       return { kind: 'absent' as const };
     }
 
-    const selected = isPrismaSpace(space)
+    const selected = isPrismaContractSpace(space)
       ? [signatures.core_hash, signatures.profile_hash, signatures.invariants]
       : [
           signatures.core_hash,

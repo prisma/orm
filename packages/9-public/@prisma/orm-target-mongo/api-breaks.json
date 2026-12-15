@@ -166,9 +166,9 @@
     "export": "MongoMigrationRunner",
     "test": "constructor",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationOperationClass, MigrationSubject, MismatchExplanation, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationOperationClass, MigrationSubject, MismatchExplanation, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies; MongoDB has no lock, so the runner reads the records again after its writes and reports `MIGRATION.CONCURRENT_CHANGE` when another process moved them, leaving the policies and signature it wrote. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`."
   },
   {
     "path": "./target",
@@ -184,9 +184,9 @@
     "export": "MongoMigrationRunner",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`."
   },
   {
     "path": "./target",
@@ -463,9 +463,9 @@
     "export": "mongoTargetDescriptor",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f5cb1b39f24e7650",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`."
   },
   {
     "path": "./target",
@@ -688,9 +688,9 @@
     "export": "MongoMigrationRunner",
     "test": "constructor",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationOperationClass, MigrationSubject, MismatchExplanation, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationOperationClass, MigrationSubject, MismatchExplanation, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies; MongoDB has no lock, so the runner reads the records again after its writes and reports `MIGRATION.CONCURRENT_CHANGE` when another process moved them, leaving the policies and signature it wrote. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`."
   },
   {
     "path": "./target/control",
@@ -706,9 +706,9 @@
     "export": "MongoMigrationRunner",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space. It uses `MongoMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`."
   },
   {
     "path": "./target/control",
@@ -895,9 +895,9 @@
     "export": "mongoTargetDescriptor",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
+    "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f5cb1b39f24e7650",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`."
   },
   {
     "path": "./target/control",
@@ -1129,18 +1129,18 @@
     "export": "MongoControlAdapterImpl",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b25f2a83cf77820a",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\"."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0a1447c1351e6a98",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps the contract signatures in `prisma_signatures` and the database's policies in `prisma_config`, so `signatureLocation` and `databaseConfigLocation` name them, both typed as text, as on the other targets. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./adapter/control",
     "export": "MongoControlAdapterImpl",
     "test": "value",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b25f2a83cf77820a",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. Its `databaseConfigLocation`, which messages quote, now reads \"the application space's contract signature in …\" where it read \"the application space's marker in …\"."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0a1447c1351e6a98",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps the contract signatures in `prisma_signatures` and the database's policies in `prisma_config`, so `signatureLocation` and `databaseConfigLocation` name them, both typed as text, as on the other targets. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./adapter",
@@ -1618,5 +1618,41 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ea3500724d17db0c",
     "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions` has a new required option, `spaceId`, the contract space the plan is for, as the framework's planner options already require: pass `'app'` for the application's."
   }
 ]

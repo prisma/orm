@@ -6,7 +6,7 @@ import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
 import {
   type MigrationPlanOperation,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
@@ -306,7 +306,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         'select space, core_hash from prisma.signatures order by space',
       );
       expect(signatures.rows.map((r) => r.space).sort()).toEqual(
-        [PRISMA_SPACE_ID, 'app', EXT_SPACE_ID].sort(),
+        [PRISMA_CONTRACT_SPACE_ID, 'app', EXT_SPACE_ID].sort(),
       );
       expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,

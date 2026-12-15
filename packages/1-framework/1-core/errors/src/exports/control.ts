@@ -17,7 +17,7 @@ export {
   errorMigrationCliUnknownFlag,
   errorMigrationPlanningFailed,
   errorOutputFormatMutex,
-  errorPrismaSpaceBehind,
+  errorPrismaContractSpaceBehind,
   errorQueryRunnerFactoryRequired,
   errorTargetMigrationNotSupported,
   errorUnexpected,

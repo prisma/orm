@@ -1,6 +1,6 @@
 import type {
-  ContractSignatureOperations,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import type {
   MigrationPlan,
@@ -255,24 +255,27 @@ describe('MongoMigrationRunner schema verification', () => {
   }
 
   function makeTrackingSignatureOps(): {
-    ops: ContractSignatureOperations;
+    ops: PrismaCollectionOperations;
     calls: ContractSignatureCallLog;
   } {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
-    const ops: ContractSignatureOperations = {
-      signatureLocation: '_prisma_migrations',
-      databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+    const ops: PrismaCollectionOperations = {
+      signatureLocation: 'prisma_signatures',
+      databaseConfigLocation: 'the collection prisma_config',
+      missingPrismaCollections: async () => [],
       readSignature: async () => null,
       readDatabaseConfig: async () => ({ policies: undefined }),
       initSignature: async () => {
         calls.initSignature++;
+        return true;
       },
       updateSignature: async () => {
         calls.updateSignature++;
         return true;
       },
-      writeLedgerEntry: async () => {
-        calls.writeLedgerEntry++;
+      recordDatabasePolicies: async () => true,
+      writeLedgerEntries: async (_space, _startedFrom, entries) => {
+        calls.writeLedgerEntry += entries.length;
       },
     };
     return { ops, calls };
@@ -294,7 +297,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      signatureOps: ops,
+      prismaCollectionOps: ops,
       introspectSchema: async () => driftIR,
     };
     return { runner: new MongoMigrationRunner(deps), calls };
@@ -328,7 +331,7 @@ describe('MongoMigrationRunner schema verification', () => {
 
   it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
     const { ops, calls } = makeTrackingSignatureOps();
-    const trackingReadSignature: ContractSignatureOperations = {
+    const trackingReadSignature: PrismaCollectionOperations = {
       ...ops,
       readSignature: async () => ({
         storageHash: 'dest',
@@ -353,7 +356,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      signatureOps: trackingReadSignature,
+      prismaCollectionOps: trackingReadSignature,
       introspectSchema: async () => {
         introspectCalls++;
         return driftIR;
@@ -411,22 +414,24 @@ describe('MongoMigrationRunner schema verification', () => {
 
 const LEDGER_TEST_SPACE_ID = 'ledger-test';
 
-type LedgerEntryPayload = Parameters<ContractSignatureOperations['writeLedgerEntry']>[1];
+type LedgerEntryPayload = Parameters<PrismaCollectionOperations['writeLedgerEntries']>[2][number];
 
 function makeLedgerHarness(): {
   runner: MongoMigrationRunner;
   ledgerEntries: LedgerEntryPayload[];
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
-  const signatureOps: ContractSignatureOperations = {
-    signatureLocation: '_prisma_migrations',
-    databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+  const prismaCollectionOps: PrismaCollectionOperations = {
+    signatureLocation: 'prisma_signatures',
+    databaseConfigLocation: 'the collection prisma_config',
+    missingPrismaCollections: async () => [],
     readSignature: async () => null,
     readDatabaseConfig: async () => ({ policies: undefined }),
-    initSignature: async () => {},
+    initSignature: async () => true,
     updateSignature: async () => true,
-    writeLedgerEntry: async (_space, entry) => {
-      ledgerEntries.push(entry);
+    recordDatabasePolicies: async () => true,
+    writeLedgerEntries: async (_space, _startedFrom, entries) => {
+      ledgerEntries.push(...entries);
     },
   };
   const deps: MongoRunnerDependencies = {
@@ -434,7 +439,7 @@ function makeLedgerHarness(): {
     adapter: new StubMongoAdapter(),
     driver: new StubMongoDriver(),
     executeDdl: async () => {},
-    signatureOps,
+    prismaCollectionOps,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return { runner: new MongoMigrationRunner(deps), ledgerEntries };
@@ -493,7 +498,6 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     });
     expect(ledgerEntries).toHaveLength(1);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `${EMPTY_CONTRACT_HASH}->${destHash}`,
       from: EMPTY_CONTRACT_HASH,
       to: destHash,
       migrationName: '001_single',
@@ -558,19 +562,16 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     expect(ledgerEntries).toHaveLength(3);
     expect(ledgerEntries.map((e) => e.migrationName)).toEqual(['001_a', '002_b', '003_c']);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `${EMPTY_CONTRACT_HASH}->${hashA}`,
       from: EMPTY_CONTRACT_HASH,
       to: hashA,
       migrationHash: 'mig-a',
     });
     expect(ledgerEntries[1]).toMatchObject({
-      edgeId: `${hashA}->${hashB}`,
       from: hashA,
       to: hashB,
       migrationHash: 'mig-b',
     });
     expect(ledgerEntries[2]).toMatchObject({
-      edgeId: `${hashB}->${destHash}`,
       from: hashB,
       to: destHash,
       migrationHash: 'mig-c',
@@ -641,7 +642,6 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     });
     expect(ledgerEntries).toHaveLength(1);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `->${destHash}`,
       from: '',
       to: destHash,
       migrationName: '',
@@ -1116,7 +1116,7 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
       executeDdl: async () => {
         throw ddlError;
       },
-      signatureOps: NOOP_SIGNATURE_OPS,
+      prismaCollectionOps: NOOP_SIGNATURE_OPS,
       introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
     });
     const plan = makePlan([createCollection('orders')]);

@@ -7,7 +7,7 @@ import sql from '@internal/family-sql/control';
 import {
   APP_SPACE_ID,
   createControlStack,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import {
   defineContract,
@@ -105,7 +105,7 @@ describe('family instance signSpaces on SQLite', () => {
       const signatures = await familyInstance.readAllSignatures({ driver });
       expect(
         [...signatures]
-          .filter(([space]) => space !== PRISMA_SPACE_ID)
+          .filter(([space]) => space !== PRISMA_CONTRACT_SPACE_ID)
           .map(([space, signature]) => [space, signature.storageHash]),
       ).toEqual([[APP_SPACE_ID, firstContract.storage.storageHash]]);
       expect(secondContract.storage.storageHash).not.toBe(firstContract.storage.storageHash);

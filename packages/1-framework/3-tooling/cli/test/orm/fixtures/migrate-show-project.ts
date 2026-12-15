@@ -34,7 +34,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      bringPrismaSpaceUpToDate: async () => undefined,
+      bringPrismaContractSpaceUpToDate: async () => undefined,
       readAllSignatures: mocks.readAllSignatures,
       readDatabaseConfig: mocks.readDatabaseConfig,
       readLedger: mocks.readLedger,

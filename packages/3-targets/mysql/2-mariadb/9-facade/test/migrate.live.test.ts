@@ -4,11 +4,11 @@ import mariadbDriver from '@internal/driver-mariadb/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
 import {
   createControlStack,
-  isPrismaSpace,
+  isPrismaContractSpace,
   type MigrationOperationPolicy,
   type MigrationPlan,
   type MigrationRunnerResult,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
@@ -61,7 +61,7 @@ const EVERY_CLASS: MigrationOperationPolicy = {
 };
 
 /** Brings the `_prisma` space up to date, as every command that changes the database does first, so Prisma's own tables exist before a test runs the runner directly. */
-async function applyPrismaSpace(
+async function applyPrismaContractSpace(
   driver: SqlControlDriverInstance<'mariadb'>,
   family: SqlControlFamilyInstance,
 ): Promise<void> {
@@ -69,7 +69,7 @@ async function applyPrismaSpace(
     throw new Error('The MariaDB target carries no _prisma space.');
   (
     await applyInstalledContractSpace({
-      spaceId: PRISMA_SPACE_ID,
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
       contractSpace: mariadb.contractSpace,
       driver,
       familyInstance: family,
@@ -88,7 +88,7 @@ async function withDriver<T>(
   });
   try {
     const family = sql.create(controlStack);
-    await applyPrismaSpace(driver, family);
+    await applyPrismaContractSpace(driver, family);
     return await fn(driver, family);
   } finally {
     await driver.close();
@@ -151,7 +151,7 @@ async function signatureHashes(
   const signatures = await family.readAllSignatures({ driver });
   return Object.fromEntries(
     [...signatures]
-      .filter(([space]) => !isPrismaSpace(space))
+      .filter(([space]) => !isPrismaContractSpace(space))
       .map(([space, signature]) => [space, signature.storageHash]),
   );
 }

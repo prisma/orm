@@ -1,4 +1,4 @@
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   controlAdapter,
@@ -24,9 +24,9 @@ const refusedConfig = {
 };
 
 /**
- * A later major of Prisma may add to `prisma.signatures` and reshape or drop everything else of Prisma's own tables. Every release of Prisma 8 must still recognise the Prisma space's own row, so it reads that row through `space`, `core_hash`, `profile_hash` and `invariants` alone.
+ * A later major of Prisma may add to `prisma.signatures` and reshape or drop everything else of Prisma's own tables. Every release of Prisma 8 must still recognise the Prisma contract space's own row, so it reads that row through `space`, `core_hash`, `profile_hash` and `invariants` alone.
  */
-describe("reading the Prisma space's own row from a database a later release changed", {
+describe("reading the Prisma contract space's own row from a database a later release changed", {
   concurrent: false,
 }, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -54,7 +54,7 @@ describe("reading the Prisma space's own row from a database a later release cha
   }, testTimeout);
 
   it('finds the row by itself', { timeout: testTimeout }, async () => {
-    const record = await controlAdapter.readSignature(driver, PRISMA_SPACE_ID);
+    const record = await controlAdapter.readSignature(driver, PRISMA_CONTRACT_SPACE_ID);
 
     expect(record).toMatchObject({ storageHash: headHash, invariants: [] });
   });
@@ -66,10 +66,10 @@ describe("reading the Prisma space's own row from a database a later release cha
 
     expect({
       spaces: [...signatures.keys()].sort(),
-      prisma: signatures.get(PRISMA_SPACE_ID)?.storageHash,
+      prisma: signatures.get(PRISMA_CONTRACT_SPACE_ID)?.storageHash,
       config: await controlAdapter.readDatabaseConfig(driver),
     }).toEqual({
-      spaces: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(),
+      spaces: [PRISMA_CONTRACT_SPACE_ID, APP_SPACE_ID].sort(),
       prisma: headHash,
       config: { policies: undefined },
     });
@@ -112,7 +112,7 @@ describe('reading the policies as a role that may read prisma.signatures and not
       config: await outcome(() => controlAdapter.readDatabaseConfig(driver)),
     }).toEqual({
       app: 'app-hash',
-      all: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(),
+      all: [PRISMA_CONTRACT_SPACE_ID, APP_SPACE_ID].sort(),
       config: refusedConfig,
     });
   });
@@ -214,7 +214,7 @@ describe("reading the signature as a role with no privilege on a release candida
     timeout: testTimeout,
   }, async () => {
     expect(await outcome(() => controlAdapter.readSignature(driver, APP_SPACE_ID))).toEqual({
-      failed: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      failed: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       fix: expect.any(String),
     });
   });

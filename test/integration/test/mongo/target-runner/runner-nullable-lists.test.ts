@@ -18,6 +18,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const schema = `
   type Entry {
@@ -68,6 +69,7 @@ beforeAll(async () => {
   }
   const contract = interpreted.value as unknown as MongoContract;
   const planned = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema: new MongoSchemaIR([], { fromDatabase: false }),
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -87,6 +89,7 @@ beforeAll(async () => {
   client = new MongoClient(replSet.getUri());
   await client.connect();
   db = client.db('runner_nullable_lists_test');
+  await createPrismaCollections(db);
   const runner = new MongoMigrationRunner(
     new MongoControlAdapterImpl().createRunnerDependencies(new MongoControlDriver(db, client)),
   );

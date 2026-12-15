@@ -103,7 +103,7 @@ describe("PostgresMigrationRunner on a database without Prisma's own tables", {
       message:
         "Prisma's own tables are missing from this database: prisma.signatures, prisma.config, prisma.ledger and prisma.contract do not exist.",
       why: expect.stringContaining(
-        'call bringPrismaSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces',
+        'call bringPrismaContractSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces',
       ),
       failingSpace: APP_SPACE_ID,
       ran: false,
@@ -122,15 +122,15 @@ describe("PostgresMigrationRunner on a database without Prisma's own tables", {
     });
   });
 
-  it('fails before any operation on a database a release candidate set up', {
+  it('reports the Prisma contract space as behind, before any operation, on a database a release candidate set up', {
     timeout: testTimeout,
   }, async () => {
     for (const statement of releaseCandidatePrismaTables) await driver.query(statement);
 
-    const result = await runAppPlan();
+    const error = await runAppPlan().catch((thrown: unknown) => thrown);
 
-    expect({ code: result.assertNotOk().code, ran: await ranTableExists() }).toEqual({
-      code: 'MIGRATION.PRISMA_TABLES_MISSING',
+    expect({ code: Object(error).code, ran: await ranTableExists() }).toEqual({
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       ran: false,
     });
   });

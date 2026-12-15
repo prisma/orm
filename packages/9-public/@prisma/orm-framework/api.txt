@@ -871,7 +871,7 @@
 ./components/control: const DATA_LOSS_LEVELS: readonly ["data-loss-forbidden", "data-loss-with-consent", "data-loss-permitted"]
 ./components/control: const DATA_PROTECTION_KEYS: readonly ["dataLoss", "accessWidening"]
 ./components/control: const DEFAULT_DATABASE_POLICIES: DatabasePolicies
-./components/control: const PRISMA_SPACE_ID: "_prisma"
+./components/control: const PRISMA_CONTRACT_SPACE_ID: "_prisma"
 ./components/control: const VERIFY_CODE_SCHEMA_FAILURE = "CONTRACT.SCHEMA_VERIFICATION_FAILED"
 ./components/control: const VERIFY_CODE_SIGNATURE_MISMATCH = "CONTRACT.SIGNATURE_MISMATCH"
 ./components/control: const VERIFY_CODE_SIGNATURE_MISSING = "CONTRACT.SIGNATURE_MISSING"
@@ -907,7 +907,7 @@
 ./components/control: function hasPslContractInfer<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & PslContractInferCapable<TSchemaIR>
 ./components/control: function hasSchemaSubjectClassifier<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & SchemaSubjectClassifierCapable
 ./components/control: function hasSchemaView<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & SchemaViewCapable<TSchemaIR>
-./components/control: function isPrismaSpace(spaceId: string): spaceId is typeof PRISMA_SPACE_ID
+./components/control: function isPrismaContractSpace(spaceId: string): spaceId is typeof PRISMA_CONTRACT_SPACE_ID
 ./components/control: function isRenameStatement(statement: ResolvedMigrationStatement): statement is ResolvedRenameStatement
 ./components/control: function isStorageHashHex(storageHash: string): boolean
 ./components/control: function issueLabel(issue: SchemaDiffIssue): string
@@ -1936,7 +1936,7 @@
 ./components: const EMPTY_GENERATOR_FUNCTIONS: GeneratorFunctionRegistry
 ./components: const INT32_RANGE: IntegerRange
 ./components: const INT64_RANGE: BigIntRange
-./components: const PRISMA_SPACE_ID: "_prisma"
+./components: const PRISMA_CONTRACT_SPACE_ID: "_prisma"
 ./components: const RelationKeys: unique symbol
 ./components: const SAFE_INTEGER_BIGINT_RANGE: BigIntRange
 ./components: const SAFE_INTEGER_RANGE: IntegerRange
@@ -2073,7 +2073,7 @@
 ./components: function isNoInputAggregateDescriptor(descriptor: AggregateDescriptor): descriptor is NoInputAggregateDescriptor
 ./components: function isNonFiniteText(text: string): boolean
 ./components: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
-./components: function isPrismaSpace(spaceId: string): spaceId is typeof PRISMA_SPACE_ID
+./components: function isPrismaContractSpace(spaceId: string): spaceId is typeof PRISMA_CONTRACT_SPACE_ID
 ./components: function isRenameStatement(statement: ResolvedMigrationStatement): statement is ResolvedRenameStatement
 ./components: function isRuntimeError(error: unknown): error is RuntimeErrorEnvelope
 ./components: function isStorageHashHex(storageHash: string): boolean
@@ -4212,7 +4212,7 @@
 ./errors/control: function errorMigrationCliUnknownFlag(options: { readonly flag: string; readonly knownFlags: readonly string[]; }): CliStructuredError
 ./errors/control: function errorMigrationPlanningFailed(options: { readonly conflicts: readonly CliErrorConflict[]; readonly why?: string; }): CliStructuredError & { readonly why: string; }
 ./errors/control: function errorOutputFormatMutex(): CliStructuredError
-./errors/control: function errorPrismaSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; readonly situation: 'missingRow' | 'olderContract' | 'releaseCandidateSchema'; }; }): CliStructuredError
+./errors/control: function errorPrismaContractSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; }; }): CliStructuredError
 ./errors/control: function errorQueryRunnerFactoryRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors/control: function errorTargetMigrationNotSupported(options?: { readonly why?: string; }): CliStructuredError
 ./errors/control: function errorUnexpected(message: string, options?: { readonly why?: string; readonly fix?: string; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
@@ -4296,7 +4296,7 @@
 ./errors: function errorMigrationPlanningFailed(options: { readonly conflicts: readonly CliErrorConflict[]; readonly why?: string; }): CliStructuredError & { readonly why: string; }
 ./errors: function errorMigrationTargetMismatch(options: { readonly migrationTargetId: string; readonly configTargetId: string; }): CliStructuredError
 ./errors: function errorOutputFormatMutex(): CliStructuredError
-./errors: function errorPrismaSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; readonly situation: 'missingRow' | 'olderContract' | 'releaseCandidateSchema'; }; }): CliStructuredError
+./errors: function errorPrismaContractSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; }; }): CliStructuredError
 ./errors: function errorQueryRunnerFactoryRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorSignatureMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError

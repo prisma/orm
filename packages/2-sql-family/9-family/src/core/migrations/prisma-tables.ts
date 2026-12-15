@@ -1,5 +1,8 @@
-import { CliStructuredError, errorPrismaSpaceBehind } from '@internal/errors/control';
-import { isPrismaSpace, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { CliStructuredError, errorPrismaContractSpaceBehind } from '@internal/errors/control';
+import {
+  isPrismaContractSpace,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 
 /** Where a SQL target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them, each as messages name it, such as ``the schema `prisma` ``. */
 export interface PrismaTablesLocations {
@@ -9,7 +12,7 @@ export interface PrismaTablesLocations {
 
 /** Why a space cannot be applied or signed before Prisma's own tables exist, as a SQL target's runner and sign path say it. */
 export function prismaTablesMissingWhy(locations: PrismaTablesLocations): string {
-  return `The tables are created, or moved from ${locations.releaseCandidateLocation} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
+  return `The tables are created, or moved from ${locations.releaseCandidateLocation} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaContractSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
 }
 
 /** The summary of a failure that names the missing tables, each as the target writes its name. */
@@ -24,21 +27,21 @@ export function prismaTablesMissingSummary(missing: readonly string[]): string {
 /**
  * What `read` finds, or `undefined` without running it when the read is for the `_prisma` space. A target asks this way about Prisma's own tables in the form an earlier release left them: no earlier release wrote the `_prisma` space's row or ledger, and the space's first migration reads them to find it has not run yet.
  */
-export async function unlessPrismaSpace<Found>(
+export async function unlessPrismaContractSpace<Found>(
   space: string | undefined,
   read: () => Promise<Found>,
 ): Promise<Found | undefined> {
-  if (space !== undefined && isPrismaSpace(space)) return undefined;
+  if (space !== undefined && isPrismaContractSpace(space)) return undefined;
   return read();
 }
 
-/** The records are in a release candidate's tables, which `locations.releaseCandidateLocation` names. */
-export function errorPrismaTablesFromEarlierRelease(
+/** The records are still where the Prisma contract space's earlier contract, the release candidates', kept them, which `locations.releaseCandidateLocation` names. */
+export function errorPrismaTablesAtEarlierContract(
   locations: PrismaTablesLocations,
 ): CliStructuredError {
-  return errorPrismaSpaceBehind({
-    why: `They are in ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them. This release keeps them in ${locations.location}, so it cannot read which contract the database matches until they are brought up to date.`,
-    meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+  return errorPrismaContractSpaceBehind({
+    why: `The database still has ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in ${locations.location}. Until it has, this release cannot read which contract the database matches.`,
+    meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
   });
 }
 
@@ -53,7 +56,7 @@ export function errorPrismaTablesMissing(options: {
     prismaTablesMissingSummary(options.missing),
     {
       why: prismaTablesMissingWhy(options.locations),
-      fix: "Run `{bin} db sign`, `{bin} db migrate`, `{bin} db init` or `{bin} db update`, which bring Prisma's own tables up to date first, or call bringPrismaSpaceUpToDate on the control client before signing.",
+      fix: "Run `{bin} db sign`, `{bin} db migrate`, `{bin} db init` or `{bin} db update`, which bring Prisma's own tables up to date first, or call bringPrismaContractSpaceUpToDate on the control client before signing.",
       meta: { signatureLocation: options.signatureLocation },
     },
   );

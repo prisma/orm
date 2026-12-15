@@ -36,6 +36,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { dirname, join } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const mongoStack = createControlStack({
@@ -84,6 +85,7 @@ beforeEach(async () => {
   for (const collection of await db.listCollections().toArray()) {
     await db.dropCollection(collection['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 function contractWith(
@@ -110,6 +112,7 @@ function contractWith(
 
 function plan(contract: MongoContract, origin: MongoSchemaIR): MigrationPlan {
   const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

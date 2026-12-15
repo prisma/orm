@@ -43,6 +43,7 @@ import {
   frameworkComponents as sqliteFrameworkComponents,
   sqliteTargetDescriptor,
 } from '../../../../packages/3-targets/sqlite/2-adapter/test/migrations/fixtures/runner-fixtures';
+import { createPrismaCollections } from '../mongo/prisma-collections';
 import { createPrismaTables } from '../postgres-bootstrap';
 
 const controlAdapter = new MongoControlAdapterImpl();
@@ -195,6 +196,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
     for (const col of collections) {
       await mongoDb.dropCollection(col['name'] as string);
     }
+    await createPrismaCollections(mongoDb);
   }, timeouts.databaseOperation);
 
   afterEach(async () => {

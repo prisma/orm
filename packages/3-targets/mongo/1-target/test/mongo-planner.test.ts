@@ -112,6 +112,7 @@ function planSuccess(
   policy = ALL_CLASSES_POLICY,
 ) {
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema,
     policy,
@@ -360,6 +361,7 @@ describe('MongoMigrationPlanner', () => {
       const contract = makeContract({ users: {} });
       const origin = irWithCollection('users', [ascIndex('email')]);
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -396,6 +398,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -422,6 +425,7 @@ describe('MongoMigrationPlanner', () => {
       });
       const origin = irWithCollection('users', []);
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -1690,6 +1694,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1714,6 +1719,7 @@ describe('MongoMigrationPlanner', () => {
         fromDatabase: false,
       });
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1742,6 +1748,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1774,6 +1781,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1807,6 +1815,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1833,6 +1842,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1867,6 +1877,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1889,6 +1900,7 @@ describe('MongoMigrationPlanner', () => {
         },
       });
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: { allowedOperationClasses: [] },
@@ -2255,6 +2267,7 @@ describe('MongoMigrationPlanner', () => {
       const contract = makeContract({}, 'destination-only');
       const fromContract = makeContract({}, 'from-only');
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: ALL_CLASSES_POLICY,
@@ -2272,6 +2285,7 @@ describe('MongoMigrationPlanner', () => {
     it('is null when fromContract is null', () => {
       const contract = makeContract({});
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: ALL_CLASSES_POLICY,

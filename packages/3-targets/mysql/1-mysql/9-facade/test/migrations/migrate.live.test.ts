@@ -4,7 +4,7 @@ import mysqlDriver from '@internal/driver-mysql/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
 import { createMigrationPlan } from '@internal/family-sql/test';
 import {
-  isPrismaSpace,
+  isPrismaContractSpace,
   type MigrationPlan,
   type MigrationRunnerResult,
 } from '@internal/framework-components/control';
@@ -32,7 +32,7 @@ import {
   contractWithUnindexedForeignKey,
 } from './contracts';
 import {
-  applyPrismaSpace,
+  applyPrismaContractSpace,
   controlStack,
   createAdapter,
   EVERY_CLASS,
@@ -83,7 +83,7 @@ async function withDriver<T>(
   const driver = await mysqlDriver.create(url);
   try {
     const family = sql.create(controlStack);
-    await applyPrismaSpace(driver, family);
+    await applyPrismaContractSpace(driver, family);
     return await fn(driver, family);
   } finally {
     await driver.close();
@@ -170,7 +170,7 @@ async function signatureHashes(family: SqlControlFamilyInstance, driver: MysqlCo
   const signatures = await family.readAllSignatures({ driver });
   return Object.fromEntries(
     [...signatures]
-      .filter(([space]) => !isPrismaSpace(space))
+      .filter(([space]) => !isPrismaContractSpace(space))
       .map(([space, signature]) => [space, signature.storageHash]),
   );
 }

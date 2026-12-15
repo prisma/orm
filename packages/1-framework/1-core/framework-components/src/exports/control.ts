@@ -121,7 +121,11 @@ export type {
   ContractSpaceHeadRef,
   MigrationPackage,
 } from '../control/control-spaces';
-export { APP_SPACE_ID, isPrismaSpace, PRISMA_SPACE_ID } from '../control/control-spaces';
+export {
+  APP_SPACE_ID,
+  isPrismaContractSpace,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '../control/control-spaces';
 export type {
   AssembledAuthoringContributions,
   ControlStack,

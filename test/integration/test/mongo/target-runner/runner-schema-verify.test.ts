@@ -15,6 +15,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -42,6 +43,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 function makeContract(
@@ -87,6 +89,7 @@ function planForContract(
 ): MigrationPlan {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -149,10 +152,7 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
     const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(signature?.storageHash).toBe('dest');
 
-    const ledgerEntries = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .toArray();
+    const ledgerEntries = await db.collection('prisma_ledger').find({}).toArray();
     expect(ledgerEntries).toHaveLength(1);
 
     const liveIndexes = await db.collection('users').listIndexes().toArray();
@@ -200,10 +200,7 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
     );
     expect(signatureAfterFailure).toBeNull();
 
-    const ledgerAfterFailure = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .toArray();
+    const ledgerAfterFailure = await db.collection('prisma_ledger').find({}).toArray();
     expect(ledgerAfterFailure).toHaveLength(0);
 
     await db.collection('users').dropIndex('legacy_field_1');
@@ -227,10 +224,7 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
     );
     expect(signatureAfterRecovery?.storageHash).toBe('dest');
 
-    const ledgerAfterRecovery = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .toArray();
+    const ledgerAfterRecovery = await db.collection('prisma_ledger').find({}).toArray();
     expect(ledgerAfterRecovery).toHaveLength(1);
   });
 
@@ -260,10 +254,7 @@ describe('MongoMigrationRunner schema verification (integration)', () => {
     const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
     expect(signature?.storageHash).toBe('dest');
 
-    const ledgerEntries = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .toArray();
+    const ledgerEntries = await db.collection('prisma_ledger').find({}).toArray();
     expect(ledgerEntries).toHaveLength(1);
 
     const liveIndexes = await db.collection('users').listIndexes().toArray();

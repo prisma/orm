@@ -6,7 +6,7 @@ export interface ContractSignatureDestination {
   readonly profileHash: string;
   /** Written verbatim when supplied, merged with the stored ones by an update; left as stored when omitted. */
   readonly invariants?: readonly string[];
-  /** The database's policies, recorded in its config when supplied: written with the application space's signature, in the same write where the database has no transaction around it. Only the application space's signature carries them. */
+  /** The database's policies, recorded in its config when supplied, when the application space's signature is written. Only the application space's signature carries them. */
   readonly databasePolicies?: DatabasePolicies;
 }
 

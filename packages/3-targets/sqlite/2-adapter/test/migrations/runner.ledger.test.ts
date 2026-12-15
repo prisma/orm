@@ -1,6 +1,6 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
@@ -493,7 +493,7 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
 
     const all = await ledgerAdapter.readLedger(driver);
     expect(all.map((entry) => entry.space)).toEqual([
-      PRISMA_SPACE_ID,
+      PRISMA_CONTRACT_SPACE_ID,
       LEDGER_TEST_SPACE_ID,
       'audit',
     ]);

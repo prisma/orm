@@ -23,7 +23,7 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
-  isPrismaSpace,
+  isPrismaContractSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
@@ -867,7 +867,7 @@ function detectOrphanSignatures(
       row !== null &&
       row !== undefined &&
       !aggregateSpaceIds.has(spaceId) &&
-      !isPrismaSpace(spaceId)
+      !isPrismaContractSpace(spaceId)
     ) {
       orphans.push(spaceId);
     }
