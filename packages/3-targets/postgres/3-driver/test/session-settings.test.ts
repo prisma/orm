@@ -225,3 +225,30 @@ describe('a client of a pool made by createPgPool', () => {
     await pool.end();
   });
 });
+
+describe('the password of a connection given a connection string', () => {
+  const token = async () => 'token';
+
+  it.each([
+    ['string', 'secret'],
+    ['function', token],
+  ])('is the %s password the config gives when the url has none', (_kind, password) => {
+    expect(
+      pgConnectionConfig({ connectionString: 'postgres://app@db.example.com/app', password }, {})
+        .password,
+    ).toBe(password);
+  });
+
+  it('is the password of the url when the config gives none', () => {
+    expect(
+      pgConnectionConfig({ connectionString: 'postgres://app:from-url@db.example.com/app' }, {})
+        .password,
+    ).toBe('from-url');
+  });
+
+  it('is the empty password pg reads from a url without one when the config gives none', () => {
+    expect(
+      pgConnectionConfig({ connectionString: 'postgres://app@db.example.com/app' }, {}).password,
+    ).toBe('');
+  });
+});

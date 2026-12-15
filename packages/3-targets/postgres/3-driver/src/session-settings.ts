@@ -43,7 +43,9 @@ export function pgConnectionConfig(
     const parsed = parse(connectionString);
     for (const setting of CONNECTION_SETTINGS) {
       const value: unknown = Reflect.get(parsed, setting);
-      if (value !== undefined) Object.assign(merged, { [setting]: value });
+      const keepsGivenPassword =
+        setting === 'password' && value === '' && rest.password !== undefined;
+      if (value !== undefined && !keepsGivenPassword) Object.assign(merged, { [setting]: value });
     }
   }
   const startup = startupOptions(sessionSettings);
