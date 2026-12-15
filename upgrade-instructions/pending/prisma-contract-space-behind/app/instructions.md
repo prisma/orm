@@ -14,16 +14,16 @@ changes:
       glob: "**/*"
       matches:
         - '"situation":"releaseCandidateSchema"'
+        - 'db verify --signature-only --json'
   - id: prisma-contract-space-names
     summary: |
-      Names that said "Prisma space" now say "Prisma contract space". From `@prisma/orm-framework`: `PRISMA_SPACE_ID` is `PRISMA_CONTRACT_SPACE_ID` (still `'_prisma'`) and `isPrismaSpace` is `isPrismaContractSpace`. From `@prisma/orm-toolchain`'s control client: `bringPrismaSpaceUpToDate` is `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` is `PrismaContractSpaceListener`, `onPrismaSpaceApplied` is `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is `prismaContractSpace`. On MongoDB, `ContractSignatureOperations` from `@prisma/orm-family-mongo` is `PrismaCollectionOperations`, `MongoRunnerDependencies.signatureOps` is `prismaCollectionOps`, `MongoMigrationPlanner.plan` has a new required option, `spaceId`, and from `@prisma/orm-family-sql`, `errorPrismaTablesFromEarlierRelease` is `errorPrismaTablesAtEarlierContract` and the signature read's kind `'earlier-release'` is `'earlier-contract'`.
+      Names that said "Prisma space" now say "Prisma contract space". From `@prisma/orm-framework`: `PRISMA_SPACE_ID` is `PRISMA_CONTRACT_SPACE_ID` (still `'_prisma'`) and `isPrismaSpace` is `isPrismaContractSpace`. From `@prisma/orm-toolchain`'s control client: `bringPrismaSpaceUpToDate` is `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` is `PrismaContractSpaceListener`, `onPrismaSpaceApplied` is `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is `prismaContractSpace`. On MongoDB, `ContractSignatureOperations` from `@prisma/orm-family-mongo` is `PrismaCollectionOperations`, `MongoRunnerDependencies.signatureOps` is `prismaCollectionOps`, `MongoMigrationPlanner.plan` has a new required option, `spaceId`, and from `@prisma/orm-family-sql`, the signature read's kind `'earlier-release'` is `'earlier-contract'`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - '(?<![\w$])(?:PRISMA_SPACE_ID|isPrismaSpace|bringPrismaSpaceUpToDate|PrismaSpaceListener|onPrismaSpaceApplied|ContractSignatureOperations|signatureOps)(?![\w$])'
         - '(?<![\w$])prismaSpace\s*:'
         - 'MongoMigrationPlanner'
-        - '(?<![\w$])errorPrismaTablesFromEarlierRelease(?![\w$])'
         - 'earlier-release'
 ---
 
@@ -76,7 +76,6 @@ Rename each name below where the project imports or uses it, outside `node_modul
 | `prismaSpace` (option of `executeDbVerify`) | `prismaContractSpace` | `@prisma/orm-toolchain/cli/control-api` |
 | `ContractSignatureOperations` | `PrismaCollectionOperations` | `@prisma/orm-family-mongo/family`, `@prisma/orm-family-mongo/family/control-adapter` |
 | `signatureOps` (property of `MongoRunnerDependencies`) | `prismaCollectionOps` | the same paths |
-| `errorPrismaTablesFromEarlierRelease` | `errorPrismaTablesAtEarlierContract` | `@prisma/orm-family-sql/family/control` |
 | `'earlier-release'` (a `kind` of `ContractSignatureReadResult`) | `'earlier-contract'` | `@prisma/orm-family-sql/relational-core` and `/relational-core/ast` |
 
 `'_prisma'`, the space's id, does not change. Code that calls `MongoMigrationPlanner`'s `plan` must pass its new required option `spaceId`, the contract space the plan is for: `'app'` for the application's, which is what it planned for when `spaceId` was left out.
