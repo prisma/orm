@@ -10,13 +10,16 @@ changes:
       - Name all four policies (`managed`, `tolerated`, `external`, `observed`) in their own cases before the `default` branch; the compiler cannot check that you handled every one.
 
       ```ts
-      switch (table.control) {
+      import { effectiveControlPolicy } from '@prisma/orm-framework/contract';
+
+      const policy = effectiveControlPolicy(table.control, contract.defaultControlPolicy);
+      switch (policy) {
         case 'managed': /* … */ break;
         case 'tolerated': /* … */ break;
         case 'external': /* … */ break;
         case 'observed': /* … */ break;
         default:
-          throw new Error(`Unknown control policy ${table.control}; change nothing.`);
+          throw new Error(`Unknown control policy ${policy}; change nothing.`);
       }
       ```
 
