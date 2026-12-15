@@ -1,15 +1,18 @@
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
+import { SqlQueryError } from '@internal/sql-errors';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { expectNoSignatureOrLedgerWrites } from '../utils/dbAssertions';
 import {
   contract,
+  controlAdapter,
   createDriver,
   createFailingPlan,
   createMigrationPlan,
   createPrismaTables,
   createTestDatabase,
+  emptySchema,
   familyInstance,
   frameworkComponents,
   type PostgresControlDriver,
@@ -405,6 +408,201 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       await expectNoSignatureOrLedgerWrites(driver!);
 
       // Verify table was not created (rolled back)
+      const tableRow = await driver!.query<{ exists: boolean }>(
+        `select to_regclass('public."user"') is not null as exists`,
+      );
+      expect(tableRow.rows[0]?.exists).toBe(false);
+    });
+
+    it('describes PostgreSQL lock errors clearly', {
+      timeout: testTimeout,
+    }, async () => {
+      const runner = postgresTargetDescriptor.createRunner(familyInstance);
+      const queryErrorDriver: PostgresControlDriver = Object.create(driver!, {
+        query: {
+          value: async (sql: string, params?: readonly unknown[]) => {
+            if (sql.toLowerCase().includes('alter table') && sql.includes('lock_timeout_test')) {
+              throw new SqlQueryError('canceling statement due to lock timeout', {
+                sqlState: '55P03',
+              });
+            }
+            return driver!.query(sql, params);
+          },
+        },
+      });
+
+      const plan = createMigrationPlan<PostgresPlanTargetDetails>({
+        targetId: 'postgres',
+        spaceId: APP_SPACE_ID,
+        origin: null,
+        destination: toPlanContractInfo(contract),
+        operations: [
+          {
+            id: 'table.lock_timeout_test',
+            label: 'Add a column while the table is locked',
+            summary: 'Test lock error handling',
+            operationClass: 'additive',
+            target: {
+              id: 'postgres',
+              details: {
+                schema: 'public',
+                objectType: 'table',
+                name: 'lock_timeout_test',
+              },
+            },
+            precheck: [],
+            execute: [
+              {
+                description: 'add column while lock is held',
+                sql: 'ALTER TABLE public."lock_timeout_test" ADD COLUMN added text',
+              },
+            ],
+            postcheck: [],
+          },
+        ],
+        providedInvariants: [],
+      });
+
+      const result = await runner.execute({
+        driver: queryErrorDriver,
+        perSpaceOptions: [
+          {
+            space: APP_SPACE_ID,
+            plan,
+            migrationEdges: synthEdges(plan),
+            driver: queryErrorDriver,
+            destinationContract: contract,
+            policy: INIT_ADDITIVE_POLICY,
+            frameworkComponents,
+          },
+        ],
+      });
+
+      expect(result.ok).toBe(false);
+      const failure = result.assertNotOk();
+      expect(failure.code).toBe('MIGRATION.LOCK_TIMEOUT');
+      expect(failure.meta).toMatchObject({
+        operationId: 'table.lock_timeout_test',
+        stepDescription: 'add column while lock is held',
+        sqlState: '55P03',
+        table: 'lock_timeout_test',
+      });
+      expect(failure.message).toMatch(/could not acquire a PostgreSQL lock/i);
+      await expectNoSignatureOrLedgerWrites(driver!);
+    });
+
+    it('normalizes a lock timeout raised by a precheck', { timeout: testTimeout }, async () => {
+      const runner = postgresTargetDescriptor.createRunner(familyInstance);
+      const queryErrorDriver: PostgresControlDriver = Object.create(driver!, {
+        query: {
+          value: async (sql: string, params?: readonly unknown[]) => {
+            if (sql === 'SELECT lock_timeout_precheck') {
+              throw new SqlQueryError('canceling statement due to lock timeout', {
+                sqlState: '55P03',
+              });
+            }
+            return driver!.query(sql, params);
+          },
+        },
+      });
+      const plan = createMigrationPlan<PostgresPlanTargetDetails>({
+        targetId: 'postgres',
+        spaceId: APP_SPACE_ID,
+        origin: null,
+        destination: toPlanContractInfo(contract),
+        operations: [
+          {
+            id: 'table.lock_timeout_precheck',
+            label: 'Check before adding a column',
+            summary: 'Test lock timeout handling for a precheck',
+            operationClass: 'additive',
+            target: {
+              id: 'postgres',
+              details: {
+                schema: 'public',
+                objectType: 'table',
+                name: 'lock_timeout_test',
+              },
+            },
+            precheck: [
+              { description: 'run lock timeout precheck', sql: 'SELECT lock_timeout_precheck' },
+            ],
+            execute: [],
+            postcheck: [],
+          },
+        ],
+        providedInvariants: [],
+      });
+
+      const result = await runner.execute({
+        driver: queryErrorDriver,
+        perSpaceOptions: [
+          {
+            space: APP_SPACE_ID,
+            plan,
+            migrationEdges: synthEdges(plan),
+            driver: queryErrorDriver,
+            destinationContract: contract,
+            policy: INIT_ADDITIVE_POLICY,
+            frameworkComponents,
+          },
+        ],
+      });
+
+      expect(result.ok).toBe(false);
+      const failure = result.assertNotOk();
+      expect(failure.code).toBe('MIGRATION.LOCK_TIMEOUT');
+      expect(failure.meta).toMatchObject({ sqlState: '55P03', databaseUnchanged: true });
+      expect(failure.why).toMatch(/retry the migration/i);
+    });
+
+    it('normalizes a lock timeout raised by COMMIT', { timeout: testTimeout }, async () => {
+      const commitErrorDriver: PostgresControlDriver = Object.create(driver!, {
+        query: {
+          value: async (sql: string, params?: readonly unknown[]) => {
+            if (sql === 'COMMIT') {
+              throw new SqlQueryError('canceling statement due to lock timeout', {
+                sqlState: '55P03',
+              });
+            }
+            return driver!.query(sql, params);
+          },
+        },
+      });
+      const planResult = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
+        contract,
+        schema: emptySchema,
+        policy: INIT_ADDITIVE_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      if (planResult.kind !== 'success') throw new Error('expected planner success');
+
+      const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
+        driver: commitErrorDriver,
+        perSpaceOptions: [
+          {
+            space: APP_SPACE_ID,
+            plan: planResult.plan,
+            migrationEdges: synthEdges(planResult.plan),
+            driver: commitErrorDriver,
+            destinationContract: contract,
+            policy: INIT_ADDITIVE_POLICY,
+            frameworkComponents,
+          },
+        ],
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.assertNotOk()).toMatchObject({
+        code: 'MIGRATION.LOCK_TIMEOUT',
+        meta: { sqlState: '55P03' },
+      });
+      await expectNoSignatureOrLedgerWrites(driver!);
       const tableRow = await driver!.query<{ exists: boolean }>(
         `select to_regclass('public."user"') is not null as exists`,
       );

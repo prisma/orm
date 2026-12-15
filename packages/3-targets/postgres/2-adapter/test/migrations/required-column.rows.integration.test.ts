@@ -6,6 +6,7 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
+import { SqlQueryError } from '@internal/sql-errors';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -236,4 +237,46 @@ describe('a Postgres column that becomes required while rows have no value', {
       ]),
     );
   });
+
+  it.each(['55P03', '42P01'])(
+    'classifies secondary required-column count errors: %s',
+    {
+      timeout: testTimeout,
+    },
+    async (sqlState) => {
+      await seeded([null, 'a']);
+      const twoNewColumns = itemContract(
+        { id: int4, note: text, code: text, slug: text },
+        'd'.repeat(64),
+        ['code', 'slug'],
+      );
+      const underlyingDriver = driver!;
+      let countAttempts = 0;
+
+      driver = Object.create(underlyingDriver, {
+        query: {
+          value: async (sql: string, params?: readonly unknown[]) => {
+            if (sql.startsWith('SELECT COUNT(*)::int AS rows FROM ')) {
+              countAttempts += 1;
+              if (countAttempts === 2) {
+                throw new SqlQueryError('injected secondary count error', { sqlState });
+              }
+            }
+            return underlyingDriver.query(sql, params);
+          },
+        },
+      });
+
+      const result = await planFrom(twoNewColumns);
+      expect(countAttempts).toBe(2);
+      const failure = result.assertNotOk();
+      expect(failure.code).toBe(
+        sqlState === '55P03' ? 'MIGRATION.LOCK_TIMEOUT' : 'MIGRATION.PRECHECK_FAILED',
+      );
+      if (sqlState === '55P03') {
+        expect(failure.meta).toMatchObject({ sqlState, databaseUnchanged: true });
+        expect(failure.why).toMatch(/retry the migration/i);
+      }
+    },
+  );
 });
