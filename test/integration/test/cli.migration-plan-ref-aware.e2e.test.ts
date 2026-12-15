@@ -504,15 +504,15 @@ withTempDir(({ createTempDir }) => {
               'Plan a migration to the contract the staging ref points at',
               'Then run the command again',
             ]);
-            expect(catchUp).toMatch(new RegExp(`migration plan --from ${initDir} --to staging$`));
+            expect(catchUp).toMatch(
+              new RegExp(`migration plan --from ${initDir} --to staging --name=staging$`),
+            );
             expect(again).toMatch(
               /migration plan --from staging --delete User\.name --name=phone$/,
             );
 
             const caughtUp = await planMigrationAndSelfEmit(ctx, [
               ...argsOf(catchUp, 'migration plan '),
-              '--name',
-              'catch-up',
               '--json',
             ]);
             expect(caughtUp.exitCode, JSON.stringify(engineError(caughtUp))).toBe(0);

@@ -246,28 +246,28 @@ describe('migration plan', () => {
     ]);
   });
 
-  it("says to run db update --to the plan's target next when the plan names one and the db ref stays outside the graph", async () => {
-    const project = await plannableProject();
-    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: 'f'.repeat(64) });
-    await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_TO });
-    await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
-      hash: HASH_TO,
-      invariants: [],
-    });
+  it("says to run db update next with the plan's --to, left out when it names the emitted contract, while the db ref stays outside the graph", async () => {
+    const nextFor = async (productionHash: string) => {
+      const project = await plannableProject();
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: 'f'.repeat(64) });
+      await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_TO });
+      await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
+        hash: productionHash,
+        invariants: [],
+      });
+      const run = await harness(project, {
+        overrides: { db: { connection: 'postgres://localhost/app' } },
+      }).run(['migration', 'plan', '--from', '20260101T0000_initial', '--to', 'production'], {
+        cwd: project.dir,
+        isTty: { stdout: true },
+      });
+      return run.presented?.presentation.next?.at(-1)?.command;
+    };
 
-    const run = await harness(project, {
-      overrides: { db: { connection: 'postgres://localhost/app' } },
-    }).run(['migration', 'plan', '--from', '20260101T0000_initial', '--to', 'production'], {
-      cwd: project.dir,
-      isTty: { stdout: true },
-    });
-
-    expect(run.exitCode, `${run.stdout}${run.stderr}`).toBe(0);
-    expect(run.presented?.presentation.next?.at(-1)).toEqual({
-      kind: 'run-command',
-      label: "Bring the development database and the db ref to the migration's contract",
-      command: 'prisma-test db update --to production --advance-ref db',
-    });
+    expect([await nextFor(HASH_TO), await nextFor(HASH_FROM)]).toEqual([
+      'prisma-test db update --advance-ref db',
+      'prisma-test db update --to production --advance-ref db',
+    ]);
   });
 
   it('says to run db update next when the plan changes nothing and the db ref is still outside the migration graph', async () => {

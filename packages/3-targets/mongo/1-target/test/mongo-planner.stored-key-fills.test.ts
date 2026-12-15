@@ -289,6 +289,36 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
     ]);
   });
 
+  it('warns for that field when a new collection holding the value object comes before an existing one', () => {
+    const navigation = (seed: string, item: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          Article: {
+            collection: 'articles',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+          User: {
+            collection: 'users',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+        },
+        { articles: {}, users: {} },
+        { NavItem: { label: STRING, children: voField('NavItem', { many: true }), ...item } },
+      );
+    const result = plan({
+      from: navigation('from', {}),
+      to: navigation('to', { blob: { codecId: 'mongo/binary@1' } }),
+      schema: live,
+    });
+
+    expect(
+      result.kind === 'success' ? (result.warnings ?? []).map(({ summary }) => summary) : result,
+    ).toEqual(['New required field "NavItem.blob" gets no value in the existing documents']);
+  });
+
   it('fills nothing for a field a rename gives its new name, and fills it in a new collection never', () => {
     const rename: ResolvedMigrationStatement = {
       kind: 'rename',

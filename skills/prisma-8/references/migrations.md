@@ -153,7 +153,7 @@ pnpm prisma migration plan --from <migration-dir> --name my_change   # or migrat
 pnpm prisma db update --advance-ref db
 ```
 
-The plan goes to the emitted contract, not to the ref's contract, so a contract an earlier `db update` passed through never enters the history you ship. When the graph has several ends, the error prints one command per end: pick the end this branch builds on. A ref other than `db` (`--from staging`) names the contract its environment's deploy migrates to next, which is not proof the database is there. The error prints `migration plan --from <migration-dir> --to staging`, which records that contract in the migration graph so a deploy to `staging` can find a path to it, and then your command again.
+The plan goes to the emitted contract, not to the ref's contract, so a contract an earlier `db update` passed through never enters the history you ship. When the graph has several ends, the error prints one command per end: pick the end this branch builds on. A ref other than `db` (`--from staging`) names the contract its environment's deploy migrates to next, which is not proof the database is there. The error prints `migration plan --from <migration-dir> --to staging --name=staging`, which records that contract in the migration graph so a deploy to `staging` can find a path to it, and then your command again.
 
 If the `db` ref's pointer is itself missing and the hash isn't a graph node either (`MIGRATION.SNAPSHOT_MISSING`), create it with `migration ref set db <hash>` or advance it with `db update --advance-ref db`.
 

@@ -520,12 +520,12 @@ describe('errorContractNotInGraph', () => {
     );
     expect({ message: error.message, fix: error.fix, nextActions: error.nextActions }).toEqual({
       message: `The \`staging\` ref points at contract \`${OFF_GRAPH}\`, which is not present in your migration graph`,
-      fix: `Plan the migration that reaches the contract the \`staging\` ref points at from the end of your migration graph with \`{bin} migration plan --from second --to staging --config ${CONFIG}\`, which adds it to the migration graph. Then run \`{bin} migration plan --from staging --name add_plan --config ${CONFIG}\` again.`,
+      fix: `Plan the migration that reaches the contract the \`staging\` ref points at from the end of your migration graph with \`{bin} migration plan --from second --to staging --name=staging --config ${CONFIG}\`, which adds it to the migration graph. Then run \`{bin} migration plan --from staging --name add_plan --config ${CONFIG}\` again.`,
       nextActions: [
         {
           kind: 'run-command',
           label: 'Plan a migration to the contract the staging ref points at',
-          command: `{bin} migration plan --from second --to staging --config ${CONFIG}`,
+          command: `{bin} migration plan --from second --to staging --name=staging --config ${CONFIG}`,
         },
         {
           kind: 'run-command',
@@ -613,7 +613,7 @@ describe('errorContractNotInGraph', () => {
     }).toEqual({
       db: ['{bin} migration plan --from second --name add_plan'],
       staging: [
-        '{bin} migration plan --from second --to staging',
+        '{bin} migration plan --from second --to staging --name=staging',
         '{bin} migration plan --from staging --to production --name add_plan',
       ],
     });
@@ -647,6 +647,22 @@ describe('errorContractNotInGraph', () => {
         label: 'Plan without the statements',
         command: '{bin} migration plan --from @empty',
       },
+    ]);
+  });
+
+  it('names the catch-up after the ref, unless the rerun writes a migration of that name', () => {
+    const catchUp = (refName: string, flags: readonly string[]) =>
+      errorContractNotInGraph(OFF_GRAPH, refName, linear, {
+        rerun: { command: 'migration plan', flags },
+      }).nextActions?.[0]?.command;
+    expect([
+      catchUp('staging', []),
+      catchUp('staging', ['--name=staging']),
+      catchUp('migration', []),
+    ]).toEqual([
+      '{bin} migration plan --from second --to staging --name=staging',
+      '{bin} migration plan --from second --to staging --name=staging_catch_up',
+      '{bin} migration plan --from second --to migration --name=migration_catch_up',
     ]);
   });
 

@@ -43,6 +43,7 @@ import { rewriteCollectionOf } from './mongo-stored-key-planning';
 import {
   type StoredPlace,
   type StoredType,
+  storedCollectionsOf,
   storedPlacesOf,
   type UnlistedPlace,
 } from './mongo-stored-places';
@@ -436,6 +437,7 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
   }
   const contracts = { fromContract, contract };
   const placesOf = storedPlacesOf(contract);
+  const collectionsOf = storedCollectionsOf(contract);
   const holdsDocuments = (place: { readonly collection: string }) =>
     input.schema.collection(place.collection) !== undefined &&
     collectionControlPolicy(contract, place.collection) === 'managed';
@@ -447,10 +449,9 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
         ? temporaryValueOf(each.field, input.lookups)
         : undefined;
     if (each.statement === undefined && temporary === undefined) {
-      const places = each.isNew ? placesOf(each.type) : undefined;
       const stored =
-        places !== undefined &&
-        (places.ok ? places.value.some(holdsDocuments) : holdsDocuments(places.failure));
+        each.isNew &&
+        [...collectionsOf(each.type)].some((collection) => holdsDocuments({ collection }));
       if (stored) {
         warnings.push(
           requiredFieldNotFilledWarning(statementText(each, contract), 'noTemporaryValue'),

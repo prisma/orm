@@ -242,12 +242,13 @@ function planNextActions(
       ),
     ];
   }
+  const updateTo = result.toEmitted === true ? undefined : to;
   const dbUpdate = runCommandAction(
-    to === undefined
+    updateTo === undefined
       ? 'Bring the development database and the db ref to the emitted contract'
       : "Bring the development database and the db ref to the migration's contract",
     cliCommand(invocation, 'db update', [
-      ...(to === undefined ? [] : ['--to', shellQuoted(to)]),
+      ...(updateTo === undefined ? [] : ['--to', shellQuoted(updateTo)]),
       '--advance-ref',
       'db',
     ]),

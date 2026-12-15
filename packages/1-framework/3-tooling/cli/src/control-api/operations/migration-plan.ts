@@ -543,6 +543,8 @@ export interface MigrationPlanResult {
   readonly plannerWarnings?: readonly MigrationPlannerConflict[];
   /** Present when the `db` ref points at a contract that no migration, this plan's included, ends at. */
   readonly dbRefOutsideGraph?: true;
+  /** Present beside `dbRefOutsideGraph` when `--to` named the emitted contract. */
+  readonly toEmitted?: true;
   /**
    * When true, `migration.ts` was written but contains unfilled
    * `placeholder(...)` calls. The user must edit the file and then run
@@ -699,7 +701,13 @@ async function executeMigrationPlanCommandInner(
     dbRefHash !== undefined && !isGraphNode(dbRefHash, resolutionSpace.graph());
   const withDbRefPosition = (result: MigrationPlanResult): MigrationPlanResult =>
     dbRefOutsideGraph && result.from !== dbRefHash && result.to !== dbRefHash
-      ? { ...result, dbRefOutsideGraph: true }
+      ? {
+          ...result,
+          dbRefOutsideGraph: true,
+          ...(options.to !== undefined && result.to === rawStorageHash
+            ? { toEmitted: true as const }
+            : {}),
+        }
       : result;
 
   const migrationDirResolution = migrationDirResolutionFor(config, cwd);

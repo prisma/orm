@@ -742,6 +742,16 @@ function dbRefNotInGraphAdvice(
   };
 }
 
+/**
+ * The name of the migration that records a ref's contract: the ref's name, unless the rerun after it
+ * writes a migration of that name (its `--name`, or `migration` when it has none), which in the same
+ * minute would get the same directory.
+ */
+function catchUpName(refName: string, flags: readonly string[]): string {
+  const given = flags.find((flag) => flag.startsWith('--name='))?.slice('--name='.length);
+  return (given ?? 'migration') === shellQuoted(refName) ? `${refName}_catch_up` : refName;
+}
+
 /** `--from <ref>` and the rest of the command that refused, `--to` included. */
 function rerunFrom(
   invocation: CliInvocation | undefined,
@@ -769,8 +779,9 @@ function refNotInGraphAdvice(
   rerun: OriginRerun,
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
   const plans = migrationPlansFromHistoryEnds(space, { kind: 'ref', name: refName });
-  const { starts, reason } = printedStarts(plans, invocation, []);
-  if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, []);
+  const catchUpFlags = [`--name=${shellQuoted(catchUpName(refName, rerun.flags))}`];
+  const { starts, reason } = printedStarts(plans, invocation, catchUpFlags);
+  if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, catchUpFlags);
   const again = rerunFrom(invocation, rerun, refName);
   return {
     fix: `Plan the migration that reaches the contract the \`${refName}\` ref points at ${endsText(starts)}, which adds it to the migration graph. Then run \`${again}\` again.`,
