@@ -1,3 +1,4 @@
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { SqlIndexIR } from '@internal/sql-schema-ir/types';
 import type { IndexInput } from './ir/sql-index';
 
@@ -65,8 +66,9 @@ export function servingKey<TIndex, TUnique extends Keyed, TPrimaryKey extends Ke
   index: SqlIndexIR,
   table: KeyedTable<TIndex, TUnique, TPrimaryKey>,
 ): ServingKey<TIndex, TUnique, TPrimaryKey> | undefined {
-  const { columns } = index;
-  if (columns === undefined || !identicalIndexes(index, derivedBackingIndexNode(columns))) {
+  if (index.columns === undefined) return undefined;
+  const columns = index.columns.map(indexColumnName);
+  if (!identicalIndexes(index, derivedBackingIndexNode(columns))) {
     return undefined;
   }
   if (table.primaryKey !== undefined && sameColumns(table.primaryKey.columns, columns)) {
@@ -80,7 +82,7 @@ export function servingKey<TIndex, TUnique extends Keyed, TPrimaryKey extends Ke
       node.unique &&
       node.where === undefined &&
       node.columns !== undefined &&
-      sameColumns(node.columns, columns)
+      sameColumns(node.columns.map(indexColumnName), columns)
     );
   });
   return uniqueIndex === undefined ? undefined : { kind: 'index', index: uniqueIndex };
@@ -143,7 +145,7 @@ export function leadingBackingObjectName<
     const node = table.nodeOf(candidate);
     return (
       node.columns !== undefined &&
-      startsWithColumns(node.columns, columns) &&
+      startsWithColumns(node.columns.map(indexColumnName), columns) &&
       isPlainIndexNode(node)
     );
   });

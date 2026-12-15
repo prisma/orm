@@ -1,12 +1,13 @@
+import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
+import { isAuthoredIndexInput } from '../src/index-naming';
 import { Index } from '../src/ir/sql-index';
 import { IndexSchema } from '../src/ir/storage-entry-schemas';
 import { indexInputFromSerialized } from '../src/serialized-index';
-import { isAuthoredIndexInput } from '../src/index-naming';
 
 function accepts(columns: unknown): boolean {
   const result = IndexSchema({ name: 'item_idx', unique: false, columns });
-  return !(result instanceof Object && 'problems' in result);
+  return !(result instanceof type.errors);
 }
 
 describe('IndexSchema columns', () => {
@@ -53,7 +54,9 @@ describe('index column hydration', () => {
 describe('Index column shape', () => {
   it('refuses an object column with neither direction nor nulls', () => {
     expect(() =>
-      Index.from(indexInputFromSerialized({ name: 'item_idx', columns: [{ name: 'a' }], unique: false })),
+      Index.from(
+        indexInputFromSerialized({ name: 'item_idx', columns: [{ name: 'a' }], unique: false }),
+      ),
     ).toThrow(/column/);
   });
 });
@@ -62,7 +65,9 @@ describe('isAuthoredIndexInput columns', () => {
   const base = { where: undefined, map: undefined, name: undefined };
 
   it('accepts a mixed column array', () => {
-    expect(isAuthoredIndexInput({ ...base, columns: ['a', { name: 'b', direction: 'desc' }] })).toBe(true);
+    expect(
+      isAuthoredIndexInput({ ...base, columns: ['a', { name: 'b', direction: 'desc' }] }),
+    ).toBe(true);
   });
 
   it('refuses an object column with only a name', () => {

@@ -4,7 +4,7 @@ import {
   defaultIndexName,
   truncateToWireNamePrefixBytes,
 } from '@internal/sql-schema-ir/family-wiring';
-import { nameOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, nameOf } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import {
   type BackingObject,
@@ -254,7 +254,8 @@ function namedBackingObject(
       },
     );
   }
-  const objectColumns = match !== undefined ? match.index.index.columns : key?.columns;
+  const objectColumns =
+    match !== undefined ? match.index.index.columns?.map(indexColumnName) : key?.columns;
   if (objectColumns === undefined || !startsWithColumns(objectColumns, columns)) {
     const reason =
       objectColumns === undefined

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SqlIndexIR } from '../src/ir/sql-index-ir';
 import {
   computeIndexContentHash,
+  defaultIndexName,
   type IndexColumn,
   indexColumnName,
   isIndexColumn,
@@ -81,20 +82,20 @@ describe('SqlIndexIR.contentEquals over columns', () => {
   });
 
   it('differs on nulls', () => {
-    expect(
-      equal([{ name: 'a', nulls: 'first' }], [{ name: 'a', nulls: 'last' }]),
-    ).toBe(false);
+    expect(equal([{ name: 'a', nulls: 'first' }], [{ name: 'a', nulls: 'last' }])).toBe(false);
     expect(equal([{ name: 'a', nulls: 'first' }], ['a'])).toBe(false);
   });
 
   it('differs on name', () => {
-    expect(
-      equal([{ name: 'a', direction: 'desc' }], [{ name: 'b', direction: 'desc' }]),
-    ).toBe(false);
+    expect(equal([{ name: 'a', direction: 'desc' }], [{ name: 'b', direction: 'desc' }])).toBe(
+      false,
+    );
   });
 
   it('compares position by position', () => {
-    expect(equal(['a', { name: 'b', direction: 'desc' }], ['a', { name: 'b', direction: 'desc' }])).toBe(true);
+    expect(
+      equal(['a', { name: 'b', direction: 'desc' }], ['a', { name: 'b', direction: 'desc' }]),
+    ).toBe(true);
     expect(equal(['a', 'b'], ['b', 'a'])).toBe(false);
   });
 });
@@ -114,8 +115,14 @@ describe('computeIndexContentHash over columns', () => {
   });
 
   it('hashes an object column differently from the bare name', () => {
-    expect(computeIndexContentHash({ columns: [{ name: 'x', direction: 'asc' }], unique: false })).not.toBe(
-      computeIndexContentHash({ columns: ['x'], unique: false }),
-    );
+    expect(
+      computeIndexContentHash({ columns: [{ name: 'x', direction: 'asc' }], unique: false }),
+    ).not.toBe(computeIndexContentHash({ columns: ['x'], unique: false }));
+  });
+});
+
+describe('defaultIndexName over columns', () => {
+  it('uses column names only', () => {
+    expect(defaultIndexName('item', ['a', { name: 'b', direction: 'desc' }])).toBe('item_a_b_idx');
   });
 });
