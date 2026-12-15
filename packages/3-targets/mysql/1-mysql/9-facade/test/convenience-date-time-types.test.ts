@@ -113,7 +113,7 @@ describe('a MySQL convenience date and time type', () => {
 
   it.each(rows)('%s is a column of %s', (convenience, _explicit, codecId, typeParams) => {
     const result = emit(model(`at ${convenience}`));
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -133,7 +133,7 @@ describe('a MySQL convenience date and time type', () => {
     '%s written without a precision stores a column of precision 0, as written with 0',
     (explicit, codecId) => {
       const result = emit(model(`at ${explicit}`));
-      expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+      expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
         entries: {
           table: { event: { columns: { at: { codecId, typeParams: { precision: 0 } } } } },
         },
@@ -179,7 +179,7 @@ describe('a MySQL convenience date and time type', () => {
         'at    DateTime @default(datetime`2024-01-01T10:00:00`)',
       ),
     );
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -253,7 +253,7 @@ describe('a MySQL convenience date and time type in the TypeScript builder', () 
         },
       }),
     );
-    const columns = contract.storage.namespaces['__unbound__']?.entries.table?.['event']?.columns;
+    const columns = contract.storage.namespaces['unbound']?.entries.table?.['event']?.columns;
     expect({
       at: [columns?.['at']?.codecId, columns?.['at']?.typeParams],
       exactAt: [columns?.['exactAt']?.codecId, columns?.['exactAt']?.typeParams],

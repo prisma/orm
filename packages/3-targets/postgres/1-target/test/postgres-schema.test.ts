@@ -1,6 +1,5 @@
 import { computeStorageHash } from '@internal/contract/hashing';
-import { coreHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';

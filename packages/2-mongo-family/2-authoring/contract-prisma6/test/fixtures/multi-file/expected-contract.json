@@ -4,17 +4,17 @@
   "targetFamily": "mongo",
   "roots": {
     "Post": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     },
     "User": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "User"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -36,7 +36,7 @@
             "relations": {
               "author": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "User"
                 },
                 "cardinality": "N:1",
@@ -72,7 +72,7 @@
             "relations": {
               "posts": {
                 "to": {
-                  "namespace": "__unbound__",
+                  "namespace": "unbound",
                   "model": "Post"
                 },
                 "cardinality": "1:N",
@@ -100,10 +100,10 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "349097f939e8a9c0ff20ca16b898dea7cd3ea61ec0474cae2c7f15f5b1be1599",
+    "storageHash": "4bebcc05a4c3ede357898d77140b0ae73fb613a7699c294986ecf49b0648c811",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {

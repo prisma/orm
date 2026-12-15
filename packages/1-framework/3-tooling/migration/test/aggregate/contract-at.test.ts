@@ -25,7 +25,7 @@ function sampleContractJson(storageHash: string): unknown {
     storage: { storageHash },
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: {
@@ -35,7 +35,7 @@ function sampleContractJson(storageHash: string): unknown {
                 },
               },
               relations: {},
-              storage: { namespaceId: '__unbound__', table: 'users', namespace: 'public' },
+              storage: { namespaceId: 'unbound', table: 'users', namespace: 'public' },
             },
           },
         },

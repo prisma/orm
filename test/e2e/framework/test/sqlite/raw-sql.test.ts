@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { SqlParamRefMutator } from '@prisma/orm-family-sql/relational-core';
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { sql } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
 import type { Runtime, SqlMiddleware } from '@prisma/orm-sqlite/family-runtime';

@@ -1,7 +1,7 @@
 import type { FieldInputTypes } from '../prisma/contract.d';
 import type { Db } from '../prisma/db';
 
-type ProductInput = FieldInputTypes['__unbound__']['Product'];
+type ProductInput = FieldInputTypes['unbound']['Product'];
 
 export type NewProduct = Pick<ProductInput, 'name' | 'price' | 'rating' | 'thumbnail' | 'details'>;
 

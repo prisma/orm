@@ -5,14 +5,19 @@
  * contract.
  */
 import { createHash } from 'node:crypto';
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   planOriginOf,
   type ResolvedMigrationStatement,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';

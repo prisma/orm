@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { enumType, member } from '@internal/contract-authoring';
 import {
   type AuthoringContributions,
@@ -8,7 +8,6 @@ import {
   assembleGeneratorFunctions,
   singleGeneratorBinding,
 } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import { mapBlock } from '@internal/psl-parser';
 import { jsonValue } from '@internal/psl-parser/test';
@@ -295,13 +294,13 @@ model Post {
     if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
 
     expect({
-      field: result.value.domain.namespaces['__unbound__']?.models['Post']?.fields['createdAt'],
+      field: result.value.domain.namespaces['unbound']?.models['Post']?.fields['createdAt'],
       defaults: result.value.execution?.mutations.defaults,
     }).toEqual({
       field: { type: { kind: 'scalar', codecId: 'mongo/date@1' }, nullable: true, many: false },
       defaults: [
         {
-          ref: { namespace: '__unbound__', entry: 'Post', field: 'createdAt' },
+          ref: { namespace: 'unbound', entry: 'Post', field: 'createdAt' },
           onCreate: { kind: 'generator', id: 'timestampNow' },
         },
       ],
@@ -550,13 +549,13 @@ describe('Mongo PSL contributed type aliases', () => {
     if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
 
     expect({
-      field: result.value.domain.namespaces['__unbound__']?.models['Post']?.fields['updatedAt'],
+      field: result.value.domain.namespaces['unbound']?.models['Post']?.fields['updatedAt'],
       defaults: result.value.execution?.mutations.defaults,
     }).toEqual({
       field: { type: { kind: 'scalar', codecId: 'mongo/date@1' }, nullable: true, many: false },
       defaults: [
         {
-          ref: { namespace: '__unbound__', entry: 'Post', field: 'updatedAt' },
+          ref: { namespace: 'unbound', entry: 'Post', field: 'updatedAt' },
           onCreate: { kind: 'generator', id: 'timestampNow' },
           onUpdate: { kind: 'generator', id: 'timestampNow' },
         },

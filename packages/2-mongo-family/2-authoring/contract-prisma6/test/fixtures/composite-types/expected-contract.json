@@ -4,13 +4,13 @@
   "targetFamily": "mongo",
   "roots": {
     "Post": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -25,7 +25,7 @@
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
@@ -35,7 +35,7 @@
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
@@ -48,7 +48,7 @@
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
@@ -83,10 +83,10 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "61d9e0ae521ce5ca3944e741630bcc040e85fe3125047904eeef8ee82279a25a",
+    "storageHash": "876126ae1fdc90c35f97b3b5df757d3e020db32d03d431259a01f88cdfa302d9",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {
@@ -125,7 +125,7 @@
                   "type": {
                     "kind": "valueObject",
                     "plane": "storage",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "entityKind": "valueObject",
                     "entityName": "Geo"
                   },

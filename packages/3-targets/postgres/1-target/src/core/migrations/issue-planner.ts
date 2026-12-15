@@ -16,7 +16,7 @@
  * context, per the slice's scope.
  */
 
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   CodecControlHooks,
   FieldStatementColumns,
@@ -28,7 +28,6 @@ import type { DataType, TypeLookups } from '@internal/framework-components/codec
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import * as contractFree from '@internal/sql-relational-core/contract-free';

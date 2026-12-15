@@ -19,8 +19,8 @@ const EVERY_CLASS: MigrationOperationPolicy = {
 
 function fk(name: string) {
   return {
-    source: { namespaceId: '__unbound__', tableName: 'Post', columns: ['authorId'] },
-    target: { namespaceId: '__unbound__', tableName: 'User', columns: ['id'] },
+    source: { namespaceId: 'unbound', tableName: 'Post', columns: ['authorId'] },
+    target: { namespaceId: 'unbound', tableName: 'User', columns: ['id'] },
     name,
     index: false,
   };
@@ -163,7 +163,7 @@ describe('MysqlMigrationPlanner', () => {
       foreignKeys: [
         {
           ...fk('Post_authorId_fkey'),
-          target: { namespaceId: '__unbound__', tableName: target, columns: ['id'] },
+          target: { namespaceId: 'unbound', tableName: target, columns: ['id'] },
         },
       ],
     });

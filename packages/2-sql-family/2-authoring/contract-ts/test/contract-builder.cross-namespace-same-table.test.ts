@@ -22,7 +22,7 @@ const sqliteTargetPack: TargetPackRef<'sql', 'sqlite'> = {
   familyId: 'sql',
   targetId: 'sqlite',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   supportsNamespaces: false,
   displayName: 'SQLite',
 };
@@ -180,7 +180,7 @@ describe('same bare table name across non-Postgres default and explicit namespac
   const storage = contract.storage as SqlStorage;
 
   it('keeps the unbound default coordinate distinct from public', () => {
-    expect(storage.namespaces['__unbound__']!.entries.table?.['users']).toBeDefined();
+    expect(storage.namespaces['unbound']!.entries.table?.['users']).toBeDefined();
     expect(storage.namespaces['public']!.entries.table?.['users']).toBeDefined();
   });
 });

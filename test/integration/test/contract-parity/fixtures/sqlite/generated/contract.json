@@ -6,36 +6,36 @@
   "roots": {
     "employees": {
       "model": "Employee",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "generated": {
       "model": "Generated",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "post_tags": {
       "model": "PostTag",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "posts": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "profiles": {
       "model": "Profile",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "tags": {
       "model": "Tag",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "users": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Employee": {
             "fields": {
@@ -74,7 +74,7 @@
                 },
                 "to": {
                   "model": "Employee",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "reports": {
@@ -89,7 +89,7 @@
                 },
                 "to": {
                   "model": "Employee",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -102,7 +102,7 @@
                   "column": "managerId"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "employees"
             }
           },
@@ -204,7 +204,7 @@
                   "column": "uuidv7"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "generated"
             }
           },
@@ -252,7 +252,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "tags": {
@@ -269,7 +269,7 @@
                   "childColumns": [
                     "tagId"
                   ],
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "parentColumns": [
                     "postId"
                   ],
@@ -280,7 +280,7 @@
                 },
                 "to": {
                   "model": "Tag",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -296,7 +296,7 @@
                   "column": "title"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "posts"
             }
           },
@@ -333,7 +333,7 @@
                   "column": "tagId"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "post_tags"
             }
           },
@@ -381,7 +381,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -397,7 +397,7 @@
                   "column": "userId"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "profiles"
             }
           },
@@ -436,7 +436,7 @@
                   "childColumns": [
                     "postId"
                   ],
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "parentColumns": [
                     "tagId"
                   ],
@@ -447,7 +447,7 @@
                 },
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -460,7 +460,7 @@
                   "column": "label"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "tags"
             }
           },
@@ -578,7 +578,7 @@
                 },
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "profile": {
@@ -594,7 +594,7 @@
                 },
                 "to": {
                   "model": "Profile",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -634,7 +634,7 @@
                   "column": "updatedAt"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "users"
             }
           }
@@ -644,7 +644,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "employees": {
@@ -796,14 +796,14 @@
                     "columns": [
                       "authorId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "posts"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "users"
                   }
                 }
@@ -851,14 +851,14 @@
                     "columns": [
                       "userId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "profiles"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "users"
                   }
                 }
@@ -1017,13 +1017,13 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "259b8aabba780e701520938b799a2bca739b355dc5c004ead6777d0036836795"
+    "storageHash": "aa9b4da29cca7882a126222bd072f57b8b5c77fc9f6b1457965a3c476cb8a7a1"
   },
   "execution": {
-    "executionHash": "7f6febe24aadb9d907ac2cc3908a52e19593a421a40d491f5b2e462e8e69fdc8",
+    "executionHash": "d34e1b1ce21af4ddb5b74b229e236433d5944c7418a40a43ecc859248e50eedf",
     "mutations": {
       "defaults": [
         {
@@ -1034,7 +1034,7 @@
           "ref": {
             "entry": "employees",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1045,7 +1045,7 @@
           "ref": {
             "entry": "generated",
             "field": "cuid2",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1056,7 +1056,7 @@
           "ref": {
             "entry": "generated",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1067,7 +1067,7 @@
           "ref": {
             "entry": "generated",
             "field": "ksuid",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1078,7 +1078,7 @@
           "ref": {
             "entry": "generated",
             "field": "nanoid",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1092,7 +1092,7 @@
           "ref": {
             "entry": "generated",
             "field": "shortNanoid",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1103,7 +1103,7 @@
           "ref": {
             "entry": "generated",
             "field": "ulid",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1114,7 +1114,7 @@
           "ref": {
             "entry": "generated",
             "field": "uuidv7",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1125,7 +1125,7 @@
           "ref": {
             "entry": "posts",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1136,7 +1136,7 @@
           "ref": {
             "entry": "profiles",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1147,7 +1147,7 @@
           "ref": {
             "entry": "tags",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1158,7 +1158,7 @@
           "ref": {
             "entry": "users",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1169,7 +1169,7 @@
           "ref": {
             "entry": "users",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1184,7 +1184,7 @@
           "ref": {
             "entry": "users",
             "field": "updatedAt",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]

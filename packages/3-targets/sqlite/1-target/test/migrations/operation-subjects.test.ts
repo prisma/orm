@@ -1,4 +1,10 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   type FieldEventCall,
   NO_RENAMED_ORIGINS,
@@ -6,7 +12,6 @@ import {
   subjectsOfCalls,
 } from '@internal/family-sql/control';
 import type { OpFactoryCall } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -120,7 +125,7 @@ describe('sqliteCallSubjects', () => {
         operationIndex: 0,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'email',
         },
@@ -131,7 +136,7 @@ describe('sqliteCallSubjects', () => {
         operationIndex: 1,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'bio',
         },

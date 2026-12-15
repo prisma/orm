@@ -185,7 +185,7 @@ export function createSqlStorageSchema(
     '+': 'reject',
     storageHash: 'string',
     'types?': type({ '[string]': DocumentScopedStorageTypeSchema }),
-    // `__unbound__` is NOT required here: cross-namespace contracts can
+    // `unbound` is NOT required here: cross-namespace contracts can
     // declare only named namespaces (see cross-namespace FK fixtures). The
     // unbound slot is injected when absent by `ensureUnboundNamespaceSlot`
     // in `build-contract.ts`, not enforced here structurally.

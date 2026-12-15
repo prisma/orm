@@ -12,7 +12,7 @@ import { scalarField, voArrayField, voField } from './derive-json-schema-helpers
 const vo = (entityName: string) =>
   valueObjectKey({
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName,
   });

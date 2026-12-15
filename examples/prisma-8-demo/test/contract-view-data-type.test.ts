@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { blindCast } from '@prisma/orm-framework/utils/casts';
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
@@ -36,8 +36,8 @@ const contract = blindCast<
   storage: {
     storageHash: 'storage_hash',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'postgres-unbound-schema',
         entries: {
           table: {

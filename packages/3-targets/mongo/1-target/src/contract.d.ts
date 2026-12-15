@@ -19,7 +19,7 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'2ece4b2c323cbb12bdd2534dc6b7e34e6c53c16876ae1f292b41cffe87794065'>;
+  StorageHashBase<'5072b85e64c52ed8bc420e7542b70281891c06cc381d50b60ca6a86a8f2675d6'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -48,33 +48,33 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Config = {
-    id: FieldOutputTypes['__unbound__']['Config']['id'];
-    policies: FieldOutputTypes['__unbound__']['Config']['policies'];
+    id: FieldOutputTypes['unbound']['Config']['id'];
+    policies: FieldOutputTypes['unbound']['Config']['policies'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Ledger = {
-    appliedAt: FieldOutputTypes['__unbound__']['Ledger']['appliedAt'];
-    from: FieldOutputTypes['__unbound__']['Ledger']['from'];
-    id: FieldOutputTypes['__unbound__']['Ledger']['id'];
-    migrationHash: FieldOutputTypes['__unbound__']['Ledger']['migrationHash'];
-    migrationName: FieldOutputTypes['__unbound__']['Ledger']['migrationName'];
-    operations: FieldOutputTypes['__unbound__']['Ledger']['operations'];
-    space: FieldOutputTypes['__unbound__']['Ledger']['space'];
-    to: FieldOutputTypes['__unbound__']['Ledger']['to'];
+    appliedAt: FieldOutputTypes['unbound']['Ledger']['appliedAt'];
+    from: FieldOutputTypes['unbound']['Ledger']['from'];
+    id: FieldOutputTypes['unbound']['Ledger']['id'];
+    migrationHash: FieldOutputTypes['unbound']['Ledger']['migrationHash'];
+    migrationName: FieldOutputTypes['unbound']['Ledger']['migrationName'];
+    operations: FieldOutputTypes['unbound']['Ledger']['operations'];
+    space: FieldOutputTypes['unbound']['Ledger']['space'];
+    to: FieldOutputTypes['unbound']['Ledger']['to'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Signature = {
-    invariants: FieldOutputTypes['__unbound__']['Signature']['invariants'];
-    profileHash: FieldOutputTypes['__unbound__']['Signature']['profileHash'];
-    space: FieldOutputTypes['__unbound__']['Signature']['space'];
-    storageHash: FieldOutputTypes['__unbound__']['Signature']['storageHash'];
-    updatedAt: FieldOutputTypes['__unbound__']['Signature']['updatedAt'];
+    invariants: FieldOutputTypes['unbound']['Signature']['invariants'];
+    profileHash: FieldOutputTypes['unbound']['Signature']['profileHash'];
+    space: FieldOutputTypes['unbound']['Signature']['space'];
+    storageHash: FieldOutputTypes['unbound']['Signature']['storageHash'];
+    updatedAt: FieldOutputTypes['unbound']['Signature']['updatedAt'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Config: Models.unbound_Config;
     Ledger: Models.unbound_Ledger;
     Signature: Models.unbound_Signature;
@@ -86,8 +86,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -181,21 +181,21 @@ type ContractBase = Omit<
   readonly targetFamily: 'mongo';
   readonly roots: {
     readonly prisma_config: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Config';
     };
     readonly prisma_ledger: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Ledger';
     };
     readonly prisma_signatures: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Signature';
     };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Config: {
             readonly fields: {

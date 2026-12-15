@@ -30,7 +30,7 @@ export default class M extends Migration<Start, End> {
 
   override get operations() {
     return [
-      this.addColumn({ schema: '__unbound__', table: 'user', column: col('avatar', 'text') }),
+      this.addColumn({ schema: 'unbound', table: 'user', column: col('avatar', 'text') }),
     ];
   }
 }

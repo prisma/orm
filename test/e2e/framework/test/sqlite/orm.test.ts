@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import type { JsonValue } from '@prisma/orm-sqlite/adapter/codec-types';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';

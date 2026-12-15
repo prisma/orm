@@ -14,14 +14,14 @@ describe('Mongo contract hashes', () => {
           {
             name: 'mongo, with an execution section and namespace kinds',
             contract: savedContract('mongo'),
-            storageHash: 'c103378fa91af273b72cd52827a1090d8bda1b9a5786bf590b8d80392fec872a',
+            storageHash: '9d655b9d13f0551cd12146a1feab61907efa3409e498a12b26b0f6bbfe8998d9',
             profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
-            executionHash: '6fc07402d36e91e7299f2ea7bcd0e111fc8e892f9f57df44db01dced7db4acf9',
+            executionHash: '5dd82f0107c344b86224c31b956cbde19316cc6e05be41d81031568dd672952b',
           },
           {
             name: 'mongo, with indexes, validators, collection options, embedded documents and polymorphic models',
             contract: savedContract('mongo-many-constructs'),
-            storageHash: 'c3396245c81f314814af8b0ec0657a1ccc5719685ac154b4cecb5e59aa81b424',
+            storageHash: 'a08cf57850bbd82926d87bce136f4f842fe479ff5f19945d704d501056f9f966',
             profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
           },
           {

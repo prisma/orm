@@ -1,5 +1,4 @@
-import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { domainModelsAtDefaultNamespace, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { type MongoContract, MongoIndex } from '@internal/mongo-contract';
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, index, model, rel, valueObject } from '../src/contract-builder';

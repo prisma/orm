@@ -182,7 +182,7 @@ describe('MongoMigrationPlanner, an enum value that keeps its name and changes i
           subject: {
             kind: 'model',
             model: 'Bug',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
           },
         },
       ],
@@ -254,7 +254,7 @@ describe('the MongoDB storage hash of an enum whose stored values trade places',
   it('changes, because the value set lists the stored values in member order', () => {
     const hashOf = (members: Readonly<Record<string, string>>) =>
       buildMongoStorage({
-        namespaceId: '__unbound__',
+        namespaceId: 'unbound',
         collections: { users: {} },
         valueSets: mongoValueSetsOf({
           Status: {

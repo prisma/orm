@@ -26,9 +26,9 @@ test('view.collection gives correctly typed built-in collection entities', () =>
   expectTypeOf<CV['collection']['users']>().toEqualTypeOf<MongoCollection>();
 });
 
-test('view.namespace.__unbound__ reaches the default namespace by id', () => {
+test('view.namespace.unbound reaches the default namespace by id', () => {
   expectTypeOf<
-    CV['namespace']['__unbound__']['collection']['tasks']
+    CV['namespace']['unbound']['collection']['tasks']
   >().toEqualTypeOf<MongoCollection>();
 });
 

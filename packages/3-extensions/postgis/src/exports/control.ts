@@ -66,7 +66,7 @@ import endContract0cc9fd1e from '../../migrations/snapshots/0cc9fd1e768ae2bed850
 import endContractc8b738c6 from '../../migrations/snapshots/c8b738c6ac989804dc38bbf1cafb83394dc63a63fd30fd6c5938c1cd436d61cd/contract.json' with {
   type: 'json',
 };
-import endContractd0532f55 from '../../migrations/snapshots/d0532f55e658eb96bc3a3b8d60dfbc43d62ca19a98c180dcd36f57e55fc54f46/contract.json' with {
+import endContractf8dfae5e from '../../migrations/snapshots/f8dfae5efbc2dc743759647b8178393275aec011f51d684a37c3d1112c99566e/contract.json' with {
   type: 'json',
 };
 import contractJson from '../contract.json' with { type: 'json' };
@@ -114,13 +114,13 @@ const postgisContractSpace = contractSpaceFromJson<Contract<SqlStorage>>({
       dirName: POSTGIS_SEARCH_PATH_MIGRATION_NAME,
       metadata: searchPathMetadata,
       ops: searchPathOps,
-      endContractJson: endContractd0532f55,
+      endContractJson: endContractf8dfae5e,
     },
     {
       dirName: POSTGIS_SEARCH_PATH_INSTALL_MIGRATION_NAME,
       metadata: searchPathInstallMetadata,
       ops: searchPathInstallOps,
-      endContractJson: endContractd0532f55,
+      endContractJson: endContractf8dfae5e,
     },
   ],
   headRef,

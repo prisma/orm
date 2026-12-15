@@ -7,7 +7,7 @@
  * pack's `anon`/`authenticated` handles on the TS side and bare identifiers
  * on the PSL side. A declared role is authored in BOTH surfaces — TS
  * `role('app_role')` in `entities` vs PSL `namespace unbound { role app_role {} }`
- * — and lands the same `PostgresRole` in `__unbound__.entries.role`.
+ * — and lands the same `PostgresRole` in `unbound.entries.role`.
  */
 
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
@@ -128,7 +128,7 @@ function buildTsEntities(models: ReturnType<typeof buildTsModels>) {
     }),
     // Policy on the @@map'd model (storage name not derivable from the name).
     policySelect(AuditLog, { name: 'audit_read', roles: [authenticated], using: sql`true` }),
-    // A declared role — lands in `__unbound__.entries.role`, identical to the
+    // A declared role — lands in `unbound.entries.role`, identical to the
     // PSL `namespace unbound { role app_role {} }` block below.
     role('app_role'),
   ];
@@ -228,8 +228,8 @@ function publicNamespace(contract: {
 function unboundNamespace(contract: {
   storage: { namespaces: Record<string, unknown> };
 }): PostgresSchema {
-  const ns = contract.storage.namespaces['__unbound__'] as PostgresSchema | undefined;
-  if (ns === undefined) throw new Error('expected the __unbound__ namespace to be declared');
+  const ns = contract.storage.namespaces['unbound'] as PostgresSchema | undefined;
+  if (ns === undefined) throw new Error('expected the unbound namespace to be declared');
   return ns;
 }
 
@@ -292,7 +292,7 @@ describe('TS and PSL RLS authoring parity with real packs', () => {
     ).toBeUndefined();
   });
 
-  it('a declared role lands in __unbound__.entries.role identically from both surfaces', () => {
+  it('a declared role lands in unbound.entries.role identically from both surfaces', () => {
     expect(interpreted.ok).toBe(true);
     if (!interpreted.ok) return;
 
@@ -306,7 +306,7 @@ describe('TS and PSL RLS authoring parity with real packs', () => {
     const expectedRole = {
       kind: 'role',
       name: 'app_role',
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
       control: 'external',
     };
     expect(JSON.parse(JSON.stringify(tsUnbound.role['app_role']))).toEqual(expectedRole);

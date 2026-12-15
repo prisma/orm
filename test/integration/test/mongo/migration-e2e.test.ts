@@ -50,8 +50,8 @@ const emptyContract: MongoContract = {
   }),
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {
@@ -97,8 +97,8 @@ const indexedContract: MongoContract = {
   }),
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {

@@ -9,12 +9,12 @@ const address = {
 describe('createContract with value objects', () => {
   it('puts them in the storage plane of the unbound namespace, next to the given entries', () => {
     const contract = createContract({
-      storage: { namespaces: { __unbound__: { id: '__unbound__', entries: { table: {} } } } },
+      storage: { namespaces: { unbound: { id: 'unbound', entries: { table: {} } } } },
       valueObjects: { Address: address },
     });
     expect({
-      entries: contract.storage.namespaces['__unbound__']?.entries,
-      domain: contract.domain.namespaces['__unbound__'],
+      entries: contract.storage.namespaces['unbound']?.entries,
+      domain: contract.domain.namespaces['unbound'],
     }).toEqual({
       entries: { table: {}, valueObject: { Address: address } },
       domain: { models: {} },
@@ -31,7 +31,7 @@ describe('createContract with value objects', () => {
 describe('applicationDomainOf', () => {
   it('holds models only', () => {
     expect(applicationDomainOf({ models: {} })).toEqual({
-      namespaces: { __unbound__: { models: {} } },
+      namespaces: { unbound: { models: {} } },
     });
   });
 });

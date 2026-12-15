@@ -38,8 +38,8 @@ The capture workflow is documented in [`skills-contrib/record-gotcha/SKILL.md`](
 $ pnpm prisma-next migrate --to prod --db $DB --config fixtures/diamond/prisma.config.ts
 ✖ Contract validation failed (PN-CLI-4003)
   Why: Predecessor contract at .../fixtures/diamond/migrations/snapshots/93be6c.../contract.json failed to deserialize:
-       Contract structural validation failed: storage.namespaces.__unbound__.entries must be an object (was missing);
-       storage.namespaces.__unbound__.tables must be removed;
+       Contract structural validation failed: storage.namespaces.unbound.entries must be an object (was missing);
+       storage.namespaces.unbound.tables must be removed;
        execution.mutations.defaults[0].ref.namespace must be a string (was missing)
 ```
 
@@ -53,7 +53,7 @@ $ pnpm prisma-next migrate --to prod --db $DB --config fixtures/diamond/prisma.c
 3. `pnpm prisma-next migrate --to prod --db <url> --config fixtures/diamond/prisma.config.ts` → PN-CLI-4003 as above.
 
 **References.**
-- Fixture snapshot: [`examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c/contract.json`](examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c/contract.json)
+- Fixture snapshot: [`examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/d2b91f00c84626cec4d0cdbba224b6a9ed943af723ab1ddda1edf00309f1b80d/contract.json`](examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/d2b91f00c84626cec4d0cdbba224b6a9ed943af723ab1ddda1edf00309f1b80d/contract.json)
 - Restructure that moved the format: #894
 
 ---

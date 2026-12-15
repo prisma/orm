@@ -1,5 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
-import { NamespaceBase, UNBOUND_NAMESPACE_ID } from '../src/ir/namespace';
+import { NamespaceBase } from '../src/ir/namespace';
 
 class TestNamespace extends NamespaceBase {
   override readonly kind = 'test-namespace';

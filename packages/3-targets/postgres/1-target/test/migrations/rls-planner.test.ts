@@ -12,11 +12,10 @@
  */
 
 import type { Contract } from '@internal/contract/types';
-import { coreHash, profileHash } from '@internal/contract/types';
+import { coreHash, profileHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { namingOfLiveName, parseNaming } from '@internal/sql-schema-ir/naming';
 import { applicationDomainOf } from '@repo/test-utils';

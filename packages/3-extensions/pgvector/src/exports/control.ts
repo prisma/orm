@@ -69,7 +69,7 @@ import endContract9b6222c7 from '../../migrations/snapshots/9b6222c72679e44d63da
 import endContract06be3fca from '../../migrations/snapshots/06be3fca5f7ad79098916786c57933769d0171b83b6bad2643341ef35f02ffea/contract.json' with {
   type: 'json',
 };
-import endContractef0dfdfe from '../../migrations/snapshots/ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd/contract.json' with {
+import endContractc813e7b2 from '../../migrations/snapshots/c813e7b2ab6a2be80a4828441d01e59862909c202cb5a5c664690c3ce56533e9/contract.json' with {
   type: 'json',
 };
 import contractJson from '../contract.json' with { type: 'json' };
@@ -125,13 +125,13 @@ const pgvectorContractSpace = contractSpaceFromJson<Contract<SqlStorage>>({
       dirName: PGVECTOR_SEARCH_PATH_MIGRATION_NAME,
       metadata: searchPathMetadata,
       ops: searchPathOps,
-      endContractJson: endContractef0dfdfe,
+      endContractJson: endContractc813e7b2,
     },
     {
       dirName: PGVECTOR_SEARCH_PATH_INSTALL_MIGRATION_NAME,
       metadata: searchPathInstallMetadata,
       ops: searchPathInstallOps,
-      endContractJson: endContractef0dfdfe,
+      endContractJson: endContractc813e7b2,
     },
   ],
   headRef,

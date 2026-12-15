@@ -172,7 +172,7 @@ describe('resolveConfigInputs', { timeout: timeouts.coldTransformImport }, () =>
 
     expect(result.controlStack).toEqual({
       scalarTypes: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       pslBlockDescriptors: {},
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     });
@@ -212,7 +212,7 @@ describe('resolveConfigInputs', { timeout: timeouts.coldTransformImport }, () =>
 
     expect(result.controlStack).toEqual({
       scalarTypes: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       pslBlockDescriptors: {},
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     });
@@ -284,7 +284,7 @@ describe('control-stack input derivation', () => {
 
     expect(result.controlStack).toEqual({
       scalarTypes: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       pslBlockDescriptors: {},
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     });

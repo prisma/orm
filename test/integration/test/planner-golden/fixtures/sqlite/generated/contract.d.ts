@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'0afbfa94eb2fe381f6119a2dfefe35ae9a30208ded673025846bc15497a032ad'>;
+  StorageHashBase<'4d5ef74a3fa78f2a2bf57a5e97ab36bc17ed37523c15fecc1b0e44eef35fb1a9'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -214,22 +214,22 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Scalar = {
-    bigint: FieldOutputTypes['__unbound__']['Scalar']['bigint'];
-    bigintNumber: FieldOutputTypes['__unbound__']['Scalar']['bigintNumber'];
-    blob: FieldOutputTypes['__unbound__']['Scalar']['blob'];
-    char: FieldOutputTypes['__unbound__']['Scalar']['char'];
-    charLength: FieldOutputTypes['__unbound__']['Scalar']['charLength'];
-    datetime: FieldOutputTypes['__unbound__']['Scalar']['datetime'];
-    id: FieldOutputTypes['__unbound__']['Scalar']['id'];
-    integer: FieldOutputTypes['__unbound__']['Scalar']['integer'];
-    json: FieldOutputTypes['__unbound__']['Scalar']['json'];
-    real: FieldOutputTypes['__unbound__']['Scalar']['real'];
-    shortText: FieldOutputTypes['__unbound__']['Scalar']['shortText'];
-    sqlFloat: FieldOutputTypes['__unbound__']['Scalar']['sqlFloat'];
-    sqlInt: FieldOutputTypes['__unbound__']['Scalar']['sqlInt'];
-    text: FieldOutputTypes['__unbound__']['Scalar']['text'];
-    varchar: FieldOutputTypes['__unbound__']['Scalar']['varchar'];
-    varcharLength: FieldOutputTypes['__unbound__']['Scalar']['varcharLength'];
+    bigint: FieldOutputTypes['unbound']['Scalar']['bigint'];
+    bigintNumber: FieldOutputTypes['unbound']['Scalar']['bigintNumber'];
+    blob: FieldOutputTypes['unbound']['Scalar']['blob'];
+    char: FieldOutputTypes['unbound']['Scalar']['char'];
+    charLength: FieldOutputTypes['unbound']['Scalar']['charLength'];
+    datetime: FieldOutputTypes['unbound']['Scalar']['datetime'];
+    id: FieldOutputTypes['unbound']['Scalar']['id'];
+    integer: FieldOutputTypes['unbound']['Scalar']['integer'];
+    json: FieldOutputTypes['unbound']['Scalar']['json'];
+    real: FieldOutputTypes['unbound']['Scalar']['real'];
+    shortText: FieldOutputTypes['unbound']['Scalar']['shortText'];
+    sqlFloat: FieldOutputTypes['unbound']['Scalar']['sqlFloat'];
+    sqlInt: FieldOutputTypes['unbound']['Scalar']['sqlInt'];
+    text: FieldOutputTypes['unbound']['Scalar']['text'];
+    varchar: FieldOutputTypes['unbound']['Scalar']['varchar'];
+    varcharLength: FieldOutputTypes['unbound']['Scalar']['varcharLength'];
     readonly [RelationKeys]?: never;
   };
 }
@@ -251,8 +251,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -378,11 +378,11 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly scalar: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Scalar' };
+    readonly scalar: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Scalar' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Scalar: {
             readonly fields: {
@@ -469,7 +469,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'scalar';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly bigint: { readonly column: 'bigint' };
                 readonly bigintNumber: { readonly column: 'bigintNumber' };

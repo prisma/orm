@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { PostgresContractSerializer } from '@prisma/orm-postgres/target/runtime';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';

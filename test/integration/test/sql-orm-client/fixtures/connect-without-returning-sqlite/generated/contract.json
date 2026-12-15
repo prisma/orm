@@ -6,21 +6,21 @@
   "roots": {
     "tasks": {
       "model": "Task",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "users": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Bug": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "severity": {
@@ -38,14 +38,14 @@
                   "column": "severity"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "tasks"
             }
           },
           "Feature": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "priority": {
@@ -63,7 +63,7 @@
                   "column": "priority"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "tasks"
             }
           },
@@ -115,7 +115,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -134,17 +134,17 @@
                   "column": "type"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "tasks"
             },
             "variants": {
               "bug": {
                 "model": "Bug",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               },
               "feature": {
                 "model": "Feature",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               }
             }
           },
@@ -178,7 +178,7 @@
                 },
                 "to": {
                   "model": "Task",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -191,7 +191,7 @@
                   "column": "name"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "users"
             }
           }
@@ -201,7 +201,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "tasks": {
@@ -238,7 +238,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Task.type",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -252,14 +252,14 @@
                     "columns": [
                       "owner_id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "tasks"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "users"
                   }
                 }
@@ -314,10 +314,10 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "08960332eefb4f42784c2c70a61efde2e183fe49a6a0d10624b8aa65ca36f644"
+    "storageHash": "8fb32f81d8f25326c75ac6cd610a3728c420895e59a36e1e4103bb27f3df1226"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

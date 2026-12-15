@@ -15,7 +15,7 @@ type CodecTypes = {
 };
 
 type FieldOutputTypes = {
-  __unbound__: {
+  unbound: {
     Owner: { id: number; name: string };
     Account: { id: number; handle: string | null; ownerId: number | null };
   };
@@ -34,8 +34,8 @@ type NullableUniqueTypeMaps = TypeMaps<
 type Storage = {
   storageHash: StorageHashBase<string>;
   namespaces: {
-    __unbound__: {
-      id: '__unbound__';
+    unbound: {
+      id: 'unbound';
       kind: 'schema';
       entries: {
         table: {
@@ -108,7 +108,7 @@ type Models = {
     };
     relations: {
       accounts: {
-        to: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Account' };
+        to: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Account' };
         cardinality: '1:N';
         on: { localFields: readonly ['id']; targetFields: readonly ['ownerId'] };
       };
@@ -146,7 +146,7 @@ type Models = {
 
 type NullableUniqueContract = ContractWithTypeMaps<
   Omit<Contract<Storage>, 'domain' | 'capabilities'> & {
-    readonly domain: { readonly namespaces: { readonly __unbound__: { readonly models: Models } } };
+    readonly domain: { readonly namespaces: { readonly unbound: { readonly models: Models } } };
     readonly requiredCapabilities: readonly 'db.returning'[];
   },
   NullableUniqueTypeMaps

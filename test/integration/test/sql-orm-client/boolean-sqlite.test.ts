@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { orm } from '@internal/sql-orm-client';
 import { activitySource, delegatingActivitySource } from '@internal/sql-runtime';
 import type { SqliteClient } from '@internal/sqlite/runtime';
@@ -68,7 +68,7 @@ describe('integration/Boolean on sqlite', () => {
   });
 
   it('emits sqlite/boolean@1 on the data type sqlite/boolean, with the default true', () => {
-    const columns = contractJson.storage.namespaces.__unbound__.entries.table.account.columns;
+    const columns = contractJson.storage.namespaces.unbound.entries.table.account.columns;
     expect({ active: columns.active, admin: columns.admin }).toEqual({
       active: {
         codecId: 'sqlite/boolean@1',

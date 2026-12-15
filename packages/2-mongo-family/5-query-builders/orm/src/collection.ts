@@ -5,10 +5,10 @@ import {
   type ContractReferenceRelation,
   type ContractValueObject,
   type PlanMeta,
+  UNBOUND_NAMESPACE_ID,
   type ValueObjectReference,
   valueObjectAt,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   AsyncIterableResult,
   type MutationDefaults,

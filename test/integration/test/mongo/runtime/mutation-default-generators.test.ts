@@ -11,7 +11,7 @@ import mongoRuntimeTarget from '@internal/target-mongo/runtime';
 import { describe, expect, it } from 'vitest';
 import { fixtureContract } from '../setup';
 
-const NS = '__unbound__';
+const NS = 'unbound';
 
 function contractWith(defaults: readonly ExecutionMutationDefault[]): MongoContract {
   return {

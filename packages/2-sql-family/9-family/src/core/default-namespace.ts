@@ -1,7 +1,7 @@
 export {
   type ResolvedDomainModel,
   resolveDomainModel,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 export {
   type ResolvedStorageTable,

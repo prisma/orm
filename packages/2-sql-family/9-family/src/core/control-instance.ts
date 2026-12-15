@@ -1,8 +1,9 @@
 import { isContractBuiltInMemory } from '@internal/contract/stored-format';
-import type {
-  Contract,
-  ContractSignatureRecord,
-  LedgerEntryRecord,
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  type LedgerEntryRecord,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
@@ -45,11 +46,7 @@ import {
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import {
-  type PslDocumentAst,
-  UNBOUND_PSL_NAMESPACE_NAME,
-} from '@internal/framework-components/psl-ast';
+import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/family-wiring';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
@@ -497,7 +494,7 @@ export function assertPackEntitiesDeclaredOnce(
           if (namespaceId !== UNBOUND_NAMESPACE_ID) {
             throw sqlFamilyError(
               'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension pack "${ext.id}" declares ${kind} "${name}" in namespace "${namespaceId}". A pack declares each ${kind} in namespace "${UNBOUND_PSL_NAMESPACE_NAME}", so the connection's search path finds it.`,
+              `Extension pack "${ext.id}" declares ${kind} "${name}" in namespace "${namespaceId}". A pack declares each ${kind} in namespace "${UNBOUND_NAMESPACE_ID}", so the connection's search path finds it.`,
               { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
             );
           }

@@ -19,7 +19,7 @@ function withExecution(defaults: readonly unknown[]) {
 }
 
 const validDefault = {
-  ref: { namespace: '__unbound__', entry: 'items', field: 'updatedAt' },
+  ref: { namespace: 'unbound', entry: 'items', field: 'updatedAt' },
   onCreate: timestampNow,
   onUpdate: timestampNow,
 };
@@ -61,7 +61,7 @@ describe('Mongo contract execution section', () => {
 
   it('rejects a default whose ref names a table and column', () => {
     const tableRef = {
-      ref: { namespace: '__unbound__', table: 'items', column: 'updated_at' },
+      ref: { namespace: 'unbound', table: 'items', column: 'updated_at' },
       onCreate: timestampNow,
     };
     expect(() =>
@@ -71,7 +71,7 @@ describe('Mongo contract execution section', () => {
 
   it('rejects a default whose ref names a model instead of an entry', () => {
     const modelRef = {
-      ref: { namespace: '__unbound__', model: 'Item', field: 'updatedAt' },
+      ref: { namespace: 'unbound', model: 'Item', field: 'updatedAt' },
       onCreate: timestampNow,
     };
     expect(() =>

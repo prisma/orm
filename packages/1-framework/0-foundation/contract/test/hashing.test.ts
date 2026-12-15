@@ -19,7 +19,7 @@ const SQL_HOOKS = { normalizeStorage: sqlSortStorage };
 
 const emptyNamespacedStorage = () => ({
   namespaces: {
-    __unbound__: { id: '__unbound__' as const, entries: { table: {} } },
+    unbound: { id: 'unbound' as const, entries: { table: {} } },
   },
 });
 
@@ -45,8 +45,8 @@ describe('computeStorageHash', () => {
     const hash2 = computeStorageHash({
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {
                 user: {
@@ -66,8 +66,8 @@ describe('computeStorageHash', () => {
     const hash1 = computeStorageHash({
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {
                 a: { columns: { x: { codecId: 'pg/text@1', dataType: 'pg/text' } } },
@@ -82,8 +82,8 @@ describe('computeStorageHash', () => {
     const hash2 = computeStorageHash({
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {
                 b: { columns: { y: { codecId: 'pg/text@1', dataType: 'pg/text' } } },
@@ -236,7 +236,7 @@ describe('the hash input', () => {
       }),
     ).toBe(
       sha256OfJsonText({
-        storage: { namespaces: { __unbound__: { entries: { table: {} }, id: '__unbound__' } } },
+        storage: { namespaces: { unbound: { entries: { table: {} }, id: 'unbound' } } },
       }),
     );
   });
@@ -313,7 +313,7 @@ describe('assertContractHashes', () => {
     },
   };
   const hashes = {
-    storageHash: '97b90d149a4e10a2c6ff9fa84520683581f50206a0392cb8dcc3d1178481086f',
+    storageHash: 'e18f641821a143525753e504cec7a4a2f839527e8f37bfd0285810abafc21d9b',
     profileHash: '70c7c4ec7247a87607a6259b13e84df3a190b4f2d4f9bf892f754db729071824',
     executionHash: '29b849dcefdb0dfe0eb8c99aa95bc8208624ca8e0824b569d36b0e82ec0fbc61',
   };

@@ -26,8 +26,8 @@ const contract = new SqlContractSerializer().deserializeContract({
   storage: {
     storageHash: 'raw-expr-core',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             user: {

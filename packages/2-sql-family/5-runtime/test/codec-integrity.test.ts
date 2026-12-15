@@ -1,8 +1,7 @@
 import type { Contract } from '@internal/contract/types';
-import { coreHash, profileHash } from '@internal/contract/types';
+import { coreHash, profileHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { CodecDescriptor } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { Codec } from '@internal/sql-relational-core/ast';
 import type { SqlCodecInstanceContext } from '@internal/sql-relational-core/family-wiring';
