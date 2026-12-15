@@ -409,7 +409,7 @@ describe('executeMigrate runner schedule', () => {
     );
 
     expect(result.ok ? undefined : result.failure.why).toBe(
-      'The schema check after apply found: missing: public/event/id. The Prisma contract space was also updated.',
+      'The schema check after apply found: missing: public/event/id. The records Prisma keeps for itself in this database were also brought up to date.',
     );
   });
 });

@@ -489,6 +489,9 @@ describe("db update's failed apply after it updated the Prisma contract space", 
       runs.map(({ result }) =>
         result.ok ? undefined : (result.failure as { readonly why?: string }).why,
       ),
-    ).toEqual(['The Prisma contract space was updated.', undefined]);
+    ).toEqual([
+      'The records Prisma keeps for itself in this database were brought up to date.',
+      undefined,
+    ]);
   });
 });
