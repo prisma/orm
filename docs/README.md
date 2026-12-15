@@ -11,7 +11,7 @@ This directory contains the primary documentation for the repository.
 
 ## Deploying
 
-- [Serverless Deployment Guide](./Serverless%20Deployment%20Guide.md) — deploying to per-request runtimes (Cloudflare Workers + Hyperdrive worked example, with pointers for AWS Lambda, Vercel, Deno, Bun)
+- [Serverless Deployment Guide](./Serverless%20Deployment%20Guide.md) — deploying to per-request runtimes (Cloudflare Workers + Hyperdrive worked example, with pointers for AWS Lambda, Vercel, Bun)
 
 ## Direction
 
@@ -55,6 +55,6 @@ This directory contains the primary documentation for the repository.
 - [Supply chain](./oss/supply-chain.md) — license validation, NOTICE audit, npm provenance, Dependabot cooldown
 - [Versions and support](./oss/versioning.md) — which versions are supported, what a version number means, what stays compatible, how to upgrade
 - [Releasing](./oss/releasing.md) — who can publish, how a release is published, the procedures
-- [Supported Versions](./Supported%20Versions.md) — minimum Node, TypeScript, PostgreSQL, MongoDB, Bun, Deno versions
+- [Supported Versions](./Supported%20Versions.md) — minimum Node, TypeScript, PostgreSQL, MongoDB, Bun versions
 - [Telemetry](./Telemetry.md) — what the CLI collects, the user-level config file, env-var opt-outs, the `init` consent prompt, agent detection
 

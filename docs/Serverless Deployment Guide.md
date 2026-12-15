@@ -1,6 +1,6 @@
 # Serverless Deployment Guide
 
-How to deploy Prisma 8 to per-request runtimes — Cloudflare Workers + Hyperdrive as the primary worked path, with pointers for AWS Lambda (Node), Vercel Edge / Vercel Serverless, Deno Deploy, and Bun edge.
+How to deploy Prisma 8 to per-request runtimes — Cloudflare Workers + Hyperdrive as the primary worked path, with pointers for AWS Lambda (Node), Vercel Edge / Vercel Serverless, and Bun edge.
 
 This guide covers the serverless client from `@prisma/orm-postgres/serverless` and the connections it opens. If you are deploying to a long-lived Node process (a server, a container, a non-edge Vercel function with bundling that keeps the process warm), use the `postgres()` client from `@prisma/orm-postgres/runtime` — the long-lived shape is unchanged and not in scope here.
 
@@ -286,7 +286,6 @@ This guide does not ship worked examples or CI for non-Cloudflare runtimes. The 
 | AWS Lambda (Node)          | `process.env.DATABASE_URL` (set via Lambda env vars / secrets layer)  |
 | Vercel Serverless (Node)   | `process.env.DATABASE_URL`                                            |
 | Vercel Edge                | `process.env.DATABASE_URL` (per Vercel edge runtime conventions)      |
-| Deno Deploy                | `Deno.env.get('DATABASE_URL')`                                        |
 | Bun edge                   | `process.env.DATABASE_URL` (Bun's Node-compat env shim)               |
 
 The Worker code shape is the same on all of them: module-scope `postgres = postgresServerless({...})`, per-request `await using db = await postgres.connect({ url: <sourced URL> })`. Hyperdrive is Cloudflare-specific; on other runtimes the URL points directly at the origin or at whatever pooler your platform exposes (RDS Proxy on Lambda, Vercel Postgres pooler, etc.).
