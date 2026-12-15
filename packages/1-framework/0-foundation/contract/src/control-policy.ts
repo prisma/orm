@@ -1,3 +1,5 @@
+import type { NonExhaustive } from '@internal/utils/types';
+
 /**
  * Governance posture for a storage-plane node or for the contract as a whole.
  *
@@ -7,7 +9,7 @@
  * - `external` — node is owned by an external system; Prisma 8 never emits DDL for it.
  * - `observed` — read-only access; Prisma 8 does not write to or migrate the node.
  */
-export type ControlPolicy = 'managed' | 'tolerated' | 'external' | 'observed';
+export type ControlPolicy = NonExhaustive<'managed' | 'tolerated' | 'external' | 'observed'>;
 
 /**
  * Resolves the effective control policy for a storage-plane node.
