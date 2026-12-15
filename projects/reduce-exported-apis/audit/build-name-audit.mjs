@@ -333,7 +333,7 @@ function stillPublished(path, line) {
   return apiLinesOf.get(shell).has(`${sub}: ${line}`);
 }
 
-/** Paths of our other platform packages that publish the declaration this package re-exports: api.txt prints the row as `export <name> from <path>`, or the row has the same text there and this package imports the name from it. */
+/** Paths of our other platform packages that publish the declaration this package re-exports: api.txt prints the row as `export <name> from <path>` or `export type <name> from <path>`, or the row has the same text there and this package imports the name from it. */
 const otherPackageDeclarationOn = (row) =>
   census.rows
     .filter(
@@ -342,6 +342,7 @@ const otherPackageDeclarationOn = (row) =>
     .filter(
       (other) =>
         row.lines.includes(`export ${row.name} from ${other.path}`) ||
+        row.lines.includes(`export type ${row.name} from ${other.path}`) ||
         (JSON.stringify(other.lines) === JSON.stringify(row.lines) &&
           other.importers[`ours:${packageName}`] !== undefined),
     )
