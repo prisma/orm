@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { blindCast } from '@internal/utils/casts';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';

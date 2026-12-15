@@ -15,8 +15,8 @@ import {
   type AnyExpression,
   FunctionCallExpr,
 } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, it, vi } from 'vitest';
 import { createAggregateBuilder } from '../src/aggregate-builder';
 import { Collection } from '../src/collection';

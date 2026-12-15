@@ -1,10 +1,8 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, hasContractStore } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';

@@ -3,6 +3,70 @@
 
 /** Names the five tests decide wrongly, each with the reason the table shows. */
 export const nameOverrides = {
+  '@prisma/orm-family-sql/builder/types#WhereFilter': {
+    decision: 'keep',
+    reason:
+      "2, a type a user annotates their own code with (the method's rule): a reusable filter, a function that returns a `where` argument, names its return type with it, and no kept signature names it",
+  },
+  '@prisma/orm-framework/components/control#DATABASE_POLICIES_META_KEY': {
+    decision: 'remove',
+    mechanism: 'removed-later',
+    reason:
+      'removed by prisma/orm#31434, which deleted the contract signature fields no target uses; this table kept it',
+  },
+  // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
+  '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {
+    decision: 'keep',
+    reason: 'renamed by prisma/orm#31429 from `PRISMA_SPACE_ID`, which this table kept',
+  },
+  '@prisma/orm-framework/components/control#PRISMA_SPACE_ID': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `PRISMA_CONTRACT_SPACE_ID`',
+  },
+  '@prisma/orm-framework/components/control#isPrismaContractSpace': {
+    decision: 'keep',
+    reason: 'renamed by prisma/orm#31429 from `isPrismaSpace`, which this table kept',
+  },
+  '@prisma/orm-framework/components/control#isPrismaSpace': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `isPrismaContractSpace`',
+  },
+  '@prisma/orm-framework/errors/control#errorPrismaContractSpaceBehind': {
+    decision: 'keep',
+    reason: 'renamed by prisma/orm#31429 from `errorPrismaSpaceBehind`, which this table kept',
+  },
+  '@prisma/orm-framework/errors/control#errorPrismaSpaceBehind': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `errorPrismaContractSpaceBehind`',
+  },
+  '@prisma/orm-family-sql/family/control#errorPrismaTablesAtEarlierContract': {
+    decision: 'keep',
+    reason:
+      'renamed by prisma/orm#31429 from `errorPrismaTablesFromEarlierRelease`, which this table kept',
+  },
+  '@prisma/orm-family-sql/family/control#errorPrismaTablesFromEarlierRelease': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `errorPrismaTablesAtEarlierContract`',
+  },
+  '@prisma/orm-family-sql/family/control#unlessPrismaContractSpace': {
+    decision: 'keep',
+    reason: 'renamed by prisma/orm#31429 from `unlessPrismaSpace`, which this table kept',
+  },
+  '@prisma/orm-family-sql/family/control#unlessPrismaSpace': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `unlessPrismaContractSpace`',
+  },
+  '@prisma/orm-family-sql/runtime#ContractSignatureReadResult': {
+    decision: 'remove',
+    mechanism: 'published-elsewhere',
+    reason: 'kept declarations name it, and `relational-core/ast` publishes it',
+  },
+
   '@prisma/orm-target-postgres/target/types#PostgresDatabaseSchemaNode': {
     decision: 'keep',
     reason:
@@ -346,11 +410,6 @@ export const nameOverrides = {
     reason:
       '3, below-GA packages only (the MongoDB family): checks a written value has the data type a codec expects, which any family reading values needs',
   },
-  '@prisma/orm-framework/components/control#DATABASE_POLICIES_META_KEY': {
-    decision: 'keep',
-    reason:
-      '3, below-GA packages only (the MongoDB family and the MongoDB and MySQL targets): the key under which a migration stores its database policies, which every target that records policies writes; upgrade guides also name it',
-  },
   '@prisma/orm-framework/components/control#FailedCheck': {
     decision: 'keep',
     reason:
@@ -535,6 +594,65 @@ export const siblingSubpaths = {
 
 /** Names that go to a subpath named for their module rather than the package's fallback subpath: the module's name is free, or code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
 export const siblingSubpathOfName = {
+  '@prisma/orm-family-sql/relational-core/query-lane-context#ExecutionContext': 'execution-context',
+  '@prisma/orm-toolchain/migration-tools/aggregate#loadContractSpaceAggregate': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#LoadAggregateInput': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#AggregateContractSpace': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractAtOptions': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractAtResult': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractSpaceAggregate': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#DeclaredExtensionEntry': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#IntegrityQueryOptions': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/aggregate#IntegrityViolation': 'aggregate-loading',
+  '@prisma/orm-toolchain/migration-tools/package#OnDiskMigrationPackage': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/refs#parseRefDocument': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#printRefDocument': 'ref-files',
+  '@prisma/orm-toolchain/cli/control-api#ContractEmitResult': 'contract-emit',
+  '@prisma/orm-toolchain/cli/control-api#disposeEmitQueue': 'contract-emit',
+  '@prisma/orm-toolchain/cli/control-api#executeContractEmit': 'contract-emit',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractSignatureCheckResult':
+    'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractSignatureRecordLike':
+    'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#PerSpacePlan': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#PlannerError': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#PlannerSuccess': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ResolveRecordedPathOutcome':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#VerifierOutput': 'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#allStorageElementsExternal':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#buildFabricatedMigrationEdge':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#collectAggregateNamespaces':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#contractHashAtSignature':
+    'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#planMigration': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#requireHeadRef': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#resolveRecordedPath': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#spacesInApplyOrder': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#verifyMigration': 'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/hash#verifyMigrationHash': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/io#formatMigrationDirName': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/io#readMigrationPackage': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/io#readMigrationsDir': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/migration#buildMigrationArtifacts': 'migration-writing',
+  '@prisma/orm-toolchain/migration-tools/migration-ts#formatMigrationTs': 'migration-writing',
+  '@prisma/orm-toolchain/migration-tools/migration-ts#writeMigrationTs': 'migration-writing',
+  '@prisma/orm-toolchain/migration-tools/refs#HEAD_REF_NAME': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#advanceRef': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#deleteRef': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#readRefs': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#refsByContractHash': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#validateRefValue': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/spaces#SpacePlanOutput': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#classificationNeedsLedger': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#classifyInstalledSpaceRow': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#isValidSpaceId': 'space-directories',
+  '@prisma/orm-toolchain/migration-tools/spaces#listContractSpaceDirectories': 'space-directories',
+  '@prisma/orm-toolchain/migration-tools/spaces#planAllSpaces': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#readContractSpaceHeadRef': 'space-directories',
   '@prisma/orm-family-sql/contract/required-capabilities#describeRefusedValue': 'refused-value',
   '@prisma/orm-target-postgres/target/codecs#assemblePostgresCodecRegistry': 'codec-registry',
   '@prisma/orm-target-postgres/target/codecs#createPostgresBuiltinCodecLookup': 'codec-registry',

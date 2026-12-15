@@ -101,14 +101,14 @@ PostgreSQL declares a store, on the table `prisma.contract`, keyed by storage ha
 
 ### The project: the setting
 
-The control client is the programmatic interface the commands are built on. It applies `db.storeContracts`, as it brings the Prisma contract space up to date ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)), so a program that uses the client gets the same behaviour as the commands. The published operations a program can call without the client apply it too. Running migrations from a program goes through the client's `migrate`. The commands fill the option from the config. These take it:
+The control client is the programmatic interface the commands are built on. It applies `db.storeContracts`, as it brings the Prisma contract space up to date ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)), so a program that uses the client gets the same behaviour as the commands. The operations the client and the commands call, which are internal to the toolchain, apply it too, so it holds wherever they are called from. A program goes through the client. The commands fill the option from the config. These take it:
 
 | Where | How |
 | --- | --- |
 | The client's `dbInit`, `dbUpdate` and `migrate` | the option `storeContracts` |
 | The client's `bringPrismaContractSpaceUpToDate` | the option `storeContracts`, only so it can refuse under `true` before it changes the database; it stores nothing |
-| The published operations `executeDbInit` and `executeDbUpdate` | the option `storeContracts` |
-| The published operation `executeMigrateShowPlan` (`db migrate --show`) | reads `db.storeContracts` from the config it is given, which it already receives whole |
+| The operations `executeDbInit` and `executeDbUpdate` (internal) | the option `storeContracts` |
+| The operation `executeMigrateShowPlan` (`db migrate --show`, internal) | reads `db.storeContracts` from the config it is given, which it already receives whole |
 
 What each value does:
 
@@ -148,7 +148,7 @@ type ReadContractResult =
 
 **A project setting, not a database setting.** The database config, the record a database keeps of itself as a whole, holds rules the database enforces on every tool that changes it, such as its policies ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)), which protect data. Storing contracts protects nothing: a migration applied without its contract leaves a gap in what a reader can show. And a flag in the database would not help readers: a database also holds migrations applied before the flag was set, so readers must handle a missing contract whatever the flag says.
 
-**The control client applies it.** The client, and the published operations a program can call without it, decide before anything changes, for the commands and for programs alike. Families and targets only store what they are handed.
+**The control client applies it.** The client, and the operations it and the commands call, decide before anything changes, for the commands and for programs alike. Families and targets only store what they are handed.
 
 ## How this departs from ADR 207
 
@@ -158,7 +158,7 @@ Five things are new for an ADR 207 capability:
 - **Its presence depends on the target's adapter, not only on the family.** The SQL family has the capability on PostgreSQL and not on SQLite. The adapter descriptor's declaration decides it, because the family must answer `hasContractStore` before the adapter exists.
 - **It is absent where unsupported, not present and throwing.** The SQL family instance's methods for PSL contracts (inferring and building one) exist on every SQL target and throw where the target cannot serve them. `readContract` exists only where a store is declared, so the type guard gives the true answer.
 - **The client's method says "unsupported" in its result.** ADR 207's client methods return `undefined` when the capability is absent. From the family, `undefined` already means "nothing stored under this hash", so the client returns `{ kind: 'unsupported' }` instead.
-- **The operations call the type guard themselves.** ADR 207 has commands go through the client. The published operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` call `hasContractStore` directly, because a program can call them without the client, and each must apply the setting itself.
+- **The operations call the type guard themselves.** ADR 207 has commands go through the client. The operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` call `hasContractStore` directly, so each applies the setting wherever it is called from; `db migrate --show` calls `executeMigrateShowPlan` without the client.
 
 ## Consequences
 

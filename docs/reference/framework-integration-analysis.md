@@ -217,7 +217,7 @@ The contract emit step must be invisible to the developer. If users have to reme
 
 ### Why Prisma 8 can solve this
 
-In Prisma ORM, the query engine was a Rust binary invoked via a child process. Building build tool plugins that transparently re-run it was impractical — too slow, too fragile, too many platform-specific binaries. In Prisma 8, the entire emit pipeline is pure TypeScript, invoked via `executeContractEmit()` from `@internal/cli/control-api`. This makes build tool plugin integration trivial.
+In Prisma ORM, the query engine was a Rust binary invoked via a child process. Building build tool plugins that transparently re-run it was impractical — too slow, too fragile, too many platform-specific binaries. In Prisma 8, the entire emit pipeline is pure TypeScript, run by the control client's `emit`, from `createControlClient` in `@prisma/orm-toolchain/cli/control-api`, which returns the contract as text; `prisma contract emit` writes the files. This makes build tool plugin integration trivial.
 
 ### Proof of concept: Vite plugin
 

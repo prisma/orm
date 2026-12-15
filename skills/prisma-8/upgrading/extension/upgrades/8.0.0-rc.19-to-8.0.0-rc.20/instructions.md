@@ -355,6 +355,8 @@ plannerSuccess(plan, appliedStatements, { dataLoss: [], accessChanges: [], tempo
 
 A caller of the control API's `executeDbUpdate` or `dbUpdate` renames the option `acceptAccessWidening` to `acceptAccessChanges`, and reads `accessChanges` from a `DbUpdateSuccess`.
 
+Prisma 8.0 no longer publishes `executeDbUpdate`: call the control client's `dbUpdate`, from `createControlClient` in `@prisma/orm-toolchain/cli/control-api`. It takes the contract JSON and, optionally, a connection, and builds the driver, adapter, family instance and migrations from the descriptors passed to `createControlClient`, not from `prisma.config.ts`, so those options go. The planning and listener options carry over: `mode`, `acceptDataLoss`, `acceptAccessChanges`, `permitPolicyChange`, `ref`, `statements`, `answerQuestions`, `emittedContractHash`, `migrationsDir`, `invocation`, `onProgress` and `onUnreadableOrigin`.
+
 ## Statements can move tables and rename namespaces
 
 ### `statement-planning-target-namespaces`

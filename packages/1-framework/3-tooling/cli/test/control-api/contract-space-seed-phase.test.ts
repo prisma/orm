@@ -2,11 +2,11 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { readMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { readMigrationPackage } from '@internal/migration-tools/migration-reading';
+import { readContractSpaceHeadRef } from '@internal/migration-tools/space-directories';
 import {
   emitContractSpaceArtifacts,
-  readContractSpaceHeadRef,
   spaceMigrationDirectory,
 } from '@internal/migration-tools/spaces';
 import { join } from 'pathe';

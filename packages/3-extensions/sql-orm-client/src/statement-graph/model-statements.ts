@@ -1,5 +1,5 @@
 import { type AnyExpression, SelectAst, type TableSource } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { resolveRowIdentityColumns, supportsDefaultInInsert } from '../collection-contract';
 import type { CollectionTables } from '../collection-tables';
 import { loadsIncludesPerRelation } from '../include-strategy';

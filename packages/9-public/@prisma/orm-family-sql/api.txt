@@ -3956,14 +3956,6 @@
 ./relational-core/query-lane-context: interface CodecDescriptorRegistry, required method codecRefForColumn(namespaceId: string, table: string, column: string): CodecRef | undefined
 ./relational-core/query-lane-context: interface CodecDescriptorRegistry, required method descriptorFor(codecId: string): CodecDescriptor<unknown> | undefined
 ./relational-core/query-lane-context: interface CodecDescriptorRegistry, required method values(): IterableIterator<CodecDescriptor<unknown>>
-./relational-core/query-lane-context: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
-./relational-core/query-lane-context: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
-./relational-core/query-lane-context: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
-./relational-core/query-lane-context: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
-./relational-core/query-lane-context: interface ExecutionContext, readonly required property contract: TContract
-./relational-core/query-lane-context: interface ExecutionContext, readonly required property contractCodecs: ContractCodecRegistry
-./relational-core/query-lane-context: interface ExecutionContext, readonly required property queryOperations: SqlQueryOperations
-./relational-core/query-lane-context: interface ExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends MutationDefaults
 ./relational-core/query-lane-context: interface SqlAggregateDescriptorRegistry
 ./relational-core/query-lane-context: interface SqlAggregateDescriptorRegistry, required method resolve(operation: string, input?: CodecRef): ResolvedSqlAggregate | undefined
 ./relational-core/query-lane-context: interface SqlAggregateDescriptorRegistry, required method values(): IterableIterator<SqlAggregateDescriptor>
@@ -4573,14 +4565,6 @@
 ./relational-core: interface ContractCodecRegistry
 ./relational-core: interface ContractCodecRegistry, required method forCodecRef(ref: CodecRef): Codec
 ./relational-core: interface ContractCodecRegistry, required method forColumn(namespaceId: string, table: string, column: string): Codec | undefined
-./relational-core: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
-./relational-core: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
-./relational-core: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
-./relational-core: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
-./relational-core: interface ExecutionContext, readonly required property contract: TContract
-./relational-core: interface ExecutionContext, readonly required property contractCodecs: ContractCodecRegistry
-./relational-core: interface ExecutionContext, readonly required property queryOperations: SqlQueryOperations
-./relational-core: interface ExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends MutationDefaults
 ./relational-core: interface ExprVisitor, required method aggregate(expr: AggregateExpr): R
 ./relational-core: interface ExprVisitor, required method and(expr: AndExpr): R
 ./relational-core: interface ExprVisitor, required method binary(expr: BinaryExpr): R
@@ -4873,8 +4857,6 @@
 ./runtime: export type QueryInterceptResult from @prisma/orm-framework/components/runtime
 ./runtime: export type RuntimeMode from @prisma/orm-framework/components/runtime
 ./runtime: export type StartActivity from @prisma/orm-framework/components/runtime
-./runtime: export type StatementActivity from @prisma/orm-framework/components/runtime
-./runtime: export type StatementEnded from @prisma/orm-framework/components/runtime
 ./runtime: function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void
 ./runtime: function budgets(options?: BudgetsOptions): SqlMiddleware
 ./runtime: function createAstCodecRegistry(descriptors: CodecDescriptorRegistry): ContractCodecRegistry

@@ -3710,7 +3710,6 @@
 ./contract/enum-accessor: type ContractEnumAccessor<Entry extends EnumEntry> = { readonly values: EnumEntryValues<Entry>; readonly names: EnumEntryNames<Entry>; readonly members: EnumEntryMembers<Entry>; has(v: unknown): v is EnumEntryValues<Entry>[number]; hasName(name: string): name is Extract<EnumEntryNames<Entry>[number], string>; nameOf(v: EnumEntryValues<Entry>[number]): string | undefined; ordinalOf(v: EnumEntryValues<Entry>[number]): number; readonly Value: EnumEntryValues<Entry>[number]; }
 ./contract/enum-accessor: type EnumEntriesToAccessors<Enums> = { readonly [K in keyof Enums]: Enums[K] extends EnumEntry ? ContractEnumAccessor<Enums[K]> : never; }
 ./contract/enum-accessor: type EnumMemberCodecFor = (codecId: string) => EnumMemberCodec
-./contract/enum-accessor: type EnumValues<A> = A extends { readonly values: ReadonlyArray<infer V>; } ? V : never
 ./contract/enum-accessor: type NamespaceEnumAccessors<TContract extends Contract, NsId extends keyof TContract['domain']['namespaces']> = EnumEntriesToAccessors<NamespaceEnumEntries<TContract['domain']['namespaces'][NsId]>>
 ./contract/enum-accessor: type NamespacedEnums<TContract extends Contract> = { readonly [Ns in keyof TContract['domain']['namespaces']]: NamespaceEnumAccessors<TContract, Ns>; }
 ./contract/format-version: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
@@ -4149,7 +4148,6 @@
 ./contract: type EnumEntriesToAccessors<Enums> = { readonly [K in keyof Enums]: Enums[K] extends EnumEntry ? ContractEnumAccessor<Enums[K]> : never; }
 ./contract: type EnumMemberCodecFor = (codecId: string) => EnumMemberCodec
 ./contract: type EnumMemberValueType<CodecTypes, CodecId, Value> = CodecId extends keyof CodecTypes ? CodecTypes[CodecId] extends { readonly keepsWrittenForm: true; readonly output: infer Output; } ? Output : Value : Value
-./contract: type EnumValues<A> = A extends { readonly values: ReadonlyArray<infer V>; } ? V : never
 ./contract: type ExecutionHashBase<THash extends string> = THash & Brand<'ExecutionHash'>
 ./contract: type ExecutionMutationDefault = { readonly ref: { readonly namespace: string; readonly entry: string; readonly field: string; }; readonly onCreate?: ExecutionMutationDefaultValue; readonly onUpdate?: ExecutionMutationDefaultValue; }
 ./contract: type ExecutionMutationDefaultPhases = Omit<ExecutionMutationDefault, 'ref'>

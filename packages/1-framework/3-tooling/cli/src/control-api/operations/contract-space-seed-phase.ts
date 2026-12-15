@@ -1,11 +1,10 @@
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { materialiseExtensionMigrationPackageIfMissing } from '@internal/migration-tools/io';
+import { readContractSpaceHeadRef } from '@internal/migration-tools/space-directories';
+import { planAllSpaces, type SpacePlanOutput } from '@internal/migration-tools/space-planning';
 import {
   emitContractSpaceArtifacts,
-  planAllSpaces,
-  readContractSpaceHeadRef,
-  type SpacePlanOutput,
   spaceMigrationDirectory,
 } from '@internal/migration-tools/spaces';
 import type { NonExhaustive } from '@internal/utils/types';

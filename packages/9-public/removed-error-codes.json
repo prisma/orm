@@ -1,5 +1,17 @@
 [
   {
+    "code": "CONTRACT.SOURCE_IMPORT_DISALLOWED",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "No command raised it: only loadContractFromTs, which no command calls, raised it, and @prisma/orm-toolchain/cli no longer publishes that function, so the code is no longer in the published package."
+  },
+  {
+    "code": "MIGRATION.INVALID_DEST_NAME",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "No command raised it: only copyFilesWithRename, which no command calls, raised it, and @prisma/orm-toolchain/migration-tools/io no longer publishes that function, so the code is no longer in the published package."
+  },
+  {
     "code": "CLI.JSON_FORMAT_UNSUPPORTED",
     "lastRelease": "8.0.0-rc.28",
     "replacedBy": null,

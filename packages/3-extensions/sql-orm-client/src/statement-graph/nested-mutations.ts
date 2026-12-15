@@ -7,7 +7,7 @@ import {
   SelectAst,
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { blindCast, castAs } from '@internal/utils/casts';
 import {
   assertReturningCapability,

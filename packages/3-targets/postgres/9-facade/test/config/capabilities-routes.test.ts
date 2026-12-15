@@ -1,5 +1,5 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { executeContractEmit } from '@internal/cli/control-api';
+import { executeContractEmit } from '@internal/cli/contract-emit';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { join, resolve } from 'pathe';

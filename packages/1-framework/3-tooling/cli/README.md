@@ -1737,7 +1737,7 @@ try {
 | `readContract(storageHash)` | Reads the contract the database's contract store holds under a storage hash: `{ kind: 'found', contractJson }`, `{ kind: 'missing' }` when none is stored under it, or `{ kind: 'unsupported' }` when the target has no contract store |
 | `introspect(options)` | Introspects database schema |
 
-`storeContracts`, an option of `dbInit`, `dbUpdate`, `migrate` and `bringPrismaContractSpaceUpToDate`, is the [`db.storeContracts`](#dbstorecontracts) setting: unset stores contracts where the target can, and `false` stores none. `true` makes the method refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` where the target cannot store contracts, before it reads or changes the database: `dbInit`, `dbUpdate` and `migrate` return it as their failure, and `bringPrismaContractSpaceUpToDate` throws it. The published operations `executeDbInit` and `executeDbUpdate` take the option too, and `executeMigrateShowPlan` reads `db.storeContracts` from the config it is given.
+`storeContracts`, an option of `dbInit`, `dbUpdate`, `migrate` and `bringPrismaContractSpaceUpToDate`, is the [`db.storeContracts`](#dbstorecontracts) setting: unset stores contracts where the target can, and `false` stores none. `true` makes the method refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` where the target cannot store contracts, before it reads or changes the database: `dbInit`, `dbUpdate` and `migrate` return it as their failure, and `bringPrismaContractSpaceUpToDate` throws it.
 
 ### Result Types
 

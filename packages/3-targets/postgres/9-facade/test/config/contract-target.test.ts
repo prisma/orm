@@ -1,5 +1,5 @@
 import { rm, writeFile } from 'node:fs/promises';
-import { executeContractEmit } from '@internal/cli/control-api';
+import { executeContractEmit } from '@internal/cli/contract-emit';
 import type { ContractConfig } from '@internal/config/config-types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';

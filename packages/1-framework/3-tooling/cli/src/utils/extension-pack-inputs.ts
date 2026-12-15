@@ -13,7 +13,7 @@
  * structural shape of `contractSpace`. SQL-family callers pass the same
  * `contractJson` / `headRef.hash` value through unchanged.
  */
-import type { DeclaredExtensionEntry } from '@internal/migration-tools/aggregate';
+import type { DeclaredExtensionEntry } from '@internal/migration-tools/aggregate-loading';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import type { MigrationOps } from '@internal/migration-tools/package';
 
