@@ -47,7 +47,11 @@ import {
   loadContractSpaceAggregateForCli,
   refusePackageCorruptionOnAggregate,
 } from './contract-space-aggregate-loader';
-import { resolveDefaultOriginHash, resolveExplicitOrigin } from './plan-resolution';
+import {
+  refContractMissing,
+  resolveDefaultOriginHash,
+  resolveExplicitOrigin,
+} from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 export interface MigrationNewOptions {
@@ -180,32 +184,45 @@ export async function executeMigrationNewCommand(
         }),
       );
     }
+    let refOutsideGraph: string | undefined;
     const origin = resolveExplicitOrigin(from, {
       space: aggregate.app,
       migrationDirResolution: migrationDirResolutionFor(config, cwd),
       invocation,
-      notInGraph: (hash, refName) =>
-        refName === undefined
-          ? errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
-              why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
-              fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
-              meta: { input: from, resolvedHash: hash },
-            })
-          : errorContractNotInGraph(
-              hash,
-              refName,
-              { graph: aggregate.app.graph(), refs: aggregate.app.refs },
-              { invocation },
-            ),
+      notInGraph: (hash, refName) => {
+        if (refName === undefined) {
+          return errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
+            why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
+            fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
+            meta: { input: from, resolvedHash: hash },
+          });
+        }
+        refOutsideGraph = hash;
+        return errorContractNotInGraph(
+          hash,
+          refName,
+          { graph: aggregate.app.graph(), refs: aggregate.app.refs },
+          { invocation, meta: { input: from } },
+        );
+      },
     });
     if (!origin.ok) {
-      return notOk(origin.failure);
+      const missing =
+        refOutsideGraph === undefined
+          ? undefined
+          : await refContractMissing(migrationsDir, refOutsideGraph, invocation);
+      return notOk(missing ?? origin.failure);
     }
     fromHash = origin.value.kind === 'empty' ? null : origin.value.ref.hash;
   } else {
     const origin = resolveDefaultOriginHash(aggregate.app, invocation);
     if (!origin.ok) {
-      return notOk(origin.failure);
+      const dbRef = aggregate.app.refs['db'];
+      const missing =
+        origin.failure.code === 'MIGRATION.HASH_NOT_IN_GRAPH' && dbRef !== undefined
+          ? await refContractMissing(migrationsDir, dbRef.hash, invocation)
+          : undefined;
+      return notOk(missing ?? origin.failure);
     }
     if (origin.value.kind === 'ref-needs-baseline') {
       return notOk(

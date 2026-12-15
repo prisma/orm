@@ -109,6 +109,7 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
   }
 
   async function seed(dbName: string, rows: readonly Document[]): Promise<void> {
+    if (rows.length === 0) return;
     await client
       .db(dbName)
       .collection('users')
@@ -428,6 +429,22 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
         },
       ],
     });
+  });
+
+  it('W2: a new required field with no temporary value warns with both commands, and applies to an empty collection', async () => {
+    const journey: Journey = { before: '', after: '  avatar Bytes', documents: [] };
+    const warning = {
+      kind: 'requiredFieldNotFilled',
+      summary: 'New required field "User.avatar" gets no value in the existing documents',
+      why: 'The plan has no temporary value for its type. The documents already in the collection will not have the field, so applying the migration stops if there are any. Plan with --backfill User.avatar and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.',
+    };
+
+    const planned = await throughMigrationPlan('mongo_w2_plan', journey, 'W2');
+    const updated = await throughDbUpdate('mongo_w2_update', journey, 'W2');
+    expect([
+      Reflect.get(planned.planned, 'plannerWarnings'),
+      Reflect.get(updated.updated, 'plannerWarnings'),
+    ]).toEqual([[warning], [warning]]);
   });
 
   it('W1: a field that gains an enum is not rewritten, and db update warns', async () => {

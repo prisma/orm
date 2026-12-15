@@ -1,5 +1,7 @@
+import { mkdir } from 'node:fs/promises';
+import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { writeRef } from '@internal/migration-tools/refs';
-import { join } from 'pathe';
+import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { harness } from './fixtures/migration-plan-project';
 import {
@@ -125,11 +127,14 @@ describe('migration new --from takes every recorded contract reference form', ()
     });
   });
 
-  it('refuses a ref whose contract no migration records', async () => {
+  it('refuses a ref whose contract no migration records, keeping the --from it was given', async () => {
     const target = await project();
     await writeRef(join(target.appMigrationsDir, 'refs'), 'staging', {
       hash: HASH_ABSENT,
       invariants: [],
+    });
+    await mkdir(contractSnapshotDir(dirname(target.appMigrationsDir), HASH_ABSENT), {
+      recursive: true,
     });
 
     expect(await scaffold(target, 'staging')).toMatchObject({
@@ -139,6 +144,7 @@ describe('migration new --from takes every recorded contract reference form', ()
         error: {
           code: 'MIGRATION.HASH_NOT_IN_GRAPH',
           summary: `The \`staging\` ref points at contract \`${HASH_ABSENT}\`, which is not present in your migration graph`,
+          meta: { input: 'staging', refName: 'staging', resolvedHash: HASH_ABSENT },
         },
         nextActions: [
           {

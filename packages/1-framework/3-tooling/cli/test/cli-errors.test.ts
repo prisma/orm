@@ -419,7 +419,12 @@ describe('errorContractNotInGraph', () => {
       code: 'MIGRATION.HASH_NOT_IN_GRAPH',
       summary: `The \`db\` ref points at contract \`${OFF_GRAPH}\`, which is not present in your migration graph`,
       fix: 'Plan a migration from the end of your migration graph to that contract with `{bin} migration plan --from second --to db`, then run this command again.',
-      meta: { resolvedHash: OFF_GRAPH, refName: 'db', reachableRefs: [], historyEnds: ['second'] },
+      meta: {
+        resolvedHash: OFF_GRAPH,
+        refName: 'db',
+        reachableRefs: [],
+        historyEndDirectories: ['second'],
+      },
     });
     expect(envelope.why).toContain('can only start from a contract that a migration ends at');
     expect(JSON.stringify(envelope)).not.toContain('ref set');

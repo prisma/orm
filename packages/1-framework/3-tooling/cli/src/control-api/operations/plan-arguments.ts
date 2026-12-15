@@ -143,6 +143,48 @@ function historyEnds(graph: MigrationGraph, hash: string = EMPTY_CONTRACT_HASH):
 }
 
 /**
+ * Where the history ends, each end named by the directory of the latest migration that ends there,
+ * which a user recognises where a hash says nothing, or `@empty`. Other advice still names ends by
+ * hash ({@link historyEnds}); both forms resolve to the same contract.
+ */
+export function historyEndDirectories(graph: MigrationGraph): readonly string[] {
+  return historyEndsFrom(graph, EMPTY_CONTRACT_HASH).map((end) => {
+    if (end === EMPTY_CONTRACT_HASH) return '@empty';
+    const [latest] = [...(graph.reverseChain.get(end) ?? [])].sort(
+      (a, b) => b.createdAt.localeCompare(a.createdAt) || a.dirName.localeCompare(b.dirName),
+    );
+    return latest?.dirName ?? end;
+  });
+}
+
+/** The refs whose contract is a node of the migration graph, by name. */
+export function refsInGraph(
+  space: Pick<PlanSpace, 'graph' | 'refs'>,
+): ReadonlyArray<{ readonly name: string; readonly hash: string }> {
+  return Object.entries(space.refs)
+    .flatMap(([name, entry]) =>
+      entry && isGraphNode(entry.hash, space.graph) ? [{ name, hash: entry.hash }] : [],
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The plans that add the contract the ref `refName` points at to the migration graph, one from each
+ * end of the history (see {@link historyEndDirectories}), with the end each starts at.
+ */
+export function migrationPlansToRef(
+  space: PlanSpace,
+  refName: string,
+): ReadonlyArray<{ readonly end: string; readonly plan: MigrationPlanArguments }> {
+  const ends = historyEndDirectories(space.graph);
+  if (ends.length === 0) {
+    throw new InvariantError('A migration history has no end, not even the empty contract.');
+  }
+  const to = migrationPlanTo(space, { kind: 'ref', name: refName });
+  return ends.map((end) => ({ end, plan: { from: reference(end), to } }));
+}
+
+/**
  * The `--from` the user chooses, for `reason`, when where the database is cannot be told: with no
  * migrations, `@empty` or a ref, which `migration plan` baselines; otherwise where the history ends;
  * with the space unread, none named.

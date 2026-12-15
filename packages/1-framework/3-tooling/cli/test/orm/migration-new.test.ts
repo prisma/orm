@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
-import { join } from 'pathe';
+import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeMigrationNewCommand } from '../../src/control-api/operations/migration-new';
 import { harness } from './fixtures/migration-plan-project';
@@ -328,6 +329,9 @@ describe('migration new', () => {
       to: HASH_FROM,
     });
     await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_OTHER });
+    await mkdir(contractSnapshotDir(dirname(project.appMigrationsDir), HASH_OTHER), {
+      recursive: true,
+    });
 
     const run = await harness(project).run(['migration', 'new', '--json'], {
       cwd: project.dir,
@@ -341,7 +345,11 @@ describe('migration new', () => {
         error: {
           code: 'MIGRATION.HASH_NOT_IN_GRAPH',
           summary: `The \`db\` ref points at contract \`${HASH_OTHER}\`, which is not present in your migration graph`,
-          meta: { refName: 'db', resolvedHash: HASH_OTHER, historyEnds: ['20260101T0000_initial'] },
+          meta: {
+            refName: 'db',
+            resolvedHash: HASH_OTHER,
+            historyEndDirectories: ['20260101T0000_initial'],
+          },
         },
         nextActions: [
           {
@@ -352,6 +360,28 @@ describe('migration new', () => {
         ],
       },
     });
+  });
+
+  it('refuses a db ref outside the graph whose contract the store lacks as migration plan does, printing no plan to it', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+    await seedMigrationPackage({
+      appMigrationsDir: project.appMigrationsDir,
+      dirName: '20260101T0000_initial',
+      from: null,
+      to: HASH_FROM,
+    });
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_OTHER });
+
+    const run = await harness(project).run(['migration', 'new', '--json'], {
+      cwd: project.dir,
+    });
+
+    const terminal = run.json.at(-1);
+    const envelope =
+      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    expect(run.exitCode).toBe(2);
+    expect(envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
+    expect(JSON.stringify(envelope)).not.toContain('--to db');
   });
 
   it('matches --from against a migration target by prefix', async () => {

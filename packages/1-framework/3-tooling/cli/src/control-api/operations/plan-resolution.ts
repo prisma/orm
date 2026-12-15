@@ -1,7 +1,14 @@
 import type { Contract } from '@internal/contract/types';
 import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { MigrationToolsError } from '@internal/migration-tools/errors';
+import {
+  contractSnapshotDir,
+  hasContractSnapshot,
+} from '@internal/migration-tools/contract-snapshot-store';
+import {
+  errorContractSnapshotMissing,
+  MigrationToolsError,
+} from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { assertHashIsGraphNode, isGraphNode } from '@internal/migration-tools/migration-graph';
 import type { ContractRef, MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
@@ -15,6 +22,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
+import { join } from 'pathe';
 import {
   CliStructuredError,
   errorContractNotInGraph,
@@ -29,6 +37,7 @@ import {
 } from '../../utils/contract-ref-forms';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { mapContractAtError } from './contract-at-errors';
+import { refsInGraph } from './plan-arguments';
 
 const FULL_HASH_PATTERN = /^([0-9a-f]{64}|empty)$/;
 
@@ -82,17 +91,6 @@ function outgoingDestinations(graph: MigrationGraph, hash: string): readonly str
   return [...new Set((graph.forwardChain.get(hash) ?? []).map((edge) => edge.to))].sort();
 }
 
-function getReachableRefs(
-  refs: Refs,
-  graph: MigrationGraph,
-): ReadonlyArray<{ name: string; hash: string }> {
-  return Object.entries(refs)
-    .flatMap(([name, entry]) =>
-      entry && isGraphNode(entry.hash, graph) ? [{ name, hash: entry.hash }] : [],
-    )
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
 export function assertFromIsGraphNode(
   fromHash: string,
   refName: string | undefined,
@@ -113,6 +111,28 @@ export function assertFromIsGraphNode(
     }
     throw error;
   }
+}
+
+/**
+ * The refusal `migration plan` gives when the store holds no contract for `hash`, the contract of a
+ * ref outside the migration graph, or undefined when it holds one. `migration plan` reads that
+ * contract before it checks graph membership; `migration new` does not read it, so it asks here
+ * before it refuses the ref, and never prints a plan to a ref whose contract cannot be read.
+ */
+export async function refContractMissing(
+  migrationsDir: string,
+  hash: string,
+  invocation: CliInvocation | undefined,
+): Promise<CliStructuredError | undefined> {
+  if (await hasContractSnapshot(migrationsDir, hash)) return undefined;
+  const refusal = mapContractAtError(
+    errorContractSnapshotMissing(
+      hash,
+      join(contractSnapshotDir(migrationsDir, hash), 'contract.json'),
+    ),
+    { artifactRole: 'from', ...ifDefined('invocation', invocation) },
+  );
+  return refusal.ok ? undefined : refusal.failure;
 }
 
 export type DefaultOriginHash =
@@ -144,9 +164,7 @@ export function resolveDefaultOriginHash(
   }
   const graph = space.graph();
   if (!dbRef) {
-    return notOk(
-      errorPlanOriginUnknown(getReachableRefs(refs, graph), { graph, refs }, invocation),
-    );
+    return notOk(errorPlanOriginUnknown(refsInGraph({ graph, refs }), { graph, refs }, invocation));
   }
   try {
     assertFromIsGraphNode(dbRef.hash, 'db', graph, refs, invocation);
@@ -335,7 +353,7 @@ export async function resolveFromForPlan(
         return ok({ kind: 'greenfield', fromHash: null, fromContract: null, defaulted: true });
       }
       return notOk(
-        errorPlanOriginUnknown(getReachableRefs(refs, graph), { graph, refs }, input.invocation),
+        errorPlanOriginUnknown(refsInGraph({ graph, refs }), { graph, refs }, input.invocation),
       );
     }
     const resolved = await resolveFromPolicy(

@@ -25,20 +25,20 @@ import {
   errorUnexpected,
 } from '@internal/errors/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { historyEndsFrom } from '@internal/migration-tools/migration-graph';
-import {
-  EMPTY_CONTRACT_REF,
-  type RefResolutionError,
-  type RefResolutionNotFound,
+import type {
+  RefResolutionError,
+  RefResolutionNotFound,
 } from '@internal/migration-tools/ref-resolution';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import {
+  historyEndDirectories,
   type MigrationPlanArguments,
   migrationPlanChoice,
+  migrationPlansToRef,
   type PlanSpace,
+  refsInGraph,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted, statementFlag } from '../control-api/statements/statement-flag';
 import type { StatementText } from '../control-api/statements/statement-text';
@@ -556,38 +556,27 @@ function planFromCommand(invocation: CliInvocation | undefined, from: string): s
 }
 
 /**
- * Each end of the migration graph as `--from` names it: the directory of the latest migration that
- * ends there.
- */
-function historyEndDirectories(graph: MigrationGraph): readonly string[] {
-  return historyEndsFrom(graph, EMPTY_CONTRACT_HASH).map((end) => {
-    if (end === EMPTY_CONTRACT_HASH) return EMPTY_CONTRACT_REF;
-    const [latest] = [...(graph.reverseChain.get(end) ?? [])].sort(
-      (a, b) => b.createdAt.localeCompare(a.createdAt) || a.dirName.localeCompare(b.dirName),
-    );
-    return latest?.dirName ?? end;
-  });
-}
-
-/**
  * A new migration would start at `hash`, which no migration ends at: the contract the ref
- * `refName` points at, or a contract the user named directly.
+ * `refName` points at, or a contract the user named directly. `meta` adds to the payload what the
+ * command's own refusals carry, such as the `--from` it was given.
  */
 export function errorContractNotInGraph(
   hash: string,
   refName: string | undefined,
   space: PlanSpace,
-  options?: { readonly cause?: unknown; readonly invocation?: CliInvocation | undefined },
+  options?: {
+    readonly cause?: unknown;
+    readonly invocation?: CliInvocation | undefined;
+    readonly meta?: Readonly<Record<string, unknown>>;
+  },
 ): ActionableCliError {
   const invocation = options?.invocation;
-  const reachableRefs = Object.entries(space.refs)
-    .flatMap(([name, ref]) => (ref && space.graph.nodes.has(ref.hash) ? [name] : []))
-    .sort();
+  const reachableRefs = refsInGraph(space).map(({ name }) => name);
   const ends = historyEndDirectories(space.graph);
   const advice =
     refName === undefined
       ? contractNotInGraphAdvice(reachableRefs, ends, invocation)
-      : refNotInGraphAdvice(refName, ends, invocation);
+      : refNotInGraphAdvice(space, refName, invocation);
   return new ActionableCliError(
     'MIGRATION.HASH_NOT_IN_GRAPH',
     refName === undefined
@@ -600,10 +589,11 @@ export function errorContractNotInGraph(
           : `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at the contract the \`${refName}\` ref points at. A migration planned to that contract adds it to the migration graph.`,
       ...advice,
       meta: {
+        ...options?.meta,
         resolvedHash: hash,
         ...ifDefined('refName', refName),
         reachableRefs,
-        historyEnds: ends,
+        historyEndDirectories: ends,
       },
       ...ifDefined('cause', options?.cause),
     },
@@ -611,34 +601,34 @@ export function errorContractNotInGraph(
 }
 
 function refNotInGraphAdvice(
+  space: PlanSpace,
   refName: string,
-  ends: readonly string[],
   invocation: CliInvocation | undefined,
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
-  const planTo = (from: string) =>
-    cliCommand(invocation, 'migration plan', ['--from', from, '--to', shellQuoted(refName)]);
-  const [onlyEnd] = ends;
-  if (ends.length === 1 && onlyEnd !== undefined) {
-    const command = planTo(shellQuoted(onlyEnd));
+  const plans = migrationPlansToRef(space, refName).map(({ end, plan }) => {
+    const printed = printedPlan(invocation, plan, []);
+    if (printed.kind === 'none') {
+      throw new InvariantError(
+        `A ref outside the migration graph has no plan to it: ${printed.reason}`,
+      );
+    }
+    return { end, printed };
+  });
+  const [only] = plans;
+  if (plans.length === 1 && only !== undefined) {
     return {
-      fix: `Plan a migration from the end of your migration graph to that contract with \`${command}\`, then run this command again.`,
+      fix: `Plan a migration from the end of your migration graph to that contract with ${quotedPlan(only.printed)}, then run this command again.`,
       nextActions: [
-        runCommandAction(`Plan a migration to the contract the ${refName} ref points at`, command),
+        planAction(`Plan a migration to the contract the ${refName} ref points at`, only.printed),
       ],
     };
   }
-  if (ends.length === 0) {
-    const command = planTo(CONTRACT_PLACEHOLDER);
-    const fix = `Plan a migration to that contract with \`${command}\`, replacing ${CONTRACT_PLACEHOLDER} with the contract this branch builds on, which \`${cliCommand(invocation, 'migration list')}\` shows, then run this command again.`;
-    return { fix, nextActions: [chooseAction(fix)] };
-  }
-  const commands = ends.map((end) => ({ end, command: planTo(shellQuoted(end)) }));
   return {
-    fix: `Your migration graph has ${ends.length} ends. Plan a migration to that contract from the end this branch builds on, with one of ${commands.map(({ command }) => `\`${command}\``).join(', ')}. Then run this command again.`,
-    nextActions: commands.map(({ end, command }) =>
-      runCommandAction(
+    fix: `Your migration graph has ${plans.length} ends. Plan a migration to that contract from the end this branch builds on, with one of ${plans.map(({ printed }) => quotedPlan(printed)).join(', ')}. Then run this command again.`,
+    nextActions: plans.map(({ end, printed }) =>
+      planAction(
         `If this branch builds on ${end}, plan a migration from it to the contract the ${refName} ref points at`,
-        command,
+        printed,
       ),
     ),
   };
@@ -654,12 +644,8 @@ function contractNotInGraphAdvice(
     start,
     command: planFromCommand(invocation, start),
   }));
-  const list = `\`${cliCommand(invocation, 'migration list')}\` shows them`;
   return {
-    fix:
-      plans.length > 0
-        ? `Pass --from a contract a migration ends at, such as ${plans.map(({ command }) => `\`${command}\``).join(' or ')}; ${list}.`
-        : `Pass --from a contract a migration ends at; ${list}.`,
+    fix: `Pass --from a contract a migration ends at, such as ${plans.map(({ command }) => `\`${command}\``).join(' or ')}; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
     nextActions: plans.map(({ start, command }) => runCommandAction(`Plan from ${start}`, command)),
   };
 }
