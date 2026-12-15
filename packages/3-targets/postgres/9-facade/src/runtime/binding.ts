@@ -1,6 +1,9 @@
 import {
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
+  type PostgresPassword,
+  urlHasPassword,
+  whatwgUrlOf,
 } from '@internal/driver-postgres/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
@@ -17,8 +20,6 @@ export const isPgPool = (pg: Pool | Client): pg is Pool =>
 
 export const isPgClient = (pg: Pool | Client): pg is Client =>
   'escapeIdentifier' in pg && 'escapeLiteral' in pg;
-
-export type PostgresPassword = string | (() => string | Promise<string>);
 
 export type PostgresBinding =
   | { readonly kind: 'url'; readonly url: string; readonly password?: PostgresPassword }
@@ -57,19 +58,6 @@ function isUrlSyntaxError(error: unknown): boolean {
     error instanceof URIError ||
     (error instanceof TypeError && 'code' in error && error.code === 'ERR_INVALID_URL')
   );
-}
-
-function whatwgUrlOf(url: string): URL | undefined {
-  try {
-    return new URL(url);
-  } catch {
-    const withHost = url.replace(/^([^:/?#]+:\/\/[^/?#]*@)(\/|$|\?|#)/, '$1localhost$2');
-    try {
-      return new URL(withHost);
-    } catch {
-      return undefined;
-    }
-  }
 }
 
 export function validatePostgresUrl(url: string, extension = 'postgres'): string {
@@ -253,14 +241,6 @@ const passwordFix =
 
 function isPassword(value: unknown): value is PostgresPassword {
   return typeof value === 'string' || typeof value === 'function';
-}
-
-function urlHasPassword(url: string): boolean {
-  const parsed = whatwgUrlOf(url);
-  return (
-    parsed !== undefined &&
-    (parsed.password !== '' || (parsed.searchParams.get('password') ?? '') !== '')
-  );
 }
 
 function checkPasswordOption(

@@ -181,6 +181,13 @@ describe('@internal/driver-postgres control', () => {
         'password in url and password option',
       ],
       [{ password: 'hunter2-secret' }, 'invalid url input'],
+      [
+        {
+          url: 'postgres://app:url-secret@/app?host=/var/run/postgresql',
+          password: 'hunter2-secret',
+        },
+        'password in url and password option',
+      ],
     ])('refuses %j without the password or the url in the error', async (connection, reason) => {
       const { default: descriptor } = await import('../src/exports/control');
 

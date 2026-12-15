@@ -163,4 +163,4 @@ With `cursor: { disabled: true }` (or buffered cursor fallback), driver-level po
   - Types: `PostgresBinding`, `PostgresDriverCreateOptions`, `QueryResult`
 - `./control`: Control plane entry point for driver descriptors
   - Default export: `DriverDescriptor` for use in `prisma.config.ts`. Its `create(connection)` takes a url, or `{ url, password }`, and gives `password` to the `pg` client next to the url
-  - Types: `PostgresControlConnection`, `PostgresControlPassword`
+  - Types: `PostgresControlConnection`, `PostgresPassword`

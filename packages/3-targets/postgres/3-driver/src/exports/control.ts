@@ -10,6 +10,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type { Client } from 'pg';
+import { type PostgresPassword, urlHasPassword } from '../connection-password';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
 import { normalizePgClientError, normalizePgConnectFailure } from '../normalize-error';
 import { watchClientLoss } from '../pg-client-state';
@@ -57,11 +58,9 @@ export class PostgresControlDriver implements SqlControlDriverInstance<'postgres
   }
 }
 
-export type PostgresControlPassword = string | (() => string | Promise<string>);
-
 export type PostgresControlConnection =
   | string
-  | { readonly url: string; readonly password?: PostgresControlPassword };
+  | { readonly url: string; readonly password?: PostgresPassword };
 
 function refusal(reason: string, message: string, why: string, fix: string): Error {
   return errorRuntime('RUNTIME.BINDING_INVALID', message, {
@@ -71,18 +70,9 @@ function refusal(reason: string, message: string, why: string, fix: string): Err
   });
 }
 
-function urlHasPassword(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.password !== '' || (parsed.searchParams.get('password') ?? '') !== '';
-  } catch {
-    return false;
-  }
-}
-
 function connectionOf(connection: PostgresControlConnection): {
   readonly url: string;
-  readonly password?: PostgresControlPassword;
+  readonly password?: PostgresPassword;
 } {
   if (typeof connection === 'string') return { url: connection };
   if (typeof connection.url !== 'string') {
@@ -176,3 +166,4 @@ const postgresDriverDescriptor: ControlDriverDescriptor<
 };
 
 export default postgresDriverDescriptor;
+export type { PostgresPassword } from '../connection-password';
