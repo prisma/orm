@@ -53,13 +53,13 @@
       "package": "@prisma/orm-target-mariadb",
       "path": "./target",
       "names": ["QueryOperationTypes", "QueryOperationTypesForCodecs"],
-      "reason": "1: the pending guide `sql-numeric-operation-types` tells a database package built on MariaDB to re-export this path from its types module, which its generated `contract.d.ts` imports `QueryOperationTypes` through; a MariaDB-only package should not need the MySQL target package"
+      "reason": "a target built on another target passes its parent's types on, so packages built on it need only one target: a MariaDB-only package imports `QueryOperationTypes` from the MariaDB target, and the pending guide `sql-numeric-operation-types` tells such a package to re-export this path from its types module"
     },
     {
       "package": "@prisma/orm-target-mariadb",
       "path": "./target/operation-types",
       "names": ["QueryOperationTypes", "QueryOperationTypesForCodecs"],
-      "reason": "1: the pending guide `sql-numeric-operation-types` tells a database package built on MariaDB to re-export this path from its types module, which its generated `contract.d.ts` imports `QueryOperationTypes` through; a MariaDB-only package should not need the MySQL target package"
+      "reason": "a target built on another target passes its parent's types on, so packages built on it need only one target: a MariaDB-only package imports `QueryOperationTypes` from the MariaDB target, and the pending guide `sql-numeric-operation-types` tells such a package to re-export this path from its types module"
     },
     {
       "package": "@prisma/orm-target-mongo",

@@ -536,7 +536,7 @@ Leave the copies of the contract kept beside each migration, under `migrations/s
 
 This applies only to a config that imports `defineConfig` from `@prisma/orm-framework/config/config-types` or `@prisma/orm-toolchain/cli/config-types` and passes the family, target, adapter and driver itself. A config that calls a target package's `defineConfig` already names both modules.
 
-Prisma 8.0 no longer publishes `defineConfig` on `@prisma/orm-toolchain/cli/config-types`. An application's config imports `defineConfig` from its facade's `config` path, such as `@prisma/orm-postgres/config`.
+Prisma 8.0 no longer publishes `defineConfig` on `@prisma/orm-toolchain/cli/config-types`. An application's config imports `defineConfig` from its facade's `config` path, such as `@prisma/orm-postgres/config`. The facade's `defineConfig` takes the facade's options and supplies the family, target, adapter and driver itself, so a config that passed those four to the generic `defineConfig` drops them.
 
 Add `typesModule` to the `contract` section and `module` to the `migrations` section of the object passed to that `defineConfig`, leaving the rest of the file as it is:
 

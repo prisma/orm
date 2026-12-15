@@ -2076,7 +2076,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
   },
   {
     "path": "./family/control",
@@ -2085,7 +2085,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
   },
   {
     "path": "./family/control",
@@ -2157,7 +2157,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
   },
   {
     "path": "./family/control",
