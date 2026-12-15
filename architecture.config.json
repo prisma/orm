@@ -307,6 +307,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/2-sql-family/9-family/src/exports/test.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "migration"
+    },
+    {
       "glob": "packages/2-sql-family/9-family/src/exports/verify.ts",
       "domain": "sql",
       "layer": "family",

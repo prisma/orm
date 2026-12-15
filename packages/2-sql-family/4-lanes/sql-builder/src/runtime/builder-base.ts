@@ -14,21 +14,23 @@ import {
   type AnyExpression as AstExpression,
   collectOrderedParamRefs,
   IdentifierRef,
-  isAggregateProjection,
-  isOrderByDirection,
-  isOrderByNulls,
   type LimitOffsetValue,
-  type LockConflict,
   type LockingClause,
-  lockIncompatible,
   OrderByItem,
   ProjectionItem,
-  refuseReservedResultColumn,
   SelectAst,
   type TableSource,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
 import type { ListScopeField, RawCodecInferer } from '@internal/sql-relational-core/expression';
+import {
+  codecRefForStorageColumn,
+  isAggregateProjection,
+  isOrderByDirection,
+  isOrderByNulls,
+  type LockConflict,
+  lockIncompatible,
+  refuseReservedResultColumn,
+} from '@internal/sql-relational-core/family-wiring';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';

@@ -8,8 +8,8 @@
  */
 
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type {
   SchemaEntityCoordinate,
   SchemaOwnership,

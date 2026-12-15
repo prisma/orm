@@ -4,11 +4,8 @@ import type {
   ScalarFieldDeclarationBuilder,
 } from '@internal/framework-components/codec';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
-import {
-  type Direction,
-  isOrderByDirection,
-  type OrderByItem,
-} from '@internal/sql-relational-core/ast';
+import type { Direction, OrderByItem } from '@internal/sql-relational-core/ast';
+import { isOrderByDirection } from '@internal/sql-relational-core/family-wiring';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { getModelFields, modelOf } from './collection-contract';

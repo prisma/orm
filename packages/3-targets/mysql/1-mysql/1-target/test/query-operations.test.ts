@@ -1,5 +1,5 @@
 import { BinaryExpr, ColumnRef, ParamRef } from '@internal/sql-relational-core/ast';
-import { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { mysqlQueryOperations } from '../src/core/query-operations';
 

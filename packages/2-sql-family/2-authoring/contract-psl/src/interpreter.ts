@@ -88,44 +88,48 @@ import type {
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
-import {
-  type LoweredPackEntity,
-  providesPslEntityPlacement,
-  type ResolvedPslModelRefs,
-  requiresNameUniqueAcrossNamespaces,
+import type {
+  LoweredPackEntity,
+  ResolvedPslModelRefs,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
-import { FOREIGN_KEY_INDEX_UNRESOLVED } from '@internal/sql-contract/foreign-key-materialization';
-import { isAuthoredIndexInput } from '@internal/sql-contract/index-naming';
+import {
+  deriveValueSetFromEntity,
+  FOREIGN_KEY_INDEX_UNRESOLVED,
+  isAuthoredIndexInput,
+  providesPslEntityPlacement,
+  requiresNameUniqueAcrossNamespaces,
+} from '@internal/sql-contract/family-wiring';
 import { sqlTextFromStored } from '@internal/sql-contract/sql-expression';
 import type {
   SqlModelStorage,
   SqlNamespaceBase,
   SqlNamespaceInput,
 } from '@internal/sql-contract/types';
-import { deriveValueSetFromEntity } from '@internal/sql-contract/value-set-derivation-hook';
 import {
   buildSqlContractFromDefinition,
   type CheckNode,
-  columnsPhrase,
-  composedExtensionPackRefs,
   type EnumTypeHandle,
   type FieldNode,
   type ForeignKeyNode,
   type IndexNode,
   type ModelNode,
-  mergeSharedTable,
   type PrimaryKeyNode,
   type RelationNode,
   type ScalarMemberNode,
-  type SharedForeignKeyView,
-  type SharedTableMerge,
-  type SharedTableRefusal,
-  type TableSharer,
   type UniqueConstraintNode,
   type ValueObjectFieldNode,
   type ValueObjectMemberNode,
   type ValueObjectNode,
 } from '@internal/sql-contract-ts/contract-builder';
+import {
+  columnsPhrase,
+  composedExtensionPackRefs,
+  mergeSharedTable,
+  type SharedForeignKeyView,
+  type SharedTableMerge,
+  type SharedTableRefusal,
+  type TableSharer,
+} from '@internal/sql-contract-ts/family-wiring';
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';

@@ -2,6 +2,8 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: [
+    'src/exports/test.ts',
+    'src/exports/family-wiring.ts',
     'src/index.ts',
     'src/exports/types.ts',
     'src/exports/aggregate-descriptor-registry.ts',

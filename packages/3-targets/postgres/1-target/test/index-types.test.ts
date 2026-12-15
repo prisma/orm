@@ -4,11 +4,8 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
 import { assembleAuthoringContributions } from '@internal/framework-components/control';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { bindPslSchema } from '@internal/psl-parser/test';
-import {
-  defineIndexTypes,
-  type IndexTypeEntry,
-  indexTypeRegistryOf,
-} from '@internal/sql-contract/index-types';
+import { indexTypeRegistryOf } from '@internal/sql-contract/family-wiring';
+import { defineIndexTypes, type IndexTypeEntry } from '@internal/sql-contract/index-types';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import {
   describeUnsupportedSqlAttribute,

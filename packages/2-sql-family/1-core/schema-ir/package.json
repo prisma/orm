@@ -43,7 +43,9 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./family-wiring": "./dist/exports/family-wiring.mjs",
     "./naming": "./dist/exports/naming.mjs",
+    "./test": "./dist/exports/test.mjs",
     "./types": "./dist/exports/types.mjs",
     "./package.json": "./package.json"
   },

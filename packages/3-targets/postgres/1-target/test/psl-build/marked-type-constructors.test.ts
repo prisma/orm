@@ -1,4 +1,5 @@
-import { fewestArgumentsCall, inferredTypeConstructors } from '@internal/family-sql/psl-build';
+import { inferredTypeConstructors } from '@internal/family-sql/psl-build';
+import { fewestArgumentsCall } from '@internal/family-sql/test';
 import type { AuthoringTypeNamespace } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { describe, expect, it } from 'vitest';

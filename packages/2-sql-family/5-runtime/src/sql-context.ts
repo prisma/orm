@@ -31,7 +31,6 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import type {
   Adapter,
   AnyQueryAst,
@@ -42,6 +41,7 @@ import type {
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import type {
   CodecDescriptorRegistry,
   ExecutionContext,

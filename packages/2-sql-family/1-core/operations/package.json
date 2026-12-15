@@ -46,7 +46,9 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./family-wiring": "./dist/exports/family-wiring.mjs",
     "./query-operation-settlement": "./dist/exports/query-operation-settlement.mjs",
+    "./test": "./dist/exports/test.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

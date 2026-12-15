@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';
 import { createModelAccessor } from '../src/model-accessor';

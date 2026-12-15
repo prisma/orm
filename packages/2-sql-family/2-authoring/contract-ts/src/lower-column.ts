@@ -3,7 +3,6 @@ import type { CodecLookupWithDescriptors, TypeLookups } from '@internal/framewor
 import { dataTypeParams } from '@internal/framework-components/codec';
 import {
   type CheckExpressionCandidate,
-  type CheckExpressionRenderer,
   resolveColumnValueObject,
 } from '@internal/sql-contract/check-expressions';
 import {
@@ -11,6 +10,7 @@ import {
   sqlDataTypeOfCodec,
   validateSqlTypeParams,
 } from '@internal/sql-contract/data-type';
+import type { CheckExpressionRenderer } from '@internal/sql-contract/family-wiring';
 import {
   CheckConstraint,
   nonEmptyTypeParams,

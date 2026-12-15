@@ -11,7 +11,7 @@ import {
   printJsonText,
   signedRange,
 } from '@internal/framework-components/codec';
-import { sqlExpressionRegistration } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   type DefaultMappingOptions,

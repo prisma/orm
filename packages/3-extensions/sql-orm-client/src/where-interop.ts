@@ -1,11 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  type AnyExpression,
-  isWhereExpr,
-  type ToWhereExpr,
-  type WhereArg,
-} from '@internal/sql-relational-core/ast';
+import type { AnyExpression, ToWhereExpr, WhereArg } from '@internal/sql-relational-core/ast';
+import { isWhereExpr } from '@internal/sql-relational-core/family-wiring';
 import { ormError } from './orm-errors';
 import { bindWhereExpr, type TableAliases } from './where-binding';
 

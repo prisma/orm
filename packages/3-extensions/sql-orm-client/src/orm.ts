@@ -1,6 +1,6 @@
 import { type Contract, domainModelsAtDefaultNamespace } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { objectMemberNames } from '@internal/sql-operations';
+import { objectMemberNames } from '@internal/sql-operations/family-wiring';
 import type {
   ExecutionContext,
   SqlAggregateDescriptorRegistry,

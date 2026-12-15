@@ -1,4 +1,4 @@
-import { VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED } from '@internal/family-sql/control';
+import { VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED } from '@internal/family-sql/test';
 import { PostgresDatabaseSchemaNode } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
 import { contract, familyInstance, frameworkComponents } from './fixtures/runner-fixtures';

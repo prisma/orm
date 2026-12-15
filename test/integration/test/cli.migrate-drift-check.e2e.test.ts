@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import {
@@ -199,7 +200,8 @@ withTempDir(({ createTempDir }) => {
               nextActions: [
                 {
                   kind: 'run-command',
-                  label: 'Preview the changes',
+                  label:
+                    'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
                   command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
                 {
@@ -224,6 +226,25 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
+      'prints that db update moves the database without a reset, and asks before losing data unless the database permits it',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            const { targetHash } = await incidentDatabase(ctx);
+
+            const drift = await runMigrate(ctx, []);
+
+            expect(drift.exitCode).toBe(2);
+            expect(stripAnsi(`${drift.stdout}\n${drift.stderr}`).split('\n')).toContain(
+              `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
+            );
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
       'brings the incident database to the target with the db update the error prints',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
@@ -233,7 +254,10 @@ withTempDir(({ createTempDir }) => {
             expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
             const preview = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(refused, 'Preview the changes'),
+              ...printedDbUpdateArgs(
+                refused,
+                'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
+              ),
               '--json',
             ]);
             expect(preview.exitCode).toBe(0);

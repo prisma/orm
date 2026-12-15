@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr } from '@internal/sql-relational-core/ast';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { Collection, reservedCollectionMemberNames } from '../src/collection';

@@ -17,19 +17,18 @@ import {
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
 } from '@internal/framework-components/components';
-import { sqlColumnLength } from '@internal/sql-contract/data-type';
-import {
-  providesEntityHandleLowering,
-  type ResolvedEntityHandleRef,
-  type ResolvedPackEntityHandle,
+import type {
+  ResolvedEntityHandleRef,
+  ResolvedPackEntityHandle,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
-import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
 import {
   isSqlExpression,
+  providesEntityHandleLowering,
   readSqlExpression,
-  requireSqlExpression,
-  SqlExpression,
-} from '@internal/sql-contract/sql-expression';
+  sqlColumnLength,
+} from '@internal/sql-contract/family-wiring';
+import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
+import { requireSqlExpression, SqlExpression } from '@internal/sql-contract/sql-expression';
 import type { AuthoredStorageTypeInstance } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';

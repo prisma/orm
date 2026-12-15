@@ -4,7 +4,7 @@ import {
   createSqlOperationRegistry,
   reservedQueryOperationNames,
   type SqlOperationDescriptor,
-} from '../src/index';
+} from '../src/sql-operations';
 
 const extensionsDirectory = new URL('../../../../3-extensions/', import.meta.url);
 

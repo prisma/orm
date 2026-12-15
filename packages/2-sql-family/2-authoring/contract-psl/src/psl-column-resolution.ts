@@ -71,9 +71,9 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
+import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/family-wiring';
 import {
   SQL_EXPRESSION_DATA_TYPE_ID,
-  SQL_EXPRESSION_TAG,
   sqlTextFromStored,
 } from '@internal/sql-contract/sql-expression';
 import { checkSqlDefaultText, reservedSqlDefaultText } from '@internal/sql-contract/validators';

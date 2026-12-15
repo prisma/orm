@@ -69,6 +69,7 @@
     "./psl-build": "./dist/psl-build.mjs",
     "./psl-infer": "./dist/psl-infer.mjs",
     "./runtime": "./dist/runtime.mjs",
+    "./test": "./dist/test.mjs",
     "./verify": "./dist/verify.mjs",
     "./package.json": "./package.json"
   },

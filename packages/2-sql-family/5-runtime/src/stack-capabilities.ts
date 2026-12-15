@@ -1,16 +1,13 @@
 import type { Contract } from '@internal/contract/types';
 import { capabilityKeysDeclaredBy } from '@internal/framework-components/components';
-import {
-  capabilityKeysText,
-  capabilityUnavailableMessage,
-} from '@internal/sql-contract/capability-messages';
-import {
-  type CapabilityKeysIn,
-  CONNECTION,
-  type ConnectionCapabilityKey,
-  capabilityKeysProvidedBy,
-  type HasCapabilities,
+import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import type {
+  CapabilityKeysIn,
+  ConnectionCapabilityKey,
+  HasCapabilities,
 } from '@internal/sql-contract/capability-providers';
+import { CONNECTION } from '@internal/sql-contract/capability-providers';
+import { capabilityKeysProvidedBy, capabilityKeysText } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
 import { runtimeLog } from './console-log';

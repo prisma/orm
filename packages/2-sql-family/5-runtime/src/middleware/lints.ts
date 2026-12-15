@@ -1,9 +1,6 @@
 import { runtimeError } from '@internal/framework-components/runtime';
-import {
-  type AnyFromSource,
-  type AnyQueryAst,
-  isQueryAst,
-} from '@internal/sql-relational-core/ast';
+import type { AnyFromSource, AnyQueryAst } from '@internal/sql-relational-core/ast';
+import { isQueryAst } from '@internal/sql-relational-core/family-wiring';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { ifDefined } from '@internal/utils/defined';
 import { assertNever } from '@internal/utils/invariant-error';

@@ -1,19 +1,17 @@
 export type {
   BooleanCodecType,
+  BuiltinFunctions,
   Functions,
+  FunctionsContext,
   Subquery,
 } from '@internal/sql-relational-core/functions';
-export type { IndexReference } from '@internal/sql-relational-core/index-reference';
 export type { AggregateFunctions, Expression } from '../expression';
 export type { ResolveRow } from '../resolve';
 export type { GatedMethod, QueryContext, Scope, ScopeField } from '../scope';
 export type {
   Db,
   Namespace,
-  TableInAnyNamespace,
-  TableNamesAcrossNamespaces,
   TableProxyContract,
-  UnboundTables,
 } from '../types/db';
 export type { GroupedQuery } from '../types/grouped-query';
 export type { IndexReferences } from '../types/index-reference';

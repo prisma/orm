@@ -1,10 +1,10 @@
-import {
-  buildSqlAggregateDescriptorRegistry,
-  type SqlAggregateDescriptor,
-} from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr, BinaryExpr, ColumnRef } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
-import { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import {
+  buildSqlAggregateDescriptorRegistry,
+  ExpressionImpl,
+} from '@internal/sql-relational-core/family-wiring';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AggregateFunctions } from '../../src/expression';
 import { createFieldProxy } from '../../src/runtime/field-proxy';

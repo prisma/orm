@@ -18,7 +18,7 @@ import {
   type TableSource,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import { assertDefined } from '@internal/utils/assertions';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
