@@ -223,7 +223,7 @@ withTempDir(({ createTempDir }) => {
             appLedger: await ledgerHashes(connectionString, 'app'),
             stored: await storedContracts(connectionString),
           }).toEqual({
-            failure: { code: 'MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE', dirName: initial },
+            failure: { code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE', dirName: initial },
             appLedger: [],
             stored: [],
           });

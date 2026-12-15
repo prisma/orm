@@ -137,6 +137,7 @@ export const acmeAdapterDescriptor: SqlControlAdapterDescriptor<'acmedb'> = {
 - **`readContract` returns `undefined` for an unknown hash**, not an error, and returns the stored JSON value, without deserializing it: a contract an earlier release stored may not deserialize in this one.
 - **Create the table in the migrations of your Prisma contract space**, the contract space your target descriptor carries as `contractSpace` for the tables Prisma keeps for itself, beside the signature, config and ledger tables. Then it exists whatever the project's setting, and every command brings it up to date before it runs. Do not create it from `storeContract`.
 - **Declare it only if both methods work.** The family instance has `readContract`, and stores contracts, only when `contractStore` is present.
+- **Your migration runner passes each edge's contract on.** When it writes a ledger row through the family's `writeLedgerEntry`, it sets `destinationContractJson` to the edge's `destinationContractJson`, which is `undefined` when the run stores none. The family stores it before the row.
 - **The table's layout is yours.** Prisma's own code reads your store only through `readContract`.
 
 ## Package rules

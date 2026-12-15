@@ -196,6 +196,35 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     ]);
   });
 
+  it("the contract store reads nothing from a new database, and refuses a release candidate's tables", async () => {
+    const catalogOnly = (existingTables: readonly string[]) => ({
+      familyId: 'sql' as const,
+      targetId: 'postgres' as const,
+      async query<Row = Record<string, unknown>>(_sql: string, params?: readonly unknown[]) {
+        const table = params?.[1];
+        return {
+          rows: (typeof table === 'string' && existingTables.includes(table) ? [{}] : []) as Row[],
+        };
+      },
+      async close() {},
+    });
+
+    expect(
+      await postgresContractStore.readContract({
+        adapter,
+        driver: catalogOnly([]),
+        storageHash: 'to',
+      }),
+    ).toBeUndefined();
+    await expect(
+      postgresContractStore.readContract({
+        adapter,
+        driver: catalogOnly(['marker']),
+        storageHash: 'to',
+      }),
+    ).rejects.toMatchObject({ code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND' });
+  });
+
   it('the contract store reads the contract stored under a hash', async () => {
     const driver = createCapturingDriver([{ contract_json: { models: ['user'] } }]);
 
@@ -203,7 +232,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
       await postgresContractStore.readContract({ adapter, driver, storageHash: 'to' }),
     ).toEqual({ models: ['user'] });
     expect(driver.calls.at(-1)).toEqual({
-      sql: 'SELECT "contract_json" FROM "prisma"."contract" WHERE "core_hash" = $1',
+      sql: 'SELECT "contract"."contract_json" AS "contract_json" FROM "prisma"."contract" WHERE "contract"."core_hash" = $1',
       params: ['to'],
     });
   });

@@ -338,7 +338,7 @@ export interface SqlControlFamilyInstance
       readonly migrationName: string;
       readonly migrationHash: string;
       readonly operations: readonly unknown[];
-      readonly destinationContractJson?: unknown;
+      readonly destinationContractJson: unknown;
     };
   }): Promise<void>;
 
@@ -1074,7 +1074,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         readonly migrationName: string;
         readonly migrationHash: string;
         readonly operations: readonly unknown[];
-        readonly destinationContractJson?: unknown;
+        readonly destinationContractJson: unknown;
       };
     }): Promise<void> {
       const { destinationContractJson, ...ledgerEntry } = options.entry;

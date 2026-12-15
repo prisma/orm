@@ -92,7 +92,11 @@ describe('sql family contract store', () => {
   it('writes the ledger row and stores nothing for a migration handed no contract', async () => {
     const { instance, events } = familyWith({ declaresStore: true });
 
-    await instance.writeLedgerEntry({ driver, space: 'app', entry });
+    await instance.writeLedgerEntry({
+      driver,
+      space: 'app',
+      entry: { ...entry, destinationContractJson: undefined },
+    });
 
     expect(events).toEqual([{ ledger: 'app', written: entry }]);
   });

@@ -963,6 +963,7 @@ function buildAtHeadResolution(args: {
     migrationEdges: [
       buildFabricatedMigrationEdge({
         currentSignatureStorageHash: liveSignature?.storageHash,
+        destinationContractJson: space.contract(),
         destinationStorageHash: targetHash,
         operationCount: 0,
       }),

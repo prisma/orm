@@ -136,7 +136,7 @@ describe('checkContractsToStore', () => {
 
     expect(reported).toEqual([]);
     expect(result.ok ? undefined : result.failure).toMatchObject({
-      code: 'MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE',
+      code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
       meta: {
         spaceId: 'app',
         dirName: '20260101T0000_init',
@@ -153,7 +153,7 @@ describe('checkContractsToStore', () => {
     ]);
 
     expect(result.ok ? undefined : result.failure).toMatchObject({
-      code: 'MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE',
+      code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
       why: expect.stringContaining('its contract snapshot is missing'),
       meta: { spaceId: 'app', dirName: '20260102T0000_next' },
     });
@@ -163,5 +163,23 @@ describe('checkContractsToStore', () => {
     const { result } = await check('every', [edge('db-update', ABSENT, { storage: {} })]);
 
     expect(result.ok).toBe(true);
+  });
+});
+
+describe('the refusal of a contract that cannot be stored', () => {
+  it("tells the user an extension's package provides no snapshot for a migration whose snapshot is missing", async () => {
+    const result = await checkContractsToStore({
+      storing: 'every',
+      resolutions: [{ spaceId: 'pgvector', entry: planWith(edge('20261029T0000_index', ABSENT)) }],
+      migrationsDir: join(createTestProjectDir('contract-storing'), 'migrations'),
+      verifySnapshotContent: undefined,
+      onUnrecordedSnapshot: undefined,
+    });
+
+    expect(result.ok ? undefined : result.failure).toMatchObject({
+      code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
+      fix: expect.stringMatching(/^The migration belongs to the extension "pgvector"/),
+      meta: { spaceId: 'pgvector', dirName: '20261029T0000_index' },
+    });
   });
 });

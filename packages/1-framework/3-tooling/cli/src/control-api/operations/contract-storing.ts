@@ -1,4 +1,5 @@
 import {
+  APP_SPACE_ID,
   type ControlFamilyInstance,
   hasContractStore,
 } from '@internal/framework-components/control';
@@ -97,12 +98,17 @@ function errorContractNotStorable(args: {
     unreadable === undefined
       ? 'its contract snapshot is missing'
       : `its contract snapshot at "${unreadable.path}" cannot be read: ${unreadable.reason}`;
+  const turnOff =
+    'set `db.storeContracts` to `false` in prisma.config.ts, or remove it, for this run: the migration is then applied without its contract.';
   return errorRuntime(
-    'MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE',
+    'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
     "A migration's contract cannot be stored",
     {
-      why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the migration "${dirName}" cannot be stored, because ${snapshot}. No migration was applied.`,
-      fix: 'Restore the snapshot from version control. Or, to apply the migration without storing its contract, set `db.storeContracts` to `false` or remove it from prisma.config.ts for this run.',
+      why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
+      fix:
+        spaceId !== APP_SPACE_ID && unreadable === undefined
+          ? `The migration belongs to the extension "${spaceId}", whose package provides no snapshot for it. To apply it, ${turnOff}`
+          : `Restore the snapshot from version control. Or ${turnOff}`,
       meta: {
         spaceId,
         dirName,

@@ -229,7 +229,7 @@ export type ReadContractResult =
 /** Whether a run stores each migration's destination contract in the database. */
 export interface ContractStoringOption {
   /**
-   * Whether the run stores each migration's destination contract in the database's contract store, as `db.storeContracts` in `prisma.config.ts` says. Unset, contracts are stored where the family keeps a contract store. `false`: none are stored. `true`: every one is stored, and the run refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it changes the database where the family keeps none, and with `MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE` before it applies any migration when a migration's contract snapshot is missing or unreadable. The Prisma contract space's own migrations never store a contract.
+   * Whether the run stores each migration's destination contract in the database's contract store, as `db.storeContracts` in `prisma.config.ts` says. Unset, contracts are stored where the family keeps a contract store. `false`: none are stored. `true`: every one is stored, and the run refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it changes the database where the family keeps none, and with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` before it applies any migration when a migration's contract snapshot is missing or unreadable. The Prisma contract space's own migrations never store a contract.
    */
   readonly storeContracts?: boolean;
 }
@@ -1104,6 +1104,8 @@ export interface ControlClient {
 
   /**
    * Reads the contract the database's contract store holds under `storageHash`, as it was stored: `unsupported` where the family keeps no contract store, `missing` where it holds none under that hash, as for a migration applied without storing its contract.
+   *
+   * @throws `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when an earlier release left Prisma's own tables in another form and no command has brought them up to date, as the other reads of the database do
    */
   readContract(storageHash: string): Promise<ReadContractResult>;
 

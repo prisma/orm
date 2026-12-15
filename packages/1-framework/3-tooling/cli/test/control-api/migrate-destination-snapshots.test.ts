@@ -100,7 +100,7 @@ async function migrationsDirWithUnreadableMiddleSnapshot(): Promise<{
 /** A family that keeps a contract store and refuses a contract holding the key `zzz`, as the strict contract reader does. */
 function strictFamily(
   signatures: ReadonlyMap<string, ContractSignatureRecord> = new Map(),
-): ControlFamilyInstance<'sql', unknown> {
+): ControlFamilyInstance<'sql', unknown> & ContractStoreCapable<'sql'> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
     | 'familyId'
@@ -125,7 +125,7 @@ function strictFamily(
     accessChangesOf: () => [],
   };
   return blindCast<
-    ControlFamilyInstance<'sql', unknown>,
+    ControlFamilyInstance<'sql', unknown> & ContractStoreCapable<'sql'>,
     'executeMigrate reads only the family members picked above'
   >(used);
 }
@@ -323,7 +323,7 @@ describe('executeMigrate applies the storeContracts setting', () => {
     expect({ handed, failure: result.ok ? undefined : result.failure }).toMatchObject({
       handed: [],
       failure: {
-        code: 'MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE',
+        code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
         meta: { spaceId: 'app', dirName: '20260101T0000_initial' },
       },
     });

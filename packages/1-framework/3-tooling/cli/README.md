@@ -1487,7 +1487,7 @@ db: {
 
 - Unset: contracts are stored where the target has a contract store. Of Prisma's targets, only PostgreSQL has one.
 - `false`: no contract is stored.
-- `true`: every contract is stored. On a target without a contract store, `db init` and `db update`, their dry runs, `db migrate` and `db migrate --show` refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before they read or change the database. A migration whose snapshot is missing or unreadable makes the run refuse with `MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE` before it applies any of the project's migrations.
+- `true`: every contract is stored. On a target without a contract store, `db init` and `db update`, their dry runs, `db migrate` and `db migrate --show` refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before they read or change the database. A migration whose snapshot is missing or unreadable makes the run refuse with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` before it applies any of the project's migrations.
 
 The commands pass the setting to the control client as the option `storeContracts`, and the client applies it (see [Available Operations](#available-operations)). `db sign` stores no contract and ignores it. See [ADR 344](../../../../docs/architecture%20docs/adrs/ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md).
 
