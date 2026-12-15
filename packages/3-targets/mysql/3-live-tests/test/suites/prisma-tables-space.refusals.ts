@@ -67,7 +67,7 @@ export function describePrismaTablesRefusals(server: LiveServer): void {
           await withDatabase(server, async (driver) => {
             for (const statement of statements) await driver.query(statement);
 
-            const result = await server.applyPrismaSpace(driver);
+            const result = await server.applyPrismaContractSpace(driver);
 
             expect(result.ok && result.value.outcome).toBe('applied');
           });
@@ -178,7 +178,7 @@ export function describePrismaTablesRefusals(server: LiveServer): void {
 
       it('on a prisma_config a later release of Prisma 8 widened, while nothing records that the move finished', async () => {
         await withDatabase(server, async (driver) => {
-          (await server.applyPrismaSpace(driver)).assertOk();
+          (await server.applyPrismaContractSpace(driver)).assertOk();
           await driver.query('ALTER TABLE prisma_config ADD COLUMN later text');
           await driver.query("DELETE FROM prisma_signatures WHERE space = '_prisma'");
 

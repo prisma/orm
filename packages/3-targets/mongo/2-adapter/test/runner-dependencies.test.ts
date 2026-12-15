@@ -66,7 +66,7 @@ describe('MongoControlAdapterImpl.createRunnerDependencies', () => {
     const readSignature = vi.spyOn(adapter, 'readSignature').mockResolvedValue(null);
     const driver = fakeControlDriver();
 
-    await adapter.createRunnerDependencies(driver).signatureOps.readSignature('app');
+    await adapter.createRunnerDependencies(driver).prismaCollectionOps.readSignature('app');
 
     expect(readSignature).toHaveBeenCalledWith(driver, 'app');
   });

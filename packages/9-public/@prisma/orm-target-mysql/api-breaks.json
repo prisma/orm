@@ -2250,12 +2250,30 @@
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
+    "path": "./driver/control",
+    "export": "createMysqlControlDriverDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1318aaf19d592302",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
     "path": "./driver/runtime",
     "export": "MysqlRuntimeDriverOptions",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "774b89730c391c59",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./driver/runtime",
+    "export": "createMysqlRuntimeDriverDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "92724241f89182c4",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -3328,6 +3346,15 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "fa39b8db04e9ff8d",
     "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./adapter",
+    "export": "MysqlRuntimeAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "beb3d56a6ca437cd",
+    "reason": "It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./target",

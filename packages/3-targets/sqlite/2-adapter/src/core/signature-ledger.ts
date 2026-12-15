@@ -39,9 +39,9 @@ export const config = sqliteTable(PRISMA_TABLE_NAMES.config, {
 export const CONFIG_ROW_ID = 1;
 
 /**
- * The columns every release of Prisma 8 reads the Prisma space's own row through. A later release may add columns to `prisma_signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
+ * The columns every release of Prisma 8 reads the Prisma contract space's own row through. A later release may add columns to `prisma_signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
  */
-export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
+export const PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS = [
   signatures.space,
   signatures.core_hash,
   signatures.profile_hash,

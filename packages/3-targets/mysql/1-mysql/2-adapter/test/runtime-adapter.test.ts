@@ -130,7 +130,7 @@ describe('the MySQL runtime adapter', () => {
     );
   });
 
-  it("reads the application's signature from prisma_signatures, and says a release candidate's tables are behind", async () => {
+  it("reads the application's signature from prisma_signatures, and says the Prisma contract space is at its earlier contract while a release candidate's table is there", async () => {
     const adapter = createAdapter();
     const present = queryable(['prisma_signatures'], [signatureRow]);
     expect({
@@ -141,10 +141,7 @@ describe('the MySQL runtime adapter', () => {
       read: present.requests.at(-1),
     }).toEqual({
       noTable: { kind: 'no-table' },
-      releaseCandidate: {
-        kind: 'earlier-release',
-        found: { tablesLeft: ['_prisma_marker'], progress: 'not-started' },
-      },
+      releaseCandidate: { kind: 'earlier-contract', tablesLeft: ['_prisma_marker'] },
       absent: { kind: 'absent' },
       present: {
         kind: 'present',

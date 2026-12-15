@@ -39,7 +39,7 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
-  isPrismaSpace,
+  isPrismaContractSpace,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -244,11 +244,11 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     await this.readMoneyLiteralsInCents(driver);
     await this.acquireLock(driver);
-    if (!isPrismaSpace(space)) {
+    const existingSignature = await this.family.readSignature({ driver, space });
+    if (!isPrismaContractSpace(space)) {
       const tablesCheck = await this.ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
-    const existingSignature = await this.family.readSignature({ driver, space });
 
     const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
     if (!signatureCheck.ok) return signatureCheck;
@@ -478,7 +478,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   }
 
   /**
-   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run and its signature write would then fail, and on a database a release candidate set up, whose tables are in the schema `prisma_contract`, the runner would read no row and plan from an empty database.
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run and its signature write would then fail. Runs after the space's signature read, which reports a database a release candidate set up, whose tables are in the schema `prisma_contract`, as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, so this reports only a database the space was never applied to.
    */
   private async ensurePrismaTablesExist(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],

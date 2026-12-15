@@ -2207,7 +2207,7 @@
 ./family/control: function databaseCapabilitiesNotProvidedByVersion(input: { readonly database: string; readonly table: CapabilitiesByVersion; readonly required: readonly string[]; readonly databaseVersion: ParsedDatabaseVersion | undefined; readonly versionQuery: string; }): DatabaseCapabilitiesNotProvided | undefined
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
-./family/control: function errorPrismaTablesFromEarlierRelease(locations: PrismaTablesLocations): CliStructuredError
+./family/control: function errorPrismaTablesAtEarlierContract(locations: PrismaTablesLocations): CliStructuredError
 ./family/control: function errorPrismaTablesMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaTablesLocations; readonly signatureLocation: string; }): CliStructuredError
 ./family/control: function extractCodecControlHooks(descriptors: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>): Map<string, CodecControlHooks>
 ./family/control: function fieldEventStorage(field: { readonly namespaceId: string; readonly tableName: string; readonly columnName: string; }): SubjectStorage
@@ -2255,7 +2255,7 @@
 ./family/control: function thenEmit(change: string): string
 ./family/control: function unconvertedFieldOf(step: SqlMigrationPlanOperationStep, contract: ContractWithDomain): MigrationSubject | undefined
 ./family/control: function unknownCallNames<TCall extends { readonly factoryName: string; }>(calls: readonly TCall[]): ReadonlyMap<TCall, string>
-./family/control: function unlessPrismaSpace<Found>(space: string | undefined, read: () => Promise<Found>): Promise<Found | undefined>
+./family/control: function unlessPrismaContractSpace<Found>(space: string | undefined, read: () => Promise<Found>): Promise<Found | undefined>
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError
 ./family/control: function unmatchedTableRename(rename: TableRenameRequest, reason: string): StructuredError
 ./family/control: interface CallSubjects
@@ -3734,7 +3734,7 @@
 ./relational-core/ast: type AnyParamRef = ParamRef | PreparedParamRef
 ./relational-core/ast: type AnyQueryAst = DeleteAst | InsertAst | RawQueryAst | SelectAst | UpdateAst
 ./relational-core/ast: type BinaryOp = NonExhaustive<'add' | 'divide' | 'eq' | 'gt' | 'gte' | 'in' | 'integerDivide' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'multiply' | 'neq' | 'notIn' | 'subtract'>
-./relational-core/ast: type ContractSignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
+./relational-core/ast: type ContractSignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-contract'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./relational-core/ast: type DdlTableConstraint = CheckExpressionConstraint | ForeignKeyConstraint | PrimaryKeyConstraint | UniqueConstraint
 ./relational-core/ast: type DescriptorCodecId<D> = D extends AnyCodecDescriptor ? D['codecId'] : never
 ./relational-core/ast: type DescriptorCodecInput<D> = DescriptorResolvedCodec<D> extends @prisma/orm-framework.Codec<string, readonly CodecTrait[], unknown, infer In> ? In : never
@@ -4766,7 +4766,7 @@
 ./relational-core: type ColumnResolutionContract = { readonly domain: { readonly namespaces: Readonly<Record<string, { readonly models: Readonly<Record<string, unknown>>; }>>; }; readonly storage: { readonly namespaces: Readonly<Record<string, { readonly entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>; }>>; }; }
 ./relational-core: type ComparisonOperand<CodecId extends string, Nullable extends boolean, Input> = Expression<{ codecId: CodecId; nullable: Nullable; many?: never; input?: Input; }> | NoInfer<Input> | NullSuffix<Nullable>
 ./relational-core: type ComputeColumnJsType<TContract extends ColumnResolutionContract, NsId extends string, TableName extends string, ColumnName extends string, CodecTypes extends Record<string, { readonly output: unknown; }>> = ExtractTableToModel<TContract, NsId, TableName> extends (infer ModelName) ? [ModelName] extends [never] ? ColumnCodecFallback<TContract, NsId, TableName, ColumnName, CodecTypes> : ModelName extends string ? ExtractColumnToField<TContract, NsId, TableName, ColumnName> extends (infer FieldName) ? [FieldName] extends [never] ? ColumnCodecFallback<TContract, NsId, TableName, ColumnName, CodecTypes> : FieldName extends string ? NamespaceFieldOutput<TContract, NsId, ModelName, FieldName> extends (infer Out) ? [Out] extends [never] ? ColumnCodecFallback<TContract, NsId, TableName, ColumnName, CodecTypes> : Out : never : never : never : never : never
-./relational-core: type ContractSignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
+./relational-core: type ContractSignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-contract'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./relational-core: type DdlTableConstraint = CheckExpressionConstraint | ForeignKeyConstraint | PrimaryKeyConstraint | UniqueConstraint
 ./relational-core: type DescriptorCodecId<D> = D extends AnyCodecDescriptor ? D['codecId'] : never
 ./relational-core: type DescriptorCodecInput<D> = DescriptorResolvedCodec<D> extends @prisma/orm-framework.Codec<string, readonly CodecTrait[], unknown, infer In> ? In : never

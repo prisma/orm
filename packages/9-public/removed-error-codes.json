@@ -70,5 +70,11 @@
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "MIGRATION.SIGNATURE_ORIGIN_MISMATCH",
     "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
+  },
+  {
+    "code": "CONTRACT.PRISMA_SPACE_BEHIND",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": "CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND",
+    "reason": "Renamed after the contract space it reports on, the Prisma contract space, which the docs name in full as they name every other contract space. Its `meta` carries only `spaceId`: `situation` named what was found, a second code inside the code, and every case is handled the same way."
   }
 ]

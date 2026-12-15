@@ -10,9 +10,9 @@ export const PRISMA_TABLE_NAMES = {
 export type PrismaTableName = (typeof PRISMA_TABLE_NAMES)[keyof typeof PRISMA_TABLE_NAMES];
 
 /**
- * The columns of `prisma_signatures` every release of Prisma 8 reads the Prisma space's own row through. A later release may add columns to `prisma_signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
+ * The columns of `prisma_signatures` every release of Prisma 8 reads the Prisma contract space's own row through. A later release may add columns to `prisma_signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
  */
-export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
+export const PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS = [
   'space',
   'core_hash',
   'profile_hash',

@@ -1,4 +1,4 @@
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 import {
@@ -14,12 +14,12 @@ import {
 } from './fixtures/runner-fixtures';
 
 const earlierRelease = expect.objectContaining({
-  code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+  code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
   message:
     'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
   why: expect.stringContaining('`prisma_contract`'),
   fix: expect.stringContaining('`{bin} db update`'),
-  meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+  meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
 });
 
 describe('reading Prisma tables an earlier release wrote', { concurrent: false }, () => {
@@ -72,9 +72,9 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
       timeout: testTimeout,
     }, async () => {
       expect({
-        signature: await familyInstance.readSignature({ driver, space: PRISMA_SPACE_ID }),
-        ledger: await familyInstance.readLedger({ driver, space: PRISMA_SPACE_ID }),
-        read: await adapter.readSignatureDiscriminated(driver, PRISMA_SPACE_ID),
+        signature: await familyInstance.readSignature({ driver, space: PRISMA_CONTRACT_SPACE_ID }),
+        ledger: await familyInstance.readLedger({ driver, space: PRISMA_CONTRACT_SPACE_ID }),
+        read: await adapter.readSignatureDiscriminated(driver, PRISMA_CONTRACT_SPACE_ID),
       }).toEqual({ signature: null, ledger: [], read: { kind: 'no-table' } });
     });
 
@@ -82,7 +82,7 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
       timeout: testTimeout,
     }, async () => {
       expect(await adapter.readSignatureDiscriminated(driver, APP_SPACE_ID)).toEqual({
-        kind: 'earlier-release',
+        kind: 'earlier-contract',
       });
     });
   });

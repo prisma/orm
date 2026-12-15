@@ -12236,8 +12236,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c7befd652d340d03",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "dcfcc7d0db18c557",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12263,8 +12263,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "eef3fbdcdf20653f",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "037bcaa5e0848bad",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12272,8 +12272,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fd1442d3236e7d85",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "94d99879e90c6d33",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12281,8 +12281,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "81fd8e2225135577",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "b0333cad1654afcd",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12290,8 +12290,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1fe138bcf9883927",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "0b0db17ec89642af",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12326,8 +12326,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0a73a1267ea0dbc2",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "dfc03f37d6addfdc",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12335,8 +12335,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e3e4f084993b810c",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "5c29a59c96f079ae",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12344,8 +12344,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "144c1718ca458d40",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "d9023372461bfdf6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12381,7 +12381,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12515,8 +12515,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "541805efb9067e5e",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide."
+    "fingerprint": "94deda5af1275ec6",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12524,8 +12524,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "541805efb9067e5e",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide."
+    "fingerprint": "94deda5af1275ec6",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12533,8 +12533,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "541805efb9067e5e",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide."
+    "fingerprint": "94deda5af1275ec6",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./family/control",
@@ -12652,6 +12652,60 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ba51fc793d2de4db",
     "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./relational-core",
+    "export": "Adapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "187a04553be78b5b",
+    "reason": "It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./relational-core",
+    "export": "AdapterProfile",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "cfaeefa77db72ce1",
+    "reason": "It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./relational-core",
+    "export": "ContractSignatureReadResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f14e59ae93f691d2",
+    "reason": "The `kind` `'earlier-release'` of `ContractSignatureReadResult`, for a database whose Prisma contract space is at its earlier contract, the release candidates', is renamed `'earlier-contract'` after that state."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "Adapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "187a04553be78b5b",
+    "reason": "It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "AdapterProfile",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "cfaeefa77db72ce1",
+    "reason": "It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "ContractSignatureReadResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f14e59ae93f691d2",
+    "reason": "The `kind` `'earlier-release'` of `ContractSignatureReadResult`, for a database whose Prisma contract space is at its earlier contract, the release candidates', is renamed `'earlier-contract'` after that state."
   },
   {
     "path": "./contract",

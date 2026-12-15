@@ -1,22 +1,20 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { parseSignatureRowSafely } from '@internal/errors/execution';
+import { PRISMA_COLLECTION_NAMES } from '@internal/target-mongo/prisma-collections';
 import { type } from 'arktype';
 import { mongoAdapterError } from './errors';
 
-export const COLLECTION = '_prisma_migrations';
-export const MONGO_SIGNATURE_COLLECTION = COLLECTION;
-export const MONGO_LEDGER_COLLECTION = `_prisma_migrations ledger documents in ${COLLECTION}`;
+export const MONGO_SIGNATURE_COLLECTION = PRISMA_COLLECTION_NAMES.signatures;
+export const MONGO_LEDGER_COLLECTION = PRISMA_COLLECTION_NAMES.ledger;
+export const MONGO_DATABASE_CONFIG_LOCATION = `the collection ${PRISMA_COLLECTION_NAMES.config}`;
 
+/** A document of `prisma_signatures`, read through the fields every release reads the Prisma contract space's document through; `updatedAt` is taken when it is a date, so a later major that changes it does not break the read. */
 const MongoSignatureDocSchema = type({
-  space: 'string',
+  _id: 'string',
   storageHash: 'string',
   profileHash: 'string',
-  'contractJson?': 'unknown | null',
-  'canonicalVersion?': 'number | null',
-  'updatedAt?': 'Date',
-  'appTag?': 'string | null',
-  'meta?': type({ '[string]': 'unknown' }).or('null'),
-  'invariants?': type('string').array(),
+  invariants: type('string').array(),
+  'updatedAt?': 'unknown',
   '+': 'delete',
 });
 
@@ -25,19 +23,19 @@ export function parseMongoSignatureDoc(doc: unknown): ContractSignatureRecord {
   if (result instanceof type.errors) {
     throw mongoAdapterError(
       'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      `Invalid contract signature document on ${COLLECTION}: ${result.summary}`,
-      { meta: { collection: COLLECTION, detail: result.summary } },
+      `Invalid contract signature document on ${MONGO_SIGNATURE_COLLECTION}: ${result.summary}`,
+      { meta: { collection: MONGO_SIGNATURE_COLLECTION, detail: result.summary } },
     );
   }
   return {
     storageHash: result.storageHash,
     profileHash: result.profileHash,
-    contractJson: result.contractJson ?? null,
-    canonicalVersion: result.canonicalVersion ?? null,
-    updatedAt: result.updatedAt ?? new Date(),
-    appTag: result.appTag ?? null,
-    meta: result.meta ?? {},
-    invariants: result.invariants ?? [],
+    contractJson: null,
+    canonicalVersion: null,
+    updatedAt: result.updatedAt instanceof Date ? result.updatedAt : new Date(),
+    appTag: null,
+    meta: {},
+    invariants: result.invariants,
   };
 }
 

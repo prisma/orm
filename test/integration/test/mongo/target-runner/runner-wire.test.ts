@@ -26,6 +26,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -53,6 +54,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 /** One edge for `plan`; a plan with a dataTransform, which only a migration.ts holds, runs as an application migration. */
@@ -132,6 +134,7 @@ function planForContract(
 ) {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -437,7 +440,7 @@ describe('MongoMigrationRunner', () => {
       callbacks: {
         async onOperationComplete() {
           await db
-            .collection('_prisma_migrations')
+            .collection('prisma_signatures')
             .updateOne(
               { _id: 'app' as never },
               { $set: { storageHash: 'tampered-by-other-process' } },
@@ -506,10 +509,7 @@ describe('MongoMigrationRunner', () => {
     expect(signature).not.toBeNull();
     expect(signature?.storageHash).toBe('dest');
 
-    const ledgerEntries = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .toArray();
+    const ledgerEntries = await db.collection('prisma_ledger').find({}).toArray();
     expect(ledgerEntries).toHaveLength(1);
   });
 });
@@ -776,6 +776,7 @@ describe('MongoMigrationRunner - E2E round-trip', () => {
       },
     });
     const ddlResult = planner.plan({
+      spaceId: 'app',
       contract,
       schema: new MongoSchemaIR([], { fromDatabase: false }),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -928,7 +929,7 @@ describe('MongoMigrationRunner - E2E round-trip', () => {
     const docsAfterFirst = await db.collection('accounts').find().toArray();
     expect(docsAfterFirst.every((d) => typeof d['active'] === 'boolean')).toBe(true);
 
-    await db.collection('_prisma_migrations').drop();
+    await db.collection('prisma_signatures').deleteMany({});
 
     const result2 = await runner.execute({
       plan,

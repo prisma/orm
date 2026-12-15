@@ -1,7 +1,7 @@
 import type { EngineEvent } from '@prisma/cli-engine';
 
 /** The line a command that changes the database prints when it brought the records Prisma keeps for itself up to date first. */
-export function reportPrismaSpaceApplied(report: (event: EngineEvent) => void): void {
+export function reportPrismaContractSpaceApplied(report: (event: EngineEvent) => void): void {
   report({
     kind: 'message',
     severity: 'info',

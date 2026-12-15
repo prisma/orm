@@ -12,7 +12,7 @@ interface Role {
 }
 
 /**
- * The adapter's reads of Prisma's own tables, on MySQL and MariaDB, by a role that holds grants on some of them only, as an application's runtime role does: each read fails closed rather than reading the defaults or an unsigned database.
+ * The adapter's reads of the Prisma contract space's tables, on MySQL and MariaDB, by a role that holds grants on some of them only, as an application's runtime role does: each read fails closed rather than reading the defaults or an unsigned database.
  */
 export function describePrismaTablesGrants(server: LiveServer): void {
   /** Runs `use` with a role granted `SELECT` on `app_items` and `granted`, in a database `prepare` set up. */
@@ -50,7 +50,7 @@ export function describePrismaTablesGrants(server: LiveServer): void {
     }, server.urlVariable);
   }
 
-  /** What each of the adapter's reads of Prisma's tables gives `driver`: `read`, or the code it fails with. */
+  /** What each of the adapter's reads of the Prisma contract space's tables gives `driver`: `read`, or the code it fails with. */
   async function reads(driver: Driver) {
     const adapter = server.controlAdapter();
     const codeOf = (read: () => Promise<unknown>) =>
@@ -77,15 +77,15 @@ export function describePrismaTablesGrants(server: LiveServer): void {
     return result;
   }
 
-  async function applyPrismaSpace(admin: Driver): Promise<void> {
-    expect((await server.applyPrismaSpace(admin)).ok).toBe(true);
+  async function applyPrismaContractSpace(admin: Driver): Promise<void> {
+    expect((await server.applyPrismaContractSpace(admin)).ok).toBe(true);
   }
 
-  describe(`Prisma's own tables read under a role's grants on ${server.displayName}`, {
+  describe(`the Prisma contract space's tables read under a role's grants on ${server.displayName}`, {
     timeout: timeouts.databaseOperation,
   }, () => {
-    it("fails every read of Prisma's tables, rather than reading the defaults or an unsigned database, for a role granted only an application table", async () => {
-      expect(await readsByRoleGranted([], applyPrismaSpace)).toEqual({
+    it("fails every read of the Prisma contract space's tables, rather than reading the defaults or an unsigned database, for a role granted only an application table", async () => {
+      expect(await readsByRoleGranted([], applyPrismaContractSpace)).toEqual({
         config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         signature: 'CONTRACT.SIGNATURE_READ_FAILED',
         signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
@@ -95,7 +95,7 @@ export function describePrismaTablesGrants(server: LiveServer): void {
 
     it('fails only the read of the policies for a role granted prisma_signatures and prisma_ledger but not prisma_config', async () => {
       expect(
-        await readsByRoleGranted(['prisma_signatures', 'prisma_ledger'], applyPrismaSpace),
+        await readsByRoleGranted(['prisma_signatures', 'prisma_ledger'], applyPrismaContractSpace),
       ).toEqual({
         config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         signature: 'read',
@@ -104,20 +104,20 @@ export function describePrismaTablesGrants(server: LiveServer): void {
       });
     });
 
-    it("says a release candidate's database is behind to a role granted its _prisma_marker alone of Prisma's tables, as an application's role is before its first upgrade", async () => {
+    it("fails every read, as for any space whose signature the role may not read, for a role granted a release candidate's _prisma_marker alone, as an application's role is before its first upgrade", async () => {
       expect(
         await readsByRoleGranted(['_prisma_marker'], (admin) =>
           createReleaseCandidateTables(admin),
         ),
       ).toEqual({
-        config: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        signature: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        signatures: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        ledger: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+        signature: 'CONTRACT.SIGNATURE_READ_FAILED',
+        signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
+        ledger: 'CONTRACT.SIGNATURE_READ_FAILED',
       });
     });
 
-    it("tells a role granted the release candidates' _prisma_marker alone, before the upgrade, to grant it Prisma's tables once the upgrade has run, which then lets it read them", async () => {
+    it("tells a role granted the release candidates' _prisma_marker alone, before the upgrade, that it may not read prisma_signatures, and reads once the upgrade has run and the role is granted the tables of this release's contract", async () => {
       await withRoleGranted(
         ['_prisma_marker'],
         (admin) => createReleaseCandidateTables(admin),
@@ -126,15 +126,15 @@ export function describePrismaTablesGrants(server: LiveServer): void {
             .controlAdapter()
             .readSignature(driver, 'app')
             .catch((error: unknown) => error);
-          (await server.applyPrismaSpace(admin)).assertOk();
+          (await server.applyPrismaContractSpace(admin)).assertOk();
           const afterUpgrade = await reads(driver);
           await grant(['prisma_signatures', 'prisma_config', 'prisma_ledger']);
           const afterGrant = await reads(driver);
 
           expect({ before, afterUpgrade, afterGrant }).toEqual({
             before: expect.objectContaining({
-              code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-              why: "This role may not read `prisma_signatures`, so this release cannot tell whether they are still in the table `_prisma_marker`, where the release candidates of Prisma 8 kept them, or a command of this release has already moved them into `prisma_signatures`, `prisma_config` and `prisma_ledger` and a release candidate's tool created the table `_prisma_marker` again. Either way, this release reads them only from `prisma_signatures`, `prisma_config` and `prisma_ledger`: once the command that brings the database up to date has run, grant this role SELECT on `prisma_signatures`, `prisma_config` and `prisma_ledger`, and revoke its grants on the table `_prisma_marker`.",
+              code: 'CONTRACT.SIGNATURE_READ_FAILED',
+              why: expect.stringContaining('prisma_signatures'),
             }),
             afterUpgrade: {
               config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',

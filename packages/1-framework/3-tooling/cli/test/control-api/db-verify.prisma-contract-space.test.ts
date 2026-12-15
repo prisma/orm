@@ -5,7 +5,7 @@ import type {
   ControlFamilyInstance,
   MigrationPackage,
 } from '@internal/framework-components/control';
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { executeDbVerify } from '../../src/control-api/operations/db-verify';
@@ -34,17 +34,21 @@ const installedSpace: ContractSpace = {
 function verifyWithPrismaRowAt(
   storageHash: string | null,
   options: {
-    readonly target?: { readonly prismaSpace?: ContractSpace };
+    readonly target?: { readonly prismaContractSpace?: ContractSpace };
     readonly invariants?: readonly string[];
     readonly ledgerTo?: readonly string[];
   } = {},
 ) {
-  const { target = { prismaSpace: installedSpace }, invariants = [], ledgerTo = [] } = options;
+  const {
+    target = { prismaContractSpace: installedSpace },
+    invariants = [],
+    ledgerTo = [],
+  } = options;
   const familyInstance = {
     readAllSignatures: async () =>
       storageHash === null
         ? new Map([[APP_SPACE_ID, appRow]])
-        : new Map([[PRISMA_SPACE_ID, { storageHash, profileHash: 'p', invariants }]]),
+        : new Map([[PRISMA_CONTRACT_SPACE_ID, { storageHash, profileHash: 'p', invariants }]]),
     readDatabaseConfig: async () => ({ policies: undefined }),
     readLedger: async ({ space }: { readonly space?: string }) =>
       ledgerTo.map((to) => ({ space, to })),
@@ -65,7 +69,7 @@ function verifyWithPrismaRowAt(
   });
 }
 
-describe('db verify and the Prisma space', () => {
+describe('db verify and the Prisma contract space', () => {
   it("finds nothing when the space's row is at the installed head", async () => {
     expect((await verifyWithPrismaRowAt('second')).assertOk().signatureDrift).toBeNull();
   });
@@ -79,11 +83,11 @@ describe('db verify and the Prisma space', () => {
       fix: drift?.fix,
       meta: drift?.meta,
     }).toEqual({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
         'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
       fix: expect.stringContaining('`{bin} db update`'),
-      meta: { spaceId: PRISMA_SPACE_ID, situation: 'olderContract' },
+      meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
     });
   });
 
@@ -91,8 +95,8 @@ describe('db verify and the Prisma space', () => {
     const drift = (await verifyWithPrismaRowAt(null)).assertOk().signatureDrift;
 
     expect({ code: drift?.code, meta: drift?.meta }).toEqual({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-      meta: { spaceId: PRISMA_SPACE_ID, situation: 'missingRow' },
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+      meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
     });
   });
 
@@ -112,7 +116,7 @@ describe('db verify and the Prisma space', () => {
     expect({ code: drift?.code, meta: drift?.meta }).toEqual({
       code: 'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
       meta: {
-        spaceId: PRISMA_SPACE_ID,
+        spaceId: PRISMA_CONTRACT_SPACE_ID,
         signatureHash: 'third',
         headRefHash: 'second',
         reason: 'unknownContract',
