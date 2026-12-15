@@ -88,6 +88,10 @@ Stopping point for the open upgrade issues: every urgent and high issue is close
 
 Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgent and start immediately. They were already required for GA; what changed is the order. They move to the top of the editor and tools stream. The VS Code extension work that depends on them (items 2 and 3 of that stream) waits on them. Background from 2026-09-28: several emulators of each type can run, so status is a list; the eval found that stopping `prisma dev` leaves the emulator processes running and no stop or cleanup command exists.
 
+## Changes of 2026-12-15
+
+- Indexes keep their sort order (stream 6, row 22) is Must for GA, owned by Serhii. Reason: adding sort order to the contract after 8.0 would make `db verify` reject databases it accepts today, which is a breaking change inside 8.x.
+
 ## Changes of 2026-12-14
 
 - Nested writes on relations and expressions in updates are done in the scope GA needs. Stream 4, rows 2 and 4. The slices still open in both projects are not needed for GA or for parity with Prisma 7, and continue after GA.
