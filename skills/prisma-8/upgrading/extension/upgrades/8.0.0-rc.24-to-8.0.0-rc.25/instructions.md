@@ -617,7 +617,7 @@ This applies to code that calls the emitter directly, from `@prisma/orm-toolchai
 - In `EmitOptions`, pass `typesModule` and remove `resolveImportSpecifier`.
 - `generateImportLines`, which returned lines of import text, is replaced by `typesImportRequirements`, which returns import requirements. Render them with the helper in `@prisma/orm-framework/ts-render`.
 
-Prisma 8.0 no longer publishes `typesImportRequirements`: only the emitter uses it, when it writes `contract.d.ts`. The control client's `emit` writes the file.
+Prisma 8.0 no longer publishes `typesImportRequirements`: only the emitter uses it, when it builds `contract.d.ts`. The control client's `emit` returns `contract.d.ts` and `contract.json` as text and writes nothing; `prisma contract emit` writes them.
 
 ### `mysql-config-components-carry-family-and-modules`
 

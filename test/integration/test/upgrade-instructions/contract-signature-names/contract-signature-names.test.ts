@@ -212,21 +212,11 @@ it('leaves, and lists, each import of a name whose new name Prisma 8.0 no longer
 
   const root = mkdtempSync(join(tmpdir(), 'contract-signature-unpublished-'));
   workDirs.push(root);
-  mkdirSync(join(root, 'src'));
-  const aggregatePath = ['@prisma', 'orm-toolchain', 'migration-tools', 'aggregate'].join('/');
-  const source = [
-    `import { contractHashAtMarker, ContractMarkerRecord } from '${aggregatePath}';`,
-    '',
-    'export const hash = (record: ContractMarkerRecord) => contractHashAtMarker(record);',
-    '',
-  ].join('\n');
-  writeFileSync(join(root, 'src/hash.ts'), source);
+  cpSync(join(here, 'fixtures/unpublished/before'), root, { recursive: true });
 
   const output = runScript(SCRIPT_PATHS.extension, root);
 
-  expect(readFileSync(join(root, 'src/hash.ts'), 'utf8')).toBe(
-    source.replaceAll('ContractMarkerRecord', 'ContractSignatureRecord'),
-  );
+  expect(tree(root)).toEqual(tree(join(here, 'fixtures/unpublished/after')));
   expect(output).toContain('  src/hash.ts:1: contractHashAtMarker -> contractHashAtSignature\n');
 });
 
