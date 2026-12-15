@@ -117,10 +117,13 @@ const mechanismText = {
     "only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath",
   'sibling-published-elsewhere':
     'only other workspace packages of this package use it, and they import it from the path where the same declaration stays published',
+  'test-subpath-published-elsewhere':
+    'only tests outside its workspace package use it, and they import it from the path where the same declaration stays published',
 };
 const shownMechanism = (row, decided) =>
-  decided.mechanism.kind === 'sibling' && sameDeclarationOn(row).length
-    ? 'sibling-published-elsewhere'
+  (decided.mechanism.kind === 'sibling' || decided.mechanism.kind === 'test-subpath') &&
+  sameDeclarationOn(row).length
+    ? `${decided.mechanism.kind}-published-elsewhere`
     : decided.mechanism.kind;
 
 const decisions = new Map();

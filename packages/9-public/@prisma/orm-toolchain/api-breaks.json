@@ -2688,7 +2688,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published. `deduplicateImports`, `generateCodecTypeIntersection`, `generateHashTypeAliases`, `generateModelRelationsType`, `generateRootsType`, `serializeObjectKey`, `serializeValue`, `typesImportRequirements` are published at `@prisma/orm-toolchain/emitter/domain-type-generation`; its other names are no longer published."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `serializeObjectKey`, `serializeValue` are published at `@prisma/orm-toolchain/emitter/domain-type-generation`; its other names are no longer published. Prisma 8.0 stopped publishing some names this list once sent to other paths: see \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./cli/control-api",
@@ -2844,24 +2844,6 @@
     "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `markerRowsBySpace` is `signatureRowsBySpace` and `SpaceMarkerRecord` is `SpaceSignatureRecord`."
   },
   {
-    "path": "./cli",
-    "export": "ormConfigSection",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "06b995e18a52a015",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "ContractEmitOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c6a3ec2ec2e4088e",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
     "path": "./cli/control-api",
     "export": "ControlClient",
     "test": "type",
@@ -2881,128 +2863,11 @@
   },
   {
     "path": "./cli/control-api",
-    "export": "ExecuteMigrateShowPlanOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "df3ab9f5ad052258",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "ResolveContractRefToSnapshotOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e2995dbef6a8e170",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "buildReadAggregate",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "49896bb5f8d4f1dc",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
     "export": "createControlClient",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "b937a2877655145b",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "executeContractEmit",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "038e218305e79834",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "executeMigrateShowPlan",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "54c321b98f6cbc3c",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "executeMigrationNewCommand",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d93b0117fcdb7133",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "executeMigrationPlanCommand",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d88c77559e11a8c6",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "executeRefDeleteCommand",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9e783021d3c4893b",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "executeRefListCommand",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "965821beabf5d59e",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "executeRefSetCommand",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "949aaf636735a251",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "loadAggregateIntegrityViolations",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9593e8401a25c3d8",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "loadContractSource",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "180615538c1b3a90",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "resolveContractRefToSnapshot",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d3ba2c0d532234c0",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3024,12 +2889,867 @@
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
+    "path": "./migration-tools",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4763046217985c00",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4763046217985c00",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4763046217985c00",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationContractViews",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c78ee6aefe42d98a",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationContractViews",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c78ee6aefe42d98a",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4763046217985c00",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools/migration",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4763046217985c00",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools/migration",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4763046217985c00",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools/migration",
+    "export": "MigrationContractViews",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c78ee6aefe42d98a",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./migration-tools/migration",
+    "export": "MigrationContractViews",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c78ee6aefe42d98a",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./cli/config-types",
+    "export": "ContractSourceContext",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/config-types no longer publishes it: nothing outside the toolchain imported it from here. Import it from @prisma/orm-framework/config/config-types, which exports the same declaration."
+  },
+  {
+    "path": "./cli/config-types",
+    "export": "PrismaConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/config-types no longer publishes it: nothing outside the toolchain imported it from here. Import it from @prisma/orm-toolchain/config-loader, which exports the same declaration."
+  },
+  {
+    "path": "./cli",
+    "export": "LoadOrmConfigOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli",
+    "export": "LoadTsContractOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli",
+    "export": "loadContractFromTs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli",
+    "export": "loadOrmConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli",
+    "export": "ormConfigSection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "125845390c1fbde5",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "BuildAggregateInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "CheckSpace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ContractEmitOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ContractEmitResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ContractSourceFailure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ContractSpaceSeedPhaseInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ContractSpaceSeedPhaseRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ContractSpaceSeedPhaseResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "EnumerateCheckSpacesInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ExecuteDbInitOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ExecuteDbSignOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ExecuteDbUpdateOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ExecuteDbVerifyOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ExecuteMigrateShowPlanOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "FromResolution",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "MigrateShowMigration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "MigrateShowPlanSuccess",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "MigrationCheckOutcome",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "MigrationPlanResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ResolveContractRefToSnapshotOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ResolveContractRefToSnapshotSuccess",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ResolveStatementsInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ResolvedContractRef",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "RewrittenSnapshot",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "RunMigrationCheckInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "RunMigrationListInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "SnapshotLeftAlone",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "StatementOrigin",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "advanceRefSafely",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "appContractStandInFromIdentity",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "appliedHashesFromLedger",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "buildContractSpaceAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "buildMigrationSpaceGraphEntries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "buildReadAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "checkSingleTarget",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "deriveStatusEdgeAnnotations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "disposeEmitQueue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "enrichContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "enumerateCheckSpaces",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "errorFromCaught",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeContractEmit",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeDbInit",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeDbSign",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeDbUpdate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeDbVerify",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeMigrateShowPlan",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeMigrationNewCommand",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeMigrationPlanCommand",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeRefAdvancement",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeRefDeleteCommand",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeRefListCommand",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "executeRefSetCommand",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "hasMigrationPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "listRefsByContractHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "loadAggregateIntegrityViolations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "loadContractRawSafely",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "loadContractSource",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "loadContractSpaceAggregateForCli",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "mapContractAtError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "mapIntegrityViolations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "migrationSpaceListEntriesFromAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "preflightRefAdvancement",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "readMigrationRefs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "refuseContractSpaceIntegrity",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "refuseDeclaredExtensionTargetMismatch",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "refuseMissingInvariantPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "refusePackageCorruptionOnAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "refuseUnknownInvariants",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "resolveContractRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "resolveContractRefToSnapshot",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "resolveFromForPlan",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "resolveMigrationRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "resolveStatements",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "resolveToForPlan",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "runContractSpaceSeedPhase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "runMigrationCheck",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "runMigrationList",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "statusForMigrationHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/cli/control-api no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
     "path": "./config-loader",
     "export": "LoadedConfig",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "274946421edaa6e4",
+    "fingerprint": "cd7696a4d36077f5",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3038,7 +3758,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b1ce0df02d7efc77",
+    "fingerprint": "7c252db6f3da6342",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3047,7 +3767,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7cb51477239461d8",
+    "fingerprint": "19174ad383331c75",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3056,7 +3776,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a2997b6d642f8189",
+    "fingerprint": "002e7ef6f0e3b6d7",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3065,7 +3785,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "53cb05b181f92a26",
+    "fingerprint": "5d3c8027f7794fa7",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3074,7 +3794,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "06b995e18a52a015",
+    "fingerprint": "125845390c1fbde5",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3083,7 +3803,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c650e08ea28aabbe",
+    "fingerprint": "6fc25c63e9b433fe",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -3092,53 +3812,638 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "df5820071c6cc26f",
+    "fingerprint": "43ae3d1a027798cf",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
-    "path": "./migration-tools",
-    "export": "Migration",
+    "path": "./emitter/domain-type-generation",
+    "export": "PARAMETERIZED_OUTPUT_TYPE_FUNCTIONS",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "ResolvedFieldValueSet",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
-    "path": "./migration-tools",
-    "export": "Migration",
+    "path": "./emitter/domain-type-generation",
+    "export": "StorageValueSetResolver",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "deduplicateImports",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
-    "path": "./migration-tools",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./migration-tools",
-    "export": "MigrationContractViews",
+    "path": "./emitter/domain-type-generation",
+    "export": "fieldTypesMapExpression",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateCodecTypeIntersection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateContractFieldDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateFieldTypeOverridesMap",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateHashTypeAliases",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateModelFieldEntry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateModelFieldsType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateModelRelationsType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateModelsType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateRootsType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateValueObjectTypeAliases",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "parameterizedOutputTypeFunctionsAlias",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "renderTypeOverride",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "renderValueLiteralType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "renderValueSetType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "resolveFieldTypeOverride",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "serializeCrossReference",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "serializeExecutionType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "typesImportRequirements",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/emitter/domain-type-generation no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./migration-tools",
-    "export": "MigrationContractViews",
-    "test": "constructor",
+    "export": "AggregateCurrentDBState",
+    "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "AppSpacePlanningInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "CallerPolicy",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ClassifyInstalledSpaceRowInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ComputeExtensionSpaceApplyPathInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSignatureCheckResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSignatureCheckSection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSignatureRecordLike",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSpaceWithGraph",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "DiskContractSpaceState",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ExtensionSpaceApplyPathOutcome",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "HEAD_REF_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "InstalledSpacePosition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "IntegrityComputationInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "IntegritySpaceState",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationArtifacts",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PackageLoadProblem",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PerSpacePlan",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PlannerError",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PlannerInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PlannerOutput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PlannerSuccess",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RESERVED_SPACE_SUBDIR_NAMES",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ReadMigrationsDirResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefDocument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefFileContent",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ResolveRecordedPathInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ResolveRecordedPathOutcome",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SPACE_REFS_DIRNAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SchemaCheckSection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SpaceApplyInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SpacePlanInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SpacePlanOutput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SpaceSignatureRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SpaceVerifierViolation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ValidSpaceId",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "VerifierError",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "VerifierInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "VerifierOutput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "VerifierSuccess",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "VerifyContractSpacesInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "VerifyContractSpacesResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "VerifyResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "advanceRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "allStorageElementsExternal",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "assertValidSpaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "buildFabricatedMigrationEdge",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./migration-tools",
@@ -3146,53 +4451,782 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1ab2e20ea1551cf1",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
-    "path": "./migration-tools/migration",
-    "export": "Migration",
+    "path": "./migration-tools",
+    "export": "classificationNeedsLedger",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "classifyInstalledSpaceRow",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "collectAggregateNamespaces",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "computeExtensionSpaceApplyPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "computeIntegrityViolations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "contractHashAtSignature",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "copyFilesWithRename",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "createAggregateContractSpace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "createContractSpaceAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "deleteRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "formatMigrationDirName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "formatMigrationTs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "gatherDiskContractSpaceState",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "hasMigrationTs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isDirectEntrypoint",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isValidSpaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "listContractSpaceDirectories",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "loadProblemToViolation",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "parseRefDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "planAllSpaces",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "planMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "printRefDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readContractSpaceHeadRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readMigrationPackage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readMigrationsDir",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readRefs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "refsByContractHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "requireHeadRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "resolveRecordedPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "resolveRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "resolveRefsByContractHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "spacesInApplyOrder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "validateInvariantId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "validateRefValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "verifyContractSpaces",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "verifyMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "verifyMigrationHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "writeMigrationMetadata",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "writeMigrationOps",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "writeMigrationTs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AggregateCurrentDBState",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
-    "path": "./migration-tools/migration",
-    "export": "Migration",
+    "path": "./migration-tools/aggregate",
+    "export": "AppSpacePlanningInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "CallerPolicy",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureCheckResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureCheckSection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureRecordLike",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSpaceWithGraph",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityComputationInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegritySpaceState",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PerSpacePlan",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerError",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerOutput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerSuccess",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ResolveRecordedPathInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ResolveRecordedPathOutcome",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "SchemaCheckSection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierError",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierOutput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierSuccess",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "allStorageElementsExternal",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
-    "path": "./migration-tools/migration",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4763046217985c00",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
-  },
-  {
-    "path": "./migration-tools/migration",
-    "export": "MigrationContractViews",
+    "path": "./migration-tools/aggregate",
+    "export": "buildFabricatedMigrationEdge",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "collectAggregateNamespaces",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "computeIntegrityViolations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "contractHashAtSignature",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "createAggregateContractSpace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "createContractSpaceAggregate",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: no published package outside the toolchain imported it, only tests. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "loadProblemToViolation",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "planMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "requireHeadRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "resolveRecordedPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "spacesInApplyOrder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "verifyMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/aggregate no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/hash",
+    "export": "VerifyResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/hash no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/hash",
+    "export": "verifyMigrationHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/hash no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/invariants",
+    "export": "validateInvariantId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/invariants no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "PackageLoadProblem",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "ReadMigrationsDirResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "copyFilesWithRename",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "formatMigrationDirName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "readMigrationPackage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "readMigrationsDir",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "writeMigrationMetadata",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "writeMigrationOps",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/io no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./migration-tools/migration",
-    "export": "MigrationContractViews",
-    "test": "constructor",
+    "export": "MigrationArtifacts",
+    "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c78ee6aefe42d98a",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/migration no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./migration-tools/migration",
@@ -3200,7 +5234,376 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1ab2e20ea1551cf1",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/migration no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/migration",
+    "export": "isDirectEntrypoint",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/migration no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/migration-ts",
+    "export": "formatMigrationTs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/migration-ts no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/migration-ts",
+    "export": "hasMigrationTs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/migration-ts no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/migration-ts",
+    "export": "writeMigrationTs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/migration-ts no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "HEAD_REF_NAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "RefDocument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "RefFileContent",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "advanceRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "deleteRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "parseRefDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "printRefDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "readRefs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "refsByContractHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "resolveRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "resolveRefsByContractHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/refs",
+    "export": "validateRefValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/refs no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ClassifyInstalledSpaceRowInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ComputeExtensionSpaceApplyPathInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "DiskContractSpaceState",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ExtensionSpaceApplyPathOutcome",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "InstalledSpacePosition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "RESERVED_SPACE_SUBDIR_NAMES",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SPACE_REFS_DIRNAME",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceApplyInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpacePlanInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpacePlanOutput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceSignatureRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceVerifierViolation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ValidSpaceId",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "VerifyContractSpacesInputs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "VerifyContractSpacesResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "assertValidSpaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "classificationNeedsLedger",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "classifyInstalledSpaceRow",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "computeExtensionSpaceApplyPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "gatherDiskContractSpaceState",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "isValidSpaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "listContractSpaceDirectories",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "planAllSpaces",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "readContractSpaceHeadRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "verifyContractSpaces",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-toolchain/migration-tools/spaces no longer publishes it, and no other path does: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the extension upgrade guide."
   }
 ]

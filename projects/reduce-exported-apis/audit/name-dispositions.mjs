@@ -535,6 +535,52 @@ export const siblingSubpaths = {
 
 /** Names that go to a subpath named for their module rather than the package's fallback subpath: the module's name is free, or code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
 export const siblingSubpathOfName = {
+  '@prisma/orm-toolchain/cli/control-api#ContractEmitResult': 'contract-emit',
+  '@prisma/orm-toolchain/cli/control-api#disposeEmitQueue': 'contract-emit',
+  '@prisma/orm-toolchain/cli/control-api#executeContractEmit': 'contract-emit',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractSignatureCheckResult':
+    'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ContractSignatureRecordLike':
+    'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#PerSpacePlan': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#PlannerError': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#PlannerSuccess': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#ResolveRecordedPathOutcome':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#VerifierOutput': 'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#allStorageElementsExternal':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#buildFabricatedMigrationEdge':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#collectAggregateNamespaces':
+    'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#contractHashAtSignature':
+    'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/aggregate#planMigration': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#requireHeadRef': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#resolveRecordedPath': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#spacesInApplyOrder': 'aggregate-planning',
+  '@prisma/orm-toolchain/migration-tools/aggregate#verifyMigration': 'aggregate-verification',
+  '@prisma/orm-toolchain/migration-tools/hash#verifyMigrationHash': 'migration-dirs',
+  '@prisma/orm-toolchain/migration-tools/io#formatMigrationDirName': 'migration-dirs',
+  '@prisma/orm-toolchain/migration-tools/io#readMigrationPackage': 'migration-dirs',
+  '@prisma/orm-toolchain/migration-tools/io#readMigrationsDir': 'migration-dirs',
+  '@prisma/orm-toolchain/migration-tools/migration#buildMigrationArtifacts': 'migration-files',
+  '@prisma/orm-toolchain/migration-tools/migration-ts#formatMigrationTs': 'migration-files',
+  '@prisma/orm-toolchain/migration-tools/migration-ts#writeMigrationTs': 'migration-files',
+  '@prisma/orm-toolchain/migration-tools/refs#HEAD_REF_NAME': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#advanceRef': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#deleteRef': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#readRefs': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#refsByContractHash': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/refs#validateRefValue': 'ref-files',
+  '@prisma/orm-toolchain/migration-tools/spaces#SpacePlanOutput': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#classificationNeedsLedger': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#classifyInstalledSpaceRow': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#isValidSpaceId': 'space-directories',
+  '@prisma/orm-toolchain/migration-tools/spaces#listContractSpaceDirectories': 'space-directories',
+  '@prisma/orm-toolchain/migration-tools/spaces#planAllSpaces': 'space-planning',
+  '@prisma/orm-toolchain/migration-tools/spaces#readContractSpaceHeadRef': 'space-directories',
   '@prisma/orm-family-sql/contract/required-capabilities#describeRefusedValue': 'refused-value',
   '@prisma/orm-target-postgres/target/codecs#assemblePostgresCodecRegistry': 'codec-registry',
   '@prisma/orm-target-postgres/target/codecs#createPostgresBuiltinCodecLookup': 'codec-registry',

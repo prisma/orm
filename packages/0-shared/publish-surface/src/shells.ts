@@ -458,6 +458,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // commander-era `./cli/commands/*` factories are gone, and the
           // workspace-local standalone bin is not published.
           subpaths: ['.', 'migration-cli', 'control-api', 'config-types', 'init-contribution'],
+          unpublished: {
+            'contract-emit': 'only the Vite plugin, another package of the toolchain, imports it',
+            'control-api/testing': 'nothing imports it',
+            'init-output': 'nothing imports it',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/cli-telemetry',
@@ -467,17 +472,26 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // the sender as a separate process through the `#cli-telemetry-sender` import.
           subpaths: [],
           privateEntries: ['sender'],
+          unpublished: {
+            '.': 'only the commands of the toolchain import it',
+            sender: 'nothing imports it: the commands start it as a separate process',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/config-loader',
           name: '@internal/config-loader',
           entry: 'config-loader',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/1-framework/3-tooling/emitter',
           name: '@internal/emitter',
           entry: 'emitter',
           subpaths: ['domain-type-generation'],
+          unpublished: {
+            '.': "only other packages of the toolchain, and the repository's publishing tools, import it",
+            'type-expression-safety': 'nothing imports it',
+          },
         },
         // Bundled, not published. Editors reach the language server by
         // spawning the CLI's `lsp` command and talking to it over stdio,
@@ -489,6 +503,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/language-server',
           entry: 'language-server',
           published: false,
+          subpaths: [],
+          unpublished: {
+            '.': 'only the CLI imports it, for its `lsp` command',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/migration',
@@ -507,11 +525,28 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'refs',
             'spaces',
           ],
+          unpublished: {
+            'aggregate-planning': 'only the CLI imports it',
+            'aggregate-verification': 'only the CLI imports it',
+            constants: 'only the CLI imports it',
+            'contract-snapshot-store': 'only the CLI imports it',
+            errors: 'only the CLI imports it',
+            graph: 'only the CLI imports it',
+            metadata: 'only the CLI imports it',
+            'migration-dirs': 'only the CLI imports it',
+            'migration-files': 'only the CLI imports it',
+            'migration-graph': 'only the CLI imports it',
+            'ref-files': 'only the CLI imports it',
+            'ref-resolution': 'only the CLI imports it',
+            'space-directories': 'only the CLI imports it',
+            'space-planning': 'only the CLI imports it',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/vite-plugin-contract-emit',
           name: '@internal/vite-plugin-contract-emit',
           entry: 'vite-plugin-contract-emit',
+          subpaths: ['.'],
         },
       ],
     },

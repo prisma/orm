@@ -27,9 +27,9 @@ Totals, without those paths: keep 148, ea 0, remove 195.
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `ContractConfig` | keep | 5: `@prisma/orm-postgres`, `@prisma/orm-family-sql` names it | nobody |
-| `ContractSourceContext` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (7); the same declaration stays on `@prisma/orm-framework/config/config-types` |
+| `ContractSourceContext` | remove | only tests outside its workspace package use it, and they import it from the path where the same declaration stays published | other packages' tests (7); the same declaration stays on `@prisma/orm-framework/config/config-types` |
 | `defineConfig` | keep | 3 | upgrade guides and release notes (10); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 3 more |
-| `PrismaConfig` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | upgrade guides and release notes (5); other packages' tests (1); the same declaration stays on `config-loader`, `@prisma/orm-framework/config/config-types` |
+| `PrismaConfig` | remove | only tests outside its workspace package use it, and they import it from the path where the same declaration stays published | upgrade guides and release notes (5); other packages' tests (1); the same declaration stays on `config-loader`, `@prisma/orm-framework/config/config-types` |
 
 ### `cli/control-api` (keep 56, ea 0, remove 78)
 
@@ -52,7 +52,7 @@ Totals, without those paths: keep 148, ea 0, remove 195.
 | `CliInvocation` | keep | 5: `ControlClient` names it | nobody |
 | `computeRefAdvancementName` | keep | 2 | docs (1) |
 | `ContractEmitOptions` | remove | only its own workspace package uses it | its own workspace package |
-| `ContractEmitResult` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/vite-plugin-contract-emit |
+| `ContractEmitResult` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `contract-emit` subpath, named for its module or for what it holds | inside this package: @internal/vite-plugin-contract-emit |
 | `ContractIR` | keep | 5: `buildRefAdvancementFields` names it | nobody |
 | `ContractSourceFailure` | remove | nothing imports it | nobody |
 | `ContractSpaceSeedPhaseInputs` | remove | nothing imports it | nobody |
@@ -74,7 +74,7 @@ Totals, without those paths: keep 148, ea 0, remove 195.
 | `DbUpdateResult` | keep | 5: `ControlClient` names it | nobody |
 | `DbUpdateSuccess` | keep | 5: `DbUpdateResult` names it | upgrade guides and release notes (2) |
 | `deriveStatusEdgeAnnotations` | remove | only its own workspace package uses it | its own workspace package |
-| `disposeEmitQueue` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/vite-plugin-contract-emit; other packages' tests (1) |
+| `disposeEmitQueue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `contract-emit` subpath, named for its module or for what it holds | inside this package: @internal/vite-plugin-contract-emit; other packages' tests (1) |
 | `EmitContractConfig` | keep | 5: `EmitOptions` names it | nobody |
 | `EmitFailure` | keep | 5: `EmitResult` names it | upgrade guides and release notes (2) |
 | `EmitFailureCode` | keep | 5: `EmitFailure` names it | nobody |
@@ -85,7 +85,7 @@ Totals, without those paths: keep 148, ea 0, remove 195.
 | `enumerateCheckSpaces` | remove | only its own workspace package uses it | its own workspace package |
 | `EnumerateCheckSpacesInputs` | remove | nothing imports it | nobody |
 | `errorFromCaught` | remove | only its own workspace package uses it | upgrade guides and release notes (4); its own workspace package |
-| `executeContractEmit` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/vite-plugin-contract-emit; other packages' tests (5) |
+| `executeContractEmit` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `contract-emit` subpath, named for its module or for what it holds | inside this package: @internal/vite-plugin-contract-emit; other packages' tests (5) |
 | `executeDbInit` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (3) |
 | `ExecuteDbInitOptions` | remove | nothing imports it | nobody |
 | `executeDbSign` | remove | only its own workspace package uses it | its own workspace package |
@@ -265,18 +265,18 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `AggregateContractSpace` | keep | 5: `ContractSpaceAggregate` names it | nobody |
 | `AggregateCurrentDBState` | remove | only its own workspace package uses it | its own workspace package |
 | `AggregateMigrationEdgeRef` | keep | 3 | our packages: family-sql, target-mongo (ea) |
-| `allStorageElementsExternal` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `allStorageElementsExternal` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `AppSpacePlanningInputs` | remove | only its own workspace package uses it | upgrade guides and release notes (2); its own workspace package |
-| `buildFabricatedMigrationEdge` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (61) |
+| `buildFabricatedMigrationEdge` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (61) |
 | `CallerPolicy` | remove | only its own workspace package uses it | its own workspace package |
-| `collectAggregateNamespaces` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `collectAggregateNamespaces` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `computeIntegrityViolations` | remove | only its own workspace package uses it | its own workspace package |
 | `ContractAtOptions` | keep | 5: `AggregateContractSpace` names it | nobody |
 | `ContractAtResult` | keep | 5: `AggregateContractSpace` names it | nobody |
-| `contractHashAtSignature` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `ContractSignatureCheckResult` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `contractHashAtSignature` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `ContractSignatureCheckResult` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `ContractSignatureCheckSection` | remove | nothing imports it | nobody |
-| `ContractSignatureRecordLike` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
+| `ContractSignatureRecordLike` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
 | `ContractSpaceAggregate` | keep | 5: `loadContractSpaceAggregate` names it | nobody |
 | `ContractSpaceWithGraph` | remove | nothing imports it | nobody |
 | `createAggregateContractSpace` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (9) |
@@ -289,30 +289,30 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `LoadAggregateInput` | keep | 5: `loadContractSpaceAggregate` names it | nobody |
 | `loadContractSpaceAggregate` | keep | 2 | applications (examples/prisma-8-demo) |
 | `loadProblemToViolation` | remove | nothing imports it | nobody |
-| `PerSpacePlan` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | upgrade guides and release notes (3); inside this package: @internal/cli; other packages' tests (4) |
-| `planMigration` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | upgrade guides and release notes (6); inside this package: @internal/cli |
-| `PlannerError` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `PerSpacePlan` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | upgrade guides and release notes (3); inside this package: @internal/cli; other packages' tests (4) |
+| `planMigration` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | upgrade guides and release notes (6); inside this package: @internal/cli |
+| `PlannerError` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `PlannerInput` | remove | only its own workspace package uses it | its own workspace package |
 | `PlannerOutput` | remove | only its own workspace package uses it | its own workspace package |
-| `PlannerSuccess` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `requireHeadRef` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `resolveRecordedPath` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | upgrade guides and release notes (5); inside this package: @internal/cli |
+| `PlannerSuccess` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `requireHeadRef` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `resolveRecordedPath` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | upgrade guides and release notes (5); inside this package: @internal/cli |
 | `ResolveRecordedPathInputs` | remove | nothing imports it | upgrade guides and release notes (1) |
-| `ResolveRecordedPathOutcome` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | upgrade guides and release notes (1); inside this package: @internal/cli |
+| `ResolveRecordedPathOutcome` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | upgrade guides and release notes (1); inside this package: @internal/cli |
 | `SchemaCheckSection` | remove | nothing imports it | nobody |
-| `spacesInApplyOrder` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `spacesInApplyOrder` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `VerifierError` | remove | nothing imports it | nobody |
 | `VerifierInput` | remove | nothing imports it | nobody |
-| `VerifierOutput` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `VerifierOutput` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `VerifierSuccess` | remove | nothing imports it | nobody |
-| `verifyMigration` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
+| `verifyMigration` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `aggregate-verification` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
 
 ### `migration-tools/hash` (keep 1, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `computeMigrationHash` | keep | 2 | applications (examples/prisma-8-demo); Composer |
-| `verifyMigrationHash` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (6) |
+| `verifyMigrationHash` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (6) |
 | `VerifyResult` | remove | nothing imports it | nobody |
 
 ### `migration-tools/invariants` (keep 1, ea 0, remove 1)
@@ -327,12 +327,12 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `copyFilesWithRename` | remove | nothing imports it | nobody |
-| `formatMigrationDirName` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (8) |
+| `formatMigrationDirName` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (8) |
 | `materialiseExtensionMigrationPackageIfMissing` | keep | 4 | Composer |
 | `materialiseMigrationPackage` | keep | 2 | applications (examples/multi-extension-monorepo, examples/prisma-8-demo) |
 | `PackageLoadProblem` | remove | only its own workspace package uses it | its own workspace package |
-| `readMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (6) |
-| `readMigrationsDir` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
+| `readMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (6) |
+| `readMigrationsDir` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
 | `ReadMigrationsDirResult` | remove | nothing imports it | nobody |
 | `writeMigrationMetadata` | remove | nothing imports it | nobody |
 | `writeMigrationOps` | remove | nothing imports it | nobody |
@@ -348,7 +348,7 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `buildMigrationArtifacts` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
+| `buildMigrationArtifacts` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
 | `isDirectEntrypoint` | remove | nothing imports it | nobody |
 | `Migration` | keep | 3 | our packages: family-mongo (ea), family-sql, target-mongo (ea) |
 | `MigrationArtifacts` | remove | nothing imports it | nobody |
@@ -360,11 +360,11 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `detectScaffoldRuntime` | keep | 2 | docs (1); the docs site (1); our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `formatMigrationTs` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
+| `formatMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
 | `hasMigrationTs` | remove | nothing imports it | nobody |
 | `ScaffoldRuntime` | keep | 5: `detectScaffoldRuntime` names it | nobody |
 | `shebangLineFor` | keep | 2 | docs (1); the docs site (1); our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `writeMigrationTs` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
+| `writeMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
 
 ### `migration-tools/package` (keep 3, ea 0, remove 0)
 
@@ -378,23 +378,23 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `advanceRef` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `deleteRef` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `HEAD_REF_NAME` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `advanceRef` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `deleteRef` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `HEAD_REF_NAME` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `NamedRef` | keep | 5: `ControlClient` names it | upgrade guides and release notes (2) |
 | `parseRefDocument` | remove | only its own workspace package uses it | its own workspace package |
 | `printRefDocument` | remove | only its own workspace package uses it | its own workspace package |
 | `readRef` | keep | 4 | Composer |
-| `readRefs` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
+| `readRefs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
 | `RefDocument` | remove | nothing imports it | nobody |
 | `RefEntry` | keep | 5: `readRef` names it | nobody |
 | `RefFileContent` | remove | only its own workspace package uses it | its own workspace package |
 | `Refs` | keep | 5: `@prisma/orm-family-sql` names it | nobody |
-| `refsByContractHash` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `refsByContractHash` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `resolveRef` | remove | nothing imports it | nobody |
 | `resolveRefsByContractHash` | remove | nothing imports it | nobody |
 | `validateRefName` | keep | 4 | Composer |
-| `validateRefValue` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `validateRefValue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `writeRef` | keep | 4 | Composer |
 
 ### `migration-tools/spaces` (keep 13, ea 0, remove 25)
@@ -406,8 +406,8 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `ApplyInstalledContractSpaceInputs` | keep | 5: `applyInstalledContractSpace` names it | nobody |
 | `assertDescriptorSelfConsistency` | keep | 3 | upgrade guides and release notes (2); our packages: family-mongo (ea), family-sql |
 | `assertValidSpaceId` | remove | only its own workspace package uses it | its own workspace package |
-| `classificationNeedsLedger` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `classifyInstalledSpaceRow` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `classificationNeedsLedger` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `space-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `classifyInstalledSpaceRow` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `space-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `ClassifyInstalledSpaceRowInputs` | remove | nothing imports it | nobody |
 | `computeExtensionSpaceApplyPath` | remove | nothing imports it | nobody |
 | `ComputeExtensionSpaceApplyPathInputs` | remove | nothing imports it | nobody |
@@ -422,16 +422,16 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `gatherDiskContractSpaceState` | remove | nothing imports it | nobody |
 | `InstalledContractSpaceApplied` | keep | 5: `ControlClient` names it | nobody |
 | `InstalledSpacePosition` | remove | only its own workspace package uses it | its own workspace package |
-| `isValidSpaceId` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `listContractSpaceDirectories` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
-| `planAllSpaces` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
-| `readContractSpaceHeadRef` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
+| `isValidSpaceId` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `space-directories` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `listContractSpaceDirectories` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `space-directories` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
+| `planAllSpaces` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `space-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
+| `readContractSpaceHeadRef` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `space-directories` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
 | `RESERVED_SPACE_SUBDIR_NAMES` | remove | only its own workspace package uses it | its own workspace package |
 | `SPACE_REFS_DIRNAME` | remove | nothing imports it | nobody |
 | `SpaceApplyInput` | remove | nothing imports it | nobody |
 | `spaceMigrationDirectory` | keep | 4 | Composer |
 | `SpacePlanInput` | remove | nothing imports it | nobody |
-| `SpacePlanOutput` | remove | only other workspace packages of this package use it, so it moves to an unpublished subpath named for its module or for what it holds | inside this package: @internal/cli |
+| `SpacePlanOutput` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `space-planning` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `spaceRefsDirectory` | keep | 4 | Composer |
 | `SpaceSignatureRecord` | remove | nothing imports it | nobody |
 | `SpaceVerifierViolation` | remove | nothing imports it | nobody |

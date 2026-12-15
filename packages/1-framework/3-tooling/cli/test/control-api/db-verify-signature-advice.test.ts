@@ -10,7 +10,7 @@ vi.mock('../../src/control-api/operations/contract-space-aggregate-loader', () =
   buildContractSpaceAggregate: async () => ok({ app: { spaceId: 'app' }, extensions: [] }),
 }));
 
-vi.mock('@internal/migration-tools/aggregate', async (importOriginal) => ({
+vi.mock('@internal/migration-tools/aggregate-verification', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   verifyMigration: () =>
     ok({

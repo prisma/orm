@@ -4,7 +4,7 @@ import type { PrismaConfig } from '@internal/config-loader';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prismaVitePlugin } from '../src/plugin';
 
-vi.mock('@internal/cli/control-api', () => ({
+vi.mock('@internal/cli/contract-emit', () => ({
   executeContractEmit: vi.fn(),
   disposeEmitQueue: vi.fn(),
 }));
