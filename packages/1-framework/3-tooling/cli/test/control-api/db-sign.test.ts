@@ -195,7 +195,7 @@ describe('signContractSpaces', () => {
       fix: 'Sign again, which checks the policies anew: {bin} db sign --config config/prisma.config.ts --db <url>',
       meta: {
         reason: 'databasePolicies',
-        spaceId: 'app',
+        space: 'app',
         checkedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
         foundDatabasePolicies: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
       },

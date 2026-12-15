@@ -471,7 +471,7 @@ export function errorDatabasePoliciesMovedDuringSign(args: {
       nextActions: [runCommandAction('Sign again', rerun)],
       meta: {
         reason: 'databasePolicies',
-        spaceId: args.spaceId,
+        space: args.spaceId,
         checkedDatabasePolicies: args.checked,
         foundDatabasePolicies: args.found,
       },

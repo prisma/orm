@@ -42,7 +42,7 @@ Throughout:
 - `ok`, `summary` and `timings` are gone from every result. A command that checks something reports `outcome` instead of `ok`; read the envelope's `ok` and `exitCode` for whether the command ran.
 - `null` is gone: a value that was `null` is now left out. Test with `=== undefined` or `in`, not `=== null`.
 - A migration is `{ dirName, migrationHash, from, to }`: `name` is `dirName`, `hash` is `migrationHash`, `fromContract` is `from` and `toContract` is `to`. `from` is left out for a migration that starts from the empty contract.
-- A contract space is `spaceId`, never `space`, in results and in the `meta` of the diagnostics the ORM's commands build. Errors raised by the framework and the migration runner still name it `space` in their `meta`: `CONTRACT.SIGNATURE_READ_FAILED`, `CONTRACT.SIGNATURE_ROW_CORRUPT` and the runner's `MIGRATION.CONCURRENT_CHANGE`. Read `space` there.
+- A contract space is `spaceId`, never `space`, in results and in the `meta` of the diagnostics the ORM's commands build. Errors raised by the framework and the migration runner still name it `space` in their `meta`: `CONTRACT.SIGNATURE_READ_FAILED`, `CONTRACT.SIGNATURE_ROW_CORRUPT` and `MIGRATION.CONCURRENT_CHANGE`. Read `space` there.
 - The database target is `target: { familyId, id }`.
 - A contract's hashes are `contract: { storageHash, profileHash }` and a signature is `signature: { storageHash, profileHash }`, in every command.
 - A path is named as a path (`path`, `baselinePath`, `placeholderPaths`, `sourcePaths`), never `dir`.
@@ -54,7 +54,6 @@ Throughout:
   - `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: `signatureHash` is `signature.storageHash`.
   - `MIGRATION.POLICY_MISMATCH`, `MIGRATION.MISSING_INVARIANTS`, and `MIGRATION.HASH_NOT_IN_GRAPH` from `migration new` on an empty graph: `refName` (or a `ref` string) is `ref.name`.
   - `CLI.INVALID_ARGUMENTS` from `db update` when its ref names another contract: `refName` and `refHash` are `ref.name` and `ref.hash`.
-  - `MIGRATION.CONCURRENT_CHANGE` from `db sign` when the database's policies moved: `space` is `spaceId`. The runner's own `MIGRATION.CONCURRENT_CHANGE` still says `space`.
   - `MIGRATION.AMBIGUOUS_MIGRATION_REF`: `ref`, the migration reference as given, is `reference`.
 
 Per command:
