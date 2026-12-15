@@ -53,10 +53,10 @@ describe('MysqlControlAdapter against a MySQL server', {
           'INSERT INTO `prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
           ['app', 'init', 'sha256:m', 'sha256:core', '[{}]'],
         );
-        expect(await adapter.readSignature(driver, 'app')).toMatchObject({
+        expect(await adapter.readSignature(driver, 'app')).toEqual({
           storageHash: 'sha256:core',
           profileHash: 'sha256:profile',
-          meta: {},
+          updatedAt: expect.any(Date),
           invariants: ['inv'],
         });
         expect(await adapter.readLedger(driver)).toMatchObject([
