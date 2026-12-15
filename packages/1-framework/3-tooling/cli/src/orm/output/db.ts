@@ -2,6 +2,9 @@ import type { OperationPreview } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { ifDefined } from '@internal/utils/defined';
 import { type } from 'arktype';
+import type { ChangedStorageEntity } from '../../control-api/operations/changed-storage-entities';
+import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
+import type { TemporaryValueReport } from '../../control-api/statements/temporary-values';
 import type {
   MigratePathDecision,
   MigrateSuccess,
@@ -94,20 +97,29 @@ const dbRunFields = {
 export const dbInitOutput = type(dbRunFields);
 export type DbInitOutput = typeof dbInitOutput.infer;
 
+/** A storage entity that differs between two contracts. */
+export const changedStorageEntityOutput = type({
+  plane: type.enumerated('domain', 'storage'),
+  'namespaceId?': 'string',
+  entityKind: 'string',
+  entityName: 'string',
+});
+
+/** A statement a plan applied, and the positions of its operations in the result's `operations`. */
+export const appliedStatementOutput = type({
+  verb: openSet(['rename', 'convert', 'backfill', 'delete', 'allow']),
+  statement: statementOutput,
+  operationIndexes: 'number[]',
+});
+
+/** A new required field whose existing rows get a temporary value, as the target writes it. */
+export const temporaryValueOutput = type({ field: 'string', value: 'string' });
+
 export const dbUpdateOutput = type({
   ...dbRunFields,
-  'changedStorageEntities?': type({
-    plane: type.enumerated('domain', 'storage'),
-    'namespaceId?': 'string',
-    entityKind: 'string',
-    entityName: 'string',
-  }).array(),
-  'appliedStatements?': type({
-    verb: openSet(['rename', 'convert', 'backfill', 'delete', 'allow']),
-    statement: statementOutput,
-    operationIndexes: 'number[]',
-  }).array(),
-  'temporaryValues?': type({ field: 'string', value: 'string' }).array(),
+  'changedStorageEntities?': changedStorageEntityOutput.array(),
+  'appliedStatements?': appliedStatementOutput.array(),
+  'temporaryValues?': temporaryValueOutput.array(),
   'dataLoss?': plannedSubjectOutput.array(),
   'accessChanges?': plannedSubjectOutput.array(),
   'permitted?': type.enumerated('dataLoss', 'accessWidening').array(),
@@ -178,25 +190,10 @@ export function dbRunOutputOf(
     ...ifDefined('plannedAdvanceRef', ifRef(result.plannedAdvanceRef)),
     ...ifDefined(
       'changedStorageEntities',
-      result.changedStorageEntities?.map((entity) => ({
-        plane: entity.plane,
-        ...ifDefined('namespaceId', entity.namespaceId),
-        entityKind: entity.entityKind,
-        entityName: entity.entityName,
-      })),
+      result.changedStorageEntities?.map(changedStorageEntityOf),
     ),
-    ...ifDefined(
-      'appliedStatements',
-      result.appliedStatements?.map((applied) => ({
-        verb: applied.verb,
-        statement: statementOf(Object(Reflect.get(applied, 'statement'))),
-        operationIndexes: [...applied.operationIndexes],
-      })),
-    ),
-    ...ifDefined(
-      'temporaryValues',
-      result.temporaryValues?.map(({ field, value }) => ({ field, value })),
-    ),
+    ...ifDefined('appliedStatements', result.appliedStatements?.map(appliedStatementOf)),
+    ...ifDefined('temporaryValues', result.temporaryValues?.map(temporaryValueOf)),
     ...ifDefined('dataLoss', result.dataLoss?.map(plannedSubjectOf)),
     ...ifDefined('accessChanges', result.accessChanges?.map(plannedSubjectOf)),
     ...ifDefined('permitted', result.permitted === undefined ? undefined : [...result.permitted]),
@@ -217,11 +214,38 @@ export function dbRunOutputOf(
   };
 }
 
+export function changedStorageEntityOf(
+  entity: ChangedStorageEntity,
+): typeof changedStorageEntityOutput.infer {
+  return {
+    plane: entity.plane,
+    ...ifDefined('namespaceId', entity.namespaceId),
+    entityKind: entity.entityKind,
+    entityName: entity.entityName,
+  };
+}
+
+export function appliedStatementOf(
+  applied: AppliedStatementReport,
+): typeof appliedStatementOutput.infer {
+  return {
+    verb: applied.verb,
+    statement: statementOf(Object(Reflect.get(applied, 'statement'))),
+    operationIndexes: [...applied.operationIndexes],
+  };
+}
+
+export function temporaryValueOf(
+  temporary: TemporaryValueReport,
+): typeof temporaryValueOutput.infer {
+  return { field: temporary.field, value: temporary.value };
+}
+
 function hashesOf(hashes: { readonly storageHash: string; readonly profileHash?: string }) {
   return { storageHash: hashes.storageHash, ...ifDefined('profileHash', hashes.profileHash) };
 }
 
-function previewOf(preview: OperationPreview): PreviewOutput {
+export function previewOf(preview: OperationPreview): PreviewOutput {
   return { statements: preview.statements.map(({ text, language }) => ({ text, language })) };
 }
 

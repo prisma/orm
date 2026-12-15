@@ -13,10 +13,13 @@ import { runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliInvocation, selfEmitCommand } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import type { MigrationNewOutput } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { appMigrationsDirFor, contractPathFor, displayPath } from './paths';
 
 function newPresentations(inputs: {
   readonly document: MigrationNewResult;
+  readonly output: MigrationNewOutput;
   readonly contractPath: string;
   readonly appMigrationsRelative: string;
   readonly invocation: CliInvocation;
@@ -49,7 +52,7 @@ function newPresentations(inputs: {
         ],
       },
     ],
-    json: () => document,
+    json: () => inputs.output,
     next: (): readonly NextAction[] => [
       { kind: 'edit-file', label: `Write the migration body in ${migrationTs}` },
       runCommandAction(
@@ -75,6 +78,7 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
         'migration new --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration new'),
     args: {
       flags: {
         name: flag.string({
@@ -108,11 +112,18 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
       }
 
       const contractPath = contractPathFor(ctx.config);
+      const document = scaffolded.value;
+      const output: MigrationNewOutput = {
+        dir: document.dir,
+        ...ifDefined('from', document.from ?? undefined),
+        to: document.to,
+      };
       return ok(
         ctx.present(
-          { data: scaffolded.value },
+          { data: output },
           newPresentations({
-            document: scaffolded.value,
+            document,
+            output,
             contractPath:
               contractPath === undefined ? '(unset)' : displayPath(contractPath, ctx.cwd),
             appMigrationsRelative: displayPath(appMigrationsDirFor(ctx.config), ctx.cwd),

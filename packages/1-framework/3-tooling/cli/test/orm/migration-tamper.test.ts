@@ -205,7 +205,6 @@ describe('migration tamper detection', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      ok: true,
       dir: expect.stringMatching(/migrations[/\\]app[/\\]/),
     });
   });

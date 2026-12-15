@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration new --json",
+  "type": "object",
+  "properties": {
+    "dir": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "from": {
+      "type": "string",
+      "description": "The storage hash the migration starts from; absent for a baseline"
+    }
+  },
+  "required": ["dir", "to"]
+}

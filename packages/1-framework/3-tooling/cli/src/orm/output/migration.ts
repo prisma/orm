@@ -5,9 +5,20 @@ import type {
   MigrationListResult,
   MigrationSpaceGraphEntry,
 } from '../../commands/json/schemas';
+import type { MigrationPlanResult } from '../../control-api/operations/migration-plan';
+import {
+  appliedStatementOf,
+  appliedStatementOutput,
+  changedStorageEntityOf,
+  changedStorageEntityOutput,
+  previewOf,
+  temporaryValueOf,
+  temporaryValueOutput,
+} from './db';
 import {
   migrationEndsOf,
   migrationOutput,
+  operationOf,
   operationOutput,
   policyDifferenceOutput,
   previewOutput,
@@ -138,5 +149,63 @@ export function migrationGraphOutputOf(
       ),
     })),
     ...ifDefined('dot', dot),
+  };
+}
+
+export const migrationPlanOutput = type({
+  noOp: type('boolean').describe(
+    'True when the destination equals the origin, so nothing was written',
+  ),
+  'from?': type('string').describe('The storage hash the plan starts from; absent for a baseline'),
+  to: 'string',
+  'dir?': 'string',
+  'baselineDir?': 'string',
+  emittedExtensionDirs: type({ spaceId: 'string', dirName: 'string' }).array(),
+  operations: operationOutput.array(),
+  'baselineOperations?': operationOutput.array(),
+  'preview?': previewOutput,
+  'pendingPlaceholders?': 'boolean',
+  'placeholderDirs?': 'string[]',
+  'fromDefaulted?': type('boolean').describe(
+    'True when no --from was given and no db ref existed, so the plan starts from the empty contract',
+  ),
+  appliedStatements: appliedStatementOutput.array(),
+  temporaryValues: temporaryValueOutput.array(),
+  changedStorageEntities: changedStorageEntityOutput.array(),
+});
+export type MigrationPlanOutput = typeof migrationPlanOutput.infer;
+
+export const migrationNewOutput = type({
+  dir: 'string',
+  'from?': type('string').describe(
+    'The storage hash the migration starts from; absent for a baseline',
+  ),
+  to: 'string',
+});
+export type MigrationNewOutput = typeof migrationNewOutput.infer;
+
+export function migrationPlanOutputOf(result: MigrationPlanResult): MigrationPlanOutput {
+  return {
+    noOp: result.noOp,
+    ...ifDefined('from', result.from ?? undefined),
+    to: result.to,
+    ...ifDefined('dir', result.dir),
+    ...ifDefined('baselineDir', result.baselineDir),
+    emittedExtensionDirs: result.emittedExtensionDirs.map(({ spaceId, dirName }) => ({
+      spaceId,
+      dirName,
+    })),
+    operations: result.operations.map(operationOf),
+    ...ifDefined('baselineOperations', result.baselineOperations?.map(operationOf)),
+    ...ifDefined('preview', result.preview === undefined ? undefined : previewOf(result.preview)),
+    ...ifDefined('pendingPlaceholders', result.pendingPlaceholders),
+    ...ifDefined(
+      'placeholderDirs',
+      result.placeholderDirs === undefined ? undefined : [...result.placeholderDirs],
+    ),
+    ...ifDefined('fromDefaulted', result.fromDefaulted),
+    appliedStatements: result.appliedStatements.map(appliedStatementOf),
+    temporaryValues: result.temporaryValues.map(temporaryValueOf),
+    changedStorageEntities: result.changedStorageEntities.map(changedStorageEntityOf),
   };
 }

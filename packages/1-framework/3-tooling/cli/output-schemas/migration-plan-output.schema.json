@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration plan --json",
+  "type": "object",
+  "properties": {
+    "appliedStatements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "operationIndexes": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "statement": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "An open set: a later release may add values. Known values: rename, convert, backfill, delete, allow"
+              },
+              "entity": {
+                "type": "string",
+                "description": "An open set: a later release may add values. Known values: namespace, model, field, enumValue, valueObjectField"
+              },
+              "field": {
+                "type": "object",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              },
+              "from": {
+                "type": "object",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              },
+              "model": {
+                "type": "object",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              },
+              "subject": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": "An open set: a later release may add values. Known values: model, field, enumValue, valueObjectField, storage"
+                  },
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                },
+                "required": ["kind"]
+              },
+              "to": {
+                "type": "object",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "required": ["kind"]
+          },
+          "verb": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: rename, convert, backfill, delete, allow"
+          }
+        },
+        "required": ["operationIndexes", "statement", "verb"]
+      }
+    },
+    "changedStorageEntities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entityKind": {
+            "type": "string"
+          },
+          "entityName": {
+            "type": "string"
+          },
+          "plane": {
+            "enum": ["domain", "storage"]
+          },
+          "namespaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["entityKind", "entityName", "plane"]
+      }
+    },
+    "emittedExtensionDirs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dirName": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["dirName", "spaceId"]
+      }
+    },
+    "noOp": {
+      "type": "boolean",
+      "description": "True when the destination equals the origin, so nothing was written"
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the operation does, for people. Not promised"
+          },
+          "operationClass": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+          }
+        },
+        "required": ["id", "label", "operationClass"]
+      }
+    },
+    "temporaryValues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": ["field", "value"]
+      }
+    },
+    "to": {
+      "type": "string"
+    },
+    "baselineDir": {
+      "type": "string"
+    },
+    "baselineOperations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the operation does, for people. Not promised"
+          },
+          "operationClass": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+          }
+        },
+        "required": ["id", "label", "operationClass"]
+      }
+    },
+    "dir": {
+      "type": "string"
+    },
+    "from": {
+      "type": "string",
+      "description": "The storage hash the plan starts from; absent for a baseline"
+    },
+    "fromDefaulted": {
+      "type": "boolean",
+      "description": "True when no --from was given and no db ref existed, so the plan starts from the empty contract"
+    },
+    "pendingPlaceholders": {
+      "type": "boolean"
+    },
+    "placeholderDirs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": "string",
+                "description": "An open set: a later release may add values. Known values: sql, mongodb-shell"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["language", "text"]
+          }
+        }
+      },
+      "required": ["statements"]
+    }
+  },
+  "required": [
+    "appliedStatements",
+    "changedStorageEntities",
+    "emittedExtensionDirs",
+    "noOp",
+    "operations",
+    "temporaryValues",
+    "to"
+  ]
+}

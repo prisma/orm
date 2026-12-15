@@ -102,7 +102,6 @@ describe('migration plan --rename', () => {
       appliedStatements: [
         {
           statement: profileToUser,
-          description: 'rename model "Profile" to "User"',
           operationIndexes: [0],
         },
       ],
@@ -315,7 +314,6 @@ describe('migration plan --rename', () => {
       appliedStatements: [
         {
           statement: profileToUser,
-          description: 'rename model "Profile" to "User"',
           operationIndexes: [],
         },
       ],
@@ -502,7 +500,7 @@ describe('migration plan --convert and --backfill', () => {
 
     expect(run.presented?.data).toMatchObject({
       appliedStatements: [
-        { verb: 'delete', description: 'accept lossy type change of field "User.age"' },
+        { verb: 'delete', statement: expect.objectContaining({ kind: 'delete' }) },
       ],
     });
   });

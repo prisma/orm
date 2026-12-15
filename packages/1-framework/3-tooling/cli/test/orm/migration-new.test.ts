@@ -4,6 +4,7 @@ import type { PrismaConfig } from '@internal/config/config-types';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeMigrationNewCommand } from '../../src/control-api/operations/migration-new';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { harness } from './fixtures/migration-plan-project';
 import {
   createOfflineProject,
@@ -50,18 +51,15 @@ describe('migration new', () => {
   it('settles as a completed envelope carrying the scaffold document', async () => {
     const project = await createOfflineProject({ storageHash: HASH_TO });
 
-    const run = await harness(project).run(['migration', 'new', '--name', 'split-name'], {
+    const run = await harness(project).run(['migration', 'new', '--name', 'split-name', '--json'], {
       cwd: project.dir,
     });
     const dirs = await scaffoldedDirs(project);
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
+    expect(resultMatchingOutputSchema('migration new', run.envelope)).toEqual({
       dir: join('migrations', 'app', dirs[0] ?? ''),
-      from: null,
       to: HASH_TO,
-      summary: `Scaffolded migration at ${join('migrations', 'app', dirs[0] ?? '')}`,
     });
     expect(run.presented?.diagnostics).toEqual([]);
   });

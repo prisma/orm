@@ -12,6 +12,8 @@ import {
   migrationGraphOutput,
   migrationListOutput,
   migrationLogOutput,
+  migrationNewOutput,
+  migrationPlanOutput,
   migrationShowOutput,
   migrationStatusOutput,
 } from './migration';
@@ -33,6 +35,8 @@ export const ormOutputTypes: Readonly<Record<string, Type>> = {
   'migration graph': migrationGraphOutput,
   'migration list': migrationListOutput,
   'migration log': migrationLogOutput,
+  'migration new': migrationNewOutput,
+  'migration plan': migrationPlanOutput,
   'migration ref list': migrationRefListOutput,
   'migration show': migrationShowOutput,
   'migration status': migrationStatusOutput,
