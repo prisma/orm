@@ -426,13 +426,16 @@
 ./driver/control: class PostgresControlDriver, required method databaseName(): Promise<string | undefined>
 ./driver/control: class PostgresControlDriver, required method query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<{ readonly rows: Row[]; }>
 ./driver/control: export default = const postgresDriverDescriptor: ControlDriverDescriptor<'sql', 'postgres', PostgresControlDriver, PostgresControlConnection>
-./driver/control: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresControlPassword; }
-./driver/control: type PostgresControlPassword = (() => Promise<string> | string) | string
+./driver/control: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresPassword; }
+./driver/control: type PostgresPassword = (() => Promise<string> | string) | string
 ./driver/runtime: export default = const postgresRuntimeDriverDescriptor: Omit<RuntimeDriverDescriptor<'sql', 'postgres', PostgresDriverCreateOptions, PostgresRuntimeDriver>, 'capabilities'> & { readonly capabilities: typeof postgresDriverCapabilities; }
 ./driver/runtime: function createPgClient(config: ClientConfig, sessionSettings: SessionSettings): Client
 ./driver/runtime: function createPgPool(config: PoolConfig, sessionSettings: SessionSettings): Pool
+./driver/runtime: function urlHasPassword(url: string): boolean
+./driver/runtime: function whatwgUrlOf(url: string): URL | undefined
 ./driver/runtime: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; readonly ownedByDriver: boolean; } | { readonly kind: 'pgPool'; readonly pool: Pool; readonly ownedByDriver: boolean; } | { readonly kind: 'url'; readonly url: string; }
 ./driver/runtime: type PostgresDriverCreateOptions = Omit<PostgresDriverOptions, 'connect'>
+./driver/runtime: type PostgresPassword = (() => Promise<string> | string) | string
 ./driver/runtime: type PostgresRuntimeDriver = RuntimeDriverInstance<'sql', 'postgres'> & SqlDriver<PostgresBinding>
 ./driver: class PostgresControlDriver implements SqlControlDriverInstance<'postgres'>
 ./driver: class PostgresControlDriver, constructor(client: Client)
@@ -444,10 +447,12 @@
 ./driver: const postgresDriverCapabilities: readonly ["conn.interactiveTransactions"]
 ./driver: function createPgClient(config: ClientConfig, sessionSettings: SessionSettings): Client
 ./driver: function createPgPool(config: PoolConfig, sessionSettings: SessionSettings): Pool
+./driver: function urlHasPassword(url: string): boolean
+./driver: function whatwgUrlOf(url: string): URL | undefined
 ./driver: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; readonly ownedByDriver: boolean; } | { readonly kind: 'pgPool'; readonly pool: Pool; readonly ownedByDriver: boolean; } | { readonly kind: 'url'; readonly url: string; }
-./driver: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresControlPassword; }
-./driver: type PostgresControlPassword = (() => Promise<string> | string) | string
+./driver: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresPassword; }
 ./driver: type PostgresDriverCreateOptions = Omit<PostgresDriverOptions, 'connect'>
+./driver: type PostgresPassword = (() => Promise<string> | string) | string
 ./driver: type PostgresRuntimeDriver = RuntimeDriverInstance<'sql', 'postgres'> & SqlDriver<PostgresBinding>
 ./target/codec-descriptor: abstract class PostgresCodecDescriptor<P = void> extends CodecDescriptorImpl<P> implements AnyPostgresCodecDescriptor
 ./target/codec-descriptor: class PostgresCodecDescriptor, abstract protected required method jsonProjection(expression: ProjectionExpr, params: P): ProjectionExpr
