@@ -126,6 +126,7 @@ Beyond the canonical project DoD items:
 
 ### Documentation & migration
 
+- [ ] Each slice built in another repository has its merged pull request read against this repository's decision records, skill and docs that describe that repository's behaviour, and any difference corrected ([F63](./failure-modes.md#f63-a-slice-built-in-another-repository-departs-from-the-design-and-our-decision-record-and-skill-keep-describing-the-design)). (Added 2026-12-14, database change policies.)
 - [ ] Long-lived docs migrated to `docs/` (per the doc-maintenance rule); subsystem / patterns docs updated if the project affects them.
 - [ ] Any new architecture docs are linked from `docs/architecture docs/`.
 - [ ] References to `projects/<project>/**` removed from the codebase (per the doc-maintenance rule).
