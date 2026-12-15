@@ -89,15 +89,18 @@ if (!view) {
 
 ## Pattern adoption status
 
-Three capabilities live on this pattern at the time of writing:
+Among the capabilities on this pattern are these:
 
 | Capability                  | Module                                     | Implementing families | Consumer command(s)                                       |
 |-----------------------------|--------------------------------------------|-----------------------|-----------------------------------------------------------|
 | `SchemaViewCapable`         | `framework-components/control-capabilities` | SQL, Mongo            | `db schema` (renders tree from `CoreSchemaView`)          |
 | `PslContractInferCapable`   | `framework-components/control-capabilities` | SQL                   | `contract infer` (writes `.prisma` from `PslDocumentAst`) |
 | `OperationPreviewCapable`   | `framework-components/control-capabilities` | SQL, Mongo            | `migration plan`/`show`, `db init`/`update` (plan mode)   |
+| `ContractStoreCapable`      | `framework-components/control-capabilities` | SQL, where the adapter descriptor declares a contract store (PostgreSQL) | `ControlClient.readContract`; the `db.storeContracts` setting of `db init`, `db update`, `db migrate` |
 
-Each follows the five-step structure verbatim. New capabilities should follow the same template; deviations should be motivated and recorded.
+The first three follow the five-step structure verbatim. New capabilities should follow the same template; deviations should be motivated and recorded.
+
+`ContractStoreCapable` departs from it in five recorded ways ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)): it is the first capability that reads the database, taking a driver; whether a SQL family instance has it depends on the target's adapter descriptor, not only on the family; it is absent where unsupported, whereas the SQL family's PSL methods are present on every SQL target and throw; the client's `readContract` reports an absent capability as `{ kind: 'unsupported' }`, not `undefined`, because `undefined` from the family already means that nothing is stored under the hash; and the published operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` call `hasContractStore` themselves, not through the client, because a program can call them without one.
 
 ## Worked example — adding a hypothetical "schema diagram" capability
 
@@ -149,4 +152,4 @@ Total touchpoints: one new file in `framework-components`, the capability declar
 
 ## Status
 
-Accepted. Pattern is in active use across three capabilities on `main`.
+Accepted. Pattern is in active use on `main`.

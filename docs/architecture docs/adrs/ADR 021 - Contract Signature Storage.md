@@ -59,7 +59,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - profile_hash mirrors the contract-pinned capability profile and is used to enforce equality at verification time
 - invariants is the set-semantic, monotonic record of `invariantId`s that have been applied to this database at least once in its history. Populated by server-side union on every successful `migrate`; never shrinks. The reading is "applied-at-least-once," not "currently true of the data" — the data transform's `check` is the authority for the latter. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the full semantics.
 - signed_at is when the row was last written
-- A contract is never stored in these tables. On PostgreSQL the ledger's contracts are kept in `prisma.contract`, keyed by hash.
+- A contract is never stored in these tables. On PostgreSQL each migration's destination contract is kept in a table of its own, `prisma.contract`, once per storage hash: the contract store. Contracts are stored only where the target keeps a contract store, which only PostgreSQL does; the project turns storing off with `db.storeContracts: false` in `prisma.config.ts` ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)). The table is created whatever the setting.
 
 ### Other targets
 - **MySQL and MariaDB**: the tables `prisma_signatures`, `prisma_config` and `prisma_ledger` in the current database, beside the application's tables, created by the first migration of the MySQL target's Prisma contract space, which MariaDB's descriptor carries too.
@@ -75,7 +75,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 ## Ownership and lifecycle
 - The migration runner is the only component that updates the contract signature
 - It writes `core_hash`, `profile_hash`, and the `invariants` union at the end of a successful edge apply, in the same transaction when transactional DDL is available
-- It also writes an entry to the migration ledger for audit
+- It also writes an entry to the migration ledger for audit. Where the project stores contracts and the family has a contract store, it first stores the migration's destination contract, so a failed store leaves no ledger row ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md))
 - For profile-only updates (no DDL), the runner updates `profile_hash` after a successful verification that the database satisfies the contract-declared capabilities (core_hash remains unchanged)
 - The `invariants` field is merged server-side, atomically. Postgres uses a self-referential expression `invariants = array(select distinct unnest(invariants || $N::text[]) order by 1)`; Mongo uses an aggregation pipeline (`$setUnion + $sortArray`); SQLite merges the set inside `BEGIN EXCLUSIVE` together with signature read/write paths. The server-side path means a single statement (or document operation, or exclusive transaction) reads the existing set, unions in the incoming ids, dedupes, and writes — eliminating the read-then-write race that two concurrent runners would otherwise expose if they each unioned client-side and wrote back. `invariants: []` is a no-op merge (preserves existing set), not a clobber. See [ADR 208 §"Server-side merge for invariants"](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the rationale.
 - The runtime reads but never mutates the signature
@@ -177,7 +177,7 @@ createRunner({
 - **Storing the hash in database comments or extension metadata**: rejected due to portability and permission variability across vendors
 - **Storing the hash outside the database in an app config store**: rejected because it breaks the invariant that the database can self-describe its contract
 - **The policies under the application row's `meta`, in the contract signature**, as the release candidates did. Rejected on every target: the policies govern every space in the database, so a row that belongs to one space is the wrong place for them, and a reader had to know which space's row held them.
-- **The contract's JSON in the signature**, for drift analysis. Rejected: nothing read it, every writer wrote `NULL`, and a contract is large. Where contracts are kept, PostgreSQL's `prisma.contract` keeps them once per hash.
+- **The contract's JSON in the signature**, for drift analysis. Rejected: nothing read it, every writer wrote `NULL`, and a contract is large. Where contracts are kept, PostgreSQL's `prisma.contract` keeps them once per hash, unless the project turns storing off ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)).
 - **Recording a full migration history as the source of truth**: retained as an optional ledger for audit, but the signature remains the authoritative state
 
 ## Consequences
