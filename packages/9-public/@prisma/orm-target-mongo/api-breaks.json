@@ -1130,8 +1130,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "be8a820d1eecd23c",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps the contract signatures in `prisma_signatures` and the database's policies in `prisma_config`, so `signatureLocation` and `databaseConfigLocation` name them, both typed as text, as on the other targets. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began."
+    "fingerprint": "0a1447c1351e6a98",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps the contract signatures in `prisma_signatures` and the database's policies in `prisma_config`, so `signatureLocation` and `databaseConfigLocation` name them, both typed as text, as on the other targets. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./adapter/control",
@@ -1139,8 +1139,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "be8a820d1eecd23c",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps the contract signatures in `prisma_signatures` and the database's policies in `prisma_config`, so `signatureLocation` and `databaseConfigLocation` name them, both typed as text, as on the other targets. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began."
+    "fingerprint": "0a1447c1351e6a98",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps the contract signatures in `prisma_signatures` and the database's policies in `prisma_config`, so `signatureLocation` and `databaseConfigLocation` name them, both typed as text, as on the other targets. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./adapter",
@@ -1618,5 +1618,41 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ea3500724d17db0c",
     "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2690b33e720f454f",
+    "reason": "`MongoPlanOptions.spaceId` is now required, as the framework's planner options already require it: pass the contract space the plan is for, `'app'` for the application's."
   }
 ]

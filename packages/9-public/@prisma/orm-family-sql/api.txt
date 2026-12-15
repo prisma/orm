@@ -2504,7 +2504,7 @@
 ./family/control: function thenEmit(change: string): string
 ./family/control: function unconvertedFieldOf(step: SqlMigrationPlanOperationStep, contract: ContractWithDomain): MigrationSubject | undefined
 ./family/control: function unknownCallNames<TCall extends { readonly factoryName: string; }>(calls: readonly TCall[]): ReadonlyMap<TCall, string>
-./family/control: function unlessPrismaSpace<Found>(space: string | undefined, read: () => Promise<Found>): Promise<Found | undefined>
+./family/control: function unlessPrismaContractSpace<Found>(space: string | undefined, read: () => Promise<Found>): Promise<Found | undefined>
 ./family/control: function unmatchedColumnRename(rename: ColumnRenameRequest, reason: string): StructuredError
 ./family/control: function unmatchedTableRename(rename: TableRenameRequest, reason: string): StructuredError
 ./family/control: function unnamedFieldFillOf(policy: MigrationOperationPolicy): UnnamedFieldFill

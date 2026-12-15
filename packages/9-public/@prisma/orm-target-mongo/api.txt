@@ -62,7 +62,6 @@
 (not exported) interface FillStoredKeyOptions extends StoredKeyOptions
 (not exported) interface FillStoredKeyOptions, readonly required property value: JsonValue
 (not exported) interface MongoPlanOptions
-(not exported) interface MongoPlanOptions, readonly optional property spaceId?: string
 (not exported) interface MongoPlanOptions, readonly required property contract: unknown
 (not exported) interface MongoPlanOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>
 (not exported) interface MongoPlanOptions, readonly required property fromContract: Contract | null
@@ -70,6 +69,7 @@
 (not exported) interface MongoPlanOptions, readonly required property policy: MigrationOperationPolicy
 (not exported) interface MongoPlanOptions, readonly required property schema: unknown
 (not exported) interface MongoPlanOptions, readonly required property snapshotsImportPath: string
+(not exported) interface MongoPlanOptions, readonly required property spaceId: string
 (not exported) interface MongoPlanOptions, readonly required property statements: readonly ResolvedMigrationStatement[]
 (not exported) interface MongoSpaceSuccessValue extends MigrationRunnerPerSpaceSuccessValue
 (not exported) interface MongoSpaceSuccessValue, readonly required property changedDatabase: boolean
@@ -114,7 +114,7 @@
 ./adapter/control: class MongoControlAdapterImpl, required method readSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractSignatureRecord | null>
 ./adapter/control: class MongoControlAdapterImpl, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', 'mongo'>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
-./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, startedFrom: null | string, entries: readonly MongoLedgerEntryWrite[]): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
 ./adapter/control: class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Promise<Document[]>>
 ./adapter/control: class MongoInspectionExecutor, constructor(db: Db)
 ./adapter/control: class MongoInspectionExecutor, required method listCollections(_cmd: ListCollectionsCommand): Promise<Document[]>

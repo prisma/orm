@@ -14,6 +14,15 @@ changes:
       glob: "**/*"
       matches:
         - '"situation":"releaseCandidateSchema"'
+  - id: prisma-contract-space-names
+    summary: |
+      Names that said "Prisma space" now say "Prisma contract space". From `@prisma/orm-framework`: `PRISMA_SPACE_ID` is `PRISMA_CONTRACT_SPACE_ID` (still `'_prisma'`) and `isPrismaSpace` is `isPrismaContractSpace`. From `@prisma/orm-toolchain`'s control client: `bringPrismaSpaceUpToDate` is `bringPrismaContractSpaceUpToDate`, `PrismaSpaceListener` is `PrismaContractSpaceListener`, `onPrismaSpaceApplied` is `onPrismaContractSpaceApplied`, and `ExecuteDbVerifyOptions.prismaSpace` is `prismaContractSpace`. On MongoDB, `ContractSignatureOperations` from `@prisma/orm-family-mongo` is `PrismaCollectionOperations`, `MongoRunnerDependencies.signatureOps` is `prismaCollectionOps`, and `MongoMigrationPlanner.plan` requires `spaceId`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
+      matches:
+        - '(?<![\w$])(?:PRISMA_SPACE_ID|isPrismaSpace|bringPrismaSpaceUpToDate|PrismaSpaceListener|onPrismaSpaceApplied|ContractSignatureOperations|signatureOps)(?![\w$])'
+        - '(?<![\w$])prismaSpace\s*:'
+        - 'MongoMigrationPlanner'
 ---
 
 # The error for a Prisma contract space that is behind has a new code
@@ -67,4 +76,21 @@ prisma db migrate
 Matching the code alone is now safe. `db verify` reports `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` in two cases. In the first, a release candidate set up the database, and it is the case the guard exists for, on every database Prisma supports. In the second, the database has Prisma 8's own tables but its row of the `_prisma` space is missing or older. `db verify` reports that case only when the application's and every extension's signature already match the project's contracts, since any of their findings is reported in its place, so `db sign` there writes no new signature and only brings the Prisma contract space up to date, which `db migrate` does next anyway. A database that a pending migration has not reached is reported with another code, so the guard leaves it to `db migrate`.
 
 The same `8.0.0-rc.26` upgrade gave MySQL, MariaDB and MongoDB projects a guard that matches the old storage hash instead. On those databases this release also reports a database a release candidate signed as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, so add the line above to that `case` block as a second pattern, keeping the hash pattern, unless the user confirms every database is already signed by Prisma 8, in which case remove the block as above.
+
+## `prisma-contract-space-names`
+
+Rename each name below where the project imports or uses it, outside `node_modules` and build output. Each is the same declaration under its new name; nothing else about it changes.
+
+| Before | After | From |
+| --- | --- | --- |
+| `PRISMA_SPACE_ID` | `PRISMA_CONTRACT_SPACE_ID` | `@prisma/orm-framework/components`, `@prisma/orm-framework/components/control` |
+| `isPrismaSpace` | `isPrismaContractSpace` | the same paths |
+| `bringPrismaSpaceUpToDate()` | `bringPrismaContractSpaceUpToDate()` | the control client of `@prisma/orm-toolchain/cli/control-api` and of each database package's `/control` path, such as `@prisma/orm-mongo/control` |
+| `PrismaSpaceListener` | `PrismaContractSpaceListener` | `@prisma/orm-toolchain/cli/control-api` |
+| `onPrismaSpaceApplied` | `onPrismaContractSpaceApplied` | an option of `dbInit`, `dbUpdate`, `dbSign` and `migrate` |
+| `prismaSpace` (option of `executeDbVerify`) | `prismaContractSpace` | `@prisma/orm-toolchain/cli/control-api` |
+| `ContractSignatureOperations` | `PrismaCollectionOperations` | `@prisma/orm-family-mongo/family`, `@prisma/orm-family-mongo/family/control-adapter` |
+| `signatureOps` (property of `MongoRunnerDependencies`) | `prismaCollectionOps` | the same paths |
+
+`'_prisma'`, the space's id, does not change. Code that calls `MongoMigrationPlanner`'s `plan` must pass `spaceId`, the contract space the plan is for: `'app'` for the application's, which is what it planned for when `spaceId` was left out.
 

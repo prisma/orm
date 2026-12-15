@@ -1064,16 +1064,12 @@
 ./contract: type PolymorphicIndexScope = { readonly discriminatorField: string; readonly discriminatorValue: boolean | number | string; }
 ./contract: type RootModelName<TContract extends MongoContract, RootName extends keyof TContract['roots'] & string> = TContract['roots'][RootName] extends { readonly model: infer M extends string; } ? M & keyof MongoModelsMap<TContract> : never
 ./emitter: const mongoEmission: { id: string; generateStorageType(contract: Contract, storageHashTypeName: string): string; generateModelStorageType(_modelName: string, model: ContractModelBase): string; resolveStorageValueSet(_modelName: string, fieldName: string, model: ContractModelBase, contract: Contract): undefined | { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }; getFamilyImports(typesModule: string): ReadonlyArray<ImportRequirement>; getFamilyTypeAliases(): string; getTypeMapsExpression(): string; getContractWrapper(contractBaseName: string, typeMapsName: string): string; }
-./family/control-adapter: interface ContractSignatureOperations
-./family/control-adapter: interface ContractSignatureOperations, readonly required property databaseConfigLocation: string
-./family/control-adapter: interface ContractSignatureOperations, readonly required property signatureLocation: string
-./family/control-adapter: interface ContractSignatureOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
-./family/control-adapter: interface ContractSignatureOperations, required method missingPrismaCollections(): Promise<readonly string[]>
-./family/control-adapter: interface ContractSignatureOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
-./family/control-adapter: interface ContractSignatureOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
-./family/control-adapter: interface ContractSignatureOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family/control-adapter: interface ContractSignatureOperations, required method updateSignature(space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
-./family/control-adapter: interface ContractSignatureOperations, required method writeLedgerEntries(space: string, startedFrom: null | string, entries: readonly MongoLedgerEntryWrite[]): Promise<void>
+./family/control-adapter: interface LedgerEntryInsert
+./family/control-adapter: interface LedgerEntryInsert, readonly required property from: string
+./family/control-adapter: interface LedgerEntryInsert, readonly required property migrationHash: string
+./family/control-adapter: interface LedgerEntryInsert, readonly required property migrationName: string
+./family/control-adapter: interface LedgerEntryInsert, readonly required property operations: readonly unknown[]
+./family/control-adapter: interface LedgerEntryInsert, readonly required property to: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family/control-adapter: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
@@ -1086,22 +1082,26 @@
 ./family/control-adapter: interface MongoControlAdapter, required method readSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractSignatureRecord | null>
 ./family/control-adapter: interface MongoControlAdapter, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', TTarget>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
-./family/control-adapter: interface MongoControlAdapter, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', TTarget>, space: string, startedFrom: null | string, entries: readonly MongoLedgerEntryWrite[]): Promise<void>
+./family/control-adapter: interface MongoControlAdapter, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', TTarget>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
 ./family/control-adapter: interface MongoControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'mongo', TTarget>
 ./family/control-adapter: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
-./family/control-adapter: interface MongoLedgerEntryWrite
-./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property from: string
-./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property migrationHash: string
-./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property migrationName: string
-./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property operations: readonly unknown[]
-./family/control-adapter: interface MongoLedgerEntryWrite, readonly required property to: string
 ./family/control-adapter: interface MongoRunnerDependencies
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property executeDdl: (command: AnyMongoDdlCommand) => Promise<void>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property introspectSchema: () => Promise<MongoSchemaIR>
-./family/control-adapter: interface MongoRunnerDependencies, readonly required property signatureOps: ContractSignatureOperations
+./family/control-adapter: interface MongoRunnerDependencies, readonly required property prismaCollectionOps: PrismaCollectionOperations
+./family/control-adapter: interface PrismaCollectionOperations
+./family/control-adapter: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
+./family/control-adapter: interface PrismaCollectionOperations, readonly required property signatureLocation: string
+./family/control-adapter: interface PrismaCollectionOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
+./family/control-adapter: interface PrismaCollectionOperations, required method missingPrismaCollections(): Promise<readonly string[]>
+./family/control-adapter: interface PrismaCollectionOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
+./family/control-adapter: interface PrismaCollectionOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
+./family/control-adapter: interface PrismaCollectionOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
+./family/control-adapter: interface PrismaCollectionOperations, required method updateSignature(space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
+./family/control-adapter: interface PrismaCollectionOperations, required method writeLedgerEntries(space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
 ./family/control: const mongoFamilyDescriptor: ControlFamilyDescriptor<'mongo', MongoControlFamilyInstance>
 ./family/control: function canonicalizeSchemasForVerification(live: MongoSchemaIR, expected: MongoSchemaIR): CanonicalizedSchemas
 ./family/control: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
@@ -1229,20 +1229,16 @@
 ./family: function signatureSwapFailure(found: ContractSignatureRecord | null, expectedStorageHash: string): ContractSignatureSwapFailure
 ./family: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
 ./family: function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyDatabaseSchemaResult
-./family: interface ContractSignatureOperations
-./family: interface ContractSignatureOperations, readonly required property databaseConfigLocation: string
-./family: interface ContractSignatureOperations, readonly required property signatureLocation: string
-./family: interface ContractSignatureOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
-./family: interface ContractSignatureOperations, required method missingPrismaCollections(): Promise<readonly string[]>
-./family: interface ContractSignatureOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
-./family: interface ContractSignatureOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
-./family: interface ContractSignatureOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family: interface ContractSignatureOperations, required method updateSignature(space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
-./family: interface ContractSignatureOperations, required method writeLedgerEntries(space: string, startedFrom: null | string, entries: readonly MongoLedgerEntryWrite[]): Promise<void>
 ./family: interface FieldRewrite
 ./family: interface FieldRewrite, readonly required property collection: string
 ./family: interface FieldRewrite, readonly required property command: RawUpdateManyCommand
 ./family: interface FieldRewrite, readonly required property field: string
+./family: interface LedgerEntryInsert
+./family: interface LedgerEntryInsert, readonly required property from: string
+./family: interface LedgerEntryInsert, readonly required property migrationHash: string
+./family: interface LedgerEntryInsert, readonly required property migrationName: string
+./family: interface LedgerEntryInsert, readonly required property operations: readonly unknown[]
+./family: interface LedgerEntryInsert, readonly required property to: string
 ./family: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
@@ -1255,7 +1251,7 @@
 ./family: interface MongoControlAdapter, required method readSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractSignatureRecord | null>
 ./family: interface MongoControlAdapter, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', TTarget>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
 ./family: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
-./family: interface MongoControlAdapter, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', TTarget>, space: string, startedFrom: null | string, entries: readonly MongoLedgerEntryWrite[]): Promise<void>
+./family: interface MongoControlAdapter, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', TTarget>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
 ./family: interface MongoControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'mongo', TTarget>
 ./family: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
 ./family: interface MongoControlExtensionDescriptor extends ControlExtensionDescriptor<'mongo', 'mongo'>
@@ -1267,19 +1263,23 @@
 ./family: interface MongoControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>
 ./family: interface MongoControlTargetDescriptor<TContract extends MongoContract = MongoContract> extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance>
 ./family: interface MongoFamilyPack extends MongoFamilyPackValue
-./family: interface MongoLedgerEntryWrite
-./family: interface MongoLedgerEntryWrite, readonly required property from: string
-./family: interface MongoLedgerEntryWrite, readonly required property migrationHash: string
-./family: interface MongoLedgerEntryWrite, readonly required property migrationName: string
-./family: interface MongoLedgerEntryWrite, readonly required property operations: readonly unknown[]
-./family: interface MongoLedgerEntryWrite, readonly required property to: string
 ./family: interface MongoRunnerDependencies
 ./family: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
 ./family: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
 ./family: interface MongoRunnerDependencies, readonly required property executeDdl: (command: AnyMongoDdlCommand) => Promise<void>
 ./family: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>
 ./family: interface MongoRunnerDependencies, readonly required property introspectSchema: () => Promise<MongoSchemaIR>
-./family: interface MongoRunnerDependencies, readonly required property signatureOps: ContractSignatureOperations
+./family: interface MongoRunnerDependencies, readonly required property prismaCollectionOps: PrismaCollectionOperations
+./family: interface PrismaCollectionOperations
+./family: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
+./family: interface PrismaCollectionOperations, readonly required property signatureLocation: string
+./family: interface PrismaCollectionOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
+./family: interface PrismaCollectionOperations, required method missingPrismaCollections(): Promise<readonly string[]>
+./family: interface PrismaCollectionOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
+./family: interface PrismaCollectionOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
+./family: interface PrismaCollectionOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
+./family: interface PrismaCollectionOperations, required method updateSignature(space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
+./family: interface PrismaCollectionOperations, required method writeLedgerEntries(space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
 ./family: interface PrismaCollectionsLocations
 ./family: interface PrismaCollectionsLocations, readonly required property location: string
 ./family: interface PrismaCollectionsLocations, readonly required property releaseCandidateLocation: string
