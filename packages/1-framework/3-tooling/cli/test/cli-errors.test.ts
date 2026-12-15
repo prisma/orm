@@ -452,7 +452,7 @@ describe('errorContractNotInGraph', () => {
       },
     );
     expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
-      fix: `Plan a migration to the emitted contract from the end of your migration graph with \`{bin} migration plan --from second --backfill User.plan --name add_plan --config ${CONFIG}\`. Once it is written, run \`{bin} db update --config ${CONFIG}\`, so the development database and the \`db\` ref reach the emitted contract.`,
+      fix: `Plan a migration to the emitted contract from the end of your migration graph with \`{bin} migration plan --from second --backfill User.plan --name add_plan --config ${CONFIG}\`. Once it is written, run \`{bin} db update --advance-ref db --config ${CONFIG}\`, so the development database and the \`db\` ref reach the emitted contract.`,
       nextActions: [
         {
           kind: 'run-command',
@@ -462,7 +462,7 @@ describe('errorContractNotInGraph', () => {
         {
           kind: 'run-command',
           label: 'Then bring the development database and the db ref to the emitted contract',
-          command: `{bin} db update --config ${CONFIG}`,
+          command: `{bin} db update --advance-ref db --config ${CONFIG}`,
         },
       ],
     });
@@ -490,7 +490,7 @@ describe('errorContractNotInGraph', () => {
       { rerun: { command: 'migration new', flags: ['--name', 'backfill'] } },
     );
     expect(error.fix).toBe(
-      'Write a migration to the emitted contract from the end this branch builds on, one of the 2 ends of your migration graph, with one of `{bin} migration new --from add_posts --name backfill`, `{bin} migration new --from add_tags --name backfill`. Once it is written, run `{bin} db update`, so the development database and the `db` ref reach the emitted contract.',
+      'Write a migration to the emitted contract from the end this branch builds on, one of the 2 ends of your migration graph, with one of `{bin} migration new --from add_posts --name backfill`, `{bin} migration new --from add_tags --name backfill`. Once it is written, run `{bin} db update --advance-ref db`, so the development database and the `db` ref reach the emitted contract.',
     );
     expect(error.nextActions).toEqual([
       {
@@ -506,7 +506,7 @@ describe('errorContractNotInGraph', () => {
       {
         kind: 'run-command',
         label: 'Then bring the development database and the db ref to the emitted contract',
-        command: '{bin} db update',
+        command: '{bin} db update --advance-ref db',
       },
     ]);
   });
@@ -617,6 +617,37 @@ describe('errorContractNotInGraph', () => {
         '{bin} migration plan --from staging --to production --name add_plan',
       ],
     });
+  });
+
+  it('names an end by its hash when its directory name is also a ref', () => {
+    const named = {
+      graph: buildGraph([entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'), entry(FIRST, END, 'db')]),
+      refs: { db: { hash: OFF_GRAPH, invariants: [] } },
+      emittedHash: OFF_GRAPH,
+    };
+    expect(errorContractNotInGraph(OFF_GRAPH, 'db', named).nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Plan a migration to the emitted contract',
+        command: `{bin} migration plan --from ${END}`,
+      },
+    ]);
+  });
+
+  it('starts at @empty for a ref at the empty contract, so the plan carries no statements', () => {
+    const error = errorContractNotInGraph(
+      OFF_GRAPH,
+      undefined,
+      { ...linear, refs: { staging: { hash: EMPTY_CONTRACT_HASH, invariants: [] } } },
+      { rerun: { command: 'migration plan', flags: ['--rename User.name:User.fullName'] } },
+    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Plan without the statements',
+        command: '{bin} migration plan --from @empty',
+      },
+    ]);
   });
 
   it('offers the refs that are in the graph for a contract no ref names', () => {

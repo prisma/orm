@@ -236,7 +236,7 @@ describe('migration plan', () => {
       {
         kind: 'run-command',
         label: 'Bring the development database and the db ref to the emitted contract',
-        command: 'prisma-test db update',
+        command: 'prisma-test db update --advance-ref db',
       },
       {
         kind: 'run-command',
@@ -266,7 +266,30 @@ describe('migration plan', () => {
     expect(run.presented?.presentation.next?.at(-1)).toEqual({
       kind: 'run-command',
       label: "Bring the development database and the db ref to the migration's contract",
-      command: 'prisma-test db update --to production',
+      command: 'prisma-test db update --to production --advance-ref db',
+    });
+  });
+
+  it('says to run db update next when the plan changes nothing and the db ref is still outside the migration graph', async () => {
+    const project = await upToDateProject();
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: 'f'.repeat(64) });
+
+    const run = await harness(project, {
+      overrides: { db: { connection: 'postgres://localhost/app' } },
+    }).run(['migration', 'plan', '--from', '20260101T0000_initial'], {
+      cwd: project.dir,
+      isTty: { stdout: true },
+    });
+
+    expect({ exitCode: run.exitCode, next: run.presented?.presentation.next }).toEqual({
+      exitCode: 0,
+      next: [
+        {
+          kind: 'run-command',
+          label: 'Bring the development database and the db ref to the emitted contract',
+          command: 'prisma-test db update --advance-ref db',
+        },
+      ],
     });
   });
 

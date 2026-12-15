@@ -711,7 +711,7 @@ async function executeMigrationPlanCommandInner(
     rerunTo: options.to,
     rerunFlags: [
       ...(options.statementArgs ?? (options.statements ?? []).map(statementFlag)),
-      ...(options.name === undefined ? [] : ['--name', shellQuoted(options.name)]),
+      ...(options.name === undefined ? [] : [`--name=${shellQuoted(options.name)}`]),
     ],
   });
 

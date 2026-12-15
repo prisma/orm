@@ -436,7 +436,7 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
   }
   const contracts = { fromContract, contract };
   const placesOf = storedPlacesOf(contract);
-  const holdsDocuments = (place: StoredPlace) =>
+  const holdsDocuments = (place: { readonly collection: string }) =>
     input.schema.collection(place.collection) !== undefined &&
     collectionControlPolicy(contract, place.collection) === 'managed';
   const fills: StoredKeyFill[] = [];
@@ -448,7 +448,10 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
         : undefined;
     if (each.statement === undefined && temporary === undefined) {
       const places = each.isNew ? placesOf(each.type) : undefined;
-      if (places?.ok === true && places.value.some(holdsDocuments)) {
+      const stored =
+        places !== undefined &&
+        (places.ok ? places.value.some(holdsDocuments) : holdsDocuments(places.failure));
+      if (stored) {
         warnings.push(
           requiredFieldNotFilledWarning(statementText(each, contract), 'noTemporaryValue'),
         );

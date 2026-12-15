@@ -68,7 +68,7 @@ export function requiredFieldNotFilledWarning(
   return {
     kind: 'requiredFieldNotFilled',
     summary: `New required field "${field}" gets no value in the existing documents`,
-    why: `${NOT_FILLED_REASONS[reason]} The documents already in the collection will not have the field, so applying the migration stops if there are any. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+    why: `${NOT_FILLED_REASONS[reason]} The documents already in the collection will not have the field, so applying the migration stops if any of them fail the new validator. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
   };
 }
 

@@ -435,8 +435,8 @@ withTempDir(({ createTempDir }) => {
             const refused = await refusedPlan(ctx, intermediate, ['--name', 'phone']);
             expect(refused.commands).toHaveLength(2);
             const [plan = '', update = ''] = refused.commands;
-            expect(plan).toMatch(new RegExp(`migration plan --from ${initDir} --name phone$`));
-            expect(update).toMatch(/db update$/);
+            expect(plan).toMatch(new RegExp(`migration plan --from ${initDir} --name=phone$`));
+            expect(update).toMatch(/db update --advance-ref db$/);
             expect(refused.labels).toEqual([
               'Plan a migration to the emitted contract',
               'Then bring the development database and the db ref to the emitted contract',
@@ -506,7 +506,7 @@ withTempDir(({ createTempDir }) => {
             ]);
             expect(catchUp).toMatch(new RegExp(`migration plan --from ${initDir} --to staging$`));
             expect(again).toMatch(
-              /migration plan --from staging --delete User\.name --name phone$/,
+              /migration plan --from staging --delete User\.name --name=phone$/,
             );
 
             const caughtUp = await planMigrationAndSelfEmit(ctx, [

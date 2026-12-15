@@ -44,7 +44,6 @@ import { shellQuoted, statementFlag } from '../control-api/statements/statement-
 import type { StatementText } from '../control-api/statements/statement-text';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import {
-  advisesDbFlag,
   type CliInvocation,
   CONTRACT_PLACEHOLDER,
   cliCommand,
@@ -584,11 +583,15 @@ export function errorContractNotInGraph(
 ): ActionableCliError {
   const invocation = options?.invocation;
   const rerun = options?.rerun ?? { command: 'migration plan', flags: [] };
-  const reachableRefs = refsInGraph(space).map(({ name }) => name);
-  const ends = historyEndDirectories(space.graph);
+  const inGraph = refsInGraph(space);
+  const reachableRefs = inGraph.map(({ name }) => name);
+  const starts = [
+    ...new Set(inGraph.map(({ name, hash: at }) => (at === EMPTY_CONTRACT_HASH ? '@empty' : name))),
+  ];
+  const ends = historyEndDirectories(space);
   const advice =
     refName === undefined
-      ? contractNotInGraphAdvice(reachableRefs, ends, invocation, rerun)
+      ? contractNotInGraphAdvice(starts, ends, invocation, rerun)
       : refName === 'db'
         ? dbRefNotInGraphAdvice(space, hash, invocation, rerun)
         : refNotInGraphAdvice(space, refName, invocation, rerun);
@@ -705,7 +708,7 @@ function dbRefNotInGraphAdvice(
     rerun.command === 'migration plan'
       ? printedStarts(plans, invocation, rerun.flags)
       : {
-          starts: historyEndDirectories(space.graph).map((end) => ({
+          starts: historyEndDirectories(space).map((end) => ({
             end,
             command: cliCommand(invocation, 'migration new', [
               '--from',
@@ -717,11 +720,7 @@ function dbRefNotInGraphAdvice(
         };
   if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, rerun.flags);
   const verb = rerun.command === 'migration plan' ? 'Plan' : 'Write';
-  const dbUpdate = cliCommand(
-    invocation,
-    'db update',
-    advisesDbFlag(invocation) ? ['--advance-ref', 'db'] : [],
-  );
+  const dbUpdate = cliCommand(invocation, 'db update', ['--advance-ref', 'db']);
   const updateAfter = space.emittedHash !== hash;
   return {
     fix: `${verb} a migration to the emitted contract ${endsText(starts)}.${
@@ -758,10 +757,10 @@ function rerunFrom(
 }
 
 /**
- * A ref other than `db` outside the graph stands for a database at its contract, so the migration
- * that reaches it is what that database needs: a plan from an end of the history to the ref, then
- * the command that refused, run again with all its flags, where the user's changes and its
- * `--name` land.
+ * A ref other than `db` outside the graph names the contract its environment's deploy migrates to
+ * next, so a plan from an end of the history to the ref records that contract in the graph, where
+ * the deploy can find a path to it; then the command that refused, run again with all its flags,
+ * where the user's changes and its `--name` land.
  */
 function refNotInGraphAdvice(
   space: PlanSpace,
@@ -784,14 +783,14 @@ function refNotInGraphAdvice(
 
 /** A contract the user named by hash outside the graph: the same command from a ref in the graph, or failing those from an end of the history. */
 function contractNotInGraphAdvice(
-  reachableRefs: readonly string[],
+  refStarts: readonly string[],
   ends: readonly string[],
   invocation: CliInvocation | undefined,
   rerun: OriginRerun,
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
   const to: MigrationPlanArguments['to'] =
     rerun.to === undefined ? { kind: 'default' } : { kind: 'reference', reference: rerun.to };
-  const plans = (reachableRefs.length > 0 ? reachableRefs : ends).map((start) => ({
+  const plans = (refStarts.length > 0 ? refStarts : ends).map((start) => ({
     end: start,
     plan: { from: { kind: 'reference', reference: start } as const, to },
   }));

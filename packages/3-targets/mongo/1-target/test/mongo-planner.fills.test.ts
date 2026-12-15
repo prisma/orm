@@ -36,7 +36,7 @@ const origin = users('from', {});
 const live = [schemaCollection('users')];
 
 const NOT_FILLED = (field: string) =>
-  `The documents already in the collection will not have the field, so applying the migration stops if there are any. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`;
+  `The documents already in the collection will not have the field, so applying the migration stops if any of them fail the new validator. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`;
 
 function warnings(result: ReturnType<typeof plan>) {
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));

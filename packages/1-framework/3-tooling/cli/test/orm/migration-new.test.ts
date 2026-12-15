@@ -351,7 +351,7 @@ describe('migration new', () => {
           {
             kind: 'run-command',
             label: 'Write a migration to the emitted contract',
-            command: 'prisma-test migration new --from 20260101T0000_initial --name catch_up',
+            command: 'prisma-test migration new --from 20260101T0000_initial --name=catch_up',
           },
           {
             kind: 'run-command',

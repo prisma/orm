@@ -21,7 +21,6 @@ import { previewBlockHeader } from '../../utils/formatters/migrations';
 import { runCommandAction } from '../../utils/next-actions';
 import { plannerWarningText } from '../../utils/planner-warning-text';
 import {
-  advisesDbFlag,
   type CliInvocation,
   cliCommand,
   cliInvocation,
@@ -243,22 +242,24 @@ function planNextActions(
       ),
     ];
   }
+  const dbUpdate = runCommandAction(
+    to === undefined
+      ? 'Bring the development database and the db ref to the emitted contract'
+      : "Bring the development database and the db ref to the migration's contract",
+    cliCommand(invocation, 'db update', [
+      ...(to === undefined ? [] : ['--to', shellQuoted(to)]),
+      '--advance-ref',
+      'db',
+    ]),
+  );
   const written = writtenDirs(result, migrationsRelative);
   if (written.length === 0) {
-    return [];
+    return result.dbRefOutsideGraph === true ? [dbUpdate] : [];
   }
   return [
     { kind: 'edit-file', label: `Review ${written.join(' and ')}` },
     result.dbRefOutsideGraph === true
-      ? runCommandAction(
-          to === undefined
-            ? 'Bring the development database and the db ref to the emitted contract'
-            : "Bring the development database and the db ref to the migration's contract",
-          cliCommand(invocation, 'db update', [
-            ...(to === undefined ? [] : ['--to', shellQuoted(to)]),
-            ...(advisesDbFlag(invocation) ? ['--advance-ref', 'db'] : []),
-          ]),
-        )
+      ? dbUpdate
       : runCommandAction('Apply the migration', cliCommand(invocation, 'db migrate')),
   ];
 }

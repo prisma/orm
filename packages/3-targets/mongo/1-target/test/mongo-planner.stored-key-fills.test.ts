@@ -221,7 +221,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       {
         kind: 'requiredFieldNotFilled',
         summary: `New required field "${field}" gets no value in the existing documents`,
-        why: `${reason} The documents already in the collection will not have the field, so applying the migration stops if there are any. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+        why: `${reason} The documents already in the collection will not have the field, so applying the migration stops if any of them fail the new validator. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
       },
     ];
     const noTemporaryValue = 'The plan has no temporary value for its type.';
@@ -252,6 +252,38 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
           'Address.code',
           'A unique index covers it, and one temporary value in every document would break the index.',
         ),
+      },
+    ]);
+  });
+
+  it('warns for a new required field with no temporary value in a value object that contains itself', () => {
+    const navigation = (seed: string, item: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+        },
+        { users: {} },
+        { NavItem: { label: STRING, children: voField('NavItem', { many: true }), ...item } },
+      );
+    const result = plan({
+      from: navigation('from', {}),
+      to: navigation('to', { blob: { codecId: 'mongo/binary@1' } }),
+      schema: live,
+    });
+
+    expect(
+      result.kind === 'success'
+        ? (result.warnings ?? []).map(({ kind, summary }) => ({ kind, summary }))
+        : result,
+    ).toEqual([
+      {
+        kind: 'requiredFieldNotFilled',
+        summary: 'New required field "NavItem.blob" gets no value in the existing documents',
       },
     ]);
   });

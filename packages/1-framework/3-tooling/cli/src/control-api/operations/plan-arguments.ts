@@ -15,6 +15,7 @@ import {
   reconstructGraph,
 } from '@internal/migration-tools/migration-graph';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
+import { parseContractRef } from '@internal/migration-tools/ref-resolution';
 import type { Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -144,16 +145,21 @@ function historyEnds(graph: MigrationGraph, hash: string = EMPTY_CONTRACT_HASH):
 
 /**
  * Where the history ends, each end named by the directory of the latest migration that ends there,
- * which a user recognises where a hash says nothing, or `@empty`. Other advice still names ends by
- * hash ({@link historyEnds}); both forms resolve to the same contract.
+ * which a user recognises where a hash says nothing, or `@empty`. A directory whose name resolves to
+ * anything else as a contract reference, such as a ref of the same name, is named by its end's hash.
+ * Other advice still names ends by hash ({@link historyEnds}); both forms resolve to the same
+ * contract.
  */
-export function historyEndDirectories(graph: MigrationGraph): readonly string[] {
+export function historyEndDirectories(space: Pick<PlanSpace, 'graph' | 'refs'>): readonly string[] {
+  const { graph } = space;
   return historyEndsFrom(graph, EMPTY_CONTRACT_HASH).map((end) => {
     if (end === EMPTY_CONTRACT_HASH) return '@empty';
     const [latest] = [...(graph.reverseChain.get(end) ?? [])].sort(
       (a, b) => b.createdAt.localeCompare(a.createdAt) || a.dirName.localeCompare(b.dirName),
     );
-    return latest?.dirName ?? end;
+    if (latest === undefined) return end;
+    const resolved = parseContractRef(latest.dirName, { graph, refs: space.refs });
+    return resolved.ok && resolved.value.hash === end ? latest.dirName : end;
   });
 }
 
@@ -173,13 +179,14 @@ export function refsInGraph(
  * the emitted contract, with the end each starts at. They bring a ref outside the migration graph
  * back into it. For the `db` ref they go to the emitted contract, which `db update` then brings the
  * database and the ref to, so a contract the ref passed through in development never enters the
- * history. Another ref stands for a database that is at its contract, so they go to that ref.
+ * history. Another ref names the contract its environment's deploy migrates to next, so they go to
+ * that ref, recording its contract in the graph so the deploy can find a path to it.
  */
 export function migrationPlansFromHistoryEnds(
   space: PlanSpace,
   end: PlanEnd = { kind: 'emitted' },
 ): ReadonlyArray<{ readonly end: string; readonly plan: MigrationPlanArguments }> {
-  const ends = historyEndDirectories(space.graph);
+  const ends = historyEndDirectories(space);
   if (ends.length === 0) {
     throw new InvariantError('A migration history has no end, not even the empty contract.');
   }

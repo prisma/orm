@@ -167,7 +167,7 @@ export async function executeMigrationNewCommand(
   let fromHash: string | null = null;
   const rerun = {
     command: 'migration new',
-    flags: options.name === undefined ? [] : ['--name', shellQuoted(options.name)],
+    flags: options.name === undefined ? [] : [`--name=${shellQuoted(options.name)}`],
   } as const;
 
   if (options.from !== undefined) {
