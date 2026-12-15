@@ -1588,7 +1588,7 @@ export class CollectionBase<
    * await db.orm.User.all((meta) => meta.annotate(cacheAnnotation({ key: 'users' })));
    * ```
    */
-  all<Self extends HasRow & HasNoUniqueFilter>(
+  all<Self extends HasRow<this[typeof RowType]> & HasNoUniqueFilter>(
     this: Self,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
@@ -1741,7 +1741,7 @@ export class CollectionBase<
    * );
    * ```
    */
-  async first<Self extends HasRow>(
+  async first<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
     filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
     configure?: (meta: MetaBuilder<'read'>) => void,
@@ -1764,7 +1764,7 @@ export class CollectionBase<
     );
   }
 
-  async firstOrThrow<Self extends HasRow>(
+  async firstOrThrow<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
     filter?: WhereInput<TContract, State['nsId'], ModelName, State['variantValue']>,
     configure?: (meta: MetaBuilder<'read'>) => void,
@@ -1944,12 +1944,12 @@ export class CollectionBase<
    *
    * Accepts an optional `configure` callback that receives a `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks and the call sends several statements and a read-back.
    */
-  async create<Self extends HasRow>(
+  async create<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
     data: ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
-  async create<Self extends HasRow>(
+  async create<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
     data: MutationCreateInputWithRelations<TContract, ModelName, State['nsId']>,
     configure?: (meta: MetaBuilder<'write'>) => void,
@@ -2056,7 +2056,7 @@ export class CollectionBase<
    * `MetaBuilder<'write'>` for attaching typed annotations to the
    * call. It may be passed in second position when there are no options.
    */
-  createAll<Self extends HasRow>(
+  createAll<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
     data: readonly ResolvedScalarCreateInput<
       TContract,
@@ -2297,7 +2297,7 @@ export class CollectionBase<
    *
    * Not supported on MTI variants.
    */
-  async upsert<Self extends HasRow>(
+  async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
