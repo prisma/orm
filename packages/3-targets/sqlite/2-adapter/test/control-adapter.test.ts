@@ -438,6 +438,42 @@ describe("SqliteControlAdapter.introspect and Prisma's own tables", () => {
   });
 });
 
+describe('SqliteControlAdapter.introspect and migration tool tables', () => {
+  function contractDeclaringTables(tables: readonly string[]): unknown {
+    return {
+      storage: {
+        namespaces: {
+          main: { entries: { table: Object.fromEntries(tables.map((name) => [name, {}])) } },
+        },
+      },
+    };
+  }
+
+  async function introspectedTables(contract?: unknown): Promise<readonly string[]> {
+    const driver = createMemoryDriver();
+    driver.db.exec('CREATE TABLE "_prisma_migrations" ("id" TEXT PRIMARY KEY)');
+    driver.db.exec('CREATE TABLE "user" ("id" INTEGER PRIMARY KEY)');
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const tables = Object.keys((await adapter.introspect(driver, contract)).tables);
+    await driver.close();
+    return tables;
+  }
+
+  it('leaves out _prisma_migrations when no contract is given', async () => {
+    expect(await introspectedTables()).toEqual(['user']);
+  });
+
+  it('leaves out _prisma_migrations when the contract does not declare it', async () => {
+    expect(await introspectedTables(contractDeclaringTables(['user']))).toEqual(['user']);
+  });
+
+  it('keeps _prisma_migrations when the contract declares a table of that name', async () => {
+    expect(
+      await introspectedTables(contractDeclaringTables(['_prisma_migrations', 'user'])),
+    ).toEqual(['_prisma_migrations', 'user']);
+  });
+});
+
 describe("SqliteControlAdapter's read of the _prisma space's own row", () => {
   it('reads the row through columns whose names differ only in case, as SQLite compares them', async () => {
     const driver = createMemoryDriver();
