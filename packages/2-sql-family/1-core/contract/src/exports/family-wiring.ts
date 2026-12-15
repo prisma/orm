@@ -31,7 +31,6 @@ export { isAuthoredIndexInput, lowerAuthoredIndex } from '../index-naming';
 export type { IndexTypeRegistry } from '../index-types';
 export { indexTypeRegistryOf } from '../index-types';
 export { normalizeSqlDomain } from '../normal-form';
-export { describeRefusedValue } from '../required-capabilities';
 export {
   findSqlDataTypeCollision,
   sameSqlColumnType,

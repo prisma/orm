@@ -15,6 +15,7 @@ export default defineConfig({
     'src/exports/index-naming.ts',
     'src/exports/referential-action-sql.ts',
     'src/exports/required-capabilities.ts',
+    'src/exports/refused-value.ts',
     'src/exports/resolve-storage-table.ts',
     'src/exports/types.ts',
     'src/exports/validators.ts',

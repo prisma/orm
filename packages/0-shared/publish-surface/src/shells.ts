@@ -550,6 +550,8 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'value-set-derivation-hook',
           ],
           unpublished: {
+            'refused-value':
+              'only other packages of the SQL family import it, from code an init entrypoint loads, so it stays off the wide `family-wiring` module',
             'authored-check-naming': 'only other packages of the SQL family import it',
             factories: 'only tests import it',
             'index-type-validation': 'only other packages of the SQL family import it',

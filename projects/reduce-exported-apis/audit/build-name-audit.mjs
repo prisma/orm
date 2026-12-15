@@ -5,7 +5,12 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { APPLICATION_SCOPES } from './documents.mjs';
-import { nameOverrides, siblingSubpaths, wholesaleReexportKeeps } from './name-dispositions.mjs';
+import {
+  nameOverrides,
+  siblingSubpathOfName,
+  siblingSubpaths,
+  wholesaleReexportKeeps,
+} from './name-dispositions.mjs';
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
@@ -338,7 +343,12 @@ function testText(decided, row) {
   if (decided.test === 5) return `5: ${decided.namedBy} names it`;
   const also = decided.alsoTest5 ? '; 5 also holds' : '';
   if (decided.test === 3 && weakKeep(decided)) return `3 (below-GA packages only${also})`;
-  if (decided.decision === 'remove') return mechanismText[shownMechanism(row, decided)];
+  if (decided.decision === 'remove') {
+    const own = siblingSubpathOfName[keyOf(row)];
+    return own !== undefined && decided.mechanism.kind === 'sibling'
+      ? `only other workspace packages of this package use it, so it moves to its workspace package's unpublished \`${own}\` subpath, named for its module`
+      : mechanismText[shownMechanism(row, decided)];
+  }
   return String(decided.test);
 }
 

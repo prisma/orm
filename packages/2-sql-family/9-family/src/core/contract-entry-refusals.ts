@@ -1,4 +1,4 @@
-import { describeRefusedValue } from '@internal/sql-contract/family-wiring';
+import { describeRefusedValue } from '@internal/sql-contract/refused-value';
 import type { RequiredCapabilitiesFix } from '@internal/sql-contract/required-capabilities';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
