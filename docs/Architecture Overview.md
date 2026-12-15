@@ -135,7 +135,7 @@ Quick links to detailed subsystem specifications:
 
 - `migration check` verifies artifact and graph integrity offline; diffing runs against on-disk contract snapshots, never a shadow database
 - Pre- and post-checks and policy checks run at apply time
-- Before applying anything, the runner checks that the database's version provides the contract's `db.` capabilities
+- Before it applies a contract space's migrations, the runner checks that the database's version provides that space's `db.` capabilities. A command first updates the Prisma contract space, so a refusal for the other spaces leaves that update in place ([capabilities reference](reference/capabilities.md#where-each-check-happens))
 
 **Execution**
 
