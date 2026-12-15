@@ -34,6 +34,12 @@ describe('importFromProject', () => {
     });
   });
 
+  it('passes a specifier that starts with a dash to the child as a name, not an option', async () => {
+    await expect(importFromProject(projectDir, '--version')).resolves.toEqual({
+      kind: 'not-installed',
+    });
+  });
+
   it('finds a package installed in a folder above the project, as Node does', async () => {
     writePackage(
       { type: 'module', exports: { './init': './init.mjs' } },

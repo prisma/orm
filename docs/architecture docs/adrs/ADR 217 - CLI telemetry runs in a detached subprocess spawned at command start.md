@@ -4,6 +4,8 @@
 
 Accepted. CLI telemetry subprocess pattern is implemented as described in [`docs/Telemetry.md`](../../Telemetry.md), which is the user-facing reference for the telemetry surface this ADR scopes. This ADR is the engineering-architecture companion to [ADR 216 — CLI telemetry installation ID is a stored random UUID](./ADR%20216%20-%20CLI%20telemetry%20installation%20ID%20is%20a%20stored%20random%20UUID%20not%20a%20system%20fingerprint.md). It does not cover crash/error reporting, which is Phase 2 of the project and is expected to require a different isolation contract (synchronous-flush-before-exit rather than fire-and-forget).
 
+Amended 2026-12-15: Prisma 8 no longer supports Deno ([ADR 222](./ADR%20222%20-%20Version%20support%20policy.md)). Where this ADR names Deno as a runtime the CLI ships to, read Node and Bun. Telemetry still reports `deno` as the runtime when it runs there.
+
 ## At a glance
 
 The CLI parent process forks a detached child via `child_process.fork()` immediately after argument parsing, sends a small payload over IPC, calls `disconnect()` and `unref()`, and proceeds with its real work. The child does all work that requires I/O (system probing, project `package.json` read for TS version, HTTPS POST to the telemetry backend) and exits when finished. The two halves never share an event loop. The parent's exit time is independent of any telemetry operation, including operations that fail or hang.

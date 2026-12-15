@@ -27,7 +27,7 @@ Some floors depart from this principle:
 
 The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on these departures yet. Each of those four must be settled before its package becomes Generally Available. Bun is a separate gap: CI does not run it, and closing it means adding it to CI.
 
-Deno is not supported. Cloudflare acquired Deno on 2026-10-09, and development of the Deno runtime is winding down: press reports give it fixes for about a year at most. A floor for Deno from release 8.0 would commit us, under the rule above, to keep supporting a runtime that will soon get no fixes from its maker. So Prisma 8 declares no Deno floor, CI does not run Deno, and the code has no paths of its own for Deno. Prisma does not refuse to run under Deno; it is untested there.
+Deno is not supported. Cloudflare acquired Deno on 2026-10-09, and development of the Deno runtime is winding down: press reports give it fixes for about a year at most. A floor for Deno from release 8.0 would commit us, under the rule above, to keep supporting a runtime that will soon get no fixes from its maker. So Prisma 8 declares no Deno floor, CI does not run Deno, and the code has no paths of its own for Deno, with one exception: CLI telemetry still reports `deno` as the runtime, so we can see whether anyone runs Prisma there. Prisma does not check for Deno or refuse to run on it, but some commands fail there: `prisma orm init` loads modules through a Node-only child process, which the `deno` binary rejects.
 
 The ratified floor table:
 
