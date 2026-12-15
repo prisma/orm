@@ -4,10 +4,7 @@ import {
 } from '@internal/framework-components/control';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
-import {
-  prismaSpaceRunnerFailureError,
-  withPrismaSpaceBroughtUpToDate,
-} from '../../src/utils/prisma-space-failure';
+import { prismaSpaceRunnerFailureError } from '../../src/utils/prisma-space-failure';
 
 const ownershipCheck =
   'The role that runs this command must have the privileges of the role that owns schema "prisma_contract", because renaming a schema needs them.';
@@ -140,35 +137,5 @@ describe('prismaSpaceRunnerFailureError', () => {
       why: 'permission denied for database',
       fix: 'The database is unchanged. Prisma brings the records it keeps for itself up to date before anything else, and stopped there; correct the cause above and run the command again.',
     });
-  });
-});
-
-describe('withPrismaSpaceBroughtUpToDate', () => {
-  it("says, after the runner's own outcome, that Prisma's records changed before the apply", () => {
-    const failure = migrationRunnerFailure(
-      'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-      'Refused',
-      {
-        why: 'This database runs SQLite 3.31.0. The failed apply changed nothing.',
-        meta: { failingSpace: 'app', databaseUnchanged: true },
-      },
-    );
-
-    const noted = withPrismaSpaceBroughtUpToDate(failure);
-
-    expect({ code: noted.code, message: noted.message, why: noted.why, meta: noted.meta }).toEqual({
-      code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-      message: 'Refused',
-      why: 'This database runs SQLite 3.31.0. The failed apply changed nothing. Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.',
-      meta: { failingSpace: 'app', databaseUnchanged: true },
-    });
-  });
-
-  it('gives that sentence alone to a failure without a why', () => {
-    const failure = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Failed', { meta: {} });
-
-    expect(withPrismaSpaceBroughtUpToDate(failure).why).toBe(
-      'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.',
-    );
   });
 });

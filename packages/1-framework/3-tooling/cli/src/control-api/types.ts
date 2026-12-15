@@ -622,6 +622,8 @@ export interface RunnerFailureFacts {
   readonly rowsFailingCheck?: RowsFailingCheckReport;
   /** The written migration of the failed operation, when the runner named the operation, or the last one applied when the schema check after apply failed. */
   readonly failedMigration?: { readonly spaceId: string; readonly edge: AggregateMigrationEdgeRef };
+  /** The command brought the Prisma space up to date before the apply, so the apply's failure did not leave the database as it was. */
+  readonly prismaSpaceApplied?: true;
 }
 
 /** The existing rows that a check the failed operation adds refuses, as the advice names them. */

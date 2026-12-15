@@ -95,6 +95,11 @@ function sourceWarningsOf(warnings: readonly ContractSourceDiagnostic[]): {
   return ifDefined('sourceWarnings', warnings.length > 0 ? warnings : undefined);
 }
 
+/** Whether bringing the Prisma space up to date applied a migration in this command. */
+function appliedNow(prismaSpace: InstalledContractSpaceApplied | undefined): boolean {
+  return prismaSpace?.outcome === 'applied';
+}
+
 export function createControlClient(options: ControlClientOptions): ControlClient {
   return new ControlClientImpl(options);
 }
@@ -417,7 +422,7 @@ class ControlClientImpl implements ControlClient {
     if (options.mode === 'apply') {
       const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
       if (!prismaSpace.ok) return notOk(prismaSpace.failure);
-      prismaSpaceApplied = prismaSpace.value?.outcome === 'applied';
+      prismaSpaceApplied = appliedNow(prismaSpace.value);
     }
     return executeDbInit({
       driver,
@@ -469,7 +474,7 @@ class ControlClientImpl implements ControlClient {
     if (options.mode === 'apply') {
       const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
       if (!prismaSpace.ok) return notOk(prismaSpace.failure);
-      prismaSpaceApplied = prismaSpace.value?.outcome === 'applied';
+      prismaSpaceApplied = appliedNow(prismaSpace.value);
     }
     return executeDbUpdate({
       driver,
@@ -636,7 +641,7 @@ class ControlClientImpl implements ControlClient {
     if (!prismaSpace.ok) return notOk(prismaSpace.failure);
     return executeMigrate({
       driver,
-      prismaSpaceApplied: prismaSpace.value?.outcome === 'applied',
+      prismaSpaceApplied: appliedNow(prismaSpace.value),
       invocation: options.invocation,
       familyInstance,
       contract,

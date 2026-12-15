@@ -56,7 +56,6 @@ import {
 } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
-import { withPrismaSpaceBroughtUpToDate } from '../../utils/prisma-space-failure';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
@@ -652,15 +651,13 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     ...ifDefined('onProgress', onProgress),
   });
   if (!applied.ok) {
-    const failure =
-      options.prismaSpaceApplied === true
-        ? withPrismaSpaceBroughtUpToDate(applied.failure)
-        : applied.failure;
-    const facts = await withEditsAsWritten(runnerFailureFacts(failure, orderedResolutions));
+    const facts = await withEditsAsWritten(
+      runnerFailureFacts(applied.failure, orderedResolutions, options.prismaSpaceApplied),
+    );
     return notOk(
       action === 'dbInit'
-        ? dbInitRunnerFailureError(failure, facts, options.invocation)
-        : dbUpdateRunnerFailureError(failure, facts, {
+        ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
+        : dbUpdateRunnerFailureError(applied.failure, facts, {
             migrationPlan,
             invocation: options.invocation,
           }),

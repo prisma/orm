@@ -1,8 +1,4 @@
-import {
-  type MigrationRunnerFailure,
-  migrationRunnerFailure,
-} from '@internal/framework-components/control';
-import { ifDefined } from '@internal/utils/defined';
+import type { MigrationRunnerFailure } from '@internal/framework-components/control';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { ActionableCliError, type CliStructuredError } from './cli-errors';
@@ -56,25 +52,4 @@ export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): 
       ...common,
     },
   );
-}
-
-const PRISMA_SPACE_BROUGHT_UP_TO_DATE =
-  'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.';
-
-/**
- * The failure of an apply that came after the command brought the Prisma space up to date, saying so. The runner's own outcome covers only its apply, so on its own it would tell a user whose database was refused that nothing changed.
- */
-export function withPrismaSpaceBroughtUpToDate(
-  failure: MigrationRunnerFailure,
-): MigrationRunnerFailure {
-  const noted = migrationRunnerFailure(failure.code, failure.message, {
-    why:
-      failure.why === undefined
-        ? PRISMA_SPACE_BROUGHT_UP_TO_DATE
-        : `${failure.why} ${PRISMA_SPACE_BROUGHT_UP_TO_DATE}`,
-    meta: failure.meta,
-    ...ifDefined('cause', failure.cause),
-  });
-  if (failure.stack !== undefined) noted.stack = failure.stack;
-  return noted;
 }

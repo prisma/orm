@@ -20,5 +20,6 @@ export function migrateRunnerFailureError(
   return runnerFailureError(
     failure,
     migrateAdvice(failure, facts, failedMigration, invocation, signPermitted),
+    facts.prismaSpaceApplied === true,
   );
 }

@@ -24,4 +24,40 @@ describe('runnerFailureError', () => {
       'Table already exists. The operations that ran before the failure stay applied.',
     ]);
   });
+
+  describe('after the command brought the Prisma space up to date', () => {
+    const SENTENCE =
+      'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.';
+
+    it('says so last, after the space the apply stopped in, and records it in the meta', () => {
+      const error = runnerFailureError(failed('audit'), [], true);
+
+      expect({
+        code: error.code,
+        message: error.message,
+        why: error.why,
+        meta: error.meta,
+      }).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: 'Operation table.audit failed',
+        why: `Table already exists. The operations that ran before the failure stay applied. The apply stopped in contract space "audit". ${SENTENCE}`,
+        meta: { failingSpace: 'audit', prismaSpaceApplied: true },
+      });
+    });
+
+    it("ends the runner's why with a full stop before it, and stands alone without one", () => {
+      const unpunctuated = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Failed', {
+        why: 'The failed apply changed nothing',
+        meta: { failingSpace: 'app' },
+      });
+      const withoutWhy = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Failed', {
+        meta: {},
+      });
+
+      expect([
+        runnerFailureError(unpunctuated, [], true).why,
+        runnerFailureError(withoutWhy, [], true).why,
+      ]).toEqual([`The failed apply changed nothing. ${SENTENCE}`, SENTENCE]);
+    });
+  });
 });
