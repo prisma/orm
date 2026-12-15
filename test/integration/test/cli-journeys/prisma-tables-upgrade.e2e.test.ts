@@ -653,7 +653,7 @@ withTempDir(({ createTempDir }) => {
           objects: output.includes(
             'In this database, those objects are table prisma.users and view prisma.emails.',
           ),
-          upgradeFraming: output.includes('could not be brought up to date'),
+          upgradeFraming: output.includes('could not be updated'),
           schemas: await schemas(db.connectionString),
           tables: (
             await sql(
