@@ -660,18 +660,21 @@ describe('errorContractNotInGraph', () => {
         },
       }).nextActions?.[0]?.command;
     const long = 'r'.repeat(70);
+    const endsLikeCatchUp = `${'r'.repeat(55)}-catch-up`;
     expect([
       catchUp('staging', undefined),
       catchUp('staging', 'Staging'),
       catchUp('migration', undefined),
       catchUp('staging', 'staging', 'migration new'),
       catchUp(long, `${long}x`),
+      catchUp(endsLikeCatchUp, endsLikeCatchUp),
     ]).toEqual([
       '{bin} migration plan --from second --to staging --name=staging',
       '{bin} migration plan --from second --to staging --name=staging_catch_up',
       '{bin} migration plan --from second --to migration --name=migration_catch_up',
       '{bin} migration plan --from second --to staging --name=staging_catch_up',
       `{bin} migration plan --from second --to ${long} --name=${'r'.repeat(55)}_catch_up`,
+      `{bin} migration plan --from second --to ${endsLikeCatchUp} --name=${'r'.repeat(53)}_catch_up_2`,
     ]);
   });
 

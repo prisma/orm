@@ -752,12 +752,16 @@ function dbRefNotInGraphAdvice(
  */
 function catchUpName(refName: string, rerunName: string | undefined): string {
   const refSlug = migrationSlug(refName);
-  if (refSlug === undefined || refSlug !== migrationSlug(rerunName ?? 'migration')) return refName;
+  const rerunSlug = migrationSlug(rerunName ?? 'migration');
+  if (refSlug === undefined || refSlug !== rerunSlug) return refName;
   const longest = migrationSlug('x'.repeat(256))?.length ?? refSlug.length;
-  return `${refSlug.slice(0, longest - CATCH_UP_SUFFIX.length)}${CATCH_UP_SUFFIX}`;
+  const candidates = CATCH_UP_SUFFIXES.map(
+    (suffix) => `${refSlug.slice(0, longest - suffix.length)}${suffix}`,
+  );
+  return candidates.find((candidate) => candidate !== rerunSlug) ?? refName;
 }
 
-const CATCH_UP_SUFFIX = '_catch_up';
+const CATCH_UP_SUFFIXES = ['_catch_up', '_catch_up_2'];
 
 /** The part of a migration's directory name `name` gives, or undefined when it gives none. */
 function migrationSlug(name: string): string | undefined {
