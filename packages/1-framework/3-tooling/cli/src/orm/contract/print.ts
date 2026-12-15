@@ -7,11 +7,11 @@ import {
 } from '@internal/config-loader';
 import { getEmittedArtifactPaths } from '@internal/emitter';
 import type { CliStructuredError } from '@internal/errors/control';
-import type { PslSourceSettings } from '@internal/framework-components/control';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
+import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
-import type { NextAction } from '@prisma/cli-engine/protocol';
+import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { relative, resolve } from 'pathe';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
@@ -26,22 +26,12 @@ import { publishTextArtifact } from '../../utils/publish-text-artifact';
 import { defineOrmCommand } from '../define-command';
 import { baseDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
+import { type ContractPrintOutput, outputFileOverwrittenDiagnostic } from '../output/contract';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { targetOf } from '../output/shapes';
 import { filePathKey } from './paths';
 
-interface PrintDocument {
-  readonly ok: true;
-  readonly summary: string;
-  readonly target: { readonly familyId: string; readonly id: string };
-  /** The file the PSL was written to, or the PSL itself when no --output was given. */
-  readonly psl: { readonly path: string } | { readonly text: string };
-  readonly source: readonly string[];
-  /**
-   * What a PSL file cannot carry. The config sets each on the PSL source, or
-   * the emitted contract loses it.
-   */
-  readonly sourceSettings: PslSourceSettings;
-  readonly timings: { readonly total: number };
-}
+type PrintDocument = ContractPrintOutput;
 
 /**
  * What the next step tells the user to put in the config. Every path is
@@ -107,10 +97,10 @@ function printPresentations(
   configSwitch: ConfigSwitch | undefined,
 ): Presentations {
   return {
-    stdout: () => ('text' in document.psl ? linesOf(document.psl.text) : []),
+    stdout: () => (document.psl.text === undefined ? [] : linesOf(document.psl.text)),
     next: () => switchToPrintedActions(document, configSwitch),
     human: (): readonly Block[] =>
-      'path' in document.psl
+      document.psl.path !== undefined
         ? [
             {
               kind: 'summary',
@@ -123,7 +113,7 @@ function printPresentations(
           ]
         : [
             { kind: 'summary', status: 'ok', text: [{ text: 'Contract printed as Prisma 8 PSL' }] },
-            { kind: 'drawing', lines: linesOf(document.psl.text) },
+            { kind: 'drawing', lines: linesOf(document.psl.text ?? '') },
           ],
     json: () => document,
   };
@@ -277,6 +267,7 @@ export function createContractPrintCommand({ printPsl }: ContractPrintCommandDep
         'contract print --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('contract print'),
     args: {
       flags: {
         output: flag.string({
@@ -287,7 +278,6 @@ export function createContractPrintCommand({ printPsl }: ContractPrintCommandDep
     },
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
-      const startedAt = Date.now();
       const contractConfig = ctx.config.contract;
       if (contractConfig?.source === undefined) {
         return notOk(
@@ -343,16 +333,12 @@ export function createContractPrintCommand({ printPsl }: ContractPrintCommandDep
       }
       ctx.signal.throwIfAborted();
 
-      const diagnostics = printed.sourceWarnings.flatMap(
+      const diagnostics: Diagnostic[] = printed.sourceWarnings.flatMap(
         (warning) => sourceWarningDiagnostic(warning, ctx.cwd) ?? [],
       );
       if (outputPath !== undefined) {
         if (existsSync(outputPath)) {
-          ctx.report({
-            kind: 'message',
-            severity: 'warn',
-            text: `Overwriting existing file: ${relative(ctx.cwd, outputPath)}`,
-          });
+          diagnostics.push(outputFileOverwrittenDiagnostic(relative(ctx.cwd, outputPath)));
         }
         await publishTextArtifact({
           path: outputPath,
@@ -363,24 +349,27 @@ export function createContractPrintCommand({ printPsl }: ContractPrintCommandDep
 
       const { defaultControlPolicy } = printed.sourceSettings;
       if (defaultControlPolicy !== undefined) {
-        ctx.report({
-          kind: 'message',
+        diagnostics.push({
+          code: 'CONTRACT.DEFAULT_CONTROL_POLICY_NOT_IN_PSL',
           severity: 'warn',
-          text: defaultControlPolicyWarning(defaultControlPolicy),
+          summary: `A PSL file cannot carry the contract's default control policy '${defaultControlPolicy}'`,
+          why: defaultControlPolicyWarning(defaultControlPolicy),
+          nextActions: [],
+          meta: { defaultControlPolicy },
         });
       }
 
       const document: PrintDocument = {
-        ok: true,
-        summary: 'Contract printed successfully',
-        target: { familyId: ctx.config.family.familyId, id: ctx.config.target.targetId },
+        target: targetOf({
+          familyId: ctx.config.family.familyId,
+          targetId: ctx.config.target.targetId,
+        }),
         psl:
           outputPath === undefined
             ? { text: printed.psl }
             : { path: relative(ctx.cwd, outputPath) },
         source: sourcePaths,
-        sourceSettings: printed.sourceSettings,
-        timings: { total: Date.now() - startedAt },
+        sourceSettings: { ...ifDefined('defaultControlPolicy', defaultControlPolicy) },
       };
 
       return ok(

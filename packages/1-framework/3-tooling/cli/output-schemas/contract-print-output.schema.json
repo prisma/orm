@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma contract print --json",
+  "type": "object",
+  "properties": {
+    "psl": {
+      "type": "object",
+      "description": "The file the PSL was written to (`path`, with --output), or the PSL itself (`text`)",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sourceSettings": {
+      "type": "object",
+      "properties": {
+        "defaultControlPolicy": {
+          "type": "string",
+          "description": "An open set: a later release may add values. Known values: managed, tolerated, external, observed"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": ["familyId", "id"]
+    }
+  },
+  "required": ["psl", "source", "sourceSettings", "target"]
+}

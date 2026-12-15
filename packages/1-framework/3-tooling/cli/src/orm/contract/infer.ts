@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { ormConfigSection } from '@internal/config-loader';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
-import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -19,17 +18,13 @@ import { publishTextArtifact } from '../../utils/publish-text-artifact';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import { type ContractInferOutput, outputFileOverwrittenDiagnostic } from '../output/contract';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
 import { inferredContractPathFor } from './paths';
 
-interface InferDocument {
-  readonly ok: true;
-  readonly summary: string;
-  readonly target: { readonly familyId: string; readonly id: string };
-  readonly psl: { readonly path: string };
-  readonly meta: { readonly dbUrl?: string };
-  readonly timings: { readonly total: number };
-}
+type InferDocument = ContractInferOutput;
 
 function inferPresentations(inputs: {
   readonly document: InferDocument;
@@ -88,6 +83,7 @@ export function createContractInferCommand({
         'contract infer --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('contract infer'),
     args: {
       flags: {
         db: dbFlag,
@@ -99,7 +95,6 @@ export function createContractInferCommand({
     },
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
-      const startedAt = Date.now();
       const dbConnection = args.flags.db ?? ctx.config.db?.connection;
       if (dbConnection === undefined) {
         return notOk(
@@ -177,13 +172,9 @@ export function createContractInferCommand({
         output: args.flags.output,
       });
       const displayPath = relative(ctx.cwd, outputPath);
-      if (existsSync(outputPath)) {
-        ctx.report({
-          kind: 'message',
-          severity: 'warn',
-          text: `Overwriting existing file: ${displayPath}`,
-        });
-      }
+      const diagnostics = existsSync(outputPath)
+        ? [outputFileOverwrittenDiagnostic(displayPath)]
+        : [];
       await publishTextArtifact({
         path: outputPath,
         content: pslContent,
@@ -193,15 +184,16 @@ export function createContractInferCommand({
       const database =
         typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined;
       const document: InferDocument = {
-        ok: true,
-        summary: 'Contract inferred successfully',
-        target: { familyId: ctx.config.family.familyId, id: ctx.config.target.targetId },
+        target: targetOf({
+          familyId: ctx.config.family.familyId,
+          targetId: ctx.config.target.targetId,
+        }),
         psl: { path: displayPath },
-        meta: { ...ifDefined('dbUrl', database) },
-        timings: { total: Date.now() - startedAt },
       };
 
-      return ok(ctx.present({ data: document }, inferPresentations({ document, database })));
+      return ok(
+        ctx.present({ data: document, diagnostics }, inferPresentations({ document, database })),
+      );
     },
   });
 }

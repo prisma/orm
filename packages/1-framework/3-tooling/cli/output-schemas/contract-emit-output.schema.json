@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma contract emit --json",
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "object",
+      "properties": {
+        "dts": {
+          "type": "string"
+        },
+        "json": {
+          "type": "string"
+        }
+      },
+      "required": ["dts", "json"]
+    },
+    "pinnedFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["path", "spaceId"]
+      }
+    },
+    "profileHash": {
+      "type": "string"
+    },
+    "storageHash": {
+      "type": "string"
+    },
+    "executionHash": {
+      "type": "string"
+    },
+    "rewrittenSnapshot": {
+      "type": "object",
+      "properties": {
+        "dir": {
+          "type": "string"
+        },
+        "previousProfileHash": {
+          "type": "string"
+        },
+        "profileHash": {
+          "type": "string"
+        }
+      },
+      "required": ["dir", "previousProfileHash", "profileHash"]
+    }
+  },
+  "required": ["files", "pinnedFiles", "profileHash", "storageHash"]
+}

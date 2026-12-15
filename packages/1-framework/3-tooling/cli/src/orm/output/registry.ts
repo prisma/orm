@@ -1,4 +1,10 @@
 import type { Type } from 'arktype';
+import {
+  contractEmitOutput,
+  contractFormatOutput,
+  contractInferOutput,
+  contractPrintOutput,
+} from './contract';
 import { dbInitOutput, dbMigrateOutput, dbUpdateOutput } from './db';
 import { dbSchemaOutput, dbSignOutput, dbVerifyOutput } from './db-check';
 import {
@@ -13,6 +19,10 @@ import { migrationRefListOutput } from './ref';
 
 /** Every result command's result type, by the command's path. The schema files are written from these. */
 export const ormOutputTypes: Readonly<Record<string, Type>> = {
+  'contract emit': contractEmitOutput,
+  'contract format': contractFormatOutput,
+  'contract infer': contractInferOutput,
+  'contract print': contractPrintOutput,
   'db init': dbInitOutput,
   'db migrate': dbMigrateOutput,
   'db schema': dbSchemaOutput,
