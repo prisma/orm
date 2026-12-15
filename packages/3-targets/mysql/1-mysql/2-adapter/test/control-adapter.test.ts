@@ -51,11 +51,7 @@ describe('MysqlControlAdapter', () => {
     const expected = {
       storageHash: 'sha256:core',
       profileHash: 'sha256:profile',
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: new Date('2024-01-02T03:04:05.678Z'),
-      appTag: null,
-      meta: {},
       invariants: ['b', 'a'],
     };
     expect(await adapter.readSignature(driver, 'app')).toEqual(expected);

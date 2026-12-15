@@ -2063,11 +2063,7 @@ describe('PostgresControlAdapter', () => {
       await expect(adapter.readSignature(driver, 'app')).resolves.toEqual({
         storageHash: 'abc',
         profileHash: 'def',
-        contractJson: null,
-        canonicalVersion: null,
         updatedAt: new Date('2024-01-01T00:00:00Z'),
-        appTag: null,
-        meta: {},
         invariants: ['inv-a'],
       });
     });
@@ -2249,6 +2245,13 @@ describe('PostgresControlAdapter', () => {
       };
     }
 
+    const SIGNATURE_RECORD = {
+      storageHash: 'abc',
+      profileHash: 'def',
+      updatedAt: expect.any(Date),
+      invariants: [],
+    };
+
     function driverReturning(rows: ReadonlyArray<Record<string, unknown>>) {
       const statements: string[] = [];
       const driver: SqlControlDriverInstance<'postgres'> = {
@@ -2279,8 +2282,8 @@ describe('PostgresControlAdapter', () => {
 
       const record = await adapter.readSignature(driver, 'app');
 
-      expect({ meta: record?.meta, statements }).toEqual({
-        meta: {},
+      expect({ record, statements }).toEqual({
+        record: SIGNATURE_RECORD,
         statements: [expect.any(String), expect.not.stringContaining('config')],
       });
     });
@@ -2291,10 +2294,10 @@ describe('PostgresControlAdapter', () => {
       const signatures = await adapter.readAllSignatures(driver);
 
       expect({
-        app: signatures.get('app')?.meta,
-        ext: signatures.get('ext')?.meta,
+        app: signatures.get('app'),
+        ext: signatures.get('ext'),
         reads: statements.filter((sql) => sql.includes('config')),
-      }).toEqual({ app: {}, ext: {}, reads: [] });
+      }).toEqual({ app: SIGNATURE_RECORD, ext: SIGNATURE_RECORD, reads: [] });
     });
   });
 

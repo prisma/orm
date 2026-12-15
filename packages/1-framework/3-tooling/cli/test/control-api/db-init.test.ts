@@ -12,7 +12,7 @@ import {
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -73,7 +73,7 @@ describe('executeDbInit', () => {
         familyInstance: {
           ...createMockFamilyInstance(),
           readAllSignatures: async () => new Map([[space, signature]]),
-          readDatabaseConfig: async () => configOfAppSignature(new Map([[space, signature]])),
+          readDatabaseConfig: async () => databaseConfig(),
           signatureLocation: 'prisma.signatures',
         } as unknown as ControlFamilyInstance<'sql', unknown>,
         contract: dummyContract,

@@ -80,11 +80,7 @@ function createStubAdapter(codecs: ReadonlyArray<Codec<string>>) {
           record: {
             storageHash: 'stale',
             profileHash: 'test',
-            contractJson: null,
-            canonicalVersion: 1,
             updatedAt: new Date('2026-01-01T00:00:00Z'),
-            appTag: null,
-            meta: {},
             invariants: [],
           },
         }) as const,

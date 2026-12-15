@@ -6,7 +6,7 @@ The design is in [design.md](design.md), with what building it has changed in [a
 
 **Done means.** A database created by the last release candidate is brought to the new tables with no manual step, shown by a test against a real PostgreSQL database. A fresh database gets the new names. No "marker" remains where a user or a tool can see it. Each other target is done or has a ticket that stands alone. Prisma Studio reads the new names.
 
-Eight slices, one pull request each, in this order. PostgreSQL comes first because it is the only target that is generally available at `8.0.0`.
+Ten slices, one pull request each, in this order. PostgreSQL comes first because it is the only target that is generally available at `8.0.0`.
 
 | Slice | State |
 | --- | --- |
@@ -16,9 +16,10 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 | 4. Rename the concept from "marker" to "signature" | Merged in [prisma/orm#31297](https://github.com/prisma/orm/pull/31297). Spec: [slices/4-signature-rename/spec.md](slices/4-signature-rename/spec.md) |
 | 5. SQLite, MySQL, MariaDB and MongoDB | SQLite merged in [prisma/orm#31317](https://github.com/prisma/orm/pull/31317). MySQL and MariaDB merged in [prisma/orm#31321](https://github.com/prisma/orm/pull/31321). Introspection on SQLite, MySQL and MariaDB leaves out Prisma 7's `_prisma_migrations`, as on PostgreSQL: merged in [prisma/orm#31424](https://github.com/prisma/orm/pull/31424). MongoDB merged in [prisma/orm#31429](https://github.com/prisma/orm/pull/31429), which also renames `CONTRACT.PRISMA_SPACE_BEHIND` to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload, with its plan in [slices/5-other-targets/mongodb-plan.md](slices/5-other-targets/mongodb-plan.md). Spec: [slices/5-other-targets/spec.md](slices/5-other-targets/spec.md) |
 | 6. Prisma Studio reads the new names | Done: [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`, released in Studio 0.37.0. Console (`prisma/pdp-control-plane`) still moves to that release |
-| 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
+| 7. Storing contracts becomes a feature every target can provide, with a setting | Designing with the operator |
 | 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
-| 9. Remove the contract signature fields no target uses | Not started. Starts once slice 5's MongoDB pull request has merged |
+| 9. Remove the contract signature fields no target uses | Merged in [prisma/orm#31434](https://github.com/prisma/orm/pull/31434). `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
+| 10. Studio and the Console explain a database that stores no contracts | Not started. Starts once slice 7 has defined the setting |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename
 
@@ -79,7 +80,7 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 - Resolved in [prisma/orm#31429](https://github.com/prisma/orm/pull/31429): the `--json` payload of `CONTRACT.PRISMA_SPACE_BEHIND` had `situation: 'releaseCandidateSchema'`, a word for PostgreSQL's schema rename. The code is renamed `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` and its payload carries only `spaceId`, with no `situation`: every case is handled by running the project's usual command. MySQL and MongoDB no longer tell a migration of the Prisma contract space that stopped part way from one not yet run, as no other contract space does, and on MySQL a role that may not read `prisma_signatures` gets `CONTRACT.SIGNATURE_READ_FAILED`.
 - On MySQL and MariaDB, a later release that adds a column to `prisma_config` or `prisma_ledger` must first make the runner write the Prisma space's row after each migration of that space. Otherwise a run that stops after the new column is added cannot be rerun: the first migration runs again and refuses Prisma's own table, since only `prisma_signatures` may have columns it does not know. ADR 339 states this under "No table vouches for another", and a test of the MySQL target's space (`prisma-tables-space.test.ts`) fails while any migration after the first names either table. When that change is made, remove that test and add a live test that adds a column to `prisma_ledger`, deletes the `_prisma` row and applies the space again.
 - The check that refuses a contract declaring one of Prisma's table names now exists three times: PostgreSQL's `reserved-schemas.ts`, and `reserved-tables.ts` with the runner's `ensureNoSpaceDeclaresReservedTable` on SQLite and on MySQL. Move it into the SQL family, with each target passing its names.
-- With MongoDB moved, no target writes or reads the fields `contractJson`, `canonicalVersion`, `appTag` and `meta` of the framework's `ContractSignatureRecord`, MongoDB's adapter fills them with empty values, and the framework's `DATABASE_POLICIES_META_KEY` is used only by the CLI test helper `packages/1-framework/3-tooling/cli/test/helpers/database-config.ts`, which still models policies kept on the application signature, a storage no target has. These are published framework types, fixed at `8.0.0`, so they are removed before it, in slice 9.
+- Resolved in slice 9: once MongoDB moved, no target wrote or read the fields `contractJson`, `canonicalVersion`, `appTag` and `meta` of the framework's `ContractSignatureRecord`, and only a CLI test helper used `DATABASE_POLICIES_META_KEY`. Slice 9 removed the four fields and the key, stopped MongoDB's adapter filling the fields, and changed the helper to keep the policies in the database's config, before `8.0.0` fixes the published framework types.
 
 ## Slice 6. Prisma Studio reads the new names
 
@@ -87,9 +88,18 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 
 **Also.** Console (`prisma/pdp-control-plane`) reads the same tables through Studio's `readRecordedSchema` (`packages/interactors/src/database/getRecordedDatabaseSchema.ts`), so it needs the Studio release that contains this change before that ORM release ships. The upgrade instructions' line about updating Studio names the Studio version once it is published.
 
-## Slice 7. Decide whether PostgreSQL's contract table becomes a documented feature
+## Slice 7. Storing contracts becomes a feature every target can provide, with a setting
 
-**Outcome.** A recommendation to the operator, with evidence: who reads the table (Studio does; nothing in this repository), what it costs in a database with many migrations, and what a framework interface and a setting that controls storage would look like. Until then the table stays an undocumented PostgreSQL feature inside the `_prisma` schema.
+On PostgreSQL, the Prisma contract space has a table, `prisma.contract`, that keeps each contract a migration reaches, keyed by its hash. Every migration that `db migrate`, `db init` or `db update` applies writes its destination contract there, and nothing turns that off. Prisma Studio's Migrations view joins it to the ledger to show the schema before and after each migration, and the Console's recorded-schema page, its compare-with-main view and its MCP schema tool read it through Studio's `readRecordedSchema`. No CLI command reads it. A row is a whole contract, about 2–3.5 KB per model, and nothing deletes rows.
+
+**Decided with the operator so far** (open to challenge on evidence):
+
+- Storing contracts becomes a first-class feature: an interface the framework defines and any target can provide, with no case in the framework for PostgreSQL or Prisma Postgres. Studio and other tools read through it.
+- A setting in `prisma.config.ts` controls it, not the database config: storing contracts is not a rule the database enforces on every tool, and a database may hold rows from before the setting changed either way, so readers handle a missing contract regardless.
+- The setting is on by default, so today's behaviour is unchanged; a team whose contracts are too large turns it off.
+- The setting controls only whether commands write contracts. The table, or collection, exists on every target that provides the feature, whatever the setting, as part of the Prisma contract space's contract.
+
+**Still to decide:** the interface's shape, and whether it replaces the published `destinationContractJson` argument the runner passes to `writeLedgerEntry` (if so, that part lands before `8.0.0`); what a target without the feature does with the setting on, given the default; the setting's name. The other targets are not generally available, so providing the feature on them can follow in any 8.x release.
 
 ## A step for the 8.0 rollout: squash the Prisma space's migrations
 
@@ -107,6 +117,7 @@ Supabase's [Prisma guide](https://supabase.com/docs/guides/database/prisma) has 
 
 GA plan stream 6 row 18, given to this project on 2026-11-29 because it touches the same migration and apply-order code. Today an extension pack declares its PostgreSQL extension in the `unbound` namespace and the planner installs it with `CREATE EXTENSION IF NOT EXISTS "<name>"` and no schema (ADR 321), so PostgreSQL puts it in whatever the connection's current schema is. The sketch: the pack keeps declaring its extension in `unbound`, as a requirement checked against the search path; a project that wants to place it also declares it in its own contract, in a named namespace, and then the project's migration installs it `WITH SCHEMA` that namespace while the pack's only checks it is reachable. A pack's migrations run before the application's, so either the pack's migration steps or the apply order has to change, and both are fixed once `8.0.0` ships. Start, once prisma/orm#31242 is ready for review, by checking the sketch against the planner and the apply order, then settle the design with the operator before building.
 
+
 ## Slice 9. Remove the contract signature fields no target uses
 
 Once MongoDB keeps its records in Prisma's collections, no target writes or reads `contractJson`, `canonicalVersion`, `appTag` or `meta` of the framework's `ContractSignatureRecord`, and nothing but a CLI test helper uses `DATABASE_POLICIES_META_KEY`. These are published framework types, fixed at `8.0.0`: if they ship, extension authors see fields that mean nothing for all of Prisma 8, and removing them later is a breaking change. So they are removed before `8.0.0`.
@@ -115,3 +126,7 @@ Once MongoDB keeps its records in Prisma's collections, no target writes or read
 - Stop MongoDB's adapter filling the fields with empty values.
 - Change the CLI test helper `packages/1-framework/3-tooling/cli/test/helpers/database-config.ts`, which models policies kept on the application signature, to model them where every target keeps them: the database's configuration.
 - Record the removals in `api-breaks.json` and in upgrade instructions for extension authors.
+
+## Slice 10. Studio and the Console explain a database that stores no contracts
+
+Studio (`prisma/studio`) and the Console (`prisma/pdp-control-plane`) are part of this project's work. Once slice 7's setting exists, a database may have migrations with no stored contract because the project turned storing off. Studio's Migrations view then tells the user to upgrade Prisma, and the Console's recorded-schema page and MCP tool say "Update Prisma 8 and apply a migration to record it". Neither helps. Change both to say that the project does not store contracts and how to turn it on, read contracts through slice 7's interface rather than PostgreSQL's table directly where they can, and remove the remaining "Prisma Next" wording from Studio.
