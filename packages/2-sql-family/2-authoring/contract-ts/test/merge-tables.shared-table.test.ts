@@ -124,6 +124,26 @@ describe('mergeTables on a table single-table variants share', () => {
     );
   });
 
+  it("names the columns of an ordered index on the variant's foreign key columns", () => {
+    expect(() =>
+      mergeTables(
+        [
+          ownTable(ownerTable),
+          variantOwning('Bug', 'user', {
+            indexes: [columnIndex([{ name: 'ownerId', direction: 'desc' }])],
+          }),
+        ],
+        [],
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.UNSCOPED_INDEX_ON_STI_VARIANT',
+        message: expect.stringContaining('indexes on (ownerId)'),
+        meta: expect.objectContaining({ unscoped: [['ownerId']] }),
+      }),
+    );
+  });
+
   it.each([
     {
       case: 'an index type other than the derived one',
