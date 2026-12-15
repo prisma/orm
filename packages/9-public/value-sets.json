@@ -1280,12 +1280,6 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "BuildAggregateInputs.whenFileUnreadable",
-      "status": "input",
-      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
       "type": "ConfigSection",
       "status": "input",
       "reason": "Command authors pass sections to loadConfigForSections() and requireConfigSections(), where a misspelt section would silently skip its diagnostics. No exported property hands the set out typed: a diagnostic carries its section in the untyped meta.section, which a caller reads by narrowing with isConfigSection()."
@@ -1310,24 +1304,6 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "ExecuteDbInitOptions.mode",
-      "status": "input",
-      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ExecuteDbUpdateOptions.mode",
-      "status": "input",
-      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ExecuteDbVerifyOptions.mode",
-      "status": "input",
-      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
       "type": "InitProbeResult",
       "status": "input",
       "reason": "A target's init contribution returns it from probe(); the init command reads it, and users do not receive it."
@@ -1340,27 +1316,9 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "InstalledSpacePosition",
-      "status": "closed",
-      "reason": "Complete by its nature: a contract signature is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
       "type": "MigrateTarget",
       "status": "input",
       "reason": "Users pass it as the target option of ControlClient.migrate()."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "MigrationEdgeAnnotation.pathHighlight",
-      "status": "closed",
-      "reason": "Complete by its nature: an edge is on the highlighted path or off it. ADR 227 adds a new kind of annotation as a new field, not as a value."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "MigrationEdgeAnnotation.status",
-      "status": "closed",
-      "reason": "Complete by its nature: a migration is applied to the database or it is not. ADR 227 adds a new kind of annotation as a new field, not as a value."
     },
     {
       "package": "@prisma/orm-toolchain",
@@ -1370,21 +1328,9 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "StatementOrigin",
-      "status": "input",
-      "reason": "Part of the input to statement resolution: the origin contract the caller found, or where it looked; the resolver reads it."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
       "type": "StatementVerb",
       "status": "input",
       "reason": "The verb of a statement as the user wrote it, such as --rename or --delete; the statement parsers read it."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "VerifierInput.mode",
-      "status": "input",
-      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
     },
     {
       "package": "@prisma/orm-toolchain",

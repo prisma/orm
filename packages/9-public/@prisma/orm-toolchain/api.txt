@@ -31,7 +31,7 @@
 (not exported) interface ExecuteDbVerifySuccess, readonly required property signatureDrift: CliStructuredError | null
 (not exported) interface ExecuteDbVerifySuccess, readonly required property spaceOrder: readonly string[]
 (not exported) interface ExecuteDbVerifySuccess, readonly required property unclaimed: readonly string[]
-(not exported) interface MigrateOptions extends PrismaSpaceListener, UnrecordedSnapshotListener
+(not exported) interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener
 (not exported) interface MigrateOptions, readonly optional property connection?: unknown
 (not exported) interface MigrateOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface MigrateOptions, readonly optional property permitPolicyChange?: boolean
@@ -82,8 +82,8 @@
 (not exported) interface PerSpaceExecutionEntry, readonly required property spaceId: string
 (not exported) interface PlannerWarningsListener
 (not exported) interface PlannerWarningsListener, readonly optional property onPlannerWarnings?: (warnings: readonly MigrationPlannerConflict[]) => void
-(not exported) interface PrismaSpaceListener
-(not exported) interface PrismaSpaceListener, readonly optional property onPrismaSpaceApplied?: (applied: InstalledContractSpaceApplied) => void
+(not exported) interface PrismaContractSpaceListener
+(not exported) interface PrismaContractSpaceListener, readonly optional property onPrismaContractSpaceApplied?: (applied: InstalledContractSpaceApplied) => void
 (not exported) interface PrismaViteDevServer
 (not exported) interface PrismaViteDevServer, readonly required property httpServer: null | { on(event: 'close', listener: () => void): unknown; }
 (not exported) interface PrismaViteDevServer, readonly required property moduleGraph: { onFileChange(file: string): void; getModuleById(id: string): PrismaViteModuleNode | undefined; }
@@ -154,7 +154,7 @@
 ./cli/control-api: interface ContractIR, readonly required property contract: unknown
 ./cli/control-api: interface ContractIR, readonly required property contractDts: string
 ./cli/control-api: interface ControlClient
-./cli/control-api: interface ControlClient, required method bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>
+./cli/control-api: interface ControlClient, required method bringPrismaContractSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>
 ./cli/control-api: interface ControlClient, required method close(): Promise<void>
 ./cli/control-api: interface ControlClient, required method connect(connection?: unknown, options?: ControlDriverConnectOptions): Promise<void>
 ./cli/control-api: interface ControlClient, required method dbInit(options: DbInitOptions): Promise<DbInitResult>
@@ -183,7 +183,7 @@
 ./cli/control-api: interface ControlClientOptions, readonly required property adapter: ControlAdapterDescriptor<any, any, any>
 ./cli/control-api: interface ControlClientOptions, readonly required property family: ControlFamilyDescriptor<any, any>
 ./cli/control-api: interface ControlClientOptions, readonly required property target: ControlTargetDescriptor<any, any, any>
-./cli/control-api: interface DbInitOptions extends PlannerWarningsListener, PrismaSpaceListener, UnrecordedSnapshotListener
+./cli/control-api: interface DbInitOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener
 ./cli/control-api: interface DbInitOptions, readonly optional property connection?: unknown
 ./cli/control-api: interface DbInitOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface DbInitOptions, readonly required property contract: unknown
@@ -198,7 +198,7 @@
 ./cli/control-api: interface DbInitSuccess, readonly required property mode: NonExhaustive<'apply' | 'plan'>
 ./cli/control-api: interface DbInitSuccess, readonly required property plan: { readonly operations: ReadonlyArray<{ readonly id: string; readonly label: string; readonly operationClass: string; }>; readonly preview?: OperationPreview; }
 ./cli/control-api: interface DbInitSuccess, readonly required property summary: string
-./cli/control-api: interface DbSignOptions extends PrismaSpaceListener
+./cli/control-api: interface DbSignOptions extends PrismaContractSpaceListener
 ./cli/control-api: interface DbSignOptions, readonly optional property connection?: unknown
 ./cli/control-api: interface DbSignOptions, readonly optional property force?: boolean
 ./cli/control-api: interface DbSignOptions, readonly optional property onProgress?: OnControlProgress
@@ -210,7 +210,7 @@
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property schema: VerifyDatabaseSchemaResult
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property space: string
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property status: 'failed'
-./cli/control-api: interface DbUpdateOptions extends PlannerWarningsListener, PrismaSpaceListener, UnrecordedSnapshotListener
+./cli/control-api: interface DbUpdateOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener
 ./cli/control-api: interface DbUpdateOptions, readonly optional property acceptAccessChanges?: boolean
 ./cli/control-api: interface DbUpdateOptions, readonly optional property acceptDataLoss?: boolean
 ./cli/control-api: interface DbUpdateOptions, readonly optional property connection?: unknown

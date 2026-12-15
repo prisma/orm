@@ -283,6 +283,8 @@ If your database commits a transaction when it runs DDL, as MySQL does, give you
 
 A call to `verifyContractSpaces` (from `@prisma/orm-toolchain/migration-tools/spaces`) passes the marker location of the target it verifies, such as `markerLocation: 'prisma_contract.marker'` for Postgres or `'_prisma_marker'` for SQLite.
 
+Prisma 8.0 no longer publishes `verifyContractSpaces`: the control client's `verify` and `dbVerify` check the contract spaces.
+
 ## A SQL operation's schema is optional
 
 ### `plan-target-details-schema-optional`

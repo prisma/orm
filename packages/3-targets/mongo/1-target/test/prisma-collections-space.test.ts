@@ -4,7 +4,7 @@ import {
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-dirs';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';

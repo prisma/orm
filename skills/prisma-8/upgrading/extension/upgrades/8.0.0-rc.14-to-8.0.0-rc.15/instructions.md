@@ -1930,6 +1930,8 @@ signSpaces(options: {
 
 `mapCaughtMigrationError(error)`, exported from `@prisma/orm-toolchain/cli/control-api`, returned a CLI error unchanged and `null` for anything else, which the caller wrapped as `CLI.UNEXPECTED`. `errorFromCaught(error, why)`, exported from the same place, does the whole job: it returns a CLI error unchanged, reports any other error with a structured `NAMESPACE.SUBCODE` code as itself, reports anything else as `CLI.UNEXPECTED` with `why` given the error's message, and throws an `InternalError` again. Replace `mapCaughtMigrationError(error) ?? errorUnexpected(...)` with `errorFromCaught(error, (message) => ...)`. A caller that holds a database connection string passes it as `errorFromCaught(error, why, { connection })`, which removes it from every field of the reported error.
 
+Prisma 8.0 no longer publishes `errorFromCaught`: only the toolchain's own commands use it. Code that catches an error from the control client reads the error's structured `code` and message itself. If you need the helper, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ## `adapter-control-loads-temporal-polyfill`
 
 The adapter contributes the PostgreSQL type constructors, which it imports from the target's control entry, and that entry sets up the fallback `Temporal` from `temporal-polyfill`. So the adapter's control entry, `@prisma/orm-postgres/adapter/control` or `@prisma/orm-target-postgres/adapter/control`, now loads `temporal-polyfill` as well. Both packages declare it as a required peer dependency, and npm, pnpm and bun install it automatically.

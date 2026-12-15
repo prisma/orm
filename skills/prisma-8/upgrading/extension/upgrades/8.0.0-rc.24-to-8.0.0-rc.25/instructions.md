@@ -489,6 +489,8 @@ import type { PrismaConfig } from '@prisma/orm-toolchain/cli/config-types';
 const config: PrismaConfig<'sql', 'postgres'> = defineConfig({ /* ... */ });
 ```
 
+Prisma 8.0 no longer publishes `PrismaConfig` on `@prisma/orm-toolchain/cli/config-types`. Import the same type from `@prisma/orm-framework/config/config-types`.
+
 
 ## A target package names the modules generated files import from
 
@@ -649,6 +651,8 @@ await client.renderContractDts({ contract, typesModule });
 Take the value from the config: `defineConfig(...).contract.typesModule`.
 
 Code that calls the control API's operations directly, from `@prisma/orm-toolchain/cli/control-api`, removes the `projectDir` option from contract emit, `migration new` and `migration plan`, and passes the config to `preflightRefAdvancement` where it passed `projectDir`.
+
+Prisma 8.0 no longer publishes `preflightRefAdvancement`, or the operations behind `migration new` and `migration plan`: only the toolchain's own commands use them. Run the `prisma` command for those steps, or call the control client's methods.
 
 ### `component-type-import-module-is-not-a-literal-type`
 

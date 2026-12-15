@@ -2147,6 +2147,8 @@ resolveContractRef(input, {
 });
 ```
 
+Prisma 8.0 no longer publishes `resolveContractRef`, `resolveContractRefToSnapshot`, `resolveFromForPlan` or `resolveToForPlan`: only the toolchain's own commands use them, and the `prisma` command resolves contract references itself. If your code resolves them directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 The same field goes in the options of `resolveContractRefToSnapshot`, `resolveFromForPlan` and `resolveToForPlan`.
 
 ## A MongoDB field, relation or enum named `__proto__`
