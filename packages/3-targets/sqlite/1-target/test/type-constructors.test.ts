@@ -3,7 +3,7 @@ import {
   instantiateAuthoringTypeCall,
 } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import { unquotedSqlBaseNameOfCodec } from '@internal/sql-contract/data-type';
+import { unquotedSqlBaseNameOfCodec } from '@internal/sql-contract/test';
 import { describe, expect, it } from 'vitest';
 import { sqliteAuthoringTypes } from '../src/core/authoring';
 import { createSqliteBuiltinCodecLookup } from '../src/core/codec-registry';

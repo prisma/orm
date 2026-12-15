@@ -1,7 +1,10 @@
 import sqliteAdapterDescriptor from '@internal/adapter-sqlite/control';
 import sqliteDriverDescriptor from '@internal/driver-sqlite/control';
 import sqlFamilyDescriptor from '@internal/family-sql/control';
-import { createControlStack, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import {
+  createControlStack,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import sqliteTargetDescriptor from '@internal/target-sqlite/control';
 
@@ -24,7 +27,7 @@ export async function createSqlitePrismaTables(driver: SqliteControlDriver): Pro
     throw new Error('the SQLite target descriptor carries no contract space');
   }
   const result = await applyInstalledContractSpace({
-    spaceId: PRISMA_SPACE_ID,
+    spaceId: PRISMA_CONTRACT_SPACE_ID,
     contractSpace,
     driver,
     familyInstance,

@@ -28,8 +28,8 @@ import {
   createTestRuntime,
   decodeRow,
 } from '@internal/sql-runtime/test/utils';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
 import postgresRuntimeTargetDescriptor from '@internal/target-postgres/runtime';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { applicationDomainOf, createDevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

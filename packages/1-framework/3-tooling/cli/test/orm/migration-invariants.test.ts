@@ -2,7 +2,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   createOfflineProject,
@@ -45,9 +45,9 @@ function driverConfig(
       ...(base['family'] as Record<string, unknown>),
       create: () => ({
         deserializeContract: (json: unknown) => json,
-        bringPrismaSpaceUpToDate: async () => undefined,
+        bringPrismaContractSpaceUpToDate: async () => undefined,
         readAllSignatures: async () => signatures,
-        readDatabaseConfig: async () => configOfAppSignature(signatures),
+        readDatabaseConfig: async () => databaseConfig(),
         readLedger: async () => [],
       }),
     },

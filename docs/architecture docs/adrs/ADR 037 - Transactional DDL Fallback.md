@@ -114,7 +114,9 @@ All errors include the current observed schema digest and hints to re-plan from 
 
 ## Adapter SPI additions
 
-### Capabilities
+### Runner properties
+
+These are properties of the target's migration runner, not capabilities a contract lists.
 
 - `supportsTransactionalDDL`: boolean
 - `supportsSavepoints`: boolean

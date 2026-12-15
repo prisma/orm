@@ -21,8 +21,6 @@ function runPrisma6(packageManager: PackageManager, args: string): string {
       return `npm run prisma6 -- ${args}`;
     case 'bun':
       return `bun run prisma6 ${args}`;
-    case 'deno':
-      return `deno task prisma6 ${args}`;
     default:
       return `${packageManager} prisma6 ${args}`;
   }
@@ -95,7 +93,7 @@ export function prisma6SideBySideSetup(inputs: {
         kind: 'run-command',
         label: 'Install the Prisma 8 packages',
         command: add(
-          formatAddArgs(packageManager, [
+          formatAddArgs([
             inputs.requiredPeers.facade,
             ...inputs.requiredPeers.packages.map(requiredPeerSpecifier),
             'dotenv',
@@ -108,7 +106,7 @@ export function prisma6SideBySideSetup(inputs: {
       {
         kind: 'run-command',
         label: 'Install the Prisma 8 CLI, which now takes the name prisma',
-        command: add(formatAddDevArgs(packageManager, ['prisma@latest'])),
+        command: add(formatAddDevArgs(['prisma@latest'])),
       },
       {
         kind: 'edit-file',

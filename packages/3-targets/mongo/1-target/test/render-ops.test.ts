@@ -213,6 +213,7 @@ describe('renderOps', () => {
       const schema = emptyIR();
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -254,6 +255,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -294,6 +296,7 @@ describe('renderOps', () => {
       const schema = emptyIR();
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -335,6 +338,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -387,6 +391,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,
@@ -452,6 +457,7 @@ describe('renderOps', () => {
       );
 
       const planResult = planner.plan({
+        spaceId: 'app',
         contract,
         schema,
         policy: ALL_CLASSES_POLICY,

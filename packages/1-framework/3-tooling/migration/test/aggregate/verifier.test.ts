@@ -1,6 +1,6 @@
 import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { VerifyDatabaseSchemaResult } from '@internal/framework-components/control';
-import { issueOutcome, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { issueOutcome, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createContractSpaceAggregate } from '../../src/aggregate/aggregate';
@@ -222,7 +222,7 @@ describe('verifyMigration', () => {
       });
       const signatures = new Map<string, ContractSignatureRecordLike>([
         ['app', { storageHash: 'h', invariants: [] }],
-        [PRISMA_SPACE_ID, { storageHash: 'prisma-tables', invariants: [] }],
+        [PRISMA_CONTRACT_SPACE_ID, { storageHash: 'prisma-tables', invariants: [] }],
       ]);
       const result = verifyMigration({
         aggregate,

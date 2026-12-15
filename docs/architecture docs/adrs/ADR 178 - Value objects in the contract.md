@@ -207,9 +207,9 @@ For SQL, the column backing a value object field must be JSON-compatible (e.g., 
 | **Migration system** | Creates/alters the column to be JSONB |
 | **Database** | Enforces the column type at write time |
 
-### Value object support is capability-gated
+### Value object support depends on a JSON-compatible column
 
-Value objects in SQL require JSON-compatible columns. Not all SQL targets support this. The constraint is **enforced at the storage level**: if the target can't produce a JSON-compatible column, the emitter can't generate valid storage — emission fails naturally. The constraint is **surfaced at the authoring level** via a declared capability (e.g., `valueObject`), so the user gets a clear error before writing an entire schema that can't be emitted. For Mongo, subdocuments are always available — no capability check needed.
+Value objects in SQL require JSON-compatible columns. Not all SQL targets support this. The constraint is **enforced at the storage level**: if the target can't produce a JSON-compatible column, the emitter can't generate valid storage — emission fails naturally. No capability declares it: a data type is not a capability ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). For Mongo, subdocuments are always available.
 
 ### Polymorphic value objects
 
@@ -227,7 +227,7 @@ Value objects can be polymorphic using the same `discriminator`/`variants`/`base
 ### Costs
 
 - **New contract section.** Consumers must handle `valueObjects` alongside `models`. The emitter must generate value object definitions. Type inference must recursively expand value object references.
-- **Capability gating is a new pattern.** Value objects are the first domain-level contract concept whose availability depends on a target capability. The pattern (emit-time enforcement + authoring-level surfacing) is straightforward, but it's a precedent.
+- **Availability depends on the target's storage.** Value objects are the first domain-level contract concept that a target may be unable to store; emission refuses them there.
 
 ### Open questions
 

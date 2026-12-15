@@ -103,6 +103,14 @@
     "./control-api/testing": {
       "types": "./dist/exports/control-api-testing.d.mts",
       "import": "./dist/exports/control-api-testing.mjs"
+    },
+    "./contract-emit": {
+      "types": "./dist/exports/contract-emit.d.mts",
+      "import": "./dist/exports/contract-emit.mjs"
+    },
+    "./test": {
+      "types": "./dist/exports/test.d.mts",
+      "import": "./dist/exports/test.mjs"
     }
   },
   "imports": {

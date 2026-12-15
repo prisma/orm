@@ -15,7 +15,7 @@ import {
   profileHash,
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, issueOutcome } from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { PostgresRole, PostgresSchema } from '@internal/target-postgres/types';

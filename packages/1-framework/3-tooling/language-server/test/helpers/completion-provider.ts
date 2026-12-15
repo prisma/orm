@@ -392,7 +392,7 @@ export async function sqlExpressionDataTypes(): Promise<
   Readonly<Record<string, DataTypeAuthoringEntry>>
 > {
   const family = await importFromPackageRoot<ActualSqlExpressionModule>(
-    '../../../2-sql-family/1-core/contract/src/exports/sql-expression.ts',
+    '../../../2-sql-family/1-core/contract/src/exports/family-wiring.ts',
   );
   return family.sqlExpressionRegistration.authoring.dataTypes;
 }

@@ -1170,7 +1170,7 @@
 ./target/codecs: function mysqlCurrentValueFor(dataTypeId: string | undefined): CurrentValue | undefined
 ./target/codecs: function mysqlNowExpression(current: CurrentValue, precision: number | undefined): string
 ./target/codecs: type MysqlCodecRegistry = CodecRegistry & MysqlCodecDescriptorRegistry
-./target/contract-free: const PRISMA_SPACE_SIGNATURE_COLUMNS: readonly ["space", "core_hash", "profile_hash", "invariants"]
+./target/contract-free: const PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS: readonly ["space", "core_hash", "profile_hash", "invariants"]
 ./target/contract-free: const PRISMA_TABLES_LOCATIONS: PrismaTablesLocations
 ./target/contract-free: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target/contract-free: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }
@@ -1647,7 +1647,7 @@
 ./target: const MYSQL_TIME_TEMPORAL_CODEC_ID: "mysql/time-temporal@1"
 ./target: const MYSQL_VERSION_QUERY = "SELECT VERSION()"
 ./target: const MYSQL_WIDEST_DECIMAL: { readonly precision: 65; readonly scale: 30; }
-./target: const PRISMA_SPACE_SIGNATURE_COLUMNS: readonly ["space", "core_hash", "profile_hash", "invariants"]
+./target: const PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS: readonly ["space", "core_hash", "profile_hash", "invariants"]
 ./target: const PRISMA_TABLES_LOCATIONS: PrismaTablesLocations
 ./target: const PRISMA_TABLE_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target: const RELEASE_CANDIDATE_TABLE_NAMES: { readonly signaturesAndPolicies: "_prisma_marker"; readonly ledger: "_prisma_ledger"; }

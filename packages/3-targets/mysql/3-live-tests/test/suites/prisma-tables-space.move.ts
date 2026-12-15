@@ -16,15 +16,15 @@ import {
  * The `_prisma` contract space of MySQL's target, which MariaDB's carries too, applied to a fresh database and to one the release candidates set up: Prisma's own tables `prisma_signatures`, `prisma_config` and `prisma_ledger` are created, and the release candidates' `_prisma_marker` and `_prisma_ledger` moved into them.
  */
 export function describePrismaTablesMove(server: LiveServer): void {
-  const headHash = server.prismaSpace.headRef.hash;
-  const firstMigration = server.prismaSpace.migrations[0]?.dirName;
+  const headHash = server.prismaContractSpace.headRef.hash;
+  const firstMigration = server.prismaContractSpace.migrations[0]?.dirName;
 
   describe(`the _prisma contract space's first migration on a fresh or a release candidate's database on ${server.displayName}`, {
     timeout: timeouts.databaseOperation,
   }, () => {
     it('creates prisma_signatures, prisma_config and prisma_ledger and its own rows on a fresh database', async () => {
       await withDatabase(server, async (driver) => {
-        const result = await server.applyPrismaSpace(driver);
+        const result = await server.applyPrismaContractSpace(driver);
 
         expect({
           outcome: result.ok && result.value.outcome,
@@ -47,10 +47,10 @@ export function describePrismaTablesMove(server: LiveServer): void {
 
     it('changes nothing when it runs again', async () => {
       await withDatabase(server, async (driver) => {
-        (await server.applyPrismaSpace(driver)).assertOk();
+        (await server.applyPrismaContractSpace(driver)).assertOk();
         const before = await contents(driver);
 
-        const again = await server.applyPrismaSpace(driver);
+        const again = await server.applyPrismaContractSpace(driver);
 
         expect({
           outcome: again.ok && again.value.outcome,
@@ -63,7 +63,7 @@ export function describePrismaTablesMove(server: LiveServer): void {
       await withDatabase(server, async (driver) => {
         await createReleaseCandidateTables(driver);
 
-        const result = await server.applyPrismaSpace(driver);
+        const result = await server.applyPrismaContractSpace(driver);
         const after = await contents(driver);
 
         expect({
@@ -121,10 +121,10 @@ export function describePrismaTablesMove(server: LiveServer): void {
     it('changes nothing when it runs again on a database it brought up to date', async () => {
       await withDatabase(server, async (driver) => {
         await createReleaseCandidateTables(driver);
-        (await server.applyPrismaSpace(driver)).assertOk();
+        (await server.applyPrismaContractSpace(driver)).assertOk();
         const before = await contents(driver);
 
-        const again = await server.applyPrismaSpace(driver);
+        const again = await server.applyPrismaContractSpace(driver);
 
         expect({
           outcome: again.ok && again.value.outcome,
@@ -146,13 +146,13 @@ export function describePrismaTablesMove(server: LiveServer): void {
       async (_name, statements) => {
         await withDatabase(server, async (driver) => {
           await createReleaseCandidateTables(driver);
-          (await server.applyPrismaSpace(driver)).assertOk();
+          (await server.applyPrismaContractSpace(driver)).assertOk();
           for (const statement of [...RELEASE_CANDIDATE_TABLES, ...statements]) {
             await driver.query(statement);
           }
 
           const records = await applicationRecords(server, driver);
-          const again = await server.applyPrismaSpace(driver);
+          const again = await server.applyPrismaContractSpace(driver);
 
           expect({ records, outcome: again.ok && again.value.outcome }).toEqual({
             records: {
@@ -181,7 +181,7 @@ export function describePrismaTablesMove(server: LiveServer): void {
         await withDatabase(server, async (driver) => {
           await createReleaseCandidateTables(driver, appMeta);
 
-          (await server.applyPrismaSpace(driver)).assertOk();
+          (await server.applyPrismaContractSpace(driver)).assertOk();
 
           expect(
             (await rows(driver, 'SELECT policies FROM prisma_config')).map(
@@ -194,11 +194,11 @@ export function describePrismaTablesMove(server: LiveServer): void {
 
     it("runs on a prisma_signatures a later release of Prisma 8 widened, taking it as Prisma's by the columns every release reads", async () => {
       await withDatabase(server, async (driver) => {
-        (await server.applyPrismaSpace(driver)).assertOk();
+        (await server.applyPrismaContractSpace(driver)).assertOk();
         await driver.query('ALTER TABLE prisma_signatures ADD COLUMN later text');
         await driver.query("DELETE FROM prisma_signatures WHERE space = '_prisma'");
 
-        const result = await server.applyPrismaSpace(driver);
+        const result = await server.applyPrismaContractSpace(driver);
 
         expect(result.ok && result.value.outcome).toBe('applied');
       });
@@ -212,7 +212,7 @@ export function describePrismaTablesMove(server: LiveServer): void {
           'CREATE VIEW my_prisma_marker_view AS SELECT id FROM my_prisma_marker_log',
         );
 
-        const result = await server.applyPrismaSpace(driver);
+        const result = await server.applyPrismaContractSpace(driver);
 
         expect(result.ok && result.value.outcome).toBe('applied');
       });
@@ -226,7 +226,7 @@ export function describePrismaTablesMove(server: LiveServer): void {
           (await rows(driver, 'SELECT @@lower_case_table_names AS value'))[0]?.['value'] === '0';
         if (caseSensitive) await driver.query('CREATE TABLE PRISMA_CONFIG (owner text)');
 
-        const result = await server.applyPrismaSpace(driver);
+        const result = await server.applyPrismaContractSpace(driver);
 
         expect({
           outcome: result.ok && result.value.outcome,

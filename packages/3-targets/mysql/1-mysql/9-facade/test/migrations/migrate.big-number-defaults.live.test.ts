@@ -2,7 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import mysql from '@internal/target-mysql/control';
 import { timeouts } from '@repo/test-utils';
@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { emitFixture } from '../emit';
 import { frameworkComponents } from '../example-contract';
 import {
-  applyPrismaSpace,
+  applyPrismaContractSpace,
   controlStack,
   createAdapter,
   EVERY_CLASS,
@@ -25,7 +25,7 @@ async function withDriver<T>(
   const driver = await mysqlDriver.create(url);
   try {
     const family = sql.create(controlStack);
-    await applyPrismaSpace(driver, family);
+    await applyPrismaContractSpace(driver, family);
     return await fn(driver, family);
   } finally {
     await driver.close();

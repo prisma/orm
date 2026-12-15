@@ -25,9 +25,10 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
-import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
+import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';

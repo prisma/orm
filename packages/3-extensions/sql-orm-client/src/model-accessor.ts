@@ -12,19 +12,19 @@ import {
   SelectAst,
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   type Expression,
-  ExpressionImpl,
   isExpression,
   type ScopeField,
 } from '@internal/sql-relational-core/expression';
-import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import {
+  codecRefForStorageColumn,
   createIndexReferences,
-  type IndexReference,
-} from '@internal/sql-relational-core/index-reference';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+  ExpressionImpl,
+} from '@internal/sql-relational-core/family-wiring';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
+import type { IndexReference } from '@internal/sql-relational-core/index-reference';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';

@@ -5,9 +5,12 @@ import {
   migrationSubjectJson,
 } from '@internal/framework-components/control';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
-import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
-import { advanceRef, readRefs } from '@internal/migration-tools/refs';
+import {
+  readMigrationPackage,
+  readMigrationsDir,
+} from '@internal/migration-tools/migration-reading';
+import { advanceRef, readRefs } from '@internal/migration-tools/ref-files';
 import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -81,7 +84,7 @@ import {
 import { displayPath, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { promptPlanQuestions } from '../plan-question-prompt';
-import { reportPrismaSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
@@ -519,7 +522,7 @@ export function createDbUpdateCommand(
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
-          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
           onUnreadableOrigin: ({ path, reason }) =>
             ctx.report({
               kind: 'message',

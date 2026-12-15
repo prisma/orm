@@ -21,7 +21,7 @@ changes:
         - "buildSignBootstrapQueries"
   - id: sql-control-adapter-creates-no-tables
     summary: |
-      `SqlControlAdapter` from `@prisma/orm-family-sql/family/control-adapter` no longer has `bootstrapControlTableQueries` or `bootstrapSignQueries`, and `SqlControlFamilyInstance` no longer has `bootstrapControlTableQueries`: every SQL target's own tables are created by its `_prisma` contract space, and `signSpaces` creates no table. `PostgresControlAdapter` and `SqliteControlAdapter` lose the two methods too. `@prisma/orm-target-postgres` and `@prisma/orm-target-sqlite` no longer export `PRISMA_TABLES_MISSING_WHY` or `prismaTablesMissingSummary`; `@prisma/orm-family-sql/family/control` exports `prismaTablesMissingWhy`, `prismaTablesMissingSummary`, `errorPrismaTablesMissing`, `errorPrismaTablesFromEarlierRelease` and `prismaTablesFromEarlierRelease`, which each target calls with its `PRISMA_TABLES_LOCATIONS`.
+      `SqlControlAdapter` from `@prisma/orm-family-sql/family/control-adapter` no longer has `bootstrapControlTableQueries` or `bootstrapSignQueries`, and `SqlControlFamilyInstance` no longer has `bootstrapControlTableQueries`: every SQL target's own tables are created by its `_prisma` contract space, and `signSpaces` creates no table. `PostgresControlAdapter` and `SqliteControlAdapter` lose the two methods too. `@prisma/orm-target-postgres` and `@prisma/orm-target-sqlite` no longer export `PRISMA_TABLES_MISSING_WHY` or `prismaTablesMissingSummary`; `@prisma/orm-family-sql/family/control` exports `prismaTablesMissingWhy`, `prismaTablesMissingSummary`, `errorPrismaTablesMissing` and `errorPrismaTablesAtEarlierContract`, which each target calls with its `PRISMA_TABLES_LOCATIONS`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       contains:
@@ -40,7 +40,7 @@ Search extension code and tests for `_prisma_marker` and `_prisma_ledger`, outsi
 ## `mysql-prisma-tables-api-breaks`
 
 - Replace `MARKER_TABLE_NAME` with `PRISMA_TABLE_NAMES.signatures`, `LEDGER_TABLE_NAME` with `PRISMA_TABLE_NAMES.ledger`, and a test of `CONTROL_TABLE_NAMES` with `isReservedTableName`, which also covers the release candidates' table names and compares without regard to letter case. Import them from `@prisma/orm-target-mysql/target/contract-free`, not `@prisma/orm-target-mysql/target/control-tables`.
-- Remove calls to `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries`. Code that ran their statements to create Prisma's tables before running the migration runner or signing a database directly applies the target's `_prisma` contract space instead: call `bringPrismaSpaceUpToDate` on the control client, or, without the control client, `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` with the MySQL or MariaDB target descriptor's `contractSpace`. The commands `db init`, `db update`, `db migrate` and `db sign` already do this.
+- Remove calls to `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries`. Code that ran their statements to create Prisma's tables before running the migration runner or signing a database directly applies the target's `_prisma` contract space instead: call `bringPrismaContractSpaceUpToDate` on the control client, or, without the control client, `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` with the MySQL or MariaDB target descriptor's `contractSpace`. The commands `db init`, `db update`, `db migrate` and `db sign` already do this.
 
 ## `sql-control-adapter-creates-no-tables`
 

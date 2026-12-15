@@ -129,7 +129,7 @@ Users need to control whether FK constraints and FK-supporting indexes are emitt
 - **ADR 003 (explicit over implicit):** behavior must be opt-in and visible in the contract.
 - **ADR 010 (canonicalization):** per-FK fields are part of storage and affect `storageHash`.
 - **ADR 009 (deterministic naming):** FK constraint and generated index names follow deterministic naming rules.
-- **ADR 065 / ADR 117 (capability model):** gating uses capability keys, never target-name branching.
+- **[ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) (capabilities):** behaviour that differs by database is chosen by a capability the contract requires, never by the target's name.
 - **ADR 038 (idempotency):** FK/index operations must keep explicit pre/post checks and remain replay-safe.
 - **Self-contained nodes:** Each object in the contract must be interpretable from its own node without global mode flags.
 
@@ -219,14 +219,9 @@ The verifier reads each FK's fields individually:
 
 For backward compatibility with older contract.json files, normalization fills missing `constraint` and `index` fields with defaults (`true`).
 
-### 8. Capability keys
+### 8. Capabilities
 
-| Key | Type | Reported by | Meaning |
-|---|---|---|---|
-| `sql.foreignKeys` | boolean | adapters that support FK constraints | Database supports `FOREIGN KEY` DDL |
-| `sql.autoIndexesForeignKeys` | boolean | adapters where the DB auto-indexes FKs | Database automatically creates indexes for FKs |
-
-Postgres reports `sql.foreignKeys: true` and `sql.autoIndexesForeignKeys: false`.
+No capability changes how foreign keys are planned.
 
 ## Consequences
 
@@ -236,7 +231,6 @@ Postgres reports `sql.foreignKeys: true` and `sql.autoIndexesForeignKeys: false`
 - Each FK entry is self-contained — no global mode flags.
 - Mixed FK configs within a single contract are supported.
 - Migration planner output is predictable per-FK.
-- Capability gating ensures fail-fast diagnostics for unsupported configurations.
 
 ### Negative
 
@@ -254,7 +248,7 @@ Postgres reports `sql.foreignKeys: true` and `sql.autoIndexesForeignKeys: false`
 - Postgres-first implementation and tests.
 
 **v2 (deferred):**
-- Capability-gated behavior (`sql.foreignKeys`, `sql.autoIndexesForeignKeys`). Capability keys are documented in `capabilities.md` but planner enforcement is deferred until a non-Postgres target requires it.
+- A target without foreign keys: its capability lists would leave out `db.foreignKeys`, and the planner would read that. Deferred until such a target is supported.
 
 **Out of scope:**
 - Runtime emulated referential integrity.

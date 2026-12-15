@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { computeStorageHash } from '@internal/contract/hashing';
 import { computeExecutionHash } from '@internal/contract/test';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { dirname, join, relative } from 'pathe';

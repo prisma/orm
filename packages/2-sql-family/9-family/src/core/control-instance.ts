@@ -48,7 +48,7 @@ import {
 import type { TypesImportSpec } from '@internal/framework-components/emission';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
-import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
+import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/family-wiring';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';

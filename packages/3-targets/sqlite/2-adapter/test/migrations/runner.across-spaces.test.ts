@@ -4,7 +4,7 @@ import {
   profileHash,
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';

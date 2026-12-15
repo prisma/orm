@@ -83,7 +83,7 @@ function connectionFailedError(url: string, cause: unknown) {
 
 /**
  * Creates a serverless client for serverless and edge runtimes (Cloudflare Workers + Hyperdrive,
- * AWS Lambda, Vercel, Deno Deploy).
+ * AWS Lambda, Vercel).
  *
  * The serverless client holds no database connection and has the static members. Each
  * `connect({ url })` opens one database connection, a fresh `pg.Client`, and returns a connection

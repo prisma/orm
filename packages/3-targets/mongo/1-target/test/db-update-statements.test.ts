@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { executeDbUpdate } from '@internal/cli/control-api';
+import { executeDbUpdate } from '@internal/cli/test';
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
@@ -53,11 +53,7 @@ const destination = contractWithModel(DESTINATION_HASH, 'User');
 const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
-  contractJson: null,
-  canonicalVersion: null,
   updatedAt: new Date(0),
-  appTag: null,
-  meta: {},
   invariants: [],
 };
 
@@ -65,7 +61,7 @@ const family = {
   familyId: 'mongo',
   readAllSignatures: async () => new Map([['app', signature]]),
   readDatabaseConfig: async () => ({ policies: undefined }),
-  databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+  databaseConfigLocation: 'the collection prisma_config',
   introspect: async () =>
     new MongoSchemaIR([new MongoSchemaCollection({ name: 'Profile' })], { fromDatabase: false }),
   deserializeContract: (json: unknown) => json as Contract,

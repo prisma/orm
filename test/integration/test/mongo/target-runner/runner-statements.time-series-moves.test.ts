@@ -60,6 +60,7 @@ const failing = dataTransform('an operation that fails', {
 
 async function planFor(statements: Parameters<MongoMigrationPlanner['plan']>[0]['statements']) {
   return new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract: to,
     schema: await introspectSchema(live.db()),
     policy,
@@ -575,6 +576,7 @@ describe('MongoMigrationPlanner and runner - a move of two groups of models into
         .insertMany([{ name: 'launch' }, { at, value: 1 }, { at, probe: 'p1' }]);
       await live.initSignature(groupsFrom);
       const planned = await new MongoMigrationPlanner().plan({
+        spaceId: 'app',
         contract: groupsTo,
         schema: await introspectSchema(live.db()),
         policy,
@@ -656,6 +658,7 @@ describe('MongoMigrationPlanner and runner - the copy of the time-series rename 
         ]);
       await live.initSignature(fromReadings);
       const planned = await new MongoMigrationPlanner().plan({
+        spaceId: 'app',
         contract: to,
         schema: await introspectSchema(live.db()),
         policy,

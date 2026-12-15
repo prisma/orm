@@ -299,7 +299,7 @@ export function describeOrmReads(server: LiveServer): void {
         const missing = await warnings();
 
         const adapter = server.controlAdapter();
-        (await server.applyPrismaSpace(driver)).assertOk();
+        (await server.applyPrismaContractSpace(driver)).assertOk();
         await adapter.initSignature(driver, 'app', {
           storageHash: 'sha256:other',
           profileHash: contract.profileHash,

@@ -4,12 +4,9 @@ import {
   profileHash,
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { type SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

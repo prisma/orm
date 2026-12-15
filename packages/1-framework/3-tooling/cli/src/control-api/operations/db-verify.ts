@@ -1,5 +1,5 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
-import { errorPrismaSpaceBehind } from '@internal/errors/control';
+import { errorPrismaContractSpaceBehind } from '@internal/errors/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ContractSpace,
@@ -11,21 +11,23 @@ import type {
 } from '@internal/framework-components/control';
 import {
   hasSchemaSubjectClassifier,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import {
-  type AggregateContractSpace,
   collectAggregateNamespaces,
   requireHeadRef,
+} from '@internal/migration-tools/aggregate-planning';
+import {
   type VerifierOutput,
   verifyMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-verification';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInstalledSpaceUnreachable } from '@internal/migration-tools/errors';
 import {
   classificationNeedsLedger,
   classifyInstalledSpaceRow,
-} from '@internal/migration-tools/spaces';
+} from '@internal/migration-tools/space-planning';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -72,8 +74,8 @@ export interface ExecuteDbVerifyOptions<TFamilyId extends string, TTargetId exte
   readonly invocation?: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
-  /** The Prisma space the target's control descriptor carries, whose row is checked against it. */
-  readonly prismaSpace?: ContractSpace;
+  /** The Prisma contract space the target's control descriptor carries, whose row is checked against it. */
+  readonly prismaContractSpace?: ContractSpace;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -173,29 +175,29 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
     skipSignature,
     onProgress,
     migrationsDir: options.migrationsDir,
-    prismaSpaceFinding:
-      skipSignature || options.prismaSpace === undefined
+    prismaContractSpaceFinding:
+      skipSignature || options.prismaContractSpace === undefined
         ? null
-        : await prismaSpaceFinding(
+        : await prismaContractSpaceFinding(
             options,
-            options.prismaSpace,
-            signaturesBySpaceId.get(PRISMA_SPACE_ID),
+            options.prismaContractSpace,
+            signaturesBySpaceId.get(PRISMA_CONTRACT_SPACE_ID),
           ),
     invocation: options.invocation,
   });
 }
 
 /**
- * What the commands that change the database would do with the Prisma space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
+ * What the commands that change the database would do with the Prisma contract space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
  */
-async function prismaSpaceFinding<TFamilyId extends string, TTargetId extends string>(
+async function prismaContractSpaceFinding<TFamilyId extends string, TTargetId extends string>(
   options: ExecuteDbVerifyOptions<TFamilyId, TTargetId>,
   contractSpace: ContractSpace,
   row: ContractSignatureRecord | undefined,
 ): Promise<CliStructuredError | null> {
   const { driver, familyInstance } = options;
   const ledger = classificationNeedsLedger(contractSpace, row ?? null)
-    ? await familyInstance.readLedger({ driver, space: PRISMA_SPACE_ID })
+    ? await familyInstance.readLedger({ driver, space: PRISMA_CONTRACT_SPACE_ID })
     : [];
   const position = classifyInstalledSpaceRow({ contractSpace, row: row ?? null, ledger });
   const headRefHash = contractSpace.headRef.hash;
@@ -204,19 +206,16 @@ async function prismaSpaceFinding<TFamilyId extends string, TTargetId extends st
     case 'ahead':
       return null;
     case 'behind':
-      return errorPrismaSpaceBehind({
+      return errorPrismaContractSpaceBehind({
         why:
           row === undefined
-            ? `The database has no row of the \`${PRISMA_SPACE_ID}\` space, and the newest contract of that space the installed release knows is ${headRefHash}.`
-            : `The row of the \`${PRISMA_SPACE_ID}\` space records contract ${row.storageHash}, and the newest the installed release knows is ${headRefHash}.`,
-        meta: {
-          spaceId: PRISMA_SPACE_ID,
-          situation: row === undefined ? 'missingRow' : 'olderContract',
-        },
+            ? `The database has no row of the \`${PRISMA_CONTRACT_SPACE_ID}\` space, and the newest contract of that space the installed release knows is ${headRefHash}.`
+            : `The row of the \`${PRISMA_CONTRACT_SPACE_ID}\` space records contract ${row.storageHash}, and the newest the installed release knows is ${headRefHash}.`,
+        meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
       });
     case 'unreachable':
       return errorInstalledSpaceUnreachable({
-        spaceId: PRISMA_SPACE_ID,
+        spaceId: PRISMA_CONTRACT_SPACE_ID,
         signatureHash: position.signatureHash,
         headRefHash,
         reason: position.reason,
@@ -334,7 +333,7 @@ function finaliseVerifyResult(args: {
   skipSignature: boolean;
   onProgress: OnControlProgress | undefined;
   migrationsDir: string;
-  prismaSpaceFinding: CliStructuredError | null;
+  prismaContractSpaceFinding: CliStructuredError | null;
   invocation: CliInvocation | undefined;
 }): ExecuteDbVerifyResult {
   const { verifyResult, aggregate, skipSignature, onProgress, migrationsDir, invocation } = args;
@@ -359,7 +358,7 @@ function finaliseVerifyResult(args: {
         verifyResult.value.signatureCheck,
         migrationsDir,
         invocation,
-      ) ?? args.prismaSpaceFinding);
+      ) ?? args.prismaContractSpaceFinding);
   emitVerifySpan(onProgress, signatureDrift === null ? 'spanEndOk' : 'spanEndError');
   return ok({
     schemaResults: verifyResult.value.schemaCheck.perSpace,

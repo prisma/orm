@@ -24,7 +24,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -95,11 +95,7 @@ function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -109,8 +105,7 @@ function familyWithAuditSignature(hash: string | undefined) {
     familyId: 'sql',
     readAllSignatures: async () =>
       new Map(hash === undefined ? [] : [[AUDIT_SPACE, signatureAt(hash)]]),
-    readDatabaseConfig: async () =>
-      configOfAppSignature(new Map(hash === undefined ? [] : [[AUDIT_SPACE, signatureAt(hash)]])),
+    readDatabaseConfig: async () => databaseConfig(),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     storageNameOf: (operation: MigrationPlanOperation) => operation.id,

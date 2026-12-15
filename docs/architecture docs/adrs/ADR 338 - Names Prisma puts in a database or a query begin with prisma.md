@@ -57,11 +57,11 @@ The release candidates of Prisma 8 are published and keep the names they had. A 
 | Temporary names while a migration swaps enum values or storage names | `prisma_swap`, `prisma_swap_<name>` | unchanged; nothing is stored |
 | Column aliases in queries the ORM client generates | `__prisma_distinct_rn`, `__prisma_page_rn`, `__prisma_aggregate`, `__prisma_parent_key_…`, `__prisma_polymorphic_discriminator`, `__prisma_combine__…` | `prisma_…`; they are never stored and never seen by a user |
 
-PostgreSQL, SQLite, MySQL and MariaDB follow this table today. MongoDB and the query aliases move in later changes of the same project; this section says so until they have.
+PostgreSQL, SQLite, MySQL, MariaDB and MongoDB follow this table today. The query aliases move in a later change of the same project; this section says so until they have.
 
 ## Prisma 7's `_prisma_migrations` table
 
-A user who moves a database from Prisma 7 may still have its `_prisma_migrations` table. Prisma 8 does not own it: the PostgreSQL adapter treats it as another tool's bookkeeping and leaves it alone when it reads a schema, unless the user's contract declares it ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)). No name under this rule is `_prisma_migrations`, so the two never meet.
+A user who moves a database from Prisma 7 may still have its `_prisma_migrations` table. Prisma 8 does not own it: the PostgreSQL, SQLite, MySQL and MariaDB adapters treat it as another tool's bookkeeping and leave it alone when they read the database. A read that is given the user's contract shows the table when the contract declares it; `db schema`, which reads without a contract, never shows it ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)). No name under this rule is `_prisma_migrations`, so the two never meet.
 
 ## Alternatives considered
 

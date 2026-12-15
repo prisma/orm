@@ -2,7 +2,7 @@ import type { Contract as FrameworkContract } from '@internal/contract/types';
 import type { FamilyPackRef, TargetPackRef } from '@internal/framework-components/components';
 import { type SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import { defineContract } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import {
   DeleteAst,
   InsertAst,
@@ -12,7 +12,7 @@ import {
   SelectAst,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../../1-core/contract/test/test-type-lookups';
@@ -32,7 +32,7 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: booleanCodecDescriptors,
-  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
   types: {},
   applyMutationDefaults: () => [],

@@ -1,5 +1,5 @@
 import { ColumnRef } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import type { Contract } from '../fixtures/generated/contract';
@@ -64,7 +64,7 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: booleanCodecDescriptors,
-  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
   types: {},
   applyMutationDefaults: () => [],

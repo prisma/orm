@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { executeDbInit, executeDbUpdate } from '@internal/cli/control-api';
+import { executeDbInit, executeDbUpdate } from '@internal/cli/test';
 import {
   type Contract,
   coreHash,
@@ -11,11 +11,11 @@ import {
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
 import {
   type MigrationPlanOperation,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -310,7 +310,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         'select space, core_hash from prisma.signatures order by space',
       );
       expect(signatures.rows.map((r) => r.space).sort()).toEqual(
-        [PRISMA_SPACE_ID, 'app', EXT_SPACE_ID].sort(),
+        [PRISMA_CONTRACT_SPACE_ID, 'app', EXT_SPACE_ID].sort(),
       );
       expect(signatures.rows.find((r) => r.space === 'app')!.core_hash).toBe(
         appContract.storage.storageHash,

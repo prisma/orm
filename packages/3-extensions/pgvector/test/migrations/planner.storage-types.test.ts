@@ -1,6 +1,5 @@
-import postgresAdapterDescriptor, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
+import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
 import {
   type Contract,
   coreHash,
@@ -8,15 +7,15 @@ import {
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import type { CodecControlHooks, SqlMigrationPlanOperation } from '@internal/family-sql/control';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { AnyCodecDescriptor } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { SqlStorage } from '@internal/sql-contract/types';
 import postgresTargetDescriptor from '@internal/target-postgres/control';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,

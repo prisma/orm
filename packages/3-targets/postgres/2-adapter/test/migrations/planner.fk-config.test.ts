@@ -5,15 +5,15 @@ import {
   profileHash,
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, planOriginOf } from '@internal/framework-components/control';
 import { SqlStorage } from '@internal/sql-contract/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import {
   contractToPostgresDatabaseSchemaNode,
   createPostgresMigrationPlanner,
 } from '@internal/target-postgres/planner';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   type PostgresContract,
   PostgresDatabaseSchemaNode,

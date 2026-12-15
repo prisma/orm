@@ -6,7 +6,7 @@
  */
 import type { Contract } from '@internal/contract/types';
 import { asNamespaceId, crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,

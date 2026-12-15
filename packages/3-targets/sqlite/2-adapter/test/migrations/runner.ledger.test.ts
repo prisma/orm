@@ -1,10 +1,8 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { timeouts } from '@repo/test-utils';
@@ -495,7 +493,9 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
 
     const all = await ledgerAdapter.readLedger(driver);
     expect(all.map((entry) => entry.space)).toEqual([
-      ...(sqliteTargetDescriptor.contractSpace?.migrations ?? []).map(() => PRISMA_SPACE_ID),
+      ...(sqliteTargetDescriptor.contractSpace?.migrations ?? []).map(
+        () => PRISMA_CONTRACT_SPACE_ID,
+      ),
       LEDGER_TEST_SPACE_ID,
       'audit',
     ]);

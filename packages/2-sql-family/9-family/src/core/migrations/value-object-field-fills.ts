@@ -15,7 +15,7 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
-import { declaredJsonType } from '@internal/sql-contract/codec-json-type';
+import { declaredJsonType } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { NonExhaustive } from '@internal/utils/types';

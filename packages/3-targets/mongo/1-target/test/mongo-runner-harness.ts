@@ -1,6 +1,6 @@
 import type {
-  ContractSignatureOperations,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import type {
@@ -9,10 +9,8 @@ import type {
   MigrationRunnerExecutionChecks,
   MigrationRunnerFailure,
 } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { MongoContract } from '@internal/mongo-contract';
 import type {
   MongoAdapter,
@@ -53,14 +51,16 @@ export const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NOOP_SIGNATURE_OPS: ContractSignatureOperations = {
-  signatureLocation: '_prisma_migrations',
-  databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
+  signatureLocation: 'prisma_signatures',
+  databaseConfigLocation: 'the collection prisma_config',
+  missingPrismaCollections: async () => [],
   readSignature: async () => null,
   readDatabaseConfig: async () => ({ policies: undefined }),
-  initSignature: async () => {},
+  initSignature: async () => true,
   updateSignature: async () => true,
-  writeLedgerEntry: async () => {},
+  recordDatabasePolicies: async () => true,
+  writeLedgerEntries: async () => {},
 };
 
 export class EventLog {
@@ -292,7 +292,7 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
-    readonly signatureOps?: ContractSignatureOperations;
+    readonly prismaCollectionOps?: PrismaCollectionOperations;
   } = {},
 ): Harness {
   const log = new EventLog();
@@ -309,7 +309,7 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    signatureOps: options.signatureOps ?? NOOP_SIGNATURE_OPS,
+    prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {

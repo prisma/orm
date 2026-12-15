@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import mongoAdapter from '@internal/adapter-mongo/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';

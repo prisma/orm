@@ -28,14 +28,8 @@ import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import type { StorageColumn } from '@internal/sql-contract/types';
 import { col, fn } from '@internal/sql-relational-core/contract-free';
-import {
-  createPostgresBuiltinCodecLookup,
-  postgresCodecDescriptorRegistry,
-} from '@internal/target-postgres/codecs';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import {
   AddColumnCall,
   AddColumnWithTemporaryDefaultCall,
@@ -61,6 +55,10 @@ import {
 import { resolveIdentityValue } from '@internal/target-postgres/planner-identity-values';
 import { TypeScriptRenderablePostgresMigration } from '@internal/target-postgres/planner-produced-postgres-migration';
 import { renderOps } from '@internal/target-postgres/render-ops';
+import {
+  createPostgresBuiltinDataTypeLookup,
+  postgresCodecDescriptorRegistry,
+} from '@internal/target-postgres/test';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';

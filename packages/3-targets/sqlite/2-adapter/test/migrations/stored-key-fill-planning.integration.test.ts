@@ -5,11 +5,8 @@
  */
 import type { Contract } from '@internal/contract/types';
 import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlMigrationPlan,
-} from '@internal/family-sql/control';
+import type { SqlMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,

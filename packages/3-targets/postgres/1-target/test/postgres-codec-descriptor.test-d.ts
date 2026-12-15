@@ -14,11 +14,11 @@ import type { JsonType } from '@internal/sql-contract/codec-json-type';
 import { FunctionCallExpr, type ProjectionExpr } from '@internal/sql-relational-core/ast';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { expectTypeOf, test } from 'vitest';
+import { postgresCodec } from '../src/core/codec-descriptor';
 import {
   definePostgresCodecs,
   PostgresCodecDescriptor,
   type PostgresCodecDescriptorRegistry,
-  postgresCodec,
 } from '../src/exports/codec-descriptor';
 
 interface VectorParams {

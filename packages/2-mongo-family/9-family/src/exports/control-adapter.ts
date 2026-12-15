@@ -1,6 +1,7 @@
 export type {
-  ContractSignatureOperations,
+  LedgerEntryInsert,
   MongoControlAdapter,
   MongoControlAdapterDescriptor,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '../core/control-adapter';

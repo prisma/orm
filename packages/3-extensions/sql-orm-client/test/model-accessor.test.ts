@@ -1,5 +1,5 @@
 import { dataTypeId } from '@internal/framework-components/codec';
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import type { CodecTrait } from '@internal/sql-relational-core/ast';
 import {
   AndExpr,
@@ -19,7 +19,7 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';
 import { createModelAccessor } from '../src/model-accessor';
@@ -1374,7 +1374,7 @@ describe('createModelAccessor', () => {
           queryOperations: {
             byCodecId: new Map([['pg/int4@1', new Map([['gt', laterMethod]])]]),
             byName: new Map([['gt', [laterMethod]]]),
-            fromExtensions: new Map([['gt', [laterMethod]]]),
+            fnsFallback: new Map([['gt', [laterMethod]]]),
           },
         },
         'public',

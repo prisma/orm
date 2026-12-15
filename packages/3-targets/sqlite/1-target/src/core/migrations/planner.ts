@@ -63,7 +63,12 @@ import {
 } from './planner-produced-sqlite-migration';
 import { sqlitePlannerStrategies } from './planner-strategies';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
-import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
+import {
+  reservedTableMappedBy,
+  reservedTableSummary,
+  reservedTableUses,
+  reservedTableWhy,
+} from './reserved-tables';
 import { sqliteSchemaTables } from './schema-tables';
 import {
   sqliteStoredKeyCalls,
@@ -188,7 +193,10 @@ export class SqliteMigrationPlanner
           (table): SqlPlannerConflict => ({
             kind: 'unsupportedOperation',
             summary: reservedTableSummary(table),
-            why: RESERVED_TABLE_WHY,
+            why: reservedTableWhy(
+              table,
+              reservedTableMappedBy(options.spaceId, table, options.fromContract),
+            ),
             location: { entityKind: 'table', entityName: table },
           }),
         ),

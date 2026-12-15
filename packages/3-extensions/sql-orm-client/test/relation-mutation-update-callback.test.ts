@@ -1,6 +1,6 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { ColumnRef } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it, vi } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
 import { Collection } from '../src/collection';

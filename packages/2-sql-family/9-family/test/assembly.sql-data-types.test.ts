@@ -1,9 +1,7 @@
 import { type DataType, dataType, dataTypeId } from '@internal/framework-components/codec';
 import { sqlDataType } from '@internal/sql-contract/data-type';
-import {
-  SQL_EXPRESSION_DATA_TYPE_ID,
-  sqlExpressionDataType,
-} from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_DATA_TYPE_ID } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionDataType } from '@internal/sql-contract/test';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type } from 'arktype';

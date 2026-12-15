@@ -23,17 +23,17 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
-  isPrismaSpace,
+  isPrismaContractSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   type PlannerSuccess as AggregatePlan,
-  type ContractSignatureRecordLike,
-  type ContractSpaceAggregate,
   collectAggregateNamespaces,
   planMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-planning';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate-verification';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,
@@ -166,6 +166,8 @@ export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId ext
   readonly invocation: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -649,7 +651,9 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     ...ifDefined('onProgress', onProgress),
   });
   if (!applied.ok) {
-    const facts = await withEditsAsWritten(runnerFailureFacts(applied.failure, orderedResolutions));
+    const facts = await withEditsAsWritten(
+      runnerFailureFacts(applied.failure, orderedResolutions, options.prismaContractSpaceApplied),
+    );
     return notOk(
       action === 'dbInit'
         ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
@@ -867,7 +871,7 @@ function detectOrphanSignatures(
       row !== null &&
       row !== undefined &&
       !aggregateSpaceIds.has(spaceId) &&
-      !isPrismaSpace(spaceId)
+      !isPrismaContractSpace(spaceId)
     ) {
       orphans.push(spaceId);
     }

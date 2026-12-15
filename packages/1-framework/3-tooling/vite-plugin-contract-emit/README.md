@@ -106,7 +106,7 @@ graph TD
 ## Canonical publish path
 
 > **For agents/contributors**: this plugin must publish through
-> `executeContractEmit` from `@internal/cli/control-api`. Do NOT call
+> `executeContractEmit` from `@internal/cli/contract-emit`. Do NOT call
 > `publishContractArtifactPair` directly, do NOT re-implement the load → emit
 > → publish dance, and do NOT add a parallel "fast path" for any reason. The
 > atomic-rename invariant and the per-output FIFO queue live in one place;

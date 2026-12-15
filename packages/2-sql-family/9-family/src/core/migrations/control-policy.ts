@@ -68,7 +68,7 @@ export interface SuppressionRecord {
  *   new top-level object (and its subject was positively resolved). Anything
  *   that modifies an existing object, and anything whose subject could not be
  *   resolved, is suppressed.
- * - `external` / `observed` — no DDL at all.
+ * - `external`, `observed` and a value this release does not know — no DDL at all.
  */
 function callAllowedUnderControlPolicy(
   policy: ControlPolicy,
@@ -79,8 +79,7 @@ function callAllowedUnderControlPolicy(
       return true;
     case 'tolerated':
       return subject?.createsNewObject === true;
-    case 'external':
-    case 'observed':
+    default:
       return false;
   }
 }

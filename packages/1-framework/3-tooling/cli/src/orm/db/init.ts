@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { MigrationPlannerConflict } from '@internal/framework-components/control';
-import { advanceRef } from '@internal/migration-tools/refs';
+import { advanceRef } from '@internal/migration-tools/ref-files';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
@@ -27,7 +27,7 @@ import {
 import { defineOrmCommand } from '../define-command';
 import { advanceRefFlag, dbFlag, noAdvanceRefFlag, REF_ADVANCEMENT_HELP } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { reportPrismaSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
@@ -230,7 +230,7 @@ export function createDbInitCommand(
           migrationsDir,
           invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
-          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {

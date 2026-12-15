@@ -4,7 +4,7 @@ import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import {
   type ControlTargetInstance,
   type MigrationRunner,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -40,7 +40,7 @@ import {
 } from '../core/schema-ir/schema-node-kinds';
 
 const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
-  spaceId: PRISMA_SPACE_ID,
+  spaceId: PRISMA_CONTRACT_SPACE_ID,
   contractJson,
   migrations: [
     {
@@ -122,9 +122,5 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
 }
 
 const postgresTargetDescriptor = createPostgresTargetDescriptor();
-
-export { postgresNowGeneratorControlDescriptors } from '../core/date-time-now-generators';
-export { decodePostgresListText, parsePostgresListText } from '../core/list-decoder';
-export { postgresExplicitTypes, postgresScalarTypes } from '../core/type-constructors';
 
 export default postgresTargetDescriptor;

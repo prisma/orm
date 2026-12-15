@@ -2,7 +2,8 @@ import { int4Column, textColumn } from '@internal/adapter-postgres/column-types'
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import {

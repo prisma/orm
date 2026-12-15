@@ -160,6 +160,7 @@ describe('MongoMigrationPlanner and runner - statements', () => {
         .collection('readings')
         .insertOne({ at: new Date('2026-01-01T00:00:00Z') });
       const refused = new MongoMigrationPlanner().plan({
+        spaceId: 'app',
         contract: to,
         schema: await introspectSchema(live.db()),
         policy,
@@ -231,6 +232,7 @@ describe('MongoMigrationPlanner and runner - statements', () => {
         statements: Parameters<MongoMigrationPlanner['plan']>[0]['statements'] = [],
       ) =>
         new MongoMigrationPlanner().plan({
+          spaceId: 'app',
           contract: to,
           schema: await introspectSchema(live.db()),
           policy,

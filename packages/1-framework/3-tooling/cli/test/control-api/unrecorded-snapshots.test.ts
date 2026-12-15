@@ -1,5 +1,6 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import type { AggregateMigrationEdgeRef, PerSpacePlan } from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { blindCast } from '@internal/utils/casts';
 import { join } from 'pathe';

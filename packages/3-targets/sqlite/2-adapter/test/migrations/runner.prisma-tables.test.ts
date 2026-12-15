@@ -1,6 +1,6 @@
 import { type Contract, coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
-import { APP_SPACE_ID, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
@@ -102,6 +102,9 @@ describe("SqliteMigrationRunner and Prisma's own tables", {
       await expect(run(contractWithTable(table))).rejects.toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
         message: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
+        why: expect.stringMatching(
+          /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model.*that the application created itself, rename it by hand first/,
+        ),
       });
     },
   );
@@ -109,7 +112,7 @@ describe("SqliteMigrationRunner and Prisma's own tables", {
   it('lets the _prisma space declare its own tables', async () => {
     testDb = await createTestDatabase();
 
-    const result = await run(contractWithTable('prisma_config'), PRISMA_SPACE_ID);
+    const result = await run(contractWithTable('prisma_config'), PRISMA_CONTRACT_SPACE_ID);
 
     expect(result.ok).toBe(true);
   });

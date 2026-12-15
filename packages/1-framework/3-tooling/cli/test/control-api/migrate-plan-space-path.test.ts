@@ -1,6 +1,6 @@
 import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { planSpacePath } from '../../src/control-api/operations/migrate';

@@ -124,6 +124,8 @@ changes:
   - id: raw-connection-obeys-close
     summary: |
       `SqlRuntimeBase.acquireRawConnection()` now follows the close rule of `connection()`: once the runtime starts refusing new work it rejects with `DRIVER.NOT_CONNECTED` "Runtime is closed" (at once with `closeRefusal: 'at-once'`, after the runtime has been idle for a turn of the event loop with `'when-idle'`), unless you pass `{ activityParent }` of an activity that is still open; the statements and transactions run on the connection are work `close()` waits for, and a connection held between statements is not. A transaction now counts as work from its start until its commit or rollback settles, its commit fails, or its connection is released or destroyed, so `close()` waits for an open transaction on any connection and, while it waits only for transactions still open, logs `runtime.close.waiting-for-activities` with `openTransactions`, their count; it waits for each until it commits or rolls back. A subclass that shares its driver with another runtime builds each runtime with the new `ownsDriver: false` option, closes them all, then closes the driver once. The detection matches files that call `acquireRawConnection`.
+
+      Prisma 8.0 publishes this protected member as `ea_acquireRawConnection`: it is Early Access, since only the Supabase extension's runtime calls it. Call it by that name.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -177,11 +179,11 @@ It changes no file and exits 1, naming the file, when a `contract.json`, `migrat
 
 Then re-emit the bundled contract with the extension's own emit script, and ship the new `contract.json` and `contract.d.ts` together. A bundled contract written in PSL may keep its `types {}` aliases.
 
-If the re-emitted `storage.storageHash` differs from the hash in `migrations/refs/head.json`, the re-emit dropped an alias that no field uses. An application would then refuse to load the extension with `MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`, because the head ref must name the bundled contract's hash. Write a migration with no operations from the head ref's hash to the re-emitted hash, in a new directory under `migrations/`. Import `Migration` and `MigrationCLI` from your target's migration module, as your existing `migration.ts` files do. The example uses Postgres's, `@internal/postgres/migration`:
+If the re-emitted `storage.storageHash` differs from the hash in `migrations/refs/head.json`, the re-emit dropped an alias that no field uses. An application would then refuse to load the extension with `MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`, because the head ref must name the bundled contract's hash. Write a migration with no operations from the head ref's hash to the re-emitted hash, in a new directory under `migrations/`. Import `Migration` and `MigrationCLI` from your target's migration module, as your existing `migration.ts` files do. The example uses Postgres's, `@prisma/orm-postgres/migration`:
 
 ```ts
 #!/usr/bin/env -S node
-import { Migration, MigrationCLI } from '@internal/postgres/migration';
+import { Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
 
 export default class M extends Migration {
   override describe() {
@@ -267,7 +269,7 @@ It takes no arguments. PSL writes it bare as a field type (`temporal.CreatedAt`)
 
 ## Written values are read into a codec by one framework function
 
-Enum members and `@@base` values are read by `readWrittenValueIntoCodec` in `@internal/framework-components/authoring`, in every family. It replaces the `readWrittenValueForCodec` hook on `AuthoringEntityContext`, which now carries the stack's `dataTypes` in place of the hook and of `dataTypeLookup`:
+Enum members and `@@base` values are read by `readWrittenValueIntoCodec` in `@prisma/orm-framework/components/authoring`, in every family. It replaces the `readWrittenValueForCodec` hook on `AuthoringEntityContext`, which now carries the stack's `dataTypes` in place of the hook and of `dataTypeLookup`:
 
 ```typescript
 const context: AuthoringEntityContext = {
@@ -353,6 +355,8 @@ plannerSuccess(plan, appliedStatements, { dataLoss: [], accessChanges: [], tempo
 
 A caller of the control API's `executeDbUpdate` or `dbUpdate` renames the option `acceptAccessWidening` to `acceptAccessChanges`, and reads `accessChanges` from a `DbUpdateSuccess`.
 
+Prisma 8.0 no longer publishes `executeDbUpdate`: call the control client's `dbUpdate`, from `createControlClient` in `@prisma/orm-toolchain/cli/control-api`. It takes the contract JSON and, optionally, a connection, and builds the driver, adapter, family instance and migrations from the descriptors passed to `createControlClient`, not from `prisma.config.ts`, so those options go. The planning and listener options carry over: `mode`, `acceptDataLoss`, `acceptAccessChanges`, `permitPolicyChange`, `ref`, `statements`, `answerQuestions`, `emittedContractHash`, `migrationsDir`, `invocation`, `onProgress` and `onUnreadableOrigin`.
+
 ## Statements can move tables and rename namespaces
 
 ### `statement-planning-target-namespaces`
@@ -430,8 +434,10 @@ const rows = await runtime.forRole({ role: 'anon' }).query(plan).toArray();
 
 The statements and the open transactions on a raw connection keep `close()` waiting; a connection held between statements does not, so release it when you are done:
 
+In Prisma 8.0 the member is `ea_acquireRawConnection`, an Early Access name: only the Supabase extension's runtime calls it.
+
 ```ts
-const connection = await this.acquireRawConnection({ activityParent });
+const connection = await this.ea_acquireRawConnection({ activityParent });
 try {
   await connection.execute({ sql: 'SELECT 1' });
 } finally {

@@ -27,7 +27,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const EXTERNAL_SPACE = 'external';
@@ -111,11 +111,7 @@ function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -142,7 +138,7 @@ function fakeFamily(
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => signatures,
-    readDatabaseConfig: async () => configOfAppSignature(signatures),
+    readDatabaseConfig: async () => databaseConfig(),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -206,6 +202,7 @@ function migrateOptions(args: {
   >;
   readonly extensions?: ReadonlyArray<ControlExtensionDescriptor<'sql', 'postgres'>>;
   readonly refHash?: string;
+  readonly prismaContractSpaceApplied?: boolean;
 }) {
   return {
     driver: fakeDriver(),
@@ -220,6 +217,9 @@ function migrateOptions(args: {
     ...(args.refHash === undefined
       ? {}
       : { target: { kind: 'hash' as const, hash: args.refHash } }),
+    ...(args.prismaContractSpaceApplied === undefined
+      ? {}
+      : { prismaContractSpaceApplied: args.prismaContractSpaceApplied }),
   };
 }
 
@@ -391,5 +391,26 @@ describe('executeMigrate runner schedule', () => {
       meta: { schemaIssues: [issue], failingSpace: 'app' },
       replans: true,
     });
+  });
+
+  it('says the Prisma contract space was updated too, when this command updated it', async () => {
+    const migrationsDir = await migrationsDirWithOneAppEdge();
+    const issue: SchemaDiffIssue = {
+      path: ['public', 'event', 'id'],
+      expected: { id: 'id', nodeKind: 'sql-column', isEqualTo: () => false, children: () => [] },
+    };
+
+    const result = await executeMigrate(
+      migrateOptions({
+        migrationsDir,
+        signatures: new Map(),
+        migrations: schemaCheckFailingMigrations([issue]),
+        prismaContractSpaceApplied: true,
+      }),
+    );
+
+    expect(result.ok ? undefined : result.failure.why).toBe(
+      'The schema check after apply found: missing: public/event/id. The Prisma contract space was also updated.',
+    );
   });
 });

@@ -4,9 +4,9 @@ import {
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { planEverySpace, planSpacePath } from '../../src/control-api/operations/migrate';

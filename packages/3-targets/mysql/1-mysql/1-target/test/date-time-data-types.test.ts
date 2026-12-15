@@ -1,9 +1,6 @@
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import {
-  renderSqlTypeName,
-  resolveReportedSqlType,
-  sqlStorageType,
-} from '@internal/sql-contract/data-type';
+import { renderSqlTypeName, resolveReportedSqlType } from '@internal/sql-contract/data-type';
+import { sqlStorageType } from '@internal/sql-contract/family-wiring';
 import { describe, expect, it } from 'vitest';
 import {
   mysqlDataTypes,

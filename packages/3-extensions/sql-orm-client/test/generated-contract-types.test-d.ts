@@ -1,7 +1,7 @@
 import type { Contract, NamespaceId, StorageHashBase } from '@internal/contract/types';
 import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { CollectionRowOf, CollectionTypeStateOf } from '../src/collection-types';

@@ -1,7 +1,5 @@
-import {
-  describeRefusedValue,
-  type RequiredCapabilitiesFix,
-} from '@internal/sql-contract/required-capabilities';
+import { describeRefusedValue } from '@internal/sql-contract/refused-value';
+import type { RequiredCapabilitiesFix } from '@internal/sql-contract/required-capabilities';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
 /** The refusal of a Prisma schema the config names by its path alone, without the capabilities the contract requires: `fix` is the line its entry takes. */

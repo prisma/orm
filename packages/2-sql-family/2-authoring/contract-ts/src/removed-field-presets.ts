@@ -9,8 +9,8 @@ import {
 import {
   GENERATED_ID_COLUMN_ALIAS_NAMESPACES,
   type GeneratedIdColumnAlias,
-  generatedIdColumnAliases,
-} from '@internal/sql-contract/generated-id-column-aliases';
+} from '@internal/sql-contract/family-wiring';
+import { generatedIdColumnAliases } from '@internal/sql-contract/generated-id-column-aliases';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { contractError } from './contract-errors';
 

@@ -54,6 +54,8 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./family-wiring": "./dist/family-wiring.mjs",
+    "./test": "./dist/test.mjs",
     "./test/utils": "./dist/test/utils.mjs",
     "./package.json": "./package.json"
   },

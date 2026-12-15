@@ -591,7 +591,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BinaryExpr`, `ColumnRef`, `Direction`, `ParamRef`, `SelectAst` are published at `@prisma/orm-family-sql/relational-core/ast`; `bitColumn`, `boolColumn`, `byteaColumn`, `charColumn`, `dateStringColumn`, `dateTemporalColumn`, `float4Column`, `float8Column`, `int2Column`, `int4Column`, `int8BigIntColumn`, `intervalPartsColumn`, `intervalStringColumn`, `jsonbColumn`, `numericStringColumn`, `plainJsonColumn`, `rawColumn`, `textColumn`, `timeStringColumn`, `timeTemporalColumn`, `timestampInstantColumn`, `timestampJsDateColumn`, `timestampStringColumn`, `timestampTemporalColumn`, `timestamptzJsDateColumn`, `timestamptzStringColumn`, `timestamptzTemporalColumn`, `timetzColumn`, `varbitColumn`, `varcharColumn` are published at `@prisma/orm-target-postgres/adapter/column-types`; `createPostgresAdapter`, `postgresAdapterCapabilities`, `postgresAdapterContractContributions`, `postgresRawCodecInferer` are published at `@prisma/orm-target-postgres/adapter/adapter`; `PostgresControlAdapter`, `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `escapeLiteral`, `qualifyName`, `quoteIdentifier` are published at `@prisma/orm-target-postgres/target/sql-utils`; `PostgresCodecRegistry` is published at `@prisma/orm-target-postgres/target/codecs`; `PostgresContract` is published at `@prisma/orm-target-postgres/target/types`; `SqlRuntimeAdapter` is published at `@prisma/orm-target-postgres/adapter/runtime`; `StorageColumn`, `StorageTable` are published at `@prisma/orm-family-sql/contract/types`; its other names are no longer published."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BinaryExpr`, `ColumnRef`, `Direction`, `ParamRef`, `SelectAst` are published at `@prisma/orm-family-sql/relational-core/ast`; `bitColumn`, `boolColumn`, `byteaColumn`, `charColumn`, `dateStringColumn`, `dateTemporalColumn`, `float4Column`, `float8Column`, `int2Column`, `int4Column`, `int8BigIntColumn`, `intervalPartsColumn`, `intervalStringColumn`, `jsonbColumn`, `numericStringColumn`, `plainJsonColumn`, `rawColumn`, `textColumn`, `timeStringColumn`, `timeTemporalColumn`, `timestampInstantColumn`, `timestampJsDateColumn`, `timestampStringColumn`, `timestampTemporalColumn`, `timestamptzJsDateColumn`, `timestamptzStringColumn`, `timestamptzTemporalColumn`, `timetzColumn`, `varbitColumn`, `varcharColumn` are published at `@prisma/orm-target-postgres/adapter/column-types`; `postgresAdapterCapabilities`, `postgresAdapterContractContributions` are published at `@prisma/orm-target-postgres/adapter/adapter`; `PostgresCodecRegistry` is published at `@prisma/orm-target-postgres/target/codecs`; `PostgresContract` is published at `@prisma/orm-target-postgres/target/types`; `SqlRuntimeAdapter` is published at `@prisma/orm-target-postgres/adapter/runtime`; `StorageColumn`, `StorageTable` are published at `@prisma/orm-family-sql/contract/types`; its other names are no longer published. Prisma 8.0 stopped publishing some names this list once sent to other paths: see \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./target",
@@ -600,7 +600,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AdaptedPostgresCodecDescriptor`, `AnyPostgresCodecDescriptor`, `PostgresCodecDescriptor`, `PostgresCodecDescriptorRegistry`, `PostgresCodecOptions`, `buildPostgresCodecDescriptorRegistry`, `definePostgresCodecs`, `isPostgresCodecDescriptor`, `postgresCodec` are published at `@prisma/orm-target-postgres/target/codec-descriptor`; `PgBitDescriptor`, `PgBoolDescriptor`, `PgCharDescriptor`, `PgEnumCodec`, `PgEnumDescriptor`, `PgEnumParams`, `PgFloat4Descriptor`, `PgFloat8Descriptor`, `PgFloatDescriptor`, `PgInetDescriptor`, `PgInt2Descriptor`, `PgInt4Descriptor`, `PgInt8Descriptor`, `PgInt8NumberDescriptor`, `PgIntDescriptor`, `PgIntervalDescriptor`, `PgIntervalStringCodec`, `PgIntervalStringDescriptor`, `PgJsonDescriptor`, `PgJsonbDescriptor`, `PgMoneyDescriptor`, `PgNumericDescriptor`, `PgOidDescriptor`, `PgTextDescriptor`, `PgTimestampDateCodec`, `PgTimestampDateDescriptor`, `PgTimestamptzDateCodec`, `PgTimestamptzDateDescriptor`, `PgTimetzDescriptor`, `PgUnboundedIntDescriptor`, `PgUuidDescriptor`, `PgVarbitDescriptor`, `PgVarcharDescriptor`, `PgXmlDescriptor`, `PostgresCodecRegistry`, `assemblePostgresCodecRegistry`, `assemblePostgresCodecRegistryWithBuiltins`, `isPgEnumParams`, `pgBitColumn`, `pgBoolColumn`, `pgCharColumn`, `pgEnumDescriptor`, `pgFloat4Column`, `pgFloat8Column`, `pgFloatColumn`, `pgInetColumn`, `pgInt2Column`, `pgInt4Column`, `pgInt8Column`, `pgInt8NumberColumn`, `pgIntColumn`, `pgIntervalColumn`, `pgIntervalStringColumn`, `pgIntervalStringDescriptor`, `pgJsonColumn`, `pgJsonbColumn`, `pgMoneyColumn`, `pgNumericColumn`, `pgOidColumn`, `pgTextColumn`, `pgTimestampDateColumn`, `pgTimestampDateDescriptor`, `pgTimestamptzDateColumn`, `pgTimestamptzDateDescriptor`, `pgTimetzColumn`, `pgUnboundedIntColumn`, `pgUuidColumn`, `pgVarbitColumn`, `pgVarcharColumn`, `pgXmlColumn`, `postgresCodecDescriptorRegistry`, `postgresCodecRegistry` are published at `@prisma/orm-target-postgres/target/codecs`; `Bit`, `Char`, `CodecTypes`, `JsonValue`, `Numeric`, `ParameterizedOutputTypesForTypeParams`, `PgInterval`, `TimeString`, `TimestampString`, `TimestamptzString`, `Timetz`, `VarBit`, `Varchar` are published at `@prisma/orm-target-postgres/target/codec-types`; `DataTransformClosure`, `DataTransformOptions`, `Migration`, `MigrationCLI`, `checkExpression`, `col`, `fn`, `foreignKey`, `lit`, `placeholder`, `primaryKey`, `rawSql`, `sql`, `unique` are published at `@prisma/orm-target-postgres/target/migration`; `ContentHashParts`, `POLICY_COMMAND_SQL`, `POLICY_OPERATION_PREDICATES`, `computeContentHash`, `policyRoleList` are published at `@prisma/orm-target-postgres/target/rls-canonicalize`; `CONTROL_PLANE_LC_MONETARY`, `DEFAULT_FULL_TEXT_SEARCH_LANGUAGE`, `escapeLiteral`, `inlineLiteral`, `qualifyName`, `quoteIdentifier`, `quoteQualifiedName`, `renderFullTextIndexDocument`, `validateEnumValueLength` are published at `@prisma/orm-target-postgres/target/sql-utils`; `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `createPostgresBuiltinDataTypeLookup`, `isPgOid`, `moneyTextOfCents`, `pgBit`, `pgBitLengthParams`, `pgBool`, `pgBytea`, `pgChar`, `pgCharacterLengthParams`, `pgDate`, `pgDateStoredText`, `pgEnum`, `pgEnumParams`, `pgFloat4`, `pgFloat8`, `pgInet`, `pgInt2`, `pgInt4`, `pgInt8`, `pgInterval`, `pgJson`, `pgJsonb`, `pgJsonbEnumRefusal`, `pgMoney`, `pgMoneyStoredText`, `pgNumeric`, `pgNumericParams`, `pgOid`, `pgPrecisionParams`, `pgText`, `pgTextArray`, `pgTime`, `pgTimeStoredText`, `pgTimestamp`, `pgTimestampStoredText`, `pgTimestamptz`, `pgTimestamptzStoredText`, `pgTimetz`, `pgTimetzStoredText`, `pgTsquery`, `pgUuid`, `pgVarbit`, `pgVarchar`, `pgXml`, `postgresDataTypeEntries`, `postgresDataTypes`, `postgresTextDataTypes`, `qualifiedEnumName` are published at `@prisma/orm-target-postgres/target/data-types`; `decodePostgresListText`, `parsePostgresListText`, `postgresExplicitTypes`, `postgresNowGeneratorControlDescriptors`, `postgresScalarTypes` are published at `@prisma/orm-target-postgres/target/control`; `FULL_TEXT_INDEX_TYPE`, `FullTextColumnCodecs`, `FullTextFieldsInput`, `FullTextIndexCandidate`, `FullTextIndexDefinition`, `FullTextIndexProblem`, `describeFullTextIndexProblem`, `fullTextIndexProblems`, `postgresCodecTraitsOf`, `weightGroupsOf` are published at `@prisma/orm-target-postgres/target/full-text-index-authoring`; `FullTextDocument`, `FullTextDocumentColumn`, `FullTextDocumentGroups`, `PostgresFullTextMethods`, `PostgresTsqueryArgument`, `TextArgument`, `TsqueryExpression`, `TsqueryParser`, `TsqueryParserOptions`, `TsqueryTag`, `fullTextDocument`, `phrasetoTsquery`, `plaintoTsquery`, `toTsquery`, `tsquery`, `websearchToTsquery` are published at `@prisma/orm-target-postgres/target/full-text`; `FullTextHeadlineOptions`, `FullTextIndexReference`, `FullTextMatchesOptions`, `FullTextRankOptions`, `FullTextSearchLanguage`, `QueryOperationTypes`, `QueryOperationTypesForCodecs`, `TsqueryArgument` are published at `@prisma/orm-target-postgres/target/operation-types`; `PostgresColumnDefault`, `PostgresContract`, `PostgresDatabaseSchemaNode`, `PostgresDatabaseSchemaNodeInput`, `PostgresExtension`, `PostgresExtensionInput`, `PostgresExtensionSchemaNode`, `PostgresExtensionSchemaNodeInput`, `PostgresNamespaceSchemaNode`, `PostgresNamespaceSchemaNodeInput`, `PostgresNativeEnum`, `PostgresNativeEnumInput`, `PostgresNativeEnumSchemaNode`, `PostgresNativeEnumSchemaNodeInput`, `PostgresPolicySchemaNode`, `PostgresPolicySchemaNodeInput`, `PostgresRlsEnablement`, `PostgresRlsEnablementInput`, `PostgresRlsPolicy`, `PostgresRlsPolicyInput`, `PostgresRole`, `PostgresRoleInput`, `PostgresRoleSchemaNode`, `PostgresRoleSchemaNodeInput`, `PostgresSchema`, `PostgresSchemaNodeKind`, `PostgresTableSchemaNode`, `PostgresTableSchemaNodeInput`, `PostgresUnboundSchema`, `RenderedRlsPolicyLiteral`, `SerializedRlsPolicy`, `isPostgresSchema`, `policyInputFromSerialized`, `postgresCreateNamespace`, `postgresRenderCheckExpressions` are published at `@prisma/orm-target-postgres/target/types`; `PG_BIT_CODEC_ID`, `PG_BOOL_CODEC_ID`, `PG_BYTEA_CODEC_ID`, `PG_CHAR_CODEC_ID`, `PG_DATE_STRING_CODEC_ID`, `PG_DATE_TEMPORAL_CODEC_ID`, `PG_ENUM_CODEC_ID`, `PG_FLOAT4_CODEC_ID`, `PG_FLOAT8_CODEC_ID`, `PG_FLOAT_CODEC_ID`, `PG_INET_CODEC_ID`, `PG_INT2_CODEC_ID`, `PG_INT4_CODEC_ID`, `PG_INT8_CODEC_ID`, `PG_INT8_NUMBER_CODEC_ID`, `PG_INTERVAL_CODEC_ID`, `PG_INTERVAL_STRING_CODEC_ID`, `PG_INT_CODEC_ID`, `PG_JSONB_CODEC_ID`, `PG_JSON_CODEC_ID`, `PG_MONEY_CODEC_ID`, `PG_NUMERIC_CODEC_ID`, `PG_OID_CODEC_ID`, `PG_TEXT_ARRAY_CODEC_ID`, `PG_TEXT_CODEC_ID`, `PG_TIMESTAMPTZ_DATE_CODEC_ID`, `PG_TIMESTAMPTZ_STRING_CODEC_ID`, `PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID`, `PG_TIMESTAMP_DATE_CODEC_ID`, `PG_TIMESTAMP_INSTANT_CODEC_ID`, `PG_TIMESTAMP_STRING_CODEC_ID`, `PG_TIMESTAMP_TEMPORAL_CODEC_ID`, `PG_TIMETZ_CODEC_ID`, `PG_TIME_STRING_CODEC_ID`, `PG_TIME_TEMPORAL_CODEC_ID`, `PG_TSQUERY_CODEC_ID`, `PG_UNBOUNDED_INT_CODEC_ID`, `PG_UUID_CODEC_ID`, `PG_VARBIT_CODEC_ID`, `PG_VARCHAR_CODEC_ID`, `PG_XML_CODEC_ID`, `SQL_CHAR_CODEC_ID`, `SQL_FLOAT_CODEC_ID`, `SQL_INT_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_TEXT_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` are published at `@prisma/orm-target-postgres/target/codec-ids`; `POSTGRES_MIN_SERVER_VERSION`, `POSTGRES_NEWEST_VERSION`, `PostgresVersion` are published at `@prisma/orm-target-postgres/target/server-version-range`; `postgresCapabilitiesByVersion`, `postgresRetiredCapabilities`, `readPostgresServerVersionNumber` are published at `@prisma/orm-target-postgres/target/server-version`; `PostgresContractSerializer`, `PostgresContractView`, `PostgresIsolationLevel`, `PostgresListDecoder`, `PostgresRuntimeTargetInstance`, `postgresIsolationLevelSchema`, `postgresIsolationLevels`, `postgresNowGenerators`, `validatePostgresIsolationLevel` are published at `@prisma/orm-target-postgres/target/runtime`; `PostgresPlanTargetDetails` is published at `@prisma/orm-target-postgres/target/planner-target-details`; `prisma7PostgresBinding` is published at `@prisma/orm-target-postgres/target/prisma7-binding`; its other names are no longer published."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AdaptedPostgresCodecDescriptor`, `AnyPostgresCodecDescriptor`, `PostgresCodecDescriptor`, `PostgresCodecDescriptorRegistry`, `PostgresCodecOptions`, `definePostgresCodecs`, `postgresCodec` are published at `@prisma/orm-target-postgres/target/codec-descriptor`; `PgBitDescriptor`, `PgBoolDescriptor`, `PgCharDescriptor`, `PgEnumCodec`, `PgEnumDescriptor`, `PgEnumParams`, `PgFloat4Descriptor`, `PgFloat8Descriptor`, `PgFloatDescriptor`, `PgInetDescriptor`, `PgInt2Descriptor`, `PgInt4Descriptor`, `PgInt8Descriptor`, `PgInt8NumberDescriptor`, `PgIntDescriptor`, `PgIntervalDescriptor`, `PgIntervalStringCodec`, `PgIntervalStringDescriptor`, `PgJsonDescriptor`, `PgJsonbDescriptor`, `PgMoneyDescriptor`, `PgNumericDescriptor`, `PgOidDescriptor`, `PgTextDescriptor`, `PgTimestampDateCodec`, `PgTimestampDateDescriptor`, `PgTimestamptzDateCodec`, `PgTimestamptzDateDescriptor`, `PgTimetzDescriptor`, `PgUnboundedIntDescriptor`, `PgUuidDescriptor`, `PgVarbitDescriptor`, `PgVarcharDescriptor`, `PgXmlDescriptor`, `PostgresCodecRegistry`, `assemblePostgresCodecRegistryWithBuiltins`, `pgEnumDescriptor` are published at `@prisma/orm-target-postgres/target/codecs`; `Bit`, `Char`, `CodecTypes`, `JsonValue`, `Numeric`, `ParameterizedOutputTypesForTypeParams`, `PgInterval`, `TimeString`, `TimestampString`, `TimestamptzString`, `Timetz`, `VarBit`, `Varchar` are published at `@prisma/orm-target-postgres/target/codec-types`; `DataTransformClosure`, `DataTransformOptions`, `Migration`, `MigrationCLI`, `checkExpression`, `col`, `fn`, `foreignKey`, `lit`, `placeholder`, `primaryKey`, `rawSql`, `sql`, `unique` are published at `@prisma/orm-target-postgres/target/migration`; `POLICY_OPERATION_PREDICATES` is published at `@prisma/orm-target-postgres/target/rls-canonicalize`; `DEFAULT_FULL_TEXT_SEARCH_LANGUAGE` is published at `@prisma/orm-target-postgres/target/sql-utils`; `pgBit`, `pgBitLengthParams`, `pgBool`, `pgBytea`, `pgChar`, `pgCharacterLengthParams`, `pgDate`, `pgEnum`, `pgEnumParams`, `pgFloat4`, `pgFloat8`, `pgInet`, `pgInt2`, `pgInt4`, `pgInt8`, `pgInterval`, `pgJson`, `pgJsonb`, `pgJsonbEnumRefusal`, `pgMoney`, `pgNumeric`, `pgNumericParams`, `pgOid`, `pgPrecisionParams`, `pgText`, `pgTextArray`, `pgTime`, `pgTimestamp`, `pgTimestamptz`, `pgTimetz`, `pgTsquery`, `pgUuid`, `pgVarbit`, `pgVarchar`, `pgXml`, `postgresDataTypes` are published at `@prisma/orm-target-postgres/target/data-types`; `FULL_TEXT_INDEX_TYPE`, `FullTextColumnCodecs`, `FullTextFieldsInput`, `FullTextIndexCandidate`, `FullTextIndexProblem`, `describeFullTextIndexProblem`, `fullTextIndexProblems`, `postgresCodecTraitsOf`, `weightGroupsOf` are published at `@prisma/orm-target-postgres/target/full-text-index-authoring`; `FullTextDocument`, `FullTextDocumentColumn`, `FullTextDocumentGroups`, `PostgresFullTextMethods`, `PostgresTsqueryArgument`, `TextArgument`, `TsqueryExpression`, `TsqueryParser`, `TsqueryParserOptions`, `TsqueryTag`, `fullTextDocument`, `phrasetoTsquery`, `plaintoTsquery`, `toTsquery`, `tsquery`, `websearchToTsquery` are published at `@prisma/orm-target-postgres/target/full-text`; `FullTextHeadlineOptions`, `FullTextIndexReference`, `FullTextMatchesOptions`, `FullTextRankOptions`, `FullTextSearchLanguage`, `QueryOperationTypes`, `QueryOperationTypesForCodecs`, `TsqueryArgument` are published at `@prisma/orm-target-postgres/target/operation-types`; `PostgresContract`, `PostgresDatabaseSchemaNode`, `PostgresDatabaseSchemaNodeInput`, `PostgresExtension`, `PostgresExtensionInput`, `PostgresExtensionSchemaNode`, `PostgresExtensionSchemaNodeInput`, `PostgresNamespaceSchemaNode`, `PostgresNamespaceSchemaNodeInput`, `PostgresNativeEnum`, `PostgresNativeEnumInput`, `PostgresNativeEnumSchemaNode`, `PostgresNativeEnumSchemaNodeInput`, `PostgresPolicySchemaNode`, `PostgresPolicySchemaNodeInput`, `PostgresRlsEnablement`, `PostgresRlsEnablementInput`, `PostgresRlsPolicy`, `PostgresRlsPolicyInput`, `PostgresRole`, `PostgresRoleInput`, `PostgresRoleSchemaNode`, `PostgresRoleSchemaNodeInput`, `PostgresSchema`, `PostgresTableSchemaNode`, `PostgresTableSchemaNodeInput`, `PostgresUnboundSchema`, `RenderedRlsPolicyLiteral`, `postgresCreateNamespace`, `postgresRenderCheckExpressions` are published at `@prisma/orm-target-postgres/target/types`; `PG_BIT_CODEC_ID`, `PG_BOOL_CODEC_ID`, `PG_BYTEA_CODEC_ID`, `PG_DATE_STRING_CODEC_ID`, `PG_DATE_TEMPORAL_CODEC_ID`, `PG_ENUM_CODEC_ID`, `PG_FLOAT4_CODEC_ID`, `PG_FLOAT8_CODEC_ID`, `PG_INET_CODEC_ID`, `PG_INT2_CODEC_ID`, `PG_INT4_CODEC_ID`, `PG_INT8_CODEC_ID`, `PG_INT8_NUMBER_CODEC_ID`, `PG_INTERVAL_CODEC_ID`, `PG_INTERVAL_STRING_CODEC_ID`, `PG_INT_CODEC_ID`, `PG_JSONB_CODEC_ID`, `PG_JSON_CODEC_ID`, `PG_MONEY_CODEC_ID`, `PG_NUMERIC_CODEC_ID`, `PG_OID_CODEC_ID`, `PG_TEXT_CODEC_ID`, `PG_TIMESTAMPTZ_DATE_CODEC_ID`, `PG_TIMESTAMPTZ_STRING_CODEC_ID`, `PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID`, `PG_TIMESTAMP_DATE_CODEC_ID`, `PG_TIMESTAMP_INSTANT_CODEC_ID`, `PG_TIMESTAMP_STRING_CODEC_ID`, `PG_TIMESTAMP_TEMPORAL_CODEC_ID`, `PG_TIMETZ_CODEC_ID`, `PG_TIME_STRING_CODEC_ID`, `PG_TIME_TEMPORAL_CODEC_ID`, `PG_TSQUERY_CODEC_ID`, `PG_UNBOUNDED_INT_CODEC_ID`, `PG_UUID_CODEC_ID`, `PG_VARBIT_CODEC_ID`, `PG_XML_CODEC_ID`, `SQL_CHAR_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` are published at `@prisma/orm-target-postgres/target/codec-ids`; `POSTGRES_MIN_SERVER_VERSION`, `POSTGRES_NEWEST_VERSION` are published at `@prisma/orm-target-postgres/target/server-version-range`; `postgresCapabilitiesByVersion` is published at `@prisma/orm-target-postgres/target/server-version`; `PostgresContractSerializer`, `PostgresContractView`, `PostgresIsolationLevel`, `PostgresListDecoder`, `PostgresRuntimeTargetInstance`, `postgresIsolationLevelSchema`, `postgresIsolationLevels` are published at `@prisma/orm-target-postgres/target/runtime`; `PostgresPlanTargetDetails` is published at `@prisma/orm-target-postgres/target/planner-target-details`; `prisma7PostgresBinding` is published at `@prisma/orm-target-postgres/target/prisma7-binding`; its other names are no longer published. Prisma 8.0 stopped publishing some names this list once sent to other paths: see \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./target/planner-target-details",
@@ -1954,24 +1954,6 @@
   },
   {
     "path": "./adapter/control",
-    "export": "PostgresControlAdapter",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "44a48edb219d2ebe",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./adapter/control",
-    "export": "PostgresControlAdapter",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "44a48edb219d2ebe",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./adapter/control",
     "export": "default",
     "test": "value",
     "kind": "break",
@@ -1990,48 +1972,12 @@
   },
   {
     "path": "./adapter/adapter",
-    "export": "createPostgresAdapter",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "76c90e9d288fb417",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./adapter/adapter",
     "export": "postgresAdapterContractContributions",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0ff7a2373a229cfb",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
-  },
-  {
-    "path": "./adapter/control",
-    "export": "PostgresControlAdapter",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "44a48edb219d2ebe",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./adapter/control",
-    "export": "createPostgresBuiltinCodecLookup",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1bfe2d5f495282b2",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./adapter/control",
-    "export": "createPostgresCodecRegistryWithBuiltins",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4b8daaf8f4747e4a",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./adapter/runtime",
@@ -2107,47 +2053,11 @@
   },
   {
     "path": "./target/codec-descriptor",
-    "export": "PostgresCodecOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1e8defb892ec4d50",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codec-descriptor",
-    "export": "buildPostgresCodecDescriptorRegistry",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ae8309ec0642d2cb",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codec-descriptor",
     "export": "definePostgresCodecs",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "a5b25badeb6f92dd",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codec-descriptor",
-    "export": "isPostgresCodecDescriptor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b1e67907d22ade44",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codec-descriptor",
-    "export": "postgresCodec",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b116b22a22946a75",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2683,15 +2593,6 @@
   },
   {
     "path": "./target/codecs",
-    "export": "assemblePostgresCodecRegistry",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0e162fbaf4cb2e6d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codecs",
     "export": "assemblePostgresCodecRegistryWithBuiltins",
     "test": "value",
     "kind": "break",
@@ -2701,65 +2602,11 @@
   },
   {
     "path": "./target/codecs",
-    "export": "createPostgresBuiltinCodecLookup",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1bfe2d5f495282b2",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codecs",
-    "export": "createPostgresCodecRegistryWithBuiltins",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4b8daaf8f4747e4a",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codecs",
     "export": "pgEnumDescriptor",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7f0246183bf7ba3f",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codecs",
-    "export": "pgIntervalStringDescriptor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7f159495320141c0",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codecs",
-    "export": "pgTimestampDateDescriptor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a0578c98043a2916",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codecs",
-    "export": "pgTimestamptzDateDescriptor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9094e9845824ca81",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/codecs",
-    "export": "postgresCodecDescriptorRegistry",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6e1269f506e2f090",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2836,15 +2683,6 @@
   },
   {
     "path": "./target/full-text",
-    "export": "TsqueryParser",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6f640bb7ff262271",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/full-text",
     "export": "TsqueryTag",
     "test": "type",
     "kind": "break",
@@ -2863,47 +2701,11 @@
   },
   {
     "path": "./target/full-text",
-    "export": "phrasetoTsquery",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "811803247f08f89b",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/full-text",
-    "export": "plaintoTsquery",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "99913f832b49ca74",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/full-text",
-    "export": "toTsquery",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d25300b90a7e71c5",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/full-text",
     "export": "tsquery",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3c858c169f57299",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/full-text",
-    "export": "websearchToTsquery",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "58608dff54e24ce9",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2935,24 +2737,6 @@
   },
   {
     "path": "./target/operation-types",
-    "export": "QueryOperationTypes",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2e697f15eec43860",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/operation-types",
-    "export": "QueryOperationTypesForCodecs",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "278b10e48cc8d5fa",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/operation-types",
     "export": "TsqueryArgument",
     "test": "type",
     "kind": "break",
@@ -2977,33 +2761,6 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "522b87442595a8d2",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/pack",
-    "export": "TsqueryParser",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6f640bb7ff262271",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/pack",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d36915a41fceaa27",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
-  },
-  {
-    "path": "./target/prisma7-binding",
-    "export": "prisma7PostgresBinding",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fa09a0b319d90fc0",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
     "path": "./target/runtime",
@@ -3052,15 +2809,6 @@
   },
   {
     "path": "./target/types",
-    "export": "isPostgresSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "30a95fba1d5bb853",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./target/types",
     "export": "postgresCreateNamespace",
     "test": "value",
     "kind": "break",
@@ -3087,13 +2835,571 @@
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
+    "path": "./target/codec-ids",
+    "export": "SQL_FLOAT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-ids no longer publishes it: nothing outside the PostgreSQL target imported it from here. Import it from @prisma/orm-family-sql/relational-core/ast, which exports the same declaration."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_INT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-ids no longer publishes it: nothing outside the PostgreSQL target imported it from here. Import it from @prisma/orm-family-sql/relational-core/ast, which exports the same declaration."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_TEXT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-ids no longer publishes it: nothing outside the PostgreSQL target imported it from here. Import it from @prisma/orm-family-sql/relational-core/ast, which exports the same declaration."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "createPostgresAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/adapter no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "postgresRawCodecInferer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/adapter no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "PostgresControlAdapter",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "createPostgresBuiltinCodecLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "createPostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "escapeLiteral",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "qualifyName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "quoteIdentifier",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./driver",
+    "export": "QueryResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/driver no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./driver/runtime",
+    "export": "QueryResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/driver/runtime no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "buildPostgresCodecDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-descriptor no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "isPostgresCodecDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-descriptor no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_CHAR_CODEC_ID",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-ids no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_FLOAT_CODEC_ID",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-ids no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_TEXT_ARRAY_CODEC_ID",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-ids no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_VARCHAR_CODEC_ID",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codec-ids no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "assemblePostgresCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "createPostgresBuiltinCodecLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "createPostgresCodecRegistryWithBuiltins",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "isPgEnumParams",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "parsePostgresListText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgBitColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgBoolColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgCharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgFloat4Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgFloat8Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgFloatColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInetColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt2Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt4Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt8Column",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgInt8NumberColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntervalColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntervalStringColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgIntervalStringDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgJsonColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgJsonbColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgMoneyColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgNumericColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgOidColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTextColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestampDateColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestampDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestamptzDateColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimestamptzDateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgTimetzColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgUnboundedIntColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgUuidColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgVarbitColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgVarcharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "pgXmlColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "postgresCodecDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "postgresCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/codecs no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/control",
+    "export": "decodePostgresListText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/control",
+    "export": "parsePostgresListText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/control no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
     "path": "./target/control",
     "export": "postgresExplicitTypes",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "98bed3c98fc1f858",
-    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/control",
+    "export": "postgresNowGeneratorControlDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./target/control",
@@ -3101,7 +3407,655 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "11814f7d7288c748",
-    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/control no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "createPostgresBuiltinDataTypeLookup",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "isPgOid",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "moneyTextOfCents",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgDateStoredText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgMoneyStoredText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTimeStoredText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTimestampStoredText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTimestamptzStoredText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "pgTimetzStoredText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "postgresDataTypeEntries",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "postgresTextDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "qualifiedEnumName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/data-types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "TsqueryParser",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2938a9fbbc52b55d",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "phrasetoTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c1d091ca23f67e09",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "plaintoTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a2174e5fde30cfc0",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "toTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1738e5cc84aa54d2",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text",
+    "export": "websearchToTsquery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d0f57a4915b2ddee",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/full-text-index-authoring",
+    "export": "FullTextIndexDefinition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/full-text-index-authoring no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/operation-types",
+    "export": "QueryOperationTypes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ce94c2a8f1a42e22",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/operation-types",
+    "export": "QueryOperationTypesForCodecs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "13950d39d3fc5877",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/pack",
+    "export": "TsqueryParser",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/pack no longer publishes it: nothing outside the PostgreSQL target imported it from here. Import it from @prisma/orm-target-postgres/target/full-text, which exports the same declaration."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7f6982605c90d4ee",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target/prisma7-binding",
+    "export": "prisma7PostgresBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6bdf4f7fb84249c4",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./target/rls-canonicalize",
+    "export": "ContentHashParts",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/rls-canonicalize no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/rls-canonicalize",
+    "export": "POLICY_COMMAND_SQL",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/rls-canonicalize no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/rls-canonicalize",
+    "export": "computeContentHash",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/rls-canonicalize no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/rls-canonicalize",
+    "export": "policyRoleList",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/rls-canonicalize no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresFullTextMethods",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/runtime no longer publishes it: nothing outside the PostgreSQL target imported it from here. Import it from @prisma/orm-target-postgres/target/full-text, which exports the same declaration."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "decodePostgresListText",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/runtime no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "postgresNowGenerators",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/runtime no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "validatePostgresIsolationLevel",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/runtime no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/server-version",
+    "export": "POSTGRES_MIN_SERVER_VERSION",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/server-version no longer publishes it: nothing outside the PostgreSQL target imported it from here. Import it from @prisma/orm-target-postgres/target/server-version-range, which exports the same declaration."
+  },
+  {
+    "path": "./target/server-version",
+    "export": "readPostgresServerVersionNumber",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/server-version no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/server-version-range",
+    "export": "PostgresVersion",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/server-version-range no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "CONTROL_PLANE_LC_MONETARY",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "escapeLiteral",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "inlineLiteral",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "qualifyName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "quoteIdentifier",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "quoteQualifiedName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "renderFullTextIndexDocument",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "validateEnumValueLength",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/sql-utils no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresColumnDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchemaNodeKind",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchemaNodeKind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/types",
+    "export": "SerializedRlsPolicy",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/types",
+    "export": "isPostgresSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/types no longer publishes it, and no other path does: no published package outside the PostgreSQL target imported it, only tests. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/types",
+    "export": "policyInputFromSerialized",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-target-postgres/target/types no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "PostgresCodecOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1e8defb892ec4d50",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "postgresCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b116b22a22946a75",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "80b877908423fde5",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "80b877908423fde5",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "98c961a08a69e2e3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1584b5498adfa492",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresDatabaseSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "950396b3305ab9d8",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresDatabaseSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "950396b3305ab9d8",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresDatabaseSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "81c361455b891a92",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtension",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ebbb9a81db71bf1d",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtension",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ebbb9a81db71bf1d",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4cb44f64f5807530",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b0d98fba8a967375",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b0d98fba8a967375",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "56ea7701cb169870",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNamespaceSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6e7f31174d0fabf1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNamespaceSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6e7f31174d0fabf1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNamespaceSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4ab539af35cb1b00",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNativeEnum",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2075727345926766",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNativeEnum",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2075727345926766",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNativeEnumInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8271a1938d265d46",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNativeEnumSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "772a9c4dcf7280a4",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNativeEnumSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "772a9c4dcf7280a4",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresNativeEnumSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "05b594b9df4f32e4",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   }
 ]

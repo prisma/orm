@@ -31,16 +31,18 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadContractSpaceAggregate } from '../src/aggregate/loader';
 import { verifyMigration } from '../src/aggregate/verifier';
-import { concatenateSpaceApplyInputs } from '../src/concatenate-space-apply-inputs';
-import { contractSnapshotDir } from '../src/contract-snapshot-store';
 import {
-  type ContractSpaceHeadRecord,
-  emitContractSpaceArtifacts,
-  listContractSpaceDirectories,
+  concatenateSpaceApplyInputs,
   type SpaceApplyInput,
+} from '../src/concatenate-space-apply-inputs';
+import { contractSnapshotDir } from '../src/contract-snapshot-store';
+import { emitContractSpaceArtifacts } from '../src/exports/spaces';
+import type { ContractSpaceHeadRecord } from '../src/verify-contract-spaces';
+import {
+  listContractSpaceDirectories,
   type SpaceSignatureRecord,
   verifyContractSpaces,
-} from '../src/exports/spaces';
+} from '../src/verify-contract-spaces';
 import { writeTestPackage } from './fixtures';
 
 const TEST_SPACE_ID = 'test-contract-space';

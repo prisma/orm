@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import {
   type Contract,
   type ContractModelBase,

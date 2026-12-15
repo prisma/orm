@@ -16,11 +16,13 @@ import {
   type ContractColumn,
   checkSqlDefaultText,
   contractColumns,
-  errorPrismaTablesFromEarlierRelease,
+  contractTableNamesByNamespace,
+  errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,
+  isUndeclaredOtherMigrationToolTable,
   type ReadColumnDefault,
   readColumnDefault,
-  unlessPrismaSpace,
+  unlessPrismaContractSpace,
 } from '@internal/family-sql/control';
 import {
   resolveIntrospectedColumnType,
@@ -39,7 +41,7 @@ import {
   type ContractSignatureInsert,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  isPrismaSpace,
+  isPrismaContractSpace,
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
@@ -80,10 +82,7 @@ import type {
   SqlUniqueIRInput,
 } from '@internal/sql-schema-ir/types';
 import { RelationalSchemaNodeKind } from '@internal/sql-schema-ir/types';
-import {
-  type PostgresCodecRegistry,
-  parsePostgresListText,
-} from '@internal/target-postgres/codecs';
+import type { PostgresCodecRegistry } from '@internal/target-postgres/codecs';
 import {
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_LOCATIONS,
@@ -120,16 +119,18 @@ import type {
 } from '@internal/target-postgres/ddl';
 import { readPostgresDefault } from '@internal/target-postgres/default-normalizer';
 import { postgresError } from '@internal/target-postgres/errors';
+import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
 import { introspectedTypeText } from '@internal/target-postgres/native-type-normalizer';
-import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-canonicalize';
-import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version';
+import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-policy-sql';
+import { PostgresSchemaNodeKind } from '@internal/target-postgres/schema-node-kinds';
+import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version-number';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from '@internal/target-postgres/signature-lock';
+import { quoteIdentifier } from '@internal/target-postgres/sql-identifiers';
 import {
   CONTROL_PLANE_LC_MONETARY,
   escapeLiteral,
   inlineLiteral,
-  quoteIdentifier,
-} from '@internal/target-postgres/sql-utils';
+} from '@internal/target-postgres/sql-literals';
 import {
   PostgresDatabaseSchemaNode,
   PostgresExtensionSchemaNode,
@@ -137,7 +138,6 @@ import {
   PostgresNativeEnumSchemaNode,
   PostgresPolicySchemaNode,
   PostgresRoleSchemaNode,
-  PostgresSchemaNodeKind,
   PostgresTableSchemaNode,
 } from '@internal/target-postgres/types';
 import { blindCast } from '@internal/utils/casts';
@@ -155,7 +155,7 @@ import {
   mergeInvariants,
   NOW,
   type PostgresSignatureDriver,
-  PRISMA_SPACE_SIGNATURE_COLUMNS,
+  PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
   prismaTableExists,
   prismaTableHasColumns,
   signatures,
@@ -178,11 +178,6 @@ function releaseCandidateMarkerExists(driver: PostgresSignatureDriver): () => Pr
       RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
     );
 }
-
-/**
- * Tables another migration tool, not Prisma 8, keeps in an application schema: Prisma 7's ledger. `introspect` leaves them out unless the contract declares a table of that name in the same namespace.
- */
-const OTHER_TOOL_MIGRATION_TABLES: ReadonlySet<string> = new Set(['_prisma_migrations']);
 
 function signatureRowDecodeWhy(detail: string): string {
   return `Invalid contract signature row: ${detail}`;
@@ -424,8 +419,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await this.readSignatureDiscriminated(driver, space);
-    if (result.kind === 'earlier-release')
-      throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+    if (result.kind === 'earlier-contract')
+      throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
     return result.kind === 'present' ? result.record : null;
   }
 
@@ -465,8 +460,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         config.policies.columnName,
       ]))
     ) {
-      if (await unlessPrismaSpace(undefined, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+      if (await unlessPrismaContractSpace(undefined, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
       }
       return { policies: undefined };
     }
@@ -497,8 +492,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      if (await unlessPrismaSpace(undefined, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+      if (await unlessPrismaContractSpace(undefined, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
       }
       return new Map();
     }
@@ -506,7 +501,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     const rawRows = await execute(
       lower,
       driver,
-      signatures.select(...PRISMA_SPACE_SIGNATURE_COLUMNS).build(),
+      signatures.select(...PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS).build(),
     );
     const rows = blindCast<
       ReadonlyArray<{ space: string } & Record<string, unknown>>,
@@ -553,8 +548,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   ): Promise<readonly LedgerEntryRecord[]> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
-      if (await unlessPrismaSpace(space, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesFromEarlierRelease(PRISMA_TABLES_LOCATIONS);
+      if (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver))) {
+        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
       }
       return [];
     }
@@ -771,28 +766,28 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * A signatures table in `prisma` that lacks a column the Prisma space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
+   * A signatures table in `prisma` that lacks a column the Prisma contract space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
    */
   private async readSignatureResult(driver: SqlControlDriverInstance<'postgres'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
-      return (await unlessPrismaSpace(space, releaseCandidateMarkerExists(driver)))
-        ? { kind: 'earlier-release' as const }
+      return (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver)))
+        ? { kind: 'earlier-contract' as const }
         : { kind: 'no-table' as const };
     }
 
     if (
-      isPrismaSpace(space) &&
+      isPrismaContractSpace(space) &&
       !(await prismaTableHasColumns(
         driver,
         PRISMA_TABLE_NAMES.signatures,
-        PRISMA_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
+        PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS.map((column) => column.columnName),
       ))
     ) {
       return { kind: 'absent' as const };
     }
 
-    const selected = isPrismaSpace(space)
+    const selected = isPrismaContractSpace(space)
       ? [signatures.core_hash, signatures.profile_hash, signatures.invariants]
       : [
           signatures.core_hash,
@@ -845,7 +840,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     schema = 'public',
   ): Promise<PostgresDatabaseSchemaNode> {
     return readWithDefaultOutputSettings(driver, async () => {
-      const declaredTables = extractContractTableNames(contract);
+      const declaredTables = contractTableNamesByNamespace(contract);
       const declaredTablesBySchema =
         declaredTables.size > 0
           ? await this.resolveNamespaceSchemas(driver, declaredTables)
@@ -1654,7 +1649,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
 
     const tables: Record<string, PostgresTableSchemaNode> = {};
     for (const [tableName, input] of Object.entries(tableInputs)) {
-      if (OTHER_TOOL_MIGRATION_TABLES.has(tableName) && !declaredTables.has(tableName)) continue;
+      if (isUndeclaredOtherMigrationToolTable(tableName, declaredTables)) continue;
       defineOwn(
         tables,
         tableName,
@@ -1719,10 +1714,6 @@ function mapPgCmd(cmd: string): RlsPolicyOperation {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 function freezeStringArray(values: readonly string[]): readonly string[] {
   return Object.freeze([...values]);
 }
@@ -1734,28 +1725,6 @@ type ReadDefault = ReadColumnDefault | { readonly resolvedDefault?: ColumnDefaul
 interface DeclaredInSchema {
   readonly tables: ReadonlySet<string>;
   readonly namespaceIds: readonly string[];
-}
-
-/**
- * The table names a contract's storage declares, keyed by namespace id. Empty when no contract (or no storage / namespaces) is present, which makes `PostgresControlAdapter.introspect` fall back to the single-schema walk.
- */
-function extractContractTableNames(contract: unknown): ReadonlyMap<string, readonly string[]> {
-  if (!isRecord(contract)) return new Map();
-  const storage = contract['storage'];
-  if (!isRecord(storage)) return new Map();
-  const namespaces = storage['namespaces'];
-  if (!isRecord(namespaces)) return new Map();
-  return new Map(
-    Object.entries(namespaces).map(([id, namespace]) => [id, declaredTableNames(namespace)]),
-  );
-}
-
-function declaredTableNames(namespace: unknown): readonly string[] {
-  if (!isRecord(namespace)) return [];
-  const entries = namespace['entries'];
-  if (!isRecord(entries)) return [];
-  const tables = entries['table'];
-  return isRecord(tables) ? Object.keys(tables) : [];
 }
 
 /**

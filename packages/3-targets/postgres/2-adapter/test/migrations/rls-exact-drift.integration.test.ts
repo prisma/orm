@@ -13,7 +13,7 @@ import { APP_SPACE_ID, issueOutcome } from '@internal/framework-components/contr
 import { SqlStorage } from '@internal/sql-contract/types';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
 import postgresTargetDescriptor from '@internal/target-postgres/control';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
+import { computeContentHash } from '@internal/target-postgres/test';
 import {
   PostgresRlsEnablement,
   PostgresRlsPolicy,

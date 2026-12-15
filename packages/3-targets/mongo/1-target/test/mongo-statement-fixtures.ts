@@ -344,6 +344,7 @@ export function plan(input: {
   >[0]['frameworkComponents'];
 }) {
   return new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract: input.to,
     schema: new MongoSchemaIR(input.schema, { fromDatabase: false }),
     policy: input.policy ?? ALL_CLASSES_POLICY,

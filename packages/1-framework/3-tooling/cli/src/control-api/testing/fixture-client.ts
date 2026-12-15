@@ -59,7 +59,7 @@ export interface ControlClientFixtures {
   readonly dbUpdate: DbUpdateResult;
   readonly dbVerify: ExecuteDbVerifyResult;
   readonly dbSign: ExecuteDbSignResult;
-  readonly bringPrismaSpaceUpToDate: InstalledContractSpaceApplied | undefined;
+  readonly bringPrismaContractSpaceUpToDate: InstalledContractSpaceApplied | undefined;
   readonly readSignature: ContractSignatureRecord | null;
   readonly readAllSignatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly readDatabaseConfig: DatabaseConfigRecord;
@@ -102,11 +102,7 @@ function fixtureSignature(): ContractSignatureRecord {
   return {
     storageHash: FIXTURE_STORAGE_HASH,
     profileHash: FIXTURE_PROFILE_HASH,
-    contractJson: null,
-    canonicalVersion: 1,
     updatedAt: new Date(FIXTURE_TIMESTAMP),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -176,7 +172,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
       ],
       changePolicy: ['migrate', 'reconcile'],
     }),
-    bringPrismaSpaceUpToDate: undefined,
+    bringPrismaContractSpaceUpToDate: undefined,
     readSignature: fixtureSignature(),
     readAllSignatures: new Map([[APP_SPACE_ID, fixtureSignature()]]),
     readDatabaseConfig: { policies: undefined },
@@ -316,11 +312,11 @@ class FixtureControlClientImpl implements FixtureControlClient {
     return this.recordConnected('dbSign', options, this.fixtures.dbSign);
   }
 
-  async bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined> {
+  async bringPrismaContractSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined> {
     return this.recordConnected(
-      'bringPrismaSpaceUpToDate',
+      'bringPrismaContractSpaceUpToDate',
       undefined,
-      this.fixtures.bringPrismaSpaceUpToDate,
+      this.fixtures.bringPrismaContractSpaceUpToDate,
     );
   }
 

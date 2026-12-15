@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import sqliteControlAdapter from '@internal/adapter-sqlite/control';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
 import type { Contract } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
 import sql from '@internal/family-sql/control';

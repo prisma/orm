@@ -25,7 +25,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import { renameStatements } from '../../src/control-api/statements/statement-text';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -87,11 +87,7 @@ function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -104,8 +100,7 @@ const driver = {
 const family = {
   familyId: 'sql',
   readAllSignatures: async () => new Map([['app', signatureAt(ORIGIN_HASH)]]),
-  readDatabaseConfig: async () =>
-    configOfAppSignature(new Map([['app', signatureAt(ORIGIN_HASH)]])),
+  readDatabaseConfig: async () => databaseConfig(),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),

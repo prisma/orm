@@ -1,5 +1,5 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
 import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
@@ -9,8 +9,9 @@ import {
 } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { RawQueryColumn } from '@internal/sql-relational-core/ast';
-import { createRawSql, param } from '@internal/sql-relational-core/expression';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import { param } from '@internal/sql-relational-core/expression';
+import { createRawSql } from '@internal/sql-relational-core/family-wiring';
 import {
   createExecutionContext,
   createSqlExecutionStack,

@@ -26,14 +26,16 @@ Each is open to challenge on evidence, like the rest of the design.
 | 2. PostgreSQL: `marker` split into `signatures` and `config` | Merged with #31234 (reviewed as prisma/orm#31242) |
 | 3. The framework reads the database's config on its own, not as `meta.policies` on the app signature | Merged in prisma/orm#31287 |
 | 4. Rename "marker" to "signature" in error codes and messages | Merged in prisma/orm#31297 on 2026-11-30. The client option is `verifyContractSignature`. Prisma CLI, Composer and Console still need a search for the old flag, JSON fields and codes before the release that ships it |
-| 5. SQLite, MySQL, MariaDB, MongoDB get the same tables and names | SQLite merged in [prisma/orm#31317](https://github.com/prisma/orm/pull/31317); MySQL and MariaDB merged in [prisma/orm#31321](https://github.com/prisma/orm/pull/31321); MongoDB not started |
+| 5. SQLite, MySQL, MariaDB, MongoDB get the same tables and names | SQLite merged in [prisma/orm#31317](https://github.com/prisma/orm/pull/31317); MySQL and MariaDB merged in [prisma/orm#31321](https://github.com/prisma/orm/pull/31321); MongoDB merged in [prisma/orm#31429](https://github.com/prisma/orm/pull/31429), which also renames `CONTRACT.PRISMA_SPACE_BEHIND` to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload |
 | 6. Prisma Studio reads `prisma` | Done: prisma/studio#1615, released in Studio 0.37.0. Console still has to move to 0.37.0 |
-| 7. Decide whether PostgreSQL's `contract` table becomes a documented feature | Not started |
+| 7. Storing contracts becomes a feature every target can provide, with a setting | Designing with the operator |
 | 8. Where an extension pack's extension is installed | Not started; see below |
+| 9. Remove the contract signature fields no target uses | Merged in [prisma/orm#31434](https://github.com/prisma/orm/pull/31434). `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
+| 10. Studio and the Console explain a database that stores no contracts | Not started |
 
 ### Next work
 
-Slice 5, MongoDB: the same records as PostgreSQL, SQLite and MySQL, as three collections. Raise the `releaseCandidateSchema` name with Will first (see the plan's deferrals). Read [slices/5-other-targets/spec.md](slices/5-other-targets/spec.md) and the deferrals in the plan's slice 5. Until then, deleting the application's signature on those targets still resets the database's policies, because that is where they keep them.
+Slice 7 (being designed with the operator: storing contracts as a feature every target can provide, with a setting), then slice 10 (Studio and the Console), then slice 8. Slice 9 removed the contract signature fields no target used. Slice 5 is done on every target: each keeps the database's policies in a config table or collection of its own, so deleting the application's signature no longer resets them, and `situation` is gone from the behind error's payload.
 
 ### Slice 8, extension placement
 
@@ -61,10 +63,9 @@ Sent to thucydides-56 for the GA release plan: squash the release candidates' mi
 
 ## Known gaps, recorded for later slices
 
-- On SQLite, MySQL and MongoDB the fact "the policies are in the application marker's `meta.policies`" is written in each adapter's `readDatabaseConfig`, in the SQLite and MySQL `recordDatabasePolicies`, and in MongoDB's `markerSwapFailure`. Slice 5 removes them all when those targets get a config table.
-- On those targets a corrupt application marker row blocks the policies read with the marker's corrupt-row error, whose advice (delete the row) would also delete the policies. Slice 5.
+- Done in slice 5: on SQLite, MySQL and MongoDB the policies are no longer kept in the application marker's `meta.policies`, and a corrupt application signature no longer blocks the policies read.
 
-- On SQLite and MySQL, a `meta` column that is not valid JSON reads as the default policies rather than corrupt (`parseMeta` in `packages/2-sql-family/9-family/src/core/verify.ts`). Slice 5.
+- Done in slice 5: SQLite and MySQL no longer read policies from a `meta` column.
 - For a role named `prisma`, a pack's extension installed without a schema lands in the schema `prisma`. Slice 8.
 - No manual QA has covered an extension space through the upgrade (the QA setup has no extension installed).
 - Seen in manual QA on 2026-11-30, not caused by this project and not fixed: after a policies-only run, `db update` prints `⚠ control policy suppressed: namespace "__unbound__" — namespace '__unbound__' has effective control 'external' but declared 'external'`, a warning that says two equal things differ. And `migration status` on a database with tables but no application signature says "2 pending — run `prisma db migrate`", which would replay the first migration over existing tables.

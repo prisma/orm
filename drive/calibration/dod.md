@@ -120,12 +120,14 @@ Beyond the canonical project DoD items:
 
 ### Reached the user
 
-- [ ] The spec's opening example has been run from published packages with no version forced, after the releases that carry the project, as written or with the closest stand-in a user can install when the example names a package we do not have; the close-out pull request says which. All slices merged is not this check: a change on `main` that no release carries has reached nobody. When users get the feature through the `prisma` CLI, two releases carry it: an ORM release, then a CLI release, because the CLI pins the toolchain to an exact version.
+- [ ] The spec's opening example has been run from published packages with no version forced, after the releases that carry the project, as written or with the closest stand-in a user can install when the example names a package we do not have; the close-out pull request says which. All slices merged is not this check: a change on `main` that no release carries has reached nobody. When users get the feature through the `prisma` CLI, two releases carry it: an ORM release, then a CLI release, because the CLI pins the toolchain to an exact version. Under the stream exception below, this run may instead be an open item in the stream plan.
 - [ ] A report from the project's intended user during the project is answered, fixed or ticketed before close-out, because it is the only evidence that does not come from our own assumptions.
 - [ ] Upgrade instructions and release notes for a released version say only what its tag contains. Check the tag before writing that a release fixes something. (All three added 2026-11-24, external-target-integration: the project was reported finished with its changes merged and unreleased, and a release's upgrade guide described a fix the release did not carry.)
+- [ ] When no release carries the project yet and it belongs to a stream whose plan tracks the release, the close-out may run first, as an exception to the first item: the project's row in the stream plan lists the release and the run of the opening example as open items with an owner, and the close-out pull request and the retro entry say no release carries the project yet. Holding the close-out only kept a finished project's folder open. (Added 2026-12-15, additions that break: the close-out waited for a release the stream plan already tracked, until the operator asked why.)
 
 ### Documentation & migration
 
+- [ ] Each slice built in another repository has its merged pull request read against this repository's decision records, skill and docs that describe that repository's behaviour, and any difference corrected ([F63](./failure-modes.md#f63-a-slice-built-in-another-repository-departs-from-the-design-and-our-decision-record-and-skill-keep-describing-the-design)). (Added 2026-12-14, database change policies.)
 - [ ] Long-lived docs migrated to `docs/` (per the doc-maintenance rule); subsystem / patterns docs updated if the project affects them.
 - [ ] Any new architecture docs are linked from `docs/architecture docs/`.
 - [ ] References to `projects/<project>/**` removed from the codebase (per the doc-maintenance rule).

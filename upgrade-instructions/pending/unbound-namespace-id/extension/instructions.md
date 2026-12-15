@@ -75,7 +75,7 @@ The rewritten migrations change no operation except the name of the namespace, s
 
 ## `unbound-namespace-id-constant`
 
-The late-binding namespace had two constants with the same value: `UNBOUND_NAMESPACE_ID` for the storage plane, exported from `@prisma/orm-framework/components/ir` and `@prisma/orm-framework/components`, and `UNBOUND_DOMAIN_NAMESPACE_ID` for the domain plane, exported from `@prisma/orm-framework/contract` and `@prisma/orm-family-sql/family/runtime`. Now one constant, `UNBOUND_NAMESPACE_ID`, is exported from `@prisma/orm-framework/contract` and serves both planes; `@prisma/orm-family-sql/family/runtime` exports it in place of `UNBOUND_DOMAIN_NAMESPACE_ID`. Change the import, and rename `UNBOUND_DOMAIN_NAMESPACE_ID` where the code uses it:
+The late-binding namespace had two constants with the same value: `UNBOUND_NAMESPACE_ID` for the storage plane, exported from `@prisma/orm-framework/components/ir` and `@prisma/orm-framework/components`, and `UNBOUND_DOMAIN_NAMESPACE_ID` for the domain plane, exported from `@prisma/orm-framework/contract` and `@prisma/orm-family-sql/family/runtime`. Now one constant, `UNBOUND_NAMESPACE_ID`, is exported from `@prisma/orm-framework/contract` and serves both planes; `@prisma/orm-family-sql/family/runtime` exports neither. Change the import, and rename `UNBOUND_DOMAIN_NAMESPACE_ID` where the code uses it:
 
 ```diff
 -import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';

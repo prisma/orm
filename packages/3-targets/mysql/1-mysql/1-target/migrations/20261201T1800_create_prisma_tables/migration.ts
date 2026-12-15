@@ -10,6 +10,7 @@
  *
  * Re-emit `ops.json` and `migration.json` after editing, from `packages/3-targets/mysql/1-mysql/2-adapter`: `pnpm exec tsx ../1-target/migrations/20261201T1800_create_prisma_tables/migration.ts --config prisma-tables.config.ts`.
  */
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
 
 const APPLICATION_SPACE = 'app';
@@ -141,6 +142,24 @@ const inDatabase = 'TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?';
 const isBaseTable = `EXISTS (SELECT 1 FROM information_schema.TABLES WHERE ${inDatabase} AND TABLE_TYPE = 'BASE TABLE')`;
 const tableExists = `SELECT ${isBaseTable} AS result`;
 const tableAbsent = `SELECT NOT ${isBaseTable} AS result`;
+
+/** Whether the ledger rows `a` and `b` are the same entry: the same space, migration and contracts, written at the same time. */
+const sameLedgerEntry = (a: string, b: string): string =>
+  ['space', 'migration_hash', 'created_at', 'destination_core_hash']
+    .map((column) => `${a}.\`${column}\` = ${b}.\`${column}\``)
+    .concat(`${a}.\`origin_core_hash\` <=> ${b}.\`origin_core_hash\``)
+    .join(' AND ');
+
+/** The copy in `prisma_ledger` of the release candidates' ledger row `l`, which an earlier run may have made under another id. */
+const ledgerCopyOf = (l: string): string =>
+  `SELECT 1 FROM \`prisma_ledger\` n WHERE ${sameLedgerEntry('n', l)}`;
+
+/** The policies on the application's row `m` of `_prisma_marker`, or its `meta` as it is when that is not JSON. */
+const MARKER_POLICIES =
+  "CASE WHEN JSON_VALID(m.`meta`) THEN JSON_EXTRACT(m.`meta`, '$.policies') ELSE m.`meta` END";
+
+const projectTableRename = (table: string): string =>
+  `This check runs before the first migration changes anything, so the database is unchanged. If no model maps to the table, rename it with RENAME TABLE \`${table}\` TO <other name>, change the code that names it, then run the command again. If a model maps to it, do not rename it by hand, unless the database records no contract signature for the contract space whose model maps to it: rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, then upgrade and run the command again.`;
 
 function quoted(values: readonly string[]): string {
   return values.map((value) => `'${value}'`).join(', ');
@@ -306,7 +325,7 @@ export default class M extends Migration {
               meta: { tableNameTaken: { table: table.name } },
             },
             {
-              description: `Table "${table.name}" must have no columns but Prisma's, ${listedColumns(table)}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. Rename it with RENAME TABLE \`${table.name}\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+              description: `Table "${table.name}" must have no columns but Prisma's, ${listedColumns(table)}, because Prisma keeps its own records in a table of this name and never mixes them with a project's own, so a table "${table.name}" with other columns is the project's own. ${projectTableRename(table.name)}`,
               sql:
                 table.name === 'prisma_signatures'
                   ? `SELECT ${holdsPrismaSignatures} OR ${hasOnlyColumns(table)} AS result`
@@ -316,7 +335,7 @@ export default class M extends Migration {
             },
           ]),
           {
-            description: `Table "prisma_config", when it exists, must have column "id" as its primary key, and no other key column, and the check constraint "${CONFIG_CHECK}", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key, so a table "prisma_config" without them is the project's own, unless a release of Prisma created it. Rename it with RENAME TABLE \`prisma_config\` TO <other table>, change the contract and every other place that names it to the new name, then run the command again.`,
+            description: `Table "prisma_config", when it exists, must have column "id" as its primary key, and no other key column, and the check constraint "${CONFIG_CHECK}", because Prisma keeps the database's policies in its one row, id 1, and writes that row by its key, so a table "prisma_config" without them is the project's own, unless a release of Prisma created it. ${projectTableRename('prisma_config')}`,
             sql: `SELECT NOT ${isBaseTable} OR (
   (SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY') = 1
   AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE ${inDatabase} AND CONSTRAINT_NAME = 'PRIMARY' AND LOWER(COLUMN_NAME) = 'id')
@@ -377,11 +396,21 @@ export default class M extends Migration {
         execute: [
           {
             description:
-              'copy each row of "_prisma_ledger" that an earlier run did not copy into "prisma_ledger", with its id, in order',
+              'copy each row of "_prisma_ledger" that an earlier run did not copy into "prisma_ledger", with its id, in order, while every row of "prisma_ledger" is the copy of a row of "_prisma_ledger" with the same id; after a release candidate\'s tool created "_prisma_ledger" again, its ids start over and would sort its rows before the earlier ones',
             sql: `INSERT INTO \`prisma_ledger\` (\`id\`, \`created_at\`, \`space\`, \`migration_name\`, \`migration_hash\`, \`origin_core_hash\`, \`origin_profile_hash\`, \`destination_core_hash\`, \`destination_profile_hash\`, \`operations\`)
 SELECT l.\`id\`, l.\`created_at\`, l.\`space\`, l.\`migration_name\`, l.\`migration_hash\`, l.\`origin_core_hash\`, l.\`origin_profile_hash\`, l.\`destination_core_hash\`, l.\`destination_profile_hash\`, l.\`operations\`
 FROM \`_prisma_ledger\` l
-WHERE NOT EXISTS (SELECT 1 FROM \`prisma_ledger\` n WHERE n.\`id\` = l.\`id\`)
+WHERE NOT EXISTS (${ledgerCopyOf('l')})
+  AND NOT EXISTS (SELECT 1 FROM \`prisma_ledger\` n WHERE NOT EXISTS (SELECT 1 FROM \`_prisma_ledger\` c WHERE c.\`id\` = n.\`id\` AND ${sameLedgerEntry('n', 'c')}))
+ORDER BY l.\`id\``,
+          },
+          {
+            description:
+              'copy each row of "_prisma_ledger" still not copied, in order, under a new id above every other',
+            sql: `INSERT INTO \`prisma_ledger\` (\`created_at\`, \`space\`, \`migration_name\`, \`migration_hash\`, \`origin_core_hash\`, \`origin_profile_hash\`, \`destination_core_hash\`, \`destination_profile_hash\`, \`operations\`)
+SELECT l.\`created_at\`, l.\`space\`, l.\`migration_name\`, l.\`migration_hash\`, l.\`origin_core_hash\`, l.\`origin_profile_hash\`, l.\`destination_core_hash\`, l.\`destination_profile_hash\`, l.\`operations\`
+FROM \`_prisma_ledger\` l
+WHERE NOT EXISTS (${ledgerCopyOf('l')})
 ORDER BY l.\`id\``,
           },
           { description: 'drop table "_prisma_ledger"', sql: 'DROP TABLE `_prisma_ledger`' },
@@ -404,21 +433,21 @@ ORDER BY l.\`id\``,
         execute: [
           {
             description:
-              'copy each row of "_prisma_marker" that an earlier run did not copy into "prisma_signatures", with its hashes, its invariants and when it was written, except a row of the space "_prisma", whose row in "prisma_signatures" only the runner writes, once the move has finished',
+              'copy each row of "_prisma_marker" into "prisma_signatures", with its hashes, its invariants and when it was written, replacing the copy an earlier run made, which a release candidate\'s tool may have moved on since, except a row of the space "_prisma", whose row in "prisma_signatures" only the runner writes, once the move has finished',
             sql: `INSERT INTO \`prisma_signatures\` (\`space\`, \`core_hash\`, \`profile_hash\`, \`invariants\`, \`signed_at\`)
 SELECT m.\`space\`, m.\`core_hash\`, m.\`profile_hash\`, m.\`invariants\`, m.\`updated_at\`
 FROM \`_prisma_marker\` m
 WHERE m.\`space\` <> '_prisma'
-  AND NOT EXISTS (SELECT 1 FROM \`prisma_signatures\` s WHERE s.\`space\` = m.\`space\`)`,
+ON DUPLICATE KEY UPDATE \`core_hash\` = m.\`core_hash\`, \`profile_hash\` = m.\`profile_hash\`, \`invariants\` = m.\`invariants\`, \`signed_at\` = m.\`updated_at\``,
           },
           {
-            description: `copy the policies recorded on the application's row of "_prisma_marker", when it records them and an earlier run did not copy them, into "prisma_config"; a "meta" that is not JSON is copied as it is, so the policies read as unreadable instead of as the defaults`,
+            description: `copy the policies recorded on the application's row of "_prisma_marker", when it records them, into "prisma_config", replacing the copy an earlier run made, which a release candidate's tool may have changed since; a "meta" that is not JSON is copied as it is, so the policies read as unreadable instead of as the defaults`,
             sql: `INSERT INTO \`prisma_config\` (\`id\`, \`policies\`)
-SELECT 1, CASE WHEN JSON_VALID(m.\`meta\`) THEN JSON_EXTRACT(m.\`meta\`, '$.policies') ELSE m.\`meta\` END
+SELECT 1, ${MARKER_POLICIES}
 FROM \`_prisma_marker\` m
 WHERE m.\`space\` = '${APPLICATION_SPACE}'
   AND CASE WHEN JSON_VALID(m.\`meta\`) THEN JSON_EXTRACT(m.\`meta\`, '$.policies') IS NOT NULL ELSE TRUE END
-  AND NOT EXISTS (SELECT 1 FROM \`prisma_config\`)`,
+ON DUPLICATE KEY UPDATE \`policies\` = ${MARKER_POLICIES}`,
           },
           { description: 'drop table "_prisma_marker"', sql: 'DROP TABLE `_prisma_marker`' },
         ],

@@ -27,7 +27,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const AUDIT_SPACE = 'audit';
@@ -114,18 +114,12 @@ const migrations = {
   ControlFamilyInstance<'sql', unknown>
 >;
 
-function signatureWith(policies: DeclaredDatabasePolicies | undefined): ContractSignatureRecord {
-  return {
-    storageHash: ORIGIN_HASH,
-    profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
-    updatedAt: new Date(0),
-    appTag: null,
-    meta: policies === undefined ? {} : { policies },
-    invariants: [],
-  };
-}
+const SIGNATURE: ContractSignatureRecord = {
+  storageHash: ORIGIN_HASH,
+  profileHash: '',
+  updatedAt: new Date(0),
+  invariants: [],
+};
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -161,9 +155,8 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     familyInstance: {
       familyId: 'sql',
       signatureLocation: 'prisma.signatures',
-      readAllSignatures: async () => new Map([['app', signatureWith(policies)]]),
-      readDatabaseConfig: async () =>
-        configOfAppSignature(new Map([['app', signatureWith(policies)]])),
+      readAllSignatures: async () => new Map([['app', SIGNATURE]]),
+      readDatabaseConfig: async () => databaseConfig(policies),
       introspect: async () => ({ tables: {} }),
       deserializeContract: (json: unknown) => json as Contract,
       toOperationPreview: () => ({ statements: [] }),

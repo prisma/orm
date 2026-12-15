@@ -59,7 +59,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MigrationPackage } from '@prisma/orm-framework/components/control';
 import { type ControlClient, createPostgresControlClient } from '@prisma/orm-postgres/control';
-import { materialiseMigrationPackage } from '@prisma/orm-postgres/migration-tools/io';
+import { materialiseExtensionMigrationPackageIfMissing } from '@prisma/orm-postgres/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -137,7 +137,7 @@ async function setupTestProject(): Promise<TestProject> {
     headRef: { hash: auditHeadRef.hash, invariants: [...auditHeadRef.invariants] },
   });
   const auditSpaceDir = join(migrationsDir, AUDIT_SPACE_ID);
-  await materialiseMigrationPackage(auditSpaceDir, auditBaselineMigration);
+  await materialiseExtensionMigrationPackageIfMissing(auditSpaceDir, auditBaselineMigration);
 
   await emitContractSpaceArtifacts(migrationsDir, FEATURE_FLAGS_SPACE_ID, {
     contract: featureFlagsContract,
@@ -149,7 +149,10 @@ async function setupTestProject(): Promise<TestProject> {
     },
   });
   const featureFlagsSpaceDir = join(migrationsDir, FEATURE_FLAGS_SPACE_ID);
-  await materialiseMigrationPackage(featureFlagsSpaceDir, featureFlagsBaselineMigration);
+  await materialiseExtensionMigrationPackageIfMissing(
+    featureFlagsSpaceDir,
+    featureFlagsBaselineMigration,
+  );
 
   return { projectRoot, migrationsDir };
 }

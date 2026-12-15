@@ -8,7 +8,7 @@ import {
 import {
   listContractSpaceDirectories,
   readContractSpaceHeadRef,
-} from '@internal/migration-tools/spaces';
+} from '@internal/migration-tools/space-directories';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runContractSpaceSeedPhase } from '../../src/control-api/operations/contract-space-seed-phase';

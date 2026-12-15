@@ -1,4 +1,5 @@
-import { Collection, createCollectionTables, createModelAccessor } from '@internal/sql-orm-client';
+import { Collection } from '@internal/sql-orm-client';
+import { createCollectionTables, createModelAccessor } from '@internal/sql-orm-client/test';
 import type { Char } from '@internal/target-postgres/codec-types';
 import { describe, expect, it } from 'vitest';
 import { withReturningCapability } from './collection-fixtures';

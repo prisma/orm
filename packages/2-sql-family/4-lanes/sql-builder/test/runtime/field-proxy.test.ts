@@ -1,7 +1,8 @@
 import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { SqlStorage, type StorageTable } from '@internal/sql-contract/types';
 import { ColumnRef } from '@internal/sql-relational-core/ast';
-import { codecOf, ExpressionImpl } from '@internal/sql-relational-core/expression';
+import { codecOf } from '@internal/sql-relational-core/expression';
+import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../../1-core/contract/test/test-support';
 import { tableToScope } from '../../src/runtime/builder-base';

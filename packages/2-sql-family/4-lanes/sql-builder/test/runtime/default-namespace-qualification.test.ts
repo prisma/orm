@@ -1,6 +1,6 @@
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
 import type { TableSource } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
@@ -19,7 +19,7 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: booleanCodecDescriptors,
-  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],

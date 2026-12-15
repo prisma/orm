@@ -4,11 +4,8 @@ import {
   profileHash,
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
@@ -54,11 +51,7 @@ function familyAtDestination() {
     signatureLocation: 'prisma.signatures',
     readSignature: async () => ({
       ...destination,
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: new Date(0),
-      appTag: null,
-      meta: {},
       invariants: [],
     }),
     introspect: async () => ({}),

@@ -4,7 +4,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
@@ -13,6 +13,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -43,6 +44,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
   await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
@@ -449,10 +451,15 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
       const first = await run([addPlanValidator(true)]);
       expect(first.ok).toBe(true);
       await db.collection('users').insertOne({ name: 'Bo' }, { bypassDocumentValidation: true });
-      await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
-        storageHash: 'origin',
-        profileHash: 'p1',
-      });
+      await controlAdapter.updateSignature(
+        new MongoControlDriver(db, client),
+        'app',
+        { storageHash: 'dest' },
+        {
+          storageHash: 'origin',
+          profileHash: 'p1',
+        },
+      );
 
       const again = await run([
         setValidation('users', schemaWithPlan, {

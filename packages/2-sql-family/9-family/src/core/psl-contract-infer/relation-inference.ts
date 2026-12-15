@@ -1,7 +1,7 @@
 import {
   derivedBackingIndexIsRedundant,
   leadingBackingObjectName,
-} from '@internal/sql-contract/foreign-key-materialization';
+} from '@internal/sql-contract/family-wiring';
 import type { SqlForeignKeyIR, SqlIndexIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { deriveBackRelationFieldName, deriveRelationFieldName, pluralize } from './name-transforms';

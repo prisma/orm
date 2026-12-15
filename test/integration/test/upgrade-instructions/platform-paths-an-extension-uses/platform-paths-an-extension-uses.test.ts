@@ -206,16 +206,31 @@ function run(script: string, root: string): string {
 }
 
 describe.each(AUDIENCES)('the %s script', (audience) => {
-  it('sends every name of a removed path to a published path that exports it, and a second run changes nothing', () => {
+  it('sends every name of a removed path to a published path that exports it, and a second run changes nothing', async () => {
     const source = namedImports(removedPaths.map(({ path, names }) => ({ from: path, names })));
     const root = project({ 'src/imports.ts': source });
 
     expect(run(SCRIPT_PATHS[audience], root)).toMatch(/^src\/imports\.ts\n/);
     run(SIGNATURE_SCRIPT_PATHS[audience], root);
     const rewritten = readFileSync(join(root, 'src/imports.ts'), 'utf8');
+    const { EXPORTS, UNPUBLISHED } = await import(join(repoRoot, SIGNATURE_SCRIPT_PATHS[audience]));
+    const leftNames = new Set(
+      [...(UNPUBLISHED as ReadonlySet<string>)].flatMap((old) => [
+        old,
+        (EXPORTS as Record<string, string>)[old] ?? old,
+      ]),
+    );
+    const leftByTheSignatureScript = (entry: string) =>
+      leftNames.has(entry.slice(entry.lastIndexOf(': ') + 2));
 
-    expect(unpublishedImports(rewritten).sort()).toEqual(
-      expectedLeftovers(removedPaths.map(({ path }) => path)),
+    expect(
+      unpublishedImports(rewritten)
+        .filter((entry) => !leftByTheSignatureScript(entry))
+        .sort(),
+    ).toEqual(
+      expectedLeftovers(removedPaths.map(({ path }) => path)).filter(
+        (entry) => !leftByTheSignatureScript(entry),
+      ),
     );
     run(SCRIPT_PATHS[audience], root);
     run(SIGNATURE_SCRIPT_PATHS[audience], root);

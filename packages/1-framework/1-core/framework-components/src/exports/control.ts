@@ -121,7 +121,11 @@ export type {
   ContractSpaceHeadRef,
   MigrationPackage,
 } from '../control/control-spaces';
-export { APP_SPACE_ID, isPrismaSpace, PRISMA_SPACE_ID } from '../control/control-spaces';
+export {
+  APP_SPACE_ID,
+  isPrismaContractSpace,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '../control/control-spaces';
 export type {
   AssembledAuthoringContributions,
   ControlStack,
@@ -153,7 +157,6 @@ export {
   DATA_LOSS_LEVELS,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
-  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   type DatabasePoliciesComparison,
   type DatabasePolicyDifference,

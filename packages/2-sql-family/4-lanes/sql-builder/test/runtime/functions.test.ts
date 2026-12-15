@@ -1,10 +1,10 @@
-import {
-  buildSqlAggregateDescriptorRegistry,
-  type SqlAggregateDescriptor,
-} from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr, BinaryExpr, ColumnRef } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
-import { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import {
+  buildSqlAggregateDescriptorRegistry,
+  ExpressionImpl,
+} from '@internal/sql-relational-core/family-wiring';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AggregateFunctions } from '../../src/expression';
 import { createFieldProxy } from '../../src/runtime/field-proxy';
@@ -107,7 +107,7 @@ describe('createAggregateFunctions', () => {
 
   beforeEach(() => {
     fns = createAggregateFunctions<TestAggregateQC>(
-      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+      { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       stubInferer,
       testAggregateRegistry(),
       'pg/bool@1',
@@ -235,7 +235,7 @@ describe('an aggregate a later release adds, named like an extension operation',
       ] as never),
     );
     const withoutOperation = createAggregateFunctions(
-      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+      { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       stubInferer,
       laterAggregates,
       'pg/bool@1',
@@ -244,7 +244,7 @@ describe('an aggregate a later release adds, named like an extension operation',
       {
         byCodecId: new Map(),
         byName: new Map([['median', [{ impl: median }]]]),
-        fromExtensions: new Map([['median', [{ impl: median }]]]),
+        fnsFallback: new Map([['median', [{ impl: median }]]]),
       },
       stubInferer,
       laterAggregates,

@@ -11,8 +11,9 @@ import {
 import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadOrmConfig, ormCommandFamily } from '@internal/cli';
+import { ormCommandFamily } from '@internal/cli';
 import { MigrationCLI } from '@internal/cli/migration-cli';
+import { loadOrmConfig } from '@internal/cli/test';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';

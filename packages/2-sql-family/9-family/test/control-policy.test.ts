@@ -93,6 +93,19 @@ describe('partitionCallsByControlPolicy', () => {
       createsNewObject: true,
     });
   });
+
+  it('keeps no call for a policy this release does not know, even a creation', () => {
+    const { kept, suppressions } = partitionCallsByControlPolicy({
+      calls: [call('createTable', tableSubject('archived', true))],
+      contract: makeContract({ users: tableInput }),
+      resolveControlPolicySubject: (c) => c.subject,
+      resolveFactoryName: (c) => c.name,
+    });
+    expect({ kept, policies: suppressions.map((s) => s.policy) }).toEqual({
+      kept: [],
+      policies: ['archived'],
+    });
+  });
 });
 
 // Mirror of the call-side `partitionCallsByControlPolicy` test surface, but

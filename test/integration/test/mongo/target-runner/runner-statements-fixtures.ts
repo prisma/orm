@@ -7,7 +7,7 @@ import type {
   MigrationPlanOperation,
   ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
@@ -19,6 +19,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 export const NS = asNamespaceId('unbound');
@@ -176,6 +177,7 @@ export function useStatementsDatabase(dbName: string) {
       const name = col['name'] as string;
       if (!name.startsWith('system.')) await live().dropCollection(name);
     }
+    await createPrismaCollections(live());
   });
 
   async function createClosed(
@@ -216,6 +218,7 @@ export function useStatementsDatabase(dbName: string) {
   ) {
     if (options.initSignature) await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(live()),
       policy,
@@ -274,6 +277,7 @@ export function useStatementsDatabase(dbName: string) {
 
   async function furtherPlanLabels(to: MongoContract): Promise<readonly string[]> {
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(live()),
       policy,

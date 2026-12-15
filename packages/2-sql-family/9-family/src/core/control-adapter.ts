@@ -62,12 +62,12 @@ export interface SqlControlAdapter<TTarget extends string = string>
   readonly databaseConfigLocation: string;
 
   /**
-   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. A target that keeps its policies in the application space's signature builds the record from that signature. See `ControlFamilyInstance.readDatabaseConfig`.
+   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. See `ControlFamilyInstance.readDatabaseConfig`.
    */
   readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>;
 
   /**
-   * Records the database's policies in its config without signing any space, as a run that changes only the policies does. A target that keeps the policies in the application space's signature sets them there, keeping the rest of that signature, and refuses when the database has no application signature.
+   * Records the database's policies in its config without signing any space, as a run that changes only the policies does.
    */
   recordDatabasePolicies(
     driver: SqlControlDriverInstance<TTarget>,
@@ -85,7 +85,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
    * `space` is required so callers cannot accidentally fall through to
    * the app's signature row when reading per-extension signatures.
    *
-   * A target whose tables an earlier release left in another form, which a command that changes the database brings up to date, throws `CONTRACT.PRISMA_SPACE_BEHIND` here and in {@link readAllSignatures} and {@link readLedger}, except for the `_prisma` space, whose row no earlier release wrote.
+   * A target whose tables an earlier release left in another form, which a command that changes the database brings up to date, throws `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` here and in {@link readAllSignatures} and {@link readLedger}, except for the `_prisma` space, whose row no earlier release wrote.
    *
    * @param driver - ControlDriverInstance for executing queries (target-specific)
    * @param space - Contract space id whose signature row to read (e.g. `'app'`)
@@ -155,7 +155,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
-   * Appends a ledger entry for `space`. Mirrors `MongoControlAdapter.writeLedgerEntry`.
+   * Appends a ledger entry for `space`.
    * The SQL ledger table keys rows by an autoincrement id and partitions reads
    * by `space`, so `entry.edgeId` carries no dedicated column; `from` / `to`
    * land in `origin_core_hash` / `destination_core_hash`.
@@ -203,6 +203,8 @@ export interface SqlControlAdapter<TTarget extends string = string>
    * its own node shape: SQLite returns a flat `SqlSchemaIR`, Postgres returns a
    * `PostgresDatabaseSchemaNode` tree root. Consumers `ensure` the concrete
    * target type before walking it.
+   *
+   * The result leaves out Prisma's own tables, and the tables another migration tool keeps beside the application's (`isUndeclaredOtherMigrationToolTable`) unless the contract declares a table of that name: on PostgreSQL, in the schema being read; on SQLite, MySQL and MariaDB, whose contracts have one namespace, anywhere in the contract.
    *
    * @param driver - ControlDriverInstance instance for executing queries (target-specific)
    * @param contract - Optional contract for contract-guided introspection (filtering, optimization)

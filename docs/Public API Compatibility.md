@@ -183,7 +183,7 @@ A set users receive is closed, not open, when one of these holds:
 
 - It is complete by its nature: no value can be added without changing what the set describes, such as the two answers to a yes-or-no question or the ways a to-one relation's nullability can contradict itself.
 - Another tool's protocol fixes it, such as an error's severity, which `@prisma/cli-engine`'s protocol types as a closed union.
-- A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214) and `ControlPolicy` (ADR 224).
+- A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214).
 - Its values are fixed by something outside the release, such as SQL's sort directions.
 - Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application. The binary operators (`BinaryOp`) are the exception: this repository builds an operator only for a target whose renderer writes it, and an operator the SQL family adds must be added together with the renderers of this repository, so the set is open; a renderer refuses an operator it has no token for ([ADR 341](architecture%20docs/adrs/ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)).
 
@@ -242,6 +242,8 @@ A deliberate break needs a reason a user would accept, and the release notes mus
 - The change breaks only an API with a level that the check cannot recognise as one, such as a member named `preview_run` or a member keyed by the symbol `ea_preparedStatementQuery`.
 
 A record covers the export only as it is now. `fingerprint` is taken from the export's lines in `api.txt` and from the types of the same package those lines use. When any of them changes, the record stops applying, and the break is reported again for you to judge afresh. Some changes that are not API changes also change a fingerprint: a renumbered `(not exported)` type, or an upgrade of TypeScript or API Extractor. After one of those, paste the printed record again.
+
+When merging the base branch conflicts in an `api-breaks.json`, start from the base branch's records. `git diff $(git merge-base HEAD <base>) <base> -- <file>` shows the records the base branch added and deleted since your branch began. Add your branch's records for breaks the base branch does not record. Where both record the same break, keep one record whose reason names both changes, as step 3 says. Leave out records the base branch deleted: keeping both sides of the conflict brings them back, and keeps your branch's old fingerprints. Then run `pnpm build` and `pnpm api:update`. Paste again each record the job prints, keeping the old record's reason, since a printed record has `…` in its place. A printed record's `kind` is always `break`: keep the old record's `allowed` only after judging that the change it now covers is still one the policy permits.
 
 Two other things are recorded the same way, each with the record the job prints: a published package that is deleted, in `packages/9-public/removed-packages.json`, and an example app's error, described next.
 

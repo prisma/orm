@@ -1,13 +1,8 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
 import type { ForeignKey, SqlStorage } from '@internal/sql-contract/types';
-import {
-  defineContract,
-  extensionModel,
-  field,
-  model,
-  rel,
-} from '@internal/sql-contract-ts/contract-builder';
+import { extensionModel, field, model, rel } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';

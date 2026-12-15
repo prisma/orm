@@ -1,5 +1,5 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
-import { createMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -310,11 +310,7 @@ describe('the MySQL migration runner, when something throws', () => {
           ? {
               storageHash: HASH,
               profileHash: HASH,
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             }
           : null;
@@ -374,11 +370,7 @@ describe('the MySQL migration runner, when something throws', () => {
           ? {
               storageHash: HASH,
               profileHash: HASH,
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             }
           : null;

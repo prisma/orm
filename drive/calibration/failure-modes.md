@@ -1036,3 +1036,27 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** Before keeping or adding a hash input, list every place the hash is compared and say what goes wrong in each one without that input. Where no comparison needs it, take it out, and put the protection it seemed to give into an explicit check (here, a target check on every command that loads a contract).
 
 **Reference incident.** Stored files project, 2026-11: the contract hashes covered the target and the family. Two explanations for keeping them were wrong; tracing the comparisons showed none needed them, and prisma/orm#31203 removed them and added a target check to the CLI.
+
+### F62. A design exempts a command from a rule because of what the command was believed to do, and the belief is never checked against the code
+
+**Symptom.** A spec says a command is not governed by a new rule, with a reason about the command's behaviour ("it only runs on a database with no marker"). Every slice builds around the exemption. Much later a reviewer or a user finds the command does something else, and the rule has had a hole in it all along.
+
+**Root cause.** The reason was written from memory of how the command was meant to work. The exemption looked harmless because the reason made the command's input look empty, so nobody traced the code path, and no test tried the rule on that command.
+
+**Detection signal.** A spec or decision record that exempts a command, a target or a case from a rule, with a reason about what that command does and no file or test cited for it.
+
+**Mitigation.** When a design exempts anything from a rule, cite the code or the test that shows the reason holds, and add a test that runs the rule on the exempt case and shows the outcome the exemption expects.
+
+**Reference incident.** Database change policies, 2026-10 to 2026-12: the spec exempted `db init` from the change policy on the belief that it runs only on a database with no marker. `db init` plans from the live schema on any database and rewrites its signature, so from the merge that added policies (prisma/orm#30926) until the fix it could change a database whose policy allowed only migrations. prisma/orm#31357 made it obey the policy, and rewrote the docs that described the old belief.
+
+### F63. A slice built in another repository departs from the design, and our decision record and skill keep describing the design
+
+**Symptom.** A project's design says another repository will do X. That repository's team builds the slice, decides on Y for a good reason, and merges it. Our decision record, our skill and our docs still say X, and agents act on X.
+
+**Root cause.** Our project tracks the other repository's slice as done when its pull request merges. Nobody reads the merged pull request against the documents in our repository that describe it, because those documents were written and reviewed before the slice started.
+
+**Detection signal.** A merged pull request in another repository whose description names an alternative our design chose, or rejects a setting our documents describe.
+
+**Mitigation.** When a slice merges in another repository, read its pull request description against every document in this repository that names that repository's behaviour (decision records, the `prisma-8` skill, the error reference), and correct them in the project's next pull request.
+
+**Reference incident.** Database change policies, 2026-11: ADR 320 and the plan said a Composer deploy would accept `permitPolicyChange` and pass it to the ORM. prisma/composer#463 chose never to give that consent, because a setting on the deployment would stay in place after the change it was meant for. ADR 320 still described the setting, and the `prisma-8` skill still said deploys migrate to the contract built with the deploy, until the close-out corrected both two weeks later.

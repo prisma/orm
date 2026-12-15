@@ -1,8 +1,11 @@
 import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { type MigrationPackage, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import {
+  type MigrationPackage,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -113,7 +116,7 @@ describe("the MySQL target's contract space for Prisma's own tables, which Maria
     const space = prismaTablesSpace();
     expect(() =>
       assertDescriptorSelfConsistency({
-        extensionId: PRISMA_SPACE_ID,
+        extensionId: PRISMA_CONTRACT_SPACE_ID,
         contractJson: space.contractJson,
         headRefHash: space.headRef.hash,
         normalizeStorage: normalizeSqlStorage,
@@ -171,6 +174,23 @@ describe("the first migration of the MySQL target's _prisma space", () => {
   it('produces from its migration.ts exactly the operations in its ops.json', () => {
     const produced = JSON.parse(JSON.stringify(new FirstMigration().operations));
     expect(produced).toEqual(ops);
+  });
+
+  it("tells the owner of a project's own table of one of Prisma's names that the database is unchanged, and to rename it by hand only when no model maps to it", () => {
+    const checks = ops.find(({ id }) => id === '_prisma.check-tables-are-prisma-tables');
+    const projectTableChecks = (checks?.precheck ?? []).filter(({ description }) =>
+      description.includes("is the project's own"),
+    );
+
+    expect(projectTableChecks).toHaveLength(4);
+    for (const { description } of projectTableChecks) {
+      expect(description).toContain('so the database is unchanged.');
+      expect(description).toContain('If no model maps to the table, rename it with RENAME TABLE');
+      expect(description).toContain('If a model maps to it, do not rename it by hand');
+      expect(description).toContain(
+        'as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say',
+      );
+    }
   });
 
   it("labels its operations in the planner's imperative form, and moves _prisma_marker last, so a release candidate's table is there until the move has finished", () => {

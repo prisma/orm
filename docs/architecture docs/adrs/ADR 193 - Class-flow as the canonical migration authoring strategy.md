@@ -53,7 +53,7 @@ export default M
 Migration.run(import.meta.url, M)
 ```
 
-The `createIndex` operation is fully specified by the planner — no user intervention needed. The `dataTransform` has two `placeholder(...)` slots that the planner can't fill because only the developer knows the query. When `migration plan` ran inline emit after scaffolding, the placeholder threw `PN-MIG-2001` and the CLI reported: "Unfilled migration placeholder: `backfill-status:check.source`." The developer opens the file, replaces the placeholders with real queries using the snapshotted contract for types, and re-runs the file directly:
+The `createIndex` operation is fully specified by the planner — no user intervention needed. The `dataTransform` has two `placeholder(...)` slots that the planner can't fill because only the developer knows the query. When `migration plan` ran inline emit after scaffolding, the placeholder threw `MIGRATION.UNFILLED_PLACEHOLDER` and the CLI reported: "Unfilled migration placeholder: `backfill-status:check.source`." The developer opens the file, replaces the placeholders with real queries using the snapshotted contract for types, and re-runs the file directly:
 
 ```
 ./migration.ts
@@ -79,7 +79,7 @@ Each stage of the pipeline is detailed in its own ADR. The end-to-end flow is:
 
 1. **Scaffold or plan.** Either `planner.plan(...)` diffs contracts, or `planner.emptyMigration(context)` creates a blank slate. Both return a `Migration` that satisfies `MigrationPlanWithAuthoringSurface` — the caller can read `operations` to get runnable ops, or call `renderTypeScript()` to get an editable file. See [ADR 194](ADR%20194%20-%20Plans%20carry%20their%20own%20authoring%20surface.md), [ADR 195](ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md).
 
-2. **Render.** The CLI writes the artifacts: `migration.ts` via `plan.renderTypeScript()`, `ops.json` via serializing `plan.operations`, and the destination contract snapshot ([ADR 197](ADR%20197%20-%20Migration%20packages%20snapshot%20their%20own%20contract.md)). The framework attests the content-addressed `migrationId` ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md), [ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md)). Unfilled slots use `placeholder(slot)`, which throws `PN-MIG-2001` ([ADR 200](ADR%20200%20-%20Placeholder%20utility%20for%20scaffolded%20migration%20slots.md)).
+2. **Render.** The CLI writes the artifacts: `migration.ts` via `plan.renderTypeScript()`, `ops.json` via serializing `plan.operations`, and the destination contract snapshot ([ADR 197](ADR%20197%20-%20Migration%20packages%20snapshot%20their%20own%20contract.md)). The framework attests the content-addressed `migrationId` ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md), [ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md)). Unfilled slots use `placeholder(slot)`, which throws `MIGRATION.UNFILLED_PLACEHOLDER` ([ADR 200](ADR%20200%20-%20Placeholder%20utility%20for%20scaffolded%20migration%20slots.md)).
 
 3. **Edit.** The developer opens `migration.ts`, replaces placeholders with real queries, and iterates by running the file directly (`./migration.ts`) — the file is self-emitting, re-writing `ops.json` and re-attesting `migrationId` on each run ([ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)).
 

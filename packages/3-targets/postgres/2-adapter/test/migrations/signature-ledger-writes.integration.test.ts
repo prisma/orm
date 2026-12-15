@@ -3,8 +3,8 @@ import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
 } from '@internal/framework-components/control';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 import {
@@ -63,13 +63,12 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
       invariants: ['inv-a', 'inv-b'],
     });
 
-    const signature = await adapter.readSignature(driver!, 'app');
-    expect(signature).not.toBeNull();
-    expect(signature!.storageHash).toBe('core');
-    expect(signature!.profileHash).toBe('prof');
-    expect(signature!.invariants).toEqual(['inv-a', 'inv-b']);
-    expect(signature!.updatedAt).toBeInstanceOf(Date);
-    expect(signature!.contractJson).toBeNull();
+    expect(await adapter.readSignature(driver!, 'app')).toEqual({
+      storageHash: 'core',
+      profileHash: 'prof',
+      updatedAt: expect.any(Date),
+      invariants: ['inv-a', 'inv-b'],
+    });
   });
 
   it('initSignature is idempotent — re-stamping overwrites in place', {
@@ -168,8 +167,17 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     expect({
       config: await recordedPolicies(),
       read: await adapter.readDatabaseConfig(driver!),
-      appMeta: (await adapter.readSignature(driver!, 'app'))!.meta,
-    }).toEqual({ config: [MIGRATE_ONLY], read: { policies: MIGRATE_ONLY }, appMeta: {} });
+      app: await adapter.readSignature(driver!, 'app'),
+    }).toEqual({
+      config: [MIGRATE_ONLY],
+      read: { policies: MIGRATE_ONLY },
+      app: {
+        storageHash: 'core',
+        profileHash: 'prof',
+        updatedAt: expect.any(Date),
+        invariants: [],
+      },
+    });
   });
 
   it('re-stamping and advancing without databasePolicies leave the recorded policies as they were', {

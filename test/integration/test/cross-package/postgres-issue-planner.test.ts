@@ -1,6 +1,5 @@
-import postgresAdapterControl, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
+import postgresAdapterControl from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
 import {
   asNamespaceId,
   type Contract,
@@ -17,15 +16,13 @@ import {
 } from '@internal/sql-contract/types';
 import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';
 import postgresTargetControl from '@internal/target-postgres/control';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { buildPostgresPlanDiff } from '@internal/target-postgres/diff-database-schema';
 import { coalesceSubtreeIssues, planIssues } from '@internal/target-postgres/issue-planner';
 import type { CreateTableCall } from '@internal/target-postgres/op-factory-call';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import { renderCallsToTypeScript } from '@internal/target-postgres/render-typescript';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,

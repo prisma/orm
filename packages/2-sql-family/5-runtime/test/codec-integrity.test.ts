@@ -3,7 +3,8 @@ import { coreHash, profileHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/
 import type { CodecDescriptor } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import { SqlStorage } from '@internal/sql-contract/types';
-import type { Codec, SqlCodecInstanceContext } from '@internal/sql-relational-core/ast';
+import type { Codec } from '@internal/sql-relational-core/ast';
+import type { SqlCodecInstanceContext } from '@internal/sql-relational-core/family-wiring';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';

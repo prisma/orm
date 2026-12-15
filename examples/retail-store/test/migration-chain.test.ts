@@ -13,6 +13,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { resolve } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { bringPrismaContractSpaceUpToDate } from './prisma-contract-space';
 
 const ALL_POLICY = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] as const,
@@ -102,6 +103,7 @@ describe('full retail-store migration chain (m1 → m2 → m3)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await bringPrismaContractSpaceUpToDate(replSet.getUri(dbName));
   });
 
   afterAll(async () => {
@@ -243,7 +245,7 @@ describe('full retail-store migration chain (m1 → m2 → m3)', {
 
       // Signature should have advanced to the state-3 hash via migration 3.
       const signature = await db
-        .collection<{ _id: string; storageHash: string }>('_prisma_migrations')
+        .collection<{ _id: string; storageHash: string }>('prisma_signatures')
         .findOne({ _id: 'app' });
       expect(signature?.storageHash).toBe(m3.endContract.storage.storageHash);
 

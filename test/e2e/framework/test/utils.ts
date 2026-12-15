@@ -12,7 +12,7 @@ import type { Contract } from '@prisma/orm-postgres/contract/types';
 import { type ControlClient, createPostgresControlClient } from '@prisma/orm-postgres/control';
 import type { SqlStorage } from '@prisma/orm-postgres/family-contract/types';
 import type { ExecutionContext, Runtime } from '@prisma/orm-postgres/family-runtime';
-import { materialiseMigrationPackage } from '@prisma/orm-postgres/migration-tools/io';
+import { materialiseExtensionMigrationPackageIfMissing } from '@prisma/orm-postgres/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
@@ -116,7 +116,7 @@ async function materialisePgvectorPinnedArtifacts(migrationsDir: string): Promis
     headRef: { hash: space.headRef.hash, invariants: [...space.headRef.invariants] },
   });
   for (const migration of space.migrations) {
-    await materialiseMigrationPackage(join(migrationsDir, 'pgvector'), migration);
+    await materialiseExtensionMigrationPackageIfMissing(join(migrationsDir, 'pgvector'), migration);
   }
 }
 

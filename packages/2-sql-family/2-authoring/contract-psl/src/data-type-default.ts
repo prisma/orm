@@ -36,7 +36,7 @@ import type {
 } from '@internal/framework-components/codec';
 import { codecForRef, dataTypeParams } from '@internal/framework-components/codec';
 import type { ContributedPslDiagnosticCode, PslSpan } from '@internal/framework-components/psl-ast';
-import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';

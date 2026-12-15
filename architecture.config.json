@@ -307,6 +307,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/2-sql-family/9-family/src/exports/test.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "migration"
+    },
+    {
       "glob": "packages/2-sql-family/9-family/src/exports/verify.ts",
       "domain": "sql",
       "layer": "family",
@@ -601,6 +607,72 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/codec-registry.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/date-time-now-generators.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "runtime"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/list-decoder.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/registry.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/schema-node-kinds.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/server-version-number.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/rls-policy-sql.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/sql-identifiers.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/sql-literals.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/test.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "migration"
+    },
+    {
+      "glob": "packages/3-targets/postgres/1-target/src/exports/transaction-isolation.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "runtime"
+    },
+    {
       "glob": "packages/3-targets/postgres/1-target/src/exports/sql-utils.ts",
       "domain": "extensions",
       "layer": "targets",
@@ -626,6 +698,12 @@
     },
     {
       "glob": "packages/3-targets/mysql/1-mysql/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mongo/1-target/src/contract-types.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -743,6 +821,12 @@
       "domain": "targets",
       "layer": "adapters",
       "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/2-adapter/src/exports/test.ts",
+      "domain": "targets",
+      "layer": "adapters",
+      "plane": "runtime"
     },
     {
       "glob": "packages/3-targets/postgres/2-adapter/src/exports/types.ts",
@@ -1952,6 +2036,12 @@
     },
     {
       "glob": "packages/3-targets/mongo/1-target/src/exports/pack.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mongo/1-target/src/exports/prisma-collections.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"

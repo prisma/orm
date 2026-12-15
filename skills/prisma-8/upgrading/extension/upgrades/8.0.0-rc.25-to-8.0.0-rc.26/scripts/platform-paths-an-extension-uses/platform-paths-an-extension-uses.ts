@@ -400,8 +400,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       ContractColumn: '@prisma/orm-family-sql/family/control',
       contractColumns: '@prisma/orm-family-sql/family/control',
       ContractColumns: '@prisma/orm-family-sql/family/control',
-      ContractMarkerRow: '@prisma/orm-family-sql/family/verify',
-      ContractSignatureRow: '@prisma/orm-family-sql/family/verify',
       contractNamespaceToSchemaIR: '@prisma/orm-family-sql/family/control',
       contractToSchemaIR: '@prisma/orm-family-sql/family/control',
       ContractToSchemaIROptions: '@prisma/orm-family-sql/family/control',
@@ -1353,9 +1351,8 @@ export const PATHS: Readonly<Record<string, Destination>> = {
   '@prisma/orm-toolchain/migration-tools/ref-resolution': { removed: true, to: null },
 };
 
-/** The exported names that contained "internal", the two this script moves that the contract signature renamed, and their new names. */
+/** The exported names that contained "internal", the one this script moves that the contract signature renamed, and their new names. The other one, `ContractMarkerRow`, became `ContractSignatureRow`, which Prisma 8.0 no longer publishes, so the script leaves it for the author: a row passes to `parseContractSignatureRow` as `unknown`. */
 export const RENAMED: Readonly<Record<string, string>> = {
-  ContractMarkerRow: 'ContractSignatureRow',
   parseContractMarkerRow: 'parseContractSignatureRow',
   InternalError: 'InvariantError',
   isInternalError: 'isInvariantError',

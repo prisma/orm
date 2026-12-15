@@ -67,6 +67,8 @@ export interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extend
   readonly extensions?: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
   /** Optional progress callback for observing operation progress */
@@ -98,6 +100,7 @@ export async function executeDbInit<TFamilyId extends string, TTargetId extends 
     invocation: options.invocation,
     action: 'dbInit',
     ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
+    ...ifDefined('prismaContractSpaceApplied', options.prismaContractSpaceApplied),
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
     ...ifDefined('onProgress', options.onProgress),

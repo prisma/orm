@@ -13,7 +13,8 @@ import {
   TableSource,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import { buildOperation, createRawSql, param } from '@internal/sql-relational-core/expression';
+import { buildOperation, param } from '@internal/sql-relational-core/expression';
+import { createRawSql } from '@internal/sql-relational-core/family-wiring';
 import { sqliteCodecDescriptorRegistry } from '@internal/target-sqlite/codecs';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

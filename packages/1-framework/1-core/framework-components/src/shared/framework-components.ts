@@ -185,7 +185,7 @@ export interface FamilyDescriptor<TFamilyId extends string> extends ComponentDes
  *
  * A "target" represents a specific database or data store within a family (e.g., Postgres, MySQL, MongoDB). Targets define:
  * - Native type mappings (e.g., Postgres int4 → TypeScript number)
- * - Target-specific capabilities (e.g., RETURNING, LATERAL joins)
+ * - Which capabilities each version of the database provides (e.g., `db.returning`, `db.lateral`), if any
  *
  * Targets are bound to a family and provide the target-specific implementation details that adapters and drivers use.
  *
@@ -330,10 +330,10 @@ export interface DriverDescriptor<TFamilyId extends string, TTargetId extends st
 /**
  * Descriptor for an extension component.
  *
- * An "extension" adds optional capabilities to a target. Extensions can provide:
+ * An "extension" adds optional features to a target. Extensions can provide:
  * - Additional operations (e.g., vector similarity search with pgvector)
  * - Custom types and codecs (e.g., vector type)
- * - Extended query capabilities
+ * - Extended query operations
  *
  * Extensions are bound to a specific family+target and are registered in the config alongside the core components. Multiple extensions can be used together.
  *

@@ -20,7 +20,7 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
-  isPrismaSpace,
+  isPrismaContractSpace,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
   migrationRunnerFailure,
@@ -68,7 +68,7 @@ import {
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
-import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
+import { reservedTableSummary, reservedTableUses, reservedTableWhy } from './reserved-tables';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -112,7 +112,7 @@ function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Optio
     const [table] = reservedTableUses(space, spaceOptions.destinationContract.storage);
     if (table === undefined) continue;
     throw mysqlError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedTableSummary(table), {
-      why: RESERVED_TABLE_WHY,
+      why: reservedTableWhy(table, undefined),
       meta: { space, table },
     });
   }
@@ -246,11 +246,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const policyCheck = this.#checkPolicy(options.policy, operations);
     if (!policyCheck.ok) return policyCheck;
 
-    if (!isPrismaSpace(space)) {
+    const existingSignature = await this.family.readSignature({ driver, space });
+    if (!isPrismaContractSpace(space)) {
       const tablesCheck = await this.#ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
-    const existingSignature = await this.family.readSignature({ driver, space });
     const originCheck = this.#checkOrigin(existingSignature, options.plan.origin ?? null);
     if (!originCheck.ok) return originCheck;
 
@@ -267,7 +267,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       : await this.#applyOperations(driver, options, operations, progress);
     if (!applied.result.ok) return applied.result;
 
-    if (!isPrismaSpace(space)) {
+    if (!isPrismaContractSpace(space)) {
       const verified = await this.#verifySchema(driver, options);
       if (!verified.ok) return verified;
     }
@@ -315,7 +315,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /**
-   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail; on a database a release candidate set up, the runner would read no row and plan from an empty database. When the tables exist beside a release candidate's, the move into them is unfinished, or may be: the signature read that follows reports the records as behind, as every read does.
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run, and stay applied, and its signature write would then fail. Runs after the space's signature read, which reports a database whose Prisma contract space is at its earlier contract, the release candidates', as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, whether the space's migration has not run or stopped part way, so this reports only a database the space was never applied to.
    */
   async #ensurePrismaTablesExist(driver: Driver): Promise<Checked> {
     const missing: PrismaTableName[] = [];

@@ -1,6 +1,5 @@
-import postgresAdapterControl, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
+import postgresAdapterControl from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
 import {
   type Contract,
   coreHash,
@@ -12,11 +11,9 @@ import type { MigrationOperationPolicy } from '@internal/framework-components/co
 import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
 import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';
 import postgresTargetControl from '@internal/target-postgres/control';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,

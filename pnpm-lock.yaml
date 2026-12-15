@@ -4178,6 +4178,9 @@ importers:
         specifier: 'catalog:'
         version: 2.2.10
     devDependencies:
+      '@internal/cli':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/3-tooling/cli
       '@internal/driver-mongo':
         specifier: workspace:8.0.0-rc.28
         version: link:../3-driver
@@ -4187,6 +4190,9 @@ importers:
       '@internal/psl-parser':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/2-authoring/psl-parser
+      '@prisma/cli-engine':
+        specifier: 0.10.4
+        version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils

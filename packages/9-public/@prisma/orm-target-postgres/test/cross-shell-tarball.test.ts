@@ -103,9 +103,10 @@ describe('cross-shell tarball chain (target-postgres -> family-sql -> framework,
   it('keeps framework modules identical when reached through family-sql', () => {
     const script = `
       import { strict as assert } from 'node:assert';
-      const direct = await import('@prisma/orm-framework/contract');
-      const viaFamily = await import('@prisma/orm-family-sql/family/runtime');
-      assert.equal(direct.resolveDomainModel, viaFamily.resolveDomainModel);
+      const direct = await import('@prisma/orm-framework/components/runtime');
+      const viaFamily = await import('@prisma/orm-family-sql/contract/types');
+      assert.equal(typeof direct.RelationKeys, 'symbol');
+      assert.equal(direct.RelationKeys, viaFamily.RelationKeys);
       const authoring = await import('@prisma/orm-framework/contract-authoring');
       const contractTs = await import('@prisma/orm-family-sql/contract-ts/contract-builder');
       assert.equal(authoring.enumType, contractTs.enumType);

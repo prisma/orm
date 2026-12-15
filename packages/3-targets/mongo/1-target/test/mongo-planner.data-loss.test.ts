@@ -73,6 +73,7 @@ function plan(
   contract: MongoContract = contractWith({ User: 'users' }, 'to'),
 ) {
   const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema: new MongoSchemaIR(
       [

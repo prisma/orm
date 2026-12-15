@@ -9,7 +9,7 @@ import type {
   CollectionMethodRegistry,
   ContributedMethodSignature,
 } from '@internal/sql-relational-core/collection-methods';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Filtered, Ordered } from './collection-types';

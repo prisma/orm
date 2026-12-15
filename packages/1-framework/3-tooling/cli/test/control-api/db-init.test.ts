@@ -4,7 +4,7 @@ import {
   type ControlDriverInstance,
   type ControlFamilyInstance,
   migrationRunnerFailure,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
   type SchemaDiffIssue,
   schemaCheckWhy,
   type TargetMigrationsCapability,
@@ -12,7 +12,7 @@ import {
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -73,7 +73,7 @@ describe('executeDbInit', () => {
         familyInstance: {
           ...createMockFamilyInstance(),
           readAllSignatures: async () => new Map([[space, signature]]),
-          readDatabaseConfig: async () => configOfAppSignature(new Map([[space, signature]])),
+          readDatabaseConfig: async () => databaseConfig(),
           signatureLocation: 'prisma.signatures',
         } as unknown as ControlFamilyInstance<'sql', unknown>,
         contract: dummyContract,
@@ -86,7 +86,7 @@ describe('executeDbInit', () => {
     }
 
     it("counts the row of the space for Prisma's own tables as declared", async () => {
-      expect((await applyWithRowOf(PRISMA_SPACE_ID)).ok).toBe(true);
+      expect((await applyWithRowOf(PRISMA_CONTRACT_SPACE_ID)).ok).toBe(true);
     });
 
     it('refuses a row of a space nothing declares', async () => {

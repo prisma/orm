@@ -60,7 +60,7 @@ Define three budgets with stable semantics:
 
 ### Key
 - sqlFingerprint computed from normalized SQL with placeholders and stable whitespace rules
-- plus contract.coreHash and adapter.profileHash to guard against schema and capability changes
+- plus the contract's storage hash and profile hash to guard against schema and capability changes
 
 ### Value
 - estimated rows, used indexes, access paths as adapter-normalized payload

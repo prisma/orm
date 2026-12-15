@@ -16,8 +16,8 @@ import {
   computeCheckContentHash,
   formatWireName,
   parseNaming,
-  WIRE_NAME_PREFIX_MAX_BYTES,
 } from '@internal/sql-schema-ir/naming';
+import { WIRE_NAME_PREFIX_MAX_BYTES } from '@internal/sql-schema-ir/test';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it, vi } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';

@@ -6,8 +6,8 @@
     "code": "TS2339",
     "message": "Property 'toISOString' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "mongo-blog-leaderboard",
@@ -206,8 +206,8 @@
     "code": "TS2339",
     "message": "Property 'toISOString' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "mongo-demo",
@@ -216,8 +216,8 @@
     "code": "TS7030",
     "message": "Not all code paths return a value.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "mongo-demo",
@@ -1151,7 +1151,7 @@
     "message": "Cannot find module '@prisma/orm-mariadb/relational-core/expression' or its corresponding type declarations.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards relational-core/expression; the upgrade instructions change an import of param to the facade\u2019s runtime, which re-exports it."
+    "reason": "The facade no longer forwards relational-core/expression; the upgrade instructions change an import of param to the facade’s runtime, which re-exports it."
   },
   {
     "app": "prisma-8-demo-mariadb",
@@ -1171,7 +1171,7 @@
     "message": "Cannot find module '@prisma/orm-mysql/relational-core/expression' or its corresponding type declarations.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards relational-core/expression; the upgrade instructions change an import of param to the facade\u2019s runtime, which re-exports it."
+    "reason": "The facade no longer forwards relational-core/expression; the upgrade instructions change an import of param to the facade’s runtime, which re-exports it."
   },
   {
     "app": "prisma-8-demo-mysql",
@@ -1784,8 +1784,8 @@
     "code": "TS2339",
     "message": "Property 'title' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1794,8 +1794,8 @@
     "code": "TS2339",
     "message": "Property 'id' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1804,8 +1804,8 @@
     "code": "TS2339",
     "message": "Property 'title' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1814,8 +1814,8 @@
     "code": "TS2339",
     "message": "Property 'id' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1854,8 +1854,8 @@
     "code": "TS2339",
     "message": "Property 'label' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1864,8 +1864,8 @@
     "code": "TS2339",
     "message": "Property 'id' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1874,8 +1874,8 @@
     "code": "TS2339",
     "message": "Property 'label' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1884,8 +1884,8 @@
     "code": "TS2339",
     "message": "Property 'id' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1894,8 +1894,8 @@
     "code": "TS2339",
     "message": "Property 'label' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1904,8 +1904,8 @@
     "code": "TS2339",
     "message": "Property 'id' does not exist on type '{}'.",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1915,8 +1915,8 @@
     "message": "Property 'id' does not exist on type '{}'.",
     "count": 2,
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1926,8 +1926,8 @@
     "message": "Property 'id' does not exist on type '{}'.",
     "count": 2,
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1937,8 +1937,8 @@
     "message": "Property 'id' does not exist on type '{}'.",
     "count": 2,
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -1948,8 +1948,8 @@
     "message": "Property 'id' does not exist on type '{}'.",
     "count": 2,
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
     "app": "prisma-8-demo-sqlite",
@@ -2432,14 +2432,547 @@
     "reason": "A SQLite contract lists the capabilities it requires: `defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ...)`. The upgrade instructions add the list."
   },
   {
-    "app": "mongo-blog-leaderboard",
-    "file": "scripts/seed.ts",
-    "line": 35,
-    "code": "TS2339",
-    "message": "Property 'toISOString' does not exist on type '{}'.",
+    "app": "mongo-demo",
+    "file": "test/enum-value-set.types.test-d.ts",
+    "line": 11,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-framework/contract/enum-accessor\"' has no exported member 'EnumValues'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+    "reason": "@prisma/orm-framework/contract/enum-accessor no longer publishes `EnumValues`, and no other path does. Write the type as `NamespacedEnums<Contract>[namespace][enumName]['values'][number]`, as the current demo does."
+  },
+  {
+    "app": "multi-extension-monorepo",
+    "file": "test/e2e.integration.test.ts",
+    "line": 62,
+    "code": "TS2724",
+    "message": "'\"@prisma/orm-postgres/migration-tools/io\"' has no exported member named 'materialiseMigrationPackage'. Did you mean 'writeMigrationPackage'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/migration-tools/io no longer forwards `materialiseMigrationPackage`, which only tests used, and no other path publishes it. Call `materialiseExtensionMigrationPackageIfMissing` from the same path, as the current example does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 148,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'Inverted<ExpectAny<any>>' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 149,
+    "code": "TS2344",
+    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: id, Actual: number\" | \"Expected: literal string: id, Actual: ...\" | \"Expected: literal string: title, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: id, Actual: number\" | \"Expected: literal string: id, Actual: ...\" | \"Expected: literal string: title, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 151,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 175,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 178,
+    "code": "TS2344",
+    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: user, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: user, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 199,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 211,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 212,
+    "code": "TS2344",
+    "message": "Type 'unknown' does not satisfy the constraint 'HasRow<unknown>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 212,
+    "code": "TS2344",
+    "message": "Type '{ id: string; title: string; user: { kind: \"admin\" | \"user\"; email: string; id: string; displayName: string; createdAt: { readonly epochMilliseconds: number; readonly epochNanoseconds: bigint; ... 11 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; address: { ...; } | null; }; }' does not satisfy the constraint '\"Expected: ..., Actual: boolean\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import in declaration-library.ts, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: the library's types this file checks lose their contract type. It goes once that import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 1,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-family-sql/relational-core/query-lane-context\"' has no exported member 'ExecutionContext'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-family-sql/relational-core/query-lane-context no longer publishes `ExecutionContext`. Import it from @prisma/orm-postgres/family-runtime, as the current demo does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 34,
+    "code": "TS18048",
+    "message": "'client.public' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 34,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 34,
+    "code": "TS18048",
+    "message": "'client.public.Post' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 34,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 34,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 35,
+    "code": "TS2345",
+    "message": "Argument of type '\"user\"' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 42,
+    "code": "TS18048",
+    "message": "'client.public' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 42,
+    "code": "TS18048",
+    "message": "'client.public.Post' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 42,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 42,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 42,
+    "code": "TS2769",
+    "message": "No overload matches this call. Overload 1 of 2, '(this: Collection<...> | undefined, fragment: ((collection: NoInfer<Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined>) => unknown) & { ...; }): Ordered<...>', gave the following error. Argument of type 'DeclaredFieldsFragment<Contract, { readonly expiresAt: DeclaredField<\"pg/timestamptz-temporal@1\", false, false>; }, { readonly hasWhere: true; readonly hasOrderBy: true; }>' is not assignable to parameter of type '((collection: NoInfer<Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined>) => unknown) & { ...; }'. Type 'DeclaredFieldsFragment<Contract, { readonly expiresAt: DeclaredField<\"pg/timestamptz-temporal@1\", false, false>; }, { readonly hasWhere: true; readonly hasOrderBy: true; }>' is not assignable to type '(collection: NoInfer<Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined>) => unknown'. Types of parameters 'collection' and 'collection' are incompatible. Type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to type 'CollectionBase<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> & AggregateOperationsUnavailable & HasTypeState<...> & { ...; } & { ...; }'. Type 'undefined' is not assignable to type 'CollectionBase<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> & AggregateOperationsUnavailable & HasTypeState<...> & { ...; } & { ...; }'. Type 'undefined' is not assignable to type 'CollectionBase<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>>'. Overload 2 of 2, '(this: Collection<...> | undefined, fn: (collection: Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined) => CollectionBase<...> & ... 2 more ... & HasOrderBy): CollectionBase<...> & ... 2 more ... & HasOrderBy', gave the following error. Argument of type 'DeclaredFieldsFragment<Contract, { readonly expiresAt: DeclaredField<\"pg/timestamptz-temporal@1\", false, false>; }, { readonly hasWhere: true; readonly hasOrderBy: true; }>' is not assignable to parameter of type '(collection: Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined) => CollectionBase<...> & ... 2 more ... & HasOrderBy'. Types of parameters 'collection' and 'collection' are incompatible. Type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to type 'CollectionBase<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> & AggregateOperationsUnavailable & HasTypeState<...> & { ...; } & { ...; }'. Type 'undefined' is not assignable to type 'CollectionBase<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> & AggregateOperationsUnavailable & HasTypeState<...> & { ...; } & { ...; }'. Type 'undefined' is not assignable to type 'CollectionBase<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS18048",
+    "message": "'client.public' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS18048",
+    "message": "'client.public.Post' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 66,
+    "code": "TS2339",
+    "message": "Property 'fullTextMatches' does not exist on type 'OrmFunctions<Contract<SqlStorage<string>>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 66,
+    "code": "TS4111",
+    "message": "Property 'post_search' comes from an index signature, so it must be accessed with ['post_search'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 67,
+    "code": "TS2339",
+    "message": "Property 'fullTextRank' does not exist on type 'OrmFunctions<Contract<SqlStorage<string>>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 67,
+    "code": "TS4111",
+    "message": "Property 'post_search' comes from an index signature, so it must be accessed with ['post_search'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 300,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 300,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 300,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 301,
+    "code": "TS18048",
+    "message": "'posts' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 301,
+    "code": "TS2339",
+    "message": "Property 'filtered' does not exist on type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 302,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 302,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 303,
+    "code": "TS18048",
+    "message": "'posts' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 303,
+    "code": "TS2339",
+    "message": "Property 'byId' does not exist on type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 304,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 304,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 306,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 306,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 308,
+    "code": "TS2345",
+    "message": "Argument of type '\"user\"' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/migration-integrity.test.ts",
+    "line": 11,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/migration-tools/aggregate\"' has no exported member 'loadContractSpaceAggregate'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate no longer forwards `loadContractSpaceAggregate`, and no other path publishes it. Check a migration graph with `prisma migration check`, as the current demo does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/migration-integrity.test.ts",
+    "line": 113,
+    "code": "TS7006",
+    "message": "Parameter 'v' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `loadContractSpaceAggregate` import on line 11, which this release removes: the parameter of the callback is typed again once the check runs through `prisma migration check`."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/slow-query-warning.test.ts",
+    "line": 8,
+    "code": "TS2724",
+    "message": "'\"@prisma/orm-postgres/family-runtime\"' has no exported member named 'StatementActivity'. Did you mean 'StartActivity'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/family-runtime no longer forwards `StatementActivity`. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration, as the current demo does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/slow-query-warning.test.ts",
+    "line": 9,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-runtime\"' has no exported member 'StatementEnded'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/family-runtime no longer forwards `StatementEnded`. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration, as the current demo does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/utils/control-client.ts",
+    "line": 13,
+    "code": "TS2724",
+    "message": "'\"@prisma/orm-postgres/migration-tools/io\"' has no exported member named 'materialiseMigrationPackage'. Did you mean 'writeMigrationPackage'?",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/migration-tools/io no longer forwards `materialiseMigrationPackage`, which only tests used, and no other path publishes it. Call `materialiseExtensionMigrationPackageIfMissing` from the same path, as the current example does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 302,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 304,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 305,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `ExecutionContext` import on line 1, which this release removes from @prisma/orm-family-sql/relational-core/query-lane-context: without it the library's client has no contract type. It goes once the import is changed."
   },
   {
     "app": "mongo-blog-leaderboard",
@@ -2932,16 +3465,6 @@
     "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
   },
   {
-    "app": "mongo-blog-leaderboard",
-    "file": "test/leaderboard.test.ts",
-    "line": 53,
-    "code": "TS2339",
-    "message": "Property 'toISOString' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
     "app": "mongo-demo",
     "file": "src/app/PostList.tsx",
     "line": 12,
@@ -3027,16 +3550,6 @@
     "line": 36,
     "code": "TS2339",
     "message": "Property 'duration' does not exist on type 'never'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "mongo-demo",
-    "file": "src/app/PostList.tsx",
-    "line": 42,
-    "code": "TS7030",
-    "message": "Not all code paths return a value.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
@@ -5864,46 +6377,6 @@
   {
     "app": "prisma-8-demo-sqlite",
     "file": "scripts/seed.ts",
-    "line": 125,
-    "code": "TS2339",
-    "message": "Property 'title' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 125,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 126,
-    "code": "TS2339",
-    "message": "Property 'title' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 126,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
     "line": 129,
     "code": "TS18046",
     "message": "'db.sql' is of type 'unknown'.",
@@ -5927,66 +6400,6 @@
     "line": 141,
     "code": "TS18046",
     "message": "'db.sql' is of type 'unknown'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 154,
-    "code": "TS2339",
-    "message": "Property 'label' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 154,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 155,
-    "code": "TS2339",
-    "message": "Property 'label' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 155,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 156,
-    "code": "TS2339",
-    "message": "Property 'label' does not exist on type '{}'.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 156,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
@@ -11758,50 +12171,6 @@
     "code": "TS2322",
     "message": "Type 'string' is not assignable to type 'undefined'.",
     "count": 4,
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 161,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "count": 2,
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 162,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "count": 2,
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 163,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "count": 2,
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
-  },
-  {
-    "app": "prisma-8-demo-sqlite",
-    "file": "scripts/seed.ts",
-    "line": 164,
-    "code": "TS2339",
-    "message": "Property 'id' does not exist on type '{}'.",
-    "count": 2,
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."

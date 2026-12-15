@@ -727,7 +727,7 @@ describe('Postgres adapter', () => {
     expect(calls[1]?.params).toEqual(['prisma_contract', 'marker']);
   });
 
-  it("readSignature returns earlier-release when only the release candidates' prisma_contract.marker exists", async () => {
+  it("readSignature returns earlier-contract when only the release candidates' prisma_contract.marker exists", async () => {
     let call = 0;
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),
@@ -742,7 +742,7 @@ describe('Postgres adapter', () => {
 
     const result = await adapter.profile.readSignature(queryable);
 
-    expect(result).toEqual({ kind: 'earlier-release' });
+    expect(result).toEqual({ kind: 'earlier-contract' });
   });
 
   it('readSignature returns absent when the table exists but holds no row for this space', async () => {

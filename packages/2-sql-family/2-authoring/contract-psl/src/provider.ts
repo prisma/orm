@@ -14,7 +14,7 @@ import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { parse } from '@internal/psl-parser/syntax';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
-import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/contract-builder';
+import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/family-wiring';
 import { assertDefined } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok } from '@internal/utils/result';

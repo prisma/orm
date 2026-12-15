@@ -402,6 +402,8 @@ if (!plan.ok && plan.failure.code === 'MIGRATION.MARKER_MISMATCH') {
 }
 ```
 
+Prisma 8.0 no longer publishes `executeMigrateShowPlan` or `verifyContractSpaces`: only the toolchain's own commands use them. Preview a migration route with `prisma db migrate --show`. The control client's `dbVerify` checks every contract space.
+
 ### `refuse-marker-outside-graph-removed`
 
 For every file matched by `detection`, delete the call to `refuseMarkerOutsideGraph` and the handling of what it returned. `migrate` and `executeMigrateShowPlan` now make the same check for every contract space and return `MIGRATION.MARKER_MISMATCH` as their failure.

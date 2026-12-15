@@ -8,13 +8,15 @@ import {
   DerivedTableSource,
   LockingClause,
   type LockStrength,
-  type LockWaitRequest,
   lockOptionCapabilities,
   lockStrengthCapabilities,
-  lockWaitPolicyOf,
   type SelectAst,
 } from '@internal/sql-relational-core/ast';
 import { toExpr } from '@internal/sql-relational-core/expression';
+import {
+  type LockWaitRequest,
+  lockWaitPolicyOf,
+} from '@internal/sql-relational-core/family-wiring';
 import {
   type BooleanCodecType,
   createFunctions,

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { PreparedExecuteRequest } from '@internal/sql-relational-core/ast';
+import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
 import { timeouts } from '@repo/test-utils';
 import type { Client, Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
